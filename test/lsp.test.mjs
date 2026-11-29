@@ -166,3 +166,27 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   assert.equal(readFileSync(join(directory, 'palette.rg'), 'utf8'), palette);
   await lsp.close();
 });
+
+test('opens definitions from locked package snapshots and rejects a consumer rename', { timeout: 10_000 }, async t => {
+  const directory = project(t);
+  const cliRun = (...args) => JSON.parse(execFileSync(process.execPath, [cli, ...args, '--project', directory, '--json']));
+  writeFileSync(join(directory, 'riffglass.package.json'), JSON.stringify({
+    format: 1, name: 'palette', version: '1.0.0', license: 'MIT', entry: 'palette.rg',
+  }));
+  const archive = cliRun('bundle');
+  writeFileSync(join(directory, 'riffglass.json'), JSON.stringify({
+    format: 1, entry: 'main.rg', dependencies: { palette: archive.output },
+  }));
+  cliRun('deps');
+  const attached = source.replace('use "palette.rg"', 'use "@palette"');
+  writeFileSync(join(directory, 'main.rg'), attached);
+  const uri = pathToFileURL(join(directory, 'main.rg')).href;
+  const lsp = await connect(t, directory);
+  await lsp.open(uri, attached);
+  const lamp = position(attached, 'List<Lamp>', 5);
+  const link = await lsp.request('definition', uri, { position: lamp });
+  assert.equal(link.uri, pathToFileURL(join(directory, 'packages', 'objects', archive.sha256, 'sources', 'palette.rg')).href);
+  assert.equal(await lsp.request('prepareRename', uri, { position: lamp }), null);
+  await assert.rejects(lsp.request('rename', uri, { position: lamp, newName: 'Beacon' }), /package authoring project/);
+  await lsp.close();
+});

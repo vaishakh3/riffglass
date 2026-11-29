@@ -28,7 +28,7 @@ A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its fi
 | --- | --- |
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
 | `--allow-write` | Adds template initialization and revision-checked source-file creation and replacement |
-| `--allow-jobs` | Adds project-local builds, media import, scripted captures, replay checks, and film renders |
+| `--allow-jobs` | Adds project-local builds, package bundling and dependency installation, media import, scripted captures, replay checks, and film renders |
 | `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
 | `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
 
@@ -51,6 +51,8 @@ Call `riffglass_job_start` with one of these operation shapes.
 
 ```json
 {"operation":{"kind":"build","target":"Scout"}}
+{"operation":{"kind":"bundle"}}
+{"operation":{"kind":"deps"}}
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
@@ -61,6 +63,8 @@ Call `riffglass_job_start` with one of these operation shapes.
 Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each connection runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. [Media profile](media.md)
+
+Package jobs use the selected project's manifests. After installing a package, the project and target tools expose its version and archive digest. Use `riffglass_source_read` for imported modules listed with an `@package/` prefix. [Package authoring and offline builds](packages.md)
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
 

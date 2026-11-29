@@ -218,6 +218,10 @@ Configure your MCP host to launch that command over stdio. [Client configuration
 
 Open a Riffglass project with the repository's VS Code extension for syntax highlighting, live unit errors, type hovers, and cross-file navigation and rename. The extension uses the same compiler as the CLI. Other editors can launch `riffglass lsp --project /path/to/project` over stdio. [Setup and editor tests](docs/editor.md)
 
+## Reuse code across projects
+
+Publish typed Riffglass modules to a local archive with `riffglass bundle`. Install and pin them with `riffglass deps`, then import them with `use "@package-name"`. The compiler verifies the archive bytes and builds from the pin offline. [Package walkthrough and provenance](docs/packages.md)
+
 ## Open Studio
 
 Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub a film, inspect its scene hierarchy, jump from a target to source, and run capture or delivery jobs with the same toolchain used by the CLI and MCP. [Walkthrough and browser checks](docs/studio.md)

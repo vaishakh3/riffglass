@@ -4,7 +4,7 @@ Riffglass compiles project source into a typed evaluation plan. The CLI and the 
 
 ## Projects and modules
 
-`riffglass.json` declares project format `1` and the entry `.rg` file. `riffglass.lock.json` pins the exact toolchain and an empty external dependency list. Module `use` paths are relative to the declaring file. A module can reference its own declarations and direct imports marked `pub`. Ambiguous public names and dependency cycles are errors. A module ID is its normalized project-relative path. A declaration ID appends `#` and its source name.
+`riffglass.json` declares project format `1`, the entry `.rg` file and any local package dependencies. `riffglass.lock.json` pins the toolchain and verified package archives. Relative `use` paths resolve from the declaring file. `use "@package-name"` imports the package's entry module. A module can reference its own declarations and direct imports marked `pub`. Ambiguous public names and dependency cycles are errors. A module ID is its normalized path in the local project or locked package. A declaration ID appends `#` and its source name. [Package authoring and offline builds](packages.md)
 
 The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path with `export Name to "path.ext"`. Supported suffixes are `.glb`, `.html`, and `.mp4`. An MP4 export accepts `at 30fps` or `at rate(30000, 1001)` and defaults to 30 fps. Output paths are relative to `build/`. Use portable filenames. The CLI confines input and output paths to the project.
 

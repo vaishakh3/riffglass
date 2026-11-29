@@ -37,7 +37,7 @@ function genericArguments(text) {
   return [...parts, text.slice(start)];
 }
 
-export function compile(entry, read, semantic) {
+export function compile(entry, read, semantic, resolvePackage) {
   const modules = new Map();
   const declarations = new Map();
   const visiting = new Set();
@@ -50,9 +50,17 @@ export function compile(entry, read, semantic) {
     const nodes = parse(file, read(file, via));
     for (const node of nodes) {
       if (node.kind === 'use') {
-        const resolved = posix.normalize(posix.join(posix.dirname(file), node.path));
-        if (node.path.startsWith('/') || node.path.includes('\\') || resolved.startsWith('../') || !resolved.endsWith('.rg')) {
-          fail('RG201', 'Module imports must resolve to a project-relative .rg file.', node);
+        let resolved;
+        const fromPackage = file.startsWith('@');
+        if (node.path.startsWith('@')) {
+          if (fromPackage || !resolvePackage) fail('RG201', 'Package bundles only import their own relative modules.', node);
+          resolved = resolvePackage(node.path, node.loc);
+        } else {
+          resolved = posix.normalize(posix.join(posix.dirname(file), node.path));
+          if (node.path.startsWith('/') || node.path.includes('\\') || resolved.startsWith('../') || !resolved.endsWith('.rg') ||
+              (fromPackage && resolved.split('/', 1)[0] !== file.split('/', 1)[0]) || (!fromPackage && resolved.startsWith('@'))) {
+            fail('RG201', 'Module imports must resolve to a .rg file inside their project or package.', node);
+          }
         }
         const imported = load(resolved, node);
         if (!module.imports.includes(imported)) module.imports.push(imported);

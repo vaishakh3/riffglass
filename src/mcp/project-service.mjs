@@ -11,7 +11,7 @@ const maxPreviewBytes = 1_000_000;
 
 export function sourcePath(path) {
   if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
-      path.split('/').some(part => part.endsWith('.'))) {
+      path.startsWith('packages/objects/') || path.split('/').some(part => part.endsWith('.'))) {
     throw new Diagnostic('RG401', 'Use a portable project-relative .rg file path.');
   }
   return path;
@@ -21,6 +21,13 @@ export function projectService(directory) {
   const root = realpathSync(directory);
 
   function source(path) {
+    if (path.startsWith('@')) {
+      const sources = new Map();
+      load(sources);
+      if (!sources.has(path)) throw new Diagnostic('RG402', `Locked package source ${path} is unavailable.`);
+      const text = sources.get(path);
+      return { path, text, sha256: hash(text), readOnly: true };
+    }
     sourcePath(path);
     if (!fileInside(root, path).endsWith('.rg')) throw new Diagnostic('RG401', 'The source path must resolve to a .rg file.');
     const bytes = readProjectFile(root, path, maxSource);
@@ -39,8 +46,11 @@ export function projectService(directory) {
     return {
       name: typeof project.manifest.name === 'string' ? project.manifest.name : 'Riffglass project',
       entry: project.manifest.entry, toolchain: version,
-      files: [...sources].map(([path, text]) => ({ path, bytes: Buffer.byteLength(text), sha256: hash(text) })),
+      files: [...sources].map(([path, text]) => ({ path, bytes: Buffer.byteLength(text), sha256: hash(text),
+        ...(path.startsWith('@') ? { readOnly: true } : {}),
+      })),
       targets: [...project.program.exports.values()].map(({ id, name, type, path, loc }) => ({ id, name, type, path, location: loc })),
+      ...(project.packages.length ? { packages: project.packages } : {}),
     };
   }
 
@@ -59,7 +69,9 @@ export function projectService(directory) {
         id, name, kind, type: type ?? result ?? null, location: loc,
         parameters: (params ?? []).map(({ name, annotation, fallback }) => ({ name, type: annotation, hasDefault: Boolean(fallback) })),
       }));
-    const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations };
+    const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations,
+      ...(plan.packages.length ? { packages: plan.packages } : {}),
+    };
     if (plan.value?.kind === 'grid') {
       output.grid = { width: plan.value.width, height: plan.value.height, tickRate: plan.value.tickRate,
         step: plan.value.step, draw: plan.value.draw };

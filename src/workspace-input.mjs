@@ -20,6 +20,8 @@ const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
 export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
+  z.strictObject({ kind: z.literal('bundle') }),
+  z.strictObject({ kind: z.literal('deps') }),
   z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
   z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
