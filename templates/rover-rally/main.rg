@@ -9,9 +9,20 @@ const Sunset = track(gates = [3m, 6m, 9m, 15m, 21m], width = roadWidth, finish =
 
 event CheckpointPassed(racer: EntityId, number: Int)
 
+record GateCrossing(entered: Int, expected: Int)
+enum GateDecision { Ignore, Count(number: Int) }
+
+fn decide(crossing: GateCrossing) -> GateDecision {
+    if crossing.entered == crossing.expected {
+        return GateDecision.Count(crossing.entered)
+    }
+    return GateDecision.Ignore()
+}
+
 on EnterTrigger(racer: EntityId, number: Int, next: Int) {
-    if number == next {
-        emit CheckpointPassed(racer, number)
+    match decide(GateCrossing(number, next)) {
+        Ignore {}
+        Count(passed) { emit CheckpointPassed(racer, passed) }
     }
 }
 

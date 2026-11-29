@@ -11,12 +11,28 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Clip', 'Camera', 'Video',
 ]);
-const functions = ['fn', 'asset', 'rule', 'on', 'event'];
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
+const display = type => type.replace(/(?:Record|Enum)<[^#<>]+#([^<>]+)>/g, '$1');
 const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const param = (name, annotation) => ({ name, annotation });
+const genericArity = new Map([['List', 1], ['Option', 1], ['Result', 2]]);
+
+function genericArguments(text) {
+  let depth = 0;
+  let start = 0;
+  const parts = [];
+  for (let index = 0; index < text.length; index++) {
+    if (text[index] === '<') depth++;
+    else if (text[index] === '>') depth--;
+    else if (text[index] === ',' && depth === 0) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  return [...parts, text.slice(start)];
+}
 
 export function compile(entry, read) {
   const modules = new Map();
@@ -60,17 +76,27 @@ export function compile(entry, read) {
   const owner = decl => modules.get(decl.loc.file);
 
   function annotation(type, node) {
-    if (!types.has(type) && !inside(type, 'List')) fail('RG203', `Unknown type ${type}.`, node);
-    if (inside(type, 'List')) annotation(inside(type, 'List'), node);
+    if (types.has(type)) return type;
+    const generic = type.split('<', 1)[0];
+    if (genericArity.has(generic)) {
+      const content = inside(type, generic);
+      const params = content ? genericArguments(content) : [];
+      if (params.length !== genericArity.get(generic)) {
+        fail('RG203', `${generic} needs ${genericArity.get(generic)} type argument(s).`, node);
+      }
+      return `${generic}<${params.map(parameter => annotation(parameter, node)).join(',')}>`;
+    }
+    const decl = lookup(type, owner(node), node);
+    if (decl?.kind === 'record') return `Record<${decl.id}>`;
+    if (decl?.kind === 'enum') return `Enum<${decl.id}>`;
+    fail('RG203', `Unknown type ${type}.`, node);
   }
 
-  for (const decl of declarations.values()) {
-    if (decl.result) annotation(decl.result, decl);
-    if (decl.annotation) annotation(decl.annotation, decl);
+  function checkParameters(params, kind) {
     const names = new Set();
-    for (const parameter of decl.params ?? []) {
-      annotation(parameter.annotation, parameter);
-      if (decl.kind === 'event') {
+    for (const parameter of params) {
+      parameter.annotation = annotation(parameter.annotation, parameter);
+      if (kind === 'event') {
         let type = parameter.annotation;
         let depth = 0;
         while (inside(type, 'List')) {
@@ -83,8 +109,27 @@ export function compile(entry, read) {
       }
       if (names.has(parameter.name)) fail('RG202', `Duplicate parameter ${parameter.name}.`, parameter);
       names.add(parameter.name);
-      if (parameter.fallback && ['event', 'rule', 'on'].includes(decl.kind)) {
-        fail('RG203', `Defaults are unavailable for ${decl.kind} parameters.`, parameter);
+      if (parameter.fallback && ['event', 'rule', 'on', 'enum'].includes(kind)) {
+        fail('RG203', `Defaults are unavailable for ${kind} parameters.`, parameter);
+      }
+    }
+  }
+
+  for (const decl of declarations.values()) {
+    if (decl.result) decl.result = annotation(decl.result, decl);
+    if (decl.annotation) decl.annotation = annotation(decl.annotation, decl);
+    checkParameters(decl.params ?? [], decl.kind);
+    if (['enum', 'record'].includes(decl.kind) && (types.has(decl.name) || genericArity.has(decl.name))) {
+      fail('RG203', `${decl.name} is a built-in type name.`, decl);
+    }
+    if (decl.kind === 'record') decl.result = `Record<${decl.id}>`;
+    if (decl.kind === 'enum') {
+      if (!decl.variants.length) fail('RG203', 'An enum needs at least one variant.', decl);
+      const names = new Set();
+      for (const variant of decl.variants) {
+        if (names.has(variant.name)) fail('RG202', `Duplicate variant ${variant.name}.`, variant);
+        names.add(variant.name);
+        checkParameters(variant.params, 'enum');
       }
     }
     if (decl.kind === 'asset' && decl.result !== 'Mesh') fail('RG203', 'An asset recipe returns Mesh.', decl);
@@ -96,15 +141,20 @@ export function compile(entry, read) {
   }
 
   function requireType(actual, expected, node) {
-    if (!canAssign(actual, expected)) fail('RG204', `Expected ${expected}, found ${actual}.`, node);
+    if (!canAssign(actual, expected)) fail('RG204', `Expected ${display(expected)}, found ${display(actual)}.`, node);
   }
 
-  function resolve(name, module, node) {
+  function lookup(name, module, node) {
     if (module.declarations.has(name)) return module.declarations.get(name);
     const matches = module.imports.map(imported => imported.declarations.get(name)).filter(decl => decl?.pub);
     if (matches.length > 1) fail('RG202', `Ambiguous imported declaration ${name}.`, node, matches.map(decl => decl.id));
-    if (!matches.length) fail('RG205', `Unknown name ${name}.`, node);
     return matches[0];
+  }
+
+  function resolve(name, module, node) {
+    const decl = lookup(name, module, node);
+    if (!decl) fail('RG205', `Unknown name ${name}.`, node);
+    return decl;
   }
 
   function reference(name, ctx, node) {
@@ -160,8 +210,52 @@ export function compile(entry, read) {
     ]);
   }
 
-  function method(node, ctx) {
+  function enumVariants(type) {
+    const option = inside(type, 'Option');
+    if (option) return [{ name: 'Some', params: [param('value', option)] }, { name: 'None', params: [] }];
+    const result = inside(type, 'Result');
+    if (result) {
+      const [success, failure] = genericArguments(result);
+      return [{ name: 'Ok', params: [param('value', success)] }, { name: 'Err', params: [param('error', failure)] }];
+    }
+    return declarations.get(inside(type, 'Enum'))?.variants;
+  }
+
+  function method(node, ctx, expected) {
+    if (node.target.kind === 'name' && !ctx.locals.has(node.target.name)) {
+      const name = node.target.name;
+      const receiver = lookup(name, ctx.module, node);
+      if (receiver?.kind === 'enum' || ['Option', 'Result'].includes(name) && !receiver) {
+        const type = receiver ? `Enum<${receiver.id}>` : expected;
+        if (!type || !receiver && !inside(type, name)) {
+          if (name === 'Option' && node.name === 'Some' && node.args.length === 1 &&
+              (!node.args[0].name || node.args[0].name === 'value')) {
+            const value = node.args[0].value;
+            node.variant = 'Some';
+            node.bound = [{ index: 0, value }];
+            return `Option<${expression(value, ctx)}>`;
+          }
+          fail('RG203', `Give ${name}.${node.name} an explicit ${name} type.`, node);
+        }
+        const variant = enumVariants(type).find(variant => variant.name === node.name);
+        if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node);
+        if (receiver) ctx.decl.refs.add(receiver.id);
+        node.variant = variant.name;
+        return bind(node, { params: variant.params, result: type }, ctx);
+      }
+    }
     const target = expression(node.target, ctx);
+    const item = inside(target, 'List');
+    if (item) {
+      const listMethods = {
+        length: { params: [], result: 'Int' },
+        at: { params: [param('index', 'Int')], result: `Option<${item}>` },
+        append: { params: [param('value', item)], result: target },
+        updated: { params: [param('index', 'Int'), param('value', item)], result: `Result<${target},String>` },
+      };
+      const signature = own(listMethods, node.name);
+      if (signature) return bind(node, signature, ctx);
+    }
     if (target === 'Take' && node.name === 'events') {
       if (!node.generic) fail('RG203', 'Select an event with events<EventName>().', node);
       const event = reference(node.generic, ctx, node);
@@ -180,7 +274,7 @@ export function compile(entry, read) {
       return bind(node, { params: [param('index', 'Int')], result: `Event<${event}>` }, ctx);
     }
     const signature = own(own(methods, target) ?? {}, node.name);
-    if (!signature) fail('RG205', `${target} has no method ${node.name}.`, node);
+    if (!signature) fail('RG205', `${display(target)} has no method ${node.name}.`, node);
     return bind(node, signature, ctx);
   }
 
@@ -236,19 +330,21 @@ export function compile(entry, read) {
           result = bind(node, builtin, ctx);
         } else {
           const decl = reference(name, ctx, node);
-          if (!decl.result) fail('RG203', `${name} is not a function or a recipe.`, node);
+          if (!decl.result) fail('RG203', `${name} is not callable.`, node);
           node.binding = decl.id;
           result = bind(node, decl, ctx);
         }
         break;
       }
-      case 'method': result = method(node, ctx); break;
+      case 'method': result = method(node, ctx, expected); break;
       case 'field': {
         const target = expression(node.target, ctx);
         const event = declarations.get(inside(target, 'Event'));
+        const record = declarations.get(inside(target, 'Record'));
         if (event) result = node.name === 'time' ? 'Time' : event.params.find(field => field.name === node.name)?.annotation;
+        if (record) result = record.params.find(field => field.name === node.name)?.annotation;
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
-        if (!result) fail('RG205', `${target} has no field ${node.name}.`, node);
+        if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
         break;
       }
       case 'lambda': {
@@ -267,17 +363,26 @@ export function compile(entry, read) {
 
   function block(body, ctx) {
     const locals = new Map(ctx.locals);
-    const scope = { ...ctx, locals };
+    const writable = new Set(ctx.writable);
+    const scope = { ...ctx, locals, writable };
     let returns = false;
     for (const statement of body) {
       if (returns) fail('RG203', 'Unreachable statement after a return or sequence.', statement);
       switch (statement.kind) {
-        case 'let': {
+        case 'let':
+        case 'var': {
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
-          if (statement.annotation) annotation(statement.annotation, statement);
+          if (statement.annotation) statement.annotation = annotation(statement.annotation, statement);
           const actual = expression(statement.value, scope, statement.annotation);
           if (statement.annotation) requireType(actual, statement.annotation, statement.value);
           locals.set(statement.name, statement.annotation ?? actual);
+          if (statement.kind === 'var') writable.add(statement.name);
+          break;
+        }
+        case 'assign': {
+          if (!writable.has(statement.name)) fail('RG204', `${statement.name} is not a mutable local.`, statement);
+          const type = locals.get(statement.name);
+          requireType(expression(statement.value, scope, type), type, statement.value);
           break;
         }
         case 'if': {
@@ -291,7 +396,41 @@ export function compile(entry, read) {
           const iterable = expression(statement.iterable, scope);
           const item = inside(iterable, 'List');
           if (!item) fail('RG203', 'A for loop expects a List.', statement);
+          if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
           block(statement.body, { ...scope, locals: new Map(locals).set(statement.name, item) });
+          break;
+        }
+        case 'while':
+          requireType(expression(statement.condition, scope), 'Bool', statement.condition);
+          block(statement.body, scope);
+          break;
+        case 'match': {
+          const type = expression(statement.value, scope);
+          const variants = enumVariants(type);
+          if (!variants) fail('RG203', 'Match expects an enum, Option, or Result.', statement);
+          const enumId = inside(type, 'Enum');
+          if (enumId) scope.decl.refs.add(enumId);
+          const seen = new Set();
+          let complete = true;
+          for (const arm of statement.arms) {
+            const variant = variants.find(item => item.name === arm.name);
+            if (!variant) fail('RG205', `${display(type)} has no variant ${arm.name}.`, arm);
+            if (seen.has(arm.name)) fail('RG202', `Repeated match arm ${arm.name}.`, arm);
+            if (variant.params.length !== arm.bindings.length) {
+              fail('RG206', `${arm.name} needs ${variant.params.length} payload binding(s).`, arm);
+            }
+            seen.add(arm.name);
+            const bindings = new Map(locals);
+            arm.bindings.forEach((name, index) => {
+              if (name === '_') return;
+              if (bindings.has(name)) fail('RG202', `Repeated local ${name}.`, arm);
+              bindings.set(name, variant.params[index].annotation);
+            });
+            if (!block(arm.body, { ...scope, locals: bindings })) complete = false;
+          }
+          const missing = variants.filter(variant => !seen.has(variant.name));
+          if (missing.length) fail('RG209', `Match is missing ${missing.map(variant => variant.name).join(', ')}.`, statement);
+          returns = complete;
           break;
         }
         case 'emit': {
