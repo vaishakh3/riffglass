@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,12 +124,12 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     const timeline = await success('check', { target: 'CheckpointShot' });
     assert.equal(timeline.frames, 90);
     assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '2', takeEnd: '5', speed: '1' }]);
-    assert.equal(existsSync(join(directory, 'build')), false);
+    const buildEntries = readdirSync(join(directory, 'build')).sort();
     const preview = await call('preview_frame', { target: 'CheckpointShot', frame: 30 });
     assert.equal(preview.structuredContent.data.time, '1');
     assert.equal(preview.content[1].mimeType, 'image/png');
     assert.equal(Buffer.from(preview.content[1].data, 'base64').subarray(1, 4).toString(), 'PNG');
-    assert.equal(existsSync(join(directory, 'build')), false);
+    assert.deepEqual(readdirSync(join(directory, 'build')).sort(), buildEntries);
     const built = await wait((await start({ kind: 'build', target: 'Scout' })).id);
     assert.equal(built.status, 'succeeded');
     assert.equal(built.result[0].output, 'build/assets/scout.glb');
@@ -217,5 +217,38 @@ export Slate to "slate.mp4" at 30fps
     assert.equal(frame.time, '0');
   } finally {
     await close();
+  }
+});
+
+test('reopens an earlier agent’s completed jobs and preserves artifact verification', async t => {
+  const directory = workspace(t);
+  const first = await connect(modern, directory, '--allow-jobs');
+  let built;
+  let failed;
+  try {
+    const building = await first.success('job_start', { operation: { kind: 'build', target: 'Scout' } });
+    built = await first.success('job_wait', { id: building.id });
+    assert.equal(built.status, 'succeeded');
+    const unusable = await first.success('job_start', { operation: { kind: 'render', target: 'CheckpointShot' } });
+    failed = await first.success('job_wait', { id: unusable.id });
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.diagnostic.code, 'RG402');
+  } finally {
+    await first.close();
+  }
+
+  const next = await connect(modern, directory, '--allow-jobs');
+  try {
+    const { jobs } = await next.success('job_list', { limit: 2 });
+    assert.deepEqual(jobs.map(job => [job.id, job.status]), [[failed.id, 'failed'], [built.id, 'succeeded']]);
+    assert.deepEqual(await next.success('job_status', { id: failed.id }), failed);
+    assert.deepEqual(await next.success('job_status', { id: built.id }), built);
+    const artifact = built.artifacts.find(file => file.mimeType === 'model/gltf-binary');
+    const linked = await next.client.readResource({ uri: artifact.uri });
+    assert.equal(linked.contents[0].mimeType, artifact.mimeType);
+    writeFileSync(join(directory, artifact.path), 'replaced');
+    await assert.rejects(next.client.readResource({ uri: artifact.uri }), /replaced/);
+  } finally {
+    await next.close();
   }
 });

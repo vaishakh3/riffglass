@@ -2,11 +2,10 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Diagnostic } from '../diagnostic.mjs';
-import { hash, readProjectFile } from '../project.mjs';
+import { hash } from '../project.mjs';
+import { artifactPath, compareJobs, historyLimit, jobHistory, readArtifact, terminal } from './history.mjs';
 
 const cli = fileURLToPath(new URL('../../bin/riffglass.mjs', import.meta.url));
-const terminal = new Set(['succeeded', 'failed', 'cancelled']);
-const maxHistory = 64;
 const maxQueue = 8;
 const outputLimit = 1024 * 1024;
 export const artifactLimit = 4 * 1024 * 1024;
@@ -14,12 +13,12 @@ export const artifactLimit = 4 * 1024 * 1024;
 function snapshotArtifacts(root, result) {
   const outputs = Array.isArray(result) ? result : [result];
   const paths = [...new Set(outputs.flatMap(item => ['output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
-    .filter(path => typeof path === 'string' && /^(?:build|takes|media\/objects)\//.test(path)))];
+    .filter(path => typeof path === 'string' && artifactPath.test(path)))];
   let availableBytes = 16 * 1024 * 1024;
   return paths.slice(0, 256).map(path => {
     try {
       if (availableBytes <= 0) return { path };
-      const bytes = readProjectFile(root, path, Math.min(artifactLimit, availableBytes));
+      const bytes = readArtifact(root, path, Math.min(artifactLimit, availableBytes));
       availableBytes -= bytes.length;
       return { path, bytes: bytes.length, sha256: hash(bytes) };
     } catch {
@@ -67,27 +66,34 @@ function signalTree(child, signal) {
 export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
   const jobs = new Map();
   const queue = [];
+  const history = jobHistory(root);
   let active;
   let closed = false;
 
-  const view = ({ id, kind, target, status, createdAt, startedAt, finishedAt, result, files, diagnostic }) => ({
+  const view = ({ id, kind, target, status, createdAt, startedAt, finishedAt, result, files, diagnostic, historyError }) => ({
     id, kind, ...(target ? { target } : {}), status, createdAt,
     ...(startedAt ? { startedAt } : {}), ...(finishedAt ? { finishedAt } : {}),
     ...(result === undefined ? {} : { result, files }), ...(diagnostic ? { diagnostic } : {}),
+    ...(historyError ? { historyError } : {}),
   });
 
   function find(id) {
-    const job = jobs.get(id);
-    if (!job) throw new Diagnostic('RG412', 'Job handle is unavailable. Start a job on the current MCP connection.');
+    const job = jobs.get(id) ?? history.get(id);
+    if (!job) throw new Diagnostic('RG412', 'Job handle is unavailable in the active queue or project history.');
     return job;
   }
 
   function finish(job, status, extras = {}) {
     Object.assign(job, extras, { status, finishedAt: new Date().toISOString() });
+    try {
+      history.put(view(job));
+    } catch (error) {
+      job.historyError = { code: 'RG415', message: error.message };
+    }
     for (const notify of job.waiters) notify(view(job));
     job.waiters.clear();
     const finished = [...jobs.values()].filter(record => terminal.has(record.status));
-    while (finished.length > maxHistory) jobs.delete(finished.shift().id);
+    while (finished.length > historyLimit) jobs.delete(finished.shift().id);
   }
 
   function launch() {
@@ -190,5 +196,11 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
     if (active) cancel(active.id);
   }
 
-  return { start, cancel, wait, status: id => view(find(id)), busy: () => Boolean(active || queue.length), close };
+  function list(limit) {
+    const records = new Map(history.list().map(job => [job.id, job]));
+    for (const job of jobs.values()) records.set(job.id, view(job));
+    return [...records.values()].sort(compareJobs).slice(0, limit).map(({ files, result, ...summary }) => summary);
+  }
+
+  return { start, cancel, wait, list, status: id => view(find(id)), busy: () => Boolean(active || queue.length), close };
 }
