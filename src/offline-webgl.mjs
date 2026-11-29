@@ -95,15 +95,26 @@ export async function openOfflineWebGL(width, height, executablePath) {
   let browser;
   try {
     browser = await chromium.launch({ headless: true, executablePath });
-    const page = await browser.newPage();
-    await page.route('**/*', route => route.abort());
-    await page.evaluate(({ script }) => {
-      const entry = document.createElement('script');
-      entry.textContent = script;
-      document.head.appendChild(entry);
-    }, { script: `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch});` });
-    const profile = await page.evaluate(() => window.rendererProfile);
-    if (!profile) throw new Error('Chrome did not initialize WebGL2.');
+    const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch});`;
+    async function newRenderer() {
+      const page = await browser.newPage();
+      try {
+        await page.route('**/*', route => route.abort());
+        await page.evaluate(source => {
+          const entry = document.createElement('script');
+          entry.textContent = source;
+          document.head.appendChild(entry);
+        }, script);
+        const reported = await page.evaluate(() => window.rendererProfile);
+        if (!reported) throw new Error('Chrome did not initialize WebGL2.');
+        return { page, reported };
+      } catch (error) {
+        await page.close();
+        throw error;
+      }
+    }
+    const { page, reported: profile } = await newRenderer();
+    let secondary;
     const definitions = new WeakMap();
     let nextScene = 0;
     return {
@@ -119,7 +130,34 @@ export async function openOfflineWebGL(width, height, executablePath) {
             caption: scene.caption, eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };
         });
         try {
-          const pngs = await page.evaluate(({ used, frames }) => window.renderRaceFrames(used, frames), { used: [...used], frames });
+          const capture = (destination, frames) => destination.evaluate(
+            ({ used, frames }) => window.renderRaceFrames(used, frames), { used: [...used], frames },
+          );
+          let pngs;
+          if (width * height >= 1280 * 720 && frames.length > 4) {
+            if (secondary === undefined) {
+              secondary = null;
+              try {
+                const additional = await newRenderer();
+                if (JSON.stringify(additional.reported) === JSON.stringify(profile)) secondary = additional.page;
+                else await additional.page.close();
+              } catch {
+                // The primary context retains the same output profile.
+              }
+            }
+            if (secondary) {
+              const middle = Math.ceil(frames.length / 2);
+              const tail = frames.slice(middle);
+              const [first, second] = await Promise.allSettled([capture(page, frames.slice(0, middle)), capture(secondary, tail)]);
+              if (first.status === 'rejected') throw first.reason;
+              if (second.status === 'rejected') {
+                await secondary.close().catch(() => {});
+                secondary = null;
+              }
+              pngs = [...first.value, ...(second.status === 'fulfilled' ? second.value : await capture(page, tail))];
+            }
+          }
+          pngs ??= await capture(page, frames);
           return pngs.map(png => Buffer.from(png, 'base64'));
         } catch (error) {
           throw new Diagnostic('RG408', 'WebGL frame capture failed.', undefined, [error.message]);

@@ -185,7 +185,8 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
     for (const event of clip.take.events) {
       const time = core.tickTime(event.tick, clip.take.tickRate);
       if (core.compare(time, clip.start) < 0 || core.compare(time, clip.end) >= 0) continue;
-      const cue = sampleBoundary(core.add(start, core.sub(time, clip.start)), sampleRate);
+      const relative = core.div(core.sub(time, clip.start), clip.speed ?? core.one);
+      const cue = sampleBoundary(core.add(start, relative), sampleRate);
       const audible = Number((clipEnd < last ? clipEnd : last) - cue);
       const begin = Math.max(0, Number(first - cue));
       const length = Math.min(Math.round(sampleRate * 0.22), audible);

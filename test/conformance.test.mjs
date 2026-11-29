@@ -237,6 +237,24 @@ test('places fractional-rate boundaries exactly and mixes split cue ranges witho
   assert.ok(tail.subarray(0, 2048).some(value => value !== 0));
 });
 
+test('seeks a retimed checkpoint on exact frame and audio boundaries', t => {
+  const { project, directory, replace } = fixture(t);
+  capture(project, 'TimeTrial3D', 'takes/final.take');
+  replace('main.rg', 'sequence [clip.withCamera', 'sequence [clip.retime(3, 2).withCamera');
+  replace('main.rg', 'to "film/checkpoint.mp4" at 30fps', 'to "film/checkpoint.mp4" at rate(30000, 1001)');
+  const revised = loadProject(directory);
+  const plan = revised.plan(revised.target('CheckpointShot'));
+  const edit = core.timeline(plan.value);
+  assert.equal(core.show(edit.duration), '2');
+  assert.equal(Number(core.ceil(core.mul(edit.duration, plan.fps))), 60);
+  assert.ok(edit.sample(core.frameTime(20, plan.fps)).state.z >= 9000);
+  assert.ok(edit.sample(core.frameTime(19, plan.fps)).state.z < 9000);
+  assert.equal(edit.sample(core.fraction(2n, 3n)).state.z, 9000);
+  const wav = mixWav(edit).subarray(44);
+  assert.ok(wav.subarray(31_996 * 4, 32_000 * 4).every(value => value === 0));
+  assert.ok(wav.subarray(32_001 * 4, 32_014 * 4).some(value => value !== 0));
+});
+
 test('encodes and independently decodes the 90-frame MP4', { skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' }, t => {
   const { run, directory } = fixture(t);
   run('capture', 'TimeTrial3D');
@@ -260,7 +278,7 @@ test('resumes a WebGL movie from verified out-of-order frames', {
 }, t => {
   const { run, file } = fixture(t);
   run('capture', 'TimeTrial3D');
-  const profile = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '160x90'];
+  const profile = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '1280x720'];
   const first = run('render', 'CheckpointShot', ...profile, '--frame', '30');
   const original = hash(readFileSync(file(first.output)));
   const range = run('render', 'CheckpointShot', ...profile, '--range', '28:32');

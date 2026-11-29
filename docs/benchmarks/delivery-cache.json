@@ -24,13 +24,13 @@
   },
   "repetitions": 3,
   "medianMs": {
-    "cold": 5914.326916000001,
-    "warm": 67.0184589999999
+    "cold": 4301.681333,
+    "warm": 64.62120899999991
   },
   "runs": [
     {
       "cold": {
-        "elapsedMs": 5914.326916000001,
+        "elapsedMs": 4920.166667,
         "browserStarted": true,
         "reusedFrames": 0,
         "reusedDelivery": false,
@@ -38,7 +38,7 @@
         "movieSHA256": "77e92ef77c1e15c3f7807cb6a13001ef39d4725b76934dfff4ac9da1961e35d9"
       },
       "warm": {
-        "elapsedMs": 67.0184589999999,
+        "elapsedMs": 64.62120899999991,
         "browserStarted": false,
         "reusedFrames": 90,
         "reusedDelivery": true,
@@ -48,7 +48,7 @@
     },
     {
       "cold": {
-        "elapsedMs": 5960.610208000001,
+        "elapsedMs": 4256.383749999999,
         "browserStarted": true,
         "reusedFrames": 0,
         "reusedDelivery": false,
@@ -56,7 +56,7 @@
         "movieSHA256": "77e92ef77c1e15c3f7807cb6a13001ef39d4725b76934dfff4ac9da1961e35d9"
       },
       "warm": {
-        "elapsedMs": 68.48908400000073,
+        "elapsedMs": 65.39783399999942,
         "browserStarted": false,
         "reusedFrames": 90,
         "reusedDelivery": true,
@@ -66,7 +66,7 @@
     },
     {
       "cold": {
-        "elapsedMs": 5784.418917000001,
+        "elapsedMs": 4301.681333,
         "browserStarted": true,
         "reusedFrames": 0,
         "reusedDelivery": false,
@@ -74,7 +74,7 @@
         "movieSHA256": "77e92ef77c1e15c3f7807cb6a13001ef39d4725b76934dfff4ac9da1961e35d9"
       },
       "warm": {
-        "elapsedMs": 66.4789579999997,
+        "elapsedMs": 63.851582999999664,
         "browserStarted": false,
         "reusedFrames": 90,
         "reusedDelivery": true,

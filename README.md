@@ -65,7 +65,7 @@ Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shu
 
 The timed stage covers GPU drawing and browser PNG capture. At 1080p the pipelines delivered essentially the same throughput. [Film methodology](docs/benchmarks/README.md#film-frame-delivery) · [360p samples and frame hashes](docs/benchmarks/checkpoint-film.json) · [1080p samples and frame hashes](docs/benchmarks/checkpoint-film-1080p.json)
 
-**Verified 1080p re-delivery took 67 ms median**, down from 5.91 s median for the cold Riffglass job. The warm run verified all 90 PNGs and the published WAV and MP4 by SHA-256. It skipped browser startup, rasterization and re-encoding, and returned the byte-identical 90-frame movie. [Cold and warm delivery proof](docs/benchmarks/delivery-cache.json)
+**Parallel 1080p delivery took 4.30 s median**, down from 5.91 s with one capture context. Verified re-delivery took **65 ms median**. All runs produced the same H.264/AAC movie bytes. The warm run verified all 90 PNGs and the published WAV and MP4 by SHA-256. It skipped browser startup, rasterization and re-encoding, and returned the byte-identical 90-frame movie. [Parallel delivery timings](docs/benchmarks/delivery-cache.json) · [Single-context timings](docs/benchmarks/delivery-cache-single.json)
 
 | Asset-to-film check | Measured result |
 | --- | --- |
@@ -121,6 +121,8 @@ export CheckpointShot to "film/checkpoint.mp4" at 30fps
 ```
 
 The demo crosses gate three at tick **180** at **60 Hz**. The editor reads take time **[2 s, 5 s)**. The crossing lands on output frame **30** and the export contains **90 frames**. If an event query matches zero or multiple times, the CLI reports the available timestamps.
+
+Add `.retime(3, 2)` to play the same clip at 1.5× speed. Riffglass keeps the event, frame and audio sample positions aligned with rational time.
 
 ![Three-second checkpoint clip with a lime flash on the frame where Scout passes the gate](docs/media/checkpoint.gif)
 

@@ -32,6 +32,7 @@ export function createCore() {
   const asNumber = ({ n, d }) => Number(n) / Number(d);
   const show = ({ n, d }) => d === 1n ? String(n) : `${n}/${d}`;
   const zero = fraction(0n);
+  const one = fraction(1n);
   const ceil = ({ n, d }) => n / d + (n % d > 0n ? 1n : 0n);
   const frameTime = (frame, fps) => div(fraction(BigInt(frame)), fps);
   const tickTime = (tick, rate) => fraction(BigInt(tick), BigInt(rate));
@@ -271,6 +272,17 @@ export function createCore() {
           }
           return { ...target, camera: a };
         case 'withCaption': return { ...target, caption: a };
+        case 'retime': {
+          if (a < 1 || b < 1 || a > 100_000 || b > 100_000) {
+            fault('RG307', 'Retiming needs positive integer terms no larger than 100,000.');
+          }
+          const ratio = fraction(BigInt(a), BigInt(b));
+          const speed = mul(target.speed ?? one, ratio);
+          if (compare(speed, fraction(1n, 20n)) < 0 || compare(speed, fraction(20n)) > 0) {
+            fault('RG307', 'Combined clip speed must be between 1/20× and 20×.');
+          }
+          return { ...target, speed, duration: div(target.duration, ratio) };
+        }
       }
     }
 
@@ -404,6 +416,17 @@ export function createCore() {
     return { step, snapshot, take, replay, hashState };
   }
 
+  function firstAfter(items, within) {
+    let low = 0;
+    let high = items.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (within(items[middle])) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
   function timeline(clips) {
     let duration = zero;
     const segments = clips.map(clip => {
@@ -415,12 +438,15 @@ export function createCore() {
     return {
       duration, segments,
       sample(time) {
-        const segment = segments.find(({ start, end }) => compare(time, start) >= 0 && compare(time, end) < 0);
-        if (!segment) fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(duration)}s).`);
+        const segment = segments[firstAfter(segments, ({ end }) => compare(end, time) <= 0)];
+        if (!segment || compare(time, segment.start) < 0) {
+          fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(duration)}s).`);
+        }
         const { clip, start } = segment;
         const local = sub(time, start);
         if (clip.kind !== 'take') return { ...clip, progress: asNumber(div(local, clip.duration)) };
-        const takeTime = add(clip.start, local);
+        const speed = clip.speed ?? one;
+        const takeTime = add(clip.start, mul(local, speed));
         const { take } = clip;
         const exact = mul(takeTime, fraction(BigInt(take.tickRate)));
         const index = Number(exact.n / exact.d) - take.startTick;
@@ -429,16 +455,16 @@ export function createCore() {
         const after = take.samples[index + 1] ?? before;
         const [x, z, steer] = before.map((coordinate, axis) => coordinate + (after[axis] - coordinate) * mix);
         const tick = index + take.startTick;
-        const eventIndex = take.events.findLastIndex(event => event.tick <= tick);
-        const latest = take.events[eventIndex];
+        const latest = take.events[firstAfter(take.events, event => event.tick <= tick) - 1];
         const next = take.scene.course.gates.filter(gate => z >= gate).length + 1;
         return {
           kind: 'race', game: { ...take.scene, view: 'chase' }, state: { x, z, steer, next, tick },
-          camera: clip.camera, caption: clip.caption, eventAge: latest ? (asNumber(exact) - latest.tick) / take.tickRate : Infinity,
+          camera: clip.camera, caption: clip.caption,
+          eventAge: latest ? (asNumber(exact) - latest.tick) / (take.tickRate * asNumber(speed)) : Infinity,
         };
       },
     };
   }
 
-  return { createEvaluator, makeRace, timeline, fraction, decimal, zero, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+  return { createEvaluator, makeRace, timeline, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
