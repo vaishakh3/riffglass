@@ -26,6 +26,7 @@ export const builtins = {
     parameter('title', 'String'), parameter('subtitle', 'String'), parameter('duration', 'Time'),
   ], result: 'Clip' },
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
+  compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
   seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
 };
@@ -45,5 +46,6 @@ export const methods = {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
+    trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
   },
 };

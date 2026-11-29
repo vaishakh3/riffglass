@@ -255,6 +255,26 @@ test('seeks a retimed checkpoint on exact frame and audio boundaries', t => {
   assert.ok(wav.subarray(32_001 * 4, 32_014 * 4).some(value => value !== 0));
 });
 
+test('normalizes nested trims and retimes into exact picture and audio windows', t => {
+  const { project, directory, replace } = fixture(t);
+  capture(project, 'TimeTrial3D', 'takes/final.take');
+  replace('main.rg', /    sequence \[clip\.withCamera[^\n]+/, `    let reel = compose([card("LEAD", "TITLE", 1s), clip, card("END", "TITLE", 1s)])
+    sequence [reel.trim(500ms, 3500ms).retime(2).withCaption("CUT")]`);
+  const revised = loadProject(directory);
+  const plan = revised.plan(revised.target('CheckpointShot'));
+  const edit = core.timeline(plan.value);
+  assert.equal(core.show(edit.duration), '3/2');
+  assert.deepEqual(edit.segments.map(segment => core.show(segment.start)), ['0', '1/4']);
+  const title = edit.sample(core.zero);
+  assert.equal(title.progress, 0.5);
+  assert.equal(title.caption, 'CUT');
+  assert.equal(edit.sample(core.fraction(1n, 4n)).state.z, 6000);
+  assert.equal(edit.sample(core.fraction(3n, 4n)).state.z, 9000);
+  const wav = mixWav(edit).subarray(44);
+  assert.ok(wav.subarray(35_990 * 4, 36_000 * 4).every(byte => byte === 0));
+  assert.ok(wav.subarray(36_001 * 4, 36_012 * 4).some(byte => byte !== 0));
+});
+
 test('encodes and independently decodes the 90-frame MP4', { skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' }, t => {
   const { run, directory } = fixture(t);
   run('capture', 'TimeTrial3D');

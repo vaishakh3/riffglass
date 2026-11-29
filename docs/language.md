@@ -54,6 +54,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
 - `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.
 - `clip.retime(numerator, denominator = 1)` plays the clip at an exact speed ratio, shortening or extending its duration while preserving its source window. Chained ratios multiply. Recorded cue positions follow the same ratio, and their synthesized sound envelopes stay in delivery time.
+- `compose([clips])` wraps a sequence as one clip. `clip.trim(start, end)` takes a half-open window in that clip’s current playback time. Trims and speed ratios can wrap nested sequences. Rendering and the audio mix share the same normalized clip intervals.
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Simulation, captures and film samples

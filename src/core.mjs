@@ -231,6 +231,9 @@ export function createCore() {
         case 'showcase':
           if (compare(b, zero) <= 0) fault('RG302', 'Showcase duration must be positive.');
           return { kind: 'showcase', mesh: a, duration: b };
+        case 'compose':
+          if (!a.length) fault('RG307', 'A composition needs at least one clip.');
+          return { kind: 'composition', clips: a, duration: a.reduce((duration, clip) => add(duration, clip.duration), zero) };
         case 'rate':
           if (a <= 0 || b <= 0 || a / b > 240 || a > 1_000_000 || b > 1_000_000) {
             fault('RG302', 'Frame rate must be positive and at most 240 fps.');
@@ -311,6 +314,11 @@ export function createCore() {
           }
           return { ...target, camera: a };
         case 'withCaption': return { ...target, caption: a };
+        case 'trim':
+          if (compare(a, zero) < 0 || compare(b, target.duration) > 0 || compare(a, b) >= 0) {
+            fault('RG307', `Trim [${show(a)}s, ${show(b)}s) must fit inside [0s, ${show(target.duration)}s).`);
+          }
+          return { kind: 'trim', clip: target, start: a, duration: sub(b, a) };
         case 'retime': {
           if (a < 1 || b < 1 || a > 100_000 || b > 100_000) {
             fault('RG307', 'Retiming needs positive integer terms no larger than 100,000.');
@@ -470,12 +478,55 @@ export function createCore() {
 
   function timeline(clips) {
     let duration = zero;
-    const segments = clips.map(clip => {
+    const segments = [];
+    let nodes = 0;
+    const minimum = (a, b) => compare(a, b) <= 0 ? a : b;
+    const maximum = (a, b) => compare(a, b) >= 0 ? a : b;
+
+    function flatten(clip, from, until, outerSpeed, caption, depth) {
+      if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
+      const speed = clip.speed ?? one;
+      const effectiveSpeed = mul(outerSpeed, speed);
+      const sourceStart = mul(from, speed);
+      const sourceEnd = mul(until, speed);
+      const inheritedCaption = caption ?? clip.caption;
+      if (clip.kind === 'trim') {
+        flatten(clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, depth + 1);
+        return;
+      }
+      if (clip.kind === 'composition') {
+        let childStart = zero;
+        for (const child of clip.clips) {
+          const childEnd = add(childStart, child.duration);
+          const first = maximum(sourceStart, childStart);
+          const last = minimum(sourceEnd, childEnd);
+          if (compare(first, last) < 0) {
+            flatten(child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, depth + 1);
+          }
+          if (compare(childEnd, sourceEnd) >= 0) break;
+          childStart = childEnd;
+        }
+        return;
+      }
+
+      const outputDuration = div(sub(until, from), outerSpeed);
+      const leaf = { ...clip, duration: outputDuration, caption: inheritedCaption };
+      if (clip.kind === 'take') {
+        leaf.start = add(clip.start, sourceStart);
+        leaf.end = add(clip.start, sourceEnd);
+        leaf.speed = effectiveSpeed;
+      } else {
+        const sourceDuration = mul(clip.duration, speed);
+        leaf.progressOffset = div(sourceStart, sourceDuration);
+        leaf.progressRate = div(effectiveSpeed, sourceDuration);
+      }
       const start = duration;
-      duration = add(duration, clip.duration);
-      return { clip, start, end: duration };
-    });
-    if (!segments.length) fault('RG307', 'A video needs at least one clip.');
+      duration = add(duration, outputDuration);
+      segments.push({ clip: leaf, start, end: duration });
+    }
+
+    if (!clips.length) fault('RG307', 'A video needs at least one clip.');
+    for (const clip of clips) flatten(clip, zero, clip.duration, one, undefined, 0);
     return {
       duration, segments,
       sample(time) {
@@ -485,7 +536,9 @@ export function createCore() {
         }
         const { clip, start } = segment;
         const local = sub(time, start);
-        if (clip.kind !== 'take') return { ...clip, progress: asNumber(div(local, clip.duration)) };
+        if (clip.kind !== 'take') {
+          return { ...clip, progress: asNumber(add(clip.progressOffset, mul(local, clip.progressRate))) };
+        }
         const speed = clip.speed ?? one;
         const takeTime = add(clip.start, mul(local, speed));
         const { take } = clip;

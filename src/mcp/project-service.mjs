@@ -19,8 +19,6 @@ export function sourcePath(path) {
 
 export function projectService(directory) {
   const root = realpathSync(directory);
-  // Allow opening a broken project so an agent can help repair its source.
-  readProjectFile(root, 'riffglass.json', 64_000);
 
   function source(path) {
     sourcePath(path);

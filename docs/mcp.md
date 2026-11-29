@@ -27,7 +27,7 @@ A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its fi
 | Launch option | Capability |
 | --- | --- |
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
-| `--allow-write` | Adds revision-checked source-file creation and replacement |
+| `--allow-write` | Adds template initialization and revision-checked source-file creation and replacement |
 | `--allow-jobs` | Adds project-local builds, scripted captures, replay checks, and film renders |
 | `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
 | `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
@@ -36,6 +36,7 @@ A host controls these launch options. Source operations are confined to the sele
 
 ## Author with a tool client
 
+- In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, or `motion` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.

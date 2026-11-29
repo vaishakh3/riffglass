@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-import { constants, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
 import { build, capture, render, renderWebGL, replay } from '../src/jobs.mjs';
+import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
-const template = new URL('../templates/rover-rally/', import.meta.url);
+const template = templateDirectory('rover-rally');
 const help = `Riffglass ${version}
 
 Usage: riffglass <command> [target] [options]
 
-  init [directory]       Create a Rover Rally project
+  init [directory]       Create a project from a template
   check                 Compile the project
   check <target>         Compile and resolve inputs for one target
   build [target]         Build assets and standalone web games
@@ -25,6 +25,7 @@ Usage: riffglass <command> [target] [options]
 
 Options:
   --project <directory>  Use this project (working directory by default)
+  --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
   --out <takes/path>     Set capture alias (default takes/final.take)
   --ticks <number>       Limit a scripted capture
@@ -50,16 +51,6 @@ function report(value, note) {
   console.log(structured ? JSON.stringify(value) : note);
 }
 
-function initialize(directory) {
-  const root = resolve(directory);
-  const files = ['riffglass.json', 'riffglass.lock.json', 'main.rg', 'kit.rg'];
-  const occupied = files.find(file => existsSync(resolve(root, file)));
-  if (occupied) throw new Diagnostic('RG401', `Refusing to replace existing ${occupied} in ${root}.`);
-  mkdirSync(root, { recursive: true });
-  for (const file of files) copyFileSync(new URL(file, template), resolve(root, file), constants.COPYFILE_EXCL);
-  return root;
-}
-
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -69,6 +60,7 @@ try {
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
+      template: { type: 'string' },
     },
   });
   structured = values.json;
@@ -93,6 +85,7 @@ try {
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
       if (command !== 'mcp' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp.`);
     }
+    if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
@@ -101,8 +94,8 @@ try {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
     }
     if (command === 'init') {
-      const root = initialize(name ?? values.project ?? '.');
-      report({ output: root }, `Created Rover Rally in ${root}`);
+      const created = initializeProject(name ?? values.project ?? '.', values.template);
+      report(created, `Created ${created.template} project in ${created.output}`);
     } else if (command === 'mcp') {
       if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'MCP GPU jobs require --allow-jobs.');
       if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', 'MCP --chrome requires --allow-gpu.');
