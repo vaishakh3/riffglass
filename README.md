@@ -185,9 +185,13 @@ node bin/riffglass.mjs mcp --project templates/rover-rally --allow-write --allow
 
 Configure your MCP host to launch that command over stdio. [Client configuration and tool reference](docs/mcp.md)
 
+## Edit in VS Code
+
+Open a Riffglass project with the repository's VS Code extension for syntax highlighting, live unit errors, type hovers, and cross-file navigation and rename. The extension uses the same compiler as the CLI. Other editors can launch `riffglass lsp --project /path/to/project` over stdio. [Setup and editor tests](docs/editor.md)
+
 ## Project status
 
-**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included sample. The 1.0 PRD also calls for Studio, a language server, a package registry, native builds, production media workflows, and certified profiles. Those are open milestones. [Engineering decisions and release gates](docs/engineering.md)
+**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require Studio, a package registry, native builds, expanded media and game workflows, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
 
 ```sh
 npm test

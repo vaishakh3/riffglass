@@ -169,7 +169,7 @@ export function validateTake(take, path, location) {
   return take;
 }
 
-export function loadProject(directory, sources = new Map(), { overlay, sourceBudget = Infinity, fileBudget = Infinity } = {}) {
+export function loadProject(directory, sources = new Map(), { overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic } = {}) {
   const root = realpathSync(directory);
   const get = (path, limit, location) => readProjectFile(root, path, limit, location);
   const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
@@ -194,7 +194,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
     }
     sources.set(file, source);
     return source;
-  });
+  }, semantic);
   const target = name => {
     const item = program.exports.get(name);
     if (!item) throw new Diagnostic('RG404', `Unknown target ${name}.`, undefined, [`Available exports: ${[...program.exports.keys()].join(', ')}.`]);
@@ -215,7 +215,8 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
     const value = evaluator.evaluate(item.id);
     if (item.type === 'Game' && value.kind === 'grid') core.makeGridGame(value, evaluator);
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const encode = (key, entry) => ['loc', 'refs', 'effects'].includes(key) ? undefined : entry;
+    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'effects']);
+    const encode = (key, entry) => compilerMetadata.has(key) ? undefined : entry;
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));

@@ -13,7 +13,9 @@ const types = new Set([
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
-const display = type => type.replace(/(?:Record|Enum)<[^#<>]+#([^<>]+)>/g, '$1');
+export const displayType = type => type.replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
+  (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
+const display = displayType;
 const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const param = (name, annotation) => ({ name, annotation });
@@ -34,7 +36,7 @@ function genericArguments(text) {
   return [...parts, text.slice(start)];
 }
 
-export function compile(entry, read) {
+export function compile(entry, read, semantic) {
   const modules = new Map();
   const declarations = new Map();
   const visiting = new Set();
@@ -63,6 +65,7 @@ export function compile(entry, read) {
         node.effects = new Map();
         module.declarations.set(node.name, node);
         declarations.set(node.id, node);
+        semantic?.define(node, node.kind);
       }
     }
     visiting.delete(file);
@@ -74,28 +77,53 @@ export function compile(entry, read) {
   const checked = new Set();
   const checking = new Set();
   const owner = decl => modules.get(decl.loc.file);
+  if (semantic) {
+    for (const module of modules.values()) {
+      const visible = new Map(module.declarations);
+      const ambiguous = new Set();
+      for (const imported of module.imports) for (const [name, decl] of imported.declarations) {
+        if (!decl.pub || module.declarations.has(name)) continue;
+        if (visible.has(name)) ambiguous.add(name);
+        visible.set(name, decl);
+      }
+      for (const name of ambiguous) visible.delete(name);
+      semantic.visible(module.file, visible);
+    }
+  }
 
-  function annotation(type, node) {
-    if (types.has(type)) return type;
+  function annotation(type, node, names) {
+    const token = names?.next().value ?? node;
+    if (types.has(type)) {
+      semantic?.detail(token.loc, type);
+      return type;
+    }
     const generic = type.split('<', 1)[0];
     if (genericArity.has(generic)) {
+      semantic?.detail(token.loc, generic);
       const content = inside(type, generic);
       const params = content ? genericArguments(content) : [];
       if (params.length !== genericArity.get(generic)) {
         fail('RG203', `${generic} needs ${genericArity.get(generic)} type argument(s).`, node);
       }
-      return `${generic}<${params.map(parameter => annotation(parameter, node)).join(',')}>`;
+      return `${generic}<${params.map(parameter => annotation(parameter, node, names)).join(',')}>`;
     }
-    const decl = lookup(type, owner(node), node);
-    if (decl?.kind === 'record') return `Record<${decl.id}>`;
-    if (decl?.kind === 'enum') return `Enum<${decl.id}>`;
-    fail('RG203', `Unknown type ${type}.`, node);
+    const decl = lookup(type, owner(node), token);
+    if (decl?.kind === 'record' || decl?.kind === 'enum') {
+      semantic?.reference(decl, token.loc);
+      return `${decl.kind === 'record' ? 'Record' : 'Enum'}<${decl.id}>`;
+    }
+    fail('RG203', `Unknown type ${type}.`, token);
+  }
+
+  function checkAnnotation(node, property) {
+    return annotation(node[property], node, node[`${property}Names`]?.values());
   }
 
   function checkParameters(params, kind) {
     const names = new Set();
     for (const parameter of params) {
-      parameter.annotation = annotation(parameter.annotation, parameter);
+      parameter.annotation = checkAnnotation(parameter, 'annotation');
+      semantic?.define(parameter, kind === 'event' || kind === 'record' ? 'field' : 'parameter');
       if (kind === 'event') {
         let type = parameter.annotation;
         let depth = 0;
@@ -116,8 +144,8 @@ export function compile(entry, read) {
   }
 
   for (const decl of declarations.values()) {
-    if (decl.result) decl.result = annotation(decl.result, decl);
-    if (decl.annotation) decl.annotation = annotation(decl.annotation, decl);
+    if (decl.result) decl.result = checkAnnotation(decl, 'result');
+    if (decl.annotation) decl.annotation = checkAnnotation(decl, 'annotation');
     checkParameters(decl.params ?? [], decl.kind);
     if (['enum', 'record'].includes(decl.kind) && (types.has(decl.name) || genericArity.has(decl.name))) {
       fail('RG203', `${decl.name} is a built-in type name.`, decl);
@@ -130,6 +158,7 @@ export function compile(entry, read) {
         if (names.has(variant.name)) fail('RG202', `Duplicate variant ${variant.name}.`, variant);
         names.add(variant.name);
         checkParameters(variant.params, 'enum');
+        semantic?.define(variant, 'variant');
       }
     }
     if (decl.kind === 'asset' && decl.result !== 'Mesh') fail('RG203', 'An asset recipe returns Mesh.', decl);
@@ -160,13 +189,14 @@ export function compile(entry, read) {
   function reference(name, ctx, node) {
     const decl = resolve(name, ctx.module, node);
     ctx.decl.refs.add(decl.id);
+    semantic?.reference(decl, node.genericLoc ?? node.nameLoc ?? node.loc);
     return decl;
   }
 
   function bind(node, signature, ctx) {
     const used = new Set();
     let named = false;
-    node.bound = node.args.map(({ name, value }, position) => {
+    node.bound = node.args.map(({ name, nameLoc, value }, position) => {
       if (name) named = true;
       else if (named) fail('RG206', 'Positional arguments must precede named arguments.', value);
       const index = name ? signature.params.findIndex(parameter => parameter.name === name) : position;
@@ -174,6 +204,7 @@ export function compile(entry, read) {
       if (!parameter) fail('RG206', name ? `Unknown argument ${name}.` : 'Too many arguments.', value);
       if (used.has(index)) fail('RG206', `Repeated argument ${parameter.name}.`, value);
       used.add(index);
+      if (nameLoc) semantic?.reference(parameter, nameLoc);
       requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value);
       return { index, value };
     });
@@ -239,7 +270,11 @@ export function compile(entry, read) {
         }
         const variant = enumVariants(type).find(variant => variant.name === node.name);
         if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node);
-        if (receiver) ctx.decl.refs.add(receiver.id);
+        if (receiver) {
+          ctx.decl.refs.add(receiver.id);
+          semantic?.reference(receiver, node.target.loc);
+          semantic?.reference(variant, node.loc);
+        }
         node.variant = variant.name;
         return bind(node, { params: variant.params, result: type }, ctx);
       }
@@ -286,6 +321,7 @@ export function compile(entry, read) {
         if (!Number.isFinite(Number(node.value)) || (result === 'Int' && !Number.isSafeInteger(Number(node.value)))) {
           fail('RG203', 'Numeric literal is out of range.', node);
         }
+        semantic?.detail(node.loc, result, node.unit);
         break;
       case 'bool': result = 'Bool'; break;
       case 'string': result = 'String'; break;
@@ -302,7 +338,10 @@ export function compile(entry, read) {
         break;
       }
       case 'name': {
-        if (ctx.locals.has(node.name)) result = ctx.locals.get(node.name);
+        if (ctx.locals.has(node.name)) {
+          result = ctx.locals.get(node.name);
+          semantic?.reference(ctx.localSymbols.get(node.name), node.loc);
+        }
         else {
           const decl = reference(node.name, ctx, node);
           if (!decl.type && decl.kind === 'const') check(decl);
@@ -327,6 +366,7 @@ export function compile(entry, read) {
         if (builtin) {
           if (builtin.effect) ctx.decl.effects.set(builtin.effect, { name, loc: node.loc });
           node.builtin = name;
+          semantic?.builtin(name, node.loc, builtin);
           result = bind(node, builtin, ctx);
         } else {
           const decl = reference(name, ctx, node);
@@ -341,8 +381,12 @@ export function compile(entry, read) {
         const target = expression(node.target, ctx);
         const event = declarations.get(inside(target, 'Event'));
         const record = declarations.get(inside(target, 'Record'));
-        if (event) result = node.name === 'time' ? 'Time' : event.params.find(field => field.name === node.name)?.annotation;
-        if (record) result = record.params.find(field => field.name === node.name)?.annotation;
+        const member = (event ?? record)?.params.find(field => field.name === node.name);
+        if (member) {
+          result = member.annotation;
+          semantic?.reference(member, node.loc);
+        }
+        if (event && node.name === 'time') result = 'Time';
         if (target === 'GridInput') {
           if (['up', 'down', 'left', 'right', 'action'].includes(node.name)) result = 'Bool';
           if (node.name === 'tick') result = 'Int';
@@ -353,13 +397,16 @@ export function compile(entry, read) {
         }
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
         if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
+        if (!member) semantic?.detail(node.loc, result);
         break;
       }
       case 'lambda': {
         const event = expected && inside(expected, 'Predicate');
         if (!event) fail('RG203', 'A predicate needs a typed event query.', node);
         const locals = new Map(ctx.locals).set(node.name, `Event<${event}>`);
-        requireType(expression(node.body, { ...ctx, locals }), 'Bool', node.body);
+        const localSymbols = semantic && new Map(ctx.localSymbols).set(node.name, node);
+        semantic?.define(node, 'parameter', `Event<${event}>`);
+        requireType(expression(node.body, { ...ctx, locals, localSymbols }), 'Bool', node.body);
         result = expected;
         break;
       }
@@ -372,7 +419,8 @@ export function compile(entry, read) {
   function block(body, ctx) {
     const locals = new Map(ctx.locals);
     const writable = new Set(ctx.writable);
-    const scope = { ...ctx, locals, writable };
+    const localSymbols = semantic && new Map(ctx.localSymbols);
+    const scope = { ...ctx, locals, writable, localSymbols };
     let returns = false;
     for (const statement of body) {
       if (returns) fail('RG203', 'Unreachable statement after a return or sequence.', statement);
@@ -380,16 +428,19 @@ export function compile(entry, read) {
         case 'let':
         case 'var': {
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
-          if (statement.annotation) statement.annotation = annotation(statement.annotation, statement);
+          if (statement.annotation) statement.annotation = checkAnnotation(statement, 'annotation');
           const actual = expression(statement.value, scope, statement.annotation);
           if (statement.annotation) requireType(actual, statement.annotation, statement.value);
           locals.set(statement.name, statement.annotation ?? actual);
+          semantic?.define(statement, statement.kind, locals.get(statement.name));
+          localSymbols?.set(statement.name, statement);
           if (statement.kind === 'var') writable.add(statement.name);
           break;
         }
         case 'assign': {
           if (!writable.has(statement.name)) fail('RG204', `${statement.name} is not a mutable local.`, statement);
           const type = locals.get(statement.name);
+          semantic?.reference(localSymbols.get(statement.name), statement.loc);
           requireType(expression(statement.value, scope, type), type, statement.value);
           break;
         }
@@ -405,7 +456,9 @@ export function compile(entry, read) {
           const item = inside(iterable, 'List');
           if (!item) fail('RG203', 'A for loop expects a List.', statement);
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
-          block(statement.body, { ...scope, locals: new Map(locals).set(statement.name, item) });
+          semantic?.define(statement, 'let', item);
+          const symbols = semantic && new Map(localSymbols).set(statement.name, statement);
+          block(statement.body, { ...scope, locals: new Map(locals).set(statement.name, item), localSymbols: symbols });
           break;
         }
         case 'while':
@@ -428,13 +481,20 @@ export function compile(entry, read) {
               fail('RG206', `${arm.name} needs ${variant.params.length} payload binding(s).`, arm);
             }
             seen.add(arm.name);
+            semantic?.reference(variant, arm.loc);
             const bindings = new Map(locals);
+            const symbols = semantic && new Map(localSymbols);
             arm.bindings.forEach((name, index) => {
               if (name === '_') return;
               if (bindings.has(name)) fail('RG202', `Repeated local ${name}.`, arm);
               bindings.set(name, variant.params[index].annotation);
+              if (semantic) {
+                const binding = { name, loc: arm.bindingLocations[index], annotation: bindings.get(name) };
+                semantic.define(binding, 'let');
+                symbols.set(name, binding);
+              }
             });
-            if (!block(arm.body, { ...scope, locals: bindings })) complete = false;
+            if (!block(arm.body, { ...scope, locals: bindings, localSymbols: symbols })) complete = false;
           }
           const missing = variants.filter(variant => !seen.has(variant.name));
           if (missing.length) fail('RG209', `Match is missing ${missing.map(variant => variant.name).join(', ')}.`, statement);
@@ -510,7 +570,7 @@ export function compile(entry, read) {
     if (checked.has(decl.id)) return;
     if (checking.has(decl.id)) fail('RG201', `Circular value dependency at ${decl.name}.`, decl);
     checking.add(decl.id);
-    const ctx = { decl, module: owner(decl), locals: new Map() };
+    const ctx = { decl, module: owner(decl), locals: new Map(), localSymbols: semantic && new Map() };
     for (const parameter of decl.params ?? []) {
       if (decl.kind === 'event' && ['time', 'tick', 'sequence'].includes(parameter.name)) {
         fail('RG203', `Event field ${parameter.name} is reserved for capture timing.`, parameter);
@@ -519,6 +579,7 @@ export function compile(entry, read) {
         requireType(expression(parameter.fallback, ctx, parameter.annotation), parameter.annotation, parameter.fallback);
       }
       ctx.locals.set(parameter.name, parameter.annotation);
+      ctx.localSymbols?.set(parameter.name, parameter);
     }
     if (decl.value) {
       const expected = decl.annotation ?? decl.type;
@@ -541,6 +602,7 @@ export function compile(entry, read) {
   const paths = new Set();
   for (const item of root.exports) {
     const decl = resolve(item.name, root, item);
+    semantic?.reference(decl, item.nameLoc);
     if (!['Mesh', 'Video', 'Game'].includes(decl.type)) fail('RG203', `${decl.name} is not an exportable asset, game or video.`, item);
     if (exports.has(item.name) || paths.has(item.path)) fail('RG202', 'Duplicate export name or path.', item);
     if (item.path.split('/').some(part => !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) || part.endsWith('.'))) {
@@ -551,7 +613,7 @@ export function compile(entry, read) {
     if (item.fps) {
       if (decl.type !== 'Video') fail('RG203', 'Only video exports accept a frame rate.', item);
       const settings = { ...item, value: item.fps, id: `@export:${item.name}`, refs: new Set(), effects: new Map() };
-      requireType(expression(item.fps, { decl: settings, module: root, locals: new Map() }), 'Fps', item.fps);
+      requireType(expression(item.fps, { decl: settings, module: root, locals: new Map(), localSymbols: semantic && new Map() }), 'Fps', item.fps);
       declarations.set(settings.id, settings);
       item.settings = settings.id;
     }
