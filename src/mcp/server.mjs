@@ -1,0 +1,190 @@
+import { readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { z } from 'zod';
+import { Diagnostic } from '../diagnostic.mjs';
+import { hash, readProjectFile, version } from '../project.mjs';
+import { projectService } from './project-service.mjs';
+import { artifactLimit, projectJobs } from './jobs.mjs';
+
+const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
+const pathName = z.string().min(4).max(499);
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const frameIndex = z.number().int().min(0).max(35_999);
+const jobId = z.uuid();
+const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
+const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
+const sourceInput = z.strictObject({ path: pathName });
+const targetInput = z.strictObject({ target: targetName });
+const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
+const diagnostic = z.object({
+  code: z.string(), message: z.string(), location: position.optional(), notes: z.array(z.string()),
+});
+const outputSchema = z.object({ ok: z.boolean(), data: z.record(z.string(), z.json()).optional(), diagnostics: z.array(diagnostic) });
+const mutable = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
+const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
+const jobInput = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
+  z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
+    ticks: z.number().int().min(1).max(72_000).optional() }),
+  z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
+  z.strictObject({
+    kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
+    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(36_000)]).optional(),
+    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(),
+  }),
+]);
+
+const mimeTypes = new Map([
+  ['.png', 'image/png'], ['.html', 'text/html'], ['.json', 'application/json'], ['.take', 'application/json'],
+  ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
+]);
+
+function artifacts(job) {
+  if (job.status !== 'succeeded') return [];
+  return job.files.map((file, index) => ({
+    ...file, mimeType: mimeTypes.get(extname(file.path)) ?? 'application/octet-stream',
+    ...(file.sha256 ? { uri: `riffglass://job/${job.id}/artifact/${index}` } : {}),
+  }));
+}
+
+function result(data, content = []) {
+  const structuredContent = JSON.parse(JSON.stringify({ ok: true, data, diagnostics: [] }));
+  return { structuredContent, content: [{ type: 'text', text: JSON.stringify(structuredContent) }, ...content] };
+}
+
+function failure(error) {
+  const diagnostics = [typeof error?.code === 'string' && /^RG\d+$/.test(error.code)
+    ? { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [] }
+    : { code: 'RG499', message: 'The local project operation failed.', notes: [] }];
+  return { isError: true, structuredContent: { ok: false, diagnostics },
+    content: [{ type: 'text', text: JSON.stringify(diagnostics[0]) }] };
+}
+
+function tool(server, name, description, inputSchema, annotations, handler) {
+  server.registerTool(name, { description, inputSchema, outputSchema, annotations }, async (args, context) => {
+    try {
+      return await handler(args, context.mcpReq);
+    } catch (error) {
+      return failure(error);
+    }
+  });
+}
+
+export function serveAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
+  const project = projectService(directory);
+  const jobs = projectJobs(project.root, { chrome });
+  const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
+  const reference = new URL('../../docs/language.md', import.meta.url);
+  const handle = serveStdio(() => {
+    const server = new McpServer({ name: 'riffglass', version }, {
+      instructions: 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
+        + 'Use riffglass_check and riffglass_edit_preview for preflight. Only registered write and job tools are enabled. '
+        + 'Frame previews sample absolute time and return a PNG without writing an artifact.',
+      logger: { warn: message => console.error(message) },
+    });
+
+    server.registerResource('language-reference', 'riffglass://language/reference', {
+      description: 'Language syntax, standard functions, and delivery contracts.', mimeType: 'text/markdown',
+    }, async uri => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: readFileSync(reference, 'utf8') }] }));
+    server.registerResource('project-manifest', 'riffglass://project/manifest', {
+      description: 'The manifest of the explicitly selected project.', mimeType: 'application/json',
+    }, async uri => ({ contents: [{ uri: uri.href, mimeType: 'application/json', text: project.readManifest() }] }));
+    server.registerResource('project-source', new ResourceTemplate('riffglass://project/source/{path}', { list: undefined }), {
+      description: 'Read a .rg source file inside the selected project. Encode slashes in the URI component.',
+      mimeType: 'text/plain',
+    }, async (uri, { path }) => ({ contents: [{ uri: uri.href, mimeType: 'text/plain', text: project.source(path).text }] }));
+
+    tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject({}), readOnly,
+      () => result({ ...project.describe(), capabilities }));
+    tool(server, 'riffglass_source_read', 'Read a project-relative Riffglass source file with its SHA-256 revision.', sourceInput, readOnly,
+      ({ path }) => result(project.source(path)));
+    tool(server, 'riffglass_check', 'Check project source, or evaluate reachable inputs to preflight one target.',
+      z.strictObject({ target: targetName.optional() }), readOnly,
+      ({ target }) => result(target ? project.inspect(target) : project.describe()));
+    tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
+      editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
+    tool(server, 'riffglass_preview_frame', 'Sample a zero-based frame of a video as a software PNG. This does not write any files.',
+      targetInput.extend({ frame: frameIndex, width: z.number().int().min(64).max(960).default(320),
+        height: z.number().int().min(64).max(540).default(180) }), readOnly,
+      ({ target, frame, width, height }) => {
+        const preview = project.frame(target, frame, width, height);
+        return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
+      });
+
+    if (allowWrite) {
+      tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
+        editInput, mutable, args => {
+          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a source edit.');
+          return result(project.edit({ ...args, apply: true }));
+        });
+    }
+
+    if (allowJobs) {
+      server.registerResource('job-artifact', new ResourceTemplate('riffglass://job/{id}/artifact/{index}', { list: undefined }), {
+        description: 'A completed job artifact up to 4 MiB. Read the project-relative path locally for larger artifacts.',
+      }, async (uri, { id, index }) => {
+        const file = /^\d{1,5}$/.test(index) ? artifacts(jobs.status(id))[Number(index)] : undefined;
+        if (!file?.uri) throw new Diagnostic('RG412', 'This job artifact is unavailable.');
+        const bytes = readProjectFile(project.root, file.path, artifactLimit);
+        if (hash(bytes) !== file.sha256) throw new Diagnostic('RG412', 'This job artifact has been replaced.');
+        const content = /^(text\/|application\/json)/.test(file.mimeType)
+          ? { text: bytes.toString('utf8') } : { blob: bytes.toString('base64') };
+        return { contents: [{ uri: uri.href, mimeType: file.mimeType, ...content }] };
+      });
+      const withArtifacts = ({ files: snapshot, ...job }) => {
+        const files = artifacts({ ...job, files: snapshot });
+        return result({ ...job, artifacts: files }, files.filter(file => file.uri).slice(0, 24).map(file => ({
+          type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
+        })));
+      };
+      tool(server, 'riffglass_job_start', 'Queue a build, scripted capture, replay verification, or film render. Returns a handle for polling.',
+        z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
+          if (args.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled by the MCP launch configuration.');
+          if (args.frame !== undefined && args.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
+          if (args.range && args.range[0] >= args.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
+          return result(jobs.start(args));
+        });
+      tool(server, 'riffglass_job_status', 'Read a queued, running, or completed toolchain job.',
+        z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
+      tool(server, 'riffglass_job_wait', 'Wait up to ten seconds for a job result. Cancelling this request stops waiting.',
+        z.strictObject({ id: jobId, waitMs: z.number().int().min(0).max(10_000).default(4000) }), readOnly,
+        async ({ id, waitMs }, request) => {
+          const progressToken = request._meta?.progressToken;
+          if (progressToken !== undefined) {
+            await request.notify({ method: 'notifications/progress', params: { progressToken, progress: 0, total: 1, message: 'Waiting for the toolchain job.' } });
+          }
+          const job = await jobs.wait(id, waitMs, request.signal);
+          if (progressToken !== undefined && !request.signal.aborted) {
+            await request.notify({ method: 'notifications/progress', params: { progressToken, progress: 1, total: 1, message: `Job status: ${job.status}.` } });
+          }
+          return withArtifacts(job);
+        });
+      tool(server, 'riffglass_job_cancel', 'Cancel a queued or running toolchain job by handle.',
+        z.strictObject({ id: jobId }), { ...mutable, idempotentHint: true }, ({ id }) => result(jobs.cancel(id)));
+    }
+
+    server.registerPrompt('riffglass_edit_workflow', {
+      description: 'Guide an agent through a checked edit and preview of an authored delivery target.',
+      argsSchema: targetInput,
+    }, ({ target }) => ({
+      messages: [{
+        role: 'user',
+        content: { type: 'text', text: `Preflight Riffglass target ${target}. Read the relevant .rg sources and their SHA-256 revisions. Use riffglass_edit_preview before applying a replacement. If enabled, run the relevant job and report its artifact paths. For video, sample the key frames.` },
+      }],
+    }));
+    return server;
+  }, { onerror: error => console.error(`Riffglass MCP: ${error.message}`), maxSubscriptions: 16 });
+
+  const close = () => {
+    jobs.close();
+    void handle.close();
+  };
+  process.stdin.once('end', close);
+  process.once('SIGTERM', close);
+  process.once('SIGINT', close);
+  return handle;
+}

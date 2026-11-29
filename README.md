@@ -12,7 +12,7 @@ A statically typed creative programming language for procedural assets, games, a
 
 ![Rover Rally title card, rotating procedural Scout rover, and a sunset checkpoint captured from the Riffglass renderer](docs/media/rover-rally.gif)
 
-[**Run the demo**](#run-rover-rally) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+[**Run the demo**](#run-rover-rally) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
 
 </div>
 
@@ -150,6 +150,17 @@ Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.
 
 Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `--png-only` to keep the image sequence and stereo 48 kHz WAV. Use `riffglass check Trailer` for film preflight and `--json` for command results and source diagnostics.
+
+## Connect an agent
+
+Riffglass exposes the compiler and delivery workflow over MCP. A local agent can inspect typed declarations, preview checked edits, and receive a frame as a PNG. With the launch capabilities enabled, it can apply source edits and run cancellable jobs with verified artifact links.
+
+```sh
+npm ci
+node bin/riffglass.mjs mcp --project templates/rover-rally --allow-write --allow-jobs
+```
+
+Configure your MCP host to launch that command over stdio. [Client configuration and tool reference](docs/mcp.md)
 
 ## Project status
 

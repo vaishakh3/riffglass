@@ -24,10 +24,15 @@
     "docs"
   ],
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "three": "0.187.0"
   },
   "optionalDependencies": {
     "playwright": "1.65.1"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.4.3"
   }
 }
