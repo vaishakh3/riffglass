@@ -67,9 +67,7 @@ export function parse(file, source) {
   function type() {
     const name = expect('name').value;
     if (!take('<')) return name;
-    const content = type();
-    expect('>');
-    return `${name}<${content}>`;
+    return `${name}<${commaList('>', type).join(',')}>`;
   }
 
   function parameter() {
@@ -144,11 +142,12 @@ export function parse(file, source) {
       const loc = current().loc;
       const word = expect('name').value;
       switch (word) {
-        case 'let': {
+        case 'let':
+        case 'var': {
           const name = expect('name').value;
           const annotation = take(':') ? type() : undefined;
           expect('=');
-          body.push({ kind: 'let', name, annotation, value: expression(), loc });
+          body.push({ kind: word, name, annotation, value: expression(), loc });
           break;
         }
         case 'return':
@@ -169,6 +168,24 @@ export function parse(file, source) {
           body.push({ kind: 'for', name, iterable, body: block(), loc });
           break;
         }
+        case 'while': {
+          const condition = expression();
+          body.push({ kind: word, condition, body: block(), loc });
+          break;
+        }
+        case 'match': {
+          const value = expression();
+          expect('{');
+          const arms = [];
+          while (!take('}')) {
+            const { value: name, loc } = expect('name');
+            const bindings = take('(') ? commaList(')', () => expect('name').value) : [];
+            arms.push({ name, loc, bindings, body: block() });
+            take(',');
+          }
+          body.push({ kind: word, value, arms, loc });
+          break;
+        }
         case 'emit': {
           const name = expect('name').value;
           expect('(');
@@ -176,7 +193,8 @@ export function parse(file, source) {
           break;
         }
         default:
-          throw new Diagnostic('RG101', `Unknown statement ${word}.`, loc);
+          if (!take('=')) throw new Diagnostic('RG101', `Unknown statement ${word}.`, loc);
+          body.push({ kind: 'assign', name: word, value: expression(), loc });
       }
       take(';');
     }
@@ -197,14 +215,20 @@ export function parse(file, source) {
     } else {
       const name = expect('name').value;
       const decl = { kind, name, pub, loc };
-      if (['asset', 'fn', 'rule', 'on', 'event'].includes(kind)) {
+      if (['asset', 'fn', 'rule', 'on', 'event', 'record'].includes(kind)) {
         expect('(');
         decl.params = commaList(')', parameter);
         if (kind === 'asset' || kind === 'fn') {
           expect('->');
           decl.result = type();
         }
-        if (kind !== 'event') decl.body = block();
+        if (!['event', 'record'].includes(kind)) decl.body = block();
+      } else if (kind === 'enum') {
+        expect('{');
+        decl.variants = commaList('}', () => {
+          const { value: name, loc } = expect('name');
+          return { name, loc, params: take('(') ? commaList(')', parameter) : [] };
+        });
       } else if (kind === 'video') decl.body = block();
       else if (['const', 'input', 'game'].includes(kind)) {
         decl.annotation = take(':') ? type() : undefined;

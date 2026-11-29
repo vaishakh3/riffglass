@@ -13,7 +13,7 @@ This documents the 0.1 prototype decisions against the 1.0 PRD. Public syntax an
 
 | Gate | Present in 0.1 | Outstanding evidence and capability |
 | --- | --- | --- |
-| R1 Language | Typed recipes, functions, imports, events, unit and effect diagnostics, and checkpoint conformance | Records and payload enums, pattern matching, richer generics and error types, formatter, migration, full effects and package checking |
+| R1 Language | Typed recipes, functions, records, payload enums, exhaustive matching, Option and Result, imports, events, units, effect diagnostics, and checkpoint conformance | User-defined generics, richer control flow, formatter, migration, full effects and package checking |
 | R2 Assets | Procedural box and wheel meshes, named LODs, GLB materials, collision AABBs, directional PNG atlas | Texture workflows, rig import, rich geometry operations, GPU/profile validation and independent bridge brief |
 | R3 Film | Seekable take clips, camera choice, cards, captions, stereo cue mix, PNG/WAV/MP4 | Production compositor, footage and narration, nested/retimed tracks, verified resume and delivery profiles, independent motion brief |
 | R4 Games | Shared fixed-tick rally in top-down and chase views, web packaging, typed capture and input replay | General ECS/physics, rich audio, native packaging, appearance rebinding and independently authored puzzle |

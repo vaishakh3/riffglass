@@ -17,6 +17,8 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `const name [: Type] = expression` | An immutable value evaluated on demand and reused within the current job |
 | `fn name(args) -> Type { … }` | A typed named function |
 | `asset name(args) -> Mesh { … }` | A pure, reusable procedural mesh recipe |
+| `record Name(fields)` | A nominal type with named fields and optional defaults |
+| `enum Name { Variant, Payload(fields) }` | A nominal choice with typed payloads |
 | `event Name(fields)` | A typed capture schema |
 | `on Name(args) { … }` or `rule Name(args) { … }` | A simulation rule with typed `emit Name(…)` |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
@@ -25,7 +27,7 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 
 Identifiers are ASCII words. Strings use double quotes and JSON string escapes. `//` begins a line comment. Whitespace and newlines are interchangeable. Optional semicolons can terminate statements and declarations. Expressions include literals, names, lists, named calls, receiver methods and fields, unary operators, and binary operators. Lists support trailing commas. A typed context supplies the element type for an empty list.
 
-`let` infers the local type or checks an explicit annotation. All bindings are immutable. `if` requires a `Bool`, with optional `else`. `for item in list` iterates in list order. Functions and asset recipes return on every branch. Video blocks terminate with `sequence`. A caller supplies arguments left to right. Positional arguments precede named arguments. Missing defaults evaluate in parameter order and can refer to earlier parameters.
+`let` infers the local type or checks an explicit annotation. Use `var` for a local that can be reassigned without changing its type. An assignment in a nested block updates the enclosing `var`. Parameters, `let`, record fields, and list elements are immutable. `if` and `while` require a `Bool`. `for item in list` iterates in list order. Evaluation budgets also apply to loops. Functions and asset recipes return on every branch. Video blocks terminate with `sequence`. A caller supplies arguments left to right. Positional arguments precede named arguments. Missing defaults evaluate in parameter order and can refer to earlier parameters.
 
 | Literal or type | Representation |
 | --- | --- |
@@ -34,6 +36,10 @@ Identifiers are ASCII words. Strings use double quotes and JSON string escapes. 
 | `2s`, `240ms`, `30fps` | Exact rational times and frame rates |
 | `Bool`, `String`, `EntityId` | Booleans, text, and stable game entity bindings |
 | `List<T>` | Ordered values with a checked element type |
+| `Option<T>` | `Some(value)` or `None` |
+| `Result<T,E>` | `Ok(value)` or `Err(error)` |
+
+Records and enums use nominal identities. Two types with identical fields remain distinct. Use the record name to construct a record and `value.field` to read a field. Construct variants with the qualified name, such as `Mode.Racing(lap = 2)`. A `match` block covers each variant exactly once. Patterns bind payload fields in order and use `_` to discard a field. `Option.Some(value)` can infer its type. `Option.None()`, `Result.Ok(value)`, and `Result.Err(error)` take their type from the expected type at the call site.
 
 Arithmetic checks units. Compatible quantities can add or subtract. Multiply or divide a quantity by a scalar. Dividing matching quantities yields a scalar. Boolean `&&` and `||` short-circuit. Equality supports scalars, quantities, text, booleans, and IDs. Ordering supports scalars and matching quantities. Unsafe or non-finite arithmetic fails evaluation. The compiler diagnoses incompatible units with both operand locations.
 
@@ -43,6 +49,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
 - `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1).
+- `list.at(index)` returns `Option<T>`. `list.updated(index, value)` returns `Result<List<T>, String>`. Both use zero-based indices. `list.append(value)` returns a new list, and `list.length()` returns the element count.
 - `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
 - `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.

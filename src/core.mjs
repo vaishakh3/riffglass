@@ -119,7 +119,7 @@ export function createCore() {
     const cache = new Map();
     let budget = 0;
     const empty = () => Object.create(null);
-    const child = locals => Object.assign(empty(), locals);
+    const child = locals => Object.create(locals);
     const schema = id => plans.get(id).params.map(({ name, annotation }) => ({ name, type: annotation }));
 
     function args(node, locals) {
@@ -134,6 +134,7 @@ export function createCore() {
       for (const [index, parameter] of decl.params.entries()) {
         locals[parameter.name] = values[index] === undefined ? expr(parameter.fallback, locals) : values[index];
       }
+      if (decl.kind === 'record') return Object.fromEntries(decl.params.map(({ name }) => [name, locals[name]]));
       return statements(decl.body, locals, emit)?.value;
     }
 
@@ -152,7 +153,14 @@ export function createCore() {
       for (const node of body) {
         let returned;
         switch (node.kind) {
-          case 'let': locals[node.name] = expr(node.value, locals); break;
+          case 'let':
+          case 'var': locals[node.name] = expr(node.value, locals); break;
+          case 'assign': {
+            let owner = locals;
+            while (!Object.hasOwn(owner, node.name)) owner = Object.getPrototypeOf(owner);
+            owner[node.name] = expr(node.value, locals);
+            break;
+          }
           case 'return':
           case 'sequence': return { value: expr(node.value, locals) };
           case 'emit': emit(node.binding, args(node, locals)); break;
@@ -167,6 +175,22 @@ export function createCore() {
               returned = statements(node.body, Object.assign(child(locals), { [node.name]: item }), emit);
               if (returned) break;
             }
+            break;
+          }
+          case 'while':
+            while (expr(node.condition, locals)) {
+              returned = statements(node.body, child(locals), emit);
+              if (returned) break;
+            }
+            break;
+          case 'match': {
+            const value = expr(node.value, locals);
+            const arm = node.arms.find(({ name }) => name === value.variant);
+            const bindings = child(locals);
+            arm.bindings.forEach((name, index) => {
+              if (name !== '_') bindings[name] = value.values[index];
+            });
+            returned = statements(arm.body, bindings, emit);
             break;
           }
         }
@@ -221,6 +245,21 @@ export function createCore() {
 
     function method(node, target, values) {
       const [a, b, c] = values;
+      if (node.target.type.startsWith('List<')) {
+        switch (node.name) {
+          case 'length': return target.length;
+          case 'at': return a >= 0 && a < target.length ? { variant: 'Some', values: [target[a]] } : { variant: 'None', values: [] };
+          case 'append':
+            if (target.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.');
+            if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+            return [...target, a];
+          case 'updated':
+            if (a < 0 || a >= target.length) return { variant: 'Err', values: [`List index ${a} is out of bounds.`] };
+            if (target.length > 4096) return { variant: 'Err', values: ['Updating is limited to 4096 list elements.'] };
+            if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+            return { variant: 'Ok', values: [target.with(a, b)] };
+        }
+      }
       switch (node.name) {
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
@@ -318,7 +357,9 @@ export function createCore() {
             result = node.builtin ? builtin(node.builtin, values, node.loc) : invoke(node.binding, values);
             break;
           }
-          case 'method': result = method(node, expr(node.target, locals), args(node, locals)); break;
+          case 'method':
+            result = node.variant ? { variant: node.variant, values: args(node, locals) } : method(node, expr(node.target, locals), args(node, locals));
+            break;
         }
         if (typeof result === 'number' && (!Number.isFinite(result) || (node.type === 'Int' && !Number.isSafeInteger(result)))) {
           fault('RG301', 'Arithmetic result is out of range or divides by zero.');
