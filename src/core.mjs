@@ -144,6 +144,15 @@ export function createCore() {
       let result;
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
+      else if (decl.grid) {
+        const { width, height, tickRate, initial, step, draw, instructions } = decl.grid;
+        result = {
+          kind: 'grid', name: decl.name, step, draw,
+          width: expr(width, empty()), height: expr(height, empty()),
+          tickRate: tickRate ? expr(tickRate, empty()) : 10, initial: expr(initial, empty()),
+          instructions: instructions ? expr(instructions, empty()) : '',
+        };
+      }
       else result = expr(decl.value, empty());
       cache.set(id, result);
       return result;
@@ -234,6 +243,9 @@ export function createCore() {
         case 'compose':
           if (!a.length) fault('RG307', 'A composition needs at least one clip.');
           return { kind: 'composition', clips: a, duration: a.reduce((duration, clip) => add(duration, clip.duration), zero) };
+        case 'tile':
+          if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
+          return { x: a, y: b, color: c.toLowerCase() };
         case 'rate':
           if (a <= 0 || b <= 0 || a / b > 240 || a > 1_000_000 || b > 1_000_000) {
             fault('RG302', 'Frame rate must be positive and at most 240 fps.');
@@ -312,6 +324,7 @@ export function createCore() {
           if (target.kind !== 'take' || target.take.binding.id !== a.binding) {
             fault('RG305', 'Camera binding does not belong to this take clip.');
           }
+          if (target.take.format === 'riffglass.grid-take/1') fault('RG305', 'Grid footage uses its captured board view.');
           return { ...target, camera: a };
         case 'withCaption': return { ...target, caption: a };
         case 'trim':
@@ -382,10 +395,49 @@ export function createCore() {
     return {
       evaluate(id) { budget = 500_000; return value(id); },
       stepRule(id, values, emit) { budget = 20_000; invoke(id, values, emit); },
+      stepSystem(id, state, input, emit) { budget = 20_000; return invoke(id, [state, input], emit); },
+      drawGrid(id, state) { budget = 120_000; return invoke(id, [state]); },
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')
         .map(([id]) => ({ id, fields: schema(id) })),
     };
+  }
+
+  function makeGridGame(game, evaluator) {
+    if (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64 || game.tickRate < 1 || game.tickRate > 120) {
+      fault('RG302', 'A grid game needs 2–64 cells per axis and a tick rate of 1–120 Hz.');
+    }
+    let state = game.initial;
+    let tick = 0;
+    let events = [];
+    function draw(state) {
+      const tiles = evaluator.drawGrid(game.draw, state);
+      if (tiles.length > 8_192 || tiles.some(({ x, y }) => x < 0 || x >= game.width || y < 0 || y >= game.height)) {
+        fault('RG302', 'A grid frame must contain at most 8192 tiles inside the board.');
+      }
+      return tiles;
+    }
+    let tiles = draw(state);
+    const snapshot = () => ({ state, tick, tiles, events });
+    function step(input) {
+      const nextEvents = [];
+      const controls = { tick: tick + 1 };
+      for (const key of ['up', 'down', 'left', 'right', 'action']) controls[key] = Boolean(input?.[key]);
+      const next = evaluator.stepSystem(game.step, state, controls, (id, values) => {
+        if (nextEvents.length >= 256) fault('RG303', 'A grid tick can emit at most 256 events.');
+        const schema = evaluator.schemas.find(entry => entry.id === id);
+        const fields = Object.fromEntries(schema.fields.map(({ name, type }, index) => [name, payload(values[index], type, true)]));
+        nextEvents.push({ id, tick: controls.tick, sequence: nextEvents.length, fields });
+      });
+      // Commit the tick only after the authored layout also succeeds.
+      const nextTiles = draw(next);
+      state = next;
+      tiles = nextTiles;
+      tick = controls.tick;
+      events = nextEvents;
+      return snapshot();
+    }
+    return { snapshot, step };
   }
 
   const idle = [0, 0, 0];
@@ -544,6 +596,9 @@ export function createCore() {
         const { take } = clip;
         const exact = mul(takeTime, fraction(BigInt(take.tickRate)));
         const index = Number(exact.n / exact.d) - take.startTick;
+        if (take.format === 'riffglass.grid-take/1') {
+          return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
+        }
         const mix = Number(exact.n % exact.d) / Number(exact.d);
         const before = take.samples[index];
         const after = take.samples[index + 1] ?? before;
@@ -560,5 +615,5 @@ export function createCore() {
     };
   }
 
-  return { createEvaluator, makeRace, timeline, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+  return { createEvaluator, makeRace, makeGridGame, timeline, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

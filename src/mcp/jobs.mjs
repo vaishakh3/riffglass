@@ -37,6 +37,7 @@ function commandArguments(request, chrome) {
   if (kind === 'capture') {
     if (request.path) args.push('--out', request.path);
     if (request.ticks !== undefined) args.push('--ticks', String(request.ticks));
+    if (request.input) args.push('--input', request.input);
   } else {
     if (request.frame !== undefined) args.push('--frame', String(request.frame));
     if (request.range) args.push('--range', request.range.join(':'));

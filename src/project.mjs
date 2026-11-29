@@ -14,7 +14,7 @@ export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs'];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs'],
+  Game: ['player.html', 'player.mjs', 'grid-player.html', 'grid-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs'],
   Mesh: ['artifacts.mjs'],
   Video: ['artifacts.mjs', 'jobs.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs'],
 };
@@ -116,23 +116,36 @@ function validValue(value, type) {
 
 export function validateTake(take, path, location) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
-  if (take?.format !== 'riffglass.take/1' || !integer(take.tickRate, 15, 240) ||
-      take.startTick !== 0 || !integer(take.endTick, 1, 72_000) ||
+  const grid = take?.format === 'riffglass.grid-take/1';
+  if ((!grid && take?.format !== 'riffglass.take/1') || !integer(take.tickRate, grid ? 1 : 15, grid ? 120 : 240) ||
+      take.startTick !== 0 || !integer(take.endTick, 1, grid ? 2048 : 72_000) ||
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
   const scene = take.scene;
-  const course = scene?.course;
-  if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key])) ||
-      !integer(course?.width, 2_000, 60_000) || !integer(course.finish, 3_000, 2_000_000) ||
-      !Array.isArray(course.gates) || course.gates.length < 1 || course.gates.length > 64 ||
-      !course.gates.every((gate, index) => integer(gate, (course.gates[index - 1] ?? 0) + 1, course.finish - 1)) ||
-      !Array.isArray(course.obstacles) || course.obstacles.length > 600 ||
-      !course.obstacles.every(pair => Array.isArray(pair) && pair.length === 2 &&
-        integer(pair[0], -course.width, course.width) && integer(pair[1], 0, course.finish))) invalid('invalid scene data.');
-  if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1 ||
-      !take.samples.every(row => Array.isArray(row) && row.length === 3 &&
+  if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1) invalid('invalid track length.');
+  if (grid) {
+    if (!integer(scene?.width, 2, 64) || !integer(scene?.height, 2, 64)) invalid('invalid grid dimensions.');
+    let count = 0;
+    for (const frame of take.samples) {
+      if (!Array.isArray(frame) || frame.length > 8192 || (count += frame.length) > 128_000 ||
+          !frame.every(tile => Array.isArray(tile) && tile.length === 3 && integer(tile[0], 0, scene.width - 1) &&
+            integer(tile[1], 0, scene.height - 1) && typeof tile[2] === 'string' && /^#[a-f0-9]{6}$/.test(tile[2]))) {
+        invalid('invalid grid frame.');
+      }
+    }
+  } else {
+    const course = scene?.course;
+    if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key])) ||
+        !integer(course?.width, 2_000, 60_000) || !integer(course.finish, 3_000, 2_000_000) ||
+        !Array.isArray(course.gates) || course.gates.length < 1 || course.gates.length > 64 ||
+        !course.gates.every((gate, index) => integer(gate, (course.gates[index - 1] ?? 0) + 1, course.finish - 1)) ||
+        !Array.isArray(course.obstacles) || course.obstacles.length > 600 ||
+        !course.obstacles.every(pair => Array.isArray(pair) && pair.length === 2 &&
+          integer(pair[0], -course.width, course.width) && integer(pair[1], 0, course.finish))) invalid('invalid scene data.');
+    if (!take.samples.every(row => Array.isArray(row) && row.length === 3 &&
         integer(row[0], -course.width / 2, course.width / 2) && integer(row[1], 0, course.finish) &&
         integer(row[2], -1000, 1000))) invalid('invalid transform track.');
+  }
   if (!Array.isArray(take.schemas) || take.schemas.length > 256 || !Array.isArray(take.events) || take.events.length > 72_000) {
     invalid('invalid event channels.');
   }
@@ -200,6 +213,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
       },
     });
     const value = evaluator.evaluate(item.id);
+    if (item.type === 'Game' && value.kind === 'grid') core.makeGridGame(value, evaluator);
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const encode = (key, entry) => ['loc', 'refs', 'effects'].includes(key) ? undefined : entry;
     const language = JSON.stringify(declarations, encode);

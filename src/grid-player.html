@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Grid game · Riffglass</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#151223;color:#f7e9dd;--border:#453854;--accent:#c6ff70}
+*{box-sizing:border-box}
+body{margin:0}
+main{width:min(760px,calc(100% - 44px));margin:auto;padding:28px 0 50px}
+header{padding-bottom:14px;border-bottom:1px solid var(--border);color:var(--accent);font:700 .78rem ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:clamp(2.4rem,9vw,5.4rem);letter-spacing:-.07em;line-height:.98;margin:.34em 0 .28em;overflow-wrap:anywhere}
+.panel{padding:12px;border:1px solid var(--border);background:#1c172c}
+canvas{display:block;width:100%;height:auto;background:#211932;image-rendering:pixelated}
+.toolbar,.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.toolbar output{margin-left:auto;color:#dfc8dd;font:700 .82rem ui-monospace,monospace}
+button{background:#2a223c;color:inherit;border:1px solid #665271;font:650 .86rem system-ui,sans-serif;padding:10px 14px;min-height:44px;border-radius:3px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:hover{border-color:var(--accent)}
+#toggle{background:var(--accent);color:#1c172c;border-color:var(--accent)}
+.controls button{touch-action:manipulation;min-width:54px}
+p{line-height:1.5;color:#dbc5d9;margin:.75em 0 0}
+#status{min-height:1.5em;color:#f3d798}
+kbd{font:inherit;color:#f3d798}
+@media(max-width:540px){main{width:calc(100% - 24px);padding-top:15px}.panel{padding:8px}.controls{gap:6px}.controls button{flex:1;min-width:48px;padding:8px}}
+</style>
+</head>
+<body>
+<main>
+<header>Riffglass</header>
+<h1 id="title">Grid game</h1>
+<section class="panel" aria-label="Game board">
+<canvas role="img" aria-label="Game board">Canvas support is required to display the game board.</canvas>
+<div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
+<div class="controls" aria-label="Movement controls">
+<button type="button" data-input="up">Up</button><button type="button" data-input="left">Left</button><button type="button" data-input="down">Down</button><button type="button" data-input="right">Right</button><button type="button" data-input="action">Action</button>
+</div>
+<p id="instructions" hidden></p>
+<p>Use the <kbd>arrow keys</kbd> to move, <kbd>Space</kbd> for action, and <kbd>Esc</kbd> to pause.</p>
+<p id="status" role="status"></p>
+</section>
+</main>
+<script>/* RIFFGLASS_BOOT */</script>
+</body>
+</html>

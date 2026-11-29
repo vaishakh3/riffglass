@@ -36,7 +36,7 @@ A host controls these launch options. Source operations are confined to the sele
 
 ## Author with a tool client
 
-- In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, or `motion` when writes are enabled. Existing project files stay protected.
+- In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, or `game` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
@@ -52,6 +52,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 ```json
 {"operation":{"kind":"build","target":"Scout"}}
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
+{"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```

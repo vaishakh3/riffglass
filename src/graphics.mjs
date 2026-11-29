@@ -417,6 +417,16 @@ export function createGraphics() {
   function draw(surface, scene) {
     if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
+    else if (scene.kind === 'grid') {
+      const scale = Math.min(surface.width / scene.width, surface.height / scene.height);
+      const left = (surface.width - scale * scene.width) / 2;
+      const top = (surface.height - scale * scene.height) / 2;
+      surface.rect(0, 0, surface.width, surface.height, '#211932');
+      const spacing = Math.min(1, scale / 8);
+      for (const [x, y, color] of scene.tiles) {
+        surface.rect(left + x * scale + spacing, top + y * scale + spacing, scale - spacing * 2, scale - spacing * 2, color);
+      }
+    }
     else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
     else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
     if (scene.caption) drawCaption(surface, scene.caption);

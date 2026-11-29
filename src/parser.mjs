@@ -215,10 +215,10 @@ export function parse(file, source) {
     } else {
       const name = expect('name').value;
       const decl = { kind, name, pub, loc };
-      if (['asset', 'fn', 'rule', 'on', 'event', 'record'].includes(kind)) {
+      if (['asset', 'fn', 'rule', 'on', 'event', 'record', 'system'].includes(kind)) {
         expect('(');
         decl.params = commaList(')', parameter);
-        if (kind === 'asset' || kind === 'fn') {
+        if (['asset', 'fn', 'system'].includes(kind)) {
           expect('->');
           decl.result = type();
         }
@@ -229,6 +229,14 @@ export function parse(file, source) {
           const { value: name, loc } = expect('name');
           return { name, loc, params: take('(') ? commaList(')', parameter) : [] };
         });
+      } else if (kind === 'game' && take('{')) {
+        decl.grid = [];
+        while (!take('}')) {
+          const { value: name, loc } = expect('name');
+          expect('=');
+          decl.grid.push({ name, loc, value: expression() });
+          take(';');
+        }
       } else if (kind === 'video') decl.body = block();
       else if (['const', 'input', 'game'].includes(kind)) {
         decl.annotation = take(':') ? type() : undefined;
