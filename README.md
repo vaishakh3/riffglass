@@ -145,6 +145,8 @@ riffglass render Trailer
 riffglass render Trailer --portrait
 ```
 
+Use `riffglass init motion-study --template motion` for a standalone 15-second film written entirely in Riffglass. Use `riffglass init bridge-pack --template asset` for an adjustable procedural bridge with two builds.
+
 Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.

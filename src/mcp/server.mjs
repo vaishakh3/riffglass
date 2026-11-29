@@ -7,6 +7,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { hash, readProjectFile, version } from '../project.mjs';
 import { projectService } from './project-service.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
+import { initializeProject, templateNames } from '../templates.mjs';
 
 const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
@@ -116,6 +117,12 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
       });
 
     if (allowWrite) {
+      tool(server, 'riffglass_initialize', 'Scaffold a project in the selected directory without overwriting any existing project files.',
+        z.strictObject({ template: z.enum(templateNames).default('rover-rally') }), mutable, ({ template }) => {
+          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before initializing.');
+          const initialized = initializeProject(project.root, template);
+          return result({ template: initialized.template, entry: 'main.rg' });
+        });
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => {
           if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a source edit.');

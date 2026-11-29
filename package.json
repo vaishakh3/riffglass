@@ -19,8 +19,8 @@
   "files": [
     "bin",
     "src",
-    "templates/rover-rally/*.rg",
-    "templates/rover-rally/riffglass*.json",
+    "templates/*/*.rg",
+    "templates/*/riffglass*.json",
     "docs"
   ],
   "devDependencies": {

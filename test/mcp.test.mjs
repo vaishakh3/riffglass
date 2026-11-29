@@ -148,3 +148,20 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     await close();
   }
 });
+
+test('scaffolds a standalone motion project from an empty selected MCP workspace', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-empty-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { success, call, close } = await connect(modern, directory, '--allow-write');
+  try {
+    assert.equal((await call('project')).structuredContent.diagnostics[0].code, 'RG402');
+    await success('initialize', { template: 'motion' });
+    const motion = await success('check', { target: 'OrbitStudy' });
+    assert.equal(motion.duration, '15');
+    assert.equal(motion.frames, 450);
+    assert.deepEqual(motion.segments.map(segment => segment.kind), ['card', 'showcase', 'showcase', 'card']);
+    assert.equal((await call('initialize', { template: 'asset' })).structuredContent.diagnostics[0].code, 'RG401');
+  } finally {
+    await close();
+  }
+});
