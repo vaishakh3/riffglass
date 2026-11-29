@@ -23,6 +23,7 @@
   .readout output { color: var(--lime); white-space: nowrap; }
   .field { position: relative; background: #211833; }
   canvas { width: 100%; display: block; aspect-ratio: 16 / 9; image-rendering: pixelated; }
+  canvas[data-view="chase"] { image-rendering: auto; }
   .overlay { position: absolute; inset: 0; display: grid; place-content: center; padding: 14px; background: #110d20a8; text-align: center; }
   .overlay[hidden] { display: none; }
   .overlay div { padding: clamp(14px, 4vw, 34px); border: 1px solid #806385; background: #191429; box-shadow: 8px 8px 0 #110d20; }

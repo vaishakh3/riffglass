@@ -9,14 +9,16 @@ From the repository root with Node.js 22 or newer:
 ```sh
 npm ci
 npx playwright install chromium
-npm run benchmark -- --output /tmp/rover-rally.json --image /tmp/rover-rally.png
+npm run benchmark -- --view chase --output /tmp/rover-rally.json --image /tmp/rover-rally.png
+npm run benchmark -- --view top --output /tmp/rover-rally-top.json
+npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-1080p.json
 ```
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
 ## Renderer comparison
 
-The published run used an Apple M1 Max with 32 GB RAM, macOS 26.5.1, headless Chrome 158.0.8127.88 with ANGLE Metal, and Three.js r187. Both renderers draw one merged batch of 1,450 triangles at 640 × 360 with 4× MSAA. They share the same interleaved buffer, GLSL shaders, camera and 60 Hz simulation poses. The Three.js adapter uses `WebGLRenderer` and an interleaved `BufferGeometry` with `RawShaderMaterial`. The shader handles projection and clipping in both adapters. The page renders each adapter alone and releases its context before starting the next one. [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)
+The published run used an Apple M1 Max with 32 GB RAM, macOS 26.5.1, headless Chrome 158.0.8127.88 with ANGLE Metal, and Three.js r187. Both renderers draw one merged batch. The chase view uses 1,450 triangles and 4× MSAA at 640 × 360 and 1920 × 1080. The top-down view uses 552 triangles and the same nearest-sampled sprite atlas at 640 × 360. They share the same interleaved buffer, GLSL shaders, camera and 60 Hz simulation poses. The Three.js adapter uses `WebGLRenderer` and an interleaved `BufferGeometry` with `RawShaderMaterial`. The shader handles projection and clipping in both adapters. The page renders each adapter alone and releases its context before starting the next one. [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)
 
 The run order is Riffglass, Three.js, Three.js, Riffglass. Each run warms up for 60 frames, then measures 360. The JSON contains all CPU and animation interval samples and the available GPU timer queries. Percentiles use nearest rank on pooled samples. The animation interval count excludes the first measured callback of each run.
 
@@ -36,7 +38,7 @@ The scene is deliberately a small batch with project-specific shaders. This isol
 - Alternate the wheel radius between 0.29 m and 0.39 m in one declaration. Time 12 post-warmup runs from the source write through project check, build of two mesh bundles and two HTML games, and evaluation and generation of one authored trailer PNG. Exclude final hash verification. Compare all nine selected artifacts after each edit. Verify that the original take and its checkpoint frame remain byte-identical.
 - Workflow latency is a machine measurement. The PRD’s paired, human edit-time comparison against an experienced Three.js and media workflow requires a separate creator trial.
 
-[Raw timings and checks](rover-rally-webgl2.json) · [Side-by-side frame](rover-rally-webgl2.png)
+[Chase timings](rover-rally-webgl2.json) · [Top-down timings](rover-rally-top.json) · [1080p chase timings](rover-rally-1080p.json) · [Chase frame](rover-rally-webgl2.png) · [Top-down frame](rover-rally-top.png)
 
 
 ## Static GLB export
@@ -48,3 +50,24 @@ npm run benchmark:assets -- --output /tmp/riffglass-glb.json
 The exporter test runs on Node without a browser. It prepares one shared set of indexed positions, normals, material groups, and bounds for each of four assets. The Three.js baseline builds a single indexed `BufferGeometry` with material groups and uses the stock `GLTFExporter`. A minimal Node adapter supplies the browser’s `FileReader` operation. The largest fixture merges 24 copies of the high-detail rover. [Three.js GLTFExporter](https://threejs.org/docs/pages/GLTFExporter.html)
 
 After 64 warmup exports per engine per asset, two 64-sample runs per engine measure encoding to GLB bytes in memory. They exclude procedural generation, input buffer setup, disk I/O, validation and reimport. Both outputs are validated by Khronos and independently reloaded with `GLTFLoader`. The comparison hashes every indexed position and normal in triangle order per material and compares decoded material values. The geometry check preserves winding and catches changes hidden by file-size and triangle-count comparisons. This profile covers solid-material static geometry. [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) · [Raw export samples and geometry hashes](glb-export.json)
+
+
+## Film frame delivery
+
+```sh
+npm run benchmark -- --film --output /tmp/checkpoint-360p.json
+npm run benchmark -- --film --size 1920x1080 --output /tmp/checkpoint-1080p.json
+```
+
+Compile the authored checkpoint shot and sample it from an actual baked take at 30 fps. Both adapters use the same WebGL path from the game comparison, with drawing-buffer preservation and Chrome’s lossless PNG encoder. Warm each adapter with eight frames. Then capture 90 frames in eight-frame batches. Each adapter runs once in sequence and once in shuffled order. Wall time covers submission through all PNG bytes becoming available in each batch. It excludes browser setup, frame hashing, disk I/O, WAV mixing and H.264/AAC encoding.
+
+The four passes returned matching SHA-256 values for all 90 frame IDs at each resolution. The separate CLI check starts with a gap in the PNG sequence, reuses checksummed frames, and decodes the resulting H.264/AAC file with ffprobe. [360p samples](checkpoint-film.json) · [1080p samples](checkpoint-film-1080p.json)
+
+
+### Verified re-delivery
+
+```sh
+npm run benchmark:delivery -- --output /tmp/riffglass-delivery-cache.json
+```
+
+Three paired runs use a fresh project and 1080p checkpoint sequence. The cold run includes browser startup, frame delivery, disk writes, WAV mixing, and FFmpeg encoding. The warm run verifies all frames and published outputs from the same plan and recorded renderer profile. It skips browser and encoder startup. Both paths yield the same MP4 digest. ffprobe checks 90 video frames, exact three-second audio and video durations, and 48 kHz stereo. This test measures the Riffglass cold and warm workflow. [Raw timings and movie hashes](delivery-cache.json)

@@ -1,4 +1,4 @@
-export function startPlayer(game, plans, core, graphics, createChaseEngine) {
+export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine) {
   const get = id => document.getElementById(id);
   const canvas = document.querySelector('canvas');
   const start = get('start');
@@ -21,25 +21,24 @@ export function startPlayer(game, plans, core, graphics, createChaseEngine) {
     };
   }
 
-  if (game.view === 'chase') {
-    try {
-      const engine = createChaseEngine(graphics);
-      gpuCanvas = canvas.cloneNode();
-      const renderer = engine.webgl(gpuCanvas, engine.geometry(game));
-      if (renderer) {
-        canvas.replaceWith(gpuCanvas);
-        gpuCanvas.dataset.renderer = 'webgl2';
-        drawFrame = (state, eventAge) => renderer.render(state, undefined, eventAge);
-        gpuCanvas.addEventListener('webglcontextlost', () => {
-          drawFrame = undefined;
-          useSoftware();
-          feedback.textContent = 'Graphics device lost. Using the software preview.';
-          paint();
-        }, { once: true });
-      }
-    } catch {
-      feedback.textContent = 'WebGL preview unavailable. Using the software preview.';
+  try {
+    const engine = createViewEngine(graphics, game);
+    gpuCanvas = canvas.cloneNode();
+    const renderer = createWebGLBatch(gpuCanvas, engine, engine.geometry(game), { texture: engine.texture });
+    if (renderer) {
+      canvas.replaceWith(gpuCanvas);
+      gpuCanvas.dataset.renderer = 'webgl2';
+      gpuCanvas.dataset.view = game.view;
+      drawFrame = (state, eventAge) => renderer.render(state, undefined, eventAge);
+      gpuCanvas.addEventListener('webglcontextlost', () => {
+        drawFrame = undefined;
+        useSoftware();
+        feedback.textContent = 'Graphics device lost. Using the software preview.';
+        paint();
+      }, { once: true });
     }
+  } catch {
+    feedback.textContent = 'WebGL preview unavailable. Using the software preview.';
   }
   if (!drawFrame) useSoftware();
   if (!drawFrame) {

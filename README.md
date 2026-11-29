@@ -20,19 +20,26 @@ Riffglass treats a lap time, a mesh, and a camera cut as things you can put in s
 
 ## Rover Rally vs Three.js
 
-Riffglass now runs the chase view in WebGL2 with depth testing, 4× MSAA on the measured profile, and shader lighting. The two renderers below draw the same 1,450 triangles with the same shader and camera at 640 × 360. **Riffglass used 66% less CPU submission time at p95** in this fixture. Both sustained the same browser frame cadence.
+### Browser games
 
-| Metric | Riffglass WebGL2 | Three.js r187 |
-| --- | ---: | ---: |
-| CPU submission p50 / p95 | **0.040 / 0.080 ms** | 0.135 / 0.235 ms |
-| GPU clear + draw p50 / p95 | 0.241 / 0.674 ms | 0.260 / 0.956 ms |
-| Browser frame interval p50 / p95 | 16.665 / 16.670 ms | 16.665 / 16.670 ms |
-| Browser frame intervals over 20 ms | 0 / 718 | 0 / 718 |
-| Draw calls / triangles per frame | 1 / 1,450 | 1 / 1,450 |
+Riffglass runs the 3D chase and 2D sprite views in WebGL2 with a software fallback. Each Riffglass and Three.js pair draws the same batched geometry, shaders, camera and poses. **Riffglass had lower p95 CPU submission in all three profiles.** Both stayed at a 16.670 ms p95 frame interval, with zero intervals over 20 ms in 718 samples per engine and profile.
+
+| Profile | CPU p95, Riffglass / Three.js | GPU p95, Riffglass / Three.js | Draw calls / triangles |
+| --- | ---: | ---: | ---: |
+| 2D top-down, 640 × 360 | **0.065 / 0.265 ms** | 0.277 / 0.546 ms | 1 / 552 |
+| 3D chase, 640 × 360 | **0.080 / 0.450 ms** | 0.324 / 0.286 ms | 1 / 1,450 |
+| 3D chase, 1920 × 1080 | **0.085 / 0.255 ms** | 0.910 / 1.161 ms | 1 / 1,450 |
 
 ![Matched Rover Rally chase frames drawn by Riffglass WebGL2 and Three.js r187](docs/benchmarks/rover-rally-webgl2.png)
 
-Every RGB pixel matched across five sampled frames, covering **1,152,000 pixels**. Measurements came from headless Chrome 158 on an Apple M1 Max using ANGLE Metal. This is a comparison of one batched chase scene. Broader scenes and devices need separate runs. [Methodology](docs/benchmarks/README.md) · [Raw samples](docs/benchmarks/rover-rally-webgl2.json)
+<details>
+<summary>See the top-down comparison</summary>
+
+![Matched top-down Rover Rally frames with the same procedural rover sprite atlas](docs/benchmarks/rover-rally-top.png)
+
+</details>
+
+Every RGB pixel matched across the five sampled frames in each profile, covering **12,672,000 pixels**. Measurements came from headless Chrome 158 on an Apple M1 Max using ANGLE Metal and Three.js r187. These results cover Rover Rally’s batched scenes. [Methodology](docs/benchmarks/README.md) · [Top-down samples](docs/benchmarks/rover-rally-top.json) · [Chase samples](docs/benchmarks/rover-rally-webgl2.json) · [1080p samples](docs/benchmarks/rover-rally-1080p.json)
 
 ### Static GLB export
 
@@ -47,10 +54,23 @@ The specialized indexed GLB encoder uses the same prepared geometry as Three.js�
 
 These timings cover in-memory encoding of static meshes. Preparation, disk writes, textures, and animations fall outside this fixture. [Asset export methodology](docs/benchmarks/README.md#static-glb-export) · [Raw asset samples](docs/benchmarks/glb-export.json)
 
+### Film frame delivery
+
+Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shuffled order. The GPU mode of the Riffglass CLI also resumed an interrupted sequence and encoded a three-second H.264/AAC movie with the checkpoint on frame 30.
+
+| Film profile | Riffglass | Three.js |
+| --- | ---: | ---: |
+| 640 × 360 render and PNG throughput | 173.8 fps | 166.4 fps |
+| 1920 × 1080 render and PNG throughput | 36.9 fps | 36.8 fps |
+
+The timed stage covers GPU drawing and browser PNG capture. At 1080p the pipelines delivered essentially the same throughput. [Film methodology](docs/benchmarks/README.md#film-frame-delivery) · [360p samples and frame hashes](docs/benchmarks/checkpoint-film.json) · [1080p samples and frame hashes](docs/benchmarks/checkpoint-film-1080p.json)
+
+**Verified 1080p re-delivery took 67 ms median**, down from 5.91 s median for the cold Riffglass job. The warm run verified all 90 PNGs and the published WAV and MP4 by SHA-256. It skipped browser startup, rasterization and re-encoding, and returned the byte-identical 90-frame movie. [Cold and warm delivery proof](docs/benchmarks/delivery-cache.json)
+
 | Asset-to-film check | Measured result |
 | --- | --- |
 | Change one wheel radius | 9 artifacts change, including both game packages and an authored trailer frame |
-| Rebuild after the edit | 19.4 ms median / 21.7 ms p95 over 12 timed edits |
+| Rebuild after the edit | 19.6 ms median / 20.8 ms p95 over 12 timed edits |
 | Validate all 3 GLB exports | 0 errors, 0 warnings from Khronos glTF Validator |
 | Seek the recorded checkpoint shot | All 90 PNGs match when sampled out of order. The event lands on frame 30. |
 
@@ -123,6 +143,8 @@ riffglass render Trailer --portrait
 ```
 
 Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
+
+With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.
 
 Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `--png-only` to keep the image sequence and stereo 48 kHz WAV. Use `riffglass check Trailer` for film preflight and `--json` for command results and source diagnostics.
 

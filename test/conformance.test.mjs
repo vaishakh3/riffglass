@@ -254,3 +254,32 @@ test('encodes and independently decodes the 90-frame MP4', { skip: process.env.R
   assert.equal(audio.channels, 2);
   assert.equal(audio.duration, '3.000000');
 });
+
+test('resumes a WebGL movie from verified out-of-order frames', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, t => {
+  const { run, file } = fixture(t);
+  run('capture', 'TimeTrial3D');
+  const profile = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '160x90'];
+  const first = run('render', 'CheckpointShot', ...profile, '--frame', '30');
+  const original = hash(readFileSync(file(first.output)));
+  const range = run('render', 'CheckpointShot', ...profile, '--range', '28:32');
+  assert.deepEqual(range.range, [28, 32]);
+  writeFileSync(file(first.output), 'interrupted GPU capture');
+  const delivery = run('render', 'CheckpointShot', ...profile);
+  assert.equal(hash(readFileSync(file(first.output))), original);
+  assert.equal(delivery.renderer.backend, 'webgl2');
+  assert.equal(delivery.output, 'build/film/checkpoint.webgl.mp4');
+  const warm = run('render', 'CheckpointShot', ...profile);
+  assert.equal(warm.reusedFrames, 90);
+  assert.equal(warm.browserStarted, false);
+  assert.equal(warm.reusedDelivery, true);
+  const probe = JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', file(delivery.output),
+  ], { encoding: 'utf8' }));
+  const [video, audio] = probe.streams;
+  assert.equal(video.nb_read_frames, '90');
+  assert.equal(video.duration, '3.000000');
+  assert.equal(audio.duration, '3.000000');
+  assert.equal(audio.channels, 2);
+});

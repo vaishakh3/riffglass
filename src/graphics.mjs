@@ -321,12 +321,17 @@ export function createGraphics() {
     return result;
   }
 
-  function top(surface, game, state) {
-    const { width: w, height: h } = surface;
-    const { course } = game;
+  function topMetrics(w, h, course) {
     const scale = Math.min(h / 9, w / (course.width / 1000 + 2.5));
     const half = course.width * scale / 2000;
     const roverY = h * 0.65;
+    return { scale, half, roverY };
+  }
+
+  function top(surface, game, state) {
+    const { width: w, height: h } = surface;
+    const { course } = game;
+    const { scale, half, roverY } = topMetrics(w, h, course);
     const lineY = mm => roverY + (state.z - mm) * scale / 1000;
     surface.rect(0, 0, w, h, '#302343');
     surface.rect(w / 2 - half, 0, half * 2, h, '#211e36');
@@ -402,18 +407,20 @@ export function createGraphics() {
     layer(surface, items);
   }
 
+  function drawCaption(surface, text) {
+    const { width: w, height: h } = surface;
+    const scale = Math.max(1, Math.min(Math.ceil(h / 125), Math.floor((w - 24) / ([...text].length * 6))));
+    surface.rect(0, h - 9 * scale, w, 9 * scale, black);
+    surface.text(text, w / 2, h - 7 * scale, scale, white, 'center');
+  }
+
   function draw(surface, scene) {
     if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
     else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
-    if (scene.caption) {
-      const { width: w, height: h } = surface;
-      const scale = Math.max(1, Math.min(Math.ceil(h / 125), Math.floor((w - 24) / ([...scene.caption].length * 6))));
-      surface.rect(0, h - 9 * scale, w, 9 * scale, black);
-      surface.text(scene.caption, w / 2, h - 7 * scale, scale, white, 'center');
-    }
+    if (scene.caption) drawCaption(surface, scene.caption);
   }
 
-  return { faces, bounds, raster, atlas, chaseCamera, draw };
+  return { faces, bounds, raster, atlas, chaseCamera, topMetrics, drawCaption, draw };
 }

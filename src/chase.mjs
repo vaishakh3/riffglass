@@ -195,10 +195,10 @@ export function createChaseEngine(graphics) {
     const rover = new Float32Array(4);
     const uniforms = {
       uEye: { value: eye }, uHeading: { value: heading }, uRover: { value: rover },
-      uProjection: { value: new Float32Array([1.76 * height / width, 1.76]) },
-      uHorizon: { value: 1 - 2 * Math.floor(height * .43) / height },
-      uResolution: { value: new Float32Array([width, height]) },
-      uGate: { value: 1 }, uFlash: { value: 0 },
+      uProjection: { value: new Float32Array([1.76 * height / width, 1.76]), fixed: true },
+      uHorizon: { value: 1 - 2 * Math.floor(height * .43) / height, fixed: true },
+      uResolution: { value: new Float32Array([width, height]), fixed: true },
+      uGate: { value: 1, integer: true }, uFlash: { value: 0 },
     };
     function update(state, camera, eventAge = Infinity) {
       const shot = graphics.chaseCamera(state, camera);
@@ -216,68 +216,5 @@ export function createChaseEngine(graphics) {
     return { uniforms, update };
   }
 
-  function webgl(canvas, vertices, { antialias = true, preserveDrawingBuffer = false } = {}) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer });
-    if (!gl) return undefined;
-    const program = gl.createProgram();
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-      const shader = gl.createShader(kind);
-      gl.shaderSource(shader, '#version 300 es\n' + source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        const message = gl.getShaderInfoLog(shader);
-        gl.deleteShader(shader);
-        gl.deleteProgram(program);
-        throw new Error(message);
-      }
-      gl.attachShader(program, shader);
-      gl.deleteShader(shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const message = gl.getProgramInfoLog(program);
-      gl.deleteProgram(program);
-      throw new Error(message);
-    }
-    gl.useProgram(program);
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-    for (const [name, size, offset] of attributes) {
-      const location = gl.getAttribLocation(program, name);
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride * 4, offset * 4);
-    }
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    const { uniforms, update } = frame(canvas.width, canvas.height);
-    const locations = Object.fromEntries(Object.keys(uniforms).map(name => [name, gl.getUniformLocation(program, name)]));
-    gl.uniform2fv(locations.uProjection, uniforms.uProjection.value);
-    gl.uniform2fv(locations.uResolution, uniforms.uResolution.value);
-    gl.uniform1f(locations.uHorizon, uniforms.uHorizon.value);
-
-    function render(state, camera, eventAge) {
-      update(state, camera, eventAge);
-      gl.uniform3fv(locations.uEye, uniforms.uEye.value);
-      gl.uniform2fv(locations.uHeading, uniforms.uHeading.value);
-      gl.uniform4fv(locations.uRover, uniforms.uRover.value);
-      gl.uniform1f(locations.uFlash, uniforms.uFlash.value);
-      gl.uniform1i(locations.uGate, uniforms.uGate.value);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLES, 0, vertices.length / stride);
-    }
-
-    function dispose() {
-      gl.deleteBuffer(buffer);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
-    }
-
-    return { render, dispose, gl, canvas, stats: () => ({ calls: 1, triangles: vertices.length / stride / 3 }) };
-  }
-
-  return { geometry, frame, webgl, vertex, fragment, attributes, stride };
+  return { geometry, frame, vertex, fragment, attributes, stride, antialias: true };
 }
