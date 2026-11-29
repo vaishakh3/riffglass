@@ -21,11 +21,11 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `enum Name { Variant, Payload(fields) }` | A nominal choice with typed payloads |
 | `event Name(fields)` | A typed capture schema |
 | `on Name(args) { … }` or `rule Name(args) { … }` | A simulation rule with typed `emit Name(…)` |
-| `system Name(state: State, input: GridInput) -> State { … }` | A grid transition that returns the next record and can emit typed events |
+| `system Name(state: State, input: WorldInput) -> State { … }` | A fixed-tick transition that returns the next record and may emit typed events. Grid systems use `GridInput`. |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
 | `input name: Media = mediaFile("media/objects/<sha256>.rgmedia")` | An immutable source materialized by `riffglass ingest` |
 | `game Name = rally(…)` | A runnable time-trial target |
-| `game Name { … }` | A grid game with authored state, input rules and drawing |
+| `game Name { … }` | A grid or 3D game with authored state, input rules and drawing |
 | `video Name { … sequence [clips] }` | A seekable timeline target |
 
 Identifiers are ASCII words. Strings use double quotes and JSON string escapes. `//` begins a line comment. Whitespace and newlines are interchangeable. Optional semicolons can terminate statements and declarations. Expressions include literals, names, lists, named calls, receiver methods and fields, unary operators, and binary operators. Lists support trailing commas. A typed context supplies the element type for an empty list.
@@ -59,6 +59,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `clip.retime(numerator, denominator = 1)` plays the clip at an exact speed ratio, shortening or extending its duration while preserving its source window. Chained ratios multiply. Recorded cue positions follow the same ratio, and their synthesized sound envelopes stay in delivery time.
 - `compose([clips])` wraps a sequence as one clip. `clip.trim(start, end)` takes a half-open window in that clip’s current playback time. Trims and speed ratios can wrap nested sequences. Rendering and the audio mix share the same normalized clip intervals.
 - `footage(source, sound = true)` plays an imported MP4. `still(source, duration)` holds an imported PNG or JPEG. `clip.narrate(source, at, gain = 1, pan = 0)` mixes an imported WAV from a time in the clip. [Media profile and example](media.md)
+- `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Simulation, captures and film samples

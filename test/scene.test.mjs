@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import test from 'node:test';
+import { framePng, graphics } from '../src/artifacts.mjs';
+import { core, loadProject } from '../src/project.mjs';
+import { build, capture, render, replay } from '../src/jobs.mjs';
+import { initializeProject } from '../src/templates.mjs';
+import { openOfflineWebGL } from '../src/offline-webgl.mjs';
+
+function workspace(t) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-stage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  return root;
+}
+
+function timeline(root, target = 'KineticSignal') {
+  const project = loadProject(root);
+  return core.timeline(project.plan(project.target(target)).value);
+}
+
+const at = (edit, seconds) => edit.sample(core.decimal(seconds));
+
+test('samples parented stage motion through a cut in either order', t => {
+  const root = workspace(t);
+  const edit = timeline(root);
+  const after = at(edit, 3);
+  const start = at(edit, 0);
+  const before = at(edit, 2.999);
+  assert.equal(core.show(edit.duration), '5');
+  assert.equal(start.view.mode, 'perspective');
+  assert.equal(before.view.mode, 'perspective');
+  assert.equal(after.view.mode, 'orthographic');
+  assert.equal(after.caption, 'KINETIC SIGNAL');
+  const rotor = scene => scene.objects.find(object => object.id === 'rotor');
+  assert.equal(rotor(start).yaw, 330);
+  assert.equal(rotor(at(edit, 0.5)).yaw, 17.5);
+  assert.equal(rotor(at(edit, 1)).yaw, 65);
+  assert.equal(rotor(after).position[1], 2.6090625);
+  assert.equal(after.objects.find(object => object.id === 'counter').scale, rotor(after).scale * 0.76);
+  assert.deepEqual(at(edit, 3), after);
+  assert.deepEqual(framePng(at(edit, 0), 160, 90), framePng(start, 160, 90));
+  assert.notDeepEqual(framePng(start, 160, 90), framePng(after, 160, 90));
+});
+
+test('depth-tests independent of object order and supports both camera projections', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+const lime = box(1m, 1m, 1m).paint("#00ff00")
+const red = box(2m, 2m, 2m).paint("#ff0000")
+const near = object3d("front", lime, point3(0m, 0m, 2m))
+const far = object3d("back", red, point3(0m, 0m, -1m))
+const eye = point3(0m, 0m, 8m)
+const target = point3(0m, 0m, 0m)
+video Depth {
+  sequence [
+    sceneShot(scene3d([near, far], perspective(eye, target)), 1s),
+    sceneShot(scene3d([far, near], perspective(eye, target)), 1s),
+    sceneShot(scene3d([near, far], orthographic(eye, target, 4m)), 1s)
+  ]
+}
+export Depth to "depth.mp4" at 30fps
+`);
+  const edit = timeline(root, 'Depth');
+  function render(time) {
+    const surface = graphics.raster(128, 72);
+    graphics.draw(surface, at(edit, time));
+    return surface.pixels;
+  }
+  const first = render(0);
+  assert.deepEqual(first, render(1));
+  for (const raster of [first, render(2)]) {
+    const center = (36 * 128 + 64) * 4;
+    assert.ok(raster[center + 1] > 160);
+    assert.equal(raster[center], 0);
+  }
+  assert.notDeepEqual(first, render(2));
+});
+
+test('rejects parent cycles with a source location', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+video Broken {
+  let origin = point3(0m, 0m, 0m)
+  let view = perspective(point3(0m, 0m, 2m), origin)
+  let stage = scene3d([group3d("one", origin, "two"), group3d("two", origin, "one")], view)
+  sequence [sceneShot(stage, 1s)]
+}
+export Broken to "broken.mp4"
+`);
+  assert.throws(() => timeline(root, 'Broken'), error =>
+    error.code === 'RG308' && error.location.file === 'main.rg' && /parent cycle/.test(error.message));
+});
+
+test('packages a scripted 3D game, records the solved stage, and reframes its immutable take', t => {
+  const root = workspace(t);
+  const project = loadProject(root);
+  const built = build(project, project.target('DockingBay'));
+  assert.match(readFileSync(join(root, built.output), 'utf8'), /startAuthoredPlayer/);
+  const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const second = capture(project, 'DockingBay', 'takes/repeat.take', undefined, 'solve.json');
+  assert.equal(recorded.content, second.content);
+  assert.equal(replay(project, 'DockingBay', recorded.replay).ticks, 23);
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  assert.equal(take.format, 'riffglass.stage-take/1');
+  assert.deepEqual(take.events.map(({ id, tick }) => [id.split('#').at(-1), tick]), [['DockUnlocked', 3], ['ModuleDocked', 11]]);
+  assert.ok(take.scene.assets.length < take.samples.length);
+  const edit = timeline(root, 'DockReview');
+  assert.equal(core.show(edit.duration), '5/4');
+  assert.equal(at(edit, 0).view.mode, 'perspective');
+  const cargo = scene => scene.objects.find(object => object.id === 'cargo');
+  assert.equal(cargo(at(edit, 11 / 24)).position[2], -1);
+  assert.equal(cargo(at(edit, 0.5)).position[2], -2);
+  const frame = render(project, project.target('DockReview'), { frame: '12', size: '160x90' });
+  assert.equal(frame.time, '1/2');
+
+  const filename = join(root, 'main.rg');
+  writeFileSync(filename, readFileSync(filename, 'utf8').replace('let docked = x == 3 && z == -2', 'let docked = false'));
+  const revised = loadProject(root);
+  assert.throws(() => replay(revised, 'DockingBay', recorded.replay), { code: 'RG405' });
+  assert.deepEqual(framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90),
+    readFileSync(join(root, frame.output)));
+});
+
+test('completes the packaged 3D game in Chrome and renders its authored camera tracks in WebGL2', {
+  skip: !process.env.RIFFGLASS_CHROME,
+  timeout: 30_000,
+}, async t => {
+  const root = workspace(t);
+  const project = loadProject(root);
+  const game = build(project, project.target('DockingBay'));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(pathToFileURL(join(root, game.output)).href);
+    await page.waitForSelector('canvas[data-renderer="webgl2"]');
+    await page.getByRole('button', { name: 'Start' }).click();
+    async function move(key, count = 1) {
+      for (let i = 0; i < count; i++) {
+        await page.keyboard.press(key);
+        const tick = await page.locator('#ticks').textContent();
+        await page.waitForFunction(old => document.querySelector('#ticks').textContent !== old, tick);
+      }
+    }
+    await move('ArrowRight');
+    await move('ArrowUp');
+    await move('ArrowRight', 2); // The second attempt leaves the cargo at x = -1.
+    await move('ArrowLeft');
+    await move('Space');
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
+    await move('ArrowRight', 5);
+    await move('ArrowUp', 3);
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Module Docked');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Resume' }).waitFor();
+    await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+    await page.waitForSelector('canvas[data-renderer="software"]');
+    await page.getByRole('button', { name: 'Reset' }).click();
+    assert.equal(await page.locator('#ticks').textContent(), 'Tick 0');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+
+  const edit = timeline(root);
+  const offline = await openOfflineWebGL(320, 180, process.env.RIFFGLASS_CHROME);
+  try {
+    const first = at(edit, 0.5);
+    const cut = at(edit, 3);
+    const [second, start, again] = await offline.render([cut, first, cut]);
+    assert.deepEqual(second, again);
+    assert.notDeepEqual(second, start);
+  } finally {
+    await offline.close();
+  }
+});

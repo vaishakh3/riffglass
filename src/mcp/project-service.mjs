@@ -64,6 +64,9 @@ export function projectService(directory) {
       output.grid = { width: plan.value.width, height: plan.value.height, tickRate: plan.value.tickRate,
         step: plan.value.step, draw: plan.value.draw };
     }
+    if (plan.value?.kind === 'stage') {
+      output.stage = { tickRate: plan.value.tickRate, step: plan.value.step, draw: plan.value.draw };
+    }
     if (item.type !== 'Video') return output;
     const timeline = core.timeline(plan.value);
     return {
@@ -74,10 +77,19 @@ export function projectService(directory) {
         ...(clip.caption ? { caption: clip.caption } : {}),
         ...(clip.kind === 'take' ? {
           takeStart: core.show(clip.start), takeEnd: core.show(clip.end), speed: core.show(clip.speed ?? core.one),
+          ...(clip.take.format === 'riffglass.stage-take/1' ? {
+            media: 'stage', projection: clip.view?.mode ?? 'recorded',
+          } : {}),
         } : {}),
         ...(['footage', 'still'].includes(clip.kind) ? {
           sourceStart: core.show(clip.start), speed: core.show(clip.speed),
           sourceSize: [clip.media.width, clip.media.height],
+        } : {}),
+        ...(clip.kind === 'scene3d' ? {
+          sourceStart: core.show(clip.start), speed: core.show(clip.speed),
+          projection: (clip.view ?? clip.scene.view).mode, nodes: clip.scene.nodes.map(node => ({
+            id: node.id, parent: node.parent || null, keys: node.keys?.length ?? 0,
+          })),
         } : {}),
       })),
       ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({

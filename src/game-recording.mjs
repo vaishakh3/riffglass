@@ -1,0 +1,112 @@
+import { Diagnostic } from './diagnostic.mjs';
+import { core, hash } from './project.mjs';
+
+const controls = ['up', 'down', 'left', 'right', 'action'];
+const maximumTicks = 2048;
+const maximumTiles = 128_000;
+const maximumObjects = 85_000;
+const maximumAssetParts = 8192;
+const stateDigest = snapshot => hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
+
+function validateCommands(commands) {
+  if (!Array.isArray(commands) || !commands.length || commands.length > maximumTicks) {
+    throw new Diagnostic('RG405', 'A game input script needs a non-empty commands array.');
+  }
+  let ticks = 0;
+  for (const command of commands) {
+    if (!Number.isSafeInteger(command?.ticks) || command.ticks < 1 || !Array.isArray(command.keys) ||
+        command.keys.length > controls.length || command.keys.some(key => !controls.includes(key)) ||
+        new Set(command.keys).size !== command.keys.length) {
+      throw new Diagnostic('RG405', 'Each game command needs positive ticks and distinct keys from up, down, left, right, and action.');
+    }
+    ticks += command.ticks;
+    if (ticks > maximumTicks) throw new Diagnostic('RG405', `Input scripts may request at most ${maximumTicks} ticks.`);
+  }
+  return ticks;
+}
+
+export function recordAuthoredGame(game, evaluator, commands) {
+  const endTick = validateCommands(commands);
+  const world = core.makeAuthoredGame(game, evaluator);
+  const stage = game.kind === 'stage';
+  const samples = [];
+  const events = [];
+  const checkpoints = [];
+  const assets = [];
+  const contents = new Map();
+  const identities = new WeakMap();
+  let assetParts = 0;
+  let eventBytes = 0;
+  let count = 0;
+
+  function meshIndex(mesh) {
+    if (identities.has(mesh)) return identities.get(mesh);
+    const text = JSON.stringify(mesh);
+    if (!contents.has(text)) {
+      if (assets.length === 256 || (assetParts += mesh.length) > maximumAssetParts) {
+        throw new Diagnostic('RG405', 'The stage take exceeds its mesh budget.');
+      }
+      contents.set(text, assets.length);
+      assets.push(mesh);
+    }
+    const index = contents.get(text);
+    identities.set(mesh, index);
+    return index;
+  }
+
+  function record(snapshot) {
+    if (stage) {
+      const { view, background, objects } = snapshot.scene;
+      if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
+      samples.push([view, background, objects.map(({ id, mesh, position, yaw, scale }) =>
+        [id, meshIndex(mesh), ...position, yaw, scale])]);
+    } else {
+      if ((count += snapshot.tiles.length) > maximumTiles) throw new Diagnostic('RG405', 'The grid take exceeds 128,000 captured tiles.');
+      samples.push(snapshot.tiles.map(({ x, y, color }) => [x, y, color]));
+    }
+    for (const event of snapshot.events) {
+      eventBytes += Buffer.byteLength(JSON.stringify(event));
+      if (events.length >= 72_000 || eventBytes > 4 * 1024 * 1024) {
+        throw new Diagnostic('RG405', 'The game take exceeds its event limit.');
+      }
+      events.push({ ...event, sequence: events.length });
+    }
+    if (snapshot.tick && (snapshot.tick % game.tickRate === 0 || snapshot.tick === endTick)) {
+      checkpoints.push([snapshot.tick, stateDigest(snapshot)]);
+    }
+  }
+
+  record(world.snapshot());
+  for (const command of commands) {
+    const keys = Object.fromEntries(command.keys.map(key => [key, true]));
+    for (let i = 0; i < command.ticks; i++) record(world.step(keys));
+  }
+  return {
+    take: {
+      format: `riffglass.${game.kind}-take/1`, game: game.id, version: game.version, tickRate: game.tickRate,
+      startTick: 0, endTick, binding: { id: `${game.id}/${stage ? 'stage' : 'board'}`, name: stage ? 'Stage' : 'Board' },
+      scene: stage ? { assets } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
+    },
+    replay: {
+      format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,
+      commands, checkpoints,
+    },
+  };
+}
+
+export function verifyAuthoredReplay(game, evaluator, data) {
+  if (data?.format !== `riffglass.${game.kind}-replay/1` || data.game !== game.id || data.version !== game.version ||
+      data.tickRate !== game.tickRate || !Array.isArray(data.checkpoints)) {
+    throw new Diagnostic('RG405', 'Replay is incompatible with this game version.');
+  }
+  const { take, replay } = recordAuthoredGame(game, evaluator, data.commands);
+  if (data.checkpoints.length !== replay.checkpoints.length) throw new Diagnostic('RG405', 'Replay checkpoint count is invalid.');
+  for (const [index, [tick, actual]] of replay.checkpoints.entries()) {
+    const saved = data.checkpoints[index];
+    if (!Array.isArray(saved) || saved.length !== 2 || saved[0] !== tick || !/^[a-f0-9]{64}$/.test(saved[1])) {
+      throw new Diagnostic('RG405', 'Replay checkpoint format is invalid.');
+    }
+    if (saved[1] !== actual) throw new Diagnostic('RG406', `Replay first diverges at checkpoint tick ${tick}.`);
+  }
+  return { ticks: take.endTick, digest: replay.checkpoints.at(-1)[1] };
+}

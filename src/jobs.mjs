@@ -7,7 +7,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
 import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
-import { recordGrid, verifyGridReplay } from './grid-recording.mjs';
+import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -43,15 +43,15 @@ export function capture(project, name, path, customTicks, inputPath) {
     throw new Diagnostic('RG401', 'Choose a .take path inside takes/ outside the objects directory.');
   }
   const { value: game, evaluator } = project.game(name);
-  if (game.kind === 'grid') {
+  if (game.kind === 'grid' || game.kind === 'stage') {
     if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
-      throw new Diagnostic('RG405', 'Provide a project-relative JSON script with --input for a grid capture. Tick counts come from the script.');
+      throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
     }
     const script = parseJson(project.read(inputPath, 64_000), inputPath);
-    const { take, replay } = recordGrid(game, evaluator, script?.commands);
+    const { take, replay } = recordAuthoredGame(game, evaluator, script?.commands);
     return persistRecording(project, name, path, take, replay);
   }
-  if (inputPath) throw new Diagnostic('RG405', 'The --input script is for grid games.');
+  if (inputPath) throw new Diagnostic('RG405', 'Rally captures use their built-in driving script.');
   const ticks = customTicks ?? Math.min(72_000, Math.ceil(game.course.finish / 3000 * game.tickRate) + game.tickRate);
   if (!Number.isInteger(ticks) || ticks < 1 || ticks > 72_000) throw new Diagnostic('RG405', 'Capture length must be 1–72000 ticks.');
   const race = core.makeRace(game, evaluator);
@@ -74,7 +74,7 @@ function persistRecording(project, name, path, take, replay) {
 export function replay(project, name, path) {
   const { value: game, evaluator } = project.game(name);
   const data = parseJson(project.read(path, 16 * 1024 * 1024), path);
-  if (game.kind === 'grid') return { target: name, ...verifyGridReplay(game, evaluator, data) };
+  if (game.kind === 'grid' || game.kind === 'stage') return { target: name, ...verifyAuthoredReplay(game, evaluator, data) };
   const validCheckpoint = entry => Array.isArray(entry) && entry.length === 2 &&
     Number.isSafeInteger(entry[0]) && /^[a-f\d]{8}$/.test(entry[1]);
   if (data?.format !== 'riffglass.replay/1' || data.game !== game.id || data.version !== game.version ||
@@ -283,7 +283,8 @@ export async function renderWebGL(project, item, options = {}) {
         continue;
       }
       const scene = job.sample(index);
-      if (scene.kind === 'race') {
+      if (scene.kind === 'race' || scene.kind === 'scene3d') {
+        if (batch.length && batch[0].scene.kind !== scene.kind) await flush();
         batch.push({ index, scene });
         if (batch.length === 8) await flush();
       } else job.write(index, framePng(scene, width, height));

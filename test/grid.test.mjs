@@ -18,7 +18,7 @@ function fixture(t) {
 test('runs an authored puzzle with two switches, a blocking gate, and typed completion', t => {
   const { project } = fixture(t);
   const { value, evaluator } = project.game('Switchyard');
-  const world = core.makeGridGame(value, evaluator);
+  const world = core.makeAuthoredGame(value, evaluator);
   const push = (key, times = 1) => {
     for (let index = 0; index < times; index++) world.step({ [key]: true });
     return world.snapshot();

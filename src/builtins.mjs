@@ -30,6 +30,24 @@ export const builtins = {
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
   still: { params: [parameter('source', 'Media'), parameter('duration', 'Time')], result: 'Clip' },
+  point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
+  object3d: { params: [
+    parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
+    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+  ], result: 'Node3D' },
+  group3d: { params: [
+    parameter('id', 'String'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
+    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+  ], result: 'Node3D' },
+  poseKey: { params: [
+    parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+  ], result: 'PoseKey' },
+  perspective: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('fov', 'Angle', 45)], result: 'View3D' },
+  orthographic: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('height', 'Length')], result: 'View3D' },
+  scene3d: { params: [
+    parameter('nodes', 'List<Node3D>'), parameter('view', 'View3D'), parameter('background', 'String', '#101020'),
+  ], result: 'Scene3D' },
+  sceneShot: { params: [parameter('scene', 'Scene3D'), parameter('duration', 'Time')], result: 'Clip' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
   seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
@@ -42,12 +60,16 @@ export const meshMethods = {
 
 export const methods = {
   Mesh: meshMethods,
+  Node3D: {
+    motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
+  },
   Take: {
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
     window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
   },
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
+    withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },

@@ -5,17 +5,18 @@ import { createChaseEngine } from './chase.mjs';
 import { createTopEngine } from './top.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
 import { startPlayer } from './player.mjs';
-import { startGridPlayer } from './grid-player.mjs';
+import { startAuthoredPlayer } from './authored-player.mjs';
+import { createStageRenderer } from './stage-gl.mjs';
 
 const shell = readFileSync(new URL('./player.html', import.meta.url), 'utf8');
-const gridShell = readFileSync(new URL('./grid-player.html', import.meta.url), 'utf8');
+const authoredShell = readFileSync(new URL('./authored-player.html', import.meta.url), 'utf8');
 
 export function webPackage(plan) {
   const { value, language } = plan;
   const escape = string => string.replaceAll('<', '\\u003c');
-  if (value.kind === 'grid') {
-    return gridShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startGridPlayer})(${escape(JSON.stringify(value.id))}, ${escape(language)}, (${createCore})());`);
+  if (value.kind === 'grid' || value.kind === 'stage') {
+    return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
+      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${escape(language)}, (${createCore})(), (${createGraphics})(), ${createStageRenderer});`);
   }
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
   return shell.replace('/* RIFFGLASS_BOOT */', () =>
