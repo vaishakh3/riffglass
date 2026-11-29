@@ -31,7 +31,7 @@ Options:
   --json                 Print machine-readable results or diagnostics
   --out <takes/path>     Set capture alias (default takes/final.take)
   --ticks <number>       Limit a scripted capture
-  --input <path>         Use a project-relative JSON input script for grid capture
+  --input <path>         Use a project-relative JSON input script for grid or 3D capture
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG
   --portrait             Use the portrait preset and output suffix

@@ -10,6 +10,7 @@ const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool',
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
+  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -390,14 +391,16 @@ export function compile(entry, read, semantic) {
           semantic?.reference(member, node.loc);
         }
         if (event && node.name === 'time') result = 'Time';
-        if (target === 'GridInput') {
+        if (target === 'GridInput' || target === 'WorldInput') {
           if (['up', 'down', 'left', 'right', 'action'].includes(node.name)) result = 'Bool';
           if (node.name === 'tick') result = 'Int';
+          if (target === 'WorldInput' && ['time', 'dt'].includes(node.name)) result = 'Time';
         }
         if (target === 'Tile') {
           if (['x', 'y'].includes(node.name)) result = 'Int';
           if (node.name === 'color') result = 'String';
         }
+        if (target === 'Point3' && ['x', 'y', 'z'].includes(node.name)) result = 'Length';
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
         if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
         if (!member) semantic?.detail(node.loc, result);
@@ -527,33 +530,40 @@ export function compile(entry, read, semantic) {
     return returns;
   }
 
-  function checkGrid(decl, ctx) {
-    const required = ['width', 'height', 'initial', 'step', 'draw'];
+  function checkGameLayout(decl, ctx) {
+    const required = ['initial', 'step', 'draw'];
     const fields = new Map();
     for (const field of decl.grid) {
-      if (!required.includes(field.name) && !['tickRate', 'instructions'].includes(field.name)) {
-        fail('RG205', `Unknown grid game field ${field.name}.`, field);
+      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'instructions'].includes(field.name)) {
+        fail('RG205', `Unknown game field ${field.name}.`, field);
       }
-      if (fields.has(field.name)) fail('RG202', `Repeated grid game field ${field.name}.`, field);
+      if (fields.has(field.name)) fail('RG202', `Repeated game field ${field.name}.`, field);
       fields.set(field.name, field.value);
     }
-    for (const name of required) if (!fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
+    for (const name of required) if (!fields.has(name)) fail('RG206', `Missing game field ${name}.`, decl);
 
     function declarationFor(field) {
       const value = fields.get(field);
-      if (value.kind !== 'name') fail('RG203', `Grid ${field} needs a named declaration.`, value);
+      if (value.kind !== 'name') fail('RG203', `Game ${field} needs a named declaration.`, value);
       return reference(value.name, ctx, value);
     }
 
     const step = declarationFor('step');
     const draw = declarationFor('draw');
     const state = step.params?.[0]?.annotation;
+    const spatial = draw.result === 'Scene3D';
+    const controlType = spatial ? 'WorldInput' : 'GridInput';
     if (step.kind !== 'system' || step.params.length !== 2 || !inside(state, 'Record') ||
-        step.params[1].annotation !== 'GridInput' || step.result !== state) {
-      fail('RG203', 'Grid step needs a system with signature (State, GridInput) -> State and a record State.', fields.get('step'));
+        step.params[1].annotation !== controlType || step.result !== state) {
+      fail('RG203', `Game step needs a system with signature (State, ${controlType}) -> State and a record State.`, fields.get('step'));
     }
-    if (draw.kind !== 'fn' || draw.params.length !== 1 || draw.params[0].annotation !== state || draw.result !== 'List<Tile>') {
-      fail('RG203', 'Grid draw needs a function from State to List<Tile>.', fields.get('draw'));
+    if (draw.kind !== 'fn' || draw.params.length !== 1 || draw.params[0].annotation !== state ||
+        !['List<Tile>', 'Scene3D'].includes(draw.result)) {
+      fail('RG203', 'Game draw needs a function from State to List<Tile> or Scene3D.', fields.get('draw'));
+    }
+    for (const name of ['width', 'height']) {
+      if (spatial && fields.has(name)) fail('RG203', `A 3D game uses the camera to size the view. Remove the ${name} field.`, fields.get(name));
+      if (!spatial && !fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
     }
     for (const name of ['width', 'height', 'tickRate']) {
       const value = fields.get(name);
@@ -564,6 +574,7 @@ export function compile(entry, read, semantic) {
     const instructions = fields.get('instructions');
     if (instructions) requireType(expression(instructions, ctx, 'String'), 'String', instructions);
     decl.grid = {
+      ...(spatial ? { spatial: true } : {}),
       width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
       initial, instructions, step: step.id, draw: draw.id,
     };
@@ -591,7 +602,7 @@ export function compile(entry, read, semantic) {
       if (decl.annotation) requireType(actual, decl.annotation, decl.value);
       decl.type ??= actual;
     }
-    if (decl.grid) checkGrid(decl, ctx);
+    if (decl.grid) checkGameLayout(decl, ctx);
     if (decl.body) {
       const complete = block(decl.body, ctx);
       if (!complete && (decl.result || decl.kind === 'video')) fail('RG203', `${decl.name} must produce a value on every path.`, decl);

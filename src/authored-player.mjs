@@ -1,26 +1,57 @@
 // Serialized into the offline web package together with the evaluator.
-export function startGridPlayer(id, plans, core) {
+export function startAuthoredPlayer(id, plans, core, graphics, createStageRenderer) {
   const get = name => document.getElementById(name);
-  const canvas = document.querySelector('canvas');
-  const context = canvas.getContext('2d');
+  let canvas = document.querySelector('canvas');
   const status = get('status');
   const toggle = get('toggle');
-  if (!context) {
-    status.textContent = 'Canvas 2D is unavailable in this browser.';
+  const evaluator = core.createEvaluator(plans);
+  const game = evaluator.evaluate(id);
+  const stage = game.kind === 'stage';
+  const cell = 32;
+  canvas.width = stage ? 840 : game.width * cell;
+  canvas.height = stage ? 472 : game.height * cell;
+  canvas.setAttribute('aria-label', `${game.name} ${stage ? '3D game viewport' : 'game board'}`);
+  canvas.closest('section').setAttribute('aria-label', stage ? '3D game' : 'Game board');
+  if (stage) canvas.style.imageRendering = 'auto';
+  let renderer;
+  let context;
+  let surface;
+  let frameImage;
+
+  function useSoftware() {
+    if (stage) {
+      const replacement = canvas.cloneNode(true);
+      canvas.replaceWith(replacement);
+      canvas = replacement;
+      surface = graphics.raster(canvas.width, canvas.height);
+      frameImage = new ImageData(surface.pixels, surface.width, surface.height);
+    }
+    context = canvas.getContext('2d');
+    canvas.dataset.renderer = 'software';
+  }
+
+  if (stage) {
+    try { renderer = createStageRenderer(canvas, graphics); } catch { /* A software canvas is available below. */ }
+    if (renderer) {
+      canvas.dataset.renderer = 'webgl2';
+      canvas.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        renderer = undefined;
+        useSoftware();
+        paint(world.snapshot());
+      }, { once: true });
+    } else useSoftware();
+  } else useSoftware();
+  if (!renderer && !context) {
+    status.textContent = 'Canvas rendering is unavailable in this browser.';
     toggle.disabled = true;
     return;
   }
-  const evaluator = core.createEvaluator(plans);
-  const game = evaluator.evaluate(id);
-  const cell = 32;
-  canvas.width = game.width * cell;
-  canvas.height = game.height * cell;
-  canvas.setAttribute('aria-label', `${game.name} game board`);
   get('title').textContent = game.name;
   get('instructions').textContent = game.instructions;
   get('instructions').hidden = !game.instructions;
   document.title = `${game.name} · Riffglass`;
-  let world = core.makeGridGame(game, evaluator);
+  let world = core.makeAuthoredGame(game, evaluator);
   let pending = new Set();
   const held = new Set();
   const keyMap = {
@@ -33,12 +64,18 @@ export function startGridPlayer(id, plans, core) {
   let elapsed = 0;
   const duration = 1000 / game.tickRate;
 
-  function paint({ tick, tiles, events }) {
-    context.fillStyle = '#211932';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    for (const { x, y, color } of tiles) {
-      context.fillStyle = color;
-      context.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+  function paint({ tick, tiles, scene, events }) {
+    if (renderer) renderer.render(scene);
+    else if (stage) {
+      graphics.draw(surface, scene);
+      context.putImageData(frameImage, 0, 0);
+    } else {
+      context.fillStyle = '#211932';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      for (const { x, y, color } of tiles) {
+        context.fillStyle = color;
+        context.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+      }
     }
     get('ticks').value = `Tick ${tick}`;
     if (events.length) {
@@ -60,14 +97,17 @@ export function startGridPlayer(id, plans, core) {
     last = now;
     try {
       let steps = 0;
+      let snapshot;
+      const events = [];
       while (elapsed >= duration && steps++ < 8) {
         const controls = Object.fromEntries([...held, ...pending].map(key => [key, true]));
         pending = new Set();
-        const snapshot = world.step(controls);
-        paint(snapshot);
+        snapshot = world.step(controls);
+        events.push(...snapshot.events);
         elapsed -= duration;
       }
       if (elapsed >= duration) elapsed %= duration;
+      if (snapshot) paint({ ...snapshot, events });
       request = requestAnimationFrame(frame);
     } catch (error) {
       pause();
@@ -84,11 +124,12 @@ export function startGridPlayer(id, plans, core) {
     elapsed = 0;
     last = performance.now();
     toggle.textContent = 'Pause';
+    canvas.focus({ preventScroll: true });
     request = requestAnimationFrame(frame);
   });
   get('reset').addEventListener('click', () => {
     pause();
-    world = core.makeGridGame(game, evaluator);
+    world = core.makeAuthoredGame(game, evaluator);
     status.textContent = '';
     toggle.textContent = 'Start';
     paint(world.snapshot());

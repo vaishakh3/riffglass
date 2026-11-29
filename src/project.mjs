@@ -15,9 +15,9 @@ export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs'];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'grid-player.html', 'grid-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs'],
+  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
-  Video: ['artifacts.mjs', 'jobs.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
 };
 const engineDigests = new Map();
 
@@ -118,8 +118,10 @@ function validValue(value, type) {
 export function validateTake(take, path, location) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
   const grid = take?.format === 'riffglass.grid-take/1';
-  if ((!grid && take?.format !== 'riffglass.take/1') || !integer(take.tickRate, grid ? 1 : 15, grid ? 120 : 240) ||
-      take.startTick !== 0 || !integer(take.endTick, 1, grid ? 2048 : 72_000) ||
+  const stage = take?.format === 'riffglass.stage-take/1';
+  const authored = grid || stage;
+  if ((!authored && take?.format !== 'riffglass.take/1') || !integer(take.tickRate, authored ? 1 : 15, authored ? 120 : 240) ||
+      take.startTick !== 0 || !integer(take.endTick, 1, authored ? 2048 : 72_000) ||
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
   const scene = take.scene;
@@ -132,6 +134,34 @@ export function validateTake(take, path, location) {
           !frame.every(tile => Array.isArray(tile) && tile.length === 3 && integer(tile[0], 0, scene.width - 1) &&
             integer(tile[1], 0, scene.height - 1) && typeof tile[2] === 'string' && /^#[a-f0-9]{6}$/.test(tile[2]))) {
         invalid('invalid grid frame.');
+      }
+    }
+  } else if (stage) {
+    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || !scene.assets.every(validParts) ||
+        scene.assets.reduce((parts, mesh) => parts + mesh.length, 0) > 8192) invalid('invalid stage mesh assets.');
+    const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
+    const coordinate = (value, max) => Number.isFinite(value) && Math.abs(value) <= max;
+    const point = value => Array.isArray(value) && value.length === 3 && value.every(axis => coordinate(axis, 10_000));
+    let count = 0;
+    for (const frame of take.samples) {
+      if (!Array.isArray(frame) || frame.length !== 3) invalid('invalid stage frame.');
+      const [view, background, objects] = frame;
+      if (!view || !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
+          Math.hypot(...view.eye.map((axis, i) => axis - view.target[i])) < 0.001 || !Number.isFinite(view.size) ||
+          (view.mode === 'perspective' ? view.size < 10 || view.size > 140 : view.size < 0.01 || view.size > 20_000) ||
+          !color(background) || !Array.isArray(objects) || objects.length > 256 || (count += objects.length) > 85_000) {
+        invalid('invalid stage camera or frame.');
+      }
+      const ids = new Set();
+      let parts = 0;
+      for (const row of objects) {
+        if (!Array.isArray(row) || row.length !== 7 || typeof row[0] !== 'string' ||
+            !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
+            !integer(row[1], 0, scene.assets.length - 1) || !row.slice(2, 5).every(axis => coordinate(axis, 1e7)) ||
+            !Number.isFinite(row[5]) || row[5] < 0 || row[5] >= 360 ||
+            !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6 ||
+            (parts += scene.assets[row[1]].length) > 1024) invalid('invalid captured object transform.');
+        ids.add(row[0]);
       }
     }
   } else {
@@ -230,7 +260,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
       },
     });
     const value = evaluator.evaluate(item.id);
-    if (item.type === 'Game' && value.kind === 'grid') core.makeGridGame(value, evaluator);
+    if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) core.makeAuthoredGame(value, evaluator);
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'effects']);
     const encode = (key, entry) => compilerMetadata.has(key) ? undefined : entry;

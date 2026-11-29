@@ -63,6 +63,104 @@ export function createCore() {
     return fraction(BigInt(n), BigInt(d));
   }
   const defaultColor = '#cbff65';
+  const colorPattern = /^#[\da-f]{6}$/i;
+  const stableId = /^[A-Za-z_][\w-]{0,63}$/;
+  const radians = Math.PI / 180;
+  const normalizedYaw = value => (value % 360 + 360) % 360;
+
+  function spatialPose(point, yaw, scale, loc) {
+    if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
+      fault('RG308', 'A scene pose needs a finite yaw and a uniform scale from 0.001 to 100.', loc);
+    }
+    return { position: [point.x, point.y, point.z], yaw: normalizedYaw(yaw), scale };
+  }
+
+  function transformNode(id, mesh, point, parent, yaw, scale, loc) {
+    if (!stableId.test(id) || (parent && !stableId.test(parent))) {
+      fault('RG308', 'Object IDs and parent IDs need 1–64 letters, digits, underscores or dashes, starting with a letter or underscore.', loc);
+    }
+    return { id, parent, mesh, pose: spatialPose(point, yaw, scale, loc) };
+  }
+
+  function sceneGraph(nodes, view, background, loc) {
+    if (!nodes.length || nodes.length > 256 || nodes.reduce((size, node) => size + (node.mesh?.length ?? 0), 0) > 1024) {
+      fault('RG308', 'A scene needs 1–256 nodes with at most 1024 mesh parts.', loc);
+    }
+    if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
+    const byId = new Map();
+    for (const node of nodes) {
+      if (byId.has(node.id)) fault('RG308', `Duplicate object ID ${node.id}.`, loc);
+      byId.set(node.id, node);
+    }
+    const ordered = [];
+    const done = new Set();
+    const visiting = new Set();
+    function visit(node) {
+      if (done.has(node.id)) return;
+      if (visiting.has(node.id)) fault('RG308', `Scene parent cycle reaches ${node.id}.`, loc);
+      visiting.add(node.id);
+      if (node.parent) {
+        const parent = byId.get(node.parent);
+        if (!parent) fault('RG308', `${node.id} has unknown parent ${node.parent}.`, loc);
+        visit(parent);
+      }
+      visiting.delete(node.id);
+      done.add(node.id);
+      ordered.push(node);
+    }
+    for (const node of nodes) visit(node);
+    return { nodes: ordered, view, background };
+  }
+
+  function view3d(mode, eye, target, size, loc) {
+    const validSize = mode === 'perspective' ? size >= 10 && size <= 140 : size >= 0.01 && size <= 20_000;
+    if (!validSize || Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z) < 0.001) {
+      fault('RG308', 'Use different camera and target positions, with a 10–140 degree field of view or 0.01–20,000m orthographic height.', loc);
+    }
+    return { mode, eye: [eye.x, eye.y, eye.z], target: [target.x, target.y, target.z], size };
+  }
+
+  function samplePose(node, time) {
+    if (!node.keys) return node.pose;
+    const next = firstAfter(node.keys, key => compare(key.time, time) <= 0);
+    if (next === 0 || next === node.keys.length) return node.keys[Math.max(0, next - 1)].pose;
+    const before = node.keys[next - 1];
+    const after = node.keys[next];
+    let phase = asNumber(div(sub(time, before.time), sub(after.time, before.time)));
+    if (node.easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
+    const blend = (a, b) => a + (b - a) * phase;
+    const yawDelta = ((after.pose.yaw - before.pose.yaw + 540) % 360) - 180;
+    return {
+      position: before.pose.position.map((value, axis) => blend(value, after.pose.position[axis])),
+      yaw: normalizedYaw(before.pose.yaw + yawDelta * phase), scale: blend(before.pose.scale, after.pose.scale),
+    };
+  }
+
+  function sampleScene(scene, time) {
+    const world = new Map();
+    const objects = [];
+    for (const node of scene.nodes) {
+      const local = samplePose(node, time);
+      const parent = world.get(node.parent);
+      let pose = local;
+      if (parent) {
+        const [x, y, z] = local.position.map(value => value * parent.scale);
+        const cosine = Math.cos(parent.yaw * radians);
+        const sine = Math.sin(parent.yaw * radians);
+        pose = { position: [
+          parent.position[0] + x * cosine + z * sine,
+          parent.position[1] + y,
+          parent.position[2] - x * sine + z * cosine,
+        ], yaw: normalizedYaw(parent.yaw + local.yaw), scale: parent.scale * local.scale };
+      }
+      if (!Number.isFinite(pose.scale) || pose.scale > 1e6 || pose.scale < 1e-9 || pose.position.some(value => Math.abs(value) > 1e7)) {
+        fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
+      }
+      world.set(node.id, pose);
+      if (node.mesh) objects.push({ id: node.id, mesh: node.mesh, ...pose });
+    }
+    return { kind: 'scene3d', view: scene.view, background: scene.background, objects };
+  }
   function part(kind, size, sides) {
     if (size.some(value => !Number.isFinite(value) || value < 0.001 || value > 1000)) {
       fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.');
@@ -145,11 +243,11 @@ export function createCore() {
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
-        const { width, height, tickRate, initial, step, draw, instructions } = decl.grid;
+        const { spatial, width, height, tickRate, initial, step, draw, instructions } = decl.grid;
         result = {
-          kind: 'grid', name: decl.name, step, draw,
-          width: expr(width, empty()), height: expr(height, empty()),
-          tickRate: tickRate ? expr(tickRate, empty()) : 10, initial: expr(initial, empty()),
+          kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw,
+          ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
+          tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           instructions: instructions ? expr(instructions, empty()) : '',
         };
       }
@@ -253,6 +351,22 @@ export function createCore() {
           if (a.kind !== 'image') fault('RG307', 'still() needs an imported PNG or JPEG source.');
           if (compare(b, zero) <= 0) fault('RG307', 'A still needs a positive duration.');
           return { kind: 'still', media: a, duration: b };
+        case 'point3':
+          if ([a, b, c].some(value => !Number.isFinite(value) || Math.abs(value) > 10_000)) {
+            fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
+          }
+          return { x: a, y: b, z: c };
+        case 'object3d': return transformNode(a, b, c, d, e, f, loc);
+        case 'group3d': return transformNode(a, undefined, b, c, d, e, loc);
+        case 'poseKey':
+          if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
+          return { time: a, pose: spatialPose(b, c, d, loc) };
+        case 'perspective':
+        case 'orthographic': return view3d(name, a, b, c, loc);
+        case 'scene3d': return sceneGraph(a, b, c, loc);
+        case 'sceneShot':
+          if (compare(b, zero) <= 0) fault('RG308', 'A scene shot needs a positive duration.', loc);
+          return { kind: 'scene3d', scene: a, duration: b };
         case 'tile':
           if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
           return { x: a, y: b, color: c.toLowerCase() };
@@ -292,6 +406,12 @@ export function createCore() {
         case 'paint':
           if (!/^#[\da-f]{6}$/i.test(a)) fault('RG302', 'Use a six-digit hex color such as "#bcff62".');
           return target.map(part => ({ ...part, color: a.toLowerCase() }));
+        case 'motion':
+          if (!a.length || a.length > 512 || a.some((key, index) => index > 0 && compare(a[index - 1].time, key.time) >= 0)) {
+            fault('RG308', 'A motion track needs 1–512 keys with increasing times.', node.loc);
+          }
+          if (!['linear', 'smooth'].includes(b)) fault('RG308', 'Motion easing must be "linear" or "smooth".', node.loc);
+          return { ...target, keys: a, easing: b };
         case 'entity':
           if (target.binding.name !== a) fault('RG305', `Take has no entity binding named ${a}.`, undefined, [`Available binding: ${target.binding.name}.`]);
           return target.binding;
@@ -334,8 +454,14 @@ export function createCore() {
           if (target.kind !== 'take' || target.take.binding.id !== a.binding) {
             fault('RG305', 'Camera binding does not belong to this take clip.');
           }
-          if (target.take.format === 'riffglass.grid-take/1') fault('RG305', 'Grid footage uses its captured board view.');
+          if (target.take.format !== 'riffglass.take/1') fault('RG305', 'Follow cameras require a Rover Rally take.');
           return { ...target, camera: a };
+        case 'withView':
+          if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
+            return { ...target, view: a };
+          }
+          fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
+          break;
         case 'withCaption': return { ...target, caption: a };
         case 'narrate':
           if (a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
@@ -415,43 +541,49 @@ export function createCore() {
       evaluate(id) { budget = 500_000; return value(id); },
       stepRule(id, values, emit) { budget = 20_000; invoke(id, values, emit); },
       stepSystem(id, state, input, emit) { budget = 20_000; return invoke(id, [state, input], emit); },
-      drawGrid(id, state) { budget = 120_000; return invoke(id, [state]); },
+      layout(id, state) { budget = 120_000; return invoke(id, [state]); },
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')
         .map(([id]) => ({ id, fields: schema(id) })),
     };
   }
 
-  function makeGridGame(game, evaluator) {
-    if (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64 || game.tickRate < 1 || game.tickRate > 120) {
-      fault('RG302', 'A grid game needs 2–64 cells per axis and a tick rate of 1–120 Hz.');
+  function makeAuthoredGame(game, evaluator) {
+    const stage = game.kind === 'stage';
+    if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
+    if (!stage && (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64)) {
+      fault('RG302', 'A grid game needs 2–64 cells per axis.');
     }
     let state = game.initial;
     let tick = 0;
     let events = [];
-    function draw(state) {
-      const tiles = evaluator.drawGrid(game.draw, state);
+    function draw(state, time) {
+      const layout = evaluator.layout(game.draw, state);
+      if (stage) return { scene: sampleScene(layout, time) };
+      const tiles = layout;
       if (tiles.length > 8_192 || tiles.some(({ x, y }) => x < 0 || x >= game.width || y < 0 || y >= game.height)) {
         fault('RG302', 'A grid frame must contain at most 8192 tiles inside the board.');
       }
-      return tiles;
+      return { tiles };
     }
-    let tiles = draw(state);
-    const snapshot = () => ({ state, tick, tiles, events });
+    let layout = draw(state, zero);
+    const snapshot = () => ({ state, tick, ...layout, events });
     function step(input) {
       const nextEvents = [];
       const controls = { tick: tick + 1 };
+      const nextTime = tickTime(controls.tick, game.tickRate);
+      if (stage) Object.assign(controls, { time: nextTime, dt: tickTime(1, game.tickRate) });
       for (const key of ['up', 'down', 'left', 'right', 'action']) controls[key] = Boolean(input?.[key]);
       const next = evaluator.stepSystem(game.step, state, controls, (id, values) => {
-        if (nextEvents.length >= 256) fault('RG303', 'A grid tick can emit at most 256 events.');
+        if (nextEvents.length >= 256) fault('RG303', 'A game tick can emit at most 256 events.');
         const schema = evaluator.schemas.find(entry => entry.id === id);
         const fields = Object.fromEntries(schema.fields.map(({ name, type }, index) => [name, payload(values[index], type, true)]));
         nextEvents.push({ id, tick: controls.tick, sequence: nextEvents.length, fields });
       });
       // Commit the tick only after the authored layout also succeeds.
-      const nextTiles = draw(next);
+      const nextLayout = draw(next, nextTime);
       state = next;
-      tiles = nextTiles;
+      layout = nextLayout;
       tick = controls.tick;
       events = nextEvents;
       return snapshot();
@@ -603,7 +735,7 @@ export function createCore() {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
         leaf.speed = effectiveSpeed;
-      } else if (clip.kind === 'footage' || clip.kind === 'still') {
+      } else if (['footage', 'still', 'scene3d'].includes(clip.kind)) {
         leaf.start = sourceStart;
         leaf.speed = effectiveSpeed;
         if (clip.kind === 'footage' && clip.sound) addAudio(clip.media, zero, sourceStart, sourceEnd, effectiveSpeed);
@@ -628,6 +760,10 @@ export function createCore() {
         }
         const { clip, start } = segment;
         const local = sub(time, start);
+        if (clip.kind === 'scene3d') {
+          return { ...sampleScene(clip.scene, add(clip.start, mul(local, clip.speed))),
+            view: clip.view ?? clip.scene.view, caption: clip.caption };
+        }
         if (clip.kind === 'footage' || clip.kind === 'still') {
           const exact = mul(add(clip.start, mul(local, clip.speed)), fraction(BigInt(clip.media.frameRate)));
           const index = clip.kind === 'still' ? 0 : Number(exact.n / exact.d);
@@ -643,6 +779,11 @@ export function createCore() {
         const index = Number(exact.n / exact.d) - take.startTick;
         if (take.format === 'riffglass.grid-take/1') {
           return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
+        }
+        if (take.format === 'riffglass.stage-take/1') {
+          const [view, background, objects] = take.samples[index];
+          return { kind: 'scene3d', view: clip.view ?? view, background, caption: clip.caption,
+            objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({ id, mesh: take.scene.assets[mesh], position: [x, y, z], yaw, scale })) };
         }
         const mix = Number(exact.n % exact.d) / Number(exact.d);
         const before = take.samples[index];
@@ -660,5 +801,5 @@ export function createCore() {
     };
   }
 
-  return { createEvaluator, makeRace, makeGridGame, timeline, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

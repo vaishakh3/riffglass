@@ -1,9 +1,10 @@
 import { createGraphics } from './graphics.mjs';
 import { createChaseEngine } from './chase.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
+import { createStageRenderer } from './stage-gl.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 
-function startOfflinePage(width, height, graphics, createChaseEngine, createWebGLBatch) {
+function startOfflinePage(width, height, graphics, createChaseEngine, createWebGLBatch, createStageRenderer) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
   const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true });
   if (!probe) throw new Error('Chrome could not open a WebGL2 context.');
@@ -20,6 +21,8 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
   const composite = makeCanvas();
   const context = composite.getContext('2d', { alpha: false });
   const overlays = new Map();
+  const stageMeshes = new Map();
+  let stage;
 
   function getRenderer(id, game) {
     const previous = scenes.get(id);
@@ -67,6 +70,13 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     return data.slice(data.indexOf(',') + 1);
   }
 
+  function picture(renderer, caption) {
+    if (!caption) return encodePng(renderer.canvas);
+    context.drawImage(renderer.canvas, 0, 0);
+    context.drawImage(drawCaption(caption), 0, 0);
+    return encodePng(composite);
+  }
+
   window.renderRaceFrames = async (definitions, frames) => {
     const games = new Map(definitions);
     const pngs = [];
@@ -74,11 +84,24 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
       const renderer = getRenderer(scene, games.get(scene));
       if (renderer.gl.isContextLost()) throw new Error('Chrome lost its WebGL2 context during export.');
       renderer.render(state, camera, eventAge ?? Infinity);
-      if (caption) {
-        context.drawImage(renderer.canvas, 0, 0);
-        context.drawImage(drawCaption(caption), 0, 0);
-      }
-      pngs.push(encodePng(caption ? composite : renderer.canvas));
+      pngs.push(picture(renderer, caption));
+    }
+    return Promise.all(pngs);
+  };
+
+  window.renderStageFrames = async (definitions, frames) => {
+    stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true });
+    if (!stage || stage.gl.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
+    const meshes = new Map(definitions.map(([id, mesh]) => [id, stageMeshes.get(id) ?? mesh]));
+    for (const [id, mesh] of meshes) {
+      stageMeshes.delete(id);
+      stageMeshes.set(id, mesh);
+    }
+    while (stageMeshes.size > 256) stageMeshes.delete(stageMeshes.keys().next().value);
+    const pngs = [];
+    for (const { view, background, objects, caption } of frames) {
+      stage.render({ view, background, objects: objects.map(object => ({ ...object, mesh: meshes.get(object.mesh) })) });
+      pngs.push(picture(stage, caption));
     }
     return Promise.all(pngs);
   };
@@ -95,7 +118,7 @@ export async function openOfflineWebGL(width, height, executablePath) {
   let browser;
   try {
     browser = await chromium.launch({ headless: true, executablePath });
-    const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch});`;
+    const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {
@@ -116,12 +139,23 @@ export async function openOfflineWebGL(width, height, executablePath) {
     const { page, reported: profile } = await newRenderer();
     let secondary;
     const definitions = new WeakMap();
+    const meshIds = new WeakMap();
     let nextScene = 0;
+    let nextMesh = 0;
     return {
       profile: { backend: 'webgl2', chrome: browser.version(), ...profile },
       async render(shots) {
         const used = new Map();
-        const frames = shots.map(scene => {
+        const stage = shots[0]?.kind === 'scene3d';
+        const frames = stage ? shots.map(({ objects, view, background, caption }) => ({
+          view, background, caption,
+          objects: objects.map(object => {
+            if (!meshIds.has(object.mesh)) meshIds.set(object.mesh, nextMesh++);
+            const id = meshIds.get(object.mesh);
+            used.set(id, object.mesh);
+            return { ...object, mesh: id };
+          }),
+        })) : shots.map(scene => {
           const game = scene.game;
           if (!definitions.has(game.mesh)) definitions.set(game.mesh, nextScene++);
           const id = definitions.get(game.mesh);
@@ -131,7 +165,8 @@ export async function openOfflineWebGL(width, height, executablePath) {
         });
         try {
           const capture = (destination, frames) => destination.evaluate(
-            ({ used, frames }) => window.renderRaceFrames(used, frames), { used: [...used], frames },
+            ({ used, frames, stage }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames),
+            { used: [...used], frames, stage },
           );
           let pngs;
           if (width * height >= 1280 * 720 && frames.length > 4) {

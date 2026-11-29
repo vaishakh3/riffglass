@@ -145,6 +145,30 @@ export function createGraphics() {
         }
       }
     }
+    let depth;
+    function triangle(a, b, c, hex) {
+      depth ??= new Float64Array(width * height).fill(-Infinity);
+      const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
+      const area = edge(a, b, c[0], c[1]);
+      if (Math.abs(area) < 1e-10) return;
+      const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(width - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
+      const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(height - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
+      const value = color(hex);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const wa = edge(b, c, x + 0.5, y + 0.5) / area;
+          const wb = edge(c, a, x + 0.5, y + 0.5) / area;
+          const wc = 1 - wa - wb;
+          if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+          const z = wa * a[2] + wb * b[2] + wc * c[2];
+          const index = y * width + x;
+          if (z > depth[index]) {
+            depth[index] = z;
+            packed[index] = value;
+          }
+        }
+      }
+    }
     function text(label, x, y, scale, hex, align = 'left') {
       const letters = [...label.toUpperCase()];
       const length = (letters.length * 6 - 1) * scale;
@@ -161,7 +185,7 @@ export function createGraphics() {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, picture, text };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -429,10 +453,77 @@ export function createGraphics() {
     surface.text(text, w / 2, h - 7 * scale, scale, white, 'center');
   }
 
+  function cameraBasis(view) {
+    const { eye, target } = view;
+    const normalize = values => {
+      const length = Math.hypot(...values);
+      return values.map(value => value / length);
+    };
+    const forward = normalize(minus(target, eye));
+    const upAxis = Math.abs(forward[1]) > 0.999999 ? [0, 0, -1] : [0, 1, 0];
+    const right = normalize(cross(forward, upAxis));
+    const up = cross(right, forward);
+    return { forward, right, up };
+  }
+
+  function drawScene3d(surface, scene) {
+    const { width, height } = surface;
+    const { mode, eye, size } = scene.view;
+    const { forward, right, up } = cameraBasis(scene.view);
+    const perspective = mode === 'perspective';
+    const focal = perspective ? height / (2 * Math.tan(size * Math.PI / 360)) : height / size;
+    const near = 0.05;
+    const far = 50_000;
+
+    function clipPlane(points, distance, minimum) {
+      const result = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i];
+        const b = points[(i + 1) % points.length];
+        const inside = minimum ? a[2] >= distance : a[2] <= distance;
+        if (inside) result.push(a);
+        if (inside !== (minimum ? b[2] >= distance : b[2] <= distance)) {
+          const phase = (distance - a[2]) / (b[2] - a[2]);
+          result.push([a[0] + (b[0] - a[0]) * phase, a[1] + (b[1] - a[1]) * phase, distance]);
+        }
+      }
+      return result;
+    }
+
+    surface.rect(0, 0, width, height, scene.background);
+    surface.clearDepth();
+    for (const object of scene.objects) {
+      const sine = Math.sin(object.yaw * Math.PI / 180);
+      const cosine = Math.cos(object.yaw * Math.PI / 180);
+      const rotate = ([x, y, z]) => [x * cosine + z * sine, y, z * cosine - x * sine];
+      for (const part of object.mesh) for (const face of faces(part)) {
+        const normal = rotate(face.normal);
+        const world = face.points.map(point => rotate(point).map((value, axis) => value * object.scale + object.position[axis]));
+        if (perspective ? dot(normal, minus(eye, world[0])) <= 0 : dot(normal, forward) >= 0) continue;
+        const view = world.map(point => {
+          const offset = minus(point, eye);
+          return [dot(offset, right), dot(offset, up), dot(offset, forward)];
+        });
+        const clipped = clipPlane(clipPlane(view, near, true), far, false);
+        if (clipped.length < 3) continue;
+        const projected = clipped.map(([x, y, z]) => {
+          const factor = perspective ? focal / z : focal;
+          return [width / 2 + x * factor, height / 2 - y * factor, perspective ? 1 / z : -z];
+        });
+        const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
+        const color = shade(face.color, light);
+        for (let i = 1; i < projected.length - 1; i++) {
+          surface.triangle(projected[0], projected[i], projected[i + 1], color);
+        }
+      }
+    }
+  }
+
   function draw(surface, scene) {
     if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.kind === 'media') surface.picture(scene.picture);
+    else if (scene.kind === 'scene3d') drawScene3d(surface, scene);
     else if (scene.kind === 'grid') {
       const scale = Math.min(surface.width / scene.width, surface.height / scene.height);
       const left = (surface.width - scale * scene.width) / 2;
@@ -448,5 +539,5 @@ export function createGraphics() {
     if (scene.caption) drawCaption(surface, scene.caption);
   }
 
-  return { faces, bounds, raster, atlas, chaseCamera, topMetrics, drawCaption, draw };
+  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, topMetrics, drawCaption, draw };
 }
