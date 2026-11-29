@@ -34,6 +34,19 @@ Riffglass now runs the chase view in WebGL2 with depth testing, 4× MSAA on the 
 
 Every RGB pixel matched across five sampled frames, covering **1,152,000 pixels**. Measurements came from headless Chrome 158 on an Apple M1 Max using ANGLE Metal. This is a comparison of one batched chase scene. Broader scenes and devices need separate runs. [Methodology](docs/benchmarks/README.md) · [Raw samples](docs/benchmarks/rover-rally-webgl2.json)
 
+### Static GLB export
+
+The specialized indexed GLB encoder uses the same prepared geometry as Three.js’s `GLTFExporter`. Every file passed Khronos validation and reloaded through Three.js’s `GLTFLoader` with identical triangles, vertex normals, and material values.
+
+| Asset | Triangles | Riffglass p95 | Three.js p95 | Riffglass / Three.js bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Gate | 36 | **0.014 ms** | 0.068 ms | 2,716 / 2,824 |
+| Game rover | 284 | **0.036 ms** | 0.218 ms | 16,580 / 16,840 |
+| Cinematic rover | 796 | **0.026 ms** | 0.224 ms | 38,084 / 38,348 |
+| 24-rover batch | 19,104 | **0.182 ms** | 3.559 ms | 850,112 / 850,388 |
+
+These timings cover in-memory encoding of static meshes. Preparation, disk writes, textures, and animations fall outside this fixture. [Asset export methodology](docs/benchmarks/README.md#static-glb-export) · [Raw asset samples](docs/benchmarks/glb-export.json)
+
 | Asset-to-film check | Measured result |
 | --- | --- |
 | Change one wheel radius | 9 artifacts change, including both game packages and an authored trailer frame |

@@ -102,9 +102,15 @@ test('packages games and builds valid, repeatable geometry before any take exist
   for (const primitive of document.meshes[0].primitives) {
     const position = document.accessors[primitive.attributes.POSITION];
     const normal = document.accessors[primitive.attributes.NORMAL];
+    const indices = document.accessors[primitive.indices];
     const positionsAt = start + document.bufferViews[position.bufferView].byteOffset;
     const normalsAt = start + document.bufferViews[normal.bufferView].byteOffset;
-    assert.equal(position.count % 3, 0);
+    const indicesAt = start + document.bufferViews[indices.bufferView].byteOffset;
+    assert.equal(indices.count % 3, 0);
+    assert.equal(indices.componentType, 5123);
+    for (let index = 0; index < indices.count; index++) {
+      assert.ok(bytes.readUInt16LE(indicesAt + index * 2) < position.count);
+    }
     assert.equal(position.count, normal.count);
     for (let index = 0; index < position.count; index++) {
       const coords = [0, 4, 8].map(axis => bytes.readFloatLE(positionsAt + index * 12 + axis));
