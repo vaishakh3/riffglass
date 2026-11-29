@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Rover Rally · Riffglass</title>
+<style>
+  :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #f4e9e1; background: #12101d; --line: #42364d; --muted: #bbadbd; --lime: #caff69; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 280px; }
+  main { width: min(1120px, calc(100% - 56px)); margin: auto; padding: 30px 0 48px; }
+  header, .title, .toolbar, .readout, .game-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  header { border-bottom: 1px solid var(--line); letter-spacing: .1em; font-size: .77rem; text-transform: uppercase; padding-bottom: 18px; }
+  .brand { color: var(--lime); font-weight: 800; }
+  .mark { display: inline-block; margin-right: 8px; color: #ff72aa; }
+  .title { align-items: end; padding: 29px 0 20px; }
+  h1 { margin: 0 0 0 -.06em; font: 900 clamp(2.6rem, 8vw, 6rem)/.85 Arial, sans-serif; letter-spacing: -.087em; text-transform: uppercase; }
+  .subtitle { color: var(--muted); font-size: .78rem; line-height: 1.5; text-align: right; margin: 0; }
+  .game { border: 1px solid var(--line); background: #191526; }
+  .readout { padding: 10px 15px; font-size: .73rem; text-transform: uppercase; align-items: flex-start; }
+  .readout span { color: var(--muted); }
+  .readout output { color: var(--lime); white-space: nowrap; }
+  .field { position: relative; background: #211833; }
+  canvas { width: 100%; display: block; aspect-ratio: 16 / 9; image-rendering: pixelated; }
+  .overlay { position: absolute; inset: 0; display: grid; place-content: center; padding: 14px; background: #110d20a8; text-align: center; }
+  .overlay[hidden] { display: none; }
+  .overlay div { padding: clamp(14px, 4vw, 34px); border: 1px solid #806385; background: #191429; box-shadow: 8px 8px 0 #110d20; }
+  h2 { font: 900 clamp(1.45rem, 5vw, 3.3rem)/.95 Arial, sans-serif; text-transform: uppercase; letter-spacing: -.055em; margin: 0 0 .3em; }
+  .overlay p { font-size: .78rem; color: #d7c7d8; line-height: 1.5; margin: 0; }
+  .toolbar { padding: 14px; flex-wrap: wrap; }
+  .game-controls { justify-content: flex-start; flex-wrap: wrap; }
+  button { border: 1px solid #62516b; background: #231b31; color: inherit; border-radius: 2px; padding: 9px 12px; min-height: 42px; font-family: inherit; font-size: .75rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--lime); }
+  button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+  button:disabled { opacity: .48; cursor: default; }
+  .primary { background: var(--lime); border-color: var(--lime); color: #191526; font-weight: 800; }
+  .secondary { background: transparent; }
+  kbd { color: #fce7b2; font: inherit; }
+  .notes, #feedback { color: var(--muted); font-size: .8rem; line-height: 1.65; }
+  .notes { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 1px; }
+  #feedback { min-height: 1.65em; margin-top: 0; }
+  .touch { display: none; gap: 6px; padding: 0 14px 14px; }
+  .touch button { flex: 1; touch-action: none; }
+  @media (pointer: coarse), (max-width: 620px) { .touch { display: flex; } }
+  @media (max-width: 620px) {
+    main { width: calc(100% - 24px); padding-top: 16px; }
+    header { font-size: .66rem; }
+    .title { align-items: flex-start; flex-direction: column; padding-top: 24px; }
+    .subtitle { text-align: left; }
+    .readout, .toolbar { padding: 9px; }
+    .readout { gap: 6px; font-size: .63rem; }
+    .title h1 { font-size: clamp(2.5rem, 12vw, 4.6rem); }
+    .touch { padding: 0 9px 9px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="brand"><span class="mark" aria-hidden="true">◈</span>Riffglass</span><span>Rover Rally / Time Trial</span></header>
+  <div class="title"><h1>Rover Rally</h1><p class="subtitle"><span id="view-name">Rally</span><br>Scout &middot; Sunset circuit</p></div>
+  <section class="game" aria-label="Rover Rally game">
+    <div class="readout">
+      <div><span>Gate</span> <output id="gate">0 / 0</output></div>
+      <div><span>Time</span> <output id="timer" aria-live="off">0.00 s</output></div>
+      <div><span>Best</span> <output id="best">—</output></div>
+      <div><span>Take</span> <output id="recording" aria-live="off">Ready</output></div>
+    </div>
+    <div class="field">
+      <canvas width="640" height="360" aria-label="Time-trial course with the Scout rover">A Canvas 2D browser is required to draw the course.</canvas>
+      <div class="overlay" id="overlay">
+        <div><h2 id="overlay-title">Start your run</h2><p id="overlay-copy">Clear every checkpoint to finish the race.</p></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="game-controls">
+        <button class="primary" id="start" type="button">Start run</button>
+        <button class="secondary" id="reset" type="button">Reset</button>
+        <button class="secondary" id="mute" type="button" aria-pressed="false">Sound</button>
+      </div>
+      <button id="download" type="button" disabled>Download take</button>
+    </div>
+    <div class="touch" aria-label="Touch driving controls">
+      <button type="button" data-drive="ArrowLeft">Left</button>
+      <button type="button" data-drive="ArrowUp">Drive</button>
+      <button type="button" data-drive="ArrowRight">Right</button>
+      <button type="button" data-drive="ShiftLeft">Boost</button>
+    </div>
+  </section>
+  <p class="notes"><span><kbd>WASD</kbd> / <kbd>Arrows</kbd> drive &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Esc</kbd> pause</span><span>Gamepad &middot; left stick / right trigger to boost</span></p>
+  <p id="feedback" role="status"></p>
+</main>
+<script>/* RIFFGLASS_BOOT */</script>
+</body>
+</html>

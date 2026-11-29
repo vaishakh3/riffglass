@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+import { constants, copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { Diagnostic } from '../src/diagnostic.mjs';
+import { core, loadProject, version } from '../src/project.mjs';
+import { build, capture, render, replay } from '../src/jobs.mjs';
+
+const template = new URL('../templates/rover-rally/', import.meta.url);
+const help = `Riffglass ${version}
+
+Usage: riffglass <command> [target] [options]
+
+  init [directory]       Create a Rover Rally project
+  check                 Compile the project
+  check <target>         Compile and resolve inputs for one target
+  build [target]         Build assets and standalone web games
+  play <game>            Build the game and print its standalone HTML path
+  capture <game>         Drive a scripted run and write a take and input replay
+  replay <game> <path>   Verify a saved input replay
+  render <video>         Render PNG frames, a WAV master and an MP4
+  demo                  Build, capture and render the bundled Rover Rally sample
+
+Options:
+  --project <directory>  Use this project (working directory by default)
+  --json                 Print machine-readable results or diagnostics
+  --out <takes/path>     Set capture alias (default takes/final.take)
+  --ticks <number>       Limit a scripted capture
+  --frame <index>        Sample one zero-based video frame
+  --range <start:end>    Sample a half-open frame range as PNG
+  --portrait             Use the portrait preset and output suffix
+  --size <WxH>           Override the even-numbered output dimensions
+  --png-only             Save PNGs and WAV without encoding MP4
+  --version              Print the toolchain version
+  --help                 Show this guide
+
+Compiled examples and language reference: https://github.com/vaishakh3/riffglass
+`;
+
+const sources = new Map();
+let structured = process.argv.includes('--json');
+function report(value, note) {
+  console.log(structured ? JSON.stringify(value) : note);
+}
+
+function initialize(directory) {
+  const root = resolve(directory);
+  const files = ['riffglass.json', 'riffglass.lock.json', 'main.rg', 'kit.rg'];
+  const occupied = files.find(file => existsSync(resolve(root, file)));
+  if (occupied) throw new Diagnostic('RG401', `Refusing to replace existing ${occupied} in ${root}.`);
+  mkdirSync(root, { recursive: true });
+  for (const file of files) copyFileSync(new URL(file, template), resolve(root, file), constants.COPYFILE_EXCL);
+  return root;
+}
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      project: { type: 'string', short: 'p' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
+      frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
+      size: { type: 'string' }, 'png-only': { type: 'boolean' },
+    },
+  });
+  structured = values.json;
+  const [command, name, path] = positionals;
+  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], demo: [0, 0] };
+  const settings = {
+    frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
+  };
+  if (values.version) console.log(version);
+  else if (values.help || !command) console.log(help);
+  else if (!Object.hasOwn(arity, command)) throw new Diagnostic('RG000', `Unknown command ${command}. Run riffglass --help.`);
+  else {
+    const [min, max] = arity[command];
+    if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
+    for (const option of ['out', 'ticks', 'frame', 'range', 'portrait', 'size', 'png-only']) {
+      if (values[option] === undefined) continue;
+      const supported = ['out', 'ticks'].includes(option) ? command === 'capture' :
+        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option));
+      if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
+    }
+    if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
+    if (command === 'init') {
+      const root = initialize(name ?? values.project ?? '.');
+      report({ output: root }, `Created Rover Rally in ${root}`);
+    } else {
+      const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
+      const project = loadProject(directory, sources);
+      const buildables = [...project.program.exports.values()].filter(item => item.type !== 'Video');
+      switch (command) {
+        case 'check': {
+          const item = name && project.target(name);
+          const plan = item && project.plan(item);
+          if (item && item.type === 'Video') {
+            // Resolve event windows and reject empty cuts before starting a render.
+            core.timeline(plan.value);
+          }
+          const exports = name ? [name] : [...project.program.exports.keys()];
+          report({ exports, ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}) }, `Checked ${exports.join(', ')}`);
+          break;
+        }
+        case 'build': {
+          const result = (name ? [project.target(name)] : buildables).map(item => build(project, item));
+          report(result, result.map(item => `${item.target} → ${item.output}`).join('\n'));
+          break;
+        }
+        case 'play': {
+          const item = project.target(name);
+          if (item.type !== 'Game') throw new Diagnostic('RG404', `${name} is not a game target.`);
+          const result = build(project, item);
+          const file = resolve(project.root, result.output);
+          report({ ...result, file }, `Open in a browser\n${file}`);
+          break;
+        }
+        case 'capture': {
+          const result = capture(project, name, values.out ?? 'takes/final.take', values.ticks === undefined ? undefined : Number(values.ticks));
+          report(result, `${result.output} · ${result.events} events · ${result.ticks} ticks\nReplay ${result.replay}\nImmutable take ${result.object}`);
+          break;
+        }
+        case 'replay': {
+          const result = replay(project, name, path);
+          report(result, `Verified ${result.ticks} input ticks (digest ${result.digest})`);
+          break;
+        }
+        case 'render': {
+          const result = render(project, project.target(name), settings);
+          report(result, `${result.output ?? result.sequence} · ${result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`}`);
+          break;
+        }
+        case 'demo': {
+          const artifacts = buildables.map(item => build(project, item));
+          const take = capture(project, 'TimeTrial3D', 'takes/final.take');
+          const edit = render(project, project.target('CheckpointShot'), settings);
+          report({ project: project.root, artifacts, take, edit }, [
+            `Rover Rally in ${project.root}`, ...artifacts.map(item => item.output),
+            `${take.output} · ${take.events} typed events`, `${edit.output ?? edit.sequence} · ${edit.frames} frames`,
+          ].join('\n'));
+          break;
+        }
+      }
+    }
+  }
+} catch (error) {
+  const diagnostic = error instanceof Diagnostic ? error :
+    new Diagnostic(error.code?.startsWith('RG') ? error.code : error.code?.startsWith('ERR_PARSE_ARGS') ? 'RG000' : 'RG499',
+      error.message, error.location, error.notes);
+  console.error(structured ? JSON.stringify(diagnostic) : diagnostic.format(sources));
+  process.exitCode = diagnostic.code === 'RG000' ? 2 : 1;
+}

@@ -1,0 +1,15 @@
+{
+  "name": "riffglass",
+  "version": "0.1.0",
+  "description": "A typed creative programming language for procedural assets, games, and films",
+  "type": "module",
+  "bin": { "riffglass": "./bin/riffglass.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/riffglass.mjs demo"
+  },
+  "files": [
+    "bin", "src", "templates/rover-rally/*.rg", "templates/rover-rally/riffglass*.json", "docs"
+  ]
+}
