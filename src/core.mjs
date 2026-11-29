@@ -231,6 +231,9 @@ export function createCore() {
         case 'takeFile':
           if (!host.readTake) fault('RG304', 'Take I/O is only available from the project host.');
           return host.readTake(a, loc);
+        case 'mediaFile':
+          if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
+          return host.readMedia(a, loc);
         case 'follow':
           if (b < 1 || b > 40) fault('RG302', 'Camera distance must be between 1m and 40m.');
           return { binding: a.id, distance: b, angle: c % 360 };
@@ -243,6 +246,13 @@ export function createCore() {
         case 'compose':
           if (!a.length) fault('RG307', 'A composition needs at least one clip.');
           return { kind: 'composition', clips: a, duration: a.reduce((duration, clip) => add(duration, clip.duration), zero) };
+        case 'footage':
+          if (a.kind !== 'video') fault('RG307', 'footage() needs an imported MP4 source.');
+          return { kind: 'footage', media: a, sound: b, duration: tickTime(a.frames, a.frameRate) };
+        case 'still':
+          if (a.kind !== 'image') fault('RG307', 'still() needs an imported PNG or JPEG source.');
+          if (compare(b, zero) <= 0) fault('RG307', 'A still needs a positive duration.');
+          return { kind: 'still', media: a, duration: b };
         case 'tile':
           if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
           return { x: a, y: b, color: c.toLowerCase() };
@@ -259,7 +269,7 @@ export function createCore() {
     }
 
     function method(node, target, values) {
-      const [a, b, c] = values;
+      const [a, b, c, d] = values;
       if (node.target.type.startsWith('List<')) {
         switch (node.name) {
           case 'length': return target.length;
@@ -327,6 +337,15 @@ export function createCore() {
           if (target.take.format === 'riffglass.grid-take/1') fault('RG305', 'Grid footage uses its captured board view.');
           return { ...target, camera: a };
         case 'withCaption': return { ...target, caption: a };
+        case 'narrate':
+          if (a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
+          if (compare(b, zero) < 0 || compare(b, target.duration) >= 0) {
+            fault('RG307', `Narration start must be in [0s, ${show(target.duration)}s).`);
+          }
+          if (!Number.isFinite(c) || c < 0 || c > 4 || !Number.isFinite(d) || d < -1 || d > 1) {
+            fault('RG307', 'Narration gain must be between 0 and 4, and pan between -1 and 1.');
+          }
+          return { kind: 'narration', clip: target, media: a, at: b, gain: c, pan: d, duration: target.duration };
         case 'trim':
           if (compare(a, zero) < 0 || compare(b, target.duration) > 0 || compare(a, b) >= 0) {
             fault('RG307', `Trim [${show(a)}s, ${show(b)}s) must fit inside [0s, ${show(target.duration)}s).`);
@@ -531,9 +550,21 @@ export function createCore() {
   function timeline(clips) {
     let duration = zero;
     const segments = [];
+    const audio = [];
     let nodes = 0;
     const minimum = (a, b) => compare(a, b) <= 0 ? a : b;
     const maximum = (a, b) => compare(a, b) >= 0 ? a : b;
+
+    function addAudio(media, at, from, until, speed, gain = 1, pan = 0) {
+      if (!media.samples || !gain) return;
+      const first = maximum(from, at);
+      const last = minimum(until, add(at, tickTime(media.samples, media.sampleRate)));
+      if (compare(first, last) >= 0) return;
+      const start = add(duration, div(sub(first, from), speed));
+      audio.push({
+        media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan,
+      });
+    }
 
     function flatten(clip, from, until, outerSpeed, caption, depth) {
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
@@ -544,6 +575,11 @@ export function createCore() {
       const inheritedCaption = caption ?? clip.caption;
       if (clip.kind === 'trim') {
         flatten(clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, depth + 1);
+        return;
+      }
+      if (clip.kind === 'narration') {
+        addAudio(clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed, clip.gain, clip.pan);
+        flatten(clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1);
         return;
       }
       if (clip.kind === 'composition') {
@@ -567,6 +603,10 @@ export function createCore() {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
         leaf.speed = effectiveSpeed;
+      } else if (clip.kind === 'footage' || clip.kind === 'still') {
+        leaf.start = sourceStart;
+        leaf.speed = effectiveSpeed;
+        if (clip.kind === 'footage' && clip.sound) addAudio(clip.media, zero, sourceStart, sourceEnd, effectiveSpeed);
       } else {
         const sourceDuration = mul(clip.duration, speed);
         leaf.progressOffset = div(sourceStart, sourceDuration);
@@ -580,7 +620,7 @@ export function createCore() {
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
     for (const clip of clips) flatten(clip, zero, clip.duration, one, undefined, 0);
     return {
-      duration, segments,
+      duration, segments, audio,
       sample(time) {
         const segment = segments[firstAfter(segments, ({ end }) => compare(end, time) <= 0)];
         if (!segment || compare(time, segment.start) < 0) {
@@ -588,6 +628,11 @@ export function createCore() {
         }
         const { clip, start } = segment;
         const local = sub(time, start);
+        if (clip.kind === 'footage' || clip.kind === 'still') {
+          const exact = mul(add(clip.start, mul(local, clip.speed)), fraction(BigInt(clip.media.frameRate)));
+          const index = clip.kind === 'still' ? 0 : Number(exact.n / exact.d);
+          return { kind: 'media', picture: clip.media.picture(index), caption: clip.caption };
+        }
         if (clip.kind !== 'take') {
           return { ...clip, progress: asNumber(add(clip.progressOffset, mul(local, clip.progressRate))) };
         }

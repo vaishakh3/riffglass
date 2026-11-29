@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { png } from '../src/artifacts.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const modern = { pin: '2026-07-28' };
@@ -183,6 +184,37 @@ test('builds and captures a code-defined grid game entirely through MCP', async 
     const preview = await call('preview_frame', { target: 'GateCut', frame: 15 });
     assert.equal(preview.structuredContent.data.time, '1/2');
     assert.equal(preview.content[1].mimeType, 'image/png');
+  } finally {
+    await close();
+  }
+});
+
+test('imports a project image, checks its pin, and previews it through MCP', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, async t => {
+  const directory = workspace(t);
+  const pixels = Uint8Array.from([15, 220, 180, 128]);
+  writeFileSync(join(directory, 'slate.png'), png({ width: 1, height: 1, pixels }));
+  const { client, success, close } = await connect(modern, directory, '--allow-jobs', '--allow-write');
+  try {
+    const job = await success('job_start', { operation: { kind: 'ingest', path: 'slate.png' } });
+    const imported = await success('job_wait', { id: job.id });
+    assert.equal(imported.status, 'succeeded');
+    const { output, sha256 } = imported.result;
+    assert.equal(imported.artifacts[0].mimeType, 'application/octet-stream');
+    const object = await client.readResource({ uri: imported.artifacts[0].uri });
+    assert.deepEqual(Buffer.from(object.contents[0].blob, 'base64'), readFileSync(join(directory, output)));
+    const source = await success('source_read', { path: 'main.rg' });
+    const text = `input slate: Media = mediaFile("${output}")
+video Slate { sequence [still(slate, duration = 1s)] }
+export Slate to "slate.mp4" at 30fps
+`;
+    await success('edit_apply', { path: 'main.rg', text, expectedSha256: source.sha256 });
+    const edit = await success('check', { target: 'Slate' });
+    assert.equal(edit.inputs[output], sha256);
+    assert.equal(edit.segments[0].kind, 'still');
+    const frame = await success('preview_frame', { target: 'Slate', frame: 0, width: 64, height: 64 });
+    assert.equal(frame.time, '0');
   } finally {
     await close();
   }

@@ -1,0 +1,98 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { Diagnostic } from './diagnostic.mjs';
+import { audioRate, decodeMedia, mediaFormat, mediaLimit, mediaRate } from './media-format.mjs';
+import { hash, readProjectFile, fileInside, atomic } from './project.mjs';
+
+const formats = {
+  '.mp4': { kind: 'video', demuxer: 'mov', codec: 'h264' },
+  '.wav': { kind: 'audio', demuxer: 'wav' },
+  '.png': { kind: 'image', demuxer: 'png_pipe', codec: 'png' },
+  '.jpg': { kind: 'image', demuxer: 'jpeg_pipe', codec: 'mjpeg' },
+  '.jpeg': { kind: 'image', demuxer: 'jpeg_pipe', codec: 'mjpeg' },
+};
+const sourceLimit = 64 * 1024 * 1024;
+
+function ff(command, args, maxBuffer) {
+  const result = spawnSync(command, ['-hide_banner', '-loglevel', 'error', ...args], {
+    maxBuffer, timeout: 60_000, windowsHide: true,
+  });
+  if (result.error?.code === 'ENOENT') {
+    throw new Diagnostic('RG409', 'Media import requires ffmpeg and ffprobe on PATH.');
+  }
+  if (result.error?.code === 'ENOBUFS') {
+    throw new Diagnostic('RG409', 'The decoded media exceeds 128 MiB. Try a shorter source or pre-scale it.');
+  }
+  if (result.error || result.status !== 0) {
+    const note = result.stderr?.toString().trim() || result.error?.message || 'The decoder exited early.';
+    throw new Diagnostic('RG409', 'Could not import the selected media.', undefined, [note.slice(0, 400)]);
+  }
+  return result.stdout;
+}
+
+export function ingest(root, path) {
+  root = realpathSync(root);
+  const suffix = extname(path).toLowerCase();
+  const config = formats[suffix];
+  if (!config) throw new Diagnostic('RG409', 'Import accepts H.264 MP4, PCM WAV, PNG, and JPEG.');
+  const source = readProjectFile(root, path, sourceLimit);
+  const temporary = mkdtempSync(join(tmpdir(), 'riffglass-ingest-'));
+  try {
+    // Probe and decode the same immutable source bytes.
+    const filename = join(temporary, 'source' + suffix);
+    writeFileSync(filename, source);
+    const input = ['-protocol_whitelist', 'file,pipe', '-f', config.demuxer,
+      ...(config.kind === 'video' ? ['-enable_drefs', '0', '-use_absolute_path', '0'] : []), '-i', filename];
+    const report = JSON.parse(ff('ffprobe', [...input, '-show_streams', '-show_format', '-of', 'json'], 64_000));
+    const video = report.streams?.filter(stream => stream.codec_type === 'video') ?? [];
+    const audio = report.streams?.filter(stream => stream.codec_type === 'audio') ?? [];
+    const picture = video[0];
+    const sound = audio[0];
+    if ((config.kind === 'audio' ? video.length !== 0 || audio.length !== 1 : video.length !== 1 || picture.codec_name !== config.codec) ||
+        audio.length > 1 || (config.kind === 'video' && sound && sound.codec_name !== 'aac') ||
+        (config.kind === 'audio' && !/^pcm_(?:s16le|s24le|s32le|f32le)$/.test(sound.codec_name)) ||
+        (config.kind === 'image' && sound)) {
+      throw new Diagnostic('RG409', 'Media does not match the supported stream profile.', undefined,
+        ['Use one H.264 video with optional AAC, one PCM WAV stream, or one PNG or JPEG image.']);
+    }
+    if (picture && (picture.width > 4096 || picture.height > 4096 || picture.width * picture.height > 1920 * 1080 ||
+        picture.width < 1 || picture.height < 1 || !['1:1', 'N/A', undefined].includes(picture.sample_aspect_ratio) ||
+        picture.side_data_list?.some(entry => entry.rotation) ||
+        (config.kind === 'video' && (!['yuv420p', 'yuvj420p'].includes(picture.pix_fmt) ||
+          ['smpte2084', 'arib-std-b67'].includes(picture.color_transfer))))) {
+      throw new Diagnostic('RG409', 'Import needs square-pixel SDR frames up to 2,073,600 pixels with display rotation baked in.');
+    }
+    const duration = Number(report.format?.duration);
+    if (config.kind !== 'image' && (!Number.isFinite(duration) || duration <= 0 || duration > 120)) {
+      throw new Diagnostic('RG409', 'Import needs a known duration between zero and 120 seconds.');
+    }
+    const decode = ['-nostdin', '-xerror', '-filter_threads', '1', '-threads', '1', '-noautorotate', ...input];
+    const pixels = picture ? ff('ffmpeg', [
+      ...decode, '-map', '0:v:0', '-an', '-sn', '-dn',
+      ...(config.kind === 'video' ? ['-vf', `fps=fps=${mediaRate}:start_time=0`] : ['-frames:v', '1']),
+      '-pix_fmt', 'rgba', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1',
+    ], mediaLimit) : Buffer.alloc(0);
+    const samples = sound ? ff('ffmpeg', [
+      ...decode, '-map', '0:a:0', '-vn', '-sn', '-dn', '-af', `aresample=${audioRate}:async=1:first_pts=0`,
+      '-ac', '2', '-c:a', 'pcm_s16le', '-f', 's16le', 'pipe:1',
+    ], mediaLimit - pixels.length) : Buffer.alloc(0);
+    const width = picture?.width ?? 0;
+    const height = picture?.height ?? 0;
+    const frames = picture ? pixels.length / (width * height * 4) : 0;
+    const info = { format: mediaFormat, kind: config.kind, source: hash(source), width, height, frames, samples: samples.length / 4 };
+    const header = Buffer.from(JSON.stringify(info) + '\n');
+    if (header.length + pixels.length + samples.length > mediaLimit) {
+      throw new Diagnostic('RG409', 'The decoded media exceeds 128 MiB. Try a shorter source or pre-scale it.');
+    }
+    const bytes = Buffer.concat([header, pixels, samples]);
+    decodeMedia(bytes);
+    const sha256 = hash(bytes);
+    const output = `media/objects/${sha256}.rgmedia`;
+    atomic(fileInside(root, output, { write: true }), bytes);
+    return { ...info, output, sha256, bytes: bytes.length };
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}

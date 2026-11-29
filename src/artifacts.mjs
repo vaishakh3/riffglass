@@ -197,6 +197,27 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
       }
     }
   }
+  const right = timeline.audio?.length ? mix.slice() : mix;
+  for (const { media, start, end, sourceStart, speed, gain, pan } of timeline.audio ?? []) {
+    const cue = sampleBoundary(start, sampleRate);
+    const stop = sampleBoundary(end, sampleRate);
+    const begin = Math.max(0, Number(cue - first));
+    const finish = Math.min(count, Number(stop - first));
+    const initial = core.asNumber(sourceStart) * media.sampleRate;
+    const step = core.asNumber(speed) * media.sampleRate / sampleRate;
+    const leftGain = gain * (1 - Math.max(0, pan));
+    const rightGain = gain * (1 + Math.min(0, pan));
+    const offset = Number(first - cue);
+    for (let i = begin; i < finish; i++) {
+      const position = initial + (i + offset) * step;
+      const sample = Math.floor(position);
+      const interpolation = position - sample;
+      const left = media.audio(sample, 0);
+      const rightSample = media.audio(sample, 1);
+      mix[i] += leftGain * (left + (media.audio(sample + 1, 0) - left) * interpolation);
+      right[i] += rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
+    }
+  }
   const wav = Buffer.alloc(44 + count * 4);
   wav.write('RIFF', 0);
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -211,9 +232,8 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
   wav.write('data', 36);
   wav.writeUInt32LE(count * 4, 40);
   for (let i = 0; i < count; i++) {
-    const sample = Math.round(32767 * Math.max(-1, Math.min(1, mix[i])));
-    wav.writeInt16LE(sample, 44 + i * 4);
-    wav.writeInt16LE(sample, 46 + i * 4);
+    wav.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, mix[i]))), 44 + i * 4);
+    wav.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 46 + i * 4);
   }
   return wav;
 }

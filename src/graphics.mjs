@@ -130,6 +130,21 @@ export function createGraphics() {
         }
       }
     }
+    function picture(source) {
+      const scale = Math.min(width / source.width, height / source.height);
+      const fittedWidth = Math.max(1, Math.round(source.width * scale));
+      const fittedHeight = Math.max(1, Math.round(source.height * scale));
+      const left = Math.floor((width - fittedWidth) / 2);
+      const top = Math.floor((height - fittedHeight) / 2);
+      for (let y = 0; y < fittedHeight; y++) {
+        const row = Math.floor((y + 0.5) * source.height / fittedHeight) * source.width;
+        for (let x = 0; x < fittedWidth; x++) {
+          const from = (row + Math.floor((x + 0.5) * source.width / fittedWidth)) * 4;
+          const to = ((top + y) * width + left + x) * 4;
+          for (let channel = 0; channel < 4; channel++) pixels[to + channel] = source.pixels[from + channel];
+        }
+      }
+    }
     function text(label, x, y, scale, hex, align = 'left') {
       const letters = [...label.toUpperCase()];
       const length = (letters.length * 6 - 1) * scale;
@@ -146,7 +161,7 @@ export function createGraphics() {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, text };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, text };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -417,6 +432,7 @@ export function createGraphics() {
   function draw(surface, scene) {
     if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
+    else if (scene.kind === 'media') surface.picture(scene.picture);
     else if (scene.kind === 'grid') {
       const scale = Math.min(surface.width / scene.width, surface.height / scene.height);
       const left = (surface.width - scale * scene.width) / 2;
