@@ -9,25 +9,31 @@ import { webPackage } from './web.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
-  let plan;
-  let outputs;
+  const game = item.type === 'Game';
+  const plan = game ? project.game(item.name) : project.plan(item);
   const path = item.path;
   const base = path.slice(0, path.lastIndexOf('.'));
-  if (item.type === 'Game') {
-    plan = project.game(item.name);
-    outputs = [[path, webPackage(plan)]];
-  } else {
-    plan = project.plan(item);
-    const asset = assetFiles(plan.value, item.name);
-    outputs = [
-      [path, asset.mesh], [`${base}.collision.json`, asset.collision],
-      [`${base}.atlas.png`, asset.atlas], [`${base}.atlas.json`, asset.sprites],
-    ];
+  const manifest = `build/${base}.${game ? 'web' : 'mesh'}.manifest.json`;
+  const paths = game ? [path] : [path, `${base}.collision.json`, `${base}.atlas.png`, `${base}.atlas.json`];
+  const result = { target: item.name, output: `build/${path}`, fingerprint: plan.fingerprint };
+  try {
+    const previous = parseJson(project.read(manifest, 64_000), manifest);
+    if (previous?.fingerprint === plan.fingerprint && paths.every(name => {
+      const expected = previous.outputs?.[name];
+      if (!expected || !/^[\da-f]{64}$/.test(expected.sha256)) return false;
+      const bytes = project.read(`build/${name}`, 64 * 1024 * 1024);
+      return bytes.length === expected.size && hash(bytes) === expected.sha256;
+    })) return { ...result, cached: true };
+  } catch (error) {
+    if (!['RG401', 'RG402', 'RG403'].includes(error.code)) throw error;
   }
+
+  const asset = game ? undefined : assetFiles(plan.value, item.name);
+  const contents = game ? [webPackage(plan)] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
+  const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
-  project.write(`build/${base}.${item.type === 'Game' ? 'web' : 'mesh'}.manifest.json`,
-    provenance(plan, outputs, item.type === 'Game' ? 'standalone-web' : 'glb-static'));
-  return { target: item.name, output: `build/${path}`, fingerprint: plan.fingerprint };
+  project.write(manifest, provenance(plan, outputs, game ? 'standalone-web' : 'glb-static'));
+  return { ...result, cached: false };
 }
 
 export function capture(project, name, path, customTicks) {

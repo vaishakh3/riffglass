@@ -123,7 +123,9 @@ test('packages games and builds valid, repeatable geometry before any take exist
   assert.equal(sheet.readUInt32BE(16), atlas.width);
   assert.equal(sheet.readUInt32BE(20), atlas.height);
   assert.deepEqual(atlas.frames.map(frame => frame.angle), [0, 45, 90, 135, 180, 225, 270, 315]);
-  build(project, project.target('Scout'));
+  assert.equal(build(project, project.target('Scout')).cached, true);
+  writeFileSync(file(first.output), 'broken mesh');
+  assert.equal(build(project, project.target('Scout')).cached, false);
   assert.deepEqual(readFileSync(file(first.output)), bytes);
 });
 
