@@ -1,0 +1,39 @@
+# Rover Rally benchmark
+
+The benchmark measures browser renderer submission, GPU draw time and animation-frame cadence on the same scene. It also checks production artifacts from a real Rover Rally source edit.
+
+## Reproduce
+
+From the repository root with Node.js 22 or newer:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run benchmark -- --output /tmp/rover-rally.json --image /tmp/rover-rally.png
+```
+
+Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
+
+## Renderer comparison
+
+The published run used an Apple M1 Max with 32 GB RAM, macOS 26.5.1, headless Chrome 158.0.8127.88 with ANGLE Metal, and Three.js r187. Both renderers draw one merged batch of 1,450 triangles at 640 × 360 with 4× MSAA. They share the same interleaved buffer, GLSL shaders, camera and 60 Hz simulation poses. The Three.js adapter uses `WebGLRenderer` and an interleaved `BufferGeometry` with `RawShaderMaterial`. The shader handles projection and clipping in both adapters. The page renders each adapter alone and releases its context before starting the next one. [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)
+
+The run order is Riffglass, Three.js, Three.js, Riffglass. Each run warms up for 60 frames, then measures 360. The JSON contains all CPU and animation interval samples and the available GPU timer queries. Percentiles use nearest rank on pooled samples. The animation interval count excludes the first measured callback of each run.
+
+| Metric | Definition |
+| --- | --- |
+| CPU submission | Wall time around the shared frame parameter update and the synchronous renderer call, measured with `performance.now()` on a cross-origin-isolated page |
+| GPU draw | WebGL2 `EXT_disjoint_timer_query_webgl2` duration for each clear and draw; reports omit disjoint series |
+| Animation frame interval | Timestamp difference between successive `requestAnimationFrame` callbacks; reported separately from submission, including the share over the PRD’s 20 ms threshold |
+| Pixel equality | RGB readback from both renderers at fixture indices 60, 120, 180, 300 and 420; readbacks run separately from timed draws |
+
+The scene is deliberately a small batch with project-specific shaders. This isolates overhead against an equivalent Three.js implementation. The measured CPU interval excludes simulation, input, DOM updates, capture, and display latency. Frame cadence includes browser scheduling. Results apply to this workload and driver. Multi-object scenes, lighting complexity, WebGPU, asset streaming and production-scale games need separate profiles. [Animation frame timing](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame) · [WebGL2 GPU timer query](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/)
+
+## Asset and production checks
+
+- Build the three reference GLBs and validate each with the pinned Khronos glTF Validator. Report errors, warnings and triangle counts. [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Validator)
+- Generate all 90 checkpoint frames at 320 × 180. Re-evaluate a permutation of all 90 indices and compare the PNG hashes. Locate the first frame at the third gate from the sampled position.
+- Alternate the wheel radius between 0.29 m and 0.39 m in one declaration. Time 12 post-warmup runs from the source write through project check, build of two mesh bundles and two HTML games, and evaluation and generation of one authored trailer PNG. Exclude final hash verification. Compare all nine selected artifacts after each edit. Verify that the original take and its checkpoint frame remain byte-identical.
+- Workflow latency is a machine measurement. The PRD’s paired, human edit-time comparison against an experienced Three.js and media workflow requires a separate creator trial.
+
+[Raw timings and checks](rover-rally-webgl2.json) · [Side-by-side frame](rover-rally-webgl2.png)

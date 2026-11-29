@@ -17,7 +17,9 @@ export function createGraphics() {
   const minus = (a, b) => a.map((value, axis) => value - b[axis]);
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
 
+  const faceCache = new WeakMap();
   function faces(part) {
+    if (faceCache.has(part)) return faceCache.get(part);
     const { kind, size, color, center, sides } = part;
     const [x, y, z] = size.map(value => value / 2);
     let polygons;
@@ -39,7 +41,7 @@ export function createGraphics() {
         polygons.push([left[index], left[next], right[next], right[index]]);
       }
     }
-    return polygons.map(points => {
+    const result = polygons.map(points => {
       const vector = cross(minus(points[1], points[0]), minus(points[2], points[0]));
       const length = Math.hypot(...vector);
       return {
@@ -48,6 +50,8 @@ export function createGraphics() {
         color,
       };
     });
+    faceCache.set(part, result);
+    return result;
   }
 
   function bounds(mesh) {
@@ -176,7 +180,7 @@ export function createGraphics() {
     for (const item of items) surface.polygon(item.points, item.color);
   };
 
-  function meshLayer(items, mesh, position, project, yaw = 0, camera) {
+  function meshLayer(items, mesh, position, project, yaw = 0, camera, tint) {
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
     for (const part of mesh) {
@@ -189,7 +193,7 @@ export function createGraphics() {
         const points = project.polygon(world);
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
-        items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length, color: shade(face.color, lighting) });
+        items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length, color: shade(tint ?? face.color, lighting) });
       }
     }
   }
@@ -220,14 +224,24 @@ export function createGraphics() {
     surface.rect(0, horizon, w, h - horizon, '#29233d');
   }
 
-  function chase(surface, game, state, camera, eventAge) {
-    const { width: w, height: h } = surface;
-    const { course } = game;
+  function chaseCamera(state, camera) {
     const x = state.x / 1000;
     const z = state.z / 1000;
     const distance = camera?.distance ?? 4.4;
     const angle = (camera?.angle ?? 10) * Math.PI / 180;
     const eye = [x - Math.sin(angle) * distance, 1.7 + distance * 0.13, z - Math.cos(angle) * distance];
+    return { x, z, distance, angle, eye };
+  }
+
+  const obstacles = [
+    { kind: 'box', center: [0, 0.24, 0], size: [0.55, 0.48, 0.55], color: pink },
+    { kind: 'box', center: [0, 0.495, 0], size: [0.36, 0.03, 0.36], color: white },
+  ];
+
+  function chase(surface, game, state, camera, eventAge) {
+    const { width: w, height: h } = surface;
+    const { course } = game;
+    const { x, z, distance, angle, eye } = chaseCamera(state, camera);
     const horizon = Math.floor(h * 0.43);
     const project = projection({ x: eye[0], y: eye[1], z: eye[2], angle, focal: h * 0.88, centerX: w / 2, horizon });
     backdrop(surface, horizon, angle * -130);
@@ -261,15 +275,12 @@ export function createGraphics() {
       const active = index + 1 === state.next;
       const passed = index + 1 < state.next;
       const lit = active ? lime : passed ? mint : '#a972b7';
-      meshLayer(items, game.arch.map(part => ({ ...part, color: lit })), [0, 0, gate / 1000], project, 0, eye);
+      meshLayer(items, game.arch, [0, 0, gate / 1000], project, 0, eye, lit);
       plane(-half, gate / 1000 - 0.07, half, gate / 1000 + 0.07, lit);
     }
     for (const [ox, oz] of course.obstacles) {
       if (oz / 1000 < behind || oz / 1000 > far) continue;
-      meshLayer(items, [
-        { kind: 'box', center: [0, 0.24, 0], size: [0.55, 0.48, 0.55], color: pink },
-        { kind: 'box', center: [0, 0.495, 0], size: [0.36, 0.03, 0.36], color: white },
-      ], [ox / 1000, 0, oz / 1000], project, 0, eye);
+      meshLayer(items, obstacles, [ox / 1000, 0, oz / 1000], project, 0, eye);
     }
     const [shadowX, shadowY] = project.point([x, 0, z]);
     surface.ellipse(shadowX, shadowY, h * 0.14, h * 0.035, '#121226');
@@ -404,5 +415,5 @@ export function createGraphics() {
     }
   }
 
-  return { faces, bounds, raster, atlas, draw };
+  return { faces, bounds, raster, atlas, chaseCamera, draw };
 }

@@ -3,13 +3,27 @@
   "version": "0.1.0",
   "description": "A typed creative programming language for procedural assets, games, and films",
   "type": "module",
-  "bin": { "riffglass": "./bin/riffglass.mjs" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "riffglass": "./bin/riffglass.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
-    "demo": "node bin/riffglass.mjs demo"
+    "demo": "node bin/riffglass.mjs demo",
+    "benchmark": "node benchmarks/run.mjs"
   },
   "files": [
-    "bin", "src", "templates/rover-rally/*.rg", "templates/rover-rally/riffglass*.json", "docs"
-  ]
+    "bin",
+    "src",
+    "templates/rover-rally/*.rg",
+    "templates/rover-rally/riffglass*.json",
+    "docs"
+  ],
+  "devDependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.65.1",
+    "three": "0.187.0"
+  }
 }
