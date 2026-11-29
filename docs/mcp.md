@@ -36,7 +36,7 @@ A host controls these launch options. Source operations are confined to the sele
 
 ## Author with a tool client
 
-- In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, or `game` when writes are enabled. Existing project files stay protected.
+- In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, `game`, or `stage` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
@@ -58,7 +58,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
 
-Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop the work itself. Jobs run one at a time, and handles belong to the running server. Verified render frames and captured files live in the project and can be reused by a later job.
+Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each connection runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. [Media profile](media.md)
 
@@ -73,4 +73,4 @@ Job results include project-relative output paths. Small artifacts can also be r
 | `riffglass://project/source/{path}` | A .rg source file. Encode a nested path as one URI component. |
 | `riffglass_edit_workflow` | An agent prompt for a checked edit and preview of a named target |
 
-Run `node --test test/mcp.test.mjs` to exercise the official MCP client against the real stdio process. The suite checks both protocol eras, discovery, source revisions, capture-to-preview, artifact reads and cancellation.
+Run `node --test test/mcp.test.mjs` to exercise the official MCP client against the real stdio process. The suite checks both protocol eras, discovery, source revisions, capture-to-preview, artifact reads, restart history and cancellation.

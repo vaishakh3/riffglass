@@ -4,9 +4,10 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { Diagnostic } from '../diagnostic.mjs';
-import { hash, readProjectFile, version } from '../project.mjs';
+import { hash, version } from '../project.mjs';
 import { projectService } from './project-service.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
+import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
 
 const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
@@ -138,7 +139,7 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
       }, async (uri, { id, index }) => {
         const file = /^\d{1,5}$/.test(index) ? artifacts(jobs.status(id))[Number(index)] : undefined;
         if (!file?.uri) throw new Diagnostic('RG412', 'This job artifact is unavailable.');
-        const bytes = readProjectFile(project.root, file.path, artifactLimit);
+        const bytes = readArtifact(project.root, file.path, artifactLimit);
         if (hash(bytes) !== file.sha256) throw new Diagnostic('RG412', 'This job artifact has been replaced.');
         const content = /^(text\/|application\/json)/.test(file.mimeType)
           ? { text: bytes.toString('utf8') } : { blob: bytes.toString('base64') };
@@ -159,6 +160,9 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
         });
       tool(server, 'riffglass_job_status', 'Read a queued, running, or completed toolchain job.',
         z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
+      tool(server, 'riffglass_job_list', 'List the active queue and recent completed jobs from this project.',
+        z.strictObject({ limit: z.number().int().min(1).max(64).default(20) }), readOnly,
+        ({ limit }) => result({ jobs: jobs.list(limit) }));
       tool(server, 'riffglass_job_wait', 'Wait up to ten seconds for a job result. Cancelling this request stops waiting.',
         z.strictObject({ id: jobId, waitMs: z.number().int().min(0).max(10_000).default(4000) }), readOnly,
         async ({ id, waitMs }, request) => {
