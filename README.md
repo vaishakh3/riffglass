@@ -147,6 +147,27 @@ riffglass render Trailer --portrait
 
 Use `riffglass init motion-study --template motion` for a standalone 15-second film written entirely in Riffglass. Use `riffglass init bridge-pack --template asset` for an adjustable procedural bridge with two builds.
 
+### Write a game beyond Rover Rally
+
+Switchyard defines its board, input rules, state transitions and typed events in Riffglass. The same source builds an offline browser game and cuts a film around its captured gate event.
+
+```sh
+riffglass init switchyard --template game
+cd switchyard
+riffglass play Switchyard
+riffglass capture Switchyard --input solve.json
+riffglass render GateCut
+```
+
+<details>
+<summary>See Switchyard running in Chrome</summary>
+
+![Switchyard’s playable grid after both switches open the gate](docs/media/switchyard.png)
+
+</details>
+
+One activated switch keeps the gate closed. Two produce `GateOpened` at tick 8 on the bundled route. The decoded film lasts two seconds and shows the gate opening on frame 15. [Switchyard source](templates/game/main.rg)
+
 Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.

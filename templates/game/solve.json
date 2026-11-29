@@ -1,0 +1,11 @@
+{
+  "commands": [
+    { "ticks": 2, "keys": ["up"] },
+    { "ticks": 1, "keys": ["action"] },
+    { "ticks": 4, "keys": ["down"] },
+    { "ticks": 1, "keys": ["action"] },
+    { "ticks": 2, "keys": ["up"] },
+    { "ticks": 6, "keys": ["right"] },
+    { "ticks": 8, "keys": [] }
+  ]
+}

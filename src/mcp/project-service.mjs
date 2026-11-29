@@ -60,6 +60,10 @@ export function projectService(directory) {
         parameters: (params ?? []).map(({ name, annotation, fallback }) => ({ name, type: annotation, hasDefault: Boolean(fallback) })),
       }));
     const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations };
+    if (plan.value?.kind === 'grid') {
+      output.grid = { width: plan.value.width, height: plan.value.height, tickRate: plan.value.tickRate,
+        step: plan.value.step, draw: plan.value.draw };
+    }
     if (item.type !== 'Video') return output;
     const timeline = core.timeline(plan.value);
     return {

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Diagnostic } from './diagnostic.mjs';
 
 const base = new URL('../templates/', import.meta.url);
-export const templateNames = ['rover-rally', 'asset', 'motion'];
+export const templateNames = ['rover-rally', 'asset', 'motion', 'game'];
 const sharedFiles = ['riffglass.json', 'riffglass.lock.json', 'main.rg'];
 
 export function templateDirectory(name) {
@@ -14,7 +14,8 @@ export function templateDirectory(name) {
 export function initializeProject(directory, name = 'rover-rally') {
   const template = templateDirectory(name);
   const root = resolve(directory);
-  const files = name === 'rover-rally' ? [...sharedFiles, 'kit.rg'] : sharedFiles;
+  const extra = { 'rover-rally': ['kit.rg'], game: ['solve.json'] };
+  const files = [...sharedFiles, ...(extra[name] ?? [])];
   const sources = files.map(path => {
     const destination = resolve(root, path);
     try {

@@ -21,6 +21,7 @@
     "src",
     "templates/*/*.rg",
     "templates/*/riffglass*.json",
+    "templates/game/solve.json",
     "docs"
   ],
   "devDependencies": {

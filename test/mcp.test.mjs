@@ -165,3 +165,25 @@ test('scaffolds a standalone motion project from an empty selected MCP workspace
     await close();
   }
 });
+
+test('builds and captures a code-defined grid game entirely through MCP', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-grid-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { success, call, close } = await connect(modern, directory, '--allow-write', '--allow-jobs');
+  try {
+    await success('initialize', { template: 'game' });
+    const checked = await success('check', { target: 'Switchyard' });
+    assert.equal(checked.grid.step, 'main.rg#advance');
+    const job = await success('job_start', { operation: { kind: 'capture', target: 'Switchyard', input: 'solve.json' } });
+    const done = await success('job_wait', { id: job.id });
+    assert.equal(done.status, 'succeeded');
+    assert.equal(done.result.events, 2);
+    const edit = await success('check', { target: 'GateCut' });
+    assert.equal(edit.frames, 60);
+    const preview = await call('preview_frame', { target: 'GateCut', frame: 15 });
+    assert.equal(preview.structuredContent.data.time, '1/2');
+    assert.equal(preview.content[1].mimeType, 'image/png');
+  } finally {
+    await close();
+  }
+});

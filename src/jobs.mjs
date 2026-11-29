@@ -7,6 +7,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
 import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
+import { recordGrid, verifyGridReplay } from './grid-recording.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -37,29 +38,43 @@ export function build(project, item) {
   return { ...result, cached: false };
 }
 
-export function capture(project, name, path, customTicks) {
+export function capture(project, name, path, customTicks, inputPath) {
   if (!/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/.test(path) || path.startsWith('takes/objects/')) {
     throw new Diagnostic('RG401', 'Choose a .take path inside takes/ outside the objects directory.');
   }
   const { value: game, evaluator } = project.game(name);
+  if (game.kind === 'grid') {
+    if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
+      throw new Diagnostic('RG405', 'Provide a project-relative JSON script with --input for a grid capture. Tick counts come from the script.');
+    }
+    const script = parseJson(project.read(inputPath, 64_000), inputPath);
+    const { take, replay } = recordGrid(game, evaluator, script?.commands);
+    return persistRecording(project, name, path, take, replay);
+  }
+  if (inputPath) throw new Diagnostic('RG405', 'The --input script is for grid games.');
   const ticks = customTicks ?? Math.min(72_000, Math.ceil(game.course.finish / 3000 * game.tickRate) + game.tickRate);
   if (!Number.isInteger(ticks) || ticks < 1 || ticks > 72_000) throw new Diagnostic('RG405', 'Capture length must be 1–72000 ticks.');
   const race = core.makeRace(game, evaluator);
   for (let tick = 0; tick < ticks; tick++) race.step([1000, 0, 0]);
-  const take = validateTake(race.take(), path);
+  return { ...persistRecording(project, name, path, race.take(), race.replay()), finishTick: race.snapshot().finishTick };
+}
+
+function persistRecording(project, name, path, take, replay) {
+  validateTake(take, path);
   const bytes = json(take);
   const content = hash(bytes);
   const object = `takes/objects/${content}.take`;
   const replayPath = `takes/objects/${content}.replay.json`;
   project.write(object, bytes);
-  project.write(replayPath, json(race.replay()));
+  project.write(replayPath, json(replay));
   project.write(path, bytes);
-  return { target: name, output: path, content, object, replay: replayPath, ticks, events: take.events.length, finishTick: race.snapshot().finishTick };
+  return { target: name, output: path, content, object, replay: replayPath, ticks: take.endTick, events: take.events.length };
 }
 
 export function replay(project, name, path) {
   const { value: game, evaluator } = project.game(name);
   const data = parseJson(project.read(path, 16 * 1024 * 1024), path);
+  if (game.kind === 'grid') return { target: name, ...verifyGridReplay(game, evaluator, data) };
   const validCheckpoint = entry => Array.isArray(entry) && entry.length === 2 &&
     Number.isSafeInteger(entry[0]) && /^[a-f\d]{8}$/.test(entry[1]);
   if (data?.format !== 'riffglass.replay/1' || data.game !== game.id || data.version !== game.version ||

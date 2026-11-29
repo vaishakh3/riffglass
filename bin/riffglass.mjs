@@ -29,6 +29,7 @@ Options:
   --json                 Print machine-readable results or diagnostics
   --out <takes/path>     Set capture alias (default takes/final.take)
   --ticks <number>       Limit a scripted capture
+  --input <path>         Use a project-relative JSON input script for grid capture
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG
   --portrait             Use the portrait preset and output suffix
@@ -61,6 +62,7 @@ try {
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
+      input: { type: 'string' },
     },
   });
   structured = values.json;
@@ -76,9 +78,9 @@ try {
   else {
     const [min, max] = arity[command];
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks'].includes(option) ? command === 'capture' :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' :
         command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (command === 'mcp' && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
@@ -133,7 +135,8 @@ try {
           break;
         }
         case 'capture': {
-          const result = capture(project, name, values.out ?? 'takes/final.take', values.ticks === undefined ? undefined : Number(values.ticks));
+          const result = capture(project, name, values.out ?? 'takes/final.take',
+            values.ticks === undefined ? undefined : Number(values.ticks), values.input);
           report(result, `${result.output} · ${result.events} events · ${result.ticks} ticks\nReplay ${result.replay}\nImmutable take ${result.object}`);
           break;
         }

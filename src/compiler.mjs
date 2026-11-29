@@ -9,7 +9,7 @@ const units = { m: 'Length', s: 'Time', ms: 'Time', deg: 'Angle', px: 'Pixels', 
 const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId']);
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
-  'Track', 'Game', 'Take', 'Clip', 'Camera', 'Video',
+  'Track', 'Game', 'Take', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -109,7 +109,7 @@ export function compile(entry, read) {
       }
       if (names.has(parameter.name)) fail('RG202', `Duplicate parameter ${parameter.name}.`, parameter);
       names.add(parameter.name);
-      if (parameter.fallback && ['event', 'rule', 'on', 'enum'].includes(kind)) {
+      if (parameter.fallback && ['event', 'rule', 'on', 'enum', 'system'].includes(kind)) {
         fail('RG203', `Defaults are unavailable for ${kind} parameters.`, parameter);
       }
     }
@@ -330,7 +330,7 @@ export function compile(entry, read) {
           result = bind(node, builtin, ctx);
         } else {
           const decl = reference(name, ctx, node);
-          if (!decl.result) fail('RG203', `${name} is not callable.`, node);
+          if (!decl.result || decl.kind === 'system') fail('RG203', `${name} is not callable here.`, node);
           node.binding = decl.id;
           result = bind(node, decl, ctx);
         }
@@ -343,6 +343,14 @@ export function compile(entry, read) {
         const record = declarations.get(inside(target, 'Record'));
         if (event) result = node.name === 'time' ? 'Time' : event.params.find(field => field.name === node.name)?.annotation;
         if (record) result = record.params.find(field => field.name === node.name)?.annotation;
+        if (target === 'GridInput') {
+          if (['up', 'down', 'left', 'right', 'action'].includes(node.name)) result = 'Bool';
+          if (node.name === 'tick') result = 'Int';
+        }
+        if (target === 'Tile') {
+          if (['x', 'y'].includes(node.name)) result = 'Int';
+          if (node.name === 'color') result = 'String';
+        }
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
         if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
         break;
@@ -434,7 +442,7 @@ export function compile(entry, read) {
           break;
         }
         case 'emit': {
-          if (!['rule', 'on'].includes(ctx.decl.kind)) fail('RG208', 'Only tick rules emit events.', statement);
+          if (!['rule', 'on', 'system'].includes(ctx.decl.kind)) fail('RG208', 'Only tick rules and systems emit events.', statement);
           const event = reference(statement.name, scope, statement);
           if (event.kind !== 'event') fail('RG203', `${statement.name} is not an event.`, statement);
           statement.binding = event.id;
@@ -442,7 +450,7 @@ export function compile(entry, read) {
           break;
         }
         case 'return':
-          if (!ctx.decl.result) fail('RG203', 'Only functions and asset recipes return values.', statement);
+          if (!ctx.decl.result) fail('RG203', 'Only functions, asset recipes, and systems return values.', statement);
           requireType(expression(statement.value, scope, ctx.decl.result), ctx.decl.result, statement.value);
           returns = true;
           break;
@@ -454,6 +462,48 @@ export function compile(entry, read) {
       }
     }
     return returns;
+  }
+
+  function checkGrid(decl, ctx) {
+    const required = ['width', 'height', 'initial', 'step', 'draw'];
+    const fields = new Map();
+    for (const field of decl.grid) {
+      if (!required.includes(field.name) && !['tickRate', 'instructions'].includes(field.name)) {
+        fail('RG205', `Unknown grid game field ${field.name}.`, field);
+      }
+      if (fields.has(field.name)) fail('RG202', `Repeated grid game field ${field.name}.`, field);
+      fields.set(field.name, field.value);
+    }
+    for (const name of required) if (!fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
+
+    function declarationFor(field) {
+      const value = fields.get(field);
+      if (value.kind !== 'name') fail('RG203', `Grid ${field} needs a named declaration.`, value);
+      return reference(value.name, ctx, value);
+    }
+
+    const step = declarationFor('step');
+    const draw = declarationFor('draw');
+    const state = step.params?.[0]?.annotation;
+    if (step.kind !== 'system' || step.params.length !== 2 || !inside(state, 'Record') ||
+        step.params[1].annotation !== 'GridInput' || step.result !== state) {
+      fail('RG203', 'Grid step needs a system with signature (State, GridInput) -> State and a record State.', fields.get('step'));
+    }
+    if (draw.kind !== 'fn' || draw.params.length !== 1 || draw.params[0].annotation !== state || draw.result !== 'List<Tile>') {
+      fail('RG203', 'Grid draw needs a function from State to List<Tile>.', fields.get('draw'));
+    }
+    for (const name of ['width', 'height', 'tickRate']) {
+      const value = fields.get(name);
+      if (value) requireType(expression(value, ctx, 'Int'), 'Int', value);
+    }
+    const initial = fields.get('initial');
+    requireType(expression(initial, ctx, state), state, initial);
+    const instructions = fields.get('instructions');
+    if (instructions) requireType(expression(instructions, ctx, 'String'), 'String', instructions);
+    decl.grid = {
+      width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
+      initial, instructions, step: step.id, draw: draw.id,
+    };
   }
 
   function check(decl) {
@@ -477,6 +527,7 @@ export function compile(entry, read) {
       if (decl.annotation) requireType(actual, decl.annotation, decl.value);
       decl.type ??= actual;
     }
+    if (decl.grid) checkGrid(decl, ctx);
     if (decl.body) {
       const complete = block(decl.body, ctx);
       if (!complete && (decl.result || decl.kind === 'video')) fail('RG203', `${decl.name} must produce a value on every path.`, decl);

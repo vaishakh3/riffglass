@@ -21,8 +21,10 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `enum Name { Variant, Payload(fields) }` | A nominal choice with typed payloads |
 | `event Name(fields)` | A typed capture schema |
 | `on Name(args) { … }` or `rule Name(args) { … }` | A simulation rule with typed `emit Name(…)` |
+| `system Name(state: State, input: GridInput) -> State { … }` | A grid transition that returns the next record and can emit typed events |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
 | `game Name = rally(…)` | A runnable time-trial target |
+| `game Name { … }` | A grid game with authored state, input rules and drawing |
 | `video Name { … sequence [clips] }` | A seekable timeline target |
 
 Identifiers are ASCII words. Strings use double quotes and JSON string escapes. `//` begins a line comment. Whitespace and newlines are interchangeable. Optional semicolons can terminate statements and declarations. Expressions include literals, names, lists, named calls, receiver methods and fields, unary operators, and binary operators. Lists support trailing commas. A typed context supplies the element type for an empty list.
@@ -58,6 +60,16 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Simulation, captures and film samples
+
+### Code-defined grid games
+
+A grid declaration supplies `width`, `height`, `initial`, `step`, and `draw`. Optional `tickRate` defaults to 10 Hz. Optional `instructions` is displayed in the browser. The `step` field names a system that accepts the initial state’s record type and a `GridInput` and returns the same record type. `GridInput` carries the boolean fields `up`, `down`, `left`, `right`, and `action`, and the integer `tick` being processed.
+
+The `draw` field names a deterministic function from the state record to `List<Tile>`. Use `tile(x, y, "#caff69")` with zero-based integer coordinates. The origin is the top-left corner. Tiles paint in list order. Each axis supports 2–64 cells. A tick publishes its effects and state only after both its transition and layout succeed.
+
+Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
+
+### Rally games and shared timeline rules
 
 Simulation starts at tick 0. Controls are quantized to integers. A tick samples throttle, steer and boost, integrates in integer millimeters, resolves track bounds and obstacles, visits forward gate crossings in course order, then records state. A cleared gate advances the race and calls the authored trigger with the gate and previous expected number. The browser accumulates elapsed time up to 250 ms per animation callback, runs up to 12 steps before drawing, and discards accumulated whole ticks beyond that budget. It pauses on focus loss. Best times are scoped to a content version and fall back to the current session if storage is unavailable.
 

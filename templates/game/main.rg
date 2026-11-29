@@ -1,0 +1,81 @@
+record Yard(x: Int, y: Int, north: Bool = false, south: Bool = false, moves: Int = 0, done: Bool = false)
+
+event GateOpened(moves: Int)
+event PuzzleSolved(moves: Int)
+
+system advance(state: Yard, input: GridInput) -> Yard {
+    if state.done { return state }
+    var x = state.x
+    var y = state.y
+    if input.up { y = y - 1 }
+    else {
+        if input.down { y = y + 1 }
+        else {
+            if input.left { x = x - 1 }
+            else { if input.right { x = x + 1 } }
+        }
+    }
+    let moved = x != state.x || y != state.y
+    if !moved && !input.action { return state }
+    if x < 1 || x > 9 || y < 1 || y > 7 { return state }
+    if x == 5 && (y != 4 || !(state.north && state.south)) { return state }
+    let north = state.north || (input.action && x == 2 && y == 2)
+    let south = state.south || (input.action && x == 2 && y == 6)
+    var moves = state.moves
+    if moved { moves = moves + 1 }
+    let done = x == 8 && y == 4
+    if north && south && !(state.north && state.south) { emit GateOpened(moves) }
+    if done { emit PuzzleSolved(moves) }
+    return Yard(x, y, north, south, moves, done)
+}
+
+fn floor(x: Int, y: Int) -> Tile {
+    if (x + y) % 2 == 0 { return tile(x, y, "#2d2845") }
+    return tile(x, y, "#362b4f")
+}
+
+fn drawYard(state: Yard) -> List<Tile> {
+    var tiles: List<Tile> = []
+    for row in range(9) {
+        for column in range(11) {
+            if row == 0 || row == 8 || column == 0 || column == 10 || (column == 5 && row != 4) {
+                tiles = tiles.append(tile(column, row, "#72507a"))
+            }
+            else { tiles = tiles.append(floor(column, row)) }
+        }
+    }
+    var gateColor = "#f576aa"
+    var northColor = "#886b9f"
+    var southColor = "#886b9f"
+    var exitColor = "#e6b86f"
+    if state.north { northColor = "#62e2cb" }
+    if state.south { southColor = "#62e2cb" }
+    if state.north && state.south { gateColor = "#62e2cb" }
+    if state.done { exitColor = "#d8ff89" }
+    return tiles.append(tile(2, 2, northColor))
+                .append(tile(2, 6, southColor))
+                .append(tile(5, 4, gateColor))
+                .append(tile(8, 4, exitColor))
+                .append(tile(state.x, state.y, "#caff69"))
+}
+
+game Switchyard {
+    width = 11
+    height = 9
+    tickRate = 8
+    instructions = "Stand on each violet switch and press Space. The pink gate opens when both switches are on. Reach the gold exit."
+    initial = Yard(2, 4)
+    step = advance
+    draw = drawYard
+}
+
+export Switchyard to "play/switchyard.html"
+
+input puzzle = takeFile("takes/final.take")
+
+video GateCut {
+    let gate = puzzle.events<GateOpened>().exactlyOne()
+    sequence [puzzle.window(gate.time - 500ms, gate.time + 1500ms).withCaption("SWITCHYARD")]
+}
+
+export GateCut to "film/gate-cut.mp4" at 30fps
