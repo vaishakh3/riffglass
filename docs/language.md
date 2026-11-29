@@ -1,0 +1,70 @@
+# Riffglass 0.1 language and toolchain
+
+Riffglass compiles project source into a typed evaluation plan. The CLI and the standalone browser player share the expression evaluator, fixed-tick race runtime and software renderer. Syntax and data layouts are provisional in the 0.x series.
+
+## Projects and modules
+
+`riffglass.json` declares project format `1` and the entry `.rg` file. `riffglass.lock.json` pins the exact toolchain and an empty external dependency list. Module `use` paths are relative to the declaring file. A module can reference its own declarations and direct imports marked `pub`. Ambiguous public names and dependency cycles are errors. A module ID is its normalized project-relative path. A declaration ID appends `#` and its source name.
+
+The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path with `export Name to "path.ext"`. Supported suffixes are `.glb`, `.html`, and `.mp4`. An MP4 export accepts `at 30fps` or `at rate(30000, 1001)` and defaults to 30 fps. Output paths are relative to `build/`. Use portable filenames. The CLI confines input and output paths to the project.
+
+`riffglass check` compiles all declarations and export settings. `riffglass check Name` also evaluates the named target and its reachable inputs. Building a game therefore works before a film’s first take has been captured. Exit status `0` means success, `1` means project or execution failure, and `2` means invalid CLI usage. `--json` diagnostics carry a code, message, notes, and a source location when available.
+
+## Declarations and values
+
+| Declaration | Use |
+| --- | --- |
+| `const name [: Type] = expression` | An immutable value evaluated on demand and reused within the current job |
+| `fn name(args) -> Type { … }` | A typed named function |
+| `asset name(args) -> Mesh { … }` | A pure, reusable procedural mesh recipe |
+| `event Name(fields)` | A typed capture schema |
+| `on Name(args) { … }` or `rule Name(args) { … }` | A simulation rule with typed `emit Name(…)` |
+| `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
+| `game Name = rally(…)` | A runnable time-trial target |
+| `video Name { … sequence [clips] }` | A seekable timeline target |
+
+Identifiers are ASCII words. Strings use double quotes and JSON string escapes. `//` begins a line comment. Whitespace and newlines are interchangeable. Optional semicolons can terminate statements and declarations. Expressions include literals, names, lists, named calls, receiver methods and fields, unary operators, and binary operators. Lists support trailing commas. A typed context supplies the element type for an empty list.
+
+`let` infers the local type or checks an explicit annotation. All bindings are immutable. `if` requires a `Bool`, with optional `else`. `for item in list` iterates in list order. Functions and asset recipes return on every branch. Video blocks terminate with `sequence`. A caller supplies arguments left to right. Positional arguments precede named arguments. Missing defaults evaluate in parameter order and can refer to earlier parameters.
+
+| Literal or type | Representation |
+| --- | --- |
+| `Int`, `Float` | Safe integers and finite binary64 scalars. An integer can widen to a float. Division of two scalars produces a float. |
+| `3m`, `30deg`, `20px` | Typed lengths in meters, angles in degrees, and pixels |
+| `2s`, `240ms`, `30fps` | Exact rational times and frame rates |
+| `Bool`, `String`, `EntityId` | Booleans, text, and stable game entity bindings |
+| `List<T>` | Ordered values with a checked element type |
+
+Arithmetic checks units. Compatible quantities can add or subtract. Multiply or divide a quantity by a scalar. Dividing matching quantities yields a scalar. Boolean `&&` and `||` short-circuit. Equality supports scalars, quantities, text, booleans, and IDs. Ordering supports scalars and matching quantities. Unsafe or non-finite arithmetic fails evaluation. The compiler diagnoses incompatible units with both operand locations.
+
+Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` are allowed through an `input` declaration, which a video can reference. `wallClock()` is a diagnostic fixture for a host effect and is unavailable in creative targets. There is no arbitrary host code execution in the language.
+
+## Standard functions at a glance
+
+- `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
+- `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1).
+- `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
+- `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
+- `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.
+- `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
+
+## Simulation, captures and film samples
+
+Simulation starts at tick 0. Controls are quantized to integers. A tick samples throttle, steer and boost, integrates in integer millimeters, resolves track bounds and obstacles, visits forward gate crossings in course order, then records state. A cleared gate advances the race and calls the authored trigger with the gate and previous expected number. The browser accumulates elapsed time up to 250 ms per animation callback, runs up to 12 steps before drawing, and discards accumulated whole ticks beyond that budget. It pauses on focus loss. Best times are scoped to a content version and fall back to the current session if storage is unavailable.
+
+Baked takes contain the content version, stable binding, exact tick rate, one transform sample per tick, embedded scene data, and an ordered list of typed event payloads. Transforms interpolate linearly between samples. Input replays separately preserve controls and state digests at one-second checkpoints and at the final tick. The verifier compares the captured content version and reports the first inconsistent checkpoint. Named scripted captures are replaceable aliases. Original take bytes are stored by SHA-256 under `takes/objects/`.
+
+Timeline sequences concatenate clips. Clip boundaries are half-open. Output frame index `i` starts at `i / fps`. The output frame count is the ceiling of timeline length times fps. Frame requests are absolute, so repeated or out-of-order requests sample the same state. Audio cues derive from immutable events. An audio boundary uses the floor of seconds times 48,000, and range assembly preserves cue phase at the split.
+
+## Delivery profiles
+
+| Output | Current subset |
+| --- | --- |
+| GLB | Static colored triangles with positions and face normals, right-handed Y-up meters, positive Z forward in the game |
+| Collision JSON | Per-part axis-aligned boxes in source coordinates and mesh bounds |
+| PNG atlas | Eight evenly spaced directions in RGBA8 with angle, rectangle, and pixel pivot metadata |
+| Standalone HTML | Canvas 2D color rasterization for both game views, keyboard/touch/gamepad input, game take download, local best time |
+| PNG frames and WAV | Random access RGBA8 frames and signed 16-bit interleaved stereo PCM at 48 kHz |
+| MP4 | FFmpeg H.264 and AAC-LC, yuv420p and BT.709 tags, with PNG and WAV intermediates available |
+
+Per-target manifests record the toolchain version, plan fingerprint, declared take digests, output settings, and deliverable hashes. Frame caches include dimensions and store a checksum per PNG. A later render recomputes missing or corrupt frames. Encodes write a temporary MP4 and replace the destination after FFmpeg succeeds. Individual artifact writes use atomic replacement. [Engineering decisions and 1.0 acceptance gaps](engineering.md)

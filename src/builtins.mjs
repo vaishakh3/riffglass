@@ -1,0 +1,48 @@
+const parameter = (name, annotation, value) => ({
+  name, annotation, fallback: value === undefined ? undefined : { kind: 'literal', value },
+});
+
+export const builtins = {
+  box: { params: [parameter('width', 'Length'), parameter('height', 'Length'), parameter('depth', 'Length')], result: 'Mesh' },
+  wheel: { params: [parameter('radius', 'Length'), parameter('width', 'Length'), parameter('sides', 'Int', 16)], result: 'Mesh' },
+  merge: { params: [parameter('meshes', 'List<Mesh>')], result: 'Mesh' },
+  range: { params: [parameter('end', 'Int')], result: 'List<Int>' },
+  seeded: { params: [parameter('seed', 'Int'), parameter('index', 'Int')], result: 'Float' },
+  track: { params: [
+    parameter('gates', 'List<Length>'), parameter('width', 'Length'),
+    parameter('finish', 'Length'), parameter('seed', 'Int', 0),
+  ], result: 'Track' },
+  rally: { params: [
+    parameter('rover', 'Mesh'), parameter('course', 'Track'), parameter('trigger', 'Rule<EntityId,Int,Int>'),
+    parameter('view', 'String', 'chase'), parameter('tickRate', 'Int', 60),
+    parameter('gameMesh', 'Mesh'), parameter('arch', 'Mesh'),
+  ], result: 'Game' },
+  takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
+  wallClock: { params: [], result: 'Time', effect: 'clock' },
+  follow: { params: [
+    parameter('entity', 'Entity'), parameter('distance', 'Length'), parameter('angle', 'Angle', 0),
+  ], result: 'Camera' },
+  card: { params: [
+    parameter('title', 'String'), parameter('subtitle', 'String'), parameter('duration', 'Time'),
+  ], result: 'Clip' },
+  showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
+  rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
+  seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
+};
+
+export const meshMethods = {
+  at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
+  paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
+};
+
+export const methods = {
+  Mesh: meshMethods,
+  Take: {
+    entity: { params: [parameter('name', 'String')], result: 'Entity' },
+    window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
+  },
+  Clip: {
+    withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
+    withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
+  },
+};

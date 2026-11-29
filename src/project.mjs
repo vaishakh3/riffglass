@@ -1,0 +1,198 @@
+import {
+  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync,
+} from 'node:fs';
+import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { compile, reachable } from './compiler.mjs';
+import { createCore } from './core.mjs';
+import { Diagnostic } from './diagnostic.mjs';
+
+export const version = '0.1.0';
+export const hash = data => createHash('sha256').update(data).digest('hex');
+export const json = data => JSON.stringify(data, null, 2) + '\n';
+export const core = createCore();
+const maximumTake = 32 * 1024 * 1024;
+
+function relativePath(path) {
+  return typeof path === 'string' && path.length < 500 &&
+    path.split('/').every(part => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && !part.endsWith('.'));
+}
+
+function within(root, file) {
+  const difference = relative(root, file);
+  return difference && difference !== '..' && !difference.startsWith('..' + sep) && !isAbsolute(difference);
+}
+
+export function fileInside(root, path, { write = false, location } = {}) {
+  if (!relativePath(path)) throw new Diagnostic('RG401', `Expected a portable project-relative path, found ${JSON.stringify(path)}.`, location);
+  const filename = resolve(root, path);
+  if (!write) {
+    try {
+      const target = realpathSync(filename);
+      if (!within(root, target)) throw new Diagnostic('RG401', `Path ${path} resolves outside the project.`, location);
+      return target;
+    } catch (error) {
+      if (error.code === 'ENOENT') throw new Diagnostic('RG402', `Missing project input ${path}.`, location);
+      throw error;
+    }
+  }
+  let directory = root;
+  for (const part of path.split('/').slice(0, -1)) {
+    directory = resolve(directory, part);
+    try {
+      mkdirSync(directory);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    if (!lstatSync(directory).isDirectory()) throw new Diagnostic('RG401', `Output directory for ${path} must be a real directory.`);
+  }
+  return filename;
+}
+
+export function atomic(file, data) {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, data, { flag: 'wx' });
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+function read(root, path, limit, location) {
+  const file = fileInside(root, path, { location });
+  const stats = statSync(file);
+  if (!stats.isFile() || stats.size > limit) throw new Diagnostic('RG401', `Input ${path} must be a file no larger than ${limit} bytes.`, location);
+  return readFileSync(file);
+}
+
+export function parseJson(bytes, path, location) {
+  try {
+    return JSON.parse(bytes.toString('utf8'));
+  } catch {
+    throw new Diagnostic('RG403', `Invalid JSON in ${path}.`, location);
+  }
+}
+
+function validParts(parts) {
+  return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
+    part && ['box', 'wheel'].includes(part.kind) &&
+    Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
+    Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
+    /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
+}
+
+const integer = (value, low, high) => Number.isSafeInteger(value) && value >= low && value <= high;
+const projectionTypes = ['String', 'EntityId', 'Bool', 'Int', 'Float', 'Length', 'Time', 'Fps', 'Angle', 'Pixels'];
+
+function validType(type, depth = 0) {
+  if (depth > 6 || typeof type !== 'string') return false;
+  return projectionTypes.includes(type) || (type.startsWith('List<') && type.endsWith('>') && validType(type.slice(5, -1), depth + 1));
+}
+
+function validValue(value, type) {
+  if (type.startsWith('List<')) return Array.isArray(value) && value.length <= 4096 && value.every(item => validValue(item, type.slice(5, -1)));
+  if (type === 'String' || type === 'EntityId') return typeof value === 'string' && value.length <= 16384;
+  if (type === 'Bool') return typeof value === 'boolean';
+  if (type === 'Int') return Number.isSafeInteger(value);
+  if (type === 'Time' || type === 'Fps') return typeof value === 'string' && /^-?\d{1,512}(?:\/[1-9]\d{0,511})?$/.test(value);
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+export function validateTake(take, path, location) {
+  const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
+  if (take?.format !== 'riffglass.take/1' || !integer(take.tickRate, 15, 240) ||
+      take.startTick !== 0 || !integer(take.endTick, 1, 72_000) ||
+      typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
+      typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
+  const scene = take.scene;
+  const course = scene?.course;
+  if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key])) ||
+      !integer(course?.width, 2_000, 60_000) || !integer(course.finish, 3_000, 2_000_000) ||
+      !Array.isArray(course.gates) || course.gates.length < 1 || course.gates.length > 64 ||
+      !course.gates.every((gate, index) => integer(gate, (course.gates[index - 1] ?? 0) + 1, course.finish - 1)) ||
+      !Array.isArray(course.obstacles) || course.obstacles.length > 600 ||
+      !course.obstacles.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        integer(pair[0], -course.width, course.width) && integer(pair[1], 0, course.finish))) invalid('invalid scene data.');
+  if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1 ||
+      !take.samples.every(row => Array.isArray(row) && row.length === 3 &&
+        integer(row[0], -course.width / 2, course.width / 2) && integer(row[1], 0, course.finish) &&
+        integer(row[2], -1000, 1000))) invalid('invalid transform track.');
+  if (!Array.isArray(take.schemas) || take.schemas.length > 256 || !Array.isArray(take.events) || take.events.length > 72_000) {
+    invalid('invalid event channels.');
+  }
+  const schemas = new Map();
+  for (const schema of take.schemas) {
+    if (typeof schema?.id !== 'string' || schemas.has(schema.id) || !Array.isArray(schema.fields) || schema.fields.length > 64 ||
+        schema.fields.some(field => typeof field?.name !== 'string' || !validType(field.type)) ||
+        new Set(schema.fields.map(field => field.name)).size !== schema.fields.length) invalid('invalid event schema.');
+    schemas.set(schema.id, schema.fields);
+  }
+  let previous = 0;
+  for (const [sequence, event] of take.events.entries()) {
+    const fields = schemas.get(event?.id);
+    if (!fields || !integer(event.tick, previous, take.endTick) || event.sequence !== sequence ||
+        !event.fields || Object.keys(event.fields).length !== fields.length ||
+        !fields.every(({ name, type }) => Object.hasOwn(event.fields, name) && validValue(event.fields[name], type))) {
+      invalid('invalid event payload or ordering.');
+    }
+    previous = event.tick;
+  }
+  return take;
+}
+
+export function loadProject(directory, sources = new Map()) {
+  const root = realpathSync(directory);
+  const get = (path, limit, location) => read(root, path, limit, location);
+  const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
+  const lock = parseJson(get('riffglass.lock.json', 64_000), 'riffglass.lock.json');
+  if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
+    throw new Diagnostic('RG403', 'riffglass.json requires format 1 and an entry .rg file.');
+  }
+  if (lock?.format !== 1 || lock.toolchain !== version || !Array.isArray(lock.dependencies) || lock.dependencies.length) {
+    throw new Diagnostic('RG403', `riffglass.lock.json must pin toolchain ${version} with an empty external dependency list.`);
+  }
+  const program = compile(manifest.entry, (file, via) => {
+    const source = get(file, 256_000, via?.loc).toString('utf8');
+    sources.set(file, source);
+    return source;
+  });
+  const target = name => {
+    const item = program.exports.get(name);
+    if (!item) throw new Diagnostic('RG404', `Unknown target ${name}.`, undefined, [`Available exports: ${[...program.exports.keys()].join(', ')}.`]);
+    return item;
+  };
+
+  function plan(item) {
+    const declarations = [...reachable(program, item.id, item.settings)];
+    const inputs = new Map();
+    const evaluator = core.createEvaluator(declarations, {
+      readTake(path, location) {
+        if (!relativePath(path) || !path.endsWith('.take')) throw new Diagnostic('RG401', 'Expected a project-relative .take path.', location);
+        const bytes = get(path, maximumTake, location);
+        inputs.set(path, hash(bytes));
+        return validateTake(parseJson(bytes, path, location), path, location);
+      },
+    });
+    const value = evaluator.evaluate(item.id);
+    const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
+    const encode = (key, entry) => ['loc', 'refs', 'effects'].includes(key) ? undefined : entry;
+    const language = JSON.stringify(declarations, encode);
+    const fingerprint = hash(JSON.stringify({ version, language, inputs: [...inputs], file: item.path }));
+    return { item, value, fps, evaluator, language, fingerprint, inputs: Object.fromEntries(inputs) };
+  }
+
+  function game(name) {
+    const item = target(name);
+    if (item.type !== 'Game') throw new Diagnostic('RG404', `${name} is not a game target.`);
+    const result = plan(item);
+    result.value = { ...result.value, id: item.id, version: result.fingerprint };
+    return result;
+  }
+
+  return {
+    root, manifest, program, target, plan, game,
+    read: get,
+    write(path, bytes) { const file = fileInside(root, path, { write: true }); atomic(file, bytes); return file; },
+  };
+}

@@ -1,0 +1,100 @@
+<div align="center">
+
+# ◈ Riffglass
+
+**Model a rover. Race it. Cut the trailer from the run.**
+
+A statically typed creative programming language for procedural assets, games, and films.
+
+[![Conformance](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml/badge.svg)](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml)
+[![Toolchain](https://img.shields.io/badge/toolchain-0.1.0-caff69)](package.json)
+[![Node](https://img.shields.io/badge/Node.js-22%2B-302343)](package.json)
+
+![Rover Rally title card, rotating procedural Scout rover, and a sunset checkpoint captured from the Riffglass renderer](docs/media/rover-rally.gif)
+
+[**Run the demo**](#run-rover-rally) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+
+</div>
+
+Riffglass treats a lap time, a mesh, and a camera cut as things you can put in source control. **Rover Rally**, the playable reference project, builds a procedural Scout rover and a pair of browser games. The race emits typed checkpoint events. A film can use an event to decide exactly when to cut.
+
+## Run Rover Rally
+
+You need **Node.js 22+**. MP4 export also needs **FFmpeg with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
+
+```sh
+git clone https://github.com/vaishakh3/riffglass.git
+cd riffglass
+npm run demo
+```
+
+Use `npm run demo -- --png-only` for a PNG sequence and WAV. The demo writes to `templates/rover-rally/` and prints the output paths.
+
+| Try this | Open this |
+| --- | --- |
+| Race from behind Scout | `build/play/rally-3d.html` |
+| Race from overhead | `build/play/rally-2d.html` |
+| Inspect the cinematic mesh | `build/assets/scout.glb` |
+| Use the directional sprites | `build/assets/scout.atlas.png` and `scout.atlas.json` |
+| Watch the first edit | `build/film/checkpoint.mp4` |
+| Inspect the recording | `takes/final.take` |
+
+**Drive with WASD or the arrows, boost with Shift, and pause with Esc.** The games also accept a standard gamepad and offer touch driving controls on narrow screens. A finished race or paused run can be downloaded as a take. Place the file at `takes/final.take` in the sample project to try editing your own run. For the sample edits, drive without boost and clear every gate so the take includes enough time around checkpoint three.
+
+![An original two-panel Rover Rally meme. Me playing: One last lap. Me editing: Run it back from the other camera.](docs/media/one-last-lap.png)
+
+## Give the editor an event
+
+This is the full checkpoint edit from [Rover Rally’s source](templates/rover-rally/main.rg). The type checker follows the event schema from the race rule into the film.
+
+```text
+input race = takeFile("takes/final.take")
+
+video CheckpointShot {
+    let racer = race.entity("Scout")
+    let pass = race.events<CheckpointPassed>()
+                   .where(e => e.racer == racer.id && e.number == 3)
+                   .exactlyOne()
+    let clip = race.window(pass.time - 1s, pass.time + 2s)
+    sequence [clip.withCamera(follow(racer, distance = 4m, angle = -22deg))]
+}
+
+export CheckpointShot to "film/checkpoint.mp4" at 30fps
+```
+
+The demo crosses gate three at tick **180** at **60 Hz**. The editor reads take time **[2 s, 5 s)**. The crossing lands on output frame **30** and the export contains **90 frames**. If an event query matches zero or multiple times, the CLI reports the available timestamps.
+
+![Three-second checkpoint clip with a lime flash on the frame where Scout passes the gate](docs/media/checkpoint.gif)
+
+## Make it yours
+
+Install the CLI from the checkout, then create a separate project.
+
+```sh
+npm install --global .
+riffglass init rover-rally
+cd rover-rally
+
+riffglass check
+riffglass build
+riffglass play TimeTrial3D
+riffglass capture TimeTrial3D
+riffglass render CheckpointShot --frame 30
+riffglass render Trailer
+riffglass render Trailer --portrait
+```
+
+Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
+
+Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `--png-only` to keep the image sequence and stereo 48 kHz WAV. Use `riffglass check Trailer` for film preflight and `--json` for command results and source diagnostics.
+
+## Project status
+
+**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included sample. The 1.0 PRD also calls for Studio, a language server, a package registry, native builds, production media workflows, and certified profiles. Those are open milestones. [Engineering decisions and release gates](docs/engineering.md)
+
+```sh
+npm test
+RIFFGLASS_MEDIA_TEST=1 npm test   # also decode the delivered MP4 with ffprobe
+```
+
+[Language and interchange reference](docs/language.md) · [Browse the Rover Rally source](templates/rover-rally)

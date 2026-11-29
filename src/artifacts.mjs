@@ -1,0 +1,179 @@
+import { deflateSync } from 'node:zlib';
+import { createGraphics } from './graphics.mjs';
+import { core, hash, json, version } from './project.mjs';
+
+export const graphics = createGraphics();
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  return value;
+});
+
+function chunk(tag, data) {
+  const result = Buffer.allocUnsafe(data.length + 12);
+  result.writeUInt32BE(data.length, 0);
+  result.write(tag, 4, 'ascii');
+  data.copy(result, 8);
+  let crc = 0xffffffff;
+  for (let i = 4; i < result.length - 4; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ result[i]) & 255];
+  result.writeUInt32BE((crc ^ 0xffffffff) >>> 0, result.length - 4);
+  return result;
+}
+
+export function png({ width, height, pixels }) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const scanlines = Buffer.alloc((width * 4 + 1) * height);
+  const source = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  for (let y = 0; y < height; y++) source.copy(scanlines, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header),
+    chunk('sRGB', Buffer.from([0])), chunk('IDAT', deflateSync(scanlines)), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const srgbToLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+export function glb(mesh, name) {
+  const groups = new Map();
+  for (const part of mesh) {
+    if (!groups.has(part.color)) groups.set(part.color, []);
+    groups.get(part.color).push(...graphics.faces(part));
+  }
+  const buffers = [];
+  const bufferViews = [];
+  const accessors = [];
+  const materials = [];
+  const primitives = [];
+  let byteLength = 0;
+
+  function accessor(points, positions = false) {
+    const bytes = Buffer.allocUnsafe(points.length * 12);
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const [index, point] of points.entries()) {
+      point.forEach((value, axis) => {
+        const encoded = Math.fround(value);
+        bytes.writeFloatLE(encoded, (index * 3 + axis) * 4);
+        if (positions) {
+          min[axis] = Math.min(min[axis], encoded);
+          max[axis] = Math.max(max[axis], encoded);
+        }
+      });
+    }
+    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target: 34962 });
+    byteLength += bytes.length;
+    buffers.push(bytes);
+    accessors.push({
+      bufferView: bufferViews.length - 1, componentType: 5126, count: points.length, type: 'VEC3',
+      ...(positions ? { min, max } : {}),
+    });
+    return accessors.length - 1;
+  }
+
+  for (const [color, faces] of groups) {
+    const positions = [];
+    const normals = [];
+    for (const face of faces) {
+      for (let index = 1; index + 1 < face.points.length; index++) {
+        positions.push(face.points[0], face.points[index], face.points[index + 1]);
+        normals.push(face.normal, face.normal, face.normal);
+      }
+    }
+    const rgb = [1, 3, 5].map(index => srgbToLinear(Number.parseInt(color.slice(index, index + 2), 16) / 255));
+    materials.push({ name: color, pbrMetallicRoughness: { baseColorFactor: [...rgb, 1], metallicFactor: 0, roughnessFactor: 0.8 } });
+    primitives.push({ attributes: { POSITION: accessor(positions, true), NORMAL: accessor(normals) }, material: materials.length - 1 });
+  }
+  const document = Buffer.from(JSON.stringify({
+    asset: { version: '2.0', generator: `Riffglass ${version}` },
+    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name, mesh: 0 }], meshes: [{ name, primitives }],
+    materials, accessors, bufferViews, buffers: [{ byteLength }],
+  }));
+  const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
+  const header = Buffer.alloc(12);
+  header.write('glTF');
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(28 + document.length + padding.length + byteLength, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(document.length + padding.length);
+  jsonHeader.write('JSON', 4);
+  const binaryHeader = Buffer.alloc(8);
+  binaryHeader.writeUInt32LE(byteLength);
+  binaryHeader.write('BIN\0', 4);
+  return Buffer.concat([header, jsonHeader, document, padding, binaryHeader, ...buffers]);
+}
+
+export function assetFiles(mesh, name) {
+  const bounds = graphics.bounds(mesh);
+  const { sheet, frames } = graphics.atlas(mesh);
+  return {
+    mesh: glb(mesh, name),
+    collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({ type: 'box', center: part.center, size: part.size })) }),
+    atlas: png(sheet),
+    sprites: json({ format: 'riffglass.atlas/1', width: sheet.width, height: sheet.height, frames }),
+  };
+}
+
+export function provenance(plan, outputs, profile) {
+  return json({
+    format: 'riffglass.artifacts/1', toolchain: version, target: plan.item.id, fingerprint: plan.fingerprint,
+    inputs: plan.inputs, profile,
+    outputs: Object.fromEntries(outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }])),
+  });
+}
+
+export function framePng(scene, width, height) {
+  const surface = graphics.raster(width, height);
+  graphics.draw(surface, scene);
+  return png(surface);
+}
+
+export function sampleBoundary(time, sampleRate = 48_000) {
+  return time.n * BigInt(sampleRate) / time.d;
+}
+
+export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration) {
+  const first = sampleBoundary(from, sampleRate);
+  const last = sampleBoundary(until, sampleRate);
+  const count = Number(last - first);
+  const mix = new Float64Array(count);
+  for (const { clip, start } of timeline.segments) {
+    if (clip.kind !== 'take') continue;
+    const clipEnd = sampleBoundary(core.add(start, clip.duration), sampleRate);
+    for (const event of clip.take.events) {
+      const time = core.tickTime(event.tick, clip.take.tickRate);
+      if (core.compare(time, clip.start) < 0 || core.compare(time, clip.end) >= 0) continue;
+      const cue = sampleBoundary(core.add(start, core.sub(time, clip.start)), sampleRate);
+      const audible = Number((clipEnd < last ? clipEnd : last) - cue);
+      const begin = Math.max(0, Number(first - cue));
+      const length = Math.min(Math.round(sampleRate * 0.22), audible);
+      for (let i = begin; i < length; i++) {
+        const t = i / sampleRate;
+        const envelope = Math.min(1, t * 700) * Math.max(0, 1 - t / 0.22) ** 2;
+        mix[Number(cue - first) + i] += envelope * (Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08);
+      }
+    }
+  }
+  const wav = Buffer.alloc(44 + count * 4);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(2, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 4, 28);
+  wav.writeUInt16LE(4, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(count * 4, 40);
+  for (let i = 0; i < count; i++) {
+    const sample = Math.round(32767 * Math.max(-1, Math.min(1, mix[i])));
+    wav.writeInt16LE(sample, 44 + i * 4);
+    wav.writeInt16LE(sample, 46 + i * 4);
+  }
+  return wav;
+}

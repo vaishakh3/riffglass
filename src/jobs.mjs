@@ -1,0 +1,177 @@
+import { readFileSync, renameSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileInside, core, hash, json, parseJson, validateTake } from './project.mjs';
+import { Diagnostic } from './diagnostic.mjs';
+import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
+import { webPackage } from './web.mjs';
+
+export function build(project, item) {
+  if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
+  let plan;
+  let outputs;
+  const path = item.path;
+  const base = path.slice(0, path.lastIndexOf('.'));
+  if (item.type === 'Game') {
+    plan = project.game(item.name);
+    outputs = [[path, webPackage(plan)]];
+  } else {
+    plan = project.plan(item);
+    const asset = assetFiles(plan.value, item.name);
+    outputs = [
+      [path, asset.mesh], [`${base}.collision.json`, asset.collision],
+      [`${base}.atlas.png`, asset.atlas], [`${base}.atlas.json`, asset.sprites],
+    ];
+  }
+  for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
+  project.write(`build/${base}.${item.type === 'Game' ? 'web' : 'mesh'}.manifest.json`,
+    provenance(plan, outputs, item.type === 'Game' ? 'standalone-web' : 'glb-static'));
+  return { target: item.name, output: `build/${path}`, fingerprint: plan.fingerprint };
+}
+
+export function capture(project, name, path, customTicks) {
+  if (!/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/.test(path) || path.startsWith('takes/objects/')) {
+    throw new Diagnostic('RG401', 'Choose a .take path inside takes/ outside the objects directory.');
+  }
+  const { value: game, evaluator } = project.game(name);
+  const ticks = customTicks ?? Math.min(72_000, Math.ceil(game.course.finish / 3000 * game.tickRate) + game.tickRate);
+  if (!Number.isInteger(ticks) || ticks < 1 || ticks > 72_000) throw new Diagnostic('RG405', 'Capture length must be 1–72000 ticks.');
+  const race = core.makeRace(game, evaluator);
+  for (let tick = 0; tick < ticks; tick++) race.step([1000, 0, 0]);
+  const take = validateTake(race.take(), path);
+  const bytes = json(take);
+  const content = hash(bytes);
+  const object = `takes/objects/${content}.take`;
+  const replayPath = `takes/objects/${content}.replay.json`;
+  project.write(object, bytes);
+  project.write(replayPath, json(race.replay()));
+  project.write(path, bytes);
+  return { target: name, output: path, content, object, replay: replayPath, ticks, events: take.events.length, finishTick: race.snapshot().finishTick };
+}
+
+export function replay(project, name, path) {
+  const { value: game, evaluator } = project.game(name);
+  const data = parseJson(project.read(path, 16 * 1024 * 1024), path);
+  const validCheckpoint = entry => Array.isArray(entry) && entry.length === 2 &&
+    Number.isSafeInteger(entry[0]) && /^[a-f\d]{8}$/.test(entry[1]);
+  if (data?.format !== 'riffglass.replay/1' || data.game !== game.id || data.version !== game.version ||
+      data.tickRate !== game.tickRate || !Array.isArray(data.inputs) || data.inputs.length < 1 || data.inputs.length > 72_000 ||
+      !Array.isArray(data.checkpoints) || data.checkpoints.length !== Math.floor(data.inputs.length / game.tickRate) ||
+      !data.checkpoints.every((entry, index) => validCheckpoint(entry) && entry[0] === (index + 1) * game.tickRate) ||
+      !validCheckpoint(data.final) || data.final[0] !== data.inputs.length ||
+      !data.inputs.every(row => Array.isArray(row) && row.length === 3 &&
+        row.slice(0, 2).every(axis => Number.isInteger(axis) && Math.abs(axis) <= 1000) && [0, 1].includes(row[2]))) {
+    throw new Diagnostic('RG405', 'Replay versions or input/checkpoint channels are incompatible. Use the captured project version or render the baked take.');
+  }
+  const race = core.makeRace(game, evaluator);
+  function compare([tick, expected]) {
+    const actual = race.hashState();
+    if (expected !== actual) {
+      throw new Diagnostic('RG406', `Replay first diverges at checkpoint tick ${tick}.`, undefined, [
+        `Expected digest ${expected}, got ${actual}. The baked take is still available for rendering.`,
+      ]);
+    }
+  }
+  for (const [index, input] of data.inputs.entries()) {
+    race.step(input);
+    const tick = index + 1;
+    if (tick % game.tickRate === 0) compare(data.checkpoints[tick / game.tickRate - 1]);
+  }
+  compare(data.final);
+  return { target: name, ticks: race.snapshot().tick, digest: race.hashState(), finishTick: race.snapshot().finishTick };
+}
+
+export function render(project, item, options = {}) {
+  if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  const plan = project.plan(item);
+  const timeline = core.timeline(plan.value);
+  const { fps } = plan;
+  const rate = core.asNumber(fps);
+  if (rate <= 0 || rate > 240) throw new Diagnostic('RG405', 'Export frame rate must be between 0 and 240 fps (exclusive of zero).');
+  const count = Number(core.ceil(core.mul(timeline.duration, fps)));
+  if (count > 36_000 || core.asNumber(timeline.duration) > 600) {
+    throw new Diagnostic('RG405', 'Prototype renders are limited to 36,000 frames and 10 minutes.');
+  }
+  const layout = options.portrait ? 'portrait' : 'landscape';
+  const size = options.size ?? (options.portrait ? '360x640' : '640x360');
+  const match = /^(\d{2,4})x(\d{2,4})$/.exec(size);
+  const [width, height] = match?.slice(1).map(Number) ?? [];
+  if (!width || !height || [width, height].some(value => value < 64 || value > 3840 || value % 2)) {
+    throw new Diagnostic('RG405', 'Frame size must use two even dimensions from 64 to 3840, such as 640x360.');
+  }
+  const key = hash(`${plan.fingerprint}/${width}x${height}`);
+  const folder = `build/_frames/${key.slice(0, 24)}`;
+  const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
+  const base = item.path.slice(0, -4);
+  const output = `build/${base}${options.portrait ? '.portrait' : ''}.mp4`;
+  const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height };
+
+  function frame(index) {
+    const name = framePath(index);
+    let bytes;
+    try {
+      const verify = project.read(`${name}.sha256`, 128).toString('utf8');
+      const previous = project.read(name, 64 * 1024 * 1024);
+      if (hash(previous) === verify) bytes = previous;
+    } catch (error) {
+      if (error.code !== 'RG402' && error.code !== 'RG401') throw error;
+    }
+    if (bytes) return bytes;
+    bytes = framePng(timeline.sample(core.frameTime(index, fps)), width, height);
+    project.write(name, bytes);
+    project.write(`${name}.sha256`, hash(bytes));
+    return bytes;
+  }
+
+  if (options.frame !== undefined) {
+    const index = Number(options.frame);
+    if (!/^\d+$/.test(options.frame) || !Number.isSafeInteger(index) || index >= count) {
+      throw new Diagnostic('RG405', `Frame must be between 0 and ${count - 1}.`);
+    }
+    frame(index);
+    return { ...details, frame: index, time: core.show(core.frameTime(index, fps)), output: framePath(index) };
+  }
+
+  if (options.range !== undefined) {
+    const span = /^(\d+):(\d+)$/.exec(options.range);
+    const [first, last] = span?.slice(1).map(Number) ?? [];
+    if (first === undefined || first >= last || last > count) {
+      throw new Diagnostic('RG405', `Frame range must be a non-empty half-open START:END within 0:${count}.`);
+    }
+    for (let index = first; index < last; index++) frame(index);
+    return { ...details, range: [first, last], sequence: folder };
+  }
+
+  for (let index = 0; index < count; index++) frame(index);
+  const audio = `build/${base}${options.portrait ? '.portrait' : ''}.wav`;
+  const samples = mixWav(timeline);
+  const audioFile = project.write(audio, samples);
+  const outputs = [[audio.slice(6), samples]];
+  if (!options.pngOnly) {
+    const filename = fileInside(project.root, output, { write: true });
+    const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
+    try {
+      const result = spawnSync('ffmpeg', [
+        '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+        '-framerate', core.show(fps), '-start_number', '0',
+        '-i', join(dirname(fileInside(project.root, framePath(0), { write: true })), 'frame-%06d.png'),
+        '-i', audioFile, '-vf', 'scale=out_color_matrix=bt709,format=yuv420p',
+        '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
+        '-color_primaries', 'bt709', '-color_trc', 'bt709',
+        '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart', temporary,
+      ], { encoding: 'utf8' });
+      if (result.error?.code === 'ENOENT') throw new Diagnostic('RG407', 'MP4 needs FFmpeg on PATH. Reuse the frames with render --png-only or install FFmpeg with libx264.');
+      if (result.error || result.status !== 0) {
+        throw new Diagnostic('RG407', 'FFmpeg could not encode the delivery.', undefined, [result.stderr?.trim() || result.error?.message || 'The encoder exited early.']);
+      }
+      renameSync(temporary, filename);
+      outputs.push([output.slice(6), readFileSync(filename)]);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+  }
+  const manifest = `build/${base}${options.portrait ? '.portrait' : ''}.video.manifest.json`;
+  project.write(manifest, provenance(plan, outputs, { ...details, layout, sampleRate: 48_000, sequence: folder, cacheKey: key }));
+  return { ...details, sequence: folder, audio, ...(options.pngOnly ? {} : { output }), manifest };
+}

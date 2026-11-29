@@ -1,0 +1,408 @@
+// Geometry, scene projection and raster output shared by the CLI and web player.
+export function createGraphics() {
+  const tau = Math.PI * 2;
+  const black = '#101020';
+  const ink = '#191630';
+  const pink = '#ff5392';
+  const lime = '#caff69';
+  const mint = '#58e5d0';
+  const white = '#fff3d8';
+  const rgba = hex => [
+    Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16), hex.length === 9 ? Number.parseInt(hex.slice(7, 9), 16) : 255,
+  ];
+  const shade = (hex, scale) => `#${rgba(hex).slice(0, 3)
+    .map(value => Math.max(0, Math.min(255, Math.round(value * scale))).toString(16).padStart(2, '0')).join('')}`;
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const minus = (a, b) => a.map((value, axis) => value - b[axis]);
+  const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
+
+  function faces(part) {
+    const { kind, size, color, center, sides } = part;
+    const [x, y, z] = size.map(value => value / 2);
+    let polygons;
+    if (kind === 'box') {
+      const points = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z],
+        [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
+      polygons = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [3, 7, 6, 2], [0, 1, 5, 4]]
+        .map(indices => indices.map(index => points[index]));
+    } else {
+      const ring = Array.from({ length: sides }, (_, index) => {
+        const angle = index * tau / sides;
+        return [y * Math.cos(angle), z * Math.sin(angle)];
+      });
+      const left = ring.map(point => [-x, ...point]);
+      const right = ring.map(point => [x, ...point]);
+      polygons = [left.toReversed(), right];
+      for (let index = 0; index < sides; index++) {
+        const next = (index + 1) % sides;
+        polygons.push([left[index], left[next], right[next], right[index]]);
+      }
+    }
+    return polygons.map(points => {
+      const vector = cross(minus(points[1], points[0]), minus(points[2], points[0]));
+      const length = Math.hypot(...vector);
+      return {
+        points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
+        normal: vector.map(coordinate => coordinate / length),
+        color,
+      };
+    });
+  }
+
+  function bounds(mesh) {
+    const all = mesh.flatMap(part => faces(part).flatMap(face => face.points));
+    return [0, 1, 2].map(axis => [
+      all.reduce((min, point) => Math.min(min, point[axis]), Infinity),
+      all.reduce((max, point) => Math.max(max, point[axis]), -Infinity),
+    ]);
+  }
+
+  const font = {
+    A:'0e111f1111',B:'1e111e111e',C:'0f1010100f',D:'1e1111111e',E:'1f101e101f',F:'1f101e1010',
+    G:'0f1013110f',H:'11111f1111',I:'1f0404041f',J:'010111110e',K:'11121c1211',L:'101010101f',
+    M:'111b151111',N:'1119151311',O:'0e1111110e',P:'1e111e1010',Q:'0e1111150b',R:'1e111e1211',
+    S:'0f100e011e',T:'1f04040404',U:'111111110e',V:'1111110a04',W:'1111151b11',X:'110a040a11',
+    Y:'11110a0404',Z:'1f0204081f',0:'0e1315110e',1:'040c04040e',2:'1e011e101f',3:'1e0106011e',
+    4:'12121f0202',5:'1f101e011e',6:'0f101e110e',7:'1f02040808',8:'0e110e110e',9:'0e110f011e',
+    '/':'0102040810','-':'00001f0000','.':'0000000004',':':'0004000400','!':'0404040004',
+    '?':'0e11020404',"'":'0408000000','>':'1008040810','+':'00041f0400',
+  };
+
+  function raster(width, height) {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    const packed = new Uint32Array(pixels.buffer);
+    const palette = new Map();
+    function color(hex) {
+      if (!palette.has(hex)) {
+        const [r, g, b, a] = rgba(hex);
+        palette.set(hex, (a << 24) | (b << 16) | (g << 8) | r);
+      }
+      return palette.get(hex);
+    }
+    function row(y, x, end, value) {
+      const left = Math.max(0, Math.ceil(x));
+      const right = Math.min(width, Math.ceil(end));
+      if (left < right) packed.fill(value, y * width + left, y * width + right);
+    }
+    function rect(x, y, w, h, hex) {
+      const value = color(hex);
+      for (let line = Math.max(0, Math.ceil(y)); line < Math.min(height, Math.ceil(y + h)); line++) row(line, x, x + w, value);
+    }
+    function polygon(points, hex) {
+      if (points.length < 3) return;
+      const value = color(hex);
+      const minY = Math.max(0, Math.ceil(Math.min(...points.map(point => point[1])) - 0.5));
+      const maxY = Math.min(height, Math.ceil(Math.max(...points.map(point => point[1])) - 0.5));
+      for (let y = minY; y < maxY; y++) {
+        const cuts = [];
+        for (let index = 0; index < points.length; index++) {
+          const [ax, ay] = points[index];
+          const [bx, by] = points[(index + 1) % points.length];
+          const sample = y + 0.5;
+          if ((sample >= ay) === (sample >= by)) continue;
+          cuts.push(ax + (sample - ay) * (bx - ax) / (by - ay) - 0.5);
+        }
+        cuts.sort((a, b) => a - b);
+        for (let index = 0; index + 1 < cuts.length; index += 2) row(y, cuts[index], cuts[index + 1], value);
+      }
+    }
+    function ellipse(x, y, rx, ry, hex) {
+      const value = color(hex);
+      for (let line = Math.max(0, Math.ceil(y - ry)); line < Math.min(height, Math.ceil(y + ry)); line++) {
+        const extent = rx * Math.sqrt(Math.max(0, 1 - ((line - y) / ry) ** 2));
+        row(line, x - extent, x + extent, value);
+      }
+    }
+    function blit(source, frame, x, y, scale) {
+      const left = x - frame.pivot[0] * scale;
+      const top = y - frame.pivot[1] * scale;
+      const input = new Uint32Array(source.pixels.buffer);
+      for (let line = Math.max(0, Math.ceil(top)); line < Math.min(height, top + frame.height * scale); line++) {
+        const origin = (frame.y + Math.floor((line - top) / scale)) * source.width + frame.x;
+        for (let column = Math.max(0, Math.ceil(left)); column < Math.min(width, left + frame.width * scale); column++) {
+          const value = input[origin + Math.floor((column - left) / scale)];
+          if (value >>> 24) packed[line * width + column] = value;
+        }
+      }
+    }
+    function text(label, x, y, scale, hex, align = 'left') {
+      const letters = [...label.toUpperCase()];
+      const length = (letters.length * 6 - 1) * scale;
+      if (align === 'center') x -= length / 2;
+      if (align === 'right') x -= length;
+      letters.forEach((letter, index) => {
+        const bitmap = font[letter] ?? (letter === ' ' ? undefined : font['?']);
+        if (!bitmap) return;
+        for (let line = 0; line < 5; line++) {
+          const bits = Number.parseInt(bitmap.slice(line * 2, line * 2 + 2), 16);
+          for (let column = 0; column < 5; column++) {
+            if (bits & (16 >> column)) rect(x + (index * 6 + column) * scale, y + line * scale, scale, scale, hex);
+          }
+        }
+      });
+    }
+    return { width, height, pixels, rect, polygon, ellipse, blit, text };
+  }
+
+  function projection({ x, y, z, angle, focal, centerX, horizon }) {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const depth = point => (point[2] - z) * cos + (point[0] - x) * sin;
+    function point([px, py, pz], distance = depth([px, py, pz])) {
+      return [centerX + ((px - x) * cos - (pz - z) * sin) * focal / distance,
+        horizon + (y - py) * focal / distance, distance];
+    }
+    function polygon(points) {
+      const near = 0.2;
+      const result = [];
+      for (let index = 0; index < points.length; index++) {
+        const a = points[index];
+        const b = points[(index + 1) % points.length];
+        const da = depth(a), db = depth(b);
+        if (da >= near) result.push(point(a, da));
+        if ((da >= near) !== (db >= near)) {
+          const t = (near - da) / (db - da);
+          result.push(point(a.map((v, axis) => v + (b[axis] - v) * t), near));
+        }
+      }
+      return result;
+    }
+    return { polygon, point, depth };
+  }
+
+  const layer = (surface, items) => {
+    items.sort((a, b) => b.depth - a.depth);
+    for (const item of items) surface.polygon(item.points, item.color);
+  };
+
+  function meshLayer(items, mesh, position, project, yaw = 0, camera) {
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    for (const part of mesh) {
+      for (const face of faces(part)) {
+        const normal = [face.normal[0] * cos + face.normal[2] * sin, face.normal[1], face.normal[2] * cos - face.normal[0] * sin];
+        const world = face.points.map(([x, y, z]) => [
+          x * cos + z * sin + position[0], y + position[1], z * cos - x * sin + position[2],
+        ]);
+        if (camera && dot(normal, minus(camera, world[0])) <= 0) continue;
+        const points = project.polygon(world);
+        if (!points.length) continue;
+        const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
+        items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length, color: shade(face.color, lighting) });
+      }
+    }
+  }
+
+  function backdrop(surface, horizon, shift = 0) {
+    const { width: w, height: h } = surface;
+    const bands = ['#12102a', '#1e193d', '#30214b', '#4b2a62', '#633472', '#85416e', '#a95277', '#cd657d'];
+    bands.forEach((color, index) => surface.rect(0, index * horizon / bands.length, w, horizon / bands.length + 1, color));
+    for (let i = 0; i < 65; i++) {
+      const x = ((i * 44921 + 8851 + Math.floor(shift)) % w + w) % w;
+      const y = (i * 7907 + i * i * 29) % Math.max(1, Math.floor(horizon * 0.87));
+      surface.rect(x, y, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1, i % 3 === 0 ? '#efc6b0' : '#856b9b');
+    }
+    const cx = w * 0.73 + shift * 0.025;
+    const radius = Math.min(w * 0.125, h * 0.21);
+    surface.ellipse(cx, horizon * 0.68, radius, radius, '#ff9d91');
+    for (let i = 0; i < 5; i++) surface.rect(cx - radius, horizon * 0.69 + i * radius * 0.17, 2 * radius,
+      Math.max(1, radius * (i + 1) / 45), bands[5 + Math.min(2, Math.floor(i / 2))]);
+    for (let pass = 0; pass < 2; pass++) {
+      const ridge = [[0, horizon + 5]];
+      for (let i = 0; i < 18; i++) {
+        const offset = ((i * 17 + i * i * 13 + pass * 11) % 43) / 43;
+        ridge.push([i * w / 17, horizon - (0.025 + 0.085 * offset) * h + pass * h * 0.033]);
+      }
+      ridge.push([w, horizon + 6]);
+      surface.polygon(ridge, pass ? '#3e284d' : '#603656');
+    }
+    surface.rect(0, horizon, w, h - horizon, '#29233d');
+  }
+
+  function chase(surface, game, state, camera, eventAge) {
+    const { width: w, height: h } = surface;
+    const { course } = game;
+    const x = state.x / 1000;
+    const z = state.z / 1000;
+    const distance = camera?.distance ?? 4.4;
+    const angle = (camera?.angle ?? 10) * Math.PI / 180;
+    const eye = [x - Math.sin(angle) * distance, 1.7 + distance * 0.13, z - Math.cos(angle) * distance];
+    const horizon = Math.floor(h * 0.49);
+    const project = projection({ x: eye[0], y: eye[1], z: eye[2], angle, focal: h * 0.88, centerX: w / 2, horizon });
+    backdrop(surface, horizon, angle * -130);
+    const half = course.width / 2000;
+    const plane = (left, near, right, far, color) => surface.polygon(project.polygon([
+      [left, 0, near], [right, 0, near], [right, 0, far], [left, 0, far],
+    ]), color);
+    const behind = z - distance - course.width / 1000 - 2;
+    const far = Math.max(course.finish / 1000 + 45, z + 70);
+    plane(-half - 0.17, behind, half + 0.17, far, '#b1507e');
+    plane(-half, behind, half, far, '#1e1c35');
+    for (let i = Math.ceil(behind); i < far; i += 1) {
+      plane(-half, i, half, i + 0.018, '#332b51');
+      if (i % 2 === 0) {
+        plane(-0.025, i, 0.025, i + 0.65, '#634b76');
+        plane(-half - 0.12, i, -half + 0.015, i + 0.75, '#e8839a');
+        plane(half - 0.015, i, half + 0.12, i + 0.75, '#e8839a');
+      }
+    }
+    if (course.finish / 1000 > behind) {
+      for (let column = 0; column < 12; column++) {
+        const left = -half + 2 * half * column / 12;
+        const goal = course.finish / 1000;
+        plane(left, goal - 0.28, left + 2 * half / 12, goal - 0.03, column % 2 ? white : black);
+        plane(left, goal - 0.03, left + 2 * half / 12, goal + 0.22, column % 2 ? black : white);
+      }
+    }
+    const items = [];
+    for (const [index, gate] of course.gates.entries()) {
+      if (gate / 1000 < behind || gate / 1000 > far) continue;
+      const active = index + 1 === state.next;
+      const passed = index + 1 < state.next;
+      const lit = active ? lime : passed ? mint : '#a972b7';
+      meshLayer(items, game.arch.map(part => ({ ...part, color: lit })), [0, 0, gate / 1000], project, 0, eye);
+      plane(-half, gate / 1000 - 0.07, half, gate / 1000 + 0.07, lit);
+    }
+    for (const [ox, oz] of course.obstacles) {
+      if (oz / 1000 < behind || oz / 1000 > far) continue;
+      meshLayer(items, [
+        { kind: 'box', center: [0, 0.24, 0], size: [0.55, 0.48, 0.55], color: pink },
+        { kind: 'box', center: [0, 0.495, 0], size: [0.36, 0.03, 0.36], color: white },
+      ], [ox / 1000, 0, oz / 1000], project, 0, eye);
+    }
+    const [shadowX, shadowY] = project.point([x, 0, z]);
+    surface.ellipse(shadowX, shadowY, h * 0.14, h * 0.035, '#121226');
+    meshLayer(items, game.mesh, [x, 0, z], project, (state.steer ?? 0) * 0.00013, eye);
+    layer(surface, items);
+    if (eventAge < 0.35) {
+      const margin = Math.max(2, Math.floor(h / 100));
+      surface.rect(0, 0, w, margin, lime);
+      surface.rect(0, h - margin, w, margin, lime);
+    }
+  }
+
+  function sprite(surface, mesh, x, y, scale, angle = 0) {
+    const items = [];
+    const project = {
+      polygon: points => points.map(([px, py, pz]) => [x + px * scale, y - pz * scale - py * scale * 0.57, -py + pz * -0.27]),
+    };
+    meshLayer(items, mesh, [0, 0, 0], project, angle, [0, 20, -8]);
+    layer(surface, items);
+  }
+
+  const atlasCache = new WeakMap();
+  function atlas(mesh) {
+    if (atlasCache.has(mesh)) return atlasCache.get(mesh);
+    const cell = 104;
+    const sheet = raster(cell * 4, cell * 2);
+    const radius = Math.hypot(...bounds(mesh).map(axis => Math.max(...axis.map(Math.abs))));
+    const scale = Math.min(41, 29 / radius);
+    const frames = Array.from({ length: 8 }, (_, index) => {
+      const x = index % 4 * cell;
+      const y = Math.floor(index / 4) * cell;
+      const angle = index * 45;
+      sprite(sheet, mesh, x + 52, y + 58, scale, angle * Math.PI / 180);
+      return { index, angle, x, y, width: cell, height: cell, pivot: [52, 58] };
+    });
+    const result = { sheet, frames, scale };
+    atlasCache.set(mesh, result);
+    return result;
+  }
+
+  function top(surface, game, state) {
+    const { width: w, height: h } = surface;
+    const { course } = game;
+    const scale = Math.min(h / 9, w / (course.width / 1000 + 2.5));
+    const half = course.width * scale / 2000;
+    const roverY = h * 0.65;
+    const lineY = mm => roverY + (state.z - mm) * scale / 1000;
+    surface.rect(0, 0, w, h, '#302343');
+    surface.rect(w / 2 - half, 0, half * 2, h, '#211e36');
+    for (let i = Math.floor(state.z / 1000) - 8; i < state.z / 1000 + 12; i++) {
+      const y = lineY(i * 1000);
+      surface.rect(w / 2 - half, y, half * 2, 1, '#403253');
+      surface.rect(w / 2 - half, y, 2, scale * 0.66, pink);
+      surface.rect(w / 2 + half - 2, y, 2, scale * 0.66, pink);
+      if (i % 2 === 0) surface.rect(w / 2, y, 1, scale * 0.57, '#72547b');
+    }
+    for (const [index, gate] of course.gates.entries()) {
+      const y = lineY(gate);
+      const color = index + 1 < state.next ? mint : index + 1 === state.next ? lime : '#a972b7';
+      surface.rect(w / 2 - half, y, half * 2, 2, color);
+      surface.rect(w / 2 - half, y - 4, 9, 10, color);
+      surface.rect(w / 2 + half - 9, y - 4, 9, 10, color);
+    }
+    const finish = lineY(course.finish);
+    for (let i = 0; i < 12; i++) {
+      surface.rect(w / 2 - half + (i * half) / 6, finish, half / 6, 6, i % 2 ? black : white);
+      surface.rect(w / 2 - half + (i * half) / 6, finish + 6, half / 6, 6, i % 2 ? white : black);
+    }
+    for (const [ox, oz] of course.obstacles) {
+      const x = w / 2 + ox * scale / 1000;
+      const y = lineY(oz);
+      surface.rect(x - scale * 0.28, y - scale * 0.28, scale * 0.56, scale * 0.56, pink);
+      surface.rect(x - scale * 0.14, y - scale * 0.14, scale * 0.28, scale * 0.28, white);
+    }
+    const x = w / 2 + state.x * scale / 1000;
+    surface.ellipse(x, roverY + 3, scale * 0.72, scale * 0.82, '#151427');
+    const sprites = atlas(game.gameMesh);
+    const direction = (state.throttle < 0 ? 4 : 0) + Math.sign(state.steer ?? 0);
+    surface.blit(sprites.sheet, sprites.frames[(direction + 8) % 8], x, roverY, scale / sprites.scale);
+  }
+
+  function card(surface, scene) {
+    const { width: w, height: h } = surface;
+    backdrop(surface, Math.round(h * 0.71));
+    const scale = Math.max(1, Math.floor(Math.min(h / 17, (w - 30) / Math.max(1, [...scene.title].length * 6))));
+    const small = Math.max(1, Math.min(Math.ceil(h / 105), Math.floor((w - 20) / Math.max(1, [...scene.subtitle].length * 6))));
+    const y = Math.round(h * 0.41);
+    surface.rect(0, y - h * 0.12, w, h * 0.37, ink);
+    surface.rect(0, y - h * 0.12, w * scene.progress, 2, pink);
+    surface.text(scene.title, w / 2, y, scale, lime, 'center');
+    surface.text(scene.subtitle, w / 2, y + scale * 5 + Math.round(h * 0.065), small, white, 'center');
+  }
+
+  const showcaseBounds = new WeakMap();
+  function showcase(surface, scene) {
+    const { width: w, height: h } = surface;
+    backdrop(surface, Math.round(h * 0.51), scene.progress * 12);
+    surface.ellipse(w / 2, h * 0.71, w * 0.37, h * 0.11, '#211930');
+    surface.ellipse(w / 2, h * 0.69, w * 0.32, h * 0.075, '#52334f');
+    surface.ellipse(w / 2, h * 0.69, w * 0.26, h * 0.065, '#2b233f');
+    if (!showcaseBounds.has(scene.mesh)) showcaseBounds.set(scene.mesh, bounds(scene.mesh));
+    const limits = showcaseBounds.get(scene.mesh);
+    const midpoint = limits.map(([min, max]) => (min + max) / 2);
+    const extent = Math.hypot(...limits.map(([min, max]) => max - min));
+    const scale = Math.min(w * 0.67, h * 0.63) / extent;
+    const yaw = Math.PI * 0.38 + scene.progress * tau;
+    const project = {
+      polygon: points => points.map(([px, py, pz]) => [
+        w / 2 + px * scale, h * 0.58 - py * scale - pz * scale * 0.28, pz - py * 0.28,
+      ]),
+    };
+    const offset = [
+      -midpoint[0] * Math.cos(yaw) - midpoint[2] * Math.sin(yaw),
+      -midpoint[1],
+      -midpoint[2] * Math.cos(yaw) + midpoint[0] * Math.sin(yaw),
+    ];
+    const items = [];
+    meshLayer(items, scene.mesh, offset, project, yaw, [0, 25, -90]);
+    layer(surface, items);
+  }
+
+  function draw(surface, scene) {
+    if (scene.kind === 'card') card(surface, scene);
+    else if (scene.kind === 'showcase') showcase(surface, scene);
+    else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
+    else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
+    if (scene.caption) {
+      const { width: w, height: h } = surface;
+      const scale = Math.max(1, Math.min(Math.ceil(h / 125), Math.floor((w - 24) / ([...scene.caption].length * 6))));
+      surface.rect(0, h - 9 * scale, w, 9 * scale, black);
+      surface.text(scene.caption, w / 2, h - 7 * scale, scale, white, 'center');
+    }
+  }
+
+  return { faces, bounds, raster, atlas, draw };
+}

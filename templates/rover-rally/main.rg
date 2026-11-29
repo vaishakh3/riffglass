@@ -1,0 +1,56 @@
+use "kit.rg"
+
+const wheelRadius = 0.29m
+const roadWidth = 5.8m
+const Scout = scout(radius = wheelRadius)
+const ScoutGame = scout(radius = wheelRadius, sides = 8)
+const Gate = arch(roadWidth, 2.1m)
+const Sunset = track(gates = [3m, 6m, 9m, 15m, 21m], width = roadWidth, finish = 24m, seed = 718)
+
+event CheckpointPassed(racer: EntityId, number: Int)
+
+on EnterTrigger(racer: EntityId, number: Int, next: Int) {
+    if number == next {
+        emit CheckpointPassed(racer, number)
+    }
+}
+
+game TimeTrial3D = rally(Scout, Sunset, EnterTrigger, gameMesh = ScoutGame, arch = Gate)
+game TimeTrial2D = rally(Scout, Sunset, EnterTrigger, view = "top", gameMesh = ScoutGame, arch = Gate)
+
+input race = takeFile("takes/final.take")
+
+video CheckpointShot {
+    let racer = race.entity("Scout")
+    let pass = race.events<CheckpointPassed>()
+                   .where(e => e.racer == racer.id && e.number == 3)
+                   .exactlyOne()
+    let clip = race.window(pass.time - 1s, pass.time + 2s)
+    sequence [clip.withCamera(follow(racer, distance = 4m, angle = -22deg))]
+}
+
+video Trailer {
+    let racer = race.entity("Scout")
+    let pass = race.events<CheckpointPassed>().where(e => e.number == 3).exactlyOne()
+    let runUp = race.window(pass.time - 2s, pass.time)
+    let turn = race.window(pass.time, pass.time + 4s)
+    let wide = race.window(pass.time - 1s, pass.time + 2s)
+    sequence [
+        card("Rover Rally", "SCOUT / SUNSET CIRCUIT", 3s),
+        showcase(Scout, 5s).withCaption("SCOUT / CINEMATIC MESH"),
+        runUp.withCamera(follow(racer, distance = 5m, angle = 12deg)),
+        turn.withCamera(follow(racer, distance = 3.7m, angle = -30deg)).withCaption("CHECKPOINT THREE / CLEAR"),
+        wide.withCamera(follow(racer, distance = 6m, angle = 25deg)),
+        turn.withCamera(follow(racer, distance = 5.2m, angle = 0deg)),
+        showcase(ScoutGame, 5s).withCaption("SCOUT / GAME MESH"),
+        card("One more run?", "RIFFGLASS", 4s)
+    ]
+}
+
+export Scout to "assets/scout.glb"
+export ScoutGame to "assets/scout-game.glb"
+export Gate to "assets/arch.glb"
+export TimeTrial2D to "play/rally-2d.html"
+export TimeTrial3D to "play/rally-3d.html"
+export CheckpointShot to "film/checkpoint.mp4" at 30fps
+export Trailer to "film/trailer.mp4" at 30fps
