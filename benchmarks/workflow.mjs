@@ -17,17 +17,41 @@ const products = [
   'play/rally-2d.html', 'play/rally-3d.html',
 ];
 
-export async function workflowEvidence() {
+export async function withRoverProject(callback) {
   const directory = mkdtempSync(join(tmpdir(), 'riffglass-benchmark-'));
   try {
     for (const name of ['main.rg', 'kit.rg', 'riffglass.json', 'riffglass.lock.json']) {
       copyFileSync(fileURLToPath(new URL(name, template)), join(directory, name));
     }
+    return await callback(directory, loadProject(directory));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+export function filmFixture() {
+  return withRoverProject((_directory, project) => {
+    capture(project, 'TimeTrial3D', 'takes/final.take');
+    const plan = project.plan(project.target('CheckpointShot'));
+    const timeline = core.timeline(plan.value);
+    const frames = Number(core.ceil(core.mul(timeline.duration, plan.fps)));
+    const samples = Array.from({ length: frames }, (_, index) => timeline.sample(core.frameTime(index, plan.fps)));
+    return {
+      game: samples[0].game,
+      samples: samples.map(({ state, camera, eventAge }) => ({ state, camera, eventAge })),
+      fps: core.show(plan.fps), eventFrame: samples.findIndex(frame => frame.state.z >= frame.game.course.gates[2]),
+    };
+  });
+}
+
+export function workflowEvidence() {
+  return withRoverProject(check);
+
+  async function check(directory, project) {
     const main = join(directory, 'main.rg');
     const source = readFileSync(main, 'utf8');
     const edited = source.replace('wheelRadius = 0.29m', 'wheelRadius = 0.39m');
     assert.notEqual(source, edited);
-    const project = loadProject(directory);
     const { object } = capture(project, 'TimeTrial3D', 'takes/final.take');
     const immutable = hash(readFileSync(join(directory, object)));
     const edit = project.plan(project.target('CheckpointShot'));
@@ -89,7 +113,5 @@ export async function workflowEvidence() {
       edit: { productsChanged: [...products, 'Authored trailer frame at 4s'], immutableTakeSHA256: immutable, revisionMs },
       gltf: { validator: validator.version(), assets },
     };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
   }
 }

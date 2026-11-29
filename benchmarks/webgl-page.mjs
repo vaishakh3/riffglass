@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { createChaseEngine } from '/src/chase.mjs';
 import { createGraphics } from '/src/graphics.mjs';
+import { createTopEngine } from '/src/top.mjs';
+import { createWebGLBatch } from '/src/webgl-batch.mjs';
 
 const { game, samples, width, height } = await fetch('/fixture.json').then(response => response.json());
-const engine = createChaseEngine(createGraphics());
+const graphics = createGraphics();
+const engine = game.view === 'top' ? createTopEngine(graphics, game) : createChaseEngine(graphics);
 const vertices = engine.geometry(game);
 const viewport = document.querySelector('main');
 
@@ -16,9 +19,9 @@ function canvas() {
 
 function createRenderer(name, options = {}) {
   const surface = canvas();
-  const settings = { antialias: true, preserveDrawingBuffer: false, ...options };
+  const settings = { antialias: engine.antialias, preserveDrawingBuffer: false, ...options };
   if (name === 'riffglass') {
-    const renderer = engine.webgl(surface, vertices, settings);
+    const renderer = createWebGLBatch(surface, engine, vertices, { ...settings, texture: engine.texture });
     if (!renderer) throw new Error('Riffglass needs WebGL2 for this benchmark.');
     return renderer;
   }
@@ -35,6 +38,14 @@ function createRenderer(name, options = {}) {
     geometry.setAttribute(attribute, new THREE.InterleavedBufferAttribute(buffer, size, offset));
   }
   const { uniforms, update } = engine.frame(width, height);
+  let texture;
+  if (engine.texture) {
+    const atlas = engine.texture;
+    const pixels = new Uint8Array(atlas.pixels.buffer, atlas.pixels.byteOffset, atlas.pixels.byteLength);
+    texture = new THREE.DataTexture(pixels, atlas.width, atlas.height);
+    texture.needsUpdate = true;
+    uniforms.uAtlas = { value: texture };
+  }
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: engine.vertex, fragmentShader: engine.fragment, uniforms,
     side: THREE.DoubleSide, depthFunc: THREE.LessEqualDepth,
@@ -55,6 +66,7 @@ function createRenderer(name, options = {}) {
       return { calls, triangles };
     },
     dispose() {
+      texture?.dispose();
       geometry.dispose();
       material.dispose();
       renderer.dispose();
@@ -136,6 +148,42 @@ window.measure = async (name, warmup, frames) => {
     renderer.dispose();
     // Release the inactive context before the next engine is made.
     gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+};
+
+window.measureFilm = async (name, order) => {
+  const renderer = createRenderer(name, { preserveDrawingBuffer: true });
+  const profile = info(renderer);
+  const durations = [];
+  const hashes = [];
+  const capture = index => {
+    renderSample(renderer, index);
+    return new Promise((resolve, reject) => renderer.canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error(`No PNG for frame ${index}`)), 'image/png',
+    ));
+  };
+  let bytes = 0;
+  async function digest(blob) {
+    bytes += blob.size;
+    const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return [...new Uint8Array(hash)].map(value => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  try {
+    await Promise.all(order.slice(0, 8).map(capture));
+    for (let first = 0; first < order.length; first += 8) {
+      const ids = order.slice(first, first + 8);
+      const start = performance.now();
+      const frames = await Promise.all(ids.map(capture));
+      durations.push({ count: ids.length, ms: performance.now() - start });
+      for (const [offset, png] of frames.entries()) {
+        hashes.push([ids[offset], await digest(png)]);
+      }
+    }
+    return { name, profile, durations, bytes, hashes: hashes.toSorted(([a], [b]) => a - b) };
+  } finally {
+    renderer.dispose();
+    renderer.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 };
 

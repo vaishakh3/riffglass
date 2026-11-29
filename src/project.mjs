@@ -14,9 +14,9 @@ export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs'];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'web.mjs', 'chase.mjs'],
+  Game: ['player.html', 'player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs'],
   Mesh: ['artifacts.mjs'],
-  Video: ['artifacts.mjs', 'jobs.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs'],
 };
 const engineDigests = new Map();
 

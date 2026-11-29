@@ -1,38 +1,49 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { cpus, platform, arch, release, totalmem } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { core, json, loadProject } from '../src/project.mjs';
-import { workflowEvidence } from './workflow.mjs';
+import { filmFixture, workflowEvidence } from './workflow.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
-  headed: { type: 'boolean' }, smoke: { type: 'boolean' }, swiftshader: { type: 'boolean' },
+  view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
+  swiftshader: { type: 'boolean' }, film: { type: 'boolean' },
 } });
-const width = 640;
-const height = 360;
+const view = values.view ?? 'chase';
+assert.ok(['chase', 'top'].includes(view), 'Choose --view chase or --view top.');
+const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
+assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
+const [width, height] = dimensions.slice(1).map(Number);
+assert.ok([width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 1920));
 const warmup = values.smoke ? 12 : 60;
 const frames = values.smoke ? 30 : 360;
 const order = ['riffglass', 'three', 'three', 'riffglass'];
-const project = loadProject(resolve(root, 'templates/rover-rally'));
-const { value: game, evaluator } = project.game('TimeTrial3D');
-const race = core.makeRace(game, evaluator);
-let lastGate = -Infinity;
-let previous = 1;
-const samples = Array.from({ length: 480 }, (_, index) => {
-  const steer = index % 100 < 50 ? 140 : -140;
-  const state = race.step([1000, steer, 0]);
-  if (state.next !== previous) lastGate = state.tick;
-  previous = state.next;
-  return { state: { ...state, steer }, camera: { angle: 10 + 3 * Math.sin(index / 46), distance: 4.65 },
-    eventAge: Number.isFinite(lastGate) ? (state.tick - lastGate) / game.tickRate : null };
-});
-assert.equal(race.snapshot().finishTick, 480);
+assert.ok(!values.film || (view === 'chase' && !values.image && !values.smoke),
+  'Use --film with the chase scene and omit --image and --smoke.');
+function gameplayFixture() {
+  const project = loadProject(resolve(root, 'templates/rover-rally'));
+  const { value: game, evaluator } = project.game(view === 'top' ? 'TimeTrial2D' : 'TimeTrial3D');
+  const race = core.makeRace(game, evaluator);
+  let lastGate = -Infinity;
+  let previous = 1;
+  const samples = Array.from({ length: 480 }, (_, index) => {
+    const steer = index % 100 < 50 ? 140 : -140;
+    const state = race.step([1000, steer, 0]);
+    if (state.next !== previous) lastGate = state.tick;
+    previous = state.next;
+    return { state: { ...state, steer }, camera: { angle: 10 + 3 * Math.sin(index / 46), distance: 4.65 },
+      eventAge: Number.isFinite(lastGate) ? (state.tick - lastGate) / game.tickRate : null };
+  });
+  assert.equal(race.snapshot().finishTick, 480);
+  return { game, samples };
+}
+const { game, samples, fps, eventFrame } = values.film ? await filmFixture() : gameplayFixture();
 const fixture = json({ game, width, height, samples });
 const html = `<!doctype html><meta charset="utf-8">
 <style>
@@ -42,11 +53,11 @@ figure{margin:0;min-width:0}figcaption{font:700 15px system-ui;color:#f8e5db;pad
 img,canvas{display:block;width:100%;height:auto}canvas{width:${width}px;height:${height}px}
 </style>
 <script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
-<main></main><script type="module" src="/benchmarks/chase-page.mjs"></script>`;
+<main></main><script type="module" src="/benchmarks/webgl-page.mjs"></script>`;
 const routes = new Map([
   ['/', { body: html, type: 'text/html' }],
   ['/fixture.json', { body: fixture, type: 'application/json' }],
-  ...['benchmarks/chase-page.mjs', 'src/chase.mjs', 'src/graphics.mjs']
+  ...['benchmarks/webgl-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs']
     .map(file => ['/' + file, { path: resolve(root, file), type: 'text/javascript' }]),
   ...['three.module.js', 'three.core.js']
     .map(file => ['/three/' + file, { path: resolve(root, 'node_modules/three/build', file), type: 'text/javascript' }]),
@@ -58,6 +69,66 @@ function summarize(numbers) {
   if (!sorted.length) return null;
   return { samples: sorted.length, p50: percentile(sorted, .5), p95: percentile(sorted, .95),
     over20ms: sorted.filter(value => value > 20).length };
+}
+
+async function measureFilm(page) {
+  assert.deepEqual([samples.length, eventFrame], [90, 30]);
+  const sequential = samples.map((_, index) => index);
+  const shuffled = sequential.map(index => (index * 37 + 11) % sequential.length);
+  const runs = [];
+  let canonical;
+  for (const [pass, name] of order.entries()) {
+    const indices = pass < 2 ? sequential : shuffled;
+    const { hashes, ...run } = await page.evaluate(args => window.measureFilm(...args), [name, indices]);
+    canonical ??= hashes;
+    assert.deepEqual(hashes, canonical, 'Frame hashes changed across renderer or seek order.');
+    runs.push({ ...run, order: pass < 2 ? 'sequential' : 'shuffled' });
+  }
+  const results = Object.fromEntries([...new Set(order)].map(name => {
+    const group = runs.filter(run => run.name === name);
+    const durations = group.flatMap(run => run.durations);
+    return [name, {
+      profile: group[0].profile,
+      batchTimeMs: summarize(durations.filter(batch => batch.count === 8).map(batch => batch.ms)),
+      passTimeMs: group.map(run => run.durations.reduce((total, batch) => total + batch.ms, 0)),
+      pngBytes: group[0].bytes,
+      framesPerSecond: 1000 * 2 * samples.length / durations.reduce((total, batch) => total + batch.ms, 0),
+    }];
+  }));
+  assert.deepEqual(results.riffglass.profile, results.three.profile);
+  return { results, runs, frames: samples.length, fps, eventFrame, matchingPngs: canonical.length, pngHashes: canonical };
+}
+
+async function measureGame(page) {
+  const runs = [];
+  for (const name of order) {
+    const run = await page.evaluate(args => window.measure(...args), [name, warmup, frames]);
+    assert.equal(run.cpu.length, frames);
+    assert.equal(run.rafIntervals.length, frames - 1);
+    runs.push(run);
+  }
+  const comparison = await page.evaluate(() => window.compareFrames());
+  if (values.image) await page.locator('main').screenshot({ path: resolve(values.image) });
+  assert.ok(comparison.meanAbsoluteChannelError <= .1,
+    `Renderers exceeded the permitted RGB mean error: ${JSON.stringify(comparison)}.`);
+  const results = Object.fromEntries([...new Set(order)].map(name => {
+    const group = runs.filter(run => run.name === name);
+    assert.deepEqual(group[0].stats, group[1].stats);
+    assert.deepEqual(group[0].profile, group[1].profile);
+    return [name, {
+      profile: group[0].profile, geometry: group[0].stats,
+      cpu: summarize(group.flatMap(run => run.cpu)),
+      rafIntervals: summarize(group.flatMap(run => run.rafIntervals)),
+      gpu: summarize(group.flatMap(run => run.gpu)),
+    }];
+  }));
+  assert.deepEqual(results.riffglass.geometry, results.three.geometry);
+  assert.deepEqual(results.riffglass.profile, results.three.profile);
+  const workflow = await workflowEvidence();
+  return {
+    results, comparison, runs,
+    workflow: { ...workflow, edit: { ...workflow.edit, timeMs: summarize(workflow.edit.revisionMs) } },
+  };
 }
 
 const browser = await chromium.launch({
@@ -85,43 +156,18 @@ try {
   });
   const { three, isolate } = await page.evaluate(() => window.benchmarkReady);
   assert.equal(isolate, true);
-  const runs = [];
-  for (const name of order) {
-    const run = await page.evaluate(args => window.measure(...args), [name, warmup, frames]);
-    assert.equal(run.cpu.length, frames);
-    assert.equal(run.rafIntervals.length, frames - 1);
-    runs.push(run);
-  }
-  const comparison = await page.evaluate(() => window.compareFrames());
-  if (values.image) await page.locator('main').screenshot({ path: resolve(values.image) });
-  assert.ok(comparison.meanAbsoluteChannelError <= .1,
-    `Renderers exceeded the permitted RGB mean error: ${JSON.stringify(comparison)}.`);
-  const results = Object.fromEntries([...new Set(order)].map(name => {
-    const group = runs.filter(run => run.name === name);
-    assert.deepEqual(group[0].stats, group[1].stats);
-    assert.deepEqual(group[0].profile, group[1].profile);
-    return [name, {
-      profile: group[0].profile, geometry: group[0].stats,
-      cpu: summarize(group.flatMap(run => run.cpu)),
-      rafIntervals: summarize(group.flatMap(run => run.rafIntervals)),
-      gpu: summarize(group.flatMap(run => run.gpu)),
-    }];
-  }));
-  assert.deepEqual(results.riffglass.geometry, results.three.geometry);
-  assert.deepEqual(results.riffglass.profile, results.three.profile);
+  const evidence = await (values.film ? measureFilm(page) : measureGame(page));
   assert.deepEqual(errors, []);
 
-  const workflow = await workflowEvidence();
   const report = {
     engine: { three: `r${three}`, chrome: browser.version(), node: process.versions.node, headless: !values.headed },
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, memoryBytes: totalmem() },
-    profile: { width, height, warmup, frames, order, fixture: createHash('sha256').update(fixture).digest('hex') },
-    results, comparison,
-    workflow: { ...workflow, edit: { ...workflow.edit, timeMs: summarize(workflow.edit.revisionMs) } },
-    runs,
+    profile: { view, width, height, ...(values.film ? { batch: 8 } : { warmup, frames }), order,
+      fixture: createHash('sha256').update(fixture).digest('hex') },
+    ...evidence,
   };
   if (values.output) writeFileSync(resolve(values.output), json(report));
-  const { runs: _, ...summary } = report;
+  const { runs: _, pngHashes: _hashes, ...summary } = report;
   console.log(json(summary));
 } finally {
   await browser.close();

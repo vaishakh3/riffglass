@@ -13,7 +13,8 @@
     "test": "node --test",
     "demo": "node bin/riffglass.mjs demo",
     "benchmark": "node benchmarks/run.mjs",
-    "benchmark:assets": "node benchmarks/asset-export.mjs"
+    "benchmark:assets": "node benchmarks/asset-export.mjs",
+    "benchmark:delivery": "node benchmarks/delivery-cache.mjs"
   },
   "files": [
     "bin",
@@ -24,7 +25,9 @@
   ],
   "devDependencies": {
     "gltf-validator": "2.0.0-dev.3.10",
-    "playwright": "1.65.1",
     "three": "0.187.0"
+  },
+  "optionalDependencies": {
+    "playwright": "1.65.1"
   }
 }

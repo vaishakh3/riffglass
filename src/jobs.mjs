@@ -6,6 +6,7 @@ import { fileInside, core, hash, json, parseJson, validateTake } from './project
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
 import { webPackage } from './web.mjs';
+import { openOfflineWebGL } from './offline-webgl.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -88,7 +89,7 @@ export function replay(project, name, path) {
   return { target: name, ticks: race.snapshot().tick, digest: race.hashState(), finishTick: race.snapshot().finishTick };
 }
 
-export function render(project, item, options = {}) {
+function prepareRender(project, item, options) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
   const plan = project.plan(item);
   const timeline = core.timeline(plan.value);
@@ -106,51 +107,94 @@ export function render(project, item, options = {}) {
   if (!width || !height || [width, height].some(value => value < 64 || value > 3840 || value % 2)) {
     throw new Diagnostic('RG405', 'Frame size must use two even dimensions from 64 to 3840, such as 640x360.');
   }
-  const key = hash(`${plan.fingerprint}/${width}x${height}`);
-  const folder = `build/_frames/${key.slice(0, 24)}`;
-  const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
-  const base = item.path.slice(0, -4);
-  const output = `build/${base}${options.portrait ? '.portrait' : ''}.mp4`;
-  const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height };
-
-  function frame(index) {
-    const name = framePath(index);
-    let bytes;
-    try {
-      const verify = project.read(`${name}.sha256`, 128).toString('utf8');
-      const previous = project.read(name, 64 * 1024 * 1024);
-      if (hash(previous) === verify) bytes = previous;
-    } catch (error) {
-      if (error.code !== 'RG402' && error.code !== 'RG401') throw error;
-    }
-    if (bytes) return bytes;
-    bytes = framePng(timeline.sample(core.frameTime(index, fps)), width, height);
-    project.write(name, bytes);
-    project.write(`${name}.sha256`, hash(bytes));
-    return bytes;
-  }
-
+  let first = 0;
+  let last = count;
   if (options.frame !== undefined) {
-    const index = Number(options.frame);
-    if (!/^\d+$/.test(options.frame) || !Number.isSafeInteger(index) || index >= count) {
+    first = Number(options.frame);
+    if (!/^\d+$/.test(options.frame) || !Number.isSafeInteger(first) || first >= count) {
       throw new Diagnostic('RG405', `Frame must be between 0 and ${count - 1}.`);
     }
-    frame(index);
-    return { ...details, frame: index, time: core.show(core.frameTime(index, fps)), output: framePath(index) };
-  }
-
-  if (options.range !== undefined) {
+    last = first + 1;
+  } else if (options.range !== undefined) {
     const span = /^(\d+):(\d+)$/.exec(options.range);
-    const [first, last] = span?.slice(1).map(Number) ?? [];
+    [first, last] = span?.slice(1).map(Number) ?? [];
     if (first === undefined || first >= last || last > count) {
       throw new Diagnostic('RG405', `Frame range must be a non-empty half-open START:END within 0:${count}.`);
     }
-    for (let index = first; index < last; index++) frame(index);
-    return { ...details, range: [first, last], sequence: folder };
+  }
+  const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height };
+  return { plan, timeline, fps, layout, first, last, width, height, details };
+}
+
+function renderJob(project, prepared, options, renderer) {
+  const { plan, timeline, fps, layout, first, last, width, height, details } = prepared;
+  const key = hash(JSON.stringify([plan.fingerprint, width, height, renderer]));
+  const folder = `build/_frames/${key.slice(0, 24)}`;
+  const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
+  const suffix = (options.portrait ? '.portrait' : '') + (renderer.backend === 'webgl2' ? '.webgl' : '');
+  const base = `build/${plan.item.path.slice(0, -4)}${suffix}`;
+  const info = { ...details, renderer };
+
+  function cached(index) {
+    const name = framePath(index);
+    try {
+      const verify = project.read(`${name}.sha256`, 128).toString('utf8');
+      return hash(project.read(name, 64 * 1024 * 1024)) === verify;
+    } catch (error) {
+      if (error.code !== 'RG402' && error.code !== 'RG401') throw error;
+      return false;
+    }
   }
 
-  for (let index = 0; index < count; index++) frame(index);
-  const audio = `build/${base}${options.portrait ? '.portrait' : ''}.wav`;
+  function write(index, bytes) {
+    const name = framePath(index);
+    project.write(name, bytes);
+    project.write(`${name}.sha256`, hash(bytes));
+  }
+
+  function finish() {
+    if (options.frame !== undefined) {
+      return { ...info, frame: first, time: core.show(core.frameTime(first, fps)), output: framePath(first) };
+    }
+    if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
+    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: 48_000, sequence: folder, cacheKey: key }, base, framePath(0), options);
+  }
+
+  return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)) };
+}
+
+function savedRecord(project, path) {
+  try {
+    return parseJson(project.read(path, 64_000), path);
+  } catch (error) {
+    if (!['RG401', 'RG402', 'RG403'].includes(error.code)) throw error;
+    return undefined;
+  }
+}
+
+function verifiedDelivery(project, manifest, profile, paths) {
+  const previous = savedRecord(project, manifest);
+  if (previous?.profile?.cacheKey !== profile.cacheKey) return false;
+  return paths.every(path => {
+    const entry = previous.outputs?.[path.slice(6)];
+    if (!entry || !/^[\da-f]{64}$/.test(entry.sha256)) return false;
+    try {
+      const bytes = project.read(path, 128 * 1024 * 1024);
+      return bytes.length === entry.size && hash(bytes) === entry.sha256;
+    } catch (error) {
+      if (!['RG401', 'RG402'].includes(error.code)) throw error;
+      return false;
+    }
+  });
+}
+
+function deliver(project, timeline, plan, fps, profile, base, firstFrame, options) {
+  const audio = `${base}.wav`;
+  const output = `${base}.mp4`;
+  const manifest = `${base}.video.manifest.json`;
+  const paths = options.pngOnly ? [audio] : [audio, output];
+  const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), manifest };
+  if (verifiedDelivery(project, manifest, profile, paths)) return { ...delivery, reusedDelivery: true };
   const samples = mixWav(timeline);
   const audioFile = project.write(audio, samples);
   const outputs = [[audio.slice(6), samples]];
@@ -161,7 +205,7 @@ export function render(project, item, options = {}) {
       const result = spawnSync('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
         '-framerate', core.show(fps), '-start_number', '0',
-        '-i', join(dirname(fileInside(project.root, framePath(0), { write: true })), 'frame-%06d.png'),
+        '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
         '-i', audioFile, '-vf', 'scale=out_color_matrix=bt709,format=yuv420p',
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
         '-color_primaries', 'bt709', '-color_trc', 'bt709',
@@ -177,7 +221,61 @@ export function render(project, item, options = {}) {
       rmSync(temporary, { force: true });
     }
   }
-  const manifest = `build/${base}${options.portrait ? '.portrait' : ''}.video.manifest.json`;
-  project.write(manifest, provenance(plan, outputs, { ...details, layout, sampleRate: 48_000, sequence: folder, cacheKey: key }));
-  return { ...details, sequence: folder, audio, ...(options.pngOnly ? {} : { output }), manifest };
+  project.write(manifest, provenance(plan, outputs, profile));
+  return { ...delivery, reusedDelivery: false };
+}
+
+export function render(project, item, options = {}) {
+  const prepared = prepareRender(project, item, options);
+  const { first, last, width, height } = prepared;
+  const job = renderJob(project, prepared, options, { backend: 'software' });
+  for (let index = first; index < last; index++) {
+    if (!job.cached(index)) job.write(index, framePng(job.sample(index), width, height));
+  }
+  return job.finish();
+}
+
+export async function renderWebGL(project, item, options = {}) {
+  const prepared = prepareRender(project, item, options);
+  const { first, last, width, height } = prepared;
+  const selector = hash(JSON.stringify([prepared.plan.fingerprint, width, height, options.chrome ?? null]));
+  const record = `build/_frames/${selector.slice(0, 24)}.renderer.json`;
+  const existing = savedRecord(project, record);
+  if (existing?.backend === 'webgl2' && typeof existing.chrome === 'string' &&
+      typeof existing.device === 'string' && typeof existing.canvas === 'string' &&
+      Number.isSafeInteger(existing.samples)) {
+    const job = renderJob(project, prepared, options, existing);
+    let index = first;
+    while (index < last && job.cached(index)) index++;
+    if (index === last) return { ...job.finish(), reusedFrames: last - first, browserStarted: false };
+  }
+
+  const browser = await openOfflineWebGL(width, height, options.chrome);
+  const job = renderJob(project, prepared, options, browser.profile);
+  const batch = [];
+  let reusedFrames = 0;
+  async function flush() {
+    const rendered = await browser.render(batch.map(entry => entry.scene));
+    for (const [position, { index }] of batch.entries()) job.write(index, rendered[position]);
+    batch.length = 0;
+  }
+
+  try {
+    project.write(record, json(browser.profile));
+    for (let index = first; index < last; index++) {
+      if (job.cached(index)) {
+        reusedFrames++;
+        continue;
+      }
+      const scene = job.sample(index);
+      if (scene.kind === 'race') {
+        batch.push({ index, scene });
+        if (batch.length === 8) await flush();
+      } else job.write(index, framePng(scene, width, height));
+    }
+    if (batch.length) await flush();
+  } finally {
+    await browser.close();
+  }
+  return { ...job.finish(), reusedFrames, browserStarted: true };
 }
