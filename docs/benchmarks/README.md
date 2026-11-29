@@ -1,4 +1,4 @@
-# Rover Rally benchmark
+# Riffglass benchmarks
 
 The benchmark measures browser renderer submission, GPU draw time and animation-frame cadence on the same scene. It also checks production artifacts from a real Rover Rally source edit.
 
@@ -40,6 +40,16 @@ The scene is deliberately a small batch with project-specific shaders. This isol
 
 [Chase timings](rover-rally-webgl2.json) · [Top-down timings](rover-rally-top.json) · [1080p chase timings](rover-rally-1080p.json) · [Chase frame](rover-rally-webgl2.png) · [Top-down frame](rover-rally-top.png)
 
+## Authored 3D scenes and instancing
+
+```sh
+npm run benchmark -- --view stage --size 1920x1080 --output /tmp/kinetic-scene.json --image /tmp/kinetic-scene.png
+npm run benchmark -- --view stage --instances 256 --size 1920x1080 --output /tmp/stage-instancing.json
+```
+
+The first profile samples authored Kinetic Signal object poses and both camera projections. Four visible objects use three mesh buffers and 612 triangles. The second arranges 256 independently rotating copies of a mesh from the clip, totaling 12,288 triangles. Both adapters use the same indexed geometry, GLSL, depth test, clear color, camera, and per-instance data. The Three.js adapter uses `WebGLRenderer`, `InstancedBufferGeometry`, and `RawShaderMaterial`. The harness uses the same warmup, run order, GPU queries, and timing windows as the Rover Rally profiles. Pose sampling and asset creation occur before timing.
+
+CPU submission p95 favored Riffglass in both profiles. The GPU p95 measurements favored Riffglass on Kinetic Signal and Three.js in the 256-instance run. The 256-instance GPU medians were 0.343 ms and 0.342 ms. Per-run GPU tails are included in the raw reports. Five distinct 1080p snapshots matched exactly in each profile. These measurements cover the bundled opaque shader and the Apple M1 Max ANGLE Metal driver. [Three.js instanced geometry](https://threejs.org/docs/pages/InstancedBufferGeometry.html) · [Kinetic Signal timings](kinetic-scene.json) · [Instancing timings](stage-instancing.json) · [Frame comparison](kinetic-scene.png)
 
 ## Static GLB export
 

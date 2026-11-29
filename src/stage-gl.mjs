@@ -99,35 +99,27 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       discard(cache.get(oldest));
       cache.delete(oldest);
     }
-    const packed = [];
-    const indices = [];
-    const faces = mesh.flatMap(part => graphics.faces(part));
-    for (const face of faces) {
-      const base = packed.length / 9;
-      const tint = rgb(face.color);
-      for (const point of face.points) packed.push(...point, ...face.normal, ...tint);
-      for (let i = 1; i < face.points.length - 1; i++) indices.push(base, base + i, base + i + 1);
-    }
+    const { vertices: packed, indices } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
     const instances = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
-    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(packed), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, packed, gl.STATIC_DRAW);
     for (let attribute = 0; attribute < 3; attribute++) {
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, 36, attribute * 12);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(indices), gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     for (const [attribute, size, offset] of [[3, 3, 0], [4, 2, 12], [5, 1, 20]]) {
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, offset);
       gl.vertexAttribDivisor(attribute, 1);
     }
-    const result = { vao, vertices, index, instances, count: indices.length };
+    const result = { vao, vertices, index, instances, count: indices.length, transforms: new Float32Array(0) };
     cache.set(mesh, result);
     return result;
   }
@@ -150,17 +142,17 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     const groups = Map.groupBy(objects, object => object.mesh);
     let triangles = 0;
     for (const [mesh, poses] of groups) {
-      const { vao, instances, count } = geometry(mesh);
-      const transforms = new Float32Array(poses.length * 6);
-      let offset = 0;
-      for (const { position, yaw, scale } of poses) {
-        const angle = yaw * Math.PI / 180;
-        transforms.set([...position, Math.cos(angle), Math.sin(angle), scale], offset);
-        offset += 6;
-      }
+      const batch = geometry(mesh);
+      const { vao, instances, count } = batch;
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-      gl.bufferData(gl.ARRAY_BUFFER, transforms, gl.STREAM_DRAW);
+      const components = poses.length * 6;
+      if (batch.transforms.length < components) {
+        batch.transforms = new Float32Array(components);
+        gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
+      }
+      graphics.stageInstances(poses, batch.transforms);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
       gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0, poses.length);
       triangles += count / 3 * poses.length;
     }

@@ -14,10 +14,14 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
   view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
+  instances: { type: 'string' },
   swiftshader: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
-assert.ok(['chase', 'top'].includes(view), 'Choose --view chase or --view top.');
+assert.ok(['chase', 'top', 'stage'].includes(view), 'Choose --view chase, top or stage.');
+const instances = values.instances === undefined ? undefined : Number(values.instances);
+assert.ok(instances === undefined || (view === 'stage' && Number.isSafeInteger(instances) && instances >= 2 && instances <= 256),
+  'Choose --instances 2 through 256 with --view stage.');
 const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
 assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
 const [width, height] = dimensions.slice(1).map(Number);
@@ -45,8 +49,40 @@ function gameplayFixture() {
   assert.equal(race.snapshot().finishTick, 480);
   return { game, samples };
 }
-const { game, samples, fps, eventFrame } = values.film ? await filmFixture() : gameplayFixture();
-const fixture = json({ game, width, height, samples });
+
+function stageGameFixture() {
+  const project = loadProject(resolve(root, 'templates/stage'));
+  const plan = project.plan(project.target('KineticSignal'));
+  const timeline = core.timeline(plan.value);
+  const raw = Array.from({ length: 150 }, (_, frame) => timeline.sample(core.frameTime(frame, plan.fps)));
+  const meshes = [];
+  const ids = new Map();
+  const side = Math.ceil(Math.sqrt(instances ?? 1));
+  const repeated = raw[0].objects.find(object => object.id === 'rotor').mesh.slice(0, 4);
+  const fields = instances === undefined ? raw : raw.map((sample, frame) => ({
+    view: { mode: 'perspective', eye: [14, 21, 27], target: [0, 0, 0], size: 40 },
+    background: sample.background,
+    objects: Array.from({ length: instances }, (_, index) => ({
+      mesh: repeated, id: `rotor_${index}`, scale: 0.4,
+      position: [(index % side - (side - 1) / 2) * 1.19, 0, (Math.floor(index / side) - (side - 1) / 2) * 1.19],
+      yaw: (index * 23 + frame * 2) % 360,
+    })),
+  }));
+  const samples = fields.map(({ view, background, objects }) => ({
+    view, background, objects: objects.map(({ mesh, ...object }) => {
+      if (!ids.has(mesh)) {
+        ids.set(mesh, meshes.length);
+        meshes.push(mesh);
+      }
+      return { ...object, mesh: ids.get(mesh) };
+    }),
+  }));
+  return { meshes, samples };
+}
+
+const input = values.film ? await filmFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
+const { samples, fps, eventFrame } = input;
+const fixture = json(input.meshes ? { meshes: input.meshes, width, height, samples } : { game: input.game, width, height, samples });
 const html = `<!doctype html><meta charset="utf-8">
 <style>
 html{color-scheme:dark;background:#14101d}body{margin:0}main{margin:0}
@@ -59,7 +95,7 @@ img,canvas{display:block;width:100%;height:auto}canvas{width:${width}px;height:$
 const routes = new Map([
   ['/', { body: html, type: 'text/html' }],
   ['/fixture.json', { body: fixture, type: 'application/json' }],
-  ...['benchmarks/webgl-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs']
+  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/stage-gl.mjs']
     .map(file => ['/' + file, { path: resolve(root, file), type: 'text/javascript' }]),
   ...['three.module.js', 'three.core.js']
     .map(file => ['/three/' + file, { path: resolve(root, 'node_modules/three/build', file), type: 'text/javascript' }]),
@@ -136,6 +172,7 @@ async function measureGame(page) {
   }));
   assert.deepEqual(results.riffglass.geometry, results.three.geometry);
   assert.deepEqual(results.riffglass.profile, results.three.profile);
+  if (view === 'stage') return { results, comparison, runs };
   const workflow = await workflowEvidence();
   return {
     results, comparison, runs,
@@ -179,7 +216,8 @@ try {
   const report = {
     engine: { three: `r${three}`, chrome: browser.version(), node: process.versions.node, headless: !values.headed },
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, memoryBytes: totalmem() },
-    profile: { view, width, height, ...(values.film ? { batch: 8, contexts: pages.length } : { warmup, frames }), order,
+    profile: { view, width, height, ...(instances === undefined ? {} : { instances }),
+      ...(values.film ? { batch: 8, contexts: pages.length } : { warmup, frames }), order,
       fixture: createHash('sha256').update(fixture).digest('hex') },
     ...evidence,
   };

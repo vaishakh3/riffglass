@@ -77,6 +77,17 @@ The timed stage covers GPU drawing and browser PNG capture. The two-context run 
 
 The edit timing covers the automated Riffglass build and one authored frame. The PRD’s paired creator comparison against a Three.js and media workflow is still open. [Production checks](docs/benchmarks/README.md#asset-and-production-checks)
 
+### Authored 3D scenes and instancing
+
+At 1080p on the same M1 Max, Riffglass submitted the authored Kinetic Signal scene with **49% lower p95 CPU time**. It submitted a 256-instance scene with **43% lower p95 CPU time**. Three.js had the lower p95 GPU time in the 256-instance run.
+
+| Profile | CPU p95, Riffglass / Three.js | GPU p95, Riffglass / Three.js | Draws / triangles |
+| --- | ---: | ---: | ---: |
+| Kinetic Signal | **0.170** / 0.335 ms | **0.563** / 0.840 ms | 3 / 612 |
+| 256 moving instances | **0.295** / 0.520 ms | 0.582 / **0.380** ms | 1 / 12,288 |
+
+All **20,736,000** sampled RGB pixels matched. Both engines had a 16.670 ms p95 frame interval across these runs, with zero intervals over 20 ms. [Methodology](docs/benchmarks/README.md#authored-3d-scenes-and-instancing) · [Kinetic Signal data](docs/benchmarks/kinetic-scene.json) · [Instancing data](docs/benchmarks/stage-instancing.json)
+
 ## Run Rover Rally
 
 You need **Node.js 22+**. MP4 export also needs **FFmpeg with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
