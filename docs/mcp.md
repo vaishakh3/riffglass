@@ -42,6 +42,7 @@ A host controls these launch options. Source operations are confined to the sele
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
 - When source writes are enabled, call `riffglass_edit_apply` with the same argument shape. It checks the revision again before replacing the file. A stale revision produces diagnostic `RG411`.
 - For a film, call `riffglass_preview_frame` with the target name and a zero-based frame. It returns timing and SHA-256 metadata alongside an image content block that a compatible client can display.
+- Call `riffglass_audio_peaks` for per-channel peak levels from the first 30 seconds. Video preflight also reports the position and bounds of picture overlays.
 
 Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
 

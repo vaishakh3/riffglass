@@ -143,3 +143,14 @@ video DockReview {
 }
 
 export DockReview to "film/dock-review.mp4" at 24fps
+
+video SignalBroadcast {
+    let wide = sceneShot(installation(far), duration = 3s)
+    let detail = sceneShot(installation(near), duration = 3s)
+    let inset = wide.overlay(detail, at = 0s, x = 0.68, y = 0.05, width = 0.29, height = 0.30)
+    let edit = dissolve(inset, detail, overlap = 500ms)
+    let title = label("KINETIC SIGNAL", duration = 5s, color = "#d7fa86", size = 21px)
+    sequence [edit.overlay(title, at = 250ms, x = 0.03, y = 0.06, width = 0.32, height = 0.10)]
+}
+
+export SignalBroadcast to "film/signal-broadcast.mp4" at 30fps

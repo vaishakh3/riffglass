@@ -30,6 +30,10 @@ export const builtins = {
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
   still: { params: [parameter('source', 'Media'), parameter('duration', 'Time')], result: 'Clip' },
+  label: { params: [
+    parameter('text', 'String'), parameter('duration', 'Time'), parameter('color', 'String', '#fff3d8'), parameter('size', 'Pixels', 30),
+  ], result: 'Clip' },
+  dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
   object3d: { params: [
     parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
@@ -75,6 +79,14 @@ export const methods = {
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
     narrate: { params: [
       parameter('source', 'Media'), parameter('at', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
+    ], result: 'Clip' },
+    overlay: { params: [
+      parameter('clip', 'Clip'), parameter('at', 'Time'), parameter('opacity', 'Float', 1),
+      parameter('x', 'Float', 0), parameter('y', 'Float', 0), parameter('width', 'Float', 1), parameter('height', 'Float', 1),
+      parameter('sound', 'Bool', false),
+    ], result: 'Clip' },
+    audioGain: { params: [
+      parameter('gain', 'Float'), parameter('fadeIn', 'Time', 0), parameter('fadeOut', 'Time', 0),
     ], result: 'Clip' },
   },
 };

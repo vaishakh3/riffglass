@@ -67,6 +67,8 @@ export function createCore() {
   const stableId = /^[A-Za-z_][\w-]{0,63}$/;
   const radians = Math.PI / 180;
   const normalizedYaw = value => (value % 360 + 360) % 360;
+  const fullFrame = { x: 0, y: 0, width: 1, height: 1 };
+  const gainClip = (clip, gain, fadeIn, fadeOut) => ({ kind: 'audio-gain', clip, gain, fadeIn, fadeOut, duration: clip.duration });
 
   function spatialPose(point, yaw, scale, loc) {
     if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
@@ -351,6 +353,24 @@ export function createCore() {
           if (a.kind !== 'image') fault('RG307', 'still() needs an imported PNG or JPEG source.');
           if (compare(b, zero) <= 0) fault('RG307', 'A still needs a positive duration.');
           return { kind: 'still', media: a, duration: b };
+        case 'label':
+          if (compare(b, zero) <= 0 || !colorPattern.test(c) || !Number.isFinite(d) || d < 5 || d > 240 || a.length > 512) {
+            fault('RG307', 'A label needs a positive duration, a six-digit color, 5–240px text and at most 512 characters.', loc);
+          }
+          return { kind: 'label', text: a, duration: b, color: c, size: d };
+        case 'dissolve': {
+          if (compare(c, zero) <= 0 || compare(c, a.duration) >= 0 || compare(c, b.duration) >= 0) {
+            fault('RG307', 'A dissolve overlap must be positive and shorter than either clip.', loc);
+          }
+          const first = gainClip(a, 1, zero, c);
+          const second = gainClip(b, 1, c, zero);
+          const rest = { kind: 'trim', clip: second, start: c, duration: sub(second.duration, c) };
+          const opening = {
+            kind: 'layered', clip: first, overlay: second, at: sub(first.duration, c), duration: first.duration,
+            rectangle: fullFrame, opacity: 1, fade: c, sound: true,
+          };
+          return { kind: 'composition', clips: [opening, rest], duration: add(opening.duration, rest.duration) };
+        }
         case 'point3':
           if ([a, b, c].some(value => !Number.isFinite(value) || Math.abs(value) > 10_000)) {
             fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
@@ -383,7 +403,7 @@ export function createCore() {
     }
 
     function method(node, target, values) {
-      const [a, b, c, d] = values;
+      const [a, b, c, d, e, f, g, h] = values;
       if (node.target.type.startsWith('List<')) {
         switch (node.name) {
           case 'length': return target.length;
@@ -472,6 +492,25 @@ export function createCore() {
             fault('RG307', 'Narration gain must be between 0 and 4, and pan between -1 and 1.');
           }
           return { kind: 'narration', clip: target, media: a, at: b, gain: c, pan: d, duration: target.duration };
+        case 'overlay':
+          if (compare(b, zero) < 0 || compare(b, target.duration) >= 0 ||
+              [c, d, e, f, g].some(value => !Number.isFinite(value) || value < 0 || value > 1) || f <= 0 || g <= 0 ||
+              d + f > 1 + Number.EPSILON || e + g > 1 + Number.EPSILON) {
+            fault('RG307', 'An overlay needs an in-range start time, opacity from 0 to 1, and a positive rectangle inside the frame.', node.loc);
+          }
+          return {
+            kind: 'layered', clip: target, overlay: a, at: b, duration: target.duration,
+            rectangle: { x: d, y: e, width: f, height: g }, opacity: c, fade: zero, sound: h,
+          };
+        case 'audioGain': {
+          const fadeIn = b || zero;
+          const fadeOut = c || zero;
+          if (!Number.isFinite(a) || a < 0 || a > 4 || compare(fadeIn, zero) < 0 || compare(fadeOut, zero) < 0 ||
+              compare(add(fadeIn, fadeOut), target.duration) > 0) {
+            fault('RG307', 'Audio gain must be from 0 to 4, with nonnegative fades that fit inside the clip.', node.loc);
+          }
+          return gainClip(target, a, fadeIn, fadeOut);
+        }
         case 'trim':
           if (compare(a, zero) < 0 || compare(b, target.duration) > 0 || compare(a, b) >= 0) {
             fault('RG307', `Trim [${show(a)}s, ${show(b)}s) must fit inside [0s, ${show(target.duration)}s).`);
@@ -680,25 +719,29 @@ export function createCore() {
   }
 
   function timeline(clips) {
-    let duration = zero;
-    const segments = [];
     const audio = [];
+    const cueSegments = [];
     let nodes = 0;
+    let layers = 0;
     const minimum = (a, b) => compare(a, b) <= 0 ? a : b;
     const maximum = (a, b) => compare(a, b) >= 0 ? a : b;
+    const track = (origin = zero, audible = true, layerDepth = 0) => ({
+      origin, audible, layerDepth, duration: zero, segments: [], overlays: [],
+    });
+    const playhead = output => add(output.origin, output.duration);
 
-    function addAudio(media, at, from, until, speed, gain = 1, pan = 0) {
-      if (!media.samples || !gain) return;
+    function addAudio(output, media, at, from, until, speed, envelopes, gain = 1, pan = 0) {
+      if (!output.audible || !media.samples || !gain) return;
       const first = maximum(from, at);
       const last = minimum(until, add(at, tickTime(media.samples, media.sampleRate)));
       if (compare(first, last) >= 0) return;
-      const start = add(duration, div(sub(first, from), speed));
+      const start = add(playhead(output), div(sub(first, from), speed));
       audio.push({
-        media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan,
+        media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan, envelopes,
       });
     }
 
-    function flatten(clip, from, until, outerSpeed, caption, depth) {
+    function flatten(output, clip, from, until, outerSpeed, caption, depth, envelopes) {
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
       const speed = clip.speed ?? one;
       const effectiveSpeed = mul(outerSpeed, speed);
@@ -706,12 +749,37 @@ export function createCore() {
       const sourceEnd = mul(until, speed);
       const inheritedCaption = caption ?? clip.caption;
       if (clip.kind === 'trim') {
-        flatten(clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, depth + 1);
+        flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, depth + 1, envelopes);
         return;
       }
       if (clip.kind === 'narration') {
-        addAudio(clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed, clip.gain, clip.pan);
-        flatten(clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1);
+        addAudio(output, clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed, envelopes, clip.gain, clip.pan);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+        return;
+      }
+      if (clip.kind === 'audio-gain') {
+        const start = sub(playhead(output), div(sourceStart, effectiveSpeed));
+        const end = add(start, div(clip.clip.duration, effectiveSpeed));
+        const volume = {
+          start, end, gain: clip.gain, fadeIn: div(clip.fadeIn, effectiveSpeed), fadeOut: div(clip.fadeOut, effectiveSpeed),
+        };
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, [...envelopes, volume]);
+        return;
+      }
+      if (clip.kind === 'layered') {
+        const outset = output.duration;
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+        const first = maximum(sourceStart, clip.at);
+        const last = minimum(sourceEnd, add(clip.at, clip.overlay.duration));
+        if (compare(first, last) >= 0 || !clip.opacity && !clip.sound) return;
+        if (++layers > 1024 || output.layerDepth >= 8) fault('RG307', 'The composition exceeds its overlay budget.');
+        const start = add(outset, div(sub(first, sourceStart), effectiveSpeed));
+        const branch = track(add(output.origin, start), output.audible && clip.sound, output.layerDepth + 1);
+        flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, depth + 1, envelopes);
+        output.overlays.push({
+          start, end: add(start, branch.duration), track: branch, opacity: clip.opacity, rectangle: clip.rectangle,
+          fadeStart: sub(start, div(sub(first, clip.at), effectiveSpeed)), fade: div(clip.fade, effectiveSpeed),
+        });
         return;
       }
       if (clip.kind === 'composition') {
@@ -721,7 +789,7 @@ export function createCore() {
           const first = maximum(sourceStart, childStart);
           const last = minimum(sourceEnd, childEnd);
           if (compare(first, last) < 0) {
-            flatten(child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, depth + 1);
+            flatten(output, child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, depth + 1, envelopes);
           }
           if (compare(childEnd, sourceEnd) >= 0) break;
           childStart = childEnd;
@@ -735,69 +803,87 @@ export function createCore() {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
         leaf.speed = effectiveSpeed;
+        if (output.audible) cueSegments.push({ clip: leaf, start: playhead(output), envelopes });
       } else if (['footage', 'still', 'scene3d'].includes(clip.kind)) {
         leaf.start = sourceStart;
         leaf.speed = effectiveSpeed;
-        if (clip.kind === 'footage' && clip.sound) addAudio(clip.media, zero, sourceStart, sourceEnd, effectiveSpeed);
+        if (clip.kind === 'footage' && clip.sound) addAudio(output, clip.media, zero, sourceStart, sourceEnd, effectiveSpeed, envelopes);
       } else {
         const sourceDuration = mul(clip.duration, speed);
         leaf.progressOffset = div(sourceStart, sourceDuration);
         leaf.progressRate = div(effectiveSpeed, sourceDuration);
       }
-      const start = duration;
-      duration = add(duration, outputDuration);
-      segments.push({ clip: leaf, start, end: duration });
+      const start = output.duration;
+      output.duration = add(output.duration, outputDuration);
+      output.segments.push({ clip: leaf, start, end: output.duration });
+    }
+
+    function sampleLeaf({ clip, start }, time) {
+      const local = sub(time, start);
+      if (clip.kind === 'scene3d') {
+        return { ...sampleScene(clip.scene, add(clip.start, mul(local, clip.speed))),
+          view: clip.view ?? clip.scene.view, caption: clip.caption };
+      }
+      if (clip.kind === 'footage' || clip.kind === 'still') {
+        const exact = mul(add(clip.start, mul(local, clip.speed)), fraction(BigInt(clip.media.frameRate)));
+        const index = clip.kind === 'still' ? 0 : Number(exact.n / exact.d);
+        return { kind: 'media', picture: clip.media.picture(index), caption: clip.caption };
+      }
+      if (clip.kind !== 'take') {
+        return { ...clip, progress: asNumber(add(clip.progressOffset, mul(local, clip.progressRate))) };
+      }
+      const speed = clip.speed ?? one;
+      const takeTime = add(clip.start, mul(local, speed));
+      const { take } = clip;
+      const exact = mul(takeTime, fraction(BigInt(take.tickRate)));
+      const index = Number(exact.n / exact.d) - take.startTick;
+      if (take.format === 'riffglass.grid-take/1') {
+        return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
+      }
+      if (take.format === 'riffglass.stage-take/1') {
+        const [view, background, objects] = take.samples[index];
+        return { kind: 'scene3d', view: clip.view ?? view, background, caption: clip.caption,
+          objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({ id, mesh: take.scene.assets[mesh], position: [x, y, z], yaw, scale })) };
+      }
+      const mix = Number(exact.n % exact.d) / Number(exact.d);
+      const before = take.samples[index];
+      const after = take.samples[index + 1] ?? before;
+      const [x, z, steer] = before.map((coordinate, axis) => coordinate + (after[axis] - coordinate) * mix);
+      const tick = index + take.startTick;
+      const latest = take.events[firstAfter(take.events, event => event.tick <= tick) - 1];
+      const next = take.scene.course.gates.filter(gate => z >= gate).length + 1;
+      return {
+        kind: 'race', game: { ...take.scene, view: 'chase' }, state: { x, z, steer, next, tick },
+        camera: clip.camera, caption: clip.caption,
+        eventAge: latest ? (asNumber(exact) - latest.tick) / (take.tickRate * asNumber(speed)) : Infinity,
+      };
+    }
+
+    function sampleTrack(output, time, budget) {
+      const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
+      if (!segment || compare(time, segment.start) < 0) {
+        fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(output.duration)}s).`);
+      }
+      const base = sampleLeaf(segment, time);
+      const layers = [];
+      for (const layer of output.overlays) {
+        if (!layer.opacity || compare(time, layer.start) < 0 || compare(time, layer.end) >= 0) continue;
+        const fade = layer.fade.n ? Math.min(1, asNumber(div(sub(time, layer.fadeStart), layer.fade))) : 1;
+        if (fade <= 0) continue;
+        if (++budget.active > 24) fault('RG307', 'A frame can contain at most 24 active layers.');
+        layers.push({
+          scene: sampleTrack(layer.track, sub(time, layer.start), budget), rectangle: layer.rectangle, opacity: layer.opacity * fade,
+        });
+      }
+      return layers.length ? { kind: 'layered', base, layers } : base;
     }
 
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
-    for (const clip of clips) flatten(clip, zero, clip.duration, one, undefined, 0);
+    const output = track();
+    for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, 0, []);
     return {
-      duration, segments, audio,
-      sample(time) {
-        const segment = segments[firstAfter(segments, ({ end }) => compare(end, time) <= 0)];
-        if (!segment || compare(time, segment.start) < 0) {
-          fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(duration)}s).`);
-        }
-        const { clip, start } = segment;
-        const local = sub(time, start);
-        if (clip.kind === 'scene3d') {
-          return { ...sampleScene(clip.scene, add(clip.start, mul(local, clip.speed))),
-            view: clip.view ?? clip.scene.view, caption: clip.caption };
-        }
-        if (clip.kind === 'footage' || clip.kind === 'still') {
-          const exact = mul(add(clip.start, mul(local, clip.speed)), fraction(BigInt(clip.media.frameRate)));
-          const index = clip.kind === 'still' ? 0 : Number(exact.n / exact.d);
-          return { kind: 'media', picture: clip.media.picture(index), caption: clip.caption };
-        }
-        if (clip.kind !== 'take') {
-          return { ...clip, progress: asNumber(add(clip.progressOffset, mul(local, clip.progressRate))) };
-        }
-        const speed = clip.speed ?? one;
-        const takeTime = add(clip.start, mul(local, speed));
-        const { take } = clip;
-        const exact = mul(takeTime, fraction(BigInt(take.tickRate)));
-        const index = Number(exact.n / exact.d) - take.startTick;
-        if (take.format === 'riffglass.grid-take/1') {
-          return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
-        }
-        if (take.format === 'riffglass.stage-take/1') {
-          const [view, background, objects] = take.samples[index];
-          return { kind: 'scene3d', view: clip.view ?? view, background, caption: clip.caption,
-            objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({ id, mesh: take.scene.assets[mesh], position: [x, y, z], yaw, scale })) };
-        }
-        const mix = Number(exact.n % exact.d) / Number(exact.d);
-        const before = take.samples[index];
-        const after = take.samples[index + 1] ?? before;
-        const [x, z, steer] = before.map((coordinate, axis) => coordinate + (after[axis] - coordinate) * mix);
-        const tick = index + take.startTick;
-        const latest = take.events[firstAfter(take.events, event => event.tick <= tick) - 1];
-        const next = take.scene.course.gates.filter(gate => z >= gate).length + 1;
-        return {
-          kind: 'race', game: { ...take.scene, view: 'chase' }, state: { x, z, steer, next, tick },
-          camera: clip.camera, caption: clip.caption,
-          eventAge: latest ? (asNumber(exact) - latest.tick) / (take.tickRate * asNumber(speed)) : Infinity,
-        };
-      },
+      duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments,
+      sample: time => sampleTrack(output, time, { active: 0 }),
     };
   }
 

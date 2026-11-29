@@ -10,7 +10,7 @@ import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
 import {
-  editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob,
+  editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob, waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -97,6 +97,8 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
         const preview = project.frame(target, frame, width, height);
         return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
       });
+    tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix.',
+      waveformInput, readOnly, ({ target, bins }) => result(project.waveform(target, bins)));
 
     if (allowWrite) {
       tool(server, 'riffglass_initialize', 'Scaffold a project in the selected directory without overwriting any existing project files.',

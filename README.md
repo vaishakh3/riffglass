@@ -189,6 +189,8 @@ Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `
 
 Import an MP4, WAV or still with `riffglass ingest`, then pin the returned object in source. Cut footage alongside a gameplay take, add captions, and mix separate narration. The media fixture decodes two complete edits, verifies out-of-order picture sampling, and gets identical PCM bytes from a full mix and uneven audio ranges. [Working recipe and verification](docs/media.md)
 
+Use `overlay` for picture-in-picture or transparent text and `dissolve` for a linear-light transition with a stereo crossfade. The **SignalBroadcast** target ships a layered edit you can seek in Studio. [Compositing rules and example](docs/compositing.md)
+
 ## Own the 3D scene
 
 Kinetic Signal animates a parented sculpture through perspective and orthographic shots. Docking Bay uses the same scene model to run an authored 3D game and cut a replay from its typed docking event. The scene, game logic, cameras and edit live in one Riffglass project. [Source and walkthrough](docs/scenes.md)

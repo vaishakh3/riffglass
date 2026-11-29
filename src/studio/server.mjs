@@ -7,7 +7,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
-import { editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob } from '../workspace-input.mjs';
+import { editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -97,6 +97,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['edit_preview', [editInput, edit(false)]],
     ['edit_apply', [editInput, edit(true)]],
     ['preview', [previewInput, ({ target, frame, width, height }) => project.frame(target, frame, width, height)]],
+    ['waveform', [waveformInput, ({ target, bins }) => project.waveform(target, bins)]],
     ['job_list', [listInput, ({ limit }) => {
       requireJobs();
       return { jobs: jobs.list(limit) };

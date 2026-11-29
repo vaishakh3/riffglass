@@ -77,6 +77,10 @@ test('works through editing, capture and event-frame preview in the browser', {
   assert.match(await page.locator('#target-inspector').textContent(), /orthographic/);
   if (process.env.RIFFGLASS_STUDIO_SCREENSHOT) await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SCREENSHOT });
 
+  await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+  await page.locator('#overlay-tracks').getByRole('button', { name: 'Dissolve' }).click();
+  await page.getByAltText('SignalBroadcast, frame 75').waitFor();
+
   const previewTab = page.getByRole('tab', { name: 'Preview' });
   await previewTab.focus();
   await page.keyboard.press('ArrowRight');
@@ -104,6 +108,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.locator('#jobs').getByText('succeeded').waitFor();
   await page.locator('#targets').getByRole('button', { name: 'FILM DockReview' }).click();
   await page.getByAltText('DockReview, frame 0').waitFor();
+  await page.locator('#waveform').waitFor({ state: 'visible' });
   await page.getByLabel('Frame', { exact: true }).fill('12');
   await page.getByLabel('Frame', { exact: true }).press('Tab');
   await page.getByAltText('DockReview, frame 12').waitFor();

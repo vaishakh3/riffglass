@@ -266,7 +266,10 @@ export async function renderWebGL(project, item, options = {}) {
   }
 
   const browser = await openOfflineWebGL(width, height, options.chrome);
-  const job = renderJob(project, prepared, options, browser.profile);
+  const profile = {
+    ...browser.profile, ...(prepared.timeline.overlays.length ? { layeredCompositing: 'software-linear-srgb' } : {}),
+  };
+  const job = renderJob(project, prepared, options, profile);
   const batch = [];
   let reusedFrames = 0;
   async function flush() {
@@ -276,7 +279,7 @@ export async function renderWebGL(project, item, options = {}) {
   }
 
   try {
-    project.write(record, json(browser.profile));
+    project.write(record, json(profile));
     for (let index = first; index < last; index++) {
       if (job.cached(index)) {
         reusedFrames++;
