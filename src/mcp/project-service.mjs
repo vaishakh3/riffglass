@@ -75,7 +75,15 @@ export function projectService(directory) {
         ...(clip.kind === 'take' ? {
           takeStart: core.show(clip.start), takeEnd: core.show(clip.end), speed: core.show(clip.speed ?? core.one),
         } : {}),
+        ...(['footage', 'still'].includes(clip.kind) ? {
+          sourceStart: core.show(clip.start), speed: core.show(clip.speed),
+          sourceSize: [clip.media.width, clip.media.height],
+        } : {}),
       })),
+      ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({
+        start: core.show(layer.start), end: core.show(layer.end), sourceStart: core.show(layer.sourceStart),
+        speed: core.show(layer.speed), gain: layer.gain, pan: layer.pan,
+      })) } : {}),
     };
   }
 

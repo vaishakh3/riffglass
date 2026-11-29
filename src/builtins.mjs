@@ -18,6 +18,7 @@ export const builtins = {
     parameter('gameMesh', 'Mesh'), parameter('arch', 'Mesh'),
   ], result: 'Game' },
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
+  mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
   follow: { params: [
     parameter('entity', 'Entity'), parameter('distance', 'Length'), parameter('angle', 'Angle', 0),
@@ -27,6 +28,8 @@ export const builtins = {
   ], result: 'Clip' },
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
+  footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
+  still: { params: [parameter('source', 'Media'), parameter('duration', 'Time')], result: 'Clip' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
   seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
@@ -48,5 +51,8 @@ export const methods = {
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
+    narrate: { params: [
+      parameter('source', 'Media'), parameter('at', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
+    ], result: 'Clip' },
   },
 };

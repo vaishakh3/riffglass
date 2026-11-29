@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { compile, reachable } from './compiler.mjs';
 import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
@@ -16,7 +17,7 @@ const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'grid-player.html', 'grid-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs'],
   Mesh: ['artifacts.mjs'],
-  Video: ['artifacts.mjs', 'jobs.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs'],
 };
 const engineDigests = new Map();
 
@@ -204,12 +205,28 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
   function plan(item) {
     const declarations = [...reachable(program, item.id, item.settings)];
     const inputs = new Map();
+    const media = new Map();
+    let mediaBytes = 0;
     const evaluator = core.createEvaluator(declarations, {
       readTake(path, location) {
         if (!relativePath(path) || !path.endsWith('.take')) throw new Diagnostic('RG401', 'Expected a project-relative .take path.', location);
         const bytes = get(path, maximumTake, location);
         inputs.set(path, hash(bytes));
         return validateTake(parseJson(bytes, path, location), path, location);
+      },
+      readMedia(path, location) {
+        const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
+        if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
+        if (media.has(path)) return media.get(path);
+        const bytes = get(path, mediaLimit, location);
+        if ((mediaBytes += bytes.length) > 2 * mediaLimit) {
+          throw new Diagnostic('RG409', 'The target exceeds the 256 MiB materialized media budget.', location);
+        }
+        if (hash(bytes) !== digest) throw new Diagnostic('RG409', 'Media bytes do not match the pinned digest.', location);
+        const decoded = decodeMedia(bytes, location);
+        inputs.set(path, digest);
+        media.set(path, decoded);
+        return decoded;
       },
     });
     const value = evaluator.evaluate(item.id);

@@ -9,7 +9,7 @@ const units = { m: 'Length', s: 'Time', ms: 'Time', deg: 'Angle', px: 'Pixels', 
 const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId']);
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
-  'Track', 'Game', 'Take', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
+  'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -165,7 +165,10 @@ export function compile(entry, read, semantic) {
     if (['rule', 'on'].includes(decl.kind)) decl.type = `Rule<${decl.params.map(item => item.annotation).join(',')}>`;
     if (decl.kind === 'video') decl.type = 'Video';
     if (decl.kind === 'game') decl.type = 'Game';
-    if (decl.kind === 'input') decl.type = 'Take';
+    if (decl.kind === 'input') {
+      decl.type = decl.annotation ?? 'Take';
+      if (!['Take', 'Media'].includes(decl.type)) fail('RG203', 'An input must declare Take or Media.', decl);
+    }
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
   }
 
@@ -635,7 +638,7 @@ export function compile(entry, read, semantic) {
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
       if (rootDecl.kind === 'video') return;
-      fail('RG208', 'Only a video may read a declared take input.', rootDecl, [[...chain, decl.name].join(' → ')]);
+      fail('RG208', 'Only a video may read a declared take or media input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'video' && decl !== rootDecl) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);

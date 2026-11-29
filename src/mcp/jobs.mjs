@@ -14,7 +14,7 @@ export const artifactLimit = 4 * 1024 * 1024;
 function snapshotArtifacts(root, result) {
   const outputs = Array.isArray(result) ? result : [result];
   const paths = [...new Set(outputs.flatMap(item => ['output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
-    .filter(path => typeof path === 'string' && /^(build|takes)\//.test(path)))];
+    .filter(path => typeof path === 'string' && /^(?:build|takes|media\/objects)\//.test(path)))];
   let availableBytes = 16 * 1024 * 1024;
   return paths.slice(0, 256).map(path => {
     try {
@@ -32,6 +32,7 @@ function snapshotArtifacts(root, result) {
 function commandArguments(request, chrome) {
   const { kind, target } = request;
   if (kind === 'build') return target ? [kind, target] : [kind];
+  if (kind === 'ingest') return [kind, request.path];
   if (kind === 'replay') return [kind, target, request.path];
   const args = [kind, target];
   if (kind === 'capture') {

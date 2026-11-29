@@ -28,7 +28,7 @@ A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its fi
 | --- | --- |
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
 | `--allow-write` | Adds template initialization and revision-checked source-file creation and replacement |
-| `--allow-jobs` | Adds project-local builds, scripted captures, replay checks, and film renders |
+| `--allow-jobs` | Adds project-local builds, media import, scripted captures, replay checks, and film renders |
 | `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
 | `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
 
@@ -45,7 +45,7 @@ A host controls these launch options. Source operations are confined to the sele
 
 Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
 
-### Build, capture, and render
+### Build, import, capture, and render
 
 Call `riffglass_job_start` with one of these operation shapes.
 
@@ -54,10 +54,13 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
+{"operation":{"kind":"ingest","path":"footage.mp4"}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
 
 Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop the work itself. Jobs run one at a time, and handles belong to the running server. Verified render frames and captured files live in the project and can be reused by a later job.
+
+Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. [Media profile](media.md)
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
 

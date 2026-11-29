@@ -29,6 +29,7 @@ const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
 const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
+  z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
   z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
@@ -42,6 +43,7 @@ const jobInput = z.discriminatedUnion('kind', [
 const mimeTypes = new Map([
   ['.png', 'image/png'], ['.html', 'text/html'], ['.json', 'application/json'], ['.take', 'application/json'],
   ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
+  ['.rgmedia', 'application/octet-stream'],
 ]);
 
 function artifacts(job) {
@@ -148,7 +150,7 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, scripted capture, replay verification, or film render. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, media import, scripted capture, replay verification, or film render. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           if (args.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled by the MCP launch configuration.');
           if (args.frame !== undefined && args.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
