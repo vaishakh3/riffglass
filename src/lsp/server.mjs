@@ -64,7 +64,7 @@ export function serveLanguage(directory) {
       const filename = fileURLToPath(uri);
       const within = base => {
         const path = relative(base, filename).split(sep).join('/');
-        return path.length < 500 &&
+        return path.length < 500 && !path.startsWith('packages/objects/') &&
           path.split('/').every(part => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && !part.endsWith('.')) &&
           path.endsWith('.rg') ? path : undefined;
       };
@@ -94,15 +94,16 @@ export function serveLanguage(directory) {
 
   function analyze(open, replacements) {
     const sources = new Map();
+    const packagePaths = new Map();
     const index = new SymbolIndex();
     const overlay = new Map([...open].map(([file, document]) => [file, document.getText()]));
     for (const [file, source] of replacements ?? []) overlay.set(file, source);
     try {
-      loadProject(root, sources, { ...limits, overlay, semantic: index });
+      loadProject(root, sources, { ...limits, overlay, semantic: index, packagePaths });
       if (!replacements) lastIndex = index;
-      return { index, sources };
+      return { index, sources, packagePaths };
     } catch (error) {
-      if (error instanceof Diagnostic) return { error, sources, partialIndex: index };
+      if (error instanceof Diagnostic) return { error, sources, partialIndex: index, packagePaths };
       console.error(error);
       return { error: new Diagnostic('RG999', 'The compiler could not analyze this project.'), sources };
     }
@@ -112,10 +113,10 @@ export function serveLanguage(directory) {
     timer = undefined;
     const open = openSources();
     if (!open.size && !published.size) return;
-    const { error, sources } = analyze(open);
+    const { error, sources, packagePaths } = analyze(open);
     const current = new Map();
     const add = (file, diagnostic) => {
-      const uri = open.get(file)?.uri ?? uriFor(file);
+      const uri = open.get(file)?.uri ?? uriFor(packagePaths?.get(file) ?? file);
       const document = open.get(file) ??
         (sources.has(file) && TextDocument.create(uri, 'riffglass', 0, sources.get(file)));
       current.set(uri, [{
@@ -155,7 +156,9 @@ export function serveLanguage(directory) {
     return handler(file, open, analyze(open));
   }
 
-  const link = (loc, open) => ({ uri: open.get(loc.file)?.uri ?? uriFor(loc.file), range: range(loc) });
+  const link = (loc, open, packagePaths) => ({
+    uri: open.get(loc.file)?.uri ?? uriFor(packagePaths?.get(loc.file) ?? loc.file), range: range(loc),
+  });
   const describe = symbol => signature(symbol.kind, symbol.name, { ...symbol.node, type: symbol.type ?? symbol.node.type });
 
   function workspaceEdit(groups, open) {
@@ -202,15 +205,15 @@ export function serveLanguage(directory) {
     })),
     ...keywords.map(label => ({ label, kind: CompletionItemKind.Keyword, sortText: '3' + label })),
   ]));
-  connection.onDefinition(params => context(params, (file, open, { index }) => {
+  connection.onDefinition(params => context(params, (file, open, { index, packagePaths }) => {
     const definition = index?.at(file, params.position)?.symbol?.definition;
-    return definition ? link(definition, open) : null;
+    return definition ? link(definition, open, packagePaths) : null;
   }));
-  connection.onReferences(params => context(params, (file, open, { index }) => {
+  connection.onReferences(params => context(params, (file, open, { index, packagePaths }) => {
     const symbol = index?.at(file, params.position)?.symbol;
     if (!symbol) return [];
     const refs = params.context.includeDeclaration ? [symbol.definition, ...symbol.references] : symbol.references;
-    return refs.map(loc => link(loc, open));
+    return refs.map(loc => link(loc, open, packagePaths));
   }));
   connection.onDocumentSymbol(params => context(params, (file, open, { index }) =>
     (index?.modules.get(file) ?? []).filter(symbol => symbol.definition.file === file).map(symbol => ({
@@ -218,12 +221,14 @@ export function serveLanguage(directory) {
     }))));
   connection.onPrepareRename(params => context(params, (file, _, { index }) => {
     const token = index?.at(file, params.position);
-    return token?.symbol ? { range: range(token.loc), placeholder: token.symbol.name } : null;
+    return token?.symbol && !token.symbol.definition.file.startsWith('@') ?
+      { range: range(token.loc), placeholder: token.symbol.name } : null;
   }));
   connection.onRenameRequest(params => context(params, (file, open, { index, sources }) => {
     const symbol = index?.at(file, params.position)?.symbol;
     if (!symbol || symbol.name === params.newName) return null;
     const refuse = message => { throw new ResponseError(LSPErrorCodes.RequestFailed, message); };
+    if (symbol.definition.file.startsWith('@')) refuse('Use the package authoring project to rename locked symbols.');
     if (!/^[A-Za-z_]\w*$/.test(params.newName) || reserved.has(params.newName) || params.newName.length > 128) {
       refuse('Choose a valid Riffglass identifier.');
     }

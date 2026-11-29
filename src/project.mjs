@@ -7,13 +7,14 @@ import { compile, reachable } from './compiler.mjs';
 import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
+import { lockedPackages } from './packages.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -29,7 +30,7 @@ function engineDigest(type) {
   return engineDigests.get(type);
 }
 
-function relativePath(path) {
+export function relativePath(path) {
   return typeof path === 'string' && path.length < 500 &&
     path.split('/').every(part => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && !part.endsWith('.'));
 }
@@ -200,7 +201,9 @@ export function validateTake(take, path, location) {
   return take;
 }
 
-export function loadProject(directory, sources = new Map(), { overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic } = {}) {
+export function loadProject(directory, sources = new Map(), {
+  overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic, packagePaths,
+} = {}) {
   const root = realpathSync(directory);
   const get = (path, limit, location) => readProjectFile(root, path, limit, location);
   const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
@@ -208,16 +211,21 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
   if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
     throw new Diagnostic('RG403', 'riffglass.json requires format 1 and an entry .rg file.');
   }
-  if (lock?.format !== 1 || lock.toolchain !== version || !Array.isArray(lock.dependencies) || lock.dependencies.length) {
-    throw new Diagnostic('RG403', `riffglass.lock.json must pin toolchain ${version} with an empty external dependency list.`);
-  }
+  const packages = lockedPackages(root, manifest, lock);
   let sourceBytes = 0;
   const program = compile(manifest.entry, (file, via) => {
-    if (!relativePath(file) || !file.endsWith('.rg')) {
-      throw new Diagnostic('RG401', 'Expected a portable project-relative .rg path.', via?.loc);
-    }
     if (sources.size >= fileBudget) throw new Diagnostic('RG401', 'Project exceeds the compilation file limit.', via?.loc);
-    const source = overlay?.get(file) ?? get(file, 256_000, via?.loc).toString('utf8');
+    let source;
+    if (file.startsWith('@')) {
+      const { text, mirror } = packages.source(file, via?.loc);
+      source = text;
+      packagePaths?.set(file, mirror);
+    } else {
+      if (!relativePath(file) || !file.endsWith('.rg') || file.startsWith('packages/objects/')) {
+        throw new Diagnostic('RG401', 'Expected a portable project-relative source outside installed package objects.', via?.loc);
+      }
+      source = overlay?.get(file) ?? get(file, 256_000, via?.loc).toString('utf8');
+    }
     const size = Buffer.byteLength(source);
     sourceBytes += size;
     if (size > 256_000 || sourceBytes > sourceBudget) {
@@ -225,7 +233,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
     }
     sources.set(file, source);
     return source;
-  }, semantic);
+  }, semantic, packages.resolve);
   const target = name => {
     const item = program.exports.get(name);
     if (!item) throw new Diagnostic('RG404', `Unknown target ${name}.`, undefined, [`Available exports: ${[...program.exports.keys()].join(', ')}.`]);
@@ -234,7 +242,8 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
 
   function plan(item) {
     const declarations = [...reachable(program, item.id, item.settings)];
-    const inputs = new Map();
+    const requirements = packages.used(declarations.map(([, declaration]) => declaration.loc.file));
+    const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
     const media = new Map();
     let mediaBytes = 0;
     const evaluator = core.createEvaluator(declarations, {
@@ -267,7 +276,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
-    return { item, value, fps, evaluator, language, fingerprint, inputs: Object.fromEntries(inputs) };
+    return { item, value, fps, evaluator, language, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
   }
 
   function game(name) {
@@ -279,7 +288,7 @@ export function loadProject(directory, sources = new Map(), { overlay, sourceBud
   }
 
   return {
-    root, manifest, program, target, plan, game,
+    root, manifest, program, target, plan, game, packages: packages.list,
     read: get,
     write(path, bytes) { const file = fileInside(root, path, { write: true }); atomic(file, bytes); return file; },
   };

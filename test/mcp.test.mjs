@@ -252,3 +252,36 @@ test('reopens an earlier agent’s completed jobs and preserves artifact verific
     await next.close();
   }
 });
+
+test('lets an agent bundle, pin and inspect a reusable source package', async t => {
+  const directory = workspace(t);
+  const manifest = join(directory, 'riffglass.json');
+  writeFileSync(join(directory, 'riffglass.package.json'), JSON.stringify({
+    format: 1, name: 'shapes', version: '1.0.0', license: 'MIT', entry: 'library.rg',
+  }));
+  writeFileSync(join(directory, 'library.rg'), 'pub fn block() -> Mesh { return box(1m, 2m, 3m) }\n');
+  const { success, close } = await connect(modern, directory, '--allow-jobs', '--allow-write');
+  try {
+    const bundle = await success('job_start', { operation: { kind: 'bundle' } });
+    const archive = await success('job_wait', { id: bundle.id });
+    assert.equal(archive.status, 'succeeded');
+    assert.equal(archive.artifacts[0].mimeType, 'application/json');
+    writeFileSync(manifest, JSON.stringify({
+      ...JSON.parse(readFileSync(manifest)), dependencies: { shapes: archive.result.output },
+    }));
+    const resolve = await success('job_start', { operation: { kind: 'deps' } });
+    const installed = await success('job_wait', { id: resolve.id });
+    assert.equal(installed.result.dependencies[0].sha256, archive.result.sha256);
+    const prev = await success('source_read', { path: 'main.rg' });
+    const text = 'use "@shapes"\nconst Hero = block()\nexport Hero to "hero.glb"\n';
+    await success('edit_apply', { path: 'main.rg', text, expectedSha256: prev.sha256 });
+    const declaration = await success('source_read', { path: '@shapes/library.rg' });
+    assert.ok(declaration.readOnly);
+    assert.match(declaration.text, /pub fn block/);
+    const plan = await success('check', { target: 'Hero' });
+    assert.equal(plan.packages[0].sha256, archive.result.sha256);
+    assert.ok(plan.declarations.some(declaration => declaration.id === '@shapes/library.rg#block'));
+  } finally {
+    await close();
+  }
+});

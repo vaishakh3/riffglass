@@ -21,6 +21,8 @@ Usage: riffglass <command> [target] [options]
   replay <game> <path>   Verify a saved input replay
   render <video>         Render PNG frames, a WAV master and an MP4
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
+  bundle                Bundle a reusable package from riffglass.package.json
+  deps                  Verify and install manifest dependencies from local archives
   demo                  Build, capture and render the bundled Rover Rally sample
   mcp                   Serve MCP for a local project over stdio
   lsp                   Serve the source editor protocol for a local project over stdio
@@ -72,7 +74,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome,
@@ -131,6 +133,14 @@ try {
       const { ingest } = await import('../src/ingest.mjs');
       const materialized = ingest(values.project ?? '.', name);
       report(materialized, `input source: Media = mediaFile("${materialized.output}")`);
+    } else if (command === 'bundle') {
+      const { bundle } = await import('../src/packages.mjs');
+      const packed = bundle(values.project ?? '.');
+      report(packed, `Bundled ${packed.name}@${packed.version} → ${packed.output}`);
+    } else if (command === 'deps') {
+      const { installPackages } = await import('../src/packages.mjs');
+      const resolved = installPackages(values.project ?? '.');
+      report(resolved, `Installed ${resolved.dependencies.length} package(s) and wrote ${resolved.output}`);
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
       const project = loadProject(directory, sources);

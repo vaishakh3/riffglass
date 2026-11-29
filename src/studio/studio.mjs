@@ -134,10 +134,12 @@ function writeDraft(path, draft) {
 
 function sourceControls() {
   const active = currentFile && editor.value !== currentFile.text;
-  get('check').disabled = !currentFile;
-  get('save').disabled = !active || !project.capabilities.applySource;
+  editor.readOnly = Boolean(currentFile?.readOnly);
+  get('check').disabled = !currentFile || editor.readOnly;
+  get('save').disabled = !active || editor.readOnly || !project.capabilities.applySource;
   get('discard').hidden = !active && !currentFile?.stale;
-  get('source-name').textContent = currentFile ? currentFile.path + (active ? ' · draft' : '') : '';
+  get('source-name').textContent = currentFile ? currentFile.path +
+    (editor.readOnly ? ' · locked package' : active ? ' · draft' : '') : '';
   get('line-numbers').textContent = Array.from({ length: editor.value.split('\n').length }, (_, index) => index + 1).join('\n');
   get('line-numbers').scrollTop = editor.scrollTop;
 }
@@ -171,7 +173,7 @@ async function openSource(path, location, discard = false) {
 }
 
 async function applySource(apply) {
-  if (!currentFile || (apply && !project.capabilities.applySource)) return;
+  if (!currentFile || currentFile.readOnly || (apply && !project.capabilities.applySource)) return;
   try {
     const file = currentFile;
     const text = editor.value;

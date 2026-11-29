@@ -159,7 +159,7 @@ export function assetFiles(mesh, name) {
 export function provenance(plan, outputs, profile) {
   return json({
     format: 'riffglass.artifacts/1', toolchain: version, target: plan.item.id, fingerprint: plan.fingerprint,
-    inputs: plan.inputs, profile,
+    inputs: plan.inputs, ...(plan.packages?.length ? { packages: plan.packages } : {}), profile,
     outputs: Object.fromEntries(outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }])),
   });
 }

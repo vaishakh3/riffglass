@@ -24,6 +24,7 @@ const mimeTypes = new Map([
   ['.png', 'image/png'], ['.html', 'text/html'], ['.json', 'application/json'], ['.take', 'application/json'],
   ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
   ['.rgmedia', 'application/octet-stream'],
+  ['.rgpack', 'application/json'],
 ]);
 
 function artifacts(job) {
@@ -83,7 +84,7 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
 
     tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject({}), readOnly,
       () => result({ ...project.describe(), capabilities }));
-    tool(server, 'riffglass_source_read', 'Read a project-relative Riffglass source file with its SHA-256 revision.', sourceInput, readOnly,
+    tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
     tool(server, 'riffglass_check', 'Check project source, or evaluate reachable inputs to preflight one target.',
       z.strictObject({ target: targetName.optional() }), readOnly,
@@ -129,7 +130,7 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, media import, scripted capture, replay verification, or film render. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, local package operation, media import, capture, replay, or render. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           validateJob(args, allowGPU);
           return result(jobs.start(args));
