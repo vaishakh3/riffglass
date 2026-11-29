@@ -1,0 +1,699 @@
+{
+  "engine": {
+    "three": "r187",
+    "chrome": "158.0.8127.88",
+    "node": "24.15.0",
+    "headless": true
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.5.0",
+    "cpu": "Apple M1 Max",
+    "memoryBytes": 34359738368
+  },
+  "profile": {
+    "view": "chase",
+    "width": 1920,
+    "height": 1080,
+    "batch": 8,
+    "contexts": 2,
+    "order": [
+      "riffglass",
+      "three",
+      "three",
+      "riffglass"
+    ],
+    "fixture": "4ea6439ef0b75a73dee8cf2a6c47a217523455f325973ccf08f25a79252dcfb4"
+  },
+  "results": {
+    "riffglass": {
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "batchTimeMs": {
+        "samples": 20,
+        "p50": 224.6899999976158,
+        "p95": 238.89000000059605,
+        "over20ms": 20
+      },
+      "passTimeMs": [
+        1572.5886659999999,
+        1643.0291660000003
+      ],
+      "pngBytes": 86818064,
+      "framesPerSecond": 55.97680116360295
+    },
+    "three": {
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "batchTimeMs": {
+        "samples": 20,
+        "p50": 225.70499999821186,
+        "p95": 237.70500001311302,
+        "over20ms": 20
+      },
+      "passTimeMs": [
+        1641.483292,
+        1610.141917
+      ],
+      "pngBytes": 86818064,
+      "framesPerSecond": 55.35693335805972
+    }
+  },
+  "runs": [
+    {
+      "name": "riffglass",
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "durations": [
+        {
+          "count": 8,
+          "ms": 215.17499999701977
+        },
+        {
+          "count": 8,
+          "ms": 219.54500000178814
+        },
+        {
+          "count": 8,
+          "ms": 197.8049999922514
+        },
+        {
+          "count": 8,
+          "ms": 233.73000000417233
+        },
+        {
+          "count": 8,
+          "ms": 214.3200000077486
+        },
+        {
+          "count": 6,
+          "ms": 188.06500001251698
+        },
+        {
+          "count": 8,
+          "ms": 212.8100000023842
+        },
+        {
+          "count": 8,
+          "ms": 201.12000000476837
+        },
+        {
+          "count": 8,
+          "ms": 217.95499999821186
+        },
+        {
+          "count": 8,
+          "ms": 203.9050000011921
+        },
+        {
+          "count": 8,
+          "ms": 234.67000000178814
+        },
+        {
+          "count": 4,
+          "ms": 122.76500000059605
+        }
+      ],
+      "bytes": 86818064,
+      "wallMs": 1572.5886659999999,
+      "order": "sequential"
+    },
+    {
+      "name": "three",
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "durations": [
+        {
+          "count": 8,
+          "ms": 225.70499999821186
+        },
+        {
+          "count": 8,
+          "ms": 237.9599999934435
+        },
+        {
+          "count": 8,
+          "ms": 210.95499999821186
+        },
+        {
+          "count": 8,
+          "ms": 237.46499998867512
+        },
+        {
+          "count": 8,
+          "ms": 220.1899999976158
+        },
+        {
+          "count": 6,
+          "ms": 185.56999999284744
+        },
+        {
+          "count": 8,
+          "ms": 224.5649999976158
+        },
+        {
+          "count": 8,
+          "ms": 226.33500000834465
+        },
+        {
+          "count": 8,
+          "ms": 233.3349999934435
+        },
+        {
+          "count": 8,
+          "ms": 216.8149999976158
+        },
+        {
+          "count": 8,
+          "ms": 237.70500001311302
+        },
+        {
+          "count": 4,
+          "ms": 133.20500001311302
+        }
+      ],
+      "bytes": 86818064,
+      "wallMs": 1641.483292,
+      "order": "sequential"
+    },
+    {
+      "name": "three",
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "durations": [
+        {
+          "count": 8,
+          "ms": 235.53499999642372
+        },
+        {
+          "count": 8,
+          "ms": 225.06999999284744
+        },
+        {
+          "count": 8,
+          "ms": 220.42499999701977
+        },
+        {
+          "count": 8,
+          "ms": 225.74500000476837
+        },
+        {
+          "count": 8,
+          "ms": 229.2199999988079
+        },
+        {
+          "count": 6,
+          "ms": 160.78500001132488
+        },
+        {
+          "count": 8,
+          "ms": 216.8100000023842
+        },
+        {
+          "count": 8,
+          "ms": 222.5
+        },
+        {
+          "count": 8,
+          "ms": 220.14500001072884
+        },
+        {
+          "count": 8,
+          "ms": 233.99000000953674
+        },
+        {
+          "count": 8,
+          "ms": 231.05000001192093
+        },
+        {
+          "count": 4,
+          "ms": 113.78500001132488
+        }
+      ],
+      "bytes": 86818064,
+      "wallMs": 1610.141917,
+      "order": "shuffled"
+    },
+    {
+      "name": "riffglass",
+      "profile": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "vendor": "Google Inc. (Apple)",
+        "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "antialias": true,
+        "samples": 4,
+        "timerQuery": true
+      },
+      "durations": [
+        {
+          "count": 8,
+          "ms": 238.89000000059605
+        },
+        {
+          "count": 8,
+          "ms": 243.58500000834465
+        },
+        {
+          "count": 8,
+          "ms": 226.8149999976158
+        },
+        {
+          "count": 8,
+          "ms": 224.6899999976158
+        },
+        {
+          "count": 8,
+          "ms": 224.95000000298023
+        },
+        {
+          "count": 6,
+          "ms": 162.45000000298023
+        },
+        {
+          "count": 8,
+          "ms": 234.23499999940395
+        },
+        {
+          "count": 8,
+          "ms": 237.39000000059605
+        },
+        {
+          "count": 8,
+          "ms": 225.625
+        },
+        {
+          "count": 8,
+          "ms": 224.29999999701977
+        },
+        {
+          "count": 8,
+          "ms": 227.70000000298023
+        },
+        {
+          "count": 4,
+          "ms": 117.2199999988079
+        }
+      ],
+      "bytes": 86818064,
+      "wallMs": 1643.0291660000003,
+      "order": "shuffled"
+    }
+  ],
+  "frames": 90,
+  "fps": "30",
+  "eventFrame": 30,
+  "matchingPngs": 90,
+  "pngHashes": [
+    [
+      0,
+      "e6c85200196b2ede0c50de3e84777387f64a531d2c6e53b98b934bc3b8a3803a"
+    ],
+    [
+      1,
+      "406b4b13f661eba342a1f791642a073656caac21b0d7bf0117d70698554d698d"
+    ],
+    [
+      2,
+      "7da0f149aa20942561d0f2452d6512ff4faf1a802a9d474d45d51072a7a93869"
+    ],
+    [
+      3,
+      "dafcfbe4a2f6bf15f3932c6bdf5b847ebf5f1c8d95b4726e045540715a3ca647"
+    ],
+    [
+      4,
+      "a5cc9807fcfa40571449753fd3cc4133efc6a5cea1c6586cb8df92f12b31d2fe"
+    ],
+    [
+      5,
+      "ff0180dee2fce2879b7ac88e39e31bcf09e98db446d4f29db82d7f381e08675a"
+    ],
+    [
+      6,
+      "dcc81a8d4dd5c39d24c95c9b49838374936cf4a240df39eeec49b72fa00a23c5"
+    ],
+    [
+      7,
+      "cc682bafb9418a81b0df619c75e5e688c13c2a174a3ce8bdb4cbe86f225d3a11"
+    ],
+    [
+      8,
+      "9339c04ee48e3ac60c385bfc0615c19384f22d539c02c1e3cc818d579ca917b2"
+    ],
+    [
+      9,
+      "06eaf045135d3bbb41df1c7b980164a1ed11b266cda5f5fb87da594d5b584917"
+    ],
+    [
+      10,
+      "0eff7b8500cd6ef6d49103ae342e7a94305d0d5a364ddce61706cff7b6fa5d31"
+    ],
+    [
+      11,
+      "999225dd7b335b8776d72885ca1de3e224a33413fbbb9170b094266929a8599a"
+    ],
+    [
+      12,
+      "9d0968bed667f1637d5855214b1658e7dea60486b2d2230829b3b57c59533bf3"
+    ],
+    [
+      13,
+      "fef10a407a9d2f4afc70022484eb795de8c139abe5a8c61082eda7e328b6a7b3"
+    ],
+    [
+      14,
+      "8dd39b7805cbec2bc5f1fb77f8e37cb6c5e0116ffe3fe0940c0b5f5a8b1f2996"
+    ],
+    [
+      15,
+      "506faa3f5b997ef52993bc0af0fef3e25f4370a9dbb616f2dcbb9ad74f40e57d"
+    ],
+    [
+      16,
+      "656f5a82b6d7bd3b64ecbf98fc7580f435b82e63ab747b2fb40a6076e5b771d1"
+    ],
+    [
+      17,
+      "c877aa9e0e4d2af06543c4ee1630220e4eef4049959d8906d537393a208ddd65"
+    ],
+    [
+      18,
+      "52377a59f517c5127e59d96fd1e1c3e4cf3b3e3152360973af12bbdf66426ffd"
+    ],
+    [
+      19,
+      "8bfceeb5dac7df5a07b1986d8a2c87bb64d68c8e21ab5e25d7a65d28fab5b8f8"
+    ],
+    [
+      20,
+      "5083742b343271dced74a78f61d93689a9a1fbda98a118b1389279d4fce347f5"
+    ],
+    [
+      21,
+      "05431f03b7503403c2c86f12f97d6d07eed3255842daf4bbd2a84b1af0d2cba3"
+    ],
+    [
+      22,
+      "55d745fcda8968b22df1f1186baa9b4a26b24c949d27f3b0e69d186b0b2a2f89"
+    ],
+    [
+      23,
+      "29799fd8188b639f6110efd21f9b43f1995c8930f318ab02b1d7e28a8a1e3b0b"
+    ],
+    [
+      24,
+      "7b07058745f498998b00b2a348859eccda29a962e68ebcb0e71b246375082a7d"
+    ],
+    [
+      25,
+      "0bce9198d42fd07553587af4e99c6d574ccfb246ec40f82f74f1cccf877591c5"
+    ],
+    [
+      26,
+      "4d74d962e0d3f94f8cfc03968f985d643d3e696d43ed769a8b7a6bbc64d12437"
+    ],
+    [
+      27,
+      "25aef293a7109bc1eae7fa68d1fc9d0f2a1c487b8e652b6fcd31d2899fc2e9bd"
+    ],
+    [
+      28,
+      "a9a853c3abc7badff524f29fdc856d3039e4c8d57307a77269656cb0333fab2a"
+    ],
+    [
+      29,
+      "95120a64a847987ecb86b92e96d136c0d63a8c221d077df8d8f57e2b4f8d354d"
+    ],
+    [
+      30,
+      "d08194c972bdbdec3c749a245c8a09cc85d768c56ebd9ed473da6800a4e70eb8"
+    ],
+    [
+      31,
+      "336874cc85d1c827a4fb4f6987143ef0da771ee9342be829acec796b74d46368"
+    ],
+    [
+      32,
+      "74112ccd74cf24e0734cd0b3fffbb2dc2733b3acbf1449441ddc7d8c8afd2ad1"
+    ],
+    [
+      33,
+      "3dda016a8f84d530ff624eda99555b1b9ccb7cf70c6a653704e886ab1330bc9f"
+    ],
+    [
+      34,
+      "e00ace765908108e97baee712a24c4d984f6ae328813a7cc7e6dfeaa0e1d50c1"
+    ],
+    [
+      35,
+      "49b8e45a164509b4f082f376d76de829b238c104e03dec180439592195a19e84"
+    ],
+    [
+      36,
+      "8bb33f9798a41d50c060f23d59e8e3ef27ea3354a087db0f23fc0f0956a59a5a"
+    ],
+    [
+      37,
+      "51397259afb973a67d1312a2fb3382522c3bdd380794d2fb5965fe8240782491"
+    ],
+    [
+      38,
+      "5c1bacf83f608326c682bd115311ae62abfdf30881797819e5e066ab2e2785d3"
+    ],
+    [
+      39,
+      "efc592245fe5e7582e10e81e4687e30590e1c4ab0b6743c6e8499eb0a7b760bd"
+    ],
+    [
+      40,
+      "5f0d4d61ba104c32b31b0c252b3973125fc525b7f8b09158c980bbbaa7cb856c"
+    ],
+    [
+      41,
+      "944895d62c92a9f399b3940348656e55e2ec83546a538a26f39b754494eeda83"
+    ],
+    [
+      42,
+      "db1b4e9e425fced160c0c4c5a4ec3a51a47ff47ebf8ce1943bdf329768aa0cff"
+    ],
+    [
+      43,
+      "2a49724d00e5d592e16967c6f4d8e25048c26f9e1a7ecb2718a6731ba3954148"
+    ],
+    [
+      44,
+      "835fb8310c498103c283dfde1de62ec199480b2678b8200185c623fdbc4f2c28"
+    ],
+    [
+      45,
+      "fe730307aafa5752f5291f373cef816a1bdf3a76dff6622c583f4f737c3296de"
+    ],
+    [
+      46,
+      "a719e4e340eab3ee7c40c5010886b55b4b88edcf443f38f87b4d3e3a0fc21a6f"
+    ],
+    [
+      47,
+      "62e6b5308073a54382e23a7226e8531fb7c61e8b8d9af80428dd8326791d257d"
+    ],
+    [
+      48,
+      "0760ec3eabea68f917220af49c0ffe08f44f0827a77f25cb8d7606a641749e69"
+    ],
+    [
+      49,
+      "07d5a22fdd97de75199ea422bc880c0b1dffb3f0b8eea9af8cff4044e4306f0b"
+    ],
+    [
+      50,
+      "8d27b4870e394d5b070e87a4b6c76d378cd8f60c3ab5d64c4ad2a0527f70311b"
+    ],
+    [
+      51,
+      "c59fc0d72237500e123790c3c2e0db602a6031c452a540bf5b82f21354773653"
+    ],
+    [
+      52,
+      "c84c55d39581aef8a01618509cb323defdac095f7d09116000bc6412ac40943a"
+    ],
+    [
+      53,
+      "6ed35f088d9a307b3a74d7eed9cb6c5816bab8933d4f9c600659cea50857702d"
+    ],
+    [
+      54,
+      "359337e8554fef457df02f38bc7dff50c63e98f61b35eaca2d95dd2241201e43"
+    ],
+    [
+      55,
+      "af19790b446800561f099e459f47ee84377147e2576fe692c81847259c6b2b7d"
+    ],
+    [
+      56,
+      "a2c527e2c3d4dc11f56838d66acf3aa1ba8245e0e0c19f0225f324f786d53156"
+    ],
+    [
+      57,
+      "cdca99adbadea0d9e24c1e14b76508ed58bda7e13cb212344a6d9ea37689a803"
+    ],
+    [
+      58,
+      "9d67da35b8c5bd0014f17b66f79c1a5c98bf5eeb8e14f8443488eb4479265e5a"
+    ],
+    [
+      59,
+      "96752a3b774f3b0d90650cffd2e1e6c4602c73c8fc7b240d7e9a1ff62bb1eef4"
+    ],
+    [
+      60,
+      "7285cbc90aeff257c49e8df0d13dde8e9b85dadaffedb571b3d0cc47cd2c6d8b"
+    ],
+    [
+      61,
+      "c60e7c399bad45653766327f120049a755e197536d716b591c1cfe11cbc02a27"
+    ],
+    [
+      62,
+      "d5dd7b196abd581c43cd69f8c1144185cb2176f83939f5c72f2bea31cbf2fa60"
+    ],
+    [
+      63,
+      "267105b56836dbef936a9a5a0e4d5ac70430f1e126c62d9401ff7e2f041e57c7"
+    ],
+    [
+      64,
+      "94f6714098c650f905f831a1fc4cdb0bdc6f4d7eb5ff14a66796e79e1f672a88"
+    ],
+    [
+      65,
+      "ba98c0bcd6c43e2ae7bff4624b8ae9e7252f47cc7c1a5056717af6807f43c086"
+    ],
+    [
+      66,
+      "1fe527204e22180691b87a92ab0d2e4ea04136272f01307756f108a68965a39e"
+    ],
+    [
+      67,
+      "98ccb1f6a1ed26b7364126c64f4d31b88c3ae660e36f0289063a01c0eb252f46"
+    ],
+    [
+      68,
+      "99b635d50fad571346e518722502517e880b0d5f7efa5b7eb5298737f952e19a"
+    ],
+    [
+      69,
+      "3352469f64db6493c90a9fa726c5ce1ea1d67d0f8e39259d07c83cf5da2c08a9"
+    ],
+    [
+      70,
+      "e15a04b95499d76e0a1d21571f47ea2285888f64ff2e72cedd36b5634c509607"
+    ],
+    [
+      71,
+      "fac40d3972b556a5669bec32a4ad16043cf8857339111539c60dc09b85ac6754"
+    ],
+    [
+      72,
+      "756c3a5517dd57dbd87d13b1e252a13d928d8fc4e8810b67d8cb095a658e23ac"
+    ],
+    [
+      73,
+      "51ab8c51f4df7eea9c32acc48be8d105235503c0a6b5e46d8019c1d309e41c47"
+    ],
+    [
+      74,
+      "b38357216f4906d7e1172f9b6cae9b8d88c0cfe80e3e9666b4d65adfd3c0760a"
+    ],
+    [
+      75,
+      "405e92bfc169f5fd4053d45ff67c2ccb2fdcdfafddf470a9bc2d1844c9da3177"
+    ],
+    [
+      76,
+      "a7620278dabe7499273d8424cc4880bf193b6c3bb49ace309cc38fcd6c24a9b4"
+    ],
+    [
+      77,
+      "6ed45f36cac877542c27c5d7cc1e40c78a098a80e46ee5ec46f1bc729d0f924d"
+    ],
+    [
+      78,
+      "522e482e7a7b8f59de1e30e9c63d8d2af4257e2d8d50fc8c65c6b1547ea4f26a"
+    ],
+    [
+      79,
+      "74943ef71f341b6a25877b95c581ade92bd05d4ccd081f1a8592fd59c26d418d"
+    ],
+    [
+      80,
+      "28bb591959504546d19e53df95be3bb75ab863214ec08ee815bc721ceefe2f91"
+    ],
+    [
+      81,
+      "6ca4b473523e963a6c64309f8f63a6634af69067acc4393527709386d0f3d60c"
+    ],
+    [
+      82,
+      "f5302313a5507a804ce0fa2635be33c45f87e6020feda1418e9b4226b0ccbfbb"
+    ],
+    [
+      83,
+      "67e2d78678b575fa956f845ba1a5a8234bc76a9437751fae0b543037316449dd"
+    ],
+    [
+      84,
+      "d209cf1c636736bf6d269492040a04e7d2e58f98940f8a561c4e4ac008c140a4"
+    ],
+    [
+      85,
+      "4b86a4b7db6f46b9994a792a15aa65dd7a6edda4d50b60f36e611bf67bf26146"
+    ],
+    [
+      86,
+      "6e36fd7d2989af046f3bcb103a5ed46dd0ed813ec5e474a79bead32afaf4f378"
+    ],
+    [
+      87,
+      "cc835519f51bf1c059eb6f18216458f6146030fb53b1ab8df9732b56d814d3de"
+    ],
+    [
+      88,
+      "da49f1ce9b1270d17d11ff2ce495ffa6331567a6090a50d3eea2e5bf3043e4cc"
+    ],
+    [
+      89,
+      "2487be4636fc22b418aa5a48b6ceb2e02ac7b046fe5c2ec4293d3293348d7c22"
+    ]
+  ]
+}

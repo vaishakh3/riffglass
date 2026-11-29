@@ -4,7 +4,7 @@ The benchmark measures browser renderer submission, GPU draw time and animation-
 
 ## Reproduce
 
-From the repository root with Node.js 22 or newer:
+Use Node.js 22 or newer from the repository root.
 
 ```sh
 npm ci
@@ -25,9 +25,9 @@ The run order is Riffglass, Three.js, Three.js, Riffglass. Each run warms up for
 | Metric | Definition |
 | --- | --- |
 | CPU submission | Wall time around the shared frame parameter update and the synchronous renderer call, measured with `performance.now()` on a cross-origin-isolated page |
-| GPU draw | WebGL2 `EXT_disjoint_timer_query_webgl2` duration for each clear and draw; reports omit disjoint series |
-| Animation frame interval | Timestamp difference between successive `requestAnimationFrame` callbacks; reported separately from submission, including the share over the PRD’s 20 ms threshold |
-| Pixel equality | RGB readback from both renderers at fixture indices 60, 120, 180, 300 and 420; readbacks run separately from timed draws |
+| GPU draw | WebGL2 `EXT_disjoint_timer_query_webgl2` duration for each clear and draw. Reports omit disjoint series. |
+| Animation frame interval | Timestamp difference between successive `requestAnimationFrame` callbacks. The report includes the share over the PRD’s 20 ms threshold. |
+| Pixel equality | RGB readback from both renderers at fixture indices 60, 120, 180, 300 and 420. Readbacks run separately from timed draws. |
 
 The scene is deliberately a small batch with project-specific shaders. This isolates overhead against an equivalent Three.js implementation. The measured CPU interval excludes simulation, input, DOM updates, capture, and display latency. Frame cadence includes browser scheduling. Results apply to this workload and driver. Multi-object scenes, lighting complexity, WebGPU, asset streaming and production-scale games need separate profiles. [Animation frame timing](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame) · [WebGL2 GPU timer query](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/)
 
@@ -57,9 +57,12 @@ After 64 warmup exports per engine per asset, two 64-sample runs per engine meas
 ```sh
 npm run benchmark -- --film --output /tmp/checkpoint-360p.json
 npm run benchmark -- --film --size 1920x1080 --output /tmp/checkpoint-1080p.json
+npm run benchmark -- --film --size 1920x1080 --dual-context --output /tmp/checkpoint-dual-context.json
 ```
 
 Compile the authored checkpoint shot and sample it from an actual baked take at 30 fps. Both adapters use the same WebGL path from the game comparison, with drawing-buffer preservation and Chrome’s lossless PNG encoder. Warm each adapter with eight frames. Then capture 90 frames in eight-frame batches. Each adapter runs once in sequence and once in shuffled order. Wall time covers submission through all PNG bytes becoming available in each batch. It excludes browser setup, frame hashing, disk I/O, WAV mixing and H.264/AAC encoding.
+
+The matched two-context run splits four-frame groups across independent Chrome pages for each renderer. Its pass time also includes capture-context initialization, warmup, hashing and orchestration. [Two-context results](checkpoint-film-dual-context.json)
 
 The four passes returned matching SHA-256 values for all 90 frame IDs at each resolution. The separate CLI check starts with a gap in the PNG sequence, reuses checksummed frames, and decodes the resulting H.264/AAC file with ffprobe. [360p samples](checkpoint-film.json) · [1080p samples](checkpoint-film-1080p.json)
 
