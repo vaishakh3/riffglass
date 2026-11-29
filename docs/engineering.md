@@ -13,11 +13,11 @@ This documents the 0.1 prototype decisions against the 1.0 PRD. Public syntax an
 
 | Gate | Present in 0.1 | Outstanding evidence and capability |
 | --- | --- | --- |
-| R1 Language | Typed recipes, functions, records, payload enums, exhaustive matching, Option and Result, imports, events, units, effect diagnostics, and checkpoint conformance | User-defined generics, richer control flow, formatter, migration, full effects and package checking |
+| R1 Language | Typed recipes, functions, records, payload enums, exhaustive matching, Option and Result, imports, events, units, effect diagnostics, syntax-aware editor indentation, and checkpoint conformance | User-defined generics, richer control flow, CLI formatting, migration, full effects and package checking |
 | R2 Assets | Procedural box and wheel meshes, named LODs, GLB materials, collision AABBs, directional PNG atlas | Texture workflows, rig import, rich geometry operations, GPU/profile validation and independent bridge brief |
 | R3 Film | Seekable take clips, nested sequences, trimming and exact retiming, camera choice, cards, captions, stereo cue mix, PNG/WAV/MP4 | Production layered compositor, footage and narration, validated delivery profiles, independent motion brief |
 | R4 Games | Fixed-tick rally views and code-defined grid games, standalone web packaging, typed capture and input replay, Switchyard gate-to-film fixture | General ECS and physics, game audio and saves, native packaging, appearance rebinding and independently authored puzzle |
-| R5 Authoring | Source templates, static web player, CLI, local imports and manifest, stdio MCP with checked edits and cancellable jobs | Studio and language server, durable job history, production remote agent profiles, supported extension boundary, registry, installer and accessibility qualification |
+| R5 Authoring | Source templates, static web player, CLI, local imports and manifest, stdio MCP with checked edits and cancellable jobs, stdio LSP and a source-installable VS Code extension | Studio, durable job history, production remote agent profiles, supported extension boundary, registry, installer, editor certification and accessibility qualification |
 | R6 Release | Prototype smoke tests and a reproducible Rover Rally browser benchmark | Certified platforms, production benchmarks, codec/licensing and distribution decisions, security review, and creator trials |
 
 ## Interchange and reproducibility

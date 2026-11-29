@@ -22,6 +22,7 @@ Usage: riffglass <command> [target] [options]
   render <video>         Render PNG frames, a WAV master and an MP4
   demo                  Build, capture and render the bundled Rover Rally sample
   mcp                   Serve MCP for a local project over stdio
+  lsp                   Serve the source editor protocol for a local project over stdio
 
 Options:
   --project <directory>  Use this project (working directory by default)
@@ -67,7 +68,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], demo: [0, 0], mcp: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], demo: [0, 0], mcp: [0, 0], lsp: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome,
@@ -105,6 +106,9 @@ try {
       serveAgent(values.project ?? '.', {
         allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
       });
+    } else if (command === 'lsp') {
+      const { serveLanguage } = await import('../src/lsp/server.mjs');
+      serveLanguage(values.project ?? '.');
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
       const project = loadProject(directory, sources);

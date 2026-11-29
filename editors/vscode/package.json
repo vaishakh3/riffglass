@@ -1,0 +1,52 @@
+{
+  "name": "riffglass",
+  "displayName": "Riffglass",
+  "description": "Language tooling for Riffglass programs",
+  "publisher": "riffglass",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "vscode": "^1.120.0" },
+  "main": "./extension.cjs",
+  "categories": ["Programming Languages"],
+  "activationEvents": ["workspaceContains:riffglass.json"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "riffglass",
+        "aliases": ["Riffglass", "riffglass"],
+        "extensions": [".rg"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "riffglass",
+        "scopeName": "source.riffglass",
+        "path": "./syntaxes/riffglass.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Riffglass",
+      "properties": {
+        "riffglass.executable": {
+          "type": "string",
+          "default": "riffglass",
+          "scope": "machine",
+          "description": "Executable used to start the Riffglass language server."
+        },
+        "riffglass.executableArgs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "scope": "machine",
+          "description": "Arguments before lsp, such as an absolute path to bin/riffglass.mjs when the executable is Node.js."
+        }
+      }
+    }
+  },
+  "dependencies": { "vscode-languageclient": "12.0.0" }
+}

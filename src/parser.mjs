@@ -5,7 +5,7 @@ const precedence = new Map([
   ['+', 5], ['-', 5], ['*', 6], ['/', 6], ['%', 6],
 ]);
 
-function tokenize(file, source) {
+export function tokenize(file, source, includeComments = false) {
   const pattern = /[ \t\r\n]+|\/\/[^\n]*|"(?:[^"\\\r\n]|\\.)*"|\d+(?:\.\d+)?(?:[A-Za-z_]\w*)?|[A-Za-z_][\w]*|->|=>|==|!=|<=|>=|&&|\|\||[(){}\[\],:.;=+*/%<>!-]|[^]/gyu;
   const result = [];
   let line = 1;
@@ -16,7 +16,11 @@ function tokenize(file, source) {
     const lines = value.split('\n');
     line += lines.length - 1;
     column = lines.length > 1 ? lines.at(-1).length + 1 : column + value.length;
-    if (/^\s|^\/\//.test(value)) continue;
+    if (/^\s/.test(value)) continue;
+    if (value.startsWith('//')) {
+      if (includeComments) result.push({ kind: 'comment', value, loc });
+      continue;
+    }
     if (value.startsWith('"')) {
       try {
         result.push({ kind: 'string', value: JSON.parse(value), loc });
@@ -64,25 +68,33 @@ export function parse(file, source) {
     return values;
   }
 
-  function type() {
-    const name = expect('name').value;
+  function type(names) {
+    const { value: name, loc } = expect('name');
+    names.push({ name, loc });
     if (!take('<')) return name;
-    return `${name}<${commaList('>', type).join(',')}>`;
+    return `${name}<${commaList('>', () => type(names)).join(',')}>`;
+  }
+
+  function attachType(node, key) {
+    const typeNames = [];
+    node[key] = type(typeNames);
+    node[`${key}Names`] = typeNames;
   }
 
   function parameter() {
     const { value: name, loc } = expect('name');
     expect(':');
-    const annotation = type();
-    const fallback = take('=') ? expression() : undefined;
-    return { name, loc, annotation, fallback };
+    const parameter = { name, loc };
+    attachType(parameter, 'annotation');
+    parameter.fallback = take('=') ? expression() : undefined;
+    return parameter;
   }
 
   function args() {
     return commaList(')', () => {
-      const name = is('name') && is('=', 1) ? expect('name').value : undefined;
-      if (name) expect('=');
-      return { name, value: expression() };
+      const label = is('name') && is('=', 1) ? expect('name') : undefined;
+      if (label) expect('=');
+      return { name: label?.value, nameLoc: label?.loc, value: expression() };
     });
   }
 
@@ -115,12 +127,13 @@ export function parse(file, source) {
       else if (take('.')) {
         const { value: name, loc } = expect('name');
         let generic;
+        let genericLoc;
         if (name === 'events' && take('<')) {
-          generic = expect('name').value;
+          ({ value: generic, loc: genericLoc } = expect('name'));
           expect('>');
         }
         left = take('(')
-          ? { kind: 'method', target: left, name, generic, args: args(), loc }
+          ? { kind: 'method', target: left, name, generic, genericLoc, args: args(), loc }
           : { kind: 'field', target: left, name, loc };
       } else return left;
     }
@@ -144,10 +157,12 @@ export function parse(file, source) {
       switch (word) {
         case 'let':
         case 'var': {
-          const name = expect('name').value;
-          const annotation = take(':') ? type() : undefined;
+          const { value: name, loc: nameLoc } = expect('name');
+          const binding = { kind: word, name, nameLoc, loc };
+          if (take(':')) attachType(binding, 'annotation');
           expect('=');
-          body.push({ kind: word, name, annotation, value: expression(), loc });
+          binding.value = expression();
+          body.push(binding);
           break;
         }
         case 'return':
@@ -162,10 +177,10 @@ export function parse(file, source) {
           break;
         }
         case 'for': {
-          const name = expect('name').value;
+          const { value: name, loc: nameLoc } = expect('name');
           expect('in');
           const iterable = expression();
-          body.push({ kind: 'for', name, iterable, body: block(), loc });
+          body.push({ kind: 'for', name, nameLoc, iterable, body: block(), loc });
           break;
         }
         case 'while': {
@@ -179,17 +194,18 @@ export function parse(file, source) {
           const arms = [];
           while (!take('}')) {
             const { value: name, loc } = expect('name');
-            const bindings = take('(') ? commaList(')', () => expect('name').value) : [];
-            arms.push({ name, loc, bindings, body: block() });
+            const bindings = take('(') ? commaList(')', () => expect('name')) : [];
+            arms.push({ name, loc, bindings: bindings.map(binding => binding.value),
+              bindingLocations: bindings.map(binding => binding.loc), body: block() });
             take(',');
           }
           body.push({ kind: word, value, arms, loc });
           break;
         }
         case 'emit': {
-          const name = expect('name').value;
+          const { value: name, loc: nameLoc } = expect('name');
           expect('(');
-          body.push({ kind: 'emit', name, args: args(), loc });
+          body.push({ kind: 'emit', name, nameLoc, args: args(), loc });
           break;
         }
         default:
@@ -207,20 +223,20 @@ export function parse(file, source) {
     const { value: kind, loc } = expect('name');
     if (kind === 'use') declarations.push({ kind, path: expect('string').value, loc });
     else if (kind === 'export') {
-      const name = expect('name').value;
+      const { value: name, loc: nameLoc } = expect('name');
       expect('to');
       const path = expect('string').value;
       const fps = take('at') ? expression() : undefined;
-      declarations.push({ kind, name, path, fps, loc });
+      declarations.push({ kind, name, nameLoc, path, fps, loc });
     } else {
-      const name = expect('name').value;
-      const decl = { kind, name, pub, loc };
+      const { value: name, loc: nameLoc } = expect('name');
+      const decl = { kind, name, nameLoc, pub, loc };
       if (['asset', 'fn', 'rule', 'on', 'event', 'record', 'system'].includes(kind)) {
         expect('(');
         decl.params = commaList(')', parameter);
         if (['asset', 'fn', 'system'].includes(kind)) {
           expect('->');
-          decl.result = type();
+          attachType(decl, 'result');
         }
         if (!['event', 'record'].includes(kind)) decl.body = block();
       } else if (kind === 'enum') {
@@ -239,7 +255,7 @@ export function parse(file, source) {
         }
       } else if (kind === 'video') decl.body = block();
       else if (['const', 'input', 'game'].includes(kind)) {
-        decl.annotation = take(':') ? type() : undefined;
+        if (take(':')) attachType(decl, 'annotation');
         expect('=');
         decl.value = expression();
       } else throw new Diagnostic('RG101', `Unknown declaration ${kind}.`, loc);
