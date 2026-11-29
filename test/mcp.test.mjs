@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+const modern = { pin: '2026-07-28' };
+
+function workspace(t) {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  execFileSync(process.execPath, [cli, 'init', directory]);
+  return directory;
+}
+
+async function connect(mode, directory, ...options) {
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: [cli, 'mcp', '--project', directory, ...options], stderr: 'pipe',
+  });
+  const client = new Client({ name: 'riffglass-conformance', version: '1.0.0' }, { versionNegotiation: { mode } });
+  await client.connect(transport);
+  const call = (suffix, args = {}, requestOptions) => client.callTool({ name: 'riffglass_' + suffix, arguments: args }, requestOptions);
+  async function success(suffix, args, requestOptions) {
+    const response = await call(suffix, args, requestOptions);
+    assert.equal(Boolean(response.isError), false, JSON.stringify(response));
+    assert.equal(response.structuredContent.ok, true);
+    return response.structuredContent.data;
+  }
+  return { client, call, success, close: () => client.close() };
+}
+
+test('serves both MCP protocol eras with read-only discovery, resources and prompts', async t => {
+  const directory = workspace(t);
+  for (const [mode, era] of [['legacy', 'legacy'], [modern, 'modern']]) {
+    const { client, call, success, close } = await connect(mode, directory);
+    try {
+      assert.equal(client.getProtocolEra(), era);
+      const { tools } = await client.listTools();
+      assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
+      assert.ok(tools.every(tool => tool.inputSchema.type === 'object' && tool.outputSchema.type === 'object'));
+      assert.ok(!tools.some(tool => tool.name === 'riffglass_edit_apply'));
+      assert.ok(!tools.some(tool => tool.name === 'riffglass_job_start'));
+      const project = await success('project');
+      assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
+      assert.ok(project.targets.some(target => target.name === 'TimeTrial3D'));
+      assert.ok(project.files.some(file => file.path === 'kit.rg' && /^[a-f0-9]{64}$/.test(file.sha256)));
+      const reference = await client.readResource({ uri: 'riffglass://language/reference' });
+      assert.match(reference.contents[0].text, /Riffglass/);
+      const manifest = await client.readResource({ uri: 'riffglass://project/manifest' });
+      assert.equal(JSON.parse(manifest.contents[0].text).entry, 'main.rg');
+      const source = await client.readResource({ uri: 'riffglass://project/source/main.rg' });
+      assert.match(source.contents[0].text, /CheckpointShot/);
+      const prompt = await client.getPrompt({ name: 'riffglass_edit_workflow', arguments: { target: 'Scout' } });
+      assert.match(prompt.messages[0].content.text, /Preflight Riffglass target Scout/);
+      const checked = await success('check', { target: 'TimeTrial3D' });
+      assert.equal(checked.type, 'Game');
+      assert.ok(checked.declarations.some(declaration => declaration.kind === 'event'));
+      const missing = await call('check', { target: 'CheckpointShot' });
+      assert.equal(missing.isError, true);
+      assert.equal(missing.structuredContent.diagnostics[0].code, 'RG402');
+      const escape = await call('source_read', { path: '../outside.rg' });
+      assert.equal(escape.isError, true);
+      assert.equal(escape.structuredContent.diagnostics[0].code, 'RG401');
+    } finally {
+      await close();
+    }
+  }
+});
+
+test('previews checked edits without writes and rejects stale or invalid replacements', async t => {
+  const directory = workspace(t);
+  const { call, success, close } = await connect(modern, directory, '--allow-write');
+  try {
+    const current = await success('source_read', { path: 'main.rg' });
+    const proposed = { path: current.path, expectedSha256: current.sha256,
+      text: current.text.replace('wheelRadius = 0.29m', 'wheelRadius = 0.39m') };
+    const preview = await success('edit_preview', proposed);
+    assert.equal(preview.applied, false);
+    assert.equal(preview.reachable, true);
+    assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), current.text);
+    const bad = await call('edit_apply', { ...proposed, text: proposed.text.replace('wheelRadius = 0.39m', 'wheelRadius = 2s + 20px') });
+    assert.equal(bad.isError, true);
+    assert.equal(bad.structuredContent.diagnostics[0].code, 'RG207');
+    assert.equal(bad.structuredContent.diagnostics[0].location.file, 'main.rg');
+    assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), current.text);
+    const applied = await success('edit_apply', proposed);
+    assert.equal(applied.applied, true);
+    assert.equal(applied.sha256, preview.sha256);
+    assert.match(readFileSync(join(directory, 'main.rg'), 'utf8'), /wheelRadius = 0.39m/);
+    const stale = await call('edit_apply', proposed);
+    assert.equal(stale.structuredContent.diagnostics[0].code, 'RG411');
+    const module = await success('edit_apply', { path: 'kit/colors.rg', text: 'pub const accent = "#caff69"\n', expectedSha256: null });
+    assert.equal(module.reachable, false);
+    assert.match(readFileSync(join(directory, 'kit/colors.rg'), 'utf8'), /accent/);
+    if (process.platform !== 'win32') {
+      symlinkSync('riffglass.json', join(directory, 'manifest.rg'));
+      assert.equal((await call('source_read', { path: 'manifest.rg' })).structuredContent.diagnostics[0].code, 'RG401');
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('drives a capture, previews an event frame, builds an asset and cancels a running render over MCP', async t => {
+  const directory = workspace(t);
+  const { client, call, success, close } = await connect('legacy', directory, '--allow-jobs');
+  const start = operation => success('job_start', { operation });
+  const wait = (id, requestOptions) => success('job_wait', { id, waitMs: 2500 }, requestOptions);
+  try {
+    const gpu = await call('job_start', { operation: { kind: 'render', target: 'Trailer', renderer: 'webgl' } });
+    assert.equal(gpu.structuredContent.diagnostics[0].code, 'RG414');
+    const capture = await start({ kind: 'capture', target: 'TimeTrial3D' });
+    const progress = [];
+    const captured = await wait(capture.id, { onprogress: update => progress.push(update.progress) });
+    assert.equal(captured.status, 'succeeded');
+    assert.equal(captured.result.events, 5);
+    assert.deepEqual(progress, [0, 1]);
+    const timeline = await success('check', { target: 'CheckpointShot' });
+    assert.equal(timeline.frames, 90);
+    assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '2', takeEnd: '5', speed: '1' }]);
+    assert.equal(existsSync(join(directory, 'build')), false);
+    const preview = await call('preview_frame', { target: 'CheckpointShot', frame: 30 });
+    assert.equal(preview.structuredContent.data.time, '1');
+    assert.equal(preview.content[1].mimeType, 'image/png');
+    assert.equal(Buffer.from(preview.content[1].data, 'base64').subarray(1, 4).toString(), 'PNG');
+    assert.equal(existsSync(join(directory, 'build')), false);
+    const built = await wait((await start({ kind: 'build', target: 'Scout' })).id);
+    assert.equal(built.status, 'succeeded');
+    assert.equal(built.result[0].output, 'build/assets/scout.glb');
+    const artifact = await client.readResource({ uri: built.artifacts[0].uri });
+    assert.equal(artifact.contents[0].mimeType, 'model/gltf-binary');
+    assert.equal(Buffer.from(artifact.contents[0].blob, 'base64').subarray(0, 4).toString(), 'glTF');
+    writeFileSync(join(directory, built.artifacts[0].path), 'different artifact');
+    await assert.rejects(client.readResource({ uri: built.artifacts[0].uri }));
+    const render = await start({ kind: 'render', target: 'Trailer', size: '1920x1080', pngOnly: true });
+    const cancelled = await success('job_cancel', { id: render.id });
+    assert.ok(['cancelling', 'cancelled'].includes(cancelled.status));
+    assert.equal((await wait(render.id)).status, 'cancelled');
+    const next = await wait((await start({ kind: 'replay', target: 'TimeTrial3D', path: captured.result.replay })).id);
+    assert.equal(next.status, 'succeeded');
+    assert.equal(next.result.ticks, 540);
+  } finally {
+    await close();
+  }
+});

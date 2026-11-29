@@ -1,0 +1,192 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { Diagnostic } from '../diagnostic.mjs';
+import { hash, readProjectFile } from '../project.mjs';
+
+const cli = fileURLToPath(new URL('../../bin/riffglass.mjs', import.meta.url));
+const terminal = new Set(['succeeded', 'failed', 'cancelled']);
+const maxHistory = 64;
+const maxQueue = 8;
+const outputLimit = 1024 * 1024;
+export const artifactLimit = 4 * 1024 * 1024;
+
+function snapshotArtifacts(root, result) {
+  const outputs = Array.isArray(result) ? result : [result];
+  const paths = [...new Set(outputs.flatMap(item => ['output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
+    .filter(path => typeof path === 'string' && /^(build|takes)\//.test(path)))];
+  let availableBytes = 16 * 1024 * 1024;
+  return paths.slice(0, 256).map(path => {
+    try {
+      if (availableBytes <= 0) return { path };
+      const bytes = readProjectFile(root, path, Math.min(artifactLimit, availableBytes));
+      availableBytes -= bytes.length;
+      return { path, bytes: bytes.length, sha256: hash(bytes) };
+    } catch {
+      // Large or replaced outputs remain available by project-relative path.
+      return { path };
+    }
+  });
+}
+
+function commandArguments(request, chrome) {
+  const { kind, target } = request;
+  if (kind === 'build') return target ? [kind, target] : [kind];
+  if (kind === 'replay') return [kind, target, request.path];
+  const args = [kind, target];
+  if (kind === 'capture') {
+    if (request.path) args.push('--out', request.path);
+    if (request.ticks !== undefined) args.push('--ticks', String(request.ticks));
+  } else {
+    if (request.frame !== undefined) args.push('--frame', String(request.frame));
+    if (request.range) args.push('--range', request.range.join(':'));
+    if (request.size) args.push('--size', request.size);
+    if (request.portrait) args.push('--portrait');
+    if (request.pngOnly) args.push('--png-only');
+    if (request.renderer) args.push('--renderer', request.renderer);
+    if (request.renderer === 'webgl' && chrome) args.push('--chrome', chrome);
+  }
+  return args;
+}
+
+function signalTree(child, signal) {
+  if (!child?.pid) return;
+  if (process.platform === 'win32') {
+    const processTree = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    processTree.on('error', () => child.kill(signal));
+    processTree.unref();
+    return;
+  }
+  try { process.kill(-child.pid, signal); } catch (error) {
+    if (error.code !== 'ESRCH') child.kill(signal);
+  }
+}
+
+export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
+  const jobs = new Map();
+  const queue = [];
+  let active;
+  let closed = false;
+
+  const view = ({ id, kind, target, status, createdAt, startedAt, finishedAt, result, files, diagnostic }) => ({
+    id, kind, ...(target ? { target } : {}), status, createdAt,
+    ...(startedAt ? { startedAt } : {}), ...(finishedAt ? { finishedAt } : {}),
+    ...(result === undefined ? {} : { result, files }), ...(diagnostic ? { diagnostic } : {}),
+  });
+
+  function find(id) {
+    const job = jobs.get(id);
+    if (!job) throw new Diagnostic('RG412', 'Job handle is unavailable. Start a job on the current MCP connection.');
+    return job;
+  }
+
+  function finish(job, status, extras = {}) {
+    Object.assign(job, extras, { status, finishedAt: new Date().toISOString() });
+    for (const notify of job.waiters) notify(view(job));
+    job.waiters.clear();
+    const finished = [...jobs.values()].filter(record => terminal.has(record.status));
+    while (finished.length > maxHistory) jobs.delete(finished.shift().id);
+  }
+
+  function launch() {
+    if (closed || active || !queue.length) return;
+    const job = queue.shift();
+    job.status = 'running';
+    job.startedAt = new Date().toISOString();
+    active = job;
+    const child = spawn(process.execPath, [cli, ...commandArguments(job.request, chrome), '--project', root, '--json'], {
+      cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32',
+    });
+    job.child = child;
+    let stdout = Buffer.alloc(0);
+    let stderr = Buffer.alloc(0);
+    let reason;
+    let forceTimeout;
+    function stop(message) {
+      if (reason) return;
+      reason = message;
+      signalTree(child, 'SIGTERM');
+      forceTimeout = setTimeout(() => signalTree(child, 'SIGKILL'), 2000).unref();
+    }
+    job.stop = stop;
+    const timer = setTimeout(() => stop('Job exceeded its time limit.'), timeoutMs).unref();
+    function collect(current, chunk) {
+      if (current.length + chunk.length > outputLimit) {
+        stop('Job exceeded its output limit.');
+        return current;
+      }
+      return Buffer.concat([current, chunk]);
+    }
+    child.stdout.on('data', chunk => { stdout = collect(stdout, chunk); });
+    child.stderr.on('data', chunk => { stderr = collect(stderr, chunk); });
+    child.on('error', error => { reason ??= error.message; });
+    child.once('close', code => {
+      clearTimeout(timer);
+      clearTimeout(forceTimeout);
+      if (job.status === 'cancelling') {
+        finish(job, 'cancelled');
+      } else if (code === 0 && !reason) {
+        try {
+          const result = JSON.parse(stdout.toString('utf8'));
+          finish(job, 'succeeded', { result, files: snapshotArtifacts(root, result) });
+        } catch {
+          finish(job, 'failed', { diagnostic: { code: 'RG413', message: 'The toolchain returned an invalid job result.', notes: [] } });
+        }
+      } else {
+        let diagnostic;
+        if (!reason) {
+          try { diagnostic = JSON.parse(stderr.toString('utf8')); } catch { /* A process exit can lack a diagnostic. */ }
+        }
+        finish(job, 'failed', { diagnostic: diagnostic ?? { code: 'RG413', message: reason ?? `The toolchain exited with status ${code}.`, notes: [] } });
+      }
+      active = undefined;
+      launch();
+    });
+  }
+
+  function start(request) {
+    if (closed || queue.length >= maxQueue) throw new Diagnostic('RG412', 'The job queue is full or closed.');
+    const record = { id: randomUUID(), kind: request.kind, target: request.target, request, status: 'queued', createdAt: new Date().toISOString(), waiters: new Set() };
+    jobs.set(record.id, record);
+    queue.push(record);
+    launch();
+    return view(record);
+  }
+
+  function cancel(id) {
+    const job = find(id);
+    if (job.status === 'queued') {
+      queue.splice(queue.indexOf(job), 1);
+      finish(job, 'cancelled');
+    } else if (job.status === 'running') {
+      job.status = 'cancelling';
+      job.stop('Job cancelled.');
+    }
+    return view(job);
+  }
+
+  function wait(id, waitMs, signal) {
+    const job = find(id);
+    if (terminal.has(job.status) || !waitMs || signal.aborted) return Promise.resolve(view(job));
+    return new Promise(resolve => {
+      const notify = result => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', settle);
+        job.waiters.delete(notify);
+        resolve(result);
+      };
+      const settle = () => notify(view(job));
+      const timer = setTimeout(settle, waitMs);
+      signal.addEventListener('abort', settle, { once: true });
+      job.waiters.add(notify);
+    });
+  }
+
+  function close() {
+    closed = true;
+    for (const job of [...queue]) cancel(job.id);
+    if (active) cancel(active.id);
+  }
+
+  return { start, cancel, wait, status: id => view(find(id)), busy: () => Boolean(active || queue.length), close };
+}

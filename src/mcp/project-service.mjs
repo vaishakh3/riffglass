@@ -1,0 +1,135 @@
+import { lstatSync, linkSync, realpathSync, writeFileSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { Diagnostic } from '../diagnostic.mjs';
+import { parse } from '../parser.mjs';
+import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
+import { reachable } from '../compiler.mjs';
+import { framePng } from '../artifacts.mjs';
+
+const maxSource = 256_000;
+const maxPreviewBytes = 1_000_000;
+
+export function sourcePath(path) {
+  if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
+      path.split('/').some(part => part.endsWith('.'))) {
+    throw new Diagnostic('RG401', 'Use a portable project-relative .rg file path.');
+  }
+  return path;
+}
+
+export function projectService(directory) {
+  const root = realpathSync(directory);
+  // Allow opening a broken project so an agent can help repair its source.
+  readProjectFile(root, 'riffglass.json', 64_000);
+
+  function source(path) {
+    sourcePath(path);
+    if (!fileInside(root, path).endsWith('.rg')) throw new Diagnostic('RG401', 'The source path must resolve to a .rg file.');
+    const bytes = readProjectFile(root, path, maxSource);
+    return { path, text: bytes.toString('utf8'), sha256: hash(bytes) };
+  }
+
+  function load(sources = new Map(), overlay) {
+    return loadProject(root, sources, { overlay, sourceBudget: 4 * 1024 * 1024, fileBudget: 512 });
+  }
+
+  const readManifest = () => readProjectFile(root, 'riffglass.json', 64_000).toString('utf8');
+
+  function describe() {
+    const sources = new Map();
+    const project = load(sources);
+    return {
+      name: typeof project.manifest.name === 'string' ? project.manifest.name : 'Riffglass project',
+      entry: project.manifest.entry, toolchain: version,
+      files: [...sources].map(([path, text]) => ({ path, bytes: Buffer.byteLength(text), sha256: hash(text) })),
+      targets: [...project.program.exports.values()].map(({ id, name, type, path, loc }) => ({ id, name, type, path, location: loc })),
+    };
+  }
+
+  function findTarget(name) {
+    const project = load();
+    const item = project.target(name);
+    const plan = project.plan(item);
+    return { project, item, plan };
+  }
+
+  function inspect(target) {
+    const { project, item, plan } = findTarget(target);
+    const declarations = [...reachable(project.program, item.id, item.settings)]
+      .filter(([, declaration]) => declaration.kind !== 'export')
+      .map(([id, { name, kind, type, result, params, loc }]) => ({
+        id, name, kind, type: type ?? result ?? null, location: loc,
+        parameters: (params ?? []).map(({ name, annotation, fallback }) => ({ name, type: annotation, hasDefault: Boolean(fallback) })),
+      }));
+    const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations };
+    if (item.type !== 'Video') return output;
+    const timeline = core.timeline(plan.value);
+    return {
+      ...output, fps: core.show(plan.fps), duration: core.show(timeline.duration),
+      frames: Number(core.ceil(core.mul(timeline.duration, plan.fps))),
+      segments: timeline.segments.map(({ clip, start, end }) => ({
+        kind: clip.kind, start: core.show(start), end: core.show(end),
+        ...(clip.caption ? { caption: clip.caption } : {}),
+        ...(clip.kind === 'take' ? {
+          takeStart: core.show(clip.start), takeEnd: core.show(clip.end), speed: core.show(clip.speed ?? core.one),
+        } : {}),
+      })),
+    };
+  }
+
+  function frame(target, index, width, height) {
+    const { item, plan } = findTarget(target);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    if (core.compare(plan.fps, core.zero) <= 0) throw new Diagnostic('RG405', 'Choose a positive frame rate.');
+    const time = core.frameTime(index, plan.fps);
+    const scene = timeline.sample(time);
+    const bytes = framePng(scene, width, height);
+    if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
+    return { bytes, meta: { target, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
+  }
+
+  function ensureRevision(path, expected) {
+    let previous = null;
+    try {
+      previous = source(path);
+    } catch (error) {
+      if (error.code !== 'RG402') throw error;
+    }
+    if ((previous?.sha256 ?? null) !== expected) {
+      throw new Diagnostic('RG411', 'The source revision changed. Read the source again before proposing an edit.', undefined,
+        [`Current SHA-256: ${previous?.sha256 ?? 'file missing'}.`]);
+    }
+  }
+
+  function edit({ path, text, expectedSha256, apply }) {
+    sourcePath(path);
+    if (Buffer.byteLength(text) > maxSource) throw new Diagnostic('RG401', 'Source exceeds the per-file byte limit.');
+    ensureRevision(path, expectedSha256);
+    const snapshot = new Map();
+    parse(path, text);
+    load(snapshot, new Map([[path, text]]));
+    const details = { path, previousSha256: expectedSha256, sha256: hash(text), reachable: snapshot.has(path), applied: false };
+    if (!apply) return details;
+    const filename = fileInside(root, path, { write: true });
+    if (expectedSha256 !== null && !lstatSync(filename).isFile()) {
+      throw new Diagnostic('RG401', 'Only an ordinary source file can be replaced.');
+    }
+    ensureRevision(path, expectedSha256);
+    if (expectedSha256 === null) {
+      const temporary = `${filename}.${randomUUID()}.tmp`;
+      try {
+        writeFileSync(temporary, text, { flag: 'wx' });
+        linkSync(temporary, filename);
+      } catch (error) {
+        if (error.code === 'EEXIST') throw new Diagnostic('RG411', 'The source file appeared while creating it. Read it again.');
+        throw error;
+      } finally {
+        rmSync(temporary, { force: true });
+      }
+    } else atomic(filename, text);
+    return { ...details, applied: true };
+  }
+
+  return { root, describe, source, readManifest, inspect, frame, edit };
+}

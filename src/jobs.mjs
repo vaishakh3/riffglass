@@ -16,7 +16,7 @@ export function build(project, item) {
   const base = path.slice(0, path.lastIndexOf('.'));
   const manifest = `build/${base}.${game ? 'web' : 'mesh'}.manifest.json`;
   const paths = game ? [path] : [path, `${base}.collision.json`, `${base}.atlas.png`, `${base}.atlas.json`];
-  const result = { target: item.name, output: `build/${path}`, fingerprint: plan.fingerprint };
+  const result = { target: item.name, output: `build/${path}`, manifest, fingerprint: plan.fingerprint };
   try {
     const previous = parseJson(project.read(manifest, 64_000), manifest);
     if (previous?.fingerprint === plan.fingerprint && paths.every(name => {

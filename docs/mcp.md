@@ -1,0 +1,71 @@
+# Riffglass MCP server
+
+Give an MCP host access to a local Riffglass project through `riffglass mcp`. The server uses stdio and supports the current 2026-07-28 protocol and the 2025-11-25 initialization handshake. Riffglass source, diagnostics, and delivery jobs use the same compiler and runtime as the CLI. [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) · [TypeScript SDK stdio](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio.html)
+
+## Connect
+
+Run `npm ci` in the checkout, then configure your MCP host to launch this command. The example is in the common JSON format for a local stdio server. Set absolute paths to the checkout and the project you want the host to access.
+
+```json
+{
+  "mcpServers": {
+    "riffglass": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/riffglass/bin/riffglass.mjs",
+        "mcp",
+        "--project",
+        "/absolute/path/to/riffglass/templates/rover-rally"
+      ]
+    }
+  }
+}
+```
+
+A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its first argument.
+
+| Launch option | Capability |
+| --- | --- |
+| Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
+| `--allow-write` | Adds revision-checked source-file creation and replacement |
+| `--allow-jobs` | Adds project-local builds, scripted captures, replay checks, and film renders |
+| `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
+| `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
+
+A host controls these launch options. Source operations are confined to the selected project and apply to Riffglass source files. Jobs call the installed CLI with schema-checked arguments. Job process and artifact limits apply to the local connection. stdout carries JSON-RPC traffic.
+
+## Author with a tool client
+
+- Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
+- Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
+- Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
+- When source writes are enabled, call `riffglass_edit_apply` with the same argument shape. It checks the revision again before replacing the file. A stale revision produces diagnostic `RG411`.
+- For a film, call `riffglass_preview_frame` with the target name and a zero-based frame. It returns timing and SHA-256 metadata alongside an image content block that a compatible client can display.
+
+Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
+
+### Build, capture, and render
+
+Call `riffglass_job_start` with one of these operation shapes.
+
+```json
+{"operation":{"kind":"build","target":"Scout"}}
+{"operation":{"kind":"capture","target":"TimeTrial3D"}}
+{"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
+{"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
+```
+
+Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop the work itself. Jobs run one at a time, and handles belong to the running server. Verified render frames and captured files live in the project and can be reused by a later job.
+
+Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
+
+## Built-in context
+
+| Resource or prompt | Use |
+| --- | --- |
+| `riffglass://language/reference` | Language and delivery reference |
+| `riffglass://project/manifest` | Active project manifest |
+| `riffglass://project/source/{path}` | A .rg source file. Encode a nested path as one URI component. |
+| `riffglass_edit_workflow` | An agent prompt for a checked edit and preview of a named target |
+
+Run `node --test test/mcp.test.mjs` to exercise the official MCP client against the real stdio process. The suite checks both protocol eras, discovery, source revisions, capture-to-preview, artifact reads and cancellation.

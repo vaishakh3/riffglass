@@ -17,7 +17,7 @@ This documents the 0.1 prototype decisions against the 1.0 PRD. Public syntax an
 | R2 Assets | Procedural box and wheel meshes, named LODs, GLB materials, collision AABBs, directional PNG atlas | Texture workflows, rig import, rich geometry operations, GPU/profile validation and independent bridge brief |
 | R3 Film | Seekable take clips, camera choice, cards, captions, stereo cue mix, PNG/WAV/MP4 | Production compositor, footage and narration, nested/retimed tracks, verified resume and delivery profiles, independent motion brief |
 | R4 Games | Shared fixed-tick rally in top-down and chase views, web packaging, typed capture and input replay | General ECS/physics, rich audio, native packaging, appearance rebinding and independently authored puzzle |
-| R5 Authoring | Source templates, static web player, CLI, local imports and manifest | Studio and language server, supported extension boundary, registry, installer and accessibility qualification |
+| R5 Authoring | Source templates, static web player, CLI, local imports and manifest, stdio MCP with checked edits and cancellable jobs | Studio and language server, durable job history, production remote agent profiles, supported extension boundary, registry, installer and accessibility qualification |
 | R6 Release | Prototype smoke tests and a reproducible Rover Rally browser benchmark | Certified platforms, production benchmarks, codec/licensing and distribution decisions, security review, and creator trials |
 
 ## Interchange and reproducibility

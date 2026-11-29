@@ -74,7 +74,7 @@ export function atomic(file, data) {
   }
 }
 
-function read(root, path, limit, location) {
+export function readProjectFile(root, path, limit, location) {
   const file = fileInside(root, path, { location });
   const stats = statSync(file);
   if (!stats.isFile() || stats.size > limit) throw new Diagnostic('RG401', `Input ${path} must be a file no larger than ${limit} bytes.`, location);
@@ -156,9 +156,9 @@ export function validateTake(take, path, location) {
   return take;
 }
 
-export function loadProject(directory, sources = new Map()) {
+export function loadProject(directory, sources = new Map(), { overlay, sourceBudget = Infinity, fileBudget = Infinity } = {}) {
   const root = realpathSync(directory);
-  const get = (path, limit, location) => read(root, path, limit, location);
+  const get = (path, limit, location) => readProjectFile(root, path, limit, location);
   const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
   const lock = parseJson(get('riffglass.lock.json', 64_000), 'riffglass.lock.json');
   if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
@@ -167,8 +167,18 @@ export function loadProject(directory, sources = new Map()) {
   if (lock?.format !== 1 || lock.toolchain !== version || !Array.isArray(lock.dependencies) || lock.dependencies.length) {
     throw new Diagnostic('RG403', `riffglass.lock.json must pin toolchain ${version} with an empty external dependency list.`);
   }
+  let sourceBytes = 0;
   const program = compile(manifest.entry, (file, via) => {
-    const source = get(file, 256_000, via?.loc).toString('utf8');
+    if (!relativePath(file) || !file.endsWith('.rg')) {
+      throw new Diagnostic('RG401', 'Expected a portable project-relative .rg path.', via?.loc);
+    }
+    if (sources.size >= fileBudget) throw new Diagnostic('RG401', 'Project exceeds the compilation file limit.', via?.loc);
+    const source = overlay?.get(file) ?? get(file, 256_000, via?.loc).toString('utf8');
+    const size = Buffer.byteLength(source);
+    sourceBytes += size;
+    if (size > 256_000 || sourceBytes > sourceBudget) {
+      throw new Diagnostic('RG401', 'Project source exceeds the compilation byte limit.', via?.loc);
+    }
     sources.set(file, source);
     return source;
   });

@@ -21,6 +21,7 @@ Usage: riffglass <command> [target] [options]
   replay <game> <path>   Verify a saved input replay
   render <video>         Render PNG frames, a WAV master and an MP4
   demo                  Build, capture and render the bundled Rover Rally sample
+  mcp                   Serve MCP for a local project over stdio
 
 Options:
   --project <directory>  Use this project (working directory by default)
@@ -34,6 +35,9 @@ Options:
   --png-only             Save PNGs and WAV without encoding MP4
   --renderer <profile>   Select software (default) or webgl for video
   --chrome <path>        Use this Chrome executable for WebGL delivery
+  --allow-write          Enable checked source writes through MCP
+  --allow-jobs           Enable local build, capture and render jobs through MCP
+  --allow-gpu            Enable WebGL jobs through MCP with --allow-jobs
   --version              Print the toolchain version
   --help                 Show this guide
 
@@ -64,11 +68,12 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
+      'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
     },
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], demo: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], demo: [0, 0], mcp: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome,
@@ -82,17 +87,29 @@ try {
     for (const option of ['out', 'ticks', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks'].includes(option) ? command === 'capture' :
-        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option));
+        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (command === 'mcp' && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
+    }
+    for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
+      if (command !== 'mcp' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp.`);
     }
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
     }
-    if (values.chrome !== undefined && values.renderer !== 'webgl') throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
+    if (values.chrome !== undefined && command !== 'mcp' && values.renderer !== 'webgl') {
+      throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
+    }
     if (command === 'init') {
       const root = initialize(name ?? values.project ?? '.');
       report({ output: root }, `Created Rover Rally in ${root}`);
+    } else if (command === 'mcp') {
+      if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'MCP GPU jobs require --allow-jobs.');
+      if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', 'MCP --chrome requires --allow-gpu.');
+      const { serveAgent } = await import('../src/mcp/server.mjs');
+      serveAgent(values.project ?? '.', {
+        allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
+      });
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
       const project = loadProject(directory, sources);
