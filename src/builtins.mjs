@@ -44,5 +44,6 @@ export const methods = {
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
+    retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
   },
 };

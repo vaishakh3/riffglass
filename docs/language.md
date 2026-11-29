@@ -46,6 +46,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
 - `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.
+- `clip.retime(numerator, denominator = 1)` plays the clip at an exact speed ratio, shortening or extending its duration while preserving its source window. Chained ratios multiply. Recorded cue positions follow the same ratio, and their synthesized sound envelopes stay in delivery time.
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Simulation, captures and film samples
