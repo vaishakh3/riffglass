@@ -3,11 +3,13 @@ import { createChaseEngine } from '/src/chase.mjs';
 import { createGraphics } from '/src/graphics.mjs';
 import { createTopEngine } from '/src/top.mjs';
 import { createWebGLBatch } from '/src/webgl-batch.mjs';
+import { stageFixture } from '/benchmarks/stage-page.mjs';
 
-const { game, samples, width, height } = await fetch('/fixture.json').then(response => response.json());
+const { game, meshes, samples, width, height } = await fetch('/fixture.json').then(response => response.json());
 const graphics = createGraphics();
-const engine = game.view === 'top' ? createTopEngine(graphics, game) : createChaseEngine(graphics);
-const vertices = engine.geometry(game);
+const stage = meshes && stageFixture(graphics, canvas, meshes, samples);
+const engine = game && (game.view === 'top' ? createTopEngine(graphics, game) : createChaseEngine(graphics));
+const vertices = engine?.geometry(game);
 const viewport = document.querySelector('main');
 
 function canvas() {
@@ -18,6 +20,7 @@ function canvas() {
 }
 
 function createRenderer(name, options = {}) {
+  if (stage) return stage.createRenderer(name, options);
   const surface = canvas();
   const settings = { antialias: engine.antialias, preserveDrawingBuffer: false, ...options };
   if (name === 'riffglass') {
@@ -88,6 +91,7 @@ function info(renderer) {
 }
 
 function renderSample(renderer, index) {
+  if (stage) return renderer.render(stage.layouts[index % stage.layouts.length]);
   const sample = samples[index % samples.length];
   renderer.render(sample.state, sample.camera, sample.eventAge ?? Infinity);
 }
@@ -198,7 +202,7 @@ function capture(renderer, index) {
 window.compareFrames = async () => {
   const native = createRenderer('riffglass', { preserveDrawingBuffer: true });
   const baseline = createRenderer('three', { preserveDrawingBuffer: true });
-  const indexes = [60, 120, 180, 300, 420];
+  const indexes = stage ? [0, 18, 60, 90, 132] : [60, 120, 180, 300, 420];
   let channelError = 0;
   let differentPixels = 0;
   let maximumChannelError = 0;
@@ -217,7 +221,7 @@ window.compareFrames = async () => {
     }
   }
   const pixels = indexes.length * width * height;
-  const previewIndex = 162;
+  const previewIndex = stage ? 36 : 162;
   const images = [native, baseline].map(renderer => {
     renderSample(renderer, previewIndex);
     const image = document.createElement('img');

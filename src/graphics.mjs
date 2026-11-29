@@ -466,6 +466,29 @@ export function createGraphics() {
     return { forward, right, up };
   }
 
+  function stageGeometry(mesh) {
+    const vertices = [];
+    const indices = [];
+    for (const part of mesh) for (const face of faces(part)) {
+      const start = vertices.length / 9;
+      const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
+      for (const point of face.points) vertices.push(...point, ...face.normal, ...tint);
+      for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
+    }
+    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
+  }
+
+  function stageInstances(objects, buffer) {
+    for (const [index, { position, yaw, scale }] of objects.entries()) {
+      const angle = yaw * Math.PI / 180;
+      const offset = index * 6;
+      buffer.set(position, offset);
+      buffer[offset + 3] = Math.cos(angle);
+      buffer[offset + 4] = Math.sin(angle);
+      buffer[offset + 5] = scale;
+    }
+  }
+
   function drawScene3d(surface, scene) {
     const { width, height } = surface;
     const { mode, eye, size } = scene.view;
@@ -539,5 +562,5 @@ export function createGraphics() {
     if (scene.caption) drawCaption(surface, scene.caption);
   }
 
-  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, topMetrics, drawCaption, draw };
+  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, drawCaption, draw };
 }
