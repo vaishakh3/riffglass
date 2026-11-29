@@ -1,19 +1,53 @@
-export function startPlayer(game, plans, core, graphics) {
+export function startPlayer(game, plans, core, graphics, createChaseEngine) {
   const get = id => document.getElementById(id);
   const canvas = document.querySelector('canvas');
-  const context = canvas.getContext('2d', { alpha: false });
   const start = get('start');
   const download = get('download');
   const mute = get('mute');
   const feedback = get('feedback');
-  if (!context) {
-    feedback.textContent = 'Canvas 2D is unavailable. Open the package in another browser.';
+  let drawFrame;
+  let gpuCanvas;
+
+  function useSoftware() {
+    if (gpuCanvas?.isConnected) gpuCanvas.replaceWith(canvas);
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) return;
+    canvas.dataset.renderer = 'software';
+    const surface = graphics.raster(canvas.width, canvas.height);
+    const image = new ImageData(surface.pixels, canvas.width, canvas.height);
+    drawFrame = (state, eventAge) => {
+      graphics.draw(surface, { kind: 'race', game, state, eventAge });
+      context.putImageData(image, 0, 0);
+    };
+  }
+
+  if (game.view === 'chase') {
+    try {
+      const engine = createChaseEngine(graphics);
+      gpuCanvas = canvas.cloneNode();
+      const renderer = engine.webgl(gpuCanvas, engine.geometry(game));
+      if (renderer) {
+        canvas.replaceWith(gpuCanvas);
+        gpuCanvas.dataset.renderer = 'webgl2';
+        drawFrame = (state, eventAge) => renderer.render(state, undefined, eventAge);
+        gpuCanvas.addEventListener('webglcontextlost', () => {
+          drawFrame = undefined;
+          useSoftware();
+          feedback.textContent = 'Graphics device lost. Using the software preview.';
+          paint();
+        }, { once: true });
+      }
+    } catch {
+      feedback.textContent = 'WebGL preview unavailable. Using the software preview.';
+    }
+  }
+  if (!drawFrame) useSoftware();
+  if (!drawFrame) {
+    feedback.textContent = 'The browser could not start a rendering context.';
     start.disabled = true;
     return;
   }
 
-  const surface = graphics.raster(canvas.width, canvas.height);
-  const image = new ImageData(surface.pixels, canvas.width, canvas.height);
   const evaluator = core.createEvaluator(plans);
   const storageKey = `riffglass.best.v1:${game.id}:${game.version}`;
   const arrows = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'];
@@ -56,11 +90,7 @@ export function startPlayer(game, plans, core, graphics) {
   const seconds = tick => `${(tick / game.tickRate).toFixed(2)} s`;
   function paint() {
     const state = race.snapshot();
-    graphics.draw(surface, {
-      kind: 'race', game, state: { ...state, steer: lastSteer, throttle: lastThrottle },
-      eventAge: (state.tick - lastGate) / game.tickRate,
-    });
-    context.putImageData(image, 0, 0);
+    drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle }, (state.tick - lastGate) / game.tickRate);
     get('gate').value = `${state.next - 1} / ${game.course.gates.length}`;
     get('timer').value = seconds(state.finishTick ?? state.tick);
     get('best').value = best ? seconds(best) : '—';

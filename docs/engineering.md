@@ -6,7 +6,7 @@ This documents the 0.1 prototype decisions against the 1.0 PRD. Public syntax an
 | --- | --- | --- |
 | A small typed language parsed and checked in Node.js, lowered to an inspectable expression plan | A JavaScript DSL would simplify tooling but would give host code access by default. A native frontend adds a bootstrap toolchain. The Node implementation can check units and report transitive host calls while running the same rule evaluator in headless and browser targets. | Module growth, edit latency or execution budgets justify another IR or runtime. |
 | Exact fractions for time and fixed integer millimeters for simulation | Floating-point seconds complicate frame boundaries and fractional rates. A third-party physics engine is a candidate for full physics. Integer integration gives the checkpoint fixture an exact tick and portable input replay. | The runtime needs general physics, interpolation or network synchronization beyond the current course model. |
-| Portable software geometry rasterization and optional system FFmpeg | Browser GPU and native engines are candidates for full rendering. The current renderer gives CLI and web one projection and palette, and isolates MP4 encoding behind PNG and WAV. | Profile comparison covers rigs, materials, depth, alpha, color, GPU fallback, throughput and licensed distribution. |
+| Batched WebGL2 chase preview, software delivery, and optional system FFmpeg | The chase preview uses a depth buffer, MSAA, shader lighting and a shared camera contract. The software renderer supports Canvas fallback, 2D and offline output. The benchmark matches WebGL2 shaders and geometry against Three.js. | Add GPU delivery once color, alpha, device recovery and performance are qualified across profiles. |
 | Stable module-path and declaration IDs, content digests for builds and takes | Generated UUIDs complicate clean generation. A path/name ID is easy to inspect, and versioned take snapshots preserve assets across rebuilds. Renames require an explicit migration when format compatibility is promised. | The public project schema introduces an identity migration or rename protocol. |
 
 ## Remaining 1.0 gates
@@ -18,7 +18,7 @@ This documents the 0.1 prototype decisions against the 1.0 PRD. Public syntax an
 | R3 Film | Seekable take clips, camera choice, cards, captions, stereo cue mix, PNG/WAV/MP4 | Production compositor, footage and narration, nested/retimed tracks, verified resume and delivery profiles, independent motion brief |
 | R4 Games | Shared fixed-tick rally in top-down and chase views, web packaging, typed capture and input replay | General ECS/physics, rich audio, native packaging, appearance rebinding and independently authored puzzle |
 | R5 Authoring | Source templates, static web player, CLI, local imports and manifest | Studio and language server, supported extension boundary, registry, installer and accessibility qualification |
-| R6 Release | Prototype smoke tests | Certified platforms, benchmarks, codec/licensing and distribution decisions, security review, and creator trials |
+| R6 Release | Prototype smoke tests and a reproducible Rover Rally browser benchmark | Certified platforms, production benchmarks, codec/licensing and distribution decisions, security review, and creator trials |
 
 ## Interchange and reproducibility
 

@@ -63,8 +63,10 @@ Timeline sequences concatenate clips. Clip boundaries are half-open. Output fram
 | GLB | Static colored triangles with positions and face normals, right-handed Y-up meters, positive Z forward in the game |
 | Collision JSON | Per-part axis-aligned boxes in source coordinates and mesh bounds |
 | PNG atlas | Eight evenly spaced directions in RGBA8 with angle, rectangle, and pixel pivot metadata |
-| Standalone HTML | Canvas 2D color rasterization for both game views, keyboard/touch/gamepad input, game take download, local best time |
+| Standalone HTML | WebGL2 chase preview with depth, shader lighting and MSAA where available. Software Canvas fallback and 2D view. Keyboard, touch and gamepad input, take download, and local best times. |
 | PNG frames and WAV | Random access RGBA8 frames and signed 16-bit interleaved stereo PCM at 48 kHz |
 | MP4 | FFmpeg H.264 and AAC-LC, yuv420p and BT.709 tags, with PNG and WAV intermediates available |
+
+The chase preview and offline renderer share camera projection and poses. The GPU preview has separate shading from the deterministic PNG/MP4 profile. [Renderer profiles and comparison](benchmarks/README.md)
 
 Per-target manifests record the toolchain version, a plan fingerprint that includes the engine code, declared take digests, output settings, and deliverable hashes. Builds reuse verified assets and web packages. Frame caches include dimensions and store a checksum per PNG. Rebuilds replace missing or corrupt artifacts. Encodes write a temporary MP4 and replace the destination after FFmpeg succeeds. Individual artifact writes use atomic replacement. [Engineering decisions and 1.0 acceptance gaps](engineering.md)

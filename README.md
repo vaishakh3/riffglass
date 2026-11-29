@@ -12,11 +12,36 @@ A statically typed creative programming language for procedural assets, games, a
 
 ![Rover Rally title card, rotating procedural Scout rover, and a sunset checkpoint captured from the Riffglass renderer](docs/media/rover-rally.gif)
 
-[**Run the demo**](#run-rover-rally) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+[**Run the demo**](#run-rover-rally) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
 
 </div>
 
 Riffglass treats a lap time, a mesh, and a camera cut as things you can put in source control. **Rover Rally**, the playable reference project, builds a procedural Scout rover and a pair of browser games. The race emits typed checkpoint events. A film can use an event to decide exactly when to cut.
+
+## Rover Rally vs Three.js
+
+Riffglass now runs the chase view in WebGL2 with depth testing, 4× MSAA on the measured profile, and shader lighting. The two renderers below draw the same 1,450 triangles with the same shader and camera at 640 × 360. **Riffglass used 66% less CPU submission time at p95** in this fixture. Both sustained the same browser frame cadence.
+
+| Metric | Riffglass WebGL2 | Three.js r187 |
+| --- | ---: | ---: |
+| CPU submission p50 / p95 | **0.040 / 0.080 ms** | 0.135 / 0.235 ms |
+| GPU clear + draw p50 / p95 | 0.241 / 0.674 ms | 0.260 / 0.956 ms |
+| Browser frame interval p50 / p95 | 16.665 / 16.670 ms | 16.665 / 16.670 ms |
+| Browser frame intervals over 20 ms | 0 / 718 | 0 / 718 |
+| Draw calls / triangles per frame | 1 / 1,450 | 1 / 1,450 |
+
+![Matched Rover Rally chase frames drawn by Riffglass WebGL2 and Three.js r187](docs/benchmarks/rover-rally-webgl2.png)
+
+Every RGB pixel matched across five sampled frames, covering **1,152,000 pixels**. Measurements came from headless Chrome 158 on an Apple M1 Max using ANGLE Metal. This is a comparison of one batched chase scene. Broader scenes and devices need separate runs. [Methodology](docs/benchmarks/README.md) · [Raw samples](docs/benchmarks/rover-rally-webgl2.json)
+
+| Asset-to-film check | Measured result |
+| --- | --- |
+| Change one wheel radius | 9 artifacts change, including both game packages and an authored trailer frame |
+| Rebuild after the edit | 19.4 ms median / 21.7 ms p95 over 12 timed edits |
+| Validate all 3 GLB exports | 0 errors, 0 warnings from Khronos glTF Validator |
+| Seek the recorded checkpoint shot | All 90 PNGs match when sampled out of order. The event lands on frame 30. |
+
+The edit timing covers the automated Riffglass build and one authored frame. The PRD’s paired creator comparison against a Three.js and media workflow is still open. [Production checks](docs/benchmarks/README.md#asset-and-production-checks)
 
 ## Run Rover Rally
 
