@@ -1,0 +1,179 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { z } from 'zod';
+import { Diagnostic } from '../diagnostic.mjs';
+import { projectService, sourcePath } from '../mcp/project-service.mjs';
+import { projectJobs } from '../mcp/jobs.mjs';
+import { hash, json, version } from '../project.mjs';
+import { editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob } from '../workspace-input.mjs';
+
+const maxRequestBytes = 2 * 1024 * 1024;
+const securityHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
+  ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+]);
+const requestHeader = z.strictObject({ action: z.string().min(1).max(40), input: z.unknown() });
+const byId = z.strictObject({ id: jobId });
+
+function diagnostic(error) {
+  if (typeof error?.code === 'string' && /^RG\d+$/.test(error.code)) {
+    return { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [] };
+  }
+  return { code: 'RG499', message: 'The local Studio operation failed.', notes: [] };
+}
+
+function send(response, status, type, body, headers = {}) {
+  response.writeHead(status, { ...securityHeaders, 'Content-Type': type, ...headers });
+  response.end(body);
+}
+
+function sendJson(response, status, data) {
+  send(response, status, 'application/json; charset=utf-8', json(data));
+}
+
+async function requestBody(request) {
+  const chunks = [];
+  let length = 0;
+  for await (const bytes of request) {
+    length += bytes.length;
+    if (length > maxRequestBytes) throw new Diagnostic('RG420', 'Studio request is too large.');
+    chunks.push(bytes);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new Diagnostic('RG420', 'Studio expected a JSON request.');
+  }
+}
+
+function validate(schema, input) {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new Diagnostic('RG420', 'Invalid Studio API input.', undefined,
+    parsed.error.issues.slice(0, 5).map(issue => `${issue.path.join('.') || 'request'}: ${issue.message}`));
+  return parsed.data;
+}
+
+export async function serveStudio(directory, { port = 0, allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
+  const project = projectService(directory);
+  const jobs = projectJobs(project.root, { chrome });
+  const key = randomBytes(32).toString('base64url');
+  const authorization = Buffer.from('Bearer ' + key);
+  const workspaceId = hash(project.root);
+  const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
+  const assets = new Map([...files].map(([path, [name, type]]) => [
+    path, { body: readFileSync(new URL(name, import.meta.url)), type },
+  ]));
+  const requireJobs = () => {
+    if (!allowJobs) throw new Diagnostic('RG414', 'Start Studio with --allow-jobs to run jobs.');
+  };
+  const edit = apply => options => {
+    if (apply && !allowWrite) throw new Diagnostic('RG414', 'Start Studio with --allow-write to save source.');
+    if (apply && jobs.busy()) throw new Diagnostic('RG412', 'Wait for the active jobs before saving source.');
+    return project.edit({ ...options, apply });
+  };
+  const actions = new Map([
+    ['project', [z.strictObject({}), () => {
+      try {
+        return { ...project.describe(), workspaceId, capabilities };
+      } catch (error) {
+        const manifest = JSON.parse(project.readManifest());
+        const entry = sourcePath(manifest.entry);
+        return { name: manifest.name ?? 'Riffglass project', entry, toolchain: version, workspaceId, capabilities,
+          files: [{ path: entry }], targets: [], diagnostic: diagnostic(error) };
+      }
+    }]],
+    ['source', [sourceInput, ({ path }) => project.source(path)]],
+    ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
+    ['edit_preview', [editInput, edit(false)]],
+    ['edit_apply', [editInput, edit(true)]],
+    ['preview', [previewInput, ({ target, frame, width, height }) => project.frame(target, frame, width, height)]],
+    ['job_list', [listInput, ({ limit }) => {
+      requireJobs();
+      return { jobs: jobs.list(limit) };
+    }]],
+    ['job_start', [jobInput, operation => {
+      requireJobs();
+      validateJob(operation, allowGPU);
+      return jobs.start(operation);
+    }]],
+    ['job_status', [byId, ({ id }) => {
+      requireJobs();
+      return jobs.status(id);
+    }]],
+    ['job_cancel', [byId, ({ id }) => {
+      requireJobs();
+      return jobs.cancel(id);
+    }]],
+  ]);
+  let host;
+  const http = createServer({ headersTimeout: 5000, requestTimeout: 10_000, keepAliveTimeout: 2000 }, async (request, response) => {
+    if (request.headers.host !== host) {
+      sendJson(response, 403, { ok: false });
+      return;
+    }
+    const asset = assets.get(request.url);
+    if (request.method === 'GET' && request.url === '/favicon.ico') {
+      send(response, 204, 'image/x-icon', '');
+      return;
+    }
+    if (request.method === 'GET' && asset) {
+      send(response, 200, asset.type, asset.body);
+      return;
+    }
+    if (request.method !== 'POST' || request.url !== '/api') {
+      sendJson(response, 404, { ok: false });
+      return;
+    }
+    const received = Buffer.from(request.headers.authorization ?? '');
+    if (request.headers.origin !== `http://${host}` || received.length !== authorization.length ||
+        !timingSafeEqual(received, authorization)) {
+      sendJson(response, 403, { ok: false });
+      return;
+    }
+    if (!/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
+      sendJson(response, 415, { ok: false });
+      return;
+    }
+    if (Number(request.headers['content-length']) > maxRequestBytes) {
+      sendJson(response, 413, { ok: false });
+      return;
+    }
+    try {
+      const { action, input } = validate(requestHeader, await requestBody(request));
+      const route = actions.get(action);
+      if (!route) throw new Diagnostic('RG420', 'Unknown Studio request.');
+      const [schema, run] = route;
+      const result = run(validate(schema, input));
+      if (action === 'preview') {
+        send(response, 200, 'image/png', result.bytes, {
+          'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
+        });
+      } else sendJson(response, 200, { ok: true, data: result });
+    } catch (error) {
+      if (!response.destroyed) sendJson(response, 400, { ok: false, diagnostic: diagnostic(error) });
+    }
+  });
+  http.listen(port, '127.0.0.1');
+  await once(http, 'listening');
+  host = `127.0.0.1:${http.address().port}`;
+  return {
+    url: `http://${host}/#${key}`,
+    close: async () => {
+      jobs.close();
+      const closed = once(http, 'close');
+      http.close();
+      http.closeAllConnections();
+      await closed;
+    },
+  };
+}

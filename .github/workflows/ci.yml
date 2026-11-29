@@ -26,3 +26,4 @@ jobs:
       - run: npm test
         env:
           RIFFGLASS_MEDIA_TEST: '1'
+          RIFFGLASS_STUDIO_TEST: '1'

@@ -9,16 +9,10 @@ import { projectService } from './project-service.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
+import {
+  editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob,
+} from '../workspace-input.mjs';
 
-const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
-const pathName = z.string().min(4).max(499);
-const digest = z.string().regex(/^[a-f0-9]{64}$/);
-const frameIndex = z.number().int().min(0).max(35_999);
-const jobId = z.uuid();
-const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
-const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
-const sourceInput = z.strictObject({ path: pathName });
-const targetInput = z.strictObject({ target: targetName });
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
 const diagnostic = z.object({
   code: z.string(), message: z.string(), location: position.optional(), notes: z.array(z.string()),
@@ -26,21 +20,6 @@ const diagnostic = z.object({
 const outputSchema = z.object({ ok: z.boolean(), data: z.record(z.string(), z.json()).optional(), diagnostics: z.array(diagnostic) });
 const mutable = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
-const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
-const jobInput = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
-  z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
-  z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
-    ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
-  z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
-  z.strictObject({
-    kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
-    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(36_000)]).optional(),
-    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(),
-  }),
-]);
-
 const mimeTypes = new Map([
   ['.png', 'image/png'], ['.html', 'text/html'], ['.json', 'application/json'], ['.take', 'application/json'],
   ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
@@ -112,8 +91,7 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
     tool(server, 'riffglass_preview_frame', 'Sample a zero-based frame of a video as a software PNG. This does not write any files.',
-      targetInput.extend({ frame: frameIndex, width: z.number().int().min(64).max(960).default(320),
-        height: z.number().int().min(64).max(540).default(180) }), readOnly,
+      previewInput, readOnly,
       ({ target, frame, width, height }) => {
         const preview = project.frame(target, frame, width, height);
         return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
@@ -153,15 +131,13 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
       };
       tool(server, 'riffglass_job_start', 'Queue a build, media import, scripted capture, replay verification, or film render. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
-          if (args.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled by the MCP launch configuration.');
-          if (args.frame !== undefined && args.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
-          if (args.range && args.range[0] >= args.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
+          validateJob(args, allowGPU);
           return result(jobs.start(args));
         });
       tool(server, 'riffglass_job_status', 'Read a queued, running, or completed toolchain job.',
         z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
       tool(server, 'riffglass_job_list', 'List the active queue and recent completed jobs from this project.',
-        z.strictObject({ limit: z.number().int().min(1).max(64).default(20) }), readOnly,
+        listInput, readOnly,
         ({ limit }) => result({ jobs: jobs.list(limit) }));
       tool(server, 'riffglass_job_wait', 'Wait up to ten seconds for a job result. Cancelling this request stops waiting.',
         z.strictObject({ id: jobId, waitMs: z.number().int().min(0).max(10_000).default(4000) }), readOnly,

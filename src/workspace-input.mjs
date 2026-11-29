@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import { Diagnostic } from './diagnostic.mjs';
+
+export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
+const pathName = z.string().min(4).max(499);
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const frameIndex = z.number().int().min(0).max(35_999);
+export const jobId = z.uuid();
+const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
+export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
+export const sourceInput = z.strictObject({ path: pathName });
+export const targetInput = z.strictObject({ target: targetName });
+export const previewInput = targetInput.extend({
+  frame: frameIndex,
+  width: z.number().int().min(64).max(960).default(320),
+  height: z.number().int().min(64).max(540).default(180),
+});
+export const listInput = z.strictObject({ limit: z.number().int().min(1).max(64).default(20) });
+const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
+const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
+export const jobInput = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('build'), target: targetName.optional() }),
+  z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
+  z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
+    ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
+  z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
+  z.strictObject({
+    kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
+    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(36_000)]).optional(),
+    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(),
+  }),
+]);
+
+export function validateJob(request, allowGPU) {
+  if (request.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled for this session.');
+  if (request.frame !== undefined && request.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
+  if (request.range && request.range[0] >= request.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
+}

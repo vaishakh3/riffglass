@@ -218,9 +218,15 @@ Configure your MCP host to launch that command over stdio. [Client configuration
 
 Open a Riffglass project with the repository's VS Code extension for syntax highlighting, live unit errors, type hovers, and cross-file navigation and rename. The extension uses the same compiler as the CLI. Other editors can launch `riffglass lsp --project /path/to/project` over stdio. [Setup and editor tests](docs/editor.md)
 
+## Open Studio
+
+Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub a film, inspect its scene hierarchy, jump from a target to source, and run capture or delivery jobs with the same toolchain used by the CLI and MCP. [Walkthrough and browser checks](docs/studio.md)
+
+![Riffglass Studio showing the Kinetic Signal camera cut, source bindings and timeline](docs/media/studio.png)
+
 ## Project status
 
-**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require Studio, a package registry, native builds, expanded media and game workflows, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
+**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require expanded Studio, media and game workflows, a package registry, native builds, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
 
 ```sh
 npm test
