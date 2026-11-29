@@ -24,6 +24,7 @@ Usage: riffglass <command> [target] [options]
   demo                  Build, capture and render the bundled Rover Rally sample
   mcp                   Serve MCP for a local project over stdio
   lsp                   Serve the source editor protocol for a local project over stdio
+  studio                Open the local authoring workspace in a browser
 
 Options:
   --project <directory>  Use this project (working directory by default)
@@ -39,9 +40,10 @@ Options:
   --png-only             Save PNGs and WAV without encoding MP4
   --renderer <profile>   Select software (default) or webgl for video
   --chrome <path>        Use this Chrome executable for WebGL delivery
-  --allow-write          Enable checked source writes through MCP
-  --allow-jobs           Enable local build, capture and render jobs through MCP
-  --allow-gpu            Enable WebGL jobs through MCP with --allow-jobs
+  --allow-write          Enable checked source writes through MCP or Studio
+  --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
+  --allow-gpu            Enable WebGL jobs with --allow-jobs
+  --port <number>        Bind Studio to this loopback port (random by default)
   --version              Print the toolchain version
   --help                 Show this guide
 
@@ -65,11 +67,12 @@ try {
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
       input: { type: 'string' },
+      port: { type: 'string' },
     },
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], demo: [0, 0], mcp: [0, 0], lsp: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome,
@@ -79,34 +82,48 @@ try {
   else if (!Object.hasOwn(arity, command)) throw new Diagnostic('RG000', `Unknown command ${command}. Run riffglass --help.`);
   else {
     const [min, max] = arity[command];
+    const localHost = ['mcp', 'studio'].includes(command);
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' :
-        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (command === 'mcp' && option === 'chrome');
+        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
-      if (command !== 'mcp' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp.`);
+      if (!localHost && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp and studio.`);
+    }
+    if (values.port !== undefined && (command !== 'studio' || !/^\d{1,5}$/.test(values.port) || Number(values.port) > 65_535)) {
+      throw new Diagnostic('RG000', '--port is available for studio and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
     }
-    if (values.chrome !== undefined && command !== 'mcp' && values.renderer !== 'webgl') {
+    if (values.chrome !== undefined && !localHost && values.renderer !== 'webgl') {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
     }
     if (command === 'init') {
       const created = initializeProject(name ?? values.project ?? '.', values.template);
       report(created, `Created ${created.template} project in ${created.output}`);
-    } else if (command === 'mcp') {
-      if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'MCP GPU jobs require --allow-jobs.');
-      if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', 'MCP --chrome requires --allow-gpu.');
-      const { serveAgent } = await import('../src/mcp/server.mjs');
-      serveAgent(values.project ?? '.', {
+    } else if (localHost) {
+      if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'GPU jobs require --allow-jobs.');
+      if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', '--chrome requires --allow-gpu for mcp and studio.');
+      const permissions = {
         allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
-      });
+      };
+      if (command === 'mcp') {
+        const { serveAgent } = await import('../src/mcp/server.mjs');
+        serveAgent(values.project ?? '.', permissions);
+      } else {
+        const { serveStudio } = await import('../src/studio/server.mjs');
+        const studio = await serveStudio(values.project ?? '.', { ...permissions, port: Number(values.port ?? 0) });
+        report({ url: studio.url }, `Riffglass Studio → ${studio.url}`);
+        const stop = () => { void studio.close(); };
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+      }
     } else if (command === 'lsp') {
       const { serveLanguage } = await import('../src/lsp/server.mjs');
       serveLanguage(values.project ?? '.');
