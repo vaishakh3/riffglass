@@ -124,6 +124,10 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     const timeline = await success('check', { target: 'CheckpointShot' });
     assert.equal(timeline.frames, 90);
     assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '2', takeEnd: '5', speed: '1' }]);
+    const peaks = await success('audio_peaks', { target: 'CheckpointShot', bins: 60 });
+    assert.equal(peaks.duration, '3');
+    assert.equal(peaks.peaks.length, 60);
+    assert.ok(peaks.peaks.slice(20, 24).some(([left, right]) => left === right && left > 0));
     const buildEntries = readdirSync(join(directory, 'build')).sort();
     const preview = await call('preview_frame', { target: 'CheckpointShot', frame: 30 });
     assert.equal(preview.structuredContent.data.time, '1');

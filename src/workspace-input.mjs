@@ -15,6 +15,7 @@ export const previewInput = targetInput.extend({
   width: z.number().int().min(64).max(960).default(320),
   height: z.number().int().min(64).max(540).default(180),
 });
+export const waveformInput = targetInput.extend({ bins: z.number().int().min(32).max(512).default(192) });
 export const listInput = z.strictObject({ limit: z.number().int().min(1).max(64).default(20) });
 const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);

@@ -60,7 +60,9 @@
     <section class="timeline" aria-labelledby="timeline-title">
       <div class="pane-head"><h2 id="timeline-title">Timeline</h2><span id="timeline-meta" class="muted"></span></div>
       <div id="track-scale" class="track-scale"><span>0 s</span><span id="timeline-end"></span></div>
+      <div id="overlay-tracks" class="overlay-tracks" aria-label="Video overlay tracks" hidden></div>
       <div class="track-shell"><div id="track" class="track"><span class="muted">Select a video target</span></div><div class="playhead" id="playhead" hidden></div></div>
+      <div id="waveform" class="waveform" hidden><span id="waveform-label">Stereo mix</span><canvas id="audio-peaks" width="576" height="38" role="img" aria-label="Left and right peak levels"></canvas></div>
       <label class="sr-only" for="scrub">Timeline position</label><input type="range" id="scrub" min="0" max="0" value="0" disabled>
     </section>
   </main>

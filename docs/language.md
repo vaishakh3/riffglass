@@ -60,6 +60,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `compose([clips])` wraps a sequence as one clip. `clip.trim(start, end)` takes a half-open window in that clip’s current playback time. Trims and speed ratios can wrap nested sequences. Rendering and the audio mix share the same normalized clip intervals.
 - `footage(source, sound = true)` plays an imported MP4. `still(source, duration)` holds an imported PNG or JPEG. `clip.narrate(source, at, gain = 1, pan = 0)` mixes an imported WAV from a time in the clip. [Media profile and example](media.md)
 - `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
+- `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Simulation, captures and film samples

@@ -26,7 +26,7 @@ fn distance() -> Length {
 const sample: Lamp = signal(distance = 1m)
 const power: Length = sample.scale
 const many: List<Lamp> = [sample]
-const label = "a { // literal"
+const banner = "a { // literal"
  // and a } comment [
 `;
 
@@ -159,7 +159,7 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   const formatting = await lsp.request('formatting', main, { options: { tabSize: 2, insertSpaces: true } });
   assert.equal(formatting.length, 1);
   assert.match(formatting[0].newText, /\n  var cursor = distance\n  if true \{\n    cursor/);
-  assert.ok(formatting[0].newText.endsWith('const label = "a { // literal"\n// and a } comment [\n'));
+  assert.ok(formatting[0].newText.endsWith('const banner = "a { // literal"\n// and a } comment [\n'));
   await lsp.change(main, 5, [{ text: formatting[0].newText }]);
   assert.deepEqual(await lsp.request('formatting', main, { options: { tabSize: 2, insertSpaces: true } }), []);
   assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), source);

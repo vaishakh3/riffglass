@@ -13,6 +13,11 @@ export function createGraphics() {
   ];
   const shade = (hex, scale) => `#${rgba(hex).slice(0, 3)
     .map(value => Math.max(0, Math.min(255, Math.round(value * scale))).toString(16).padStart(2, '0')).join('')}`;
+  const linear = Float64Array.from({ length: 256 }, (_, code) => {
+    const value = code / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const srgb = value => 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const minus = (a, b) => a.map((value, axis) => value - b[axis]);
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
@@ -145,6 +150,24 @@ export function createGraphics() {
         }
       }
     }
+    function composite(source, left, top, opacity) {
+      for (let y = 0; y < source.height; y++) {
+        for (let x = 0; x < source.width; x++) {
+          const from = (y * source.width + x) * 4;
+          const to = ((top + y) * width + left + x) * 4;
+          const front = source.pixels[from + 3] * opacity / 255;
+          if (!front) continue;
+          const back = pixels[to + 3] * (1 - front) / 255;
+          const alpha = front + back;
+          for (let channel = 0; channel < 3; channel++) {
+            const rgb = source.pixels[from + channel];
+            pixels[to + channel] = back === 0 ? rgb :
+              srgb((linear[rgb] * front + linear[pixels[to + channel]] * back) / alpha);
+          }
+          pixels[to + 3] = alpha * 255;
+        }
+      }
+    }
     let depth;
     function triangle(a, b, c, hex) {
       depth ??= new Float64Array(width * height).fill(-Infinity);
@@ -185,7 +208,7 @@ export function createGraphics() {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, picture, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -543,7 +566,25 @@ export function createGraphics() {
   }
 
   function draw(surface, scene) {
-    if (scene.kind === 'card') card(surface, scene);
+    if (scene.kind === 'layered') {
+      draw(surface, scene.base);
+      for (const { scene: overlay, rectangle, opacity } of scene.layers) {
+        const x = Math.round(rectangle.x * surface.width);
+        const y = Math.round(rectangle.y * surface.height);
+        const width = Math.min(surface.width, Math.round((rectangle.x + rectangle.width) * surface.width)) - x;
+        const height = Math.min(surface.height, Math.round((rectangle.y + rectangle.height) * surface.height)) - y;
+        if (width <= 0 || height <= 0) continue;
+        const layer = raster(width, height);
+        draw(layer, overlay);
+        surface.composite(layer, x, y, opacity);
+      }
+    }
+    else if (scene.kind === 'label') {
+      const fit = surface.width / Math.max(1, [...scene.text].length * 6);
+      const scale = Math.max(1, Math.floor(Math.min(scene.size / 5, surface.height / 5, fit)));
+      surface.text(scene.text, surface.width / 2, (surface.height - scale * 5) / 2, scale, scene.color, 'center');
+    }
+    else if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.kind === 'media') surface.picture(scene.picture);
     else if (scene.kind === 'scene3d') drawScene3d(surface, scene);

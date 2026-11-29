@@ -174,13 +174,32 @@ export function sampleBoundary(time, sampleRate = 48_000) {
   return time.n * BigInt(sampleRate) / time.d;
 }
 
+function gainWindows(envelopes, rate) {
+  return (envelopes ?? []).map(({ start, end, fadeIn, fadeOut, gain }) => ({
+    start: core.asNumber(start) * rate, end: core.asNumber(end) * rate,
+    inSamples: core.asNumber(fadeIn) * rate, outSamples: core.asNumber(fadeOut) * rate, gain,
+  }));
+}
+
+function gainAt(index, windows) {
+  let result = 1;
+  for (const { start, end, inSamples, outSamples, gain } of windows) {
+    const entry = inSamples ? Math.max(0, Math.min(1, (index - start) / inSamples)) : 1;
+    const exit = outSamples ? Math.max(0, Math.min(1, (end - index) / outSamples)) : 1;
+    result *= gain * entry * exit;
+  }
+  return result;
+}
+
 export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration) {
   const first = sampleBoundary(from, sampleRate);
   const last = sampleBoundary(until, sampleRate);
   const count = Number(last - first);
   const mix = new Float64Array(count);
-  for (const { clip, start } of timeline.segments) {
+  const firstIndex = Number(first);
+  for (const { clip, start, envelopes } of timeline.cueSegments ?? timeline.segments) {
     if (clip.kind !== 'take') continue;
+    const windows = gainWindows(envelopes, sampleRate);
     const clipEnd = sampleBoundary(core.add(start, clip.duration), sampleRate);
     for (const event of clip.take.events) {
       const time = core.tickTime(event.tick, clip.take.tickRate);
@@ -193,12 +212,13 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
       for (let i = begin; i < length; i++) {
         const t = i / sampleRate;
         const envelope = Math.min(1, t * 700) * Math.max(0, 1 - t / 0.22) ** 2;
-        mix[Number(cue - first) + i] += envelope * (Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08);
+        const volume = gainAt(Number(cue) + i, windows);
+        mix[Number(cue - first) + i] += volume * envelope * (Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08);
       }
     }
   }
   const right = timeline.audio?.length ? mix.slice() : mix;
-  for (const { media, start, end, sourceStart, speed, gain, pan } of timeline.audio ?? []) {
+  for (const { media, start, end, sourceStart, speed, gain, pan, envelopes } of timeline.audio ?? []) {
     const cue = sampleBoundary(start, sampleRate);
     const stop = sampleBoundary(end, sampleRate);
     const begin = Math.max(0, Number(cue - first));
@@ -208,14 +228,16 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
     const leftGain = gain * (1 - Math.max(0, pan));
     const rightGain = gain * (1 + Math.min(0, pan));
     const offset = Number(first - cue);
+    const windows = gainWindows(envelopes, sampleRate);
     for (let i = begin; i < finish; i++) {
       const position = initial + (i + offset) * step;
       const sample = Math.floor(position);
       const interpolation = position - sample;
       const left = media.audio(sample, 0);
       const rightSample = media.audio(sample, 1);
-      mix[i] += leftGain * (left + (media.audio(sample + 1, 0) - left) * interpolation);
-      right[i] += rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
+      const volume = gainAt(firstIndex + i, windows);
+      mix[i] += volume * leftGain * (left + (media.audio(sample + 1, 0) - left) * interpolation);
+      right[i] += volume * rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
     }
   }
   const wav = Buffer.alloc(44 + count * 4);
@@ -236,4 +258,20 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
     wav.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 46 + i * 4);
   }
   return wav;
+}
+
+export function waveformPeaks(timeline, until, bins, sampleRate = 48_000) {
+  const data = mixWav(timeline, sampleRate, core.zero, until);
+  const frames = (data.length - 44) / 4;
+  return Array.from({ length: bins }, (_, bin) => {
+    let left = 0;
+    let right = 0;
+    const start = Math.floor(frames * bin / bins);
+    const end = Math.floor(frames * (bin + 1) / bins);
+    for (let i = start; i < end; i++) {
+      left = Math.max(left, Math.abs(data.readInt16LE(44 + 4 * i)));
+      right = Math.max(right, Math.abs(data.readInt16LE(46 + 4 * i)));
+    }
+    return [left / 32767, right / 32767];
+  });
 }

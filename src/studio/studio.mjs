@@ -7,7 +7,7 @@ const status = get('status');
 const access = get('access');
 const activeJobs = new Set(['queued', 'running', 'cancelling']);
 const kinds = { Mesh: 'GLB', Game: 'GAME', Video: 'FILM' };
-const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage' };
+const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', label: 'Text' };
 const accessKey = 'riffglass:studio-token';
 let token = location.hash.slice(1);
 try {
@@ -222,11 +222,13 @@ function showInspector() {
   if (segments) {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
-    if (segment?.projection || segment?.caption) {
+    const overlayCount = (targetInfo.overlays ?? []).filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
+    if (segment?.projection || segment?.caption || overlayCount) {
       const summary = detailsHeading('Current clip');
       const properties = [];
       if (segment.projection) properties.push(['Camera', segment.projection]);
       if (segment.caption) properties.push(['Caption', segment.caption]);
+      if (overlayCount) properties.push(['Overlays', overlayCount]);
       summary.append(propertyList(properties));
       panel.append(summary);
     }
@@ -280,7 +282,11 @@ function timeline() {
   get('timeline-meta').textContent = enabled ? `${targetInfo.frames} frames · ${targetInfo.fps} fps` : '';
   get('timeline-end').textContent = enabled ? `${number(targetInfo.duration).toFixed(3)} s` : '';
   get('playhead').hidden = !enabled;
+  get('waveform').hidden = true;
   const track = get('track');
+  const overlayTracks = get('overlay-tracks');
+  overlayTracks.replaceChildren();
+  overlayTracks.hidden = !targetInfo?.overlays?.length;
   if (!enabled) {
     track.replaceChildren(make('span', selected?.type === 'Video' ? 'Waiting for inputs' : 'Select a video target', 'muted'));
     return;
@@ -297,6 +303,51 @@ function timeline() {
     });
     return button;
   }));
+  const lanes = [];
+  const duration = number(targetInfo.duration);
+  for (const layer of (targetInfo.overlays ?? []).toSorted((a, b) => number(a.start) - number(b.start))) {
+    const start = number(layer.start);
+    const end = number(layer.end);
+    let lane = lanes.find(row => row.end <= start);
+    if (!lane) {
+      lane = { element: make('div', undefined, 'overlay-lane') };
+      lanes.push(lane);
+      overlayTracks.append(lane.element);
+    }
+    lane.end = end;
+    const text = number(layer.fade) > 0 ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
+    const clip = make('button', text);
+    clip.type = 'button';
+    clip.style.left = (start / duration * 100) + '%';
+    clip.style.width = ((end - start) / duration * 100) + '%';
+    clip.title = `${text} · ${layer.start}–${layer.end} s`;
+    clip.addEventListener('click', () => {
+      stop();
+      void showFrame(Math.ceil(start * number(targetInfo.fps) - 0.00001));
+    });
+    lane.element.append(clip);
+  }
+}
+
+async function waveform(sequence, target) {
+  try {
+    const data = await api('waveform', { target });
+    if (sequence !== lastTargetRequest || !data.peaks.some(pair => pair.some(peak => peak > 0))) return;
+    const canvas = get('audio-peaks');
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#b797db';
+    const step = canvas.width / data.peaks.length * number(data.duration) / number(targetInfo.duration);
+    for (const [index, [left, right]] of data.peaks.entries()) {
+      const x = index * step;
+      context.fillRect(x, 20 - left * 16, Math.max(1, step - 1), left * 16);
+      context.fillRect(x, 21, Math.max(1, step - 1), right * 16);
+    }
+    get('waveform-label').textContent = number(data.duration) < number(targetInfo.duration) ?
+      'Stereo mix · first 30 s' : 'Stereo mix';
+    get('waveform').hidden = false;
+  } catch { /* Picture preview and jobs remain available when the waveform request fails. */ }
 }
 
 function transport(index) {
@@ -371,7 +422,10 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
     showInspector();
     timeline();
     announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
-    if (info.frames) await showFrame(index);
+    if (info.frames) {
+      await showFrame(index);
+      if (sequence === lastTargetRequest) void waveform(sequence, target.name);
+    }
   } catch (problem) {
     if (sequence !== lastTargetRequest) return;
     get('view-empty').querySelector('p').textContent = 'Preview is waiting for a checked target.';

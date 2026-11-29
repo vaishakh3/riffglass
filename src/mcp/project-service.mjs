@@ -4,7 +4,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
-import { framePng } from '../artifacts.mjs';
+import { framePng, waveformPeaks } from '../artifacts.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
@@ -104,6 +104,11 @@ export function projectService(directory) {
           })),
         } : {}),
       })),
+      ...(timeline.overlays.length ? { overlays: timeline.overlays.map(layer => ({
+        start: core.show(layer.start), end: core.show(layer.end), opacity: layer.opacity,
+        rectangle: layer.rectangle, fade: core.show(layer.fade),
+        kinds: [...new Set(layer.track.segments.map(segment => segment.clip.kind))],
+      })) } : {}),
       ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({
         start: core.show(layer.start), end: core.show(layer.end), sourceStart: core.show(layer.sourceStart),
         speed: core.show(layer.speed), gain: layer.gain, pan: layer.pan,
@@ -121,6 +126,15 @@ export function projectService(directory) {
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
     return { bytes, meta: { target, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
+  }
+
+  function waveform(target, bins) {
+    const { item, plan } = findTarget(target);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    const limit = core.fraction(30n);
+    const until = core.compare(timeline.duration, limit) > 0 ? limit : timeline.duration;
+    return { target, duration: core.show(until), sampleRate: 48_000, peaks: waveformPeaks(timeline, until, bins) };
   }
 
   function ensureRevision(path, expected) {
@@ -165,5 +179,5 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, edit };
+  return { root, describe, source, readManifest, inspect, frame, waveform, edit };
 }
