@@ -228,7 +228,7 @@ export function createGraphics() {
     const distance = camera?.distance ?? 4.4;
     const angle = (camera?.angle ?? 10) * Math.PI / 180;
     const eye = [x - Math.sin(angle) * distance, 1.7 + distance * 0.13, z - Math.cos(angle) * distance];
-    const horizon = Math.floor(h * 0.49);
+    const horizon = Math.floor(h * 0.43);
     const project = projection({ x: eye[0], y: eye[1], z: eye[2], angle, focal: h * 0.88, centerX: w / 2, horizon });
     backdrop(surface, horizon, angle * -130);
     const half = course.width / 2000;

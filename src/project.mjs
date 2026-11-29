@@ -12,6 +12,21 @@ export const hash = data => createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs'];
+const engineFiles = {
+  Game: ['player.html', 'player.mjs', 'web.mjs'],
+  Mesh: ['artifacts.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs'],
+};
+const engineDigests = new Map();
+
+function engineDigest(type) {
+  if (!engineDigests.has(type)) {
+    const files = [...sharedEngine, ...engineFiles[type]];
+    engineDigests.set(type, hash(files.map(file => hash(readFileSync(new URL(file, import.meta.url)))).join('/')));
+  }
+  return engineDigests.get(type);
+}
 
 function relativePath(path) {
   return typeof path === 'string' && path.length < 500 &&
@@ -178,7 +193,8 @@ export function loadProject(directory, sources = new Map()) {
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const encode = (key, entry) => ['loc', 'refs', 'effects'].includes(key) ? undefined : entry;
     const language = JSON.stringify(declarations, encode);
-    const fingerprint = hash(JSON.stringify({ version, language, inputs: [...inputs], file: item.path }));
+    const engine = engineDigest(item.type);
+    const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
     return { item, value, fps, evaluator, language, fingerprint, inputs: Object.fromEntries(inputs) };
   }
 
