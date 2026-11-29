@@ -61,9 +61,10 @@ Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shu
 | Film profile | Riffglass | Three.js |
 | --- | ---: | ---: |
 | 640 × 360 render and PNG throughput | 173.8 fps | 166.4 fps |
-| 1920 × 1080 render and PNG throughput | 36.9 fps | 36.8 fps |
+| 1920 × 1080 render and PNG throughput, one context | 36.9 fps | 36.8 fps |
+| 1920 × 1080 verified PNG throughput, two contexts | 56.0 fps | 55.4 fps |
 
-The timed stage covers GPU drawing and browser PNG capture. At 1080p the pipelines delivered essentially the same throughput. [Film methodology](docs/benchmarks/README.md#film-frame-delivery) · [360p samples and frame hashes](docs/benchmarks/checkpoint-film.json) · [1080p samples and frame hashes](docs/benchmarks/checkpoint-film-1080p.json)
+The timed stage covers GPU drawing and browser PNG capture. The two-context run also includes hashing and capture-context initialization. At 1080p the pipelines delivered essentially the same throughput. [Film methodology](docs/benchmarks/README.md#film-frame-delivery) · [360p samples and frame hashes](docs/benchmarks/checkpoint-film.json) · [1080p samples and frame hashes](docs/benchmarks/checkpoint-film-1080p.json) · [Matched two-context run](docs/benchmarks/checkpoint-film-dual-context.json)
 
 **Parallel 1080p delivery took 4.30 s median**, down from 5.91 s with one capture context. Verified re-delivery took **65 ms median**. All runs produced the same H.264/AAC movie bytes. The warm run verified all 90 PNGs and the published WAV and MP4 by SHA-256. It skipped browser startup, rasterization and re-encoding, and returned the byte-identical 90-frame movie. [Parallel delivery timings](docs/benchmarks/delivery-cache.json) · [Single-context timings](docs/benchmarks/delivery-cache-single.json)
 

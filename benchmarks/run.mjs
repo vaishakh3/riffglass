@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { cpus, platform, arch, release, totalmem } from 'node:os';
+import { performance } from 'node:perf_hooks';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +14,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
   view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
-  swiftshader: { type: 'boolean' }, film: { type: 'boolean' },
+  swiftshader: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
 assert.ok(['chase', 'top'].includes(view), 'Choose --view chase or --view top.');
@@ -26,6 +27,7 @@ const frames = values.smoke ? 30 : 360;
 const order = ['riffglass', 'three', 'three', 'riffglass'];
 assert.ok(!values.film || (view === 'chase' && !values.image && !values.smoke),
   'Use --film with the chase scene and omit --image and --smoke.');
+assert.ok(!values['dual-context'] || values.film, 'Use --dual-context with --film.');
 function gameplayFixture() {
   const project = loadProject(resolve(root, 'templates/rover-rally'));
   const { value: game, evaluator } = project.game(view === 'top' ? 'TimeTrial2D' : 'TimeTrial3D');
@@ -71,7 +73,7 @@ function summarize(numbers) {
     over20ms: sorted.filter(value => value > 20).length };
 }
 
-async function measureFilm(page) {
+async function measureFilm(pages) {
   assert.deepEqual([samples.length, eventFrame], [90, 30]);
   const sequential = samples.map((_, index) => index);
   const shuffled = sequential.map(index => (index * 37 + 11) % sequential.length);
@@ -79,20 +81,30 @@ async function measureFilm(page) {
   let canonical;
   for (const [pass, name] of order.entries()) {
     const indices = pass < 2 ? sequential : shuffled;
-    const { hashes, ...run } = await page.evaluate(args => window.measureFilm(...args), [name, indices]);
+    const start = performance.now();
+    const parts = await Promise.all(pages.map((page, index) => {
+      const assigned = indices.filter((_, frame) => Math.floor(frame / 4) % pages.length === index);
+      return page.evaluate(args => window.measureFilm(...args), [name, assigned]);
+    }));
+    const wallMs = performance.now() - start;
+    const hashes = parts.flatMap(part => part.hashes).toSorted(([a], [b]) => a - b);
     canonical ??= hashes;
     assert.deepEqual(hashes, canonical, 'Frame hashes changed across renderer or seek order.');
-    runs.push({ ...run, order: pass < 2 ? 'sequential' : 'shuffled' });
+    assert.ok(parts.every(part => JSON.stringify(part.profile) === JSON.stringify(parts[0].profile)));
+    runs.push({ name, profile: parts[0].profile, durations: parts.flatMap(part => part.durations),
+      bytes: parts.reduce((sum, part) => sum + part.bytes, 0), wallMs,
+      order: pass < 2 ? 'sequential' : 'shuffled' });
   }
   const results = Object.fromEntries([...new Set(order)].map(name => {
     const group = runs.filter(run => run.name === name);
     const durations = group.flatMap(run => run.durations);
+    const passTimeMs = group.map(run => pages.length > 1 ? run.wallMs : run.durations.reduce((total, batch) => total + batch.ms, 0));
     return [name, {
       profile: group[0].profile,
       batchTimeMs: summarize(durations.filter(batch => batch.count === 8).map(batch => batch.ms)),
-      passTimeMs: group.map(run => run.durations.reduce((total, batch) => total + batch.ms, 0)),
+      passTimeMs,
       pngBytes: group[0].bytes,
-      framesPerSecond: 1000 * 2 * samples.length / durations.reduce((total, batch) => total + batch.ms, 0),
+      framesPerSecond: 1000 * 2 * samples.length / passTimeMs.reduce((total, elapsed) => total + elapsed, 0),
     }];
   }));
   assert.deepEqual(results.riffglass.profile, results.three.profile);
@@ -136,33 +148,38 @@ const browser = await chromium.launch({
   args: values.swiftshader ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 1312, height: 460 }, deviceScaleFactor: 1 });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  // Static, isolated origin supplied entirely in-process. No external requests.
-  await page.route('**/*', async route => {
-    const url = new URL(route.request().url());
-    const asset = url.origin === 'https://riffglass.test' ? routes.get(url.pathname) : null;
-    if (!asset) return route.abort();
-    await route.fulfill({
-      ...(asset.path ? { path: asset.path } : { body: asset.body }),
-      contentType: asset.type,
-      headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+  async function openFixture() {
+    const page = await browser.newPage({ viewport: { width: 1312, height: 460 }, deviceScaleFactor: 1 });
+    page.on('pageerror', error => errors.push(error.message));
+    // Static, isolated origin supplied entirely in-process. No external requests.
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      const asset = url.origin === 'https://riffglass.test' ? routes.get(url.pathname) : null;
+      if (!asset) return route.abort();
+      await route.fulfill({
+        ...(asset.path ? { path: asset.path } : { body: asset.body }),
+        contentType: asset.type,
+        headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' },
+      });
     });
-  });
-  await page.goto('https://riffglass.test/');
-  await page.waitForFunction(() => window.benchmarkReady, undefined, { timeout: 15_000 }).catch(error => {
-    throw new Error(`Benchmark page failed to start. ${errors.join('; ')}`, { cause: error });
-  });
-  const { three, isolate } = await page.evaluate(() => window.benchmarkReady);
-  assert.equal(isolate, true);
-  const evidence = await (values.film ? measureFilm(page) : measureGame(page));
+    await page.goto('https://riffglass.test/');
+    await page.waitForFunction(() => window.benchmarkReady, undefined, { timeout: 15_000 }).catch(error => {
+      throw new Error(`Benchmark page failed to start. ${errors.join('; ')}`, { cause: error });
+    });
+    const { three, isolate } = await page.evaluate(() => window.benchmarkReady);
+    assert.equal(isolate, true);
+    return { page, three };
+  }
+  const { page, three } = await openFixture();
+  const pages = values['dual-context'] ? [page, (await openFixture()).page] : [page];
+  const evidence = await (values.film ? measureFilm(pages) : measureGame(page));
   assert.deepEqual(errors, []);
 
   const report = {
     engine: { three: `r${three}`, chrome: browser.version(), node: process.versions.node, headless: !values.headed },
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, memoryBytes: totalmem() },
-    profile: { view, width, height, ...(values.film ? { batch: 8 } : { warmup, frames }), order,
+    profile: { view, width, height, ...(values.film ? { batch: 8, contexts: pages.length } : { warmup, frames }), order,
       fixture: createHash('sha256').update(fixture).digest('hex') },
     ...evidence,
   };
