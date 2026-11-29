@@ -37,3 +37,14 @@ The scene is deliberately a small batch with project-specific shaders. This isol
 - Workflow latency is a machine measurement. The PRD’s paired, human edit-time comparison against an experienced Three.js and media workflow requires a separate creator trial.
 
 [Raw timings and checks](rover-rally-webgl2.json) · [Side-by-side frame](rover-rally-webgl2.png)
+
+
+## Static GLB export
+
+```sh
+npm run benchmark:assets -- --output /tmp/riffglass-glb.json
+```
+
+The exporter test runs on Node without a browser. It prepares one shared set of indexed positions, normals, material groups, and bounds for each of four assets. The Three.js baseline builds a single indexed `BufferGeometry` with material groups and uses the stock `GLTFExporter`. A minimal Node adapter supplies the browser’s `FileReader` operation. The largest fixture merges 24 copies of the high-detail rover. [Three.js GLTFExporter](https://threejs.org/docs/pages/GLTFExporter.html)
+
+After 64 warmup exports per engine per asset, two 64-sample runs per engine measure encoding to GLB bytes in memory. They exclude procedural generation, input buffer setup, disk I/O, validation and reimport. Both outputs are validated by Khronos and independently reloaded with `GLTFLoader`. The comparison hashes every indexed position and normal in triangle order per material and compares decoded material values. The geometry check preserves winding and catches changes hidden by file-size and triangle-count comparisons. This profile covers solid-material static geometry. [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) · [Raw export samples and geometry hashes](glb-export.json)

@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import { endianness } from 'node:os';
 import { createGraphics } from './graphics.mjs';
 import { core, hash, json, version } from './project.mjs';
 
@@ -8,6 +9,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
   return value;
 });
+const littleEndian = endianness() === 'LE';
 
 function chunk(tag, data) {
   const result = Buffer.allocUnsafe(data.length + 12);
@@ -35,14 +37,54 @@ export function png({ width, height, pixels }) {
   ]);
 }
 
-const srgbToLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-
-export function glb(mesh, name) {
+export function meshBuffers(mesh) {
   const groups = new Map();
+  const vertices = new Map();
+  const positions = [];
+  const normals = [];
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
     if (!groups.has(part.color)) groups.set(part.color, []);
-    groups.get(part.color).push(...graphics.faces(part));
+    const indices = groups.get(part.color);
+    for (const face of graphics.faces(part)) {
+      const normal = face.normal.map(Math.fround);
+      const polygon = face.points.map(point => {
+        for (let axis = 0; axis < 3; axis++) {
+          min[axis] = Math.min(min[axis], point[axis]);
+          max[axis] = Math.max(max[axis], point[axis]);
+        }
+        const position = point.map(Math.fround);
+        const key = position.join(',') + '/' + normal.join(',');
+        if (!vertices.has(key)) {
+          vertices.set(key, positions.length / 3);
+          positions.push(...position);
+          normals.push(...normal);
+        }
+        return vertices.get(key);
+      });
+      for (let index = 1; index + 1 < polygon.length; index++) {
+        indices.push(polygon[0], polygon[index], polygon[index + 1]);
+      }
+    }
   }
+  const Index = vertices.size <= 65535 ? Uint16Array : Uint32Array;
+  return {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    min, max,
+    groups: [...groups].map(([color, indices]) => ({ color, indices: Index.from(indices) })),
+  };
+}
+
+export function linearColor(hex) {
+  return [1, 3, 5].map(index => {
+    const value = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+}
+
+export function encodeGlb({ positions, normals, groups, min, max }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
@@ -50,42 +92,38 @@ export function glb(mesh, name) {
   const primitives = [];
   let byteLength = 0;
 
-  function accessor(points, positions = false) {
-    const bytes = Buffer.allocUnsafe(points.length * 12);
-    const min = [Infinity, Infinity, Infinity];
-    const max = [-Infinity, -Infinity, -Infinity];
-    for (const [index, point] of points.entries()) {
-      point.forEach((value, axis) => {
-        const encoded = Math.fround(value);
-        bytes.writeFloatLE(encoded, (index * 3 + axis) * 4);
-        if (positions) {
-          min[axis] = Math.min(min[axis], encoded);
-          max[axis] = Math.max(max[axis], encoded);
-        }
-      });
+  function accessor(array, type, components, componentType, target, limits = {}) {
+    let bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength);
+    if (!littleEndian) {
+      bytes = Buffer.from(bytes);
+      if (array.BYTES_PER_ELEMENT === 2) bytes.swap16();
+      else bytes.swap32();
     }
-    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target: 34962 });
-    byteLength += bytes.length;
+    const extra = (4 - bytes.length % 4) % 4;
+    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target });
+    byteLength += bytes.length + extra;
     buffers.push(bytes);
+    if (extra) buffers.push(Buffer.alloc(extra));
     accessors.push({
-      bufferView: bufferViews.length - 1, componentType: 5126, count: points.length, type: 'VEC3',
-      ...(positions ? { min, max } : {}),
+      bufferView: bufferViews.length - 1, componentType, count: array.length / components, type, ...limits,
     });
     return accessors.length - 1;
   }
 
-  for (const [color, faces] of groups) {
-    const positions = [];
-    const normals = [];
-    for (const face of faces) {
-      for (let index = 1; index + 1 < face.points.length; index++) {
-        positions.push(face.points[0], face.points[index], face.points[index + 1]);
-        normals.push(face.normal, face.normal, face.normal);
-      }
-    }
-    const rgb = [1, 3, 5].map(index => srgbToLinear(Number.parseInt(color.slice(index, index + 2), 16) / 255));
-    materials.push({ name: color, pbrMetallicRoughness: { baseColorFactor: [...rgb, 1], metallicFactor: 0, roughnessFactor: 0.8 } });
-    primitives.push({ attributes: { POSITION: accessor(positions, true), NORMAL: accessor(normals) }, material: materials.length - 1 });
+  const attributes = {
+    POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
+    NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
+  };
+
+  for (const { color, indices } of groups) {
+    materials.push({
+      name: color,
+      pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1], metallicFactor: 0, roughnessFactor: 0.8 },
+    });
+    primitives.push({
+      attributes, indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
+      material: materials.length - 1,
+    });
   }
   const document = Buffer.from(JSON.stringify({
     asset: { version: '2.0', generator: `Riffglass ${version}` },
@@ -107,10 +145,11 @@ export function glb(mesh, name) {
 }
 
 export function assetFiles(mesh, name) {
-  const bounds = graphics.bounds(mesh);
+  const buffers = meshBuffers(mesh);
+  const bounds = buffers.min.map((min, axis) => [min, buffers.max[axis]]);
   const { sheet, frames } = graphics.atlas(mesh);
   return {
-    mesh: glb(mesh, name),
+    mesh: encodeGlb(buffers, name),
     collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({ type: 'box', center: part.center, size: part.size })) }),
     atlas: png(sheet),
     sprites: json({ format: 'riffglass.atlas/1', width: sheet.width, height: sheet.height, frames }),

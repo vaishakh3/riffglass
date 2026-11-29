@@ -60,7 +60,7 @@ Timeline sequences concatenate clips. Clip boundaries are half-open. Output fram
 
 | Output | Current subset |
 | --- | --- |
-| GLB | Static colored triangles with positions and face normals, right-handed Y-up meters, positive Z forward in the game |
+| GLB | Indexed static colored triangles with shared position and normal buffers, right-handed Y-up meters, positive Z forward in the game |
 | Collision JSON | Per-part axis-aligned boxes in source coordinates and mesh bounds |
 | PNG atlas | Eight evenly spaced directions in RGBA8 with angle, rectangle, and pixel pivot metadata |
 | Standalone HTML | WebGL2 chase preview with depth, shader lighting and MSAA where available. Software Canvas fallback and 2D view. Keyboard, touch and gamepad input, take download, and local best times. |

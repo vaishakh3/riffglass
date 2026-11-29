@@ -12,7 +12,8 @@
   "scripts": {
     "test": "node --test",
     "demo": "node bin/riffglass.mjs demo",
-    "benchmark": "node benchmarks/run.mjs"
+    "benchmark": "node benchmarks/run.mjs",
+    "benchmark:assets": "node benchmarks/asset-export.mjs"
   },
   "files": [
     "bin",
