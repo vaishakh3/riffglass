@@ -1,6 +1,7 @@
 use "kit.rg"
 
-const wheelRadius = 0.29m
+const wheelRadius: Length = control(0.29m, min = 0.20m, max = 0.45m, step = 0.01m,
+    label = "Wheel radius", description = "Sets the wheel size shared by the rover assets, play builds, and authored shots.")
 const roadWidth = 5.8m
 const Scout = scout(radius = wheelRadius)
 const ScoutGame = scout(radius = wheelRadius, sides = 8)

@@ -15,6 +15,12 @@ Open the link printed by the CLI. It includes an access token for this session. 
 3. Select **DockingBay** and choose **Capture** with the included `solve.json`. Once the job finishes, select **DockReview** and go to frame 12. The preview shows the docked module at 00:00.500. Press **Play** to hear the docking cue from that exact frame. In **Delivery**, choose **WAV master** to export the stereo mix, **PNG and WAV** for both intermediates, or an MP4 profile for playback.
 4. The **Jobs** panel shows output paths, cancellations, and diagnostic failures. The Studio and MCP panels share the project's completed job history.
 
+### Edit a control
+
+Select **Signal Broadcast** and seek to frame 120. Open **Controls**, change **Orthographic height**, and choose **Preview change**. Studio renders the proposed shot and highlights the changed source token. **Apply edit** writes the checked change and refreshes the monitor at the current frame. **Undo** and **Redo** restore the exact source for control edits made in this Studio session. Studio checks the file revision before each write. [Declaring typed controls](language.md#author-inspector-controls)
+
+![Studio reviewing an orthographic camera adjustment with the proposed frame and source diff](media/studio-controls.png)
+
 Without flags, Studio supports source reads, draft checking, target inspection, and picture previews. `--allow-write` enables revision-checked applies. `--allow-jobs` enables artifact-producing commands. Add `--allow-gpu` to make WebGL delivery available, with `--chrome` to select a Chrome executable.
 
 Open **Quick open** with **⌘ K** or **Ctrl K**, then search by output name, kind, destination path, or source file. Use **↑** and **↓** to select a match, **Enter** to open it, and **Esc** to dismiss the list.
@@ -37,4 +43,4 @@ Studio bundles Geist Sans and Geist Mono 1.9.2 locally under the SIL Open Font L
 RIFFGLASS_STUDIO_TEST=1 RIFFGLASS_CHROME="/path/to/chrome" node --test test/studio.test.mjs
 ```
 
-The tests open an isolated localhost session and verify keyboard switching, monitor focus, filmstrip samples and cut alignment, and timeline labels at phone widths. They check a typed source mistake and its location, reload a draft, and save against the revision. A captured game provides exact audio offset, buffering, mute, and cancellation checks in Chromium at a 390-pixel viewport. A server test rejoins two audio preview blocks and compares them byte for byte with the export mix.
+The tests open an isolated localhost session and verify keyboard switching, monitor focus, filmstrip samples and cut alignment, and timeline labels at phone widths. They check a typed source mistake and its location, reload a draft, and save against the revision. They also preview a camera change, apply and undo it, then redo it and check the resulting source bytes. A captured game provides exact audio offset, buffering, mute, and cancellation checks in Chromium at a 390-pixel viewport. A server test rejoins two audio preview blocks and compares them byte for byte with the export mix.

@@ -92,7 +92,6 @@ The matched two-context run splits four-frame groups across independent Chrome p
 
 The four passes returned matching SHA-256 values for all 90 frame IDs at each resolution. The separate CLI check starts with a gap in the PNG sequence, reuses checksummed frames, and decodes the resulting H.264/AAC file with ffprobe. [360p samples](checkpoint-film.json) · [1080p samples](checkpoint-film-1080p.json)
 
-
 ### Verified re-delivery
 
 ```sh
@@ -100,3 +99,13 @@ npm run benchmark:delivery -- --output /tmp/riffglass-delivery-cache.json
 ```
 
 Three paired runs use a fresh project and 1080p checkpoint sequence. The cold run includes browser startup, frame delivery, disk writes, WAV mixing, and FFmpeg encoding. The warm run verifies all frames and published outputs from the same plan and recorded renderer profile. It skips browser and encoder startup. Both paths yield the same MP4 digest. ffprobe checks 90 video frames, exact three-second audio and video durations, and 48 kHz stereo. The current renderer uses two matched Chrome contexts to overlap capture at 720p and above. The earlier single-context results use the same host and workload. Both variants produced the same movie digest on all three trials. This test measures the Riffglass delivery workflow. [Parallel timings and movie hashes](delivery-cache.json) · [Single-context timings](delivery-cache-single.json)
+
+## Studio edit feedback
+
+```sh
+npm run benchmark:studio-controls -- --chrome /path/to/chrome --output /tmp/studio-controls.json
+```
+
+Open Signal Broadcast at frame 120 in a fresh Stage Workshop. The harness alternates the orthographic height between 3.8 m and 6.4 m, warms up with six proposals, and records 32 more. Timing begins at the inspector form's submit event and ends when the browser has decoded the 480 × 270 preview. It includes the localhost request, checking the draft source, rendering the candidate frame, and decoding the PNG. The browser and project are already open.
+
+Median latency was **27.6 ms**, p95 was **32.4 ms**, and the slowest proposal took **40.3 ms** on Apple M1 Max in Chrome 158. Each height reproduced its own image hash and the source file stayed byte-identical. This measures one compatible camera adjustment through Studio. [Raw samples and image hashes](studio-controls.json) · [Benchmark implementation](../../benchmarks/studio-controls.mjs)

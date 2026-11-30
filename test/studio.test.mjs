@@ -56,6 +56,10 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), file.text);
   const inspection = await data('inspect', { target: 'KineticSignal' });
   assert.equal(inspection.frames, 150);
+  const iris = inspection.controls.find(control => control.id === 'main.rg#nearHeight');
+  const candidate = { target: 'KineticSignal', id: iris.id, expectedSha256: iris.sha256, value: 6.4 };
+  assert.equal((await data('control_preview', candidate)).patch.after, '6.4m');
+  assert.equal((await request('control_apply', candidate)).status, 400);
   const picture = await request('preview', { target: 'KineticSignal', frame: 90, width: 160, height: 90 });
   assert.equal(picture.headers.get('content-type'), 'image/png');
   assert.equal(picture.headers.get('x-riffglass-time'), '3');
@@ -172,6 +176,42 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.locator('#status').getByText('Source applied').waitFor();
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
+
+  await page.getByRole('tab', { name: 'Preview' }).click();
+  await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+  await page.getByAltText('SignalBroadcast, frame 0').waitFor();
+  await page.getByLabel('Frame', { exact: true }).fill('120');
+  await page.getByLabel('Frame', { exact: true }).press('Tab');
+  await page.getByAltText('SignalBroadcast, frame 120').waitFor();
+  await page.getByRole('tab', { name: 'Controls' }).click();
+  const height = page.getByLabel('Orthographic height', { exact: true });
+  await height.fill('6.4');
+  await page.getByRole('button', { name: 'Preview change' }).click();
+  const review = page.getByRole('dialog', { name: 'Orthographic height' });
+  await review.waitFor();
+  await review.getByAltText('Proposed Signal Broadcast preview').evaluate(image => image.decode());
+  assert.match(await review.getByLabel('Proposed source').textContent(), /control\(6\.4m/);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
+  if (process.env.RIFFGLASS_STUDIO_CONTROLS_SCREENSHOT) {
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_CONTROLS_SCREENSHOT });
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
+  assert.ok(await review.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth));
+  if (process.env.RIFFGLASS_STUDIO_CONTROLS_MOBILE_SCREENSHOT) {
+    await review.screenshot({ path: process.env.RIFFGLASS_STUDIO_CONTROLS_MOBILE_SCREENSHOT });
+  }
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await review.getByRole('button', { name: 'Apply edit' }).click();
+  await page.locator('#status').getByText('Control edit applied').waitFor();
+  const adjusted = edited.replace('5m, min', '6.4m, min');
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), adjusted);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.locator('#status').getByText('Control edit undone').waitFor();
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await page.locator('#status').getByText('Control edit redone').waitFor();
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), adjusted);
 
   await page.locator('#targets').getByRole('button', { name: 'GAME DockingBay' }).click();
   await page.getByText('Game target checked').waitFor();

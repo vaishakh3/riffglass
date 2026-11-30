@@ -51,6 +51,19 @@ Arithmetic checks units. Compatible quantities can add or subtract. Multiply or 
 
 Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.
 
+### Author inspector controls
+
+Use `control(…)` as the initializer of an explicitly typed `const`. The first argument is the authored value. An ordinary reference to the constant can feed several outputs.
+
+```text
+const wheelRadius: Length = control(0.29m, min = 0.20m, max = 0.45m, step = 0.01m,
+    label = "Wheel radius", description = "Sets the wheel size shared by the rover assets, play builds, and authored shots.")
+```
+
+Numeric controls accept `Int`, `Float`, `Length`, `Time`, `Angle`, and `Pixels`. Supply literal `min`, `max`, and `step` using the value's unit, including the same `s` or `ms` suffix for time. A value may fall anywhere inside its inclusive range. The step sets the slider and keyboard increment. `Bool` and `String` controls use a checkbox or text field. `label` and `description` are optional for every type.
+
+Studio and MCP discover controls reachable from the selected export. Each checked edit replaces the value literal in its source file and preserves surrounding comments and formatting. Locked package declarations appear read-only. [Rover Rally source](../templates/rover-rally/main.rg) · [Studio workflow](studio.md)
+
 ## Standard functions at a glance
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.

@@ -61,6 +61,7 @@ test('serves both MCP protocol eras with read-only discovery, resources and prom
       const checked = await success('check', { target: 'TimeTrial3D' });
       assert.equal(checked.type, 'Game');
       assert.ok(checked.declarations.some(declaration => declaration.kind === 'event'));
+      assert.ok(checked.controls.some(control => control.id === 'main.rg#wheelRadius'));
       const missing = await call('check', { target: 'CheckpointShot' });
       assert.equal(missing.isError, true);
       assert.equal(missing.structuredContent.diagnostics[0].code, 'RG402');
@@ -79,20 +80,20 @@ test('previews checked edits without writes and rejects stale or invalid replace
   try {
     const current = await success('source_read', { path: 'main.rg' });
     const proposed = { path: current.path, expectedSha256: current.sha256,
-      text: current.text.replace('wheelRadius = 0.29m', 'wheelRadius = 0.39m') };
+      text: current.text.replace('wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,') };
     const preview = await success('edit_preview', proposed);
     assert.equal(preview.applied, false);
     assert.equal(preview.reachable, true);
     assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), current.text);
-    const bad = await call('edit_apply', { ...proposed, text: proposed.text.replace('wheelRadius = 0.39m', 'wheelRadius = 2s + 20px') });
+    const bad = await call('edit_apply', { ...proposed, text: proposed.text.replace('control(0.39m,', 'control(2s,') });
     assert.equal(bad.isError, true);
-    assert.equal(bad.structuredContent.diagnostics[0].code, 'RG207');
+    assert.equal(bad.structuredContent.diagnostics[0].code, 'RG204');
     assert.equal(bad.structuredContent.diagnostics[0].location.file, 'main.rg');
     assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), current.text);
     const applied = await success('edit_apply', proposed);
     assert.equal(applied.applied, true);
     assert.equal(applied.sha256, preview.sha256);
-    assert.match(readFileSync(join(directory, 'main.rg'), 'utf8'), /wheelRadius = 0.39m/);
+    assert.match(readFileSync(join(directory, 'main.rg'), 'utf8'), /wheelRadius: Length = control\(0.39m/);
     const stale = await call('edit_apply', proposed);
     assert.equal(stale.structuredContent.diagnostics[0].code, 'RG411');
     const module = await success('edit_apply', { path: 'kit/colors.rg', text: 'pub const accent = "#caff69"\n', expectedSha256: null });

@@ -241,7 +241,7 @@ test('wheel edits propagate to GLB, atlases, colliders and authored shots while 
   const before = hashes();
   const authored = shoot(project, 'Trailer', '4');
   const captured = shoot(project, 'CheckpointShot', '1');
-  replace('main.rg', 'wheelRadius = 0.29m', 'wheelRadius = 0.39m');
+  replace('main.rg', 'wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,');
   const revised = loadProject(directory);
   build(revised, revised.target('Scout'));
   assert.ok(hashes().every((value, index) => value !== before[index]));

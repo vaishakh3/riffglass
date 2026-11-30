@@ -113,6 +113,12 @@ test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-o
     const escape = await call('save_migration_preview', { target: 'DockingBay', path: '../legacy.rgsave' });
     assert.equal(escape.structuredContent.diagnostics[0].code, 'RG401');
     assert.deepEqual(readFileSync(input), legacySave);
+    const { controls: [knob], fingerprint } = await success('check', { target: 'SignalBroadcast' });
+    const proposed = { target: 'SignalBroadcast', id: knob.id, expectedSha256: knob.sha256, value: 6.4, fingerprint };
+    const preview = await call('control_preview', { ...proposed, frame: 120 });
+    assert.equal(preview.structuredContent.data.patch.after, '6.4m');
+    assert.equal(preview.content[1].mimeType, 'image/png');
+    assert.ok(!tools.some(tool => tool.name === 'riffglass_control_apply'));
   }
 });
 
@@ -137,6 +143,11 @@ test('shares capture and verified assets across HTTP clients and streams job pro
     { id: 'main.rg#closedBay', solids: 9, sensors: 2, layers: [1, 4] },
     { id: 'main.rg#openBay', solids: 8, sensors: 2, layers: [1, 4] },
   ]);
+  const { controls: [knob], fingerprint } = await editor.success('check', { target: 'SignalBroadcast' });
+  const proposed = { target: 'SignalBroadcast', id: knob.id, expectedSha256: knob.sha256, value: 6.4, fingerprint };
+  assert.equal((await editor.success('control_apply', proposed)).applied, true);
+  assert.match(readFileSync(join(directory, current.path), 'utf8'), /control\(6\.4m/);
+  assert.equal((await monitor.call('control_apply', { ...proposed, fingerprint: undefined })).structuredContent.diagnostics[0].code, 'RG411');
 
   const queued = await monitor.success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
   const progress = [];

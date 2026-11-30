@@ -8,7 +8,7 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
 import { audioRate } from '../media-format.mjs';
-import { editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -85,10 +85,10 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const requireJobs = () => {
     if (!allowJobs) throw new Diagnostic('RG414', 'Start Studio with --allow-jobs to run jobs.');
   };
-  const edit = apply => options => {
+  const editing = (method, apply) => options => {
     if (apply && !allowWrite) throw new Diagnostic('RG414', 'Start Studio with --allow-write to save source.');
     if (apply && jobs.busy()) throw new Diagnostic('RG412', 'Wait for the active jobs before saving source.');
-    return project.edit({ ...options, apply });
+    return method({ ...options, apply });
   };
   const actions = new Map([
     ['project', [z.strictObject({}), () => {
@@ -103,8 +103,13 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     }]],
     ['source', [sourceInput, ({ path }) => project.source(path)]],
     ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
-    ['edit_preview', [editInput, edit(false)]],
-    ['edit_apply', [editInput, edit(true)]],
+    ['edit_preview', [editInput, editing(project.edit, false)]],
+    ['edit_apply', [editInput, editing(project.edit, true)]],
+    ['control_preview', [controlPreviewInput, options => {
+      const { details, bytes } = project.editControl(options);
+      return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
+    }]],
+    ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
     ['preview', [previewInput.extend({ fingerprint: revision.optional() }),
       ({ target, frame, width, height, fingerprint }) => project.frame(target, frame, width, height, fingerprint)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],

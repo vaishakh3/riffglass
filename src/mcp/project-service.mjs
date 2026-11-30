@@ -10,6 +10,27 @@ import { migrateSave } from '../save-migration.mjs';
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
 
+function controlLiteral(control, value) {
+  const fail = message => { throw new Diagnostic('RG429', message, control.location); };
+  if (typeof value !== control.kind) fail(`Set ${control.label} with a ${control.kind} value.`);
+  if (typeof value !== 'number') return JSON.stringify(value);
+  if (control.type === 'Int' && !Number.isSafeInteger(value)) fail(`${control.label} needs a whole number.`);
+  if (!Number.isFinite(value) || value < control.min || value > control.max) {
+    fail(`${control.label} needs a value from ${control.min}${control.unit} to ${control.max}${control.unit}.`);
+  }
+  const [significand, exponent] = String(value).split('e');
+  if (exponent === undefined) {
+    return significand + (control.type === 'Float' && !Number.isSafeInteger(value) && Number.isInteger(value) ? '.0' : '') + control.unit;
+  }
+  const negative = significand.startsWith('-');
+  const [integer, fractional = ''] = (negative ? significand.slice(1) : significand).split('.');
+  const digits = integer + fractional;
+  const index = integer.length + Number(exponent);
+  const decimal = index <= 0 ? '0.' + '0'.repeat(-index) + digits :
+    index >= digits.length ? digits.padEnd(index, '0') : digits.slice(0, index) + '.' + digits.slice(index);
+  return (negative ? '-' : '') + decimal + (control.type === 'Float' && !decimal.includes('.') ? '.0' : '') + control.unit;
+}
+
 export function sourcePath(path) {
   if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
       path.startsWith('packages/objects/') || path.split('/').some(part => part.endsWith('.'))) {
@@ -55,8 +76,7 @@ export function projectService(directory) {
     };
   }
 
-  function findTarget(name, fingerprint) {
-    const project = load();
+  function findTarget(name, fingerprint, project = load()) {
     const item = project.target(name);
     const plan = project.plan(item);
     if (fingerprint !== undefined && plan.fingerprint !== fingerprint) {
@@ -66,9 +86,11 @@ export function projectService(directory) {
   }
 
   function inspect(target) {
-    const { project, item, plan } = findTarget(target);
-    const declarations = [...reachable(project.program, item.id, item.settings)]
-      .filter(([, declaration]) => declaration.kind !== 'export')
+    const sources = new Map();
+    const { project, item, plan } = findTarget(target, undefined, load(sources));
+    const graph = [...reachable(project.program, item.id, item.settings)]
+      .filter(([, declaration]) => declaration.kind !== 'export');
+    const declarations = graph
       .map(([id, { name, kind, type, result, params, loc }]) => ({
         id, name, kind, type: type ?? result ?? null, location: loc,
         parameters: (params ?? []).map(({ name, annotation, fallback }) => ({ name, type: annotation, hasDefault: Boolean(fallback) })),
@@ -76,6 +98,12 @@ export function projectService(directory) {
     const output = { target, type: item.type, path: item.path, fingerprint: plan.fingerprint, inputs: plan.inputs, declarations,
       ...(plan.packages.length ? { packages: plan.packages } : {}),
     };
+    const controls = graph.flatMap(([id, decl]) => {
+      if (!decl.control) return [];
+      const path = decl.control.location.file;
+      return [{ id, type: decl.type, ...decl.control, path, sha256: hash(sources.get(path)), readOnly: path.startsWith('@') }];
+    });
+    if (controls.length) output.controls = controls;
     if (plan.value?.kind === 'grid') {
       output.grid = { width: plan.value.width, height: plan.value.height, tickRate: plan.value.tickRate,
         step: plan.value.step, draw: plan.value.draw };
@@ -135,19 +163,25 @@ export function projectService(directory) {
   }
 
   function frame(target, index, width, height, fingerprint) {
-    const { item, plan } = findTarget(target, fingerprint);
-    if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
-    const timeline = core.timeline(plan.value);
+    return renderFrame(findTarget(target, fingerprint), index, width, height);
+  }
+
+  function renderFrame({ item, plan }, index, width, height, timeline) {
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+    timeline ??= core.timeline(plan.value);
     if (core.compare(plan.fps, core.zero) <= 0) throw new Diagnostic('RG405', 'Choose a positive frame rate.');
     const time = core.frameTime(index, plan.fps);
     const scene = timeline.sample(time);
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
-    return { bytes, meta: { target, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
+    return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
   }
 
   function targetPicture(target, width, height) {
-    const { item, plan } = findTarget(target);
+    return renderPicture(findTarget(target), width, height);
+  }
+
+  function renderPicture({ item, plan }, width, height) {
     let scene;
     if (item.type === 'Mesh') scene = { kind: 'showcase', mesh: plan.value, progress: 0 };
     else if (item.type === 'Game' && plan.value.kind === 'stage') scene = core.makeAuthoredGame(plan.value, plan.evaluator).snapshot().scene;
@@ -161,7 +195,7 @@ export function projectService(directory) {
     } else throw new Diagnostic('RG404', 'Use a timeline frame to preview a video target.');
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
-    return { bytes, meta: { target, frame: 0, time: '0', width, height, sha256: hash(bytes) } };
+    return { bytes, meta: { target: item.name, frame: 0, time: '0', width, height, sha256: hash(bytes) } };
   }
 
   function waveform(target, bins, fingerprint) {
@@ -196,13 +230,14 @@ export function projectService(directory) {
     }
   }
 
-  function edit({ path, text, expectedSha256, apply }) {
+  function edit({ path, text, expectedSha256, apply }, verify) {
     sourcePath(path);
     if (Buffer.byteLength(text) > maxSource) throw new Diagnostic('RG401', 'Source exceeds the per-file byte limit.');
     ensureRevision(path, expectedSha256);
     const snapshot = new Map();
     parse(path, text);
-    load(snapshot, new Map([[path, text]]));
+    const checked = load(snapshot, new Map([[path, text]]));
+    verify?.(checked);
     const details = { path, previousSha256: expectedSha256, sha256: hash(text), reachable: snapshot.has(path), applied: false };
     if (!apply) return details;
     const filename = fileInside(root, path, { write: true });
@@ -221,7 +256,41 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit,
+  function editControl({ target, id, value, expectedSha256, fingerprint, frame, apply }) {
+    const sources = new Map();
+    const { project, item } = findTarget(target, fingerprint, load(sources));
+    const decl = reachable(project.program, item.id, item.settings).get(id);
+    if (!decl?.control) throw new Diagnostic('RG429', 'Choose a control reachable from this target.');
+    const control = { ...decl.control, type: decl.type };
+    const { file: path, line, column, length } = control.location;
+    if (path.startsWith('@')) throw new Diagnostic('RG429', 'Controls defined inside locked packages are read-only.', control.location);
+    const previous = sources.get(path);
+    if (hash(previous) !== expectedSha256) throw new Diagnostic('RG411', 'The source revision changed. Reload the control before editing.', control.location);
+    const lines = previous.split('\n');
+    const offset = lines.slice(0, line - 1).reduce((position, text) => position + text.length + 1, 0) + column - 1;
+    const before = previous.slice(offset, offset + length);
+    const after = control.value === value ? before : controlLiteral(control, value);
+    const text = previous.slice(0, offset) + after + previous.slice(offset + length);
+    let picture;
+    let nextFingerprint;
+    const details = edit({ path, text, expectedSha256, apply: apply && before !== after }, checked => {
+      const result = findTarget(target, undefined, checked);
+      nextFingerprint = result.plan.fingerprint;
+      const timeline = item.type === 'Video' ? core.timeline(result.plan.value) : undefined;
+      if (frame === undefined) return;
+      if (timeline) {
+        const frames = Number(core.ceil(core.mul(timeline.duration, result.plan.fps)));
+        picture = renderFrame(result, Math.min(frame, frames - 1), 480, 270, timeline);
+      } else picture = renderPicture(result, 480, 270);
+    });
+    const previousLine = lines[line - 1].replace(/\r$/, '');
+    return { details: { ...details, target, id, value, fingerprint: nextFingerprint, location: control.location,
+      patch: { offset, before, after, previousLine, nextLine: previousLine.slice(0, column - 1) + after + previousLine.slice(column - 1 + length) },
+      ...(picture ? { picture: picture.meta } : {}),
+    }, bytes: picture?.bytes };
+  }
+
+  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

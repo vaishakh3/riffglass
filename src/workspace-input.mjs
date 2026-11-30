@@ -11,6 +11,13 @@ const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
 export const sourceInput = z.strictObject({ path: pathName });
 export const targetInput = z.strictObject({ target: targetName });
+export const controlInput = targetInput.extend({
+  id: z.string().min(1).max(512),
+  value: z.union([z.number(), z.boolean(), z.string().max(4096)]),
+  expectedSha256: digest,
+  fingerprint: digest.optional(),
+});
+export const controlPreviewInput = controlInput.extend({ frame: frameIndex.optional() });
 export const previewInput = targetInput.extend({
   frame: frameIndex,
   width: z.number().int().min(64).max(960).default(320),
