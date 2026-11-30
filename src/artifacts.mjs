@@ -45,8 +45,11 @@ export function meshBuffers(mesh) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
-    if (!groups.has(part.color)) groups.set(part.color, []);
-    const indices = groups.get(part.color);
+    const group = part.key ? `${part.key}:${part.color}` : part.color;
+    if (!groups.has(group)) groups.set(group, {
+      color: part.color, ...(part.key && { key: part.key }), indices: [],
+    });
+    const { indices } = groups.get(group);
     for (const face of graphics.faces(part)) {
       const normal = face.normal.map(Math.fround);
       const polygon = face.points.map(point => {
@@ -73,7 +76,7 @@ export function meshBuffers(mesh) {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     min, max,
-    groups: [...groups].map(([color, indices]) => ({ color, indices: Index.from(indices) })),
+    groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
   };
 }
 
@@ -115,14 +118,17 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
     NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
   };
 
-  for (const { color, indices } of groups) {
+  for (const { color, indices, key } of groups) {
+    const extras = key ? { extras: { riffglassPart: key } } : {};
     materials.push({
-      name: color,
+      name: key ?? color,
       pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1], metallicFactor: 0, roughnessFactor: 0.8 },
+      ...extras,
     });
     primitives.push({
       attributes, indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
+      ...extras,
     });
   }
   const document = Buffer.from(JSON.stringify({
@@ -144,22 +150,41 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
   return Buffer.concat([header, jsonHeader, document, padding, binaryHeader, ...buffers]);
 }
 
-export function assetFiles(mesh, name) {
-  const buffers = meshBuffers(mesh);
-  const bounds = buffers.min.map((min, axis) => [min, buffers.max[axis]]);
-  const { sheet, frames } = graphics.atlas(mesh);
+export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
+  const parts = new Map();
+  for (const { key, color } of mesh) {
+    if (!key) continue;
+    if (!parts.has(key)) parts.set(key, { key, pieces: 0, colors: new Set() });
+    const part = parts.get(key);
+    part.pieces++;
+    part.colors.add(color);
+  }
   return {
-    mesh: encodeGlb(buffers, name),
-    collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({ type: 'box', center: part.center, size: part.size })) }),
-    atlas: png(sheet),
-    sprites: json({ format: 'riffglass.atlas/1', width: sheet.width, height: sheet.height, frames }),
+    units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,
+    parts: [...parts.values()].map(part => ({ ...part, colors: [...part.colors] })),
   };
 }
 
-export function provenance(plan, outputs, profile) {
+export function assetFiles(mesh, name) {
+  const buffers = meshBuffers(mesh);
+  const bounds = buffers.min.map((min, axis) => [min, buffers.max[axis]]);
+  const { sheet, frames, scale } = graphics.atlas(mesh);
+  return {
+    mesh: encodeGlb(buffers, name),
+    collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({
+      type: 'box', center: part.center, size: part.size, ...(part.key && { part: part.key }),
+    })) }),
+    atlas: png(sheet),
+    sprites: json({ format: 'riffglass.atlas/1', width: sheet.width, height: sheet.height, pixelsPerMeter: scale, frames }),
+    description: describeAsset(mesh, bounds),
+  };
+}
+
+export function provenance(plan, outputs, profile, asset) {
   return json({
     format: 'riffglass.artifacts/1', toolchain: version, target: plan.item.id, fingerprint: plan.fingerprint,
     inputs: plan.inputs, ...(plan.packages?.length ? { packages: plan.packages } : {}), profile,
+    ...(asset && { asset, parameters: plan.parameters }),
     outputs: Object.fromEntries(outputs),
   });
 }

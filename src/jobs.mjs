@@ -21,7 +21,7 @@ export function build(project, item) {
   const paths = game ? [path] : [path, `${base}.collision.json`, `${base}.atlas.png`, `${base}.atlas.json`];
   const result = { target: item.name, output: `build/${path}`, manifest, fingerprint: plan.fingerprint };
   try {
-    const previous = parseJson(project.read(manifest, 64_000), manifest);
+    const previous = parseJson(project.read(manifest, game ? 64_000 : 2 * 1024 * 1024), manifest);
     if (previous?.fingerprint === plan.fingerprint && paths.every(name => {
       const expected = previous.outputs?.[name];
       if (!expected || !/^[\da-f]{64}$/.test(expected.sha256)) return false;
@@ -37,7 +37,7 @@ export function build(project, item) {
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
   const metadata = outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }]);
-  project.write(manifest, provenance(plan, metadata, game ? 'standalone-web' : 'glb-static'));
+  project.write(manifest, provenance(plan, metadata, game ? 'standalone-web' : 'glb-static', asset?.description));
   return { ...result, cached: false };
 }
 

@@ -69,6 +69,7 @@ export function createCore(collisionFactory = createCollision3d) {
   const colorPattern = /^#[\da-f]{6}$/i;
   const stableId = /^[A-Za-z_][\w-]{0,63}$/;
   const validId = value => typeof value === 'string' && stableId.test(value);
+  const validPartKey = key => typeof key === 'string' && key.length <= 128 && key.split('/').every(validId);
   const validSocket = socket => validId(socket?.id) && Array.isArray(socket.position) && socket.position.length === 3 &&
     socket.position.every(axis => Number.isFinite(axis) && Math.abs(axis) <= 10_000);
   const validRigidRig = rig => validId(rig?.id) && Array.isArray(rig.sockets) && rig.sockets.length <= 64 &&
@@ -181,6 +182,11 @@ export function createCore(collisionFactory = createCollision3d) {
       fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.');
     }
     return [{ kind, size, center: [0, 0, 0], color: defaultColor, ...(sides ? { sides } : {}) }];
+  }
+
+  function meshColor(hex, loc) {
+    if (!colorPattern.test(hex)) fault('RG302', 'Use a six-digit hex color such as "#bcff62".', loc);
+    return hex.toLowerCase();
   }
 
   function track(gates, width, finish, seed) {
@@ -339,6 +345,16 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'merge': {
           const size = a.reduce((sum, mesh) => sum + mesh.length, 0);
           if (!size || size > 512) fault('RG302', 'A merged mesh must have 1–512 parts.');
+          const owners = new Map();
+          for (const [index, mesh] of a.entries()) {
+            for (const { key } of mesh) {
+              if (!key) continue;
+              const owner = owners.get(key);
+              if (owner !== undefined && owner !== index) fault('RG430', `Repeated mesh part key ${key}.`, loc,
+                ['Give repeated instances distinct prefixes with .namespaceParts().']);
+              owners.set(key, index);
+            }
+          }
           return a.flat();
         }
         case 'range':
@@ -527,9 +543,37 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
           return target.map(part => ({ ...part, center: part.center.map((coordinate, index) => coordinate + [a, b, c][index]) }));
-        case 'paint':
-          if (!/^#[\da-f]{6}$/i.test(a)) fault('RG302', 'Use a six-digit hex color such as "#bcff62".');
-          return target.map(part => ({ ...part, color: a.toLowerCase() }));
+        case 'paint': {
+          const color = meshColor(a, node.loc);
+          return target.map(part => ({ ...part, color }));
+        }
+        case 'namedPart':
+          if (!validPartKey(a)) fault('RG430', 'Use a stable part key of up to 128 characters with slash-separated identifiers.', node.loc);
+          if (target.some(part => part.key)) fault('RG430', 'Use .namespaceParts() to keep the keys on a named mesh.', node.loc);
+          return target.map(part => ({ ...part, key: a }));
+        case 'namespaceParts':
+          if (!validPartKey(a)) fault('RG430', 'Use a stable prefix with slash-separated identifiers.', node.loc);
+          return target.map(part => {
+            if (!part.key) return part;
+            const key = `${a}/${part.key}`;
+            if (!validPartKey(key)) fault('RG430', 'The prefixed part key exceeds 128 characters.', node.loc);
+            return { ...part, key };
+          });
+        case 'paintPart': {
+          const color = meshColor(b, node.loc);
+          if (!target.some(part => part.key === a)) {
+            const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
+            const names = keys.slice(0, 16).join(', ');
+            fault('RG430', `Material override refers to missing mesh part ${a}.`, node.loc,
+              [`Available keys: ${names || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
+          }
+          return target.map(part => part.key === a ? { ...part, color } : part);
+        }
+        case 'moveSocket': {
+          if (!target.sockets.some(socket => socket.id === a)) fault('RG430', `Rig ${target.id} has no socket named ${a}.`, node.loc);
+          const sockets = target.sockets.map(socket => socket.id === a ? { ...socket, position: [b.x, b.y, b.z] } : socket);
+          return { ...target, sockets };
+        }
         case 'motion':
           if (!a.length || a.length > 512 || a.some((key, index) => index > 0 && compare(a[index - 1].time, key.time) >= 0)) {
             fault('RG308', 'A motion track needs 1–512 keys with increasing times.', node.loc);
@@ -1071,6 +1115,6 @@ export function createCore(collisionFactory = createCollision3d) {
     };
   }
 
-  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, validRigidRig, sameRigidRig, rigChannels,
+  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

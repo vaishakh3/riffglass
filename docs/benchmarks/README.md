@@ -61,6 +61,19 @@ The exporter test runs on Node without a browser. It prepares one shared set of 
 
 After 64 warmup exports per engine per asset, two 64-sample runs per engine measure encoding to GLB bytes in memory. They exclude procedural generation, input buffer setup, disk I/O, validation and reimport. Both outputs are validated by Khronos and independently reloaded with `GLTFLoader`. The comparison hashes every indexed position and normal in triangle order per material and compares decoded material values. The geometry check preserves winding and catches changes hidden by file-size and triangle-count comparisons. This profile covers solid-material static geometry. [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) · [Raw export samples and geometry hashes](glb-export.json)
 
+### Named bridge GLB export
+
+```sh
+npm run benchmark:assets -- --bridges --output /tmp/riffglass-named-glb.json
+```
+
+This fixture uses the same in-memory benchmark with the Creek and Canal variants. Both encoders preserve the `riffglassPart` key on each material. Khronos validation reports zero errors and warnings, and independent reimport confirms matching keys, colors, metallic and roughness values, and indexed positions and normals. The report includes 128 timed encodes per engine and variant on Apple M1 Max with Node 24.15.0 and Three.js r187. [Raw timings and material hashes](named-glb-export.json)
+
+| Variant | Triangles | Riffglass p50 / p95 | Three.js p50 / p95 | Riffglass / Three.js bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Creek Crossing | 180 | 0.018 / 0.032 ms | 0.111 / 0.177 ms | 12,516 / 12,548 |
+| Canal Crossing | 276 | 0.017 / 0.021 ms | 0.119 / 0.141 ms | 17,736 / 17,768 |
+
 ## Static box raycasts
 
 ```sh

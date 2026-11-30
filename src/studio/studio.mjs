@@ -425,12 +425,20 @@ function showInspector() {
     panel.replaceChildren(make('p', 'Select a target to inspect its output and inputs.', 'muted'));
     return;
   }
-  const { type, path, fps, frames, duration, segments, inputs, stage, grid } = targetInfo ?? selected;
+  const { type, path, fps, frames, duration, segments, inputs, stage, grid, asset } = targetInfo ?? selected;
   const values = [['Output', path]];
   if (frames !== undefined) values.push(['Frames', frames], ['Rate', `${fps} fps`], ['Duration', durationLabel(duration)]);
   if (stage || grid) values.push(['Tick rate', `${(stage ?? grid).tickRate} Hz`]);
   if (grid) values.push(['Board', `${grid.width} × ${grid.height}`]);
+  if (asset) values.push(['Mesh pieces', asset.pieces], ['Size', asset.bounds.map(([min, max]) => Number((max - min).toFixed(3))).join(' × ') + ' m']);
   panel.replaceChildren(make('h3', type === 'Video' ? 'Composition' : 'Target properties'), propertyList(values));
+  if (asset?.parts.length) {
+    const section = detailsHeading('Named parts');
+    const list = make('ul', undefined, 'inspect-list');
+    for (const { key, colors } of asset.parts) list.append(make('li', key + ' · ' + colors.join(' / ')));
+    section.append(list);
+    panel.append(section);
+  }
   if (segments) {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);

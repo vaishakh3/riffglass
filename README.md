@@ -54,6 +54,8 @@ The specialized indexed GLB encoder uses the same prepared geometry as Three.js�
 
 These timings cover in-memory encoding of static meshes. Preparation, disk writes, textures, and animations fall outside this fixture. [Asset export methodology](docs/benchmarks/README.md#static-glb-export) · [Raw asset samples](docs/benchmarks/glb-export.json)
 
+The named Creek and Canal bridges encoded at **0.032 ms and 0.021 ms p95** in Riffglass, compared with **0.177 ms and 0.141 ms p95** in Three.js r187 on Apple M1 Max. Both exporters reloaded with identical named material keys, triangle positions, normals, and material values. [Named bridge methodology](docs/benchmarks/README.md#named-bridge-glb-export) · [Raw samples](docs/benchmarks/named-glb-export.json)
+
 ### Film frame delivery
 
 Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shuffled order. The GPU mode of the Riffglass CLI also resumed an interrupted sequence and encoded a three-second H.264/AAC movie with the checkpoint on frame 30.
@@ -194,6 +196,19 @@ With a Playwright Chromium browser installed, use `riffglass render CheckpointSh
 Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `--png-only` to keep the image sequence and stereo 48 kHz WAV. Use `riffglass check Trailer` for film preflight and `--json` for command results and source diagnostics.
 
 Use `riffglass fmt` to format your project’s source and `riffglass fmt --check --json` to check it in CI. The CLI and editor use the same syntax-aware formatter. [Formatting and diagnostics](docs/language.md)
+
+## Build a modular bridge
+
+```sh
+riffglass init footbridges --template asset
+cd footbridges
+riffglass build CreekCrossing
+riffglass build CanalCrossing
+```
+
+Both footbridges come from one recipe. Change **Creek span** from 5 m to 7 m in Studio or source and rebuild. The deck keeps its finish through the `deck` key, while the mesh, collision proxy, and directional atlas reflect the new span. Canal Crossing remains a cache hit. The tests reimport both GLBs in Three.js and verify deck dimensions, materials, collision alignment, and sprite pivots. [Named mesh parts](docs/language.md#name-mesh-parts-and-override-materials) · [Rebuild and consumer tests](test/assets.test.mjs)
+
+![Two renders of Creek Crossing using the same deck finish, with spans of five and seven meters](docs/media/bridge-variants.png)
 
 ## Edit real footage
 

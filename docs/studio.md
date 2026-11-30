@@ -43,6 +43,8 @@ Numbered PNG and JPEG sequences appear in the picture lane after they are import
 
 In a Rover Rally project, capture a run and open **Checkpoint Refresh**. The inspector's **Current clip** section shows the rebind and the named camera socket. Open **Controls** to preview a wheel-radius change against that same captured frame. [Take appearance workflow](language.md#replace-appearance-in-a-take)
 
+In the `asset` template, select **Creek Crossing** to see its dimensions and **Named parts** in the inspector. Preview a **Creek span** control edit, apply it, and choose **Build** to export the updated mesh, collision proxy, and atlas. The **Deck finish** control sets the material on the `deck` key for both bridge variants. [Bridge source and key contract](language.md#name-mesh-parts-and-override-materials)
+
 ![Dock Review at frame 12, with the captured docking cue beginning under the playhead in the stereo waveform](media/studio-audio.png)
 
 Studio waveform editing, interactive game embedding, native installers, and accessibility certification remain release work. [VS Code setup](editor.md)

@@ -81,6 +81,21 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 - `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
+## Name mesh parts and override materials
+
+Assign a stable key to a piece or group with `.namedPart(key)`. The method takes an unnamed mesh and assigns one key to all its pieces. Keys use slash-separated identifiers, are case-sensitive, and can contain up to 128 characters. When instancing a keyed mesh, use `.namespaceParts(prefix)` to distinguish each instance. `merge` reports a duplicate key from separate inputs.
+
+```text
+let deck = box(settings.width, 0.2m, settings.span).namedPart("deck")
+let side = merge([rail, posts]).namespaceParts("west")
+let bridge = merge([deck, side])
+let finished = bridge.paintPart("deck", "#4da98d")
+```
+
+`.paintPart(key, hex)` applies the final sRGB base color to every piece with that exact key. A missing part raises `RG430` at the override. Keep overrides outside the geometry recipe to reuse them across parameter sets. `rig.moveSocket(id, at)` moves a named rigid socket in a variant and reports a missing socket at the call. A changed socket position requires a new capture for an edit that follows that rigid rig's original socket contract. [Take appearance rules](#replace-appearance-in-a-take)
+
+The GLB groups primitives by part key and color and stores `extras.riffglassPart` on their primitives and materials. The collision sidecar stores the same key in each named shape's `part` field. Atlas cells carry their pixel pivot and the atlas records its pixels per meter. Build manifests include reachable controls and their values, output hashes, bounds, and final named materials. `riffglass check CreekCrossing --json` and the Studio inspector expose the same asset dimensions and groups before a build. [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) · [Working bridge fixture](../templates/asset/main.rg)
+
 ## Simulation, captures and film samples
 
 ### Code-defined grid games

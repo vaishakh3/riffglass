@@ -290,9 +290,12 @@ test('rejects replacement rig, socket and channel mismatches and still opens leg
   assert.throws(inspect, error => error.code === 'RG305' && /does not match recorded rig scout/.test(error.message) &&
     error.location.file === 'main.rg');
   writeFileSync(file('main.rg'), source.replace(expected,
-    'race.rebind(racer, Scout, rigidRig("scout", [socket3d("roof", point3(0m, 1m, 0.12m))]))'));
+    'race.rebind(racer, Scout, ScoutRig.moveSocket("roof", point3(0m, 1m, 0.12m)))'));
   assert.throws(inspect, error => error.code === 'RG305' && /sockets are incompatible/.test(error.message) &&
     error.notes.some(note => note.includes('roof (0, 0.62, 0.12)')));
+  writeFileSync(file('main.rg'), source.replace(expected,
+    'race.rebind(racer, Scout, ScoutRig.moveSocket("door", point3(0m, 1m, 0.12m)))'));
+  assert.throws(inspect, { code: 'RG430', message: /scout has no socket named door/ });
   writeFileSync(file('main.rg'), source.replace('socket = "roof"', 'socket = "bumper"'));
   assert.throws(inspect, { code: 'RG305', message: /no camera socket named bumper/ });
   writeFileSync(file('main.rg'), source);
