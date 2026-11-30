@@ -58,12 +58,12 @@ function tool(server, name, description, inputSchema, annotations, handler) {
   });
 }
 
-export function serveAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
+export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
   const project = projectService(directory);
   const jobs = projectJobs(project.root, { chrome });
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const reference = new URL('../../docs/language.md', import.meta.url);
-  const handle = serveStdio(() => {
+  function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
       instructions: 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
         + 'Use riffglass_check and riffglass_edit_preview for preflight. Only registered write and job tools are enabled. '
@@ -169,10 +169,16 @@ export function serveAgent(directory, { allowWrite = false, allowJobs = false, a
       }],
     }));
     return server;
-  }, { onerror: error => console.error(`Riffglass MCP: ${error.message}`), maxSubscriptions: 16 });
+  }
+  return { factory, close: () => jobs.close() };
+}
+
+export function serveAgent(directory, options) {
+  const agent = createAgent(directory, options);
+  const handle = serveStdio(agent.factory, { onerror: error => console.error(`Riffglass MCP: ${error.message}`), maxSubscriptions: 16 });
 
   const close = () => {
-    jobs.close();
+    agent.close();
     void handle.close();
   };
   process.stdin.once('end', close);

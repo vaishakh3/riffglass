@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+const enabled = process.env.RIFFGLASS_MCP_HTTP_TEST === '1';
+const modern = { pin: '2026-07-28' };
+
+async function launch(t, { token, flags = [] } = {}) {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-http-'));
+  execFileSync(process.execPath, [cli, 'init', directory, '--template', 'stage']);
+  const env = { ...process.env };
+  if (token === undefined) delete env.RIFFGLASS_MCP_TOKEN;
+  else env.RIFFGLASS_MCP_TOKEN = token;
+  const child = spawn(process.execPath, [cli, 'mcp', '--transport', 'http', '--project', directory, '--json', ...flags], {
+    env, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const exited = once(child, 'exit');
+  t.after(async () => {
+    child.kill('SIGTERM');
+    await exited;
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const stdout = createInterface({ input: child.stdout });
+  const [line] = await Promise.race([
+    once(stdout, 'line'),
+    exited.then(([code]) => { throw new Error(`MCP HTTP exited before binding with code ${code}.`); }),
+  ]);
+  stdout.close();
+  return { configuration: JSON.parse(line), directory };
+}
+
+async function connect(t, endpoint, authorization, mode) {
+  const client = new Client({ name: 'riffglass-http-conformance', version: '1.0.0' }, { versionNegotiation: { mode } });
+  const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
+    requestInit: { headers: { Authorization: authorization } },
+  });
+  t.after(() => client.close());
+  await client.connect(transport);
+  const call = (name, args = {}, options) => client.callTool({ name: 'riffglass_' + name, arguments: args }, options);
+  const success = async (name, args, options) => {
+    const response = await call(name, args, options);
+    assert.equal(response.structuredContent?.ok, true, JSON.stringify(response));
+    return response.structuredContent.data;
+  };
+  return { client, call, success };
+}
+
+async function post(endpoint, headers, body = '{}') {
+  const response = await fetch(endpoint, {
+    method: 'POST', headers: { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json', ...headers }, body,
+  });
+  await response.arrayBuffer();
+  return { status: response.status, cache: response.headers.get('cache-control') };
+}
+
+function statusAtSpoofedHost(endpoint, authorization) {
+  return new Promise((resolve, reject) => {
+    const outgoing = request(endpoint, {
+      method: 'POST', headers: { Host: 'example.invalid', Authorization: authorization },
+    }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    outgoing.on('error', reject);
+    outgoing.end();
+  });
+}
+
+test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-only', { skip: !enabled, timeout: 15_000 }, async t => {
+  const { configuration } = await launch(t);
+  const { url, headers } = configuration;
+  const endpoint = new URL(url);
+  assert.equal(endpoint.hostname, '127.0.0.1');
+  assert.equal(endpoint.pathname, '/mcp');
+  assert.ok(/^Bearer [\w-]{43}$/.test(headers.Authorization));
+  assert.equal((await post(url, {})).status, 401);
+  assert.equal((await post(url, { Authorization: 'Bearer incorrect' })).status, 401);
+  assert.equal((await post(url, { ...headers, Origin: 'https://unrelated.example' })).status, 403);
+  assert.equal(await statusAtSpoofedHost(url, headers.Authorization), 403);
+  assert.equal((await post(endpoint.origin, headers)).status, 404);
+  assert.equal((await post(url, headers, JSON.stringify('x'.repeat(2 * 1024 * 1024)))).status, 413);
+  assert.equal((await post(url, {})).cache, 'no-store');
+
+  for (const [mode, era] of [[modern, 'modern'], ['legacy', 'legacy']]) {
+    const { client, success } = await connect(t, url, headers.Authorization, mode);
+    assert.equal(client.getProtocolEra(), era);
+    const { tools } = await client.listTools();
+    assert.ok(tools.some(tool => tool.name === 'riffglass_preview_frame'));
+    assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
+    const project = await success('project');
+    assert.equal(project.name, 'Stage Workshop');
+    assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
+    const manifest = await client.readResource({ uri: 'riffglass://project/manifest' });
+    assert.equal(JSON.parse(manifest.contents[0].text).entry, 'main.rg');
+  }
+});
+
+test('shares capture and verified assets across HTTP clients and streams job progress', { skip: !enabled, timeout: 20_000 }, async t => {
+  const token = randomBytes(32).toString('base64url');
+  const { configuration, directory } = await launch(t, { token, flags: ['--allow-write', '--allow-jobs'] });
+  assert.deepEqual(Object.keys(configuration).sort(), ['tokenEnv', 'url']);
+  assert.equal(configuration.tokenEnv, 'RIFFGLASS_MCP_TOKEN');
+  const authorization = 'Bearer ' + token;
+  const editor = await connect(t, configuration.url, authorization, modern);
+  const monitor = await connect(t, configuration.url, authorization, 'legacy');
+  const current = await editor.success('source_read', { path: 'main.rg' });
+  const proposal = { path: current.path, expectedSha256: current.sha256, text: current.text + '\n// HTTP edit\n' };
+  assert.equal((await editor.success('edit_apply', proposal)).applied, true);
+  assert.match(readFileSync(join(directory, current.path), 'utf8'), /HTTP edit/);
+  assert.equal((await monitor.call('edit_apply', proposal)).structuredContent.diagnostics[0].code, 'RG411');
+  const gpu = await editor.call('job_start', { operation: { kind: 'render', target: 'KineticSignal', renderer: 'webgl' } });
+  assert.equal(gpu.structuredContent.diagnostics[0].code, 'RG414');
+
+  const queued = await monitor.success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
+  const progress = [];
+  const job = await editor.success('job_wait', { id: queued.id, waitMs: 5000 }, {
+    onprogress: value => progress.push(value.progress),
+  });
+  assert.deepEqual(progress, [0, 1]);
+  assert.equal(job.status, 'succeeded');
+  const take = job.artifacts.find(file => file.path === 'takes/final.take');
+  assert.ok(take.uri);
+  const saved = await monitor.client.readResource({ uri: take.uri });
+  assert.equal(JSON.parse(saved.contents[0].text).events.find(event => event.id.endsWith('#ModuleDocked')).tick, 11);
+  const preview = await editor.call('preview_frame', { target: 'DockReview', frame: 12, width: 160, height: 90 });
+  assert.equal(preview.structuredContent.data.time, '1/2');
+  assert.equal(Buffer.from(preview.content[1].data, 'base64').subarray(1, 4).toString(), 'PNG');
+});

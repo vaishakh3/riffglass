@@ -34,6 +34,7 @@
     "playwright": "1.65.1"
   },
   "dependencies": {
+    "@modelcontextprotocol/node": "2.1.2",
     "@modelcontextprotocol/server": "2.4.0",
     "vscode-languageserver": "11.0.2",
     "vscode-languageserver-textdocument": "1.0.16",

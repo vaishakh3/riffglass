@@ -214,7 +214,7 @@ npm ci
 node bin/riffglass.mjs mcp --project templates/rover-rally --allow-write --allow-jobs
 ```
 
-Configure your MCP host to launch that command over stdio. [Client configuration and tool reference](docs/mcp.md)
+Configure your MCP host to launch that command over stdio. For a host that uses Streamable HTTP, start `riffglass mcp --transport http --project /path/to/project` and configure it with the loopback URL and bearer header. Both transports are tested with the official MCP client. [Client configuration and tool reference](docs/mcp.md)
 
 ## Edit in VS Code
 

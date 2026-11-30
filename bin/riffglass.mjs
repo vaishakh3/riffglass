@@ -24,7 +24,7 @@ Usage: riffglass <command> [target] [options]
   bundle                Bundle a reusable package from riffglass.package.json
   deps                  Verify and install manifest dependencies from local archives
   demo                  Build, capture and render the bundled Rover Rally sample
-  mcp                   Serve MCP for a local project over stdio
+  mcp                   Serve MCP for a local project over stdio or Streamable HTTP
   lsp                   Serve the source editor protocol for a local project over stdio
   studio                Open the local authoring workspace in a browser
 
@@ -45,7 +45,8 @@ Options:
   --allow-write          Enable checked source writes through MCP or Studio
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL jobs with --allow-jobs
-  --port <number>        Bind Studio to this loopback port (random by default)
+  --transport <type>     Use stdio (default) or http for MCP
+  --port <number>        Bind Studio or HTTP MCP to this loopback port (random by default)
   --version              Print the toolchain version
   --help                 Show this guide
 
@@ -56,6 +57,11 @@ const sources = new Map();
 let structured = process.argv.includes('--json');
 function report(value, note) {
   console.log(structured ? JSON.stringify(value) : note);
+}
+function closeOnSignal(close) {
+  const stop = () => { void close(); };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
 }
 
 try {
@@ -70,6 +76,7 @@ try {
       template: { type: 'string' },
       input: { type: 'string' },
       port: { type: 'string' },
+      transport: { type: 'string' },
     },
   });
   structured = values.json;
@@ -85,6 +92,7 @@ try {
   else {
     const [min, max] = arity[command];
     const localHost = ['mcp', 'studio'].includes(command);
+    const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
@@ -95,8 +103,11 @@ try {
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
       if (!localHost && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for mcp and studio.`);
     }
-    if (values.port !== undefined && (command !== 'studio' || !/^\d{1,5}$/.test(values.port) || Number(values.port) > 65_535)) {
-      throw new Diagnostic('RG000', '--port is available for studio and accepts 0–65535.');
+    if (values.transport !== undefined && (command !== 'mcp' || !['stdio', 'http'].includes(values.transport))) {
+      throw new Diagnostic('RG000', '--transport is available for mcp and accepts stdio or http.');
+    }
+    if (values.port !== undefined && ((!mcpHttp && command !== 'studio') || !/^\d{1,5}$/.test(values.port) || Number(values.port) > 65_535)) {
+      throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
@@ -115,16 +126,22 @@ try {
       const permissions = {
         allowJobs: values['allow-jobs'], allowWrite: values['allow-write'], allowGPU: values['allow-gpu'], chrome: values.chrome,
       };
-      if (command === 'mcp') {
+      if (mcpHttp) {
+        const { serveAgentHttp } = await import('../src/mcp/http.mjs');
+        const { close, ...endpoint } = await serveAgentHttp(values.project ?? '.', {
+          ...permissions, port: Number(values.port ?? 0), token: process.env.RIFFGLASS_MCP_TOKEN,
+        });
+        const credential = endpoint.headers ? `Authorization: ${endpoint.headers.Authorization}` : `Bearer token from ${endpoint.tokenEnv}`;
+        report(endpoint, `Riffglass MCP → ${endpoint.url}\n${credential}`);
+        closeOnSignal(close);
+      } else if (command === 'mcp') {
         const { serveAgent } = await import('../src/mcp/server.mjs');
         serveAgent(values.project ?? '.', permissions);
       } else {
         const { serveStudio } = await import('../src/studio/server.mjs');
         const studio = await serveStudio(values.project ?? '.', { ...permissions, port: Number(values.port ?? 0) });
         report({ url: studio.url }, `Riffglass Studio → ${studio.url}`);
-        const stop = () => { void studio.close(); };
-        process.once('SIGINT', stop);
-        process.once('SIGTERM', stop);
+        closeOnSignal(studio.close);
       }
     } else if (command === 'lsp') {
       const { serveLanguage } = await import('../src/lsp/server.mjs');

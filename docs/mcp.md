@@ -1,6 +1,6 @@
 # Riffglass MCP server
 
-Give an MCP host access to a local Riffglass project through `riffglass mcp`. The server uses stdio and supports the current 2026-07-28 protocol and the 2025-11-25 initialization handshake. Riffglass source, diagnostics, and delivery jobs use the same compiler and runtime as the CLI. [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) · [TypeScript SDK stdio](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio.html)
+Give an MCP host access to a local Riffglass project through `riffglass mcp`. Both stdio and Streamable HTTP support the 2026-07-28 protocol and the 2025-11-25 initialization handshake. Riffglass source, diagnostics, and delivery jobs use the same compiler and runtime as the CLI. [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28) · [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 
 ## Connect
 
@@ -24,6 +24,28 @@ Run `npm ci` in the checkout, then configure your MCP host to launch this comman
 
 A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its first argument.
 
+### Streamable HTTP
+
+Use this mode to connect a local MCP host to a running endpoint.
+
+```sh
+riffglass mcp --transport http --port 9788 --project /absolute/path/to/project --json
+```
+
+Use the printed `url` and `headers` as the client's Streamable HTTP configuration. The server listens at `http://127.0.0.1:9788/mcp` and generates a fresh bearer token on each launch. Without `--port`, it prints a free port. Set `RIFFGLASS_MCP_TOKEN` to reuse a token managed by your local host. The CLI names the environment variable in the output and keeps its value private. Generate a token with `node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'`.
+
+```json
+{
+  "type": "http",
+  "url": "http://127.0.0.1:9788/mcp",
+  "headers": { "Authorization": "Bearer <your local token>" }
+}
+```
+
+The local endpoint validates Host and Origin and requires the token on every request. All clients on a process share the selected project, the launch capabilities, and one job queue. Use an independent process and token for each project or capability set. Shell-launched stdio connections carry JSON-RPC on stdout. HTTP stdout prints only startup configuration. Hosted identity, transport encryption, and multi-tenant isolation remain release work. [Official MCP HTTP handler](https://ts.sdk.modelcontextprotocol.io/v2/api/%40modelcontextprotocol/server/server/createMcpHandler.html)
+
+### Project permissions
+
 | Launch option | Capability |
 | --- | --- |
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
@@ -32,7 +54,7 @@ A globally installed CLI can use `"command": "riffglass"` with `"mcp"` as its fi
 | `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
 | `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
 
-A host controls these launch options. Source operations are confined to the selected project and apply to Riffglass source files. Jobs call the installed CLI with schema-checked arguments. Job process and artifact limits apply to the local connection. stdout carries JSON-RPC traffic.
+A host controls these launch options. Source operations are confined to the selected project and apply to Riffglass source files. Jobs call the installed CLI with schema-checked arguments. Job process and artifact limits apply to both transports.
 
 ## Author with a tool client
 
@@ -61,7 +83,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
 
-Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each connection runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
+Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each server process runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. [Media profile](media.md)
 
@@ -79,3 +101,5 @@ Job results include project-relative output paths. Small artifacts can also be r
 | `riffglass_edit_workflow` | An agent prompt for a checked edit and preview of a named target |
 
 Run `node --test test/mcp.test.mjs` to exercise the official MCP client against the real stdio process. The suite checks both protocol eras, discovery, source revisions, capture-to-preview, artifact reads, restart history and cancellation.
+
+Run `RIFFGLASS_MCP_HTTP_TEST=1 node --test test/mcp-http.test.mjs` to start an ephemeral loopback server and verify both versions over HTTP. The test covers missing credentials, an unrelated Origin, a spoofed Host, request bounds, edit revisions, shared jobs, progress streaming, and a verified capture and frame preview.
