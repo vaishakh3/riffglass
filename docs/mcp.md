@@ -62,6 +62,7 @@ A host controls these launch options. Source operations are confined to the sele
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
 - Call `riffglass_batch_preflight` with a project-relative JSON `path` or an inline `spec` object to check each film edition before rendering. [Batch schema and partial results](batch.md)
+- Call `riffglass_subtitles` with a video `target` and optional `offset` and `limit` to read exact cue intervals and text. [Subtitle interchange](subtitles.md)
 - Mesh checks return `asset` with bounds, units, and named parts with their resolved colors. In the `asset` template, change the `main.rg#creekSpan` control on `CreekCrossing` to regenerate the bridge while retaining its deck finish. [Named parts and material overrides](language.md#name-mesh-parts-and-override-materials)
 - Textured mesh checks also return `asset.textures` with content IDs and dimensions. A named part reports the IDs of its texture maps. The `inputs` object gives the materialized source paths and digests. [Texture inputs and bindings](language.md#map-a-texture-to-a-mesh)
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
@@ -88,6 +89,8 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
 {"operation":{"kind":"render-batch","path":"variants.json"}}
 {"operation":{"kind":"ingest-font","path":"Brand-Regular.ttf"}}
+{"operation":{"kind":"ingest-subtitles","path":"dialogue.vtt"}}
+{"operation":{"kind":"export-subtitles","target":"CheckpointShot"}}
 {"operation":{"kind":"ingest","path":"footage.mp4"}}
 {"operation":{"kind":"ingest-sequence","pattern":"plates/shot-%04d.png","first":1001,"count":12,"rate":"30000/1001"}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}

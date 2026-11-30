@@ -30,11 +30,16 @@ video OrbitStudy {
         showcase(station(width = 2.4m), 5s).withCaption(wideCaption)
     ])
     let ending = title(Slate("RIFFGLASS", creditLine, 3s)).withTypography(style)
-    sequence [
+    let edit = compose([
         opener,
         walkthrough.trim(1s, 9s).retime(4, 5).withTypography(style),
         ending
-    ]
+    ])
+    let track = subtitles([
+        subtitleCue(2s, 7s, stationCaption),
+        subtitleCue(7s, 12s, wideCaption)
+    ])
+    sequence [edit.withSubtitles(track)]
 }
 
 export OrbitStudy to "film/orbit-study.mp4" at 30fps

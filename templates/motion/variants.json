@@ -18,7 +18,8 @@
         "captions": [
           "SURVEY STATION",
           "WIDE CONFIGURATION"
-        ]
+        ],
+        "subtitleCues": 2
       }
     },
     {
@@ -46,7 +47,8 @@
         "captions": [
           "PUESTO DE SONDEO",
           "CONFIGURACIÓN ANCHA"
-        ]
+        ],
+        "subtitleCues": 2
       }
     },
     {
@@ -74,7 +76,8 @@
         "captions": [
           "محطة المسح",
           "الوضع العريض"
-        ]
+        ],
+        "subtitleCues": 2
       }
     }
   ]

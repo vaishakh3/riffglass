@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
-import { build, capture, render, renderWebGL, replay } from '../src/jobs.mjs';
+import { build, capture, exportSubtitles, render, renderWebGL, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
@@ -28,6 +28,8 @@ Usage: riffglass <command> [target] [options]
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
   ingest-sequence <pattern>  Materialize a consecutive range of PNG or JPEG frames
   ingest-font <file>    Validate and pin a local TrueType or OpenType font
+  ingest-subtitles <file>  Validate and pin a project WebVTT or SRT track
+  export-subtitles <video>  Export WebVTT and SRT without rendering pictures
   bundle                Bundle a reusable package from riffglass.package.json
   deps                  Verify and install manifest dependencies from local archives
   demo                  Build, capture and render the bundled Rover Rally sample
@@ -111,7 +113,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'],
@@ -212,6 +214,10 @@ try {
       const { ingestFont } = await import('../src/font-import.mjs');
       const font = ingestFont(values.project ?? '.', name);
       report(font, `input face: Font = fontFile("${font.output}")`);
+    } else if (command === 'ingest-subtitles') {
+      const { ingestSubtitles } = await import('../src/subtitle-import.mjs');
+      const track = ingestSubtitles(values.project ?? '.', name);
+      report(track, `input track: SubtitleTrack = subtitleFile("${track.output}")`);
     } else if (command === 'bundle') {
       const { bundle } = await import('../src/packages.mjs');
       const packed = bundle(values.project ?? '.');
@@ -300,7 +306,12 @@ try {
           const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
             result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`;
-          report(result, `${result.output ?? result.sequence} · ${info}`);
+          report(result, [`${result.output ?? result.sequence} · ${info}`, ...Object.values(result.subtitles ?? {})].join('\n'));
+          break;
+        }
+        case 'export-subtitles': {
+          const result = exportSubtitles(project, project.target(name));
+          report(result, Object.values(result.subtitles).join('\n'));
           break;
         }
         case 'demo': {

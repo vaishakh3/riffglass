@@ -10,6 +10,7 @@ import { applyControlPatch, controlPatch } from '../control-value.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
+const subtitleView = ({ start, end, text, burn }) => ({ start: core.show(start), end: core.show(end), text, burn });
 
 export function sourcePath(path) {
   if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
@@ -107,6 +108,7 @@ export function projectService(directory) {
     return {
       ...output, fps: core.show(plan.fps), duration: core.show(timeline.duration),
       frames: Number(core.ceil(core.mul(timeline.duration, plan.fps))),
+      ...(timeline.subtitles.length && { subtitleCues: timeline.subtitles.length }),
       ...(Number.isSafeInteger(samples) && (timeline.audio.length || timeline.cueSegments.length) ? {
         playbackAudio: { rate: audioRate, samples },
       } : {}),
@@ -156,16 +158,26 @@ export function projectService(directory) {
     return renderFrame(findTarget(target, fingerprint), index, width, height);
   }
 
+  function subtitles(target, offset, limit) {
+    const { item, plan } = findTarget(target);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+    const { duration, subtitles } = core.timeline(plan.value);
+    return { target, fingerprint: plan.fingerprint, duration: core.show(duration), total: subtitles.length, offset,
+      cues: subtitles.slice(offset, offset + limit).map(subtitleView) };
+  }
+
   function renderFrame({ item, plan }, index, width, height, timeline) {
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
     timeline ??= core.timeline(plan.value);
     if (core.compare(plan.fps, core.zero) <= 0) throw new Diagnostic('RG405', 'Choose a positive frame rate.');
     const time = core.frameTime(index, plan.fps);
     const scene = timeline.sample(time);
+    const subtitle = timeline.subtitleAt(time);
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
     return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes),
       ...(scene.sourceImage !== undefined ? { sourceImage: scene.sourceImage } : {}),
+      ...(subtitle && { subtitle: subtitleView(subtitle) }),
     } };
   }
 
@@ -279,7 +291,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, inspect, frame, subtitles, targetPicture, waveform, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

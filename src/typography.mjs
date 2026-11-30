@@ -56,11 +56,11 @@ function fontStack(fonts) {
   return { provider, families };
 }
 
-function paragraph(stack, text, direction, size, color, locale) {
+function paragraph(stack, text, direction, size, color, locale, width = 1_100_000, align = kit.TextAlign.Left) {
   const style = new kit.ParagraphStyle({
     textDirection: direction === 'rtl' ? kit.TextDirection.RTL : kit.TextDirection.LTR,
-    textAlign: kit.TextAlign.Left,
-    maxLines: 1,
+    textAlign: align,
+    maxLines: text.split('\n').length,
     disableHinting: true,
     textStyle: { fontFamilies: stack.families, fontSize: size, color: kit.parseColorString(color), locale },
   });
@@ -68,8 +68,7 @@ function paragraph(stack, text, direction, size, color, locale) {
   try {
     builder.addText(text);
     const line = builder.build();
-    // Fit single lines ourselves so natural line width stays available to preflight.
-    line.layout(1_100_000);
+    line.layout(width);
     return line;
   } finally { builder.delete(); }
 }
@@ -86,7 +85,9 @@ function drawRow(stack, text, style, row) {
   const surface = kit.MakeSurface(row.tileWidth, row.tileHeight);
   if (!surface) throw new Diagnostic('RG438', 'Could not allocate a text tile.');
   try {
-    const line = paragraph(stack, text, row.direction, row.size, row.color, style.locale);
+    const line = text.includes('\n') ?
+      paragraph(stack, text, row.direction, row.size, row.color, style.locale, row.width - 2 * row.padding, row.align) :
+      paragraph(stack, text, row.direction, row.size, row.color, style.locale);
     try {
       const canvas = surface.getCanvas();
       if (row.role === 'caption') canvas.clear(kit.parseColorString(style.captionBackground));
@@ -102,8 +103,9 @@ function drawRow(stack, text, style, row) {
 }
 
 export function filmText(text, role, width, height, style = defaults, color, labelSize, paint = false) {
-  if (text.length > 4096 || /[\u0000-\u001f\u007f\u2028\u2029]/.test(text)) {
-    throw new Diagnostic('RG438', 'Shaped film text uses one line of up to 4096 UTF-16 code units.');
+  if (!text.isWellFormed() || text.length > 4096 || text.split('\n').length > 4 ||
+      /[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/.test(text)) {
+    throw new Diagnostic('RG438', 'Shaped film text supports up to four lines totaling 4096 UTF-16 code units.');
   }
   if (!text) return { width: 0, height: 0, unsupported: [], overflow: false };
   text = text.normalize('NFC');
@@ -138,9 +140,10 @@ export function filmText(text, role, width, height, style = defaults, color, lab
     const tileWidth = Math.min(availableWidth, span.width);
     const tileHeight = Math.min(availableHeight, span.height);
     const alignRight = (style.align === 'start' && direction === 'rtl') || (style.align === 'end' && direction === 'ltr');
+    const align = style.align === 'center' ? kit.TextAlign.Center : alignRight ? kit.TextAlign.Right : kit.TextAlign.Left;
     const inset = style.align === 'center' ? Math.round((availableWidth - tileWidth) / 2) : alignRight ? availableWidth - tileWidth : 0;
     const top = role === 'caption' ? bandEnd - tileHeight : bandTop + Math.round((availableHeight - tileHeight) / 2);
-    row = { ...span, direction, size, padding, color, role, tileWidth, tileHeight, x: x + inset, y: top, availableWidth, availableHeight,
+    row = { ...span, direction, size, padding, color, role, align, tileWidth, tileHeight, x: x + inset, y: top, availableWidth, availableHeight,
       overflow: span.width > availableWidth || span.height > availableHeight };
   }
   measurements.delete(key);

@@ -283,12 +283,12 @@ export Art to "art.mp4" at rate(24000, 1001)
   } finally { await next.close(); }
 });
 
-test('pins a font, preflights an inline batch and retrieves partial delivery artifacts across MCP eras', {
+test('pins fonts and subtitles, preflights an inline batch, and retrieves partial deliveries across MCP eras', {
   skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
   const directory = workspace(t, 'motion');
   const spec = { format: 'riffglass.batch/1', id: 'launch', variants: [
-    { id: 'film', target: 'Slate', size: '192x144', expect: { captions: ['جاهز'], audioSamples: 12000 } },
+    { id: 'film', target: 'Slate', size: '192x144', expect: { captions: ['جاهز'], audioSamples: 12000, subtitleCues: 1 } },
     { id: 'wrong-caption', target: 'Slate', expect: { captions: ['NOT READY'] } },
   ] };
   const first = await connect(modern, directory, '--allow-jobs');
@@ -302,11 +302,27 @@ test('pins a font, preflights an inline batch and retrieves partial delivery art
     assert.equal(pinned.artifacts[0].mimeType, 'font/ttf');
     const font = await first.client.readResource({ uri: pinned.artifacts[0].uri });
     assert.deepEqual(Buffer.from(font.contents[0].blob, 'base64'), typeface);
+    const raw = 'WEBVTT\n\n00:00:00.025 --> 00:00:00.200\nجاهز\n\n';
+    writeFileSync(join(directory, 'launch.vtt'), raw);
+    const subtitleImport = await first.success('job_start', { operation: { kind: 'ingest-subtitles', path: 'launch.vtt' } });
+    const track = await first.success('job_wait', { id: subtitleImport.id });
+    assert.equal(track.status, 'succeeded');
+    assert.equal(track.result.cues, 1);
     const main = `input face: Font = fontFile("${pinned.result.output}")
-video Slate { sequence [card("RIFF", "CUT", 250ms).withCaption("جاهز").withTypography(typography([face]))] }
+input timed: SubtitleTrack = subtitleFile("${track.result.output}")
+video Slate { sequence [card("RIFF", "CUT", 250ms).withCaption("جاهز").withTypography(typography([face])).withSubtitles(timed)] }
 export Slate to "slate.mp4" at 24fps
 `;
     writeFileSync(join(directory, 'main.rg'), main);
+    const cues = await first.success('subtitles', { target: 'Slate', limit: 1 });
+    assert.equal(cues.total, 1);
+    assert.deepEqual(cues.cues, [{ start: '1/40', end: '1/5', text: 'جاهز', burn: false }]);
+    assert.deepEqual((await first.success('subtitles', { target: 'Slate', offset: 1 })).cues, []);
+    const exportJob = await first.success('job_start', { operation: { kind: 'export-subtitles', target: 'Slate' } });
+    const exported = await first.success('job_wait', { id: exportJob.id });
+    const sidecar = exported.artifacts.find(artifact => artifact.mimeType === 'text/vtt');
+    const text = await first.client.readResource({ uri: sidecar.uri });
+    assert.equal(text.contents[0].text, raw);
     const preflight = await first.success('batch_preflight', { spec });
     assert.equal(preflight.status, 'partial');
     assert.equal(preflight.spec, null);
@@ -326,6 +342,9 @@ export Slate to "slate.mp4" at 24fps
     const movie = complete.artifacts.find(artifact => artifact.mimeType === 'video/mp4');
     const bytes = await first.client.readResource({ uri: movie.uri });
     assert.deepEqual(Buffer.from(bytes.contents[0].blob, 'base64'), readFileSync(join(directory, movie.path)));
+    const subtitle = complete.artifacts.find(artifact => artifact.mimeType === 'application/x-subrip');
+    const srt = await first.client.readResource({ uri: subtitle.uri });
+    assert.match(srt.contents[0].text, /00:00:00,025 --> 00:00:00,200\nجاهز/);
     assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), main);
   } finally { await first.close(); }
   const next = await connect('legacy', directory, '--allow-jobs');

@@ -164,9 +164,11 @@ export async function openOfflineWebGL(width, height, executablePath) {
         const tiles = new Map();
         const ids = new Map();
         function captionData(scene) {
-          if (!scene.caption) return {};
-          const row = graphics.shapedCaption(scene.caption, scene.typography, width, height);
-          if (!row) return { caption: scene.caption };
+          const caption = scene.timedSubtitle?.text ?? scene.caption;
+          if (!caption) return {};
+          const typography = scene.timedSubtitle ? scene.timedSubtitle.typography : scene.typography;
+          const row = graphics.shapedCaption(caption, typography, width, height);
+          if (!row) return { caption };
           if (!row.tile) return {};
           if (!ids.has(row.tile)) {
             let data = captionImages.get(row.tile);

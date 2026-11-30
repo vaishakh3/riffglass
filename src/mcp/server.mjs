@@ -28,6 +28,7 @@ const mimeTypes = new Map([
   ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
   ['.rgmedia', 'application/octet-stream'],
   ['.ttf', 'font/ttf'], ['.otf', 'font/otf'],
+  ['.vtt', 'text/vtt'], ['.srt', 'application/x-subrip'], ['.rgsub', 'application/json'],
   ['.rgpack', 'application/json'],
 ]);
 
@@ -93,6 +94,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_check', 'Check project source, or evaluate reachable inputs to preflight one target.',
       z.strictObject({ target: targetName.optional() }), readOnly,
       ({ target }) => result(target ? project.inspect(target) : project.describe()));
+    tool(server, 'riffglass_subtitles', 'Read a page of exact, timeline-relative subtitle cues for a checked video target.',
+      targetInput.extend({ offset: z.number().int().min(0).max(4096).default(0), limit: z.number().int().min(1).max(128).default(64) }),
+      readOnly, ({ target, offset, limit }) => result(project.subtitles(target, offset, limit)));
     tool(server, 'riffglass_batch_preflight', 'Check a project-local or inline film variant spec and return timing, captions, and per-variant diagnostics without writing files.',
       batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
@@ -141,7 +145,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         if (!file?.uri) throw new Diagnostic('RG412', 'This job artifact is unavailable.');
         const bytes = readArtifact(project.root, file.path, artifactLimit);
         if (hash(bytes) !== file.sha256) throw new Diagnostic('RG412', 'This job artifact has been replaced.');
-        const content = /^(text\/|application\/json)/.test(file.mimeType)
+        const content = /^(text\/|application\/(?:json|x-subrip)$)/.test(file.mimeType)
           ? { text: bytes.toString('utf8') } : { blob: bytes.toString('base64') };
         return { contents: [{ uri: uri.href, mimeType: file.mimeType, ...content }] };
       });
@@ -151,7 +155,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media or font import, capture, replay, render, or batch delivery. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, package operation, media, font or subtitle import, subtitle export, capture, replay, render, or batch delivery. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           validateJob(args, allowGPU);
           return result(jobs.start(args));

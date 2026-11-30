@@ -15,7 +15,7 @@ export Headlines to "film/headlines.mp4" at 30fps
 
 Apply a style to one clip, or apply it to a composition to set the default for its children. A nested clip with its own style keeps that style. Use `direction = "auto"` to resolve paragraph direction from the text, or use `"ltr"` or `"rtl"` to set it explicitly. `align` accepts `"start"`, `"center"`, and `"end"`. Start is the right edge in a right-to-left row. The `locale` language tag defaults to `"und"` and enables language-specific OpenType substitutions when the font supplies them.
 
-The `safeArea` value is the inset on each edge as a fraction of the clip's canvas or inset rectangle. It defaults to `0.05` and accepts values from 0 through 0.25. Text scales down to fit its role's single-line area. Batch preflight reports titles, labels, and captions that cannot fit or contain unavailable glyphs. The same text layout runs in Studio's preview and software delivery. WebGL scenes composite the software-shaped caption tile over the GPU picture. [Batch preflight](batch.md) · [Pixel comparison test](../test/typography.test.mjs)
+The `safeArea` value is the inset on each edge as a fraction of the clip's canvas or inset rectangle. It defaults to `0.05` and accepts values from 0 through 0.25. Use `\n` to start a new line in a text literal. Shaped text preserves up to four explicit lines and scales down as a block to fit its allotted area. Batch preflight reports titles, labels, and captions that cannot fit or contain unavailable glyphs. The same text layout runs in Studio's preview and software delivery. WebGL scenes composite the software-shaped caption tile over the GPU picture. [Batch preflight](batch.md) · [Pixel comparison test](../test/typography.test.mjs)
 
 ## Pin a project font
 
