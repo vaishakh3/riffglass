@@ -1,10 +1,11 @@
 // Serialized into the offline web package together with the evaluator.
-export function startAuthoredPlayer(id, plans, core, graphics, createStageRenderer, createGameSaveCodec, createGameSaveSlot) {
+export function startAuthoredPlayer(id, plans, sounds, core, graphics, createStageRenderer, createGameSaveCodec, createGameSaveSlot, createGameAudio) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
   const toggle = get('toggle');
-  const evaluator = core.createEvaluator(plans);
+  const soundBank = new Map(sounds);
+  const evaluator = core.createEvaluator(plans, { readSound: id => soundBank.get(id) });
   const game = { ...evaluator.evaluate(id), id };
   const stage = game.kind === 'stage';
   const cell = 32;
@@ -63,6 +64,21 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
   let last = 0;
   let elapsed = 0;
   const duration = 1000 / game.tickRate;
+  const mute = get('mute');
+  let audio;
+  if (soundBank.size) {
+    mute.hidden = false;
+    audio = createGameAudio(soundBank, () => {
+      mute.disabled = true;
+      mute.textContent = 'Audio unavailable';
+    });
+    mute.addEventListener('click', () => {
+      const muted = mute.getAttribute('aria-pressed') !== 'true';
+      mute.setAttribute('aria-pressed', String(muted));
+      audio.setMuted(muted);
+      if (running && !muted) audio.enable();
+    });
+  }
 
   function paint({ tick, tiles, scene, events }) {
     if (renderer) renderer.render(scene);
@@ -88,6 +104,7 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
     cancelAnimationFrame(request);
     held.clear();
     pending.clear();
+    audio?.stop();
     toggle.textContent = 'Resume';
   }
 
@@ -99,15 +116,18 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
       let steps = 0;
       let snapshot;
       const events = [];
+      const cues = [];
       while (elapsed >= duration && steps++ < 8) {
         const controls = Object.fromEntries([...held, ...pending].map(key => [key, true]));
         pending = new Set();
         snapshot = world.step(controls);
         events.push(...snapshot.events);
+        if (snapshot.cues) cues.push(...snapshot.cues);
         elapsed -= duration;
       }
       if (elapsed >= duration) elapsed %= duration;
       if (snapshot) paint({ ...snapshot, events });
+      audio?.play(cues, game.tickRate);
       request = requestAnimationFrame(frame);
     } catch (error) {
       pause();
@@ -121,6 +141,7 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
       return;
     }
     running = true;
+    audio?.enable();
     elapsed = 0;
     last = performance.now();
     toggle.textContent = 'Pause';

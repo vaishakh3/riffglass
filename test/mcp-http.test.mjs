@@ -120,6 +120,8 @@ test('shares capture and verified assets across HTTP clients and streams job pro
   assert.equal((await monitor.call('edit_apply', proposal)).structuredContent.diagnostics[0].code, 'RG411');
   const gpu = await editor.call('job_start', { operation: { kind: 'render', target: 'KineticSignal', renderer: 'webgl' } });
   assert.equal(gpu.structuredContent.diagnostics[0].code, 'RG414');
+  const game = await editor.success('check', { target: 'DockingBay' });
+  assert.deepEqual(game.sounds.map(({ id }) => id).sort(), ['main.rg#DockLock', 'main.rg#DockPower']);
 
   const queued = await monitor.success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
   const progress = [];
@@ -131,7 +133,11 @@ test('shares capture and verified assets across HTTP clients and streams job pro
   const take = job.artifacts.find(file => file.path === 'takes/final.take');
   assert.ok(take.uri);
   const saved = await monitor.client.readResource({ uri: take.uri });
-  assert.equal(JSON.parse(saved.contents[0].text).events.find(event => event.id.endsWith('#ModuleDocked')).tick, 11);
+  const baked = JSON.parse(saved.contents[0].text);
+  assert.equal(baked.events.find(event => event.id.endsWith('#ModuleDocked')).tick, 11);
+  assert.equal(baked.audio.cues.find(cue => cue.id.endsWith('#DockLock')).tick, 11);
+  const film = await editor.success('check', { target: 'DockReview' });
+  assert.equal(film.audio.find(cue => cue.sound === 'main.rg#DockLock').start, '1/2');
   const preview = await editor.call('preview_frame', { target: 'DockReview', frame: 12, width: 160, height: 90 });
   assert.equal(preview.structuredContent.data.time, '1/2');
   assert.equal(Buffer.from(preview.content[1].data, 'base64').subarray(1, 4).toString(), 'PNG');

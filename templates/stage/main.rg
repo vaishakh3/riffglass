@@ -61,6 +61,8 @@ export KineticSignal to "film/kinetic-signal.mp4" at 30fps
 record DockState(x: Int, z: Int, armed: Bool = false, won: Bool = false)
 event DockUnlocked()
 event ModuleDocked(moveTick: Int)
+sound DockPower = tone(265, 230ms, endHz = 530)
+sound DockLock = tone(560, 310ms, endHz = 830)
 
 system steerDock(state: DockState, input: WorldInput) -> DockState {
     if state.won { return state }
@@ -79,8 +81,14 @@ system steerDock(state: DockState, input: WorldInput) -> DockState {
 
     let armed = state.armed || (x == -2 && z == 1 && input.action)
     let docked = x == 3 && z == -2
-    if armed && !state.armed { emit DockUnlocked() }
-    if docked { emit ModuleDocked(input.tick) }
+    if armed && !state.armed {
+        emit DockUnlocked()
+        playSoundAt(DockPower, point3(-2m, 0m, 1m), radius = 36m)
+    }
+    if docked {
+        emit ModuleDocked(input.tick)
+        playSoundAt(DockLock, point3(3m, 0m, -2m), radius = 36m)
+    }
     return DockState(x, z, armed, docked)
 }
 

@@ -19,6 +19,8 @@ export const builtins = {
   ], result: 'Game' },
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
+  soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },
+  tone: { params: [parameter('hz', 'Float'), parameter('duration', 'Time'), parameter('endHz', 'Float', 0)], result: 'Sound' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
   follow: { params: [
     parameter('entity', 'Entity'), parameter('distance', 'Length'), parameter('angle', 'Angle', 0),
@@ -55,6 +57,13 @@ export const builtins = {
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
   seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
+};
+
+export const soundStatements = {
+  playSound: { params: [parameter('sound', 'Sound'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0)] },
+  playSoundAt: { params: [
+    parameter('sound', 'Sound'), parameter('position', 'Point3'), parameter('radius', 'Length', 20), parameter('gain', 'Float', 1),
+  ] },
 };
 
 export const meshMethods = {

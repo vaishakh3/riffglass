@@ -91,6 +91,8 @@ Package jobs use the selected project's manifests. After installing a package, t
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
 
+Inspect an authored game to discover its named sounds and sample counts. A capture with sound reports `sounds` and `audioCues`. Inspect a film made from that take to read each cue's sound ID, timeline bounds, source offset, speed, gain and pan.
+
 ## Built-in context
 
 | Resource or prompt | Use |

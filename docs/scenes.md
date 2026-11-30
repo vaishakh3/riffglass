@@ -15,7 +15,9 @@ Open the HTML path printed by `play`. In the game, move the gold module onto the
 
 Open **Save progress** to store a checkpoint or download a portable save. Restoring redraws the scene at the saved tick. [Save compatibility](language.md#save-progress)
 
-The included input script unlocks the gate on tick 3 and reaches the dock on tick 11 at 12 Hz. `DockReview` selects that typed event, sets a different camera on the baked take, and puts the arrival on frame 12 of a 30-frame cut at 24 fps. FFprobe decoded 30 H.264 frames at 640 × 360 and 1.25 seconds of stereo AAC. Replaying the input script verifies the executable version and state digests. Rendering the take uses the recorded poses and geometry.
+The included input script unlocks the gate on tick 3 and reaches the dock on tick 11 at 12 Hz. Both actions trigger distinct spatial sounds. `DockReview` selects the docking event, sets a different camera on the baked take, and puts the arrival and its cue at 0.5 seconds, the start of frame 12. The 30-frame cut starts with the audible tail of the gate sound. Replaying the input script verifies the executable version and state digests, and the film uses the baked picture and sound. [Game audio and takes](language.md#game-audio-and-takes)
+
+Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1.250 seconds of stereo AAC at 48 kHz. The conformance test also verifies that mixing the cut at frame 12 and joining the two PCM ranges yields the same samples as mixing it continuously. [Scene conformance test](../test/scene.test.mjs)
 
 ## Scene and camera contract
 

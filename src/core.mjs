@@ -243,6 +243,7 @@ export function createCore() {
       const decl = plans.get(id);
       let result;
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
+      else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
         const { spatial, width, height, tickRate, saveVersion, initial, step, draw, instructions } = decl.grid;
@@ -274,6 +275,7 @@ export function createCore() {
           case 'return':
           case 'sequence': return { value: expr(node.value, locals) };
           case 'emit': emit(node.binding, args(node, locals)); break;
+          case 'sound-cue': emit(node.binding, args(node, locals), node.name, node.loc); break;
           case 'if': {
             const branch = expr(node.condition, locals) ? node.then : node.otherwise;
             returned = statements(branch, child(locals), emit);
@@ -335,6 +337,20 @@ export function createCore() {
         case 'mediaFile':
           if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
           return host.readMedia(a, loc);
+        case 'soundFile': {
+          if (!host.readMedia) fault('RG304', 'Sound I/O is only available from the project host.', loc);
+          const media = host.readMedia(a, loc);
+          if (media.kind !== 'audio' || media.samples > media.sampleRate * 5) {
+            fault('RG425', 'Game sounds need an imported PCM WAV of at most 5 seconds.', loc);
+          }
+          return { kind: 'pcm', samples: media.samples, pcm: media.pcm16() };
+        }
+        case 'tone':
+          if (a < 20 || a > 8000 || (c !== 0 && (c < 20 || c > 8000)) ||
+              compare(b, fraction(1n, 200n)) < 0 || compare(b, fraction(5n)) > 0) {
+            fault('RG425', 'A tone needs 20–8000 Hz and a duration of 5 ms to 5 seconds.', loc);
+          }
+          return { kind: 'tone', hz: a, endHz: c || a, duration: b };
         case 'follow':
           if (b < 1 || b > 40) fault('RG302', 'Camera distance must be between 1m and 40m.');
           return { binding: a.id, distance: b, angle: c % 360 };
@@ -597,6 +613,7 @@ export function createCore() {
     let state = saved?.state ?? game.initial;
     let tick = saved?.tick ?? 0;
     let events = [];
+    let cues = [];
     function draw(state, time) {
       const layout = evaluator.layout(game.draw, state);
       if (stage) return { scene: sampleScene(layout, time) };
@@ -607,15 +624,21 @@ export function createCore() {
       return { tiles };
     }
     let layout = draw(state, tickTime(tick, game.tickRate));
-    const snapshot = () => ({ state, tick, ...layout, events });
+    const snapshot = () => ({ state, tick, ...layout, events, ...(cues.length && { cues }) });
     function step(input) {
       if (tick === Number.MAX_SAFE_INTEGER) fault('RG302', 'The game has reached its last supported tick.');
       const nextEvents = [];
+      const requestedCues = [];
       const controls = { tick: tick + 1 };
       const nextTime = tickTime(controls.tick, game.tickRate);
       if (stage) Object.assign(controls, { time: nextTime, dt: tickTime(1, game.tickRate) });
       for (const key of ['up', 'down', 'left', 'right', 'action']) controls[key] = Boolean(input?.[key]);
-      const next = evaluator.stepSystem(game.step, state, controls, (id, values) => {
+      const next = evaluator.stepSystem(game.step, state, controls, (id, values, sound, loc) => {
+        if (sound) {
+          if (requestedCues.length >= 32) fault('RG425', 'A game tick can play at most 32 sounds.', loc);
+          requestedCues.push({ id, values, sound, loc });
+          return;
+        }
         if (nextEvents.length >= 256) fault('RG303', 'A game tick can emit at most 256 events.');
         const schema = evaluator.schemas.find(entry => entry.id === id);
         const fields = Object.fromEntries(schema.fields.map(({ name, type }, index) => [name, payload(values[index], type, true)]));
@@ -623,10 +646,32 @@ export function createCore() {
       });
       // Commit the tick only after the authored layout also succeeds.
       const nextLayout = draw(next, nextTime);
+      const nextCues = requestedCues.map(({ id, values, sound, loc }) => {
+        let [, gain, pan] = values;
+        if (sound === 'playSoundAt') {
+          const [, { x, y, z }, radius, volume] = values;
+          if (radius < 0.01 || radius > 20_000) fault('RG425', 'An audible radius must be between 0.01m and 20000m.', loc);
+          if (volume < 0 || volume > 4) fault('RG425', 'Sound gain must be between 0 and 4.', loc);
+          const { eye, target } = nextLayout.scene.view;
+          const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
+          const distance = Math.hypot(dx, dy, dz);
+          const ahead = target.map((value, axis) => value - eye[axis]);
+          const right = Math.abs(ahead[1] / Math.hypot(...ahead)) > 0.999999 ?
+            [-ahead[1], ahead[0], 0] : [-ahead[2], 0, ahead[0]];
+          pan = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (Math.hypot(...right) * distance) : 0;
+          gain = volume * Math.max(0, 1 - distance / radius);
+          pan = Math.max(-1, Math.min(1, pan));
+        }
+        if (!Number.isFinite(gain) || gain < 0 || gain > 4 || !Number.isFinite(pan) || pan < -1 || pan > 1) {
+          fault('RG425', 'Sound gain must be between 0 and 4 and pan between -1 and 1.', loc);
+        }
+        return { id, tick: controls.tick, gain, pan };
+      });
       state = next;
       layout = nextLayout;
       tick = controls.tick;
       events = nextEvents;
+      cues = nextCues;
       return snapshot();
     }
     return { snapshot, step };
@@ -738,6 +783,7 @@ export function createCore() {
       const last = minimum(until, add(at, tickTime(media.samples, media.sampleRate)));
       if (compare(first, last) >= 0) return;
       const start = add(playhead(output), div(sub(first, from), speed));
+      if (audio.length >= 16_384) fault('RG307', 'The composition exceeds its audio segment budget.');
       audio.push({
         media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan, envelopes,
       });
@@ -805,7 +851,19 @@ export function createCore() {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
         leaf.speed = effectiveSpeed;
-        if (output.audible) cueSegments.push({ clip: leaf, start: playhead(output), envelopes });
+        if (output.audible && clip.take.audio) {
+          const { cues, sounds, longest } = clip.take.audio;
+          const tickRate = clip.take.tickRate;
+          const cutoff = sub(leaf.start, tickTime(longest, 48_000));
+          const first = firstAfter(cues, cue => compare(tickTime(cue.tick, tickRate), cutoff) <= 0);
+          for (let index = first; index < cues.length; index++) {
+            const cue = cues[index];
+            const at = tickTime(cue.tick, tickRate);
+            if (compare(at, leaf.end) >= 0) break;
+            addAudio(output, sounds.get(cue.id), at,
+              leaf.start, leaf.end, effectiveSpeed, envelopes, cue.gain, cue.pan);
+          }
+        } else if (output.audible) cueSegments.push({ clip: leaf, start: playhead(output), envelopes });
       } else if (['footage', 'still', 'scene3d'].includes(clip.kind)) {
         leaf.start = sourceStart;
         leaf.speed = effectiveSpeed;

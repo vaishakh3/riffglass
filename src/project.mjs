@@ -9,17 +9,18 @@ import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
+import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
-const maximumTake = 32 * 1024 * 1024;
+export const maximumTake = 32 * 1024 * 1024;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-saves.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
+  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
-  Video: ['artifacts.mjs', 'jobs.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs', 'game-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
 };
 const engineDigests = new Map();
 
@@ -118,7 +119,7 @@ function validValue(value, type) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-export function validateTake(take, path, location) {
+export function validateTake(take, path, location, { loadAudio = false } = {}) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
   const grid = take?.format === 'riffglass.grid-take/1';
   const stage = take?.format === 'riffglass.stage-take/1';
@@ -200,6 +201,11 @@ export function validateTake(take, path, location) {
     }
     previous = event.tick;
   }
+  if (take.audio !== undefined) {
+    if (!authored) invalid('this take profile does not support game audio tracks.');
+    const audio = decodeGameAudio(take.audio, take.endTick, invalid);
+    if (loadAudio) return { ...take, audio };
+  }
   return take;
 }
 
@@ -253,7 +259,7 @@ export function loadProject(directory, sources = new Map(), {
         if (!relativePath(path) || !path.endsWith('.take')) throw new Diagnostic('RG401', 'Expected a project-relative .take path.', location);
         const bytes = get(path, maximumTake, location);
         inputs.set(path, hash(bytes));
-        return validateTake(parseJson(bytes, path, location), path, location);
+        return validateTake(parseJson(bytes, path, location), path, location, { loadAudio: true });
       },
       readMedia(path, location) {
         const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
@@ -271,6 +277,7 @@ export function loadProject(directory, sources = new Map(), {
       },
     });
     const value = evaluator.evaluate(item.id);
+    let sounds;
     if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
       const world = core.makeAuthoredGame(value, evaluator);
       if (value.saveVersion !== undefined) {
@@ -281,6 +288,7 @@ export function loadProject(directory, sources = new Map(), {
           throw new Diagnostic(error.code, error.message, program.declarations.get(item.id).grid.saveVersion.loc);
         }
       }
+      sounds = bakeGameSounds(declarations, evaluator, core);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects']);
@@ -288,7 +296,7 @@ export function loadProject(directory, sources = new Map(), {
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
-    return { item, value, fps, evaluator, language, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
+    return { item, value, fps, evaluator, language, sounds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
   }
 
   function game(name) {

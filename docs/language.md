@@ -22,6 +22,7 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `record Name(fields)` | A nominal type with named fields and optional defaults |
 | `enum Name { Variant, Payload(fields) }` | A nominal choice with typed payloads |
 | `event Name(fields)` | A typed capture schema |
+| `sound Name = tone(…)` or `sound Name = soundFile(…)` | An immutable audio asset baked for games and their takes |
 | `on Name(args) { … }` or `rule Name(args) { … }` | A simulation rule with typed `emit Name(…)` |
 | `system Name(state: State, input: WorldInput) -> State { … }` | A fixed-tick transition that returns the next record and may emit typed events. Grid systems use `GridInput`. |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
@@ -58,7 +59,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
 - `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.
-- `clip.retime(numerator, denominator = 1)` plays the clip at an exact speed ratio, shortening or extending its duration while preserving its source window. Chained ratios multiply. Recorded cue positions follow the same ratio, and their synthesized sound envelopes stay in delivery time.
+- `clip.retime(numerator, denominator = 1)` plays the clip at an exact speed ratio, shortening or extending its duration while preserving its source window. Chained ratios multiply. Authored take sound samples follow the same speed as the picture. Legacy event tones start at the retimed event and keep their delivery-time envelope.
 - `compose([clips])` wraps a sequence as one clip. `clip.trim(start, end)` takes a half-open window in that clip’s current playback time. Trims and speed ratios can wrap nested sequences. Rendering and the audio mix share the same normalized clip intervals.
 - `footage(source, sound = true)` plays an imported MP4. `still(source, duration)` holds an imported PNG or JPEG. `clip.narrate(source, at, gain = 1, pan = 0)` mixes an imported WAV from a time in the clip. [Media profile and example](media.md)
 - `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
@@ -82,6 +83,17 @@ Set `saveVersion = 1` in a grid or 3D game declaration to display **Save progres
 Saves carry the game’s module-path and declaration ID, tick rate, declared save version and state schema. Color and camera edits can share saves when those four properties match. Raise `saveVersion` when a gameplay change makes earlier state incompatible, even when the types stay the same. Saves store current state and a tick. Use capture and replay for input history and recorded events.
 
 Save state supports scalars, exact `Time` and `Fps`, records, enums and nested `List`, `Option` and `Result` values. Files are limited to 64 KiB and state is bounded to 4,096 values and 32 levels of nesting. Target preflight reports `RG423` for unsupported state types, oversized initial state or versions outside 1–2147483647.
+
+### Game audio and takes
+
+Declare a `sound` and call it from a gameplay system. `tone(hz, duration, endHz)` generates a swept sine with a short attack and a decay. Omit `endHz` for a fixed pitch. Use `riffglass ingest effect.wav` followed by `sound Chime = soundFile("media/objects/<sha256>.rgmedia")` for a recorded effect. WAV assets are materialized before play and embedded in the standalone build.
+
+- `playSound(Chime, gain = 1, pan = 0)` plays a sound in a grid or 3D system. Gain runs from 0 to 4. A pan of −1 keeps the left channel, and a pan of 1 keeps the right channel.
+- `playSoundAt(Chime, position, radius = 20m, gain = 1)` plays a sound from a `Point3` in a 3D system. The camera for that tick sets the listener and stereo orientation. Gain falls linearly to zero at the radius. A film can change the picture camera while keeping the captured mix.
+
+The standalone player unlocks audio on **Start** and exposes a keyboard-accessible **Mute** button. Pausing or restoring a save stops active sounds. Captures store committed cue ticks, gain, pan and the sounds themselves as 48 kHz, signed 16-bit stereo PCM. A clip starts or ends its mix at its exact source window. A sound already playing when a cut starts carries its remaining tail, and retiming changes picture and audio speed together. Captured sound remains available after a source file is moved or replaced.
+
+Each sound lasts at most 5 seconds. Games can package up to 64 sounds and 4 MiB of decoded PCM. Playback supports 32 simultaneous sounds and drops the oldest when a new cue needs space. Each take stores up to 4,096 cues.
 
 ### Rally games and shared timeline rules
 

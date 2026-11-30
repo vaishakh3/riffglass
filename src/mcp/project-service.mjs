@@ -79,6 +79,7 @@ export function projectService(directory) {
     if (plan.value?.kind === 'stage') {
       output.stage = { tickRate: plan.value.tickRate, step: plan.value.step, draw: plan.value.draw };
     }
+    if (plan.sounds?.length) output.sounds = plan.sounds.map(([id, sound]) => ({ id, samples: sound.samples, sampleRate: 48_000 }));
     if (item.type !== 'Video') return output;
     const timeline = core.timeline(plan.value);
     return {
@@ -112,6 +113,7 @@ export function projectService(directory) {
       ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({
         start: core.show(layer.start), end: core.show(layer.end), sourceStart: core.show(layer.sourceStart),
         speed: core.show(layer.speed), gain: layer.gain, pan: layer.pan,
+        ...(layer.media.id && { sound: layer.media.id }),
       })) } : {}),
     };
   }

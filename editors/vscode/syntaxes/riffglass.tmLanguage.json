@@ -11,7 +11,7 @@
     },
     {
       "name": "keyword.control.riffglass",
-      "match": "\\b(?:asset|const|enum|event|export|fn|game|input|on|pub|record|rule|system|use|video|let|var|return|sequence|if|else|for|in|while|match|emit|to|at)\\b"
+      "match": "\\b(?:asset|const|enum|event|export|fn|game|input|on|pub|record|rule|sound|system|use|video|let|var|return|sequence|if|else|for|in|while|match|emit|to|at)\\b"
     },
     { "name": "constant.language.boolean.riffglass", "match": "\\b(?:true|false)\\b" },
     {

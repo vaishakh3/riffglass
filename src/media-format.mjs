@@ -40,5 +40,6 @@ export function decodeMedia(bytes, location) {
     audio(index, channel) {
       return index < 0 || index >= info.samples ? 0 : bytes.readInt16LE(audioStart + index * 4 + channel * 2) / 32767;
     },
+    pcm16: () => bytes.subarray(audioStart),
   };
 }

@@ -209,6 +209,8 @@ riffglass capture DockingBay --input solve.json
 riffglass render DockReview
 ```
 
+Docking Bay plays distinct spatial sounds when you unlock the gate and deliver the module. The replay cut keeps the original stereo mix while changing the camera. An end-to-end test also imports a WAV effect, removes the original and materialized files, then decodes that effect from the finished MP4. [Game audio guide](docs/language.md#game-audio-and-takes) · [Delivery test](test/media.test.mjs)
+
 ## Connect an agent
 
 Riffglass exposes the compiler and delivery workflow over MCP. A local agent can inspect typed declarations, preview checked edits, and receive a frame as a PNG. With the launch capabilities enabled, it can apply source edits and run cancellable jobs with verified artifact links.

@@ -157,7 +157,7 @@ function nav() {
   if (focused) entries.find(button => button.dataset.nav === focused)?.focus({ preventScroll: true });
 }
 
-const syntaxPattern = /\/\/[^\n]*|"(?:[^"\\\r\n]|\\.)*"|\b\d+(?:\.\d+)?(?:fps|ms|deg|px|m|s)?\b|\b(?:pub|use|export|asset|const|fn|record|enum|system|rule|on|game|video|input|event|let|var|if|else|for|in|match|while|emit|return|sequence|true|false)\b|\b[A-Z][A-Za-z0-9_]*\b/g;
+const syntaxPattern = /\/\/[^\n]*|"(?:[^"\\\r\n]|\\.)*"|\b\d+(?:\.\d+)?(?:fps|ms|deg|px|m|s)?\b|\b(?:pub|use|export|asset|const|fn|record|enum|system|rule|on|game|video|input|event|sound|let|var|if|else|for|in|match|while|emit|return|sequence|true|false)\b|\b[A-Z][A-Za-z0-9_]*\b/g;
 
 function syncEditorScroll() {
   get('line-numbers').scrollTop = editor.scrollTop;

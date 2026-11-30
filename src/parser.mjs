@@ -154,6 +154,11 @@ export function parse(file, source) {
     while (!take('}')) {
       const loc = current().loc;
       const word = expect('name').value;
+      if (['playSound', 'playSoundAt'].includes(word) && take('(')) {
+        body.push({ kind: 'sound-cue', name: word, args: args(), loc });
+        take(';');
+        continue;
+      }
       switch (word) {
         case 'let':
         case 'var': {
@@ -254,7 +259,7 @@ export function parse(file, source) {
           take(';');
         }
       } else if (kind === 'video') decl.body = block();
-      else if (['const', 'input', 'game'].includes(kind)) {
+      else if (['const', 'input', 'game', 'sound'].includes(kind)) {
         if (take(':')) attachType(decl, 'annotation');
         expect('=');
         decl.value = expression();

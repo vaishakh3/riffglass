@@ -7,7 +7,7 @@ import {
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Diagnostic } from '../diagnostic.mjs';
-import { builtins } from '../builtins.mjs';
+import { builtins, soundStatements } from '../builtins.mjs';
 import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
@@ -15,7 +15,7 @@ import { format } from '../format.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'on', 'pub', 'record', 'rule',
-  'system', 'use', 'video', 'let', 'var', 'return', 'sequence', 'if', 'else', 'for', 'in', 'while',
+  'sound', 'system', 'use', 'video', 'let', 'var', 'return', 'sequence', 'if', 'else', 'for', 'in', 'while',
   'match', 'emit', 'true', 'false', 'to', 'at',
 ];
 const reserved = new Set([...keywords, '_']);
@@ -24,7 +24,7 @@ const sourceLimit = 256_000;
 const kinds = {
   asset: SymbolKind.Function, fn: SymbolKind.Function, system: SymbolKind.Function, rule: SymbolKind.Function,
   on: SymbolKind.Function, event: SymbolKind.Event, enum: SymbolKind.Enum, const: SymbolKind.Constant,
-  record: SymbolKind.Struct, video: SymbolKind.Object, game: SymbolKind.Object, input: SymbolKind.File,
+  record: SymbolKind.Struct, video: SymbolKind.Object, game: SymbolKind.Object, input: SymbolKind.File, sound: SymbolKind.Constant,
 };
 
 function range(loc, document) {
@@ -200,7 +200,7 @@ export function serveLanguage(directory) {
     ...(index?.modules.get(file) ?? partialIndex?.modules.get(file) ?? lastIndex?.modules.get(file) ?? []).map(symbol => ({
       label: symbol.name, detail: describe(symbol), kind: CompletionItemKind.Reference, sortText: '1' + symbol.name,
     })),
-    ...Object.entries(builtins).map(([name, descriptor]) => ({
+    ...Object.entries({ ...builtins, ...soundStatements }).map(([name, descriptor]) => ({
       label: name, detail: signature('builtin', name, descriptor), kind: CompletionItemKind.Function, sortText: '2' + name,
     })),
     ...keywords.map(label => ({ label, kind: CompletionItemKind.Keyword, sortText: '3' + label })),

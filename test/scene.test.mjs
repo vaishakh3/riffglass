@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { framePng, graphics } from '../src/artifacts.mjs';
+import { framePng, graphics, mixWav } from '../src/artifacts.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -103,14 +103,27 @@ test('packages a scripted 3D game, records the solved stage, and reframes its im
   const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
   const second = capture(project, 'DockingBay', 'takes/repeat.take', undefined, 'solve.json');
   assert.equal(recorded.content, second.content);
+  assert.equal(recorded.audioCues, 2);
   assert.equal(replay(project, 'DockingBay', recorded.replay).ticks, 23);
   const take = JSON.parse(readFileSync(join(root, recorded.output)));
   assert.equal(take.format, 'riffglass.stage-take/1');
   assert.deepEqual(take.events.map(({ id, tick }) => [id.split('#').at(-1), tick]), [['DockUnlocked', 3], ['ModuleDocked', 11]]);
   assert.ok(take.scene.assets.length < take.samples.length);
+  assert.deepEqual(take.audio.cues.map(({ id, tick }) => [id, tick]), [['main.rg#DockPower', 3], ['main.rg#DockLock', 11]]);
+  assert.ok(take.audio.cues[0].pan < 0);
+  assert.ok(take.audio.cues[1].pan > 0);
+  assert.ok(take.audio.cues.every(({ gain }) => gain > 0 && gain < 1));
   const edit = timeline(root, 'DockReview');
   assert.equal(core.show(edit.duration), '5/4');
   assert.equal(at(edit, 0).view.mode, 'perspective');
+  assert.deepEqual(edit.audio.map(clip => [clip.media.id, core.show(clip.start)]), [['main.rg#DockPower', '0'], ['main.rg#DockLock', '1/2']]);
+  assert.equal(core.show(edit.audio[0].sourceStart), '1/6'); // An earlier sound rings into the film's opening.
+  const split = core.fraction(1n, 2n);
+  const pcm = mixWav(edit).subarray(44);
+  assert.deepEqual(Buffer.concat([
+    mixWav(edit, 48_000, core.zero, split).subarray(44),
+    mixWav(edit, 48_000, split, edit.duration).subarray(44),
+  ]), pcm);
   const cargo = scene => scene.objects.find(object => object.id === 'cargo');
   assert.equal(cargo(at(edit, 11 / 24)).position[2], -1);
   assert.equal(cargo(at(edit, 0.5)).position[2], -2);
@@ -125,7 +138,7 @@ test('packages a scripted 3D game, records the solved stage, and reframes its im
     readFileSync(join(root, frame.output)));
 });
 
-test('plays, saves, and restores the packaged 3D game in Chrome and renders authored WebGL2 camera tracks', {
+test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium', {
   skip: !process.env.RIFFGLASS_CHROME,
   timeout: 30_000,
 }, async t => {
@@ -138,6 +151,16 @@ test('plays, saves, and restores the packaged 3D game in Chrome and renders auth
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.startedSounds = [];
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        const buffer = this.buffer;
+        const samples = buffer.getChannelData(0);
+        window.startedSounds.push({ samples: buffer.length, rate: buffer.sampleRate, peak: Math.max(...samples) });
+        return start.apply(this, args);
+      };
+    });
     await page.goto(pathToFileURL(join(root, game.output)).href);
     await page.waitForSelector('canvas[data-renderer="webgl2"]');
     await page.getByRole('button', { name: 'Start' }).click();
@@ -154,6 +177,9 @@ test('plays, saves, and restores the packaged 3D game in Chrome and renders auth
     await move('ArrowLeft');
     await move('Space');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
+    await page.waitForFunction(() => window.startedSounds.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.startedSounds.map(({ samples, rate }) => [samples, rate])), [[11_040, 48_000]]);
+    assert.ok(await page.evaluate(() => window.startedSounds[0].peak > 0.35));
     await page.keyboard.press('Escape');
     await page.getByText('Save progress', { exact: true }).click();
     await page.getByRole('button', { name: 'Save to browser' }).click();
@@ -163,6 +189,7 @@ test('plays, saves, and restores the packaged 3D game in Chrome and renders auth
     await move('ArrowRight', 5);
     await move('ArrowUp', 3);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Module Docked');
+    await page.waitForFunction(() => window.startedSounds.length === 2);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Resume' }).waitFor();
     await page.getByRole('button', { name: 'Save to browser' }).click();
@@ -199,6 +226,18 @@ test('plays, saves, and restores the packaged 3D game in Chrome and renders auth
     await page.waitForSelector('canvas[data-renderer="software"]');
     await page.getByRole('button', { name: 'Reset' }).click();
     assert.equal(await page.locator('#ticks').textContent(), 'Tick 0');
+    await page.setViewportSize({ width: 390, height: 840 });
+    const mute = page.getByRole('button', { name: 'Mute' });
+    assert.ok(await mute.isVisible());
+    await mute.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await mute.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await move('ArrowRight');
+    await move('ArrowUp');
+    await move('Space');
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
+    assert.equal(await page.evaluate(() => window.startedSounds.length), 0);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
