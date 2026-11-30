@@ -18,6 +18,7 @@ function snapshotArtifacts(root, result) {
   const paths = [...new Set(outputs.flatMap(item => [
     ...['report', 'specSnapshot', 'output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]),
     ...Object.values(item?.subtitles ?? {}),
+    ...Object.values(item?.stems ?? {}),
   ])
     .filter(path => typeof path === 'string' && artifactPath.test(path)))];
   let availableBytes = 16 * 1024 * 1024;
@@ -58,6 +59,7 @@ function commandArguments(request, chrome) {
     if (request.portrait) args.push('--portrait');
     if (request.pngOnly) args.push('--png-only');
     if (request.audioOnly) args.push('--audio-only');
+    if (request.stems) args.push('--stems');
     if (request.renderer) args.push('--renderer', request.renderer);
     if (request.renderer === 'webgl' && chrome) args.push('--chrome', chrome);
   }

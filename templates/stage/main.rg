@@ -182,7 +182,7 @@ input docking = takeFile("takes/final.take")
 video DockReview {
     let arrival = docking.events<ModuleDocked>().exactlyOne()
     let shot = docking.window(arrival.time - 500ms, arrival.time + 750ms)
-    sequence [shot.withView(reviewView).withCaption("MODULE DOCKED")]
+    sequence [shot.withView(reviewView).withCaption("MODULE DOCKED").withAudioBus(audioBus("effects"))]
 }
 
 export DockReview to "film/dock-review.mp4" at 24fps

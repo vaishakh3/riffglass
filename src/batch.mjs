@@ -25,11 +25,13 @@ const variantSchema = z.strictObject({
   controls: z.record(z.string().min(1).max(512), z.union([z.number(), z.boolean(), z.string().max(4096)])).optional(),
   size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
   portrait: z.boolean().optional(),
+  stems: z.boolean().optional(),
   expect: z.strictObject({
     dimensions: z.tuple([dimensions, dimensions]).optional(),
     duration: z.string().regex(/^\d{1,18}(?:\/[1-9]\d{0,17})?$/).optional(),
     frames: z.number().int().positive().optional(),
     audioSamples: z.number().int().nonnegative().optional(),
+    audioBuses: z.array(z.string().regex(/^[a-z][a-z0-9-]{0,23}$/)).max(17).optional(),
     firstMediaSample: z.number().int().nonnegative().nullable().optional(),
     subtitleCues: z.number().int().nonnegative().max(core.maxSubtitleCues).optional(),
     captions: z.array(z.string().min(1).max(640)).max(maxCaptions).optional(),
@@ -177,12 +179,16 @@ function inspectVariant({ timeline, fps, details, width, height, layout }, expec
     if (entry.unsupported.length) fail(`The ${where} uses unsupported glyphs: ${JSON.stringify(entry.unsupported)}.`);
   }
   const actual = { ...details, layout, sampleRate: audioRate, audioSamples: Number(audioSamples), firstMediaSample,
+    audioBuses: timeline.audioBuses,
     pictureDuration: core.show(pictureDuration), audioDuration: core.show(audioDuration), pictureTail: core.show(tail),
     subtitleCues: timeline.subtitles.length,
     captions: [...captions].slice(0, maxCaptions).map(text => text.slice(0, 640)), captionsTruncated: captions.size > maxCaptions,
   };
   if (expect.dimensions && (width !== expect.dimensions[0] || height !== expect.dimensions[1])) {
     fail(`Expected ${expect.dimensions.join('x')} dimensions, got ${width}x${height}.`);
+  }
+  if (expect.audioBuses && JSON.stringify([...expect.audioBuses].sort()) !== JSON.stringify(actual.audioBuses.map(({ name }) => name))) {
+    fail('The routed audio buses differ from the expected bus list.');
   }
   if (expect.duration !== undefined) {
     const [n, d = '1'] = expect.duration.split('/');
@@ -212,7 +218,7 @@ function prepareBatch(input, renderer) {
       const { prepared } = prepareVariant(base, variant);
       const { actual, diagnostics, issues } = inspectVariant(prepared, variant.expect);
       const fingerprint = prepared.plan.fingerprint;
-      const key = hash(JSON.stringify([fingerprint, actual.width, actual.height, actual.layout, renderer])).slice(0, 24);
+      const key = hash(JSON.stringify([fingerprint, actual.width, actual.height, actual.layout, renderer, Boolean(variant.stems)])).slice(0, 24);
       return { id: variant.id, target: variant.target, status: issues ? 'invalid' : 'ready',
         directory: `${input.folder}/${variant.id}-${key}`, fingerprint, actual, diagnostics, issues };
     } catch (error) {
@@ -249,8 +255,9 @@ export async function renderBatch(directory, source, { renderer = 'software', ch
         throw new Diagnostic('RG411', 'Variant sources or pinned inputs changed after batch preflight.');
       }
       prepared.outputBase = `${variant.directory}/film`;
-      variant.delivery = renderer === 'webgl' ? await renderPreparedWebGL(project, prepared, { chrome }) :
-        renderPrepared(project, prepared);
+      const options = { chrome, stems: specification.stems };
+      variant.delivery = renderer === 'webgl' ? await renderPreparedWebGL(project, prepared, options) :
+        renderPrepared(project, prepared, options);
       variant.status = 'succeeded';
     } catch (error) {
       variant.status = 'failed';

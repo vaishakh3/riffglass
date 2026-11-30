@@ -12,7 +12,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  batchInput, batchSource, controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
+  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
   validateJob, waveformInput,
 } from '../workspace-input.mjs';
 
@@ -112,8 +112,10 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const preview = project.frame(target, frame, width, height);
         return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
       });
-    tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix.',
-      waveformInput, readOnly, ({ target, bins }) => result(project.waveform(target, bins)));
+    tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix or one audio bus.',
+      waveformInput, readOnly, ({ target, bins, bus }) => result(project.waveform(target, bins, undefined, bus)));
+    tool(server, 'riffglass_audio_meter', 'Read sample peaks and clipping counts for up to 30 seconds of a master mix or named bus.',
+      audioMeterInput, readOnly, args => result(project.audioMeter(args)));
     tool(server, 'riffglass_save_migration_preview', 'Validate a project-relative portable save against a game and preview its upgrade without writes.',
       targetInput.extend({ path: z.string().max(499).regex(saveExtension) }), readOnly,
       ({ target, path }) => result(project.previewSave(target, path)));

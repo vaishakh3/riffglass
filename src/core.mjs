@@ -102,6 +102,8 @@ export function createCore(collisionFactory = createCollision3d) {
   const normalizedYaw = value => (value % 360 + 360) % 360;
   const fullFrame = { x: 0, y: 0, width: 1, height: 1 };
   const gainClip = (clip, gain, fadeIn, fadeOut) => ({ kind: 'audio-gain', clip, gain, fadeIn, fadeOut, duration: clip.duration });
+  const validAudioLevels = (gain, pan) => Number.isFinite(gain) && gain >= 0 && gain <= 4 &&
+    Number.isFinite(pan) && pan >= -1 && pan <= 1;
 
   function spatialPose(point, yaw, scale, loc) {
     if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
@@ -459,6 +461,16 @@ export function createCore(collisionFactory = createCollision3d) {
         }
         case 'subtitleCue': return subtitleCue(a, b, c, loc);
         case 'subtitles': return subtitleTrack(a, loc);
+        case 'audioBus':
+          if (!/^[a-z][a-z0-9-]{0,23}$/.test(a) || a === 'master' || a === 'direct' || !validAudioLevels(b, c)) {
+            fault('RG440', 'A bus needs a lowercase name of up to 24 letters, digits or hyphens, gain 0–4 and pan −1 to 1. Master and direct are reserved.', loc);
+          }
+          return { name: a, gain: b, pan: c };
+        case 'audioKey':
+          if (compare(a, zero) < 0 || !validAudioLevels(b, c)) {
+            fault('RG440', 'An audio key needs a nonnegative time, gain 0–4 and pan −1 to 1.', loc);
+          }
+          return { time: a, gain: b, pan: c };
         case 'showcase':
           if (compare(b, zero) <= 0) fault('RG302', 'Showcase duration must be positive.');
           return { kind: 'showcase', mesh: a, duration: b };
@@ -722,10 +734,18 @@ export function createCore(collisionFactory = createCollision3d) {
           if (compare(b, zero) < 0 || compare(b, target.duration) >= 0) {
             fault('RG307', `Narration start must be in [0s, ${show(target.duration)}s).`);
           }
-          if (!Number.isFinite(c) || c < 0 || c > 4 || !Number.isFinite(d) || d < -1 || d > 1) {
+          if (!validAudioLevels(c, d)) {
             fault('RG307', 'Narration gain must be between 0 and 4, and pan between -1 and 1.');
           }
-          return { kind: 'narration', clip: target, media: a, at: b, gain: c, pan: d, duration: target.duration };
+          return { kind: 'narration', clip: target, media: a, at: b, gain: c, pan: d, bus: e, duration: target.duration, loc: node.loc };
+        case 'withAudioBus':
+          return { kind: 'audio-route', clip: target, bus: a, duration: target.duration, loc: node.loc };
+        case 'audioAutomation':
+          if (!a.length || a.length > 64 || compare(a.at(-1).time, target.duration) > 0 ||
+              a.some((key, index) => index && compare(a[index - 1].time, key.time) >= 0)) {
+            fault('RG440', 'Audio automation needs 1–64 strictly increasing keys within the clip.', node.loc);
+          }
+          return { kind: 'audio-automation', clip: target, keys: a, duration: target.duration };
         case 'overlay':
           if (compare(b, zero) < 0 || compare(b, target.duration) >= 0 ||
               [c, d, e, f, g].some(value => !Number.isFinite(value) || value < 0 || value > 1) || f <= 0 || g <= 0 ||
@@ -989,6 +1009,7 @@ export function createCore(collisionFactory = createCollision3d) {
     const audio = [];
     const cueSegments = [];
     const subtitleSegments = [];
+    const buses = new Map();
     let nodes = 0;
     let layers = 0;
     const minimum = (a, b) => compare(a, b) <= 0 ? a : b;
@@ -998,19 +1019,36 @@ export function createCore(collisionFactory = createCollision3d) {
     });
     const playhead = output => add(output.origin, output.duration);
 
-    function addAudio(output, media, at, from, until, speed, envelopes, gain = 1, pan = 0) {
+    function registerBus(bus, location) {
+      const entry = bus ?? { name: 'direct', gain: 1, pan: 0 };
+      const previous = buses.get(entry.name);
+      if (previous) {
+        if (previous.gain !== entry.gain || previous.pan !== entry.pan) {
+          fault('RG440', `Audio bus ${entry.name} has conflicting fader settings.`, location);
+        }
+      } else {
+        // Budget sixteen authored faders plus the implicit direct route.
+        if (entry.name !== 'direct' && buses.size - Number(buses.has('direct')) >= 16) {
+          fault('RG440', 'A film supports at most sixteen named audio buses.', location);
+        }
+        buses.set(entry.name, entry);
+      }
+    }
+
+    function addAudio(output, media, at, from, until, speed, mix, gain = 1, pan = 0) {
       if (!output.audible || !media.samples || !gain) return;
       const first = maximum(from, at);
       const last = minimum(until, add(at, tickTime(media.samples, media.sampleRate)));
       if (compare(first, last) >= 0) return;
       const start = add(playhead(output), div(sub(first, from), speed));
       if (audio.length >= 16_384) fault('RG307', 'The composition exceeds its audio segment budget.');
+      registerBus(mix.bus, mix.location);
       audio.push({
-        media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan, envelopes,
+        media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan, envelopes: mix.envelopes, bus: mix.bus,
       });
     }
 
-    function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, envelopes) {
+    function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, mix) {
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
       const speed = clip.speed ?? one;
       const effectiveSpeed = mul(outerSpeed, speed);
@@ -1031,37 +1069,44 @@ export function createCore(collisionFactory = createCollision3d) {
               text: cue.text, burn: clip.burn, typography: style });
           }
         }
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
       }
       if (clip.kind === 'trim') {
-        flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+        flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
       }
       if (clip.kind === 'narration') {
-        addAudio(output, clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed, envelopes, clip.gain, clip.pan);
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+        addAudio(output, clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed,
+          clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix, clip.gain, clip.pan);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
       }
-      if (clip.kind === 'audio-gain') {
+      if (clip.kind === 'audio-route') {
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1,
+          { ...mix, bus: clip.bus, location: clip.loc });
+        return;
+      }
+      if (clip.kind === 'audio-gain' || clip.kind === 'audio-automation') {
         const start = sub(playhead(output), div(sourceStart, effectiveSpeed));
-        const end = add(start, div(clip.clip.duration, effectiveSpeed));
-        const volume = {
-          start, end, gain: clip.gain, fadeIn: div(clip.fadeIn, effectiveSpeed), fadeOut: div(clip.fadeOut, effectiveSpeed),
+        const volume = clip.keys ? { keys: clip.keys.map(key => ({ ...key, time: add(start, div(key.time, effectiveSpeed)) })) } : {
+          start, end: add(start, div(clip.clip.duration, effectiveSpeed)), gain: clip.gain,
+          fadeIn: div(clip.fadeIn, effectiveSpeed), fadeOut: div(clip.fadeOut, effectiveSpeed),
         };
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, [...envelopes, volume]);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1,
+          { ...mix, envelopes: [...mix.envelopes, volume] });
         return;
       }
       if (clip.kind === 'layered') {
         const outset = output.duration;
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         const first = maximum(sourceStart, clip.at);
         const last = minimum(sourceEnd, add(clip.at, clip.overlay.duration));
         if (compare(first, last) >= 0 || !clip.opacity && !clip.sound) return;
         if (++layers > 1024 || output.layerDepth >= 8) fault('RG307', 'The composition exceeds its overlay budget.');
         const start = add(outset, div(sub(first, sourceStart), effectiveSpeed));
         const branch = track(add(output.origin, start), output.audible && clip.sound, output.layerDepth + 1, output.visible && Boolean(clip.opacity));
-        flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, style, depth + 1, envelopes);
+        flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, style, depth + 1, mix);
         output.overlays.push({
           start, end: add(start, branch.duration), track: branch, opacity: clip.opacity, rectangle: clip.rectangle,
           fadeStart: sub(start, div(sub(first, clip.at), effectiveSpeed)), fade: div(clip.fade, effectiveSpeed),
@@ -1075,7 +1120,7 @@ export function createCore(collisionFactory = createCollision3d) {
           const first = maximum(sourceStart, childStart);
           const last = minimum(sourceEnd, childEnd);
           if (compare(first, last) < 0) {
-            flatten(output, child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+            flatten(output, child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, style, depth + 1, mix);
           }
           if (compare(childEnd, sourceEnd) >= 0) break;
           childStart = childEnd;
@@ -1106,13 +1151,16 @@ export function createCore(collisionFactory = createCollision3d) {
             const at = tickTime(cue.tick, tickRate);
             if (compare(at, leaf.end) >= 0) break;
             addAudio(output, sounds.get(cue.id), at,
-              leaf.start, leaf.end, effectiveSpeed, envelopes, cue.gain, cue.pan);
+              leaf.start, leaf.end, effectiveSpeed, mix, cue.gain, cue.pan);
           }
-        } else if (output.audible) cueSegments.push({ clip: leaf, start: playhead(output), envelopes });
+        } else if (output.audible) {
+          registerBus(mix.bus, mix.location);
+          cueSegments.push({ clip: leaf, start: playhead(output), envelopes: mix.envelopes, bus: mix.bus });
+        }
       } else if (['footage', 'imageSequence', 'still', 'scene3d'].includes(clip.kind)) {
         leaf.start = sourceStart;
         leaf.speed = effectiveSpeed;
-        if (clip.kind === 'footage' && clip.sound) addAudio(output, clip.media, zero, sourceStart, sourceEnd, effectiveSpeed, envelopes);
+        if (clip.kind === 'footage' && clip.sound) addAudio(output, clip.media, zero, sourceStart, sourceEnd, effectiveSpeed, mix);
       } else {
         const sourceDuration = mul(clip.duration, speed);
         leaf.progressOffset = div(sourceStart, sourceDuration);
@@ -1190,7 +1238,7 @@ export function createCore(collisionFactory = createCollision3d) {
 
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
     const output = track();
-    for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, undefined, 0, []);
+    for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, undefined, 0, { envelopes: [] });
     const subtitles = subtitleTrack(subtitleSegments);
     function subtitleAt(time) {
       const cue = subtitles[firstAfter(subtitles, ({ end }) => compare(end, time) <= 0)];
@@ -1198,6 +1246,7 @@ export function createCore(collisionFactory = createCollision3d) {
     }
     return {
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
+      audioBuses: [...buses.keys()].sort().map(name => buses.get(name)),
       sample(time) {
         const scene = sampleTrack(output, time, { active: 0 });
         const subtitle = subtitleAt(time);

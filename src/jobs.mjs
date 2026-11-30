@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { assetFiles, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
+import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
@@ -117,6 +117,9 @@ export function replay(project, name, path) {
 
 export function prepareRender(project, item, options = {}) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.stems && !options.audioOnly && (options.frame !== undefined || options.range !== undefined)) {
+    throw new Diagnostic('RG405', 'Stems need a full film or an audio-only delivery.');
+  }
   const plan = project.plan(item);
   const timeline = core.timeline(plan.value);
   const { fps } = plan;
@@ -186,7 +189,8 @@ function renderJob(project, prepared, options, renderer) {
       return { ...info, frame: first, time: core.show(core.frameTime(first, fps)), output: framePath(first) };
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
-    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey: key },
+    const cacheKey = options.stems ? hash(JSON.stringify([key, 'stems'])) : key;
+    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey },
       base, framePath(0), options, prepared.subtitleStreams);
   }
 
@@ -205,7 +209,7 @@ function savedRecord(project, path) {
 function verifiedDelivery(project, manifest, profile, paths) {
   const previous = savedRecord(project, manifest);
   if (previous?.profile?.cacheKey !== profile.cacheKey) return false;
-  return paths.every(path => matchesOutput(project, path, previous.outputs?.[path.slice(6)]));
+  return paths.every(path => matchesOutput(project, path, previous.outputs?.[path.slice(6)])) ? previous : undefined;
 }
 
 function matchesOutput(project, path, entry) {
@@ -218,26 +222,49 @@ function matchesOutput(project, path, entry) {
   }
 }
 
-function writeMixedAudio(project, path, timeline, first, last) {
+function writeMixedAudio(project, path, timeline, first, last, bus) {
   const filename = fileInside(project.root, path, { write: true });
   const temporary = `${filename}.${randomUUID()}.tmp`;
   let size = 0;
   const digest = createHash('sha256');
+  const meter = createAudioMeter();
   try {
     const descriptor = openSync(temporary, 'wx');
     try {
-      for (const block of wavBlocks(timeline, audioRate, first, last)) {
+      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter })) {
         writeFileSync(descriptor, block);
         digest.update(block);
         size += block.length;
       }
     } finally { closeSync(descriptor); }
     renameSync(temporary, filename);
-    return { filename, metadata: { size, sha256: digest.digest('hex') } };
+    return { filename, metadata: { size, sha256: digest.digest('hex') }, meter: describeAudioMeter(meter) };
   } finally { rmSync(temporary, { force: true }); }
 }
 
-function deliverAudioRange(project, { timeline, plan, first, last, fps, details }) {
+function audioProfile(base, cacheKey, timeline, first, last, includeStems) {
+  const mix = { kind: 'wave-pcm-s16le', sampleRate: audioRate, channels: 2, sampleRange: [Number(first), Number(last)],
+    panLaw: 'linear-stereo-balance', automation: 'linear', clipping: 'hard', buses: timeline.audioBuses };
+  const stems = includeStems && mix.buses.length ? Object.fromEntries(mix.buses.map(({ name }) =>
+    [name, `${base}.stems/${cacheKey.slice(0, 24)}/${name}.wav`])) : undefined;
+  return { mix, ...(stems && { stems }) };
+}
+
+function writeAudioMix(project, audio, timeline, first, last, stems) {
+  const master = writeMixedAudio(project, audio, timeline, first, last);
+  const outputs = [[audio.slice(6), master.metadata]];
+  const meters = { master: master.meter };
+  if (stems) {
+    meters.stems = Object.fromEntries(Object.entries(stems).map(([name, path]) => {
+      const result = writeMixedAudio(project, path, timeline, first, last, name);
+      outputs.push([path.slice(6), result.metadata]);
+      return [name, result.meter];
+    }));
+  }
+  return { filename: master.filename, outputs, meters };
+}
+
+function deliverAudioRange(project, { timeline, plan, first, last, fps, details }, options) {
   const full = first === 0 && last === details.frames;
   const base = `build/${plan.item.path.slice(0, -4)}.mix${full ? '' : `.${first}-${last}`}`;
   const output = `${base}.wav`;
@@ -247,16 +274,18 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
   const profile = {
     kind: 'wave-pcm-s16le', rate: details.rate, sampleRate: audioRate, channels: 2, range: [first, last],
     sampleRange: [Number(begin), Number(end)],
-    cacheKey: hash(JSON.stringify([plan.fingerprint, first, last, audioRate, 'wave-pcm-s16le'])),
+    cacheKey: hash(JSON.stringify([plan.fingerprint, first, last, audioRate, 'wave-pcm-s16le', Boolean(options.stems)])),
   };
+  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems));
   const delivery = {
     target: details.target, frames: details.frames, rate: details.rate, duration: details.duration,
     ...profile, sampleFrames: Number(end - begin), output, audio: output, manifest,
   };
-  if (verifiedDelivery(project, manifest, profile, [output])) return { ...delivery, reusedDelivery: true };
-  const { metadata } = writeMixedAudio(project, output, timeline, begin, end);
-  project.write(manifest, provenance(plan, [[output.slice(6), metadata]], profile));
-  return { ...delivery, reusedDelivery: false };
+  const previous = verifiedDelivery(project, manifest, profile, [output, ...Object.values(profile.stems ?? {})]);
+  if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
+  const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems);
+  project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
+  return { ...delivery, meters, reusedDelivery: false };
 }
 
 const subtitleFiles = base => ({ vtt: `${base}.vtt`, srt: `${base}.srt` });
@@ -300,12 +329,16 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const output = `${base}.mp4`;
   const manifest = `${base}.video.manifest.json`;
   const paths = options.pngOnly ? [audio] : [audio, output];
+  const end = sampleBoundary(timeline.duration, audioRate);
+  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, 0n, end, options.stems));
+  if (!options.pngOnly) profile.mix.videoAudioCodec = 'aac-lc';
+  paths.push(...Object.values(profile.stems ?? {}));
   const subtitles = subtitleStreams && subtitleFiles(base);
   if (subtitles) paths.push(...Object.values(subtitles));
   const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), ...(subtitles && { subtitles }), manifest };
-  if (verifiedDelivery(project, manifest, profile, paths)) return { ...delivery, reusedDelivery: true };
-  const { filename: audioFile, metadata } = writeMixedAudio(project, audio, timeline, 0n, sampleBoundary(timeline.duration, audioRate));
-  const outputs = [[audio.slice(6), metadata]];
+  const previous = verifiedDelivery(project, manifest, profile, paths);
+  if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
+  const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, 0n, end, profile.stems);
   if (!options.pngOnly) {
     const filename = fileInside(project.root, output, { write: true });
     const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
@@ -333,8 +366,8 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   }
   if (subtitles) outputs.push(...writeSubtitles(project, subtitles, subtitleStreams));
   else retireSubtitles(project, base, manifest);
-  project.write(manifest, provenance(plan, outputs, profile));
-  return { ...delivery, reusedDelivery: false };
+  project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
+  return { ...delivery, meters, reusedDelivery: false };
 }
 
 export function render(project, item, options = {}) {
@@ -342,7 +375,7 @@ export function render(project, item, options = {}) {
 }
 
 export function renderPrepared(project, prepared, options = {}) {
-  if (options.audioOnly) return deliverAudioRange(project, prepared);
+  if (options.audioOnly) return deliverAudioRange(project, prepared, options);
   const { first, last, width, height } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
   for (let index = first; index < last; index++) {

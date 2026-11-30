@@ -191,6 +191,38 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
   }
 });
 
+test('meters and delivers a named effects stem for a recorded game through MCP', async t => {
+  const directory = workspace(t, 'stage');
+  const { client, call, success, close } = await connect(modern, directory, '--allow-jobs');
+  try {
+    const recording = await success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
+    assert.equal((await success('job_wait', { id: recording.id })).status, 'succeeded');
+    const target = 'DockReview';
+    const { fingerprint, audioBuses } = await success('check', { target });
+    assert.deepEqual(audioBuses, [{ name: 'effects', gain: 1, pan: 0 }]);
+    const early = await success('audio_meter', { target, bus: 'effects', startSample: 0, sampleCount: 24000, fingerprint });
+    assert.deepEqual(early.sampleRange, [0, 24000]);
+    assert.deepEqual(early.clippedSamples, [0, 0]);
+    const active = await success('audio_meter', { target, bus: 'effects', startSample: 24000, sampleCount: 12000, fingerprint });
+    assert.deepEqual(active.sampleRange, [24000, 36000]);
+    assert.ok(active.samplePeak.every(level => level > 0));
+    const waveform = await success('audio_peaks', { target, bus: 'effects', bins: 32 });
+    assert.ok(waveform.peaks.some(pair => pair.some(level => level > 0)));
+    assert.equal((await call('audio_meter', { target, bus: 'unknown' })).structuredContent.diagnostics[0].code, 'RG440');
+    const delivery = await success('job_start', { operation: {
+      kind: 'render', target, audioOnly: true, stems: true, range: [12, 18],
+    } });
+    const result = await success('job_wait', { id: delivery.id });
+    assert.equal(result.status, 'succeeded');
+    assert.deepEqual(result.result.mix.sampleRange, active.sampleRange);
+    assert.deepEqual(result.result.meters.stems.effects.samplePeak, active.samplePeak);
+    const stem = result.artifacts.find(artifact => artifact.path === result.result.stems.effects);
+    assert.equal(stem.mimeType, 'audio/wav');
+    const bytes = await client.readResource({ uri: stem.uri });
+    assert.deepEqual(Buffer.from(bytes.contents[0].blob, 'base64'), readFileSync(join(directory, result.result.audio)));
+  } finally { await close(); }
+});
+
 test('scaffolds a standalone motion project from an empty selected MCP workspace', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-empty-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

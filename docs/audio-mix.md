@@ -1,0 +1,49 @@
+# Mix a film and deliver stems
+
+Route dialogue, music, and effects to named buses in film source. Every delivery uses the same 48 kHz stereo sample clock for the master and stems.
+
+## Route clips and automate levels
+
+In this example, `dialogueWav` and `musicWav` are pinned `Media` inputs returned by `riffglass ingest`. [Import and pin media](media.md)
+
+```riffglass
+video Mix {
+  let dialogue = audioBus("dialogue")
+  let music = audioBus("music", gain = 0.3)
+  let shot = card("RIFFGLASS", "The first signal", 3s)
+  let voiced = shot.narrate(dialogueWav, at = 0s, bus = dialogue).audioAutomation([
+    audioKey(0s, gain = 0.4, pan = -0.5),
+    audioKey(2s)
+  ])
+  sequence [voiced.narrate(musicWav, at = 0s, bus = music)]
+}
+
+export Mix to "film/mix.mp4" at 24fps
+```
+
+`.narrate(..., bus = dialogue)` routes just that narration. `.withAudioBus(effects)` routes the wrapped clip's audio, including footage and recorded gameplay. Explicit narration routes and routing on inner clips take precedence. Unrouted sources feed `direct`. Bus names start with a lowercase letter and use up to 24 lowercase letters, digits, or hyphens. An edit supports up to 16 named buses. Reusing a bus name requires identical fader settings. `master` and `direct` are reserved.
+
+Use `.audioGain` for a fixed level or fade. `.audioAutomation` accepts up to 64 strictly increasing `audioKey` times within the wrapped clip. Between keys, gain and stereo balance interpolate linearly. The endpoint values hold outside the keyed interval. An outer narration layer, such as music in the example, has its own level. Edits carry the envelopes through trims and retiming on the same clock as the picture.
+
+Gain is a multiplier from 0 to 4. Pan is stereo balance from −1 to 1. At zero both channels retain their level. At −1 only the left channel remains, and at 1 only the right remains. Source gain, automation, and bus faders combine before summing channels. Export quantizes each resulting track independently to signed 16-bit PCM with hard clipping. Summing exported stems can differ from the master because of quantization and clipping.
+
+## Export and verify
+
+```sh
+riffglass init stage-mix --template stage
+cd stage-mix
+riffglass capture DockingBay --input solve.json
+riffglass render DockReview --audio-only --stems --range 12:18 --json
+```
+
+The Dock Review window covers `[24000, 36000)` and writes 12,000 stereo sample frames to both master and `effects`. Its two exposed sample peaks are **−13.47 dBFS left** and **−11.56 dBFS right**, with no clipped samples. Because this window has one route, both WAV files match byte for byte.
+
+Omit `--range` for the entire edit. Omit `--audio-only` for an MP4, PCM master, and PCM stems. Add `--png-only` for a full PNG sequence and WAV delivery. The JSON lists `audio`, `stems`, and `manifest`. The manifest records absolute sample bounds, active buses, and the hashes and measurements for each output. Reruns verify the hashes before reusing a delivery. In Studio, select **WAV master and stems** from **Delivery** after choosing a film with audio routes. The completed job lists each WAV path. [Studio workflow](studio.md#preview-and-delivery)
+
+`meters.master` and `meters.stems` report left and right `samplePeak` in linear amplitude, `peakDbfs` with `null` for silence, and `clippedSamples` before PCM saturation.
+
+At 30000/1001 fps the conformance test trims and retimes a layered mix, renders ranges in reverse order, and compares their concatenated WAV payloads with the complete master and all four stems byte for byte. It also probes an AAC-LC delivery. The container's audio stream starts at zero and its initial packet carries encoder priming covered by FFmpeg's skip-samples metadata. The WAV and `mix.sampleRange` carry the authored samples directly. [Conformance test](../test/audio-bus.test.mjs) · [FFmpeg packet side data](https://www.ffmpeg.org/doxygen/trunk/group__lavc__packet__side__data.html)
+
+## Read or render a mix over MCP
+
+Use `riffglass_check` with the film target to discover `audioBuses`. Use `riffglass_audio_peaks` with an optional `bus` for a waveform of the first 30 seconds. `riffglass_audio_meter` accepts the selected `bus`, a `startSample` and a `sampleCount` of up to 1,440,000, and the inspected `fingerprint` to catch source changes. Omit `bus` to meter the master. With jobs enabled, `riffglass_job_start` takes a render operation with `stems: true`. `riffglass_job_wait` returns output paths and verified resource links for files within the attachment budget. [MCP job protocol](mcp.md#build-import-capture-and-render)

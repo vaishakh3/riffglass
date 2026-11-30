@@ -294,10 +294,13 @@ test('works through editing, capture and event-frame preview in the browser', {
     await page.evaluate(() => document.activeElement?.blur());
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_AUDIO_SCREENSHOT });
   }
-  await page.getByLabel('Delivery').selectOption('audio');
+  await page.getByLabel('Delivery').selectOption('stems');
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   await page.locator('#jobs').getByText('build/film/dock-review.mix.wav', { exact: true }).waitFor();
   assert.equal(readFileSync(join(root, 'build/film/dock-review.mix.wav')).readUInt32LE(40), 240_000);
+  const stem = page.locator('#jobs').getByText(/^build\/film\/dock-review\.mix\.stems\/[a-f0-9]+\/effects\.wav$/);
+  await stem.waitFor();
+  assert.deepEqual(readFileSync(join(root, await stem.textContent())), readFileSync(join(root, 'build/film/dock-review.mix.wav')));
   await page.getByRole('tab', { name: 'Bindings' }).click();
   await page.locator('#source-bindings').getByRole('button', { name: 'DockReview video' }).click();
   await page.locator('#source').waitFor({ state: 'visible' });
