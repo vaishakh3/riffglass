@@ -41,6 +41,8 @@ Playback uses the 48 kHz stereo export mix in blocks of up to two seconds. Studi
 
 Numbered PNG and JPEG sequences appear in the picture lane after they are imported and referenced with `imageSequence`. Click the clip to seek to its first visible frame. The monitor reports the original image number for a direct sequence preview, while the inspector reports its source rate and image count. [Import a numbered range](media.md#cut-a-numbered-image-sequence)
 
+In a Rover Rally project, capture a run and open **Checkpoint Refresh**. The inspector's **Current clip** section shows the rebind and the named camera socket. Open **Controls** to preview a wheel-radius change against that same captured frame. [Take appearance workflow](language.md#replace-appearance-in-a-take)
+
 ![Dock Review at frame 12, with the captured docking cue beginning under the playhead in the stereo waveform](media/studio-audio.png)
 
 Studio waveform editing, interactive game embedding, native installers, and accessibility certification remain release work. [VS Code setup](editor.md)

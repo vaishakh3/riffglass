@@ -134,6 +134,12 @@ export function projectService(directory) {
         ...(clip.caption ? { caption: clip.caption } : {}),
         ...(clip.kind === 'take' ? {
           takeStart: core.show(clip.start), takeEnd: core.show(clip.end), speed: core.show(clip.speed ?? core.one),
+          ...(clip.camera?.socket ? { cameraSocket: clip.camera.socket } : {}),
+          ...(clip.bindings ? { recordedVersion: clip.take.version,
+            appearance: [...clip.bindings.values()].map(({ id, name, channels, rig }) => ({
+              id, name, channels, rig: rig.id, sockets: rig.sockets.map(socket => socket.id),
+            })),
+          } : {}),
           ...(clip.take.format === 'riffglass.stage-take/1' ? {
             media: 'stage', projection: clip.view?.mode ?? 'recorded',
           } : {}),

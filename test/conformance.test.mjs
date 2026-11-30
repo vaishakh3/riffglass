@@ -9,6 +9,7 @@ import { compile } from '../src/compiler.mjs';
 import { core, hash, json, loadProject } from '../src/project.mjs';
 import { framePng, mixWav, sampleBoundary } from '../src/artifacts.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
+import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const compileSources = files => compile('main.rg', path => {
@@ -241,16 +242,71 @@ test('wheel edits propagate to GLB, atlases, colliders and authored shots while 
   const before = hashes();
   const authored = shoot(project, 'Trailer', '4');
   const captured = shoot(project, 'CheckpointShot', '1');
+  const originalRefresh = shoot(project, 'CheckpointRefresh', '1');
   replace('main.rg', 'wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,');
   const revised = loadProject(directory);
   build(revised, revised.target('Scout'));
+  for (const name of ['TimeTrial2D', 'TimeTrial3D']) assert.equal(build(revised, revised.target(name)).cached, false);
   assert.ok(hashes().every((value, index) => value !== before[index]));
   assert.notEqual(shoot(revised, 'Trailer', '4'), authored);
   assert.equal(shoot(revised, 'CheckpointShot', '1'), captured);
+  assert.notEqual(shoot(revised, 'CheckpointRefresh', '1'), originalRefresh);
+  const originalCut = core.timeline(project.plan(project.target('CheckpointShot')).value);
+  const revisedCut = core.timeline(revised.plan(revised.target('CheckpointRefresh')).value);
+  for (const index of [89, 0, 30, 11, 30]) {
+    const time = core.frameTime(index, core.fraction(30n));
+    const original = originalCut.sample(time);
+    const updated = revisedCut.sample(time);
+    assert.deepEqual(updated.state, original.state);
+    assert.equal(updated.eventAge, original.eventAge);
+    assert.deepEqual(updated.game.course, original.game.course);
+    assert.deepEqual(updated.camera.socketOffset, [0, 0.62, 0.12]);
+  }
+  assert.deepEqual(mixWav(revisedCut), mixWav(originalCut));
+  assert.equal(revised.plan(revised.target('CheckpointRefresh')).inputs['takes/final.take'], takeHash);
   assert.equal(hash(readFileSync(file('takes/final.take'))), takeHash);
   const newTake = capture(revised, 'TimeTrial3D', 'takes/final.take');
   assert.notEqual(newTake.content, takeHash);
-  assert.equal(hash(readFileSync(file(`takes/objects/${takeHash}.take`))), takeHash);
+  const pinned = `takes/objects/${takeHash}.take`;
+  const bytes = readFileSync(file(pinned));
+  assert.equal(hash(bytes), takeHash);
+  replace('main.rg', 'takeFile("takes/final.take")', `takeFile("${pinned}")`);
+  const archivalEdit = loadProject(directory);
+  assert.equal(shoot(archivalEdit, 'CheckpointShot', '1'), captured);
+  writeFileSync(file(pinned), Buffer.concat([bytes, Buffer.from('\n')]));
+  assert.throws(() => shoot(archivalEdit, 'CheckpointShot', '1'), { code: 'RG305', message: /pinned digest/ });
+});
+
+test('rejects replacement rig, socket and channel mismatches and still opens legacy takes', t => {
+  const { project, directory, file } = fixture(t);
+  capture(project, 'TimeTrial3D', 'takes/final.take');
+  const source = readFileSync(file('main.rg'), 'utf8');
+  const inspect = (target = 'CheckpointRefresh') => {
+    const loaded = loadProject(directory);
+    return core.timeline(loaded.plan(loaded.target(target)).value);
+  };
+  const expected = 'race.rebind(racer, Scout, ScoutRig)';
+  writeFileSync(file('main.rg'), source.replace(expected, 'race.rebind(racer, Scout, rigidRig("alien", []))'));
+  assert.throws(inspect, error => error.code === 'RG305' && /does not match recorded rig scout/.test(error.message) &&
+    error.location.file === 'main.rg');
+  writeFileSync(file('main.rg'), source.replace(expected,
+    'race.rebind(racer, Scout, rigidRig("scout", [socket3d("roof", point3(0m, 1m, 0.12m))]))'));
+  assert.throws(inspect, error => error.code === 'RG305' && /sockets are incompatible/.test(error.message) &&
+    error.notes.some(note => note.includes('roof (0, 0.62, 0.12)')));
+  writeFileSync(file('main.rg'), source.replace('socket = "roof"', 'socket = "bumper"'));
+  assert.throws(inspect, { code: 'RG305', message: /no camera socket named bumper/ });
+  writeFileSync(file('main.rg'), source);
+
+  const path = file('takes/final.take');
+  const take = JSON.parse(readFileSync(path, 'utf8'));
+  const original = inspect('CheckpointShot').sample(core.one);
+  take.rigs[0].channels = 'stage-world/1';
+  writeFileSync(path, json(take));
+  assert.throws(inspect, { code: 'RG305', message: /incompatible recorded pose channels/ });
+  delete take.rigs;
+  writeFileSync(path, json(take));
+  assert.deepEqual(inspect('CheckpointShot').sample(core.one), original);
+  assert.throws(inspect, { code: 'RG305', message: /no compatible recorded rig and pose channels/ });
 });
 
 test('places fractional-rate boundaries exactly and mixes split cue ranges without drift', t => {
@@ -308,28 +364,31 @@ test('normalizes nested trims and retimes into exact picture and audio windows',
   assert.ok(wav.subarray(36_001 * 4, 36_012 * 4).some(byte => byte !== 0));
 });
 
-test('encodes and independently decodes the 90-frame MP4', { skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' }, t => {
-  const { run, directory } = fixture(t);
+test('encodes and independently decodes both the original and revised 90-frame checkpoint', { skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' }, t => {
+  const { run, replace, directory } = fixture(t);
   run('capture', 'TimeTrial3D');
-  const result = run('render', 'CheckpointShot', '--portrait', '--size', '90x160');
-  const probe = JSON.parse(execFileSync('ffprobe', [
-    '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', resolve(directory, result.output),
-  ], { encoding: 'utf8' }));
-  const [video, audio] = probe.streams;
-  assert.equal(video.codec_name, 'h264');
-  assert.equal(video.nb_read_frames, '90');
-  assert.equal(video.duration, '3.000000');
-  assert.deepEqual([video.width, video.height], [90, 160]);
-  assert.equal(audio.codec_name, 'aac');
-  assert.equal(audio.sample_rate, '48000');
-  assert.equal(audio.channels, 2);
-  assert.equal(audio.duration, '3.000000');
+  replace('main.rg', 'wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,');
+  for (const name of ['CheckpointShot', 'CheckpointRefresh']) {
+    const result = run('render', name, '--portrait', '--size', '90x160');
+    const probe = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', resolve(directory, result.output),
+    ], { encoding: 'utf8' }));
+    const [video, audio] = probe.streams;
+    assert.equal(video.codec_name, 'h264');
+    assert.equal(video.nb_read_frames, '90');
+    assert.equal(video.duration, '3.000000');
+    assert.deepEqual([video.width, video.height], [90, 160]);
+    assert.equal(audio.codec_name, 'aac');
+    assert.equal(audio.sample_rate, '48000');
+    assert.equal(audio.channels, 2);
+    assert.equal(audio.duration, '3.000000');
+  }
 });
 
 test('resumes a WebGL movie from verified out-of-order frames', {
   skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, t => {
-  const { run, file } = fixture(t);
+  const { run, file, replace } = fixture(t);
   run('capture', 'TimeTrial3D');
   const profile = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '1280x720'];
   const first = run('render', 'CheckpointShot', ...profile, '--frame', '30');
@@ -353,4 +412,41 @@ test('resumes a WebGL movie from verified out-of-order frames', {
   assert.equal(video.duration, '3.000000');
   assert.equal(audio.duration, '3.000000');
   assert.equal(audio.channels, 2);
+  const reboundProfile = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '320x180', '--frame', '30'];
+  const rebound = run('render', 'CheckpointRefresh', ...reboundProfile);
+  const before = hash(readFileSync(file(rebound.output)));
+  replace('main.rg', 'wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,');
+  const revised = run('render', 'CheckpointRefresh', ...reboundProfile);
+  assert.equal(revised.renderer.backend, 'webgl2');
+  assert.notEqual(hash(readFileSync(file(revised.output))), before);
+});
+
+test('renders each captured course when two WebGL clips share a replacement mesh', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, async t => {
+  const { run, directory, file, replace } = fixture(t);
+  run('capture', 'TimeTrial3D');
+  replace('main.rg', 'const roadWidth = 5.8m', 'const roadWidth = 9.5m');
+  run('capture', 'TimeTrial3D', '--out', 'takes/wide.take');
+  writeFileSync(file('main.rg'), readFileSync(file('main.rg'), 'utf8') + `
+input wide = takeFile("takes/wide.take")
+video TwoCourses {
+    let first = race.rebind(race.entity("Scout"), Scout, ScoutRig)
+    let second = wide.rebind(wide.entity("Scout"), Scout, ScoutRig)
+    let frame = seconds(1, 30fps)
+    sequence [first.window(0s, frame), second.window(0s, frame)]
+}
+export TwoCourses to "film/two-courses.mp4" at 30fps
+`);
+  const project = loadProject(directory);
+  const timeline = core.timeline(project.plan(project.target('TwoCourses')).value);
+  const shots = [core.zero, core.fraction(1n, 30n)].map(time => timeline.sample(time));
+  assert.equal(shots[0].game.mesh, shots[1].game.mesh);
+  assert.deepEqual(shots[0].state, shots[1].state);
+  assert.notEqual(shots[0].game.course.width, shots[1].game.course.width);
+  const offline = await openOfflineWebGL(320, 180, process.env.RIFFGLASS_CHROME);
+  try {
+    const [first, second] = await offline.render(shots);
+    assert.notEqual(hash(first), hash(second));
+  } finally { await offline.close(); }
 });

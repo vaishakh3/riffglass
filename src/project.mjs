@@ -131,6 +131,21 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
   const scene = take.scene;
+  const unseenRigs = new Set();
+  if (take.rigs !== undefined) {
+    const channels = core.rigChannels(take.format);
+    if (!channels || !Array.isArray(take.rigs) || !integer(take.rigs.length, 1, stage ? 256 : 1)) {
+      invalid('invalid rigid rig bindings.');
+    }
+    for (const entry of take.rigs) {
+      if (!entry || typeof entry.name !== 'string' || !/^[A-Za-z_][\w-]{0,63}$/.test(entry.name) ||
+          unseenRigs.has(entry.name) || (!stage && entry.name !== take.binding.name) || !core.validRigidRig(entry.rig)) {
+        invalid('invalid rigid rig binding or sockets.');
+      }
+      if (entry.channels !== channels) invalid(`incompatible recorded pose channels for ${entry.name}.`);
+      unseenRigs.add(entry.name);
+    }
+  }
   if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1) invalid('invalid track length.');
   if (grid) {
     if (!integer(scene?.width, 2, 64) || !integer(scene?.height, 2, 64)) invalid('invalid grid dimensions.');
@@ -168,8 +183,10 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
             !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6 ||
             (parts += scene.assets[row[1]].length) > 1024) invalid('invalid captured object transform.');
         ids.add(row[0]);
+        unseenRigs.delete(row[0]);
       }
     }
+    if (unseenRigs.size) invalid('a rig binding has no recorded object poses.');
   } else {
     const course = scene?.course;
     if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key])) ||
@@ -260,7 +277,10 @@ export function loadProject(directory, sources = new Map(), {
       readTake(path, location) {
         if (!relativePath(path) || !path.endsWith('.take')) throw new Diagnostic('RG401', 'Expected a project-relative .take path.', location);
         const bytes = get(path, maximumTake, location);
-        inputs.set(path, hash(bytes));
+        const digest = hash(bytes);
+        const pinned = /^takes\/objects\/([a-f0-9]{64})\.take$/.exec(path);
+        if (pinned && digest !== pinned[1]) throw new Diagnostic('RG305', 'Take bytes do not match the pinned digest.', location);
+        inputs.set(path, digest);
         return validateTake(parseJson(bytes, path, location), path, location, { loadAudio: true });
       },
       readMedia(path, location) {

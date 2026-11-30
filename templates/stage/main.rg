@@ -131,6 +131,7 @@ const moduleMesh = merge([
     box(0.49m, 0.20m, 0.25m).at(0m, 0.48m, -0.09m).paint("#f9ecd2"),
     box(0.74m, 0.1m, 0.77m).at(0m, 0.08m, 0m).paint("#f08e5b")
 ])
+const ModuleRig = rigidRig("cargo-module", [socket3d("handle", point3(0m, 0.58m, -0.09m))])
 const dockPad = merge([
     box(0.92m, 0.05m, 0.92m).paint("#70efe2"),
     box(0.68m, 0.02m, 0.68m).at(0m, 0.03m, 0m).paint("#305f6c")
@@ -158,7 +159,7 @@ fn drawDock(state: DockState) -> Scene3D {
         object3d("barricade", barricade, point3(0m, 0m, 0m)),
         object3d("switch", switchMesh, point3(-2m, 0.04m, 1m)),
         object3d("dock", dockPad, point3(3m, 0.04m, -2m)),
-        object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z))
+        object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)
     ]
     if !state.armed { nodes = nodes.append(object3d("gate", barrierGate, point3(0m, 0m, 1m))) }
     return scene3d(nodes, bayView, background = "#171121")

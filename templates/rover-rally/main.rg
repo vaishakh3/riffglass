@@ -5,6 +5,7 @@ const wheelRadius: Length = control(0.29m, min = 0.20m, max = 0.45m, step = 0.01
 const roadWidth = 5.8m
 const Scout = scout(radius = wheelRadius)
 const ScoutGame = scout(radius = wheelRadius, sides = 8)
+const ScoutRig = rigidRig("scout", [socket3d("roof", point3(0m, 0.62m, 0.12m))])
 const Gate = arch(roadWidth, 2.1m)
 const Sunset = track(gates = [3m, 6m, 9m, 15m, 21m], width = roadWidth, finish = 24m, seed = 718)
 
@@ -27,8 +28,8 @@ on EnterTrigger(racer: EntityId, number: Int, next: Int) {
     }
 }
 
-game TimeTrial3D = rally(Scout, Sunset, EnterTrigger, gameMesh = ScoutGame, arch = Gate)
-game TimeTrial2D = rally(Scout, Sunset, EnterTrigger, view = "top", gameMesh = ScoutGame, arch = Gate)
+game TimeTrial3D = rally(Scout, Sunset, EnterTrigger, gameMesh = ScoutGame, arch = Gate).withRig(ScoutRig)
+game TimeTrial2D = rally(Scout, Sunset, EnterTrigger, view = "top", gameMesh = ScoutGame, arch = Gate).withRig(ScoutRig)
 
 input race = takeFile("takes/final.take")
 
@@ -39,6 +40,14 @@ video CheckpointShot {
                    .exactlyOne()
     let clip = race.window(pass.time - 1s, pass.time + 2s)
     sequence [clip.withCamera(follow(racer, distance = 4m, angle = -22deg))]
+}
+
+video CheckpointRefresh {
+    let racer = race.entity("Scout")
+    let pass = race.events<CheckpointPassed>().where(e => e.racer == racer.id && e.number == 3).exactlyOne()
+    let updated = race.rebind(racer, Scout, ScoutRig)
+    let clip = updated.window(pass.time - 1s, pass.time + 2s)
+    sequence [clip.withCamera(follow(racer, distance = 6m, angle = -18deg, socket = "roof"))]
 }
 
 video Trailer {
@@ -65,4 +74,5 @@ export Gate to "assets/arch.glb"
 export TimeTrial2D to "play/rally-2d.html"
 export TimeTrial3D to "play/rally-3d.html"
 export CheckpointShot to "film/checkpoint.mp4" at 30fps
+export CheckpointRefresh to "film/checkpoint-refresh.mp4" at 30fps
 export Trailer to "film/trailer.mp4" at 30fps

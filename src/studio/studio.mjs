@@ -435,12 +435,14 @@ function showInspector() {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
     const overlayCount = (targetInfo.overlays ?? []).filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
-    if (segment?.projection || segment?.caption || segment?.sourceRate || overlayCount) {
+    if (segment?.projection || segment?.cameraSocket || segment?.caption || segment?.sourceRate || segment?.appearance || overlayCount) {
       const summary = detailsHeading('Current clip');
       const properties = [];
       if (segment.projection) properties.push(['Camera', segment.projection]);
+      if (segment.cameraSocket) properties.push(['Camera socket', segment.cameraSocket]);
       if (segment.caption) properties.push(['Caption', segment.caption]);
       if (segment.sourceRate) properties.push(['Source rate', `${segment.sourceRate} fps`], ['Source images', segment.sourceFrames]);
+      if (segment.appearance) properties.push(['Appearance', segment.appearance.map(binding => binding.name + ' · ' + binding.rig).join(', ')]);
       if (overlayCount) properties.push(['Overlays', overlayCount]);
       summary.append(propertyList(properties));
       panel.append(summary);

@@ -94,6 +94,8 @@ Media import returns a content-addressed object path and hash. Declare it with `
 
 Use a player's `session.inputs.json` in place of `solve.json` in a capture operation to bake a live grid or 3D session. Place the export inside the active project and use the same game build that recorded it. [Recording and replay contract](language.md#game-controls-and-live-recordings)
 
+Check `CheckpointRefresh` after a Rover Rally capture to read the affected binding, rig, sockets, pose channels, and recorded game version in the take segment. The segment also reports `cameraSocket` when its follow camera names a socket. A rig mismatch returns a source diagnostic through the check, preview, and delivery tools. [Appearance rebind syntax](language.md#replace-appearance-in-a-take)
+
 Package jobs use the selected project's manifests. After installing a package, the project and target tools expose its version and archive digest. Use `riffglass_source_read` for imported modules listed with an `@package/` prefix. [Package authoring and offline builds](packages.md)
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
