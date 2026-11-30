@@ -5,6 +5,10 @@ const editor = get('editor');
 const frame = get('frame');
 const scrub = get('scrub');
 const audioMute = get('preview-mute');
+const workspace = document.querySelector('.workspace');
+const switcher = get('switcher');
+const switcherInput = get('switcher-input');
+const switcherResults = get('switcher-results');
 const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const tabs = ['view', 'source'];
 const inspectorTabs = ['details', 'bindings', 'jobs'];
@@ -12,6 +16,12 @@ const status = get('status');
 const access = get('access');
 const activeJobs = new Set(['queued', 'running', 'cancelling']);
 const kinds = { Mesh: 'GLB', Game: 'GAME', Video: 'FILM' };
+const glyphs = {
+  Mesh: 'm10 2 7 4v8l-7 4-7-4V6Zm-7 4 7 4 7-4m-7 4v8',
+  Game: 'M6 6h8l3 2 1 5-2 2-3-2H7l-3 2-2-2 1-5Zm-2 4h4m-2-2v4m7-2h1m2-2h1',
+  Video: 'M3 4h14v12H3Zm4 0v12m6-12v12M3 8h4m-4 4h4m6-4h4m-4 4h4',
+  File: 'M5 2.5h7l3 3V17H5Zm7 0v3.5h3M8 10h4m-4 3h4',
+};
 const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', label: 'Text' };
 const accessKey = 'riffglass:studio-token';
 let token = location.hash.slice(1);
@@ -45,6 +55,8 @@ let activeTab = 'view';
 let detailsFrameKey;
 let jobDetails = new Map();
 let statusDiagnostic;
+let switcherMatches = [];
+let switcherIndex = -1;
 const drafts = new Map();
 const draftKey = path => `riffglass:draft:${project.workspaceId}:${path}`;
 
@@ -53,6 +65,20 @@ function make(tag, value, className) {
   if (className) element.className = className;
   if (value !== undefined) element.textContent = value;
   return element;
+}
+
+function itemIcon(kind) {
+  const icon = make('span', undefined, kind === 'File' ? 'file-symbol' : 'target-symbol');
+  icon.dataset.kind = kind;
+  icon.setAttribute('aria-hidden', 'true');
+  const namespace = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(namespace, 'svg');
+  const path = document.createElementNS(namespace, 'path');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  path.setAttribute('d', glyphs[kind] ?? glyphs.File);
+  svg.append(path);
+  icon.append(svg);
+  return icon;
 }
 
 async function api(action, input = {}, signal) {
@@ -115,7 +141,16 @@ function useTab(name, focus = false) {
     tab.tabIndex = active ? 0 : -1;
     if (active && focus) tab.focus();
   }
-  if (name === 'source') stop();
+  if (name === 'source') {
+    focusMonitor(false);
+    stop();
+  }
+}
+
+function focusMonitor(enabled) {
+  const button = get('focus-monitor');
+  workspace.dataset.focus = String(enabled);
+  button.setAttribute('aria-pressed', String(enabled));
 }
 
 function useInspector(name, focus = false) {
@@ -141,9 +176,7 @@ function nav() {
     const button = make('button');
     button.type = 'button';
     button.dataset.nav = path;
-    const icon = make('span', '≋', 'file-symbol');
-    icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, make('span', path, 'file-name'));
+    button.append(itemIcon('File'), make('span', path, 'file-name'));
     button.setAttribute('aria-current', String(activeTab === 'source' && currentFile?.path === path));
     button.addEventListener('click', () => void openSource(path));
     entries.push(button);
@@ -157,18 +190,69 @@ function nav() {
     button.dataset.nav = target.id;
     button.setAttribute('aria-label', `${kinds[target.type] ?? target.type} ${target.name}`);
     button.setAttribute('aria-current', String(selected?.name === target.name));
-    const icon = make('span', { Mesh: '◇', Game: '✛', Video: '◫' }[target.type] ?? '·', 'target-symbol');
-    icon.dataset.kind = target.type;
-    icon.setAttribute('aria-hidden', 'true');
-    const label = make('span', undefined, 'target-label');
-    label.append(make('span', title(target.name)), make('small', target.type === 'Video' ? 'Composition' : target.type));
-    button.append(icon, label);
+    button.append(itemIcon(target.type), make('span', title(target.name), 'target-label'));
     button.addEventListener('click', () => void selectTarget(target, { view: true }));
     entries.push(button);
     li.append(button);
     return li;
   }));
   if (focused) entries.find(button => button.dataset.nav === focused)?.focus({ preventScroll: true });
+}
+
+function chooseMatch(index, scroll = false) {
+  switcherResults.children[switcherIndex]?.setAttribute('aria-selected', 'false');
+  switcherIndex = index;
+  const option = switcherResults.children[index];
+  if (option) {
+    option.setAttribute('aria-selected', 'true');
+    switcherInput.setAttribute('aria-activedescendant', option.id);
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
+  } else {
+    switcherInput.removeAttribute('aria-activedescendant');
+  }
+}
+
+function findMatches() {
+  const terms = switcherInput.value.trim().toLowerCase().split(/\s+/);
+  const entries = [
+    ...project.targets.map(target => ({
+      label: title(target.name), kind: target.type, target, search: `${target.name} ${target.path} ${kinds[target.type] ?? ''}`,
+    })),
+    ...project.files.map(({ path }) => ({ label: path, kind: 'File', path, search: 'source' })),
+  ];
+  switcherMatches = entries.filter(({ label, kind, search }) => {
+    const text = `${label} ${kind} ${search}`.toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
+  switcherResults.replaceChildren(...switcherMatches.map(({ label, kind }, index) => {
+    const row = make('li');
+    row.id = 'switcher-match-' + index;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', 'false');
+    row.append(itemIcon(kind), make('span', label), make('span', kinds[kind] ?? kind, 'path'));
+    row.addEventListener('click', () => openMatch(index));
+    return row;
+  }));
+  switcherIndex = -1;
+  chooseMatch(switcherMatches.length ? 0 : -1);
+  switcherResults.scrollTop = 0;
+  get('switcher-empty').hidden = Boolean(switcherMatches.length);
+}
+
+function openMatch(index) {
+  const match = switcherMatches[index];
+  if (!match) return;
+  switcher.close();
+  if (match.target) void selectTarget(match.target, { view: true });
+  else void openSource(match.path);
+}
+
+function openSwitcher() {
+  if (!project || switcher.open) return;
+  switcherInput.value = '';
+  findMatches();
+  switcher.showModal();
+  switcherInput.focus();
 }
 
 const syntaxPattern = /\/\/[^\n]*|"(?:[^"\\\r\n]|\\.)*"|\b\d+(?:\.\d+)?(?:fps|ms|deg|px|m|s)?\b|\b(?:pub|use|export|asset|const|fn|record|enum|system|rule|on|game|video|input|event|sound|let|var|if|else|for|in|match|while|emit|return|sequence|true|false)\b|\b[A-Z][A-Za-z0-9_]*\b/g;
@@ -390,14 +474,20 @@ function drawRuler() {
     node.style.left = (100 * time / duration) + '%';
     node.setAttribute('aria-hidden', 'true');
     scale.append(node);
+    return node;
   };
+  let lastMajor;
   for (let index = 0; index * step / 4 < duration; index++) {
     const time = index * step / 4;
-    // Keep the end label clear of the preceding major label.
-    if (index % 4 === 0 && time !== 0 && (duration - time) / duration * width < 55) continue;
-    mark(time, index % 4 !== 0);
+    const minor = index % 4 !== 0;
+    const tick = mark(time, minor);
+    if (!minor && index !== 0) lastMajor = tick;
   }
-  mark(duration, false, true);
+  const end = mark(duration, false, true);
+  if (lastMajor && lastMajor.getBoundingClientRect().right + 6 > end.getBoundingClientRect().left) {
+    lastMajor.classList.add('minor');
+    lastMajor.textContent = '';
+  }
 }
 
 function timeline() {
@@ -423,14 +513,18 @@ function timeline() {
     track.replaceChildren(make('span', selected?.type === 'Video' ? 'Waiting for inputs' : 'Select a video target', 'muted'));
     return;
   }
+  const duration = number(targetInfo.duration);
   track.replaceChildren(...targetInfo.segments.map(segment => {
     const button = make('button');
     button.type = 'button';
     const camera = { perspective: 'Perspective', orthographic: 'Orthographic' }[segment.projection];
-    button.append(make('span', segment.caption || camera || segmentNames[segment.kind] || segment.kind, 'clip-title'));
+    const strip = make('span', undefined, 'clip-strip');
+    strip.setAttribute('aria-hidden', 'true');
+    button.append(strip, make('span', segment.caption || camera || segmentNames[segment.kind] || segment.kind, 'clip-title'));
     button.dataset.kind = segment.kind;
     button.title = `${segmentNames[segment.kind] || segment.kind} · ${segment.start}–${segment.end} s`;
-    button.style.flexGrow = Math.max(0.0001, number(segment.end) - number(segment.start));
+    button.style.left = (100 * number(segment.start) / duration) + '%';
+    button.style.width = (100 * (number(segment.end) - number(segment.start)) / duration) + '%';
     button.addEventListener('click', () => {
       stop();
       void showFrame(Math.ceil(number(segment.start) * number(targetInfo.fps) - 0.00001));
@@ -438,22 +532,26 @@ function timeline() {
     return button;
   }));
   const lanes = [];
-  const duration = number(targetInfo.duration);
   for (const layer of (targetInfo.overlays ?? []).toSorted((a, b) => number(a.start) - number(b.start))) {
     const start = number(layer.start);
     const end = number(layer.end);
+    const fade = number(layer.fade) > 0;
+    const kind = fade ? 'fade' : layer.kinds[0];
+    const label = fade ? 'Mix' : kind === 'label' ? 'Text' : kind === 'scene3d' ? 'Scene' : 'Overlay';
     let lane = lanes.find(row => row.end <= start);
     if (!lane) {
-      lane = { element: make('div', undefined, 'overlay-lane') };
+      lane = { element: make('div', undefined, 'overlay-lane'), label: make('span', label) };
       lanes.push(lane);
       overlayTracks.append(lane.element);
-      overlayLabels.append(make('span', 'Overlay'));
+      overlayLabels.append(lane.label);
+    } else if (lane.label.textContent !== label) {
+      lane.label.textContent = 'Overlay';
     }
     lane.end = end;
-    const text = number(layer.fade) > 0 ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
+    const text = fade ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
     const clip = make('button', text);
     clip.type = 'button';
-    clip.dataset.kind = number(layer.fade) > 0 ? 'fade' : layer.kinds[0] ?? '';
+    clip.dataset.kind = kind ?? '';
     clip.style.left = (start / duration * 100) + '%';
     clip.style.width = ((end - start) / duration * 100) + '%';
     clip.title = `${text} · ${layer.start}–${layer.end} s`;
@@ -475,23 +573,33 @@ async function filmstrip(sequence, info) {
   const controller = new AbortController();
   filmstripRequest = controller;
   const clips = Array.from(get('track').children).slice(0, 10);
+  const trackWidth = get('timeline-scroll').clientWidth;
+  const duration = number(info.duration);
+  const fps = number(info.fps);
+  let extra = 16 - clips.length;
   await Promise.all(clips.map(async (clip, index) => {
     const segment = info.segments[index];
-    if (!segment) return;
-    const time = (number(segment.start) + number(segment.end)) / 2;
-    const frame = Math.min(info.frames - 1, Math.floor(time * number(info.fps)));
-    try {
-      const response = await api('preview', {
-        target: info.target, frame, width: 144, height: 81, fingerprint: info.fingerprint,
-      }, controller.signal);
-      if (sequence !== lastTargetRequest || controller.signal.aborted) return;
-      const image = make('img', undefined, 'clip-thumb');
-      image.alt = '';
-      image.decoding = 'async';
-      image.src = URL.createObjectURL(response.image);
-      filmstripUrls.push(image.src);
-      clip.prepend(image);
-    } catch { /* Keep the clip label usable when a thumbnail is unavailable. */ }
+    const start = number(segment.start);
+    const length = number(segment.end) - start;
+    const slots = Math.min(extra + 1, 4, Math.max(1, Math.floor(trackWidth * length / duration / 95)));
+    const frames = new Set(Array.from({ length: slots }, (_, slot) =>
+      Math.min(info.frames - 1, Math.floor((start + length * (slot + 0.5) / slots) * fps))));
+    extra -= frames.size - 1;
+    const images = await Promise.all(Array.from(frames, async index => {
+      try {
+        const response = await api('preview', {
+          target: info.target, frame: index, width: 144, height: 81, fingerprint: info.fingerprint,
+        }, controller.signal);
+        if (sequence !== lastTargetRequest || controller.signal.aborted) return;
+        const image = make('img', undefined, 'clip-thumb');
+        image.alt = '';
+        image.decoding = 'async';
+        image.src = URL.createObjectURL(response.image);
+        filmstripUrls.push(image.src);
+        return image;
+      } catch { /* Keep the clip label usable when a thumbnail is unavailable. */ }
+    }));
+    if (!controller.signal.aborted) clip.querySelector('.clip-strip').replaceChildren(...images.filter(Boolean));
   }));
 }
 
@@ -503,7 +611,7 @@ async function waveform(sequence, info) {
     const context = canvas.getContext('2d');
     if (!context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#96c6a0';
+    context.fillStyle = getComputedStyle(canvas).getPropertyValue('--audio').trim();
     const step = canvas.width / data.peaks.length * number(data.duration) / number(targetInfo.duration);
     for (const [index, [left, right]] of data.peaks.entries()) {
       const x = index * step;
@@ -784,6 +892,7 @@ async function launchJob(kind) {
 async function refresh(first = false) {
   try {
     project = await api('project');
+    get('open-switcher').disabled = false;
     get('workspace-name').textContent = project.name;
     access.textContent = project.capabilities.applySource ? 'Edit access' : 'Read-only source';
     access.dataset.readonly = String(!project.capabilities.applySource);
@@ -847,6 +956,30 @@ get('discard').addEventListener('click', () => {
 get('check').addEventListener('click', () => void applySource(false));
 get('save').addEventListener('click', () => void applySource(true));
 get('refresh').addEventListener('click', () => void refresh(false));
+get('open-switcher').addEventListener('click', openSwitcher);
+get('close-switcher').addEventListener('click', () => switcher.close());
+get('switcher-shortcut').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+switcherInput.addEventListener('input', findMatches);
+switcherInput.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    openMatch(switcherIndex);
+  } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && switcherMatches.length) {
+    event.preventDefault();
+    const distance = event.key === 'ArrowDown' ? 1 : -1;
+    chooseMatch((switcherIndex + distance + switcherMatches.length) % switcherMatches.length, true);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || !project) return;
+  event.preventDefault();
+  if (!event.repeat) {
+    if (switcher.open) switcher.close();
+    else openSwitcher();
+  }
+});
+get('focus-monitor').addEventListener('click', () => focusMonitor(workspace.dataset.focus !== 'true'));
 get('jump-diagnostic').addEventListener('click', () => {
   const locationToVisit = statusDiagnostic?.location;
   if (locationToVisit) void openSource(locationToVisit.file, locationToVisit);
@@ -863,6 +996,10 @@ get('guides').addEventListener('click', () => {
   get('guides-layer').hidden = !shown;
 });
 get('viewport').addEventListener('keydown', event => {
+  if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+    focusMonitor(workspace.dataset.focus !== 'true');
+    return;
+  }
   if (!targetInfo?.frames || ![' ', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   if (event.key === ' ') { void play(); return; }

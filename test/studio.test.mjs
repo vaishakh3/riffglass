@@ -74,16 +74,40 @@ test('works through editing, capture and event-frame preview in the browser', {
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } });
+  page.setDefaultTimeout(8_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && !message.text().includes('status of 400')) errors.push(message.text()); });
   await page.goto(url.href);
   await page.getByAltText('KineticSignal, frame 0').waitFor();
+  const monitor = page.getByRole('region', { name: 'Picture monitor' });
+  const focus = page.getByRole('button', { name: 'Focus monitor' });
+  const width = (await monitor.boundingBox()).width;
+  await monitor.focus();
+  await page.keyboard.press('f');
+  assert.equal(await focus.getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.getByRole('complementary', { name: 'Project navigator' }).isHidden());
+  assert.ok((await monitor.boundingBox()).width > width);
+  await focus.click();
+  assert.equal(await focus.getAttribute('aria-pressed'), 'false');
   await page.locator('#track').getByRole('button', { name: 'KINETIC SIGNAL' }).click();
   await page.getByAltText('KineticSignal, frame 90').waitFor();
   assert.match(await page.locator('#target-inspector').textContent(), /orthographic/);
 
-  await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+  const quickOpen = page.getByRole('dialog', { name: 'Quick open' });
+  const search = quickOpen.getByRole('combobox');
+  await search.fill('nothing matches');
+  await quickOpen.getByText('No matching outputs or files.').waitFor();
+  await search.fill('signal film');
+  await search.press('ArrowDown');
+  assert.equal(await quickOpen.getByRole('option', { selected: true }).innerText(), 'Signal Broadcast\nFILM');
+  await search.press('Enter');
+  await quickOpen.waitFor({ state: 'hidden' });
+  await page.getByAltText('SignalBroadcast, frame 0').waitFor();
+  await page.getByRole('button', { name: 'Quick open' }).click();
+  await search.press('Escape');
+  assert.ok(await page.getByRole('button', { name: 'Quick open' }).evaluate(button => button === document.activeElement));
   await page.locator('#overlay-tracks').getByRole('button', { name: 'Dissolve' }).click();
   await page.getByAltText('SignalBroadcast, frame 75').waitFor();
   await page.getByRole('button', { name: 'Safe area guides' }).click();
@@ -99,6 +123,13 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByLabel('Frame', { exact: true }).press('Tab');
   await page.getByAltText('SignalBroadcast, frame 36').waitFor();
   await page.locator('#track .clip-thumb').first().waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('#track .clip-thumb').length === 8);
+  const alignment = await page.locator('#track button').evaluateAll(([first, second]) => {
+    const cut = second.getBoundingClientRect().left;
+    const track = first.parentElement.getBoundingClientRect();
+    return Math.abs((cut - track.left) / track.width - 3 / 5.5);
+  });
+  assert.ok(alignment < 0.001);
   if (process.env.RIFFGLASS_STUDIO_SCREENSHOT) {
     await page.locator('#picture').evaluate(image => image.decode());
     await page.locator('#track .clip-thumb').evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -114,6 +145,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.locator('#source-highlight .syntax-keyword').first().waitFor();
   if (process.env.RIFFGLASS_STUDIO_SOURCE_SCREENSHOT) {
     await page.getByRole('tab', { name: 'Bindings' }).click();
+    await page.evaluate(() => document.activeElement?.blur());
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SOURCE_SCREENSHOT });
   }
   const original = readFileSync(join(root, 'main.rg'), 'utf8');
@@ -145,6 +177,11 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByLabel('Frame', { exact: true }).press('Tab');
   await page.getByAltText('DockReview, frame 12').waitFor();
   assert.equal(await page.locator('#preview-time').textContent(), '00:00.500');
+  if (process.env.RIFFGLASS_STUDIO_AUDIO_SCREENSHOT) {
+    await page.locator('#picture').evaluate(image => image.decode());
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_AUDIO_SCREENSHOT });
+  }
   await page.getByLabel('Delivery').selectOption('audio');
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   await page.locator('#jobs').getByText('build/film/dock-review.mix.wav', { exact: true }).waitFor();
@@ -156,6 +193,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   assert.match(await editor.evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd)), /video/);
   await page.getByRole('tab', { name: 'Preview' }).click();
   await page.setViewportSize({ width: 393, height: 852 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.waitForFunction(() => {
     const marks = document.querySelectorAll('#track-scale .ruler-mark:not(.minor)');
@@ -165,6 +203,8 @@ test('works through editing, capture and event-frame preview in the browser', {
   if (process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT) {
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT, fullPage: true });
   }
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(errors, []);
 });
 
