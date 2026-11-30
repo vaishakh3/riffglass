@@ -213,6 +213,10 @@ riffglass render DockReview
 
 Docking Bay plays distinct spatial sounds when you unlock the gate and deliver the module. The replay cut keeps the original stereo mix while changing the camera. An end-to-end test also imports a WAV effect, removes the original and materialized files, then decodes that effect from the finished MP4. [Game audio guide](docs/language.md#game-audio-and-takes) · [Delivery test](test/media.test.mjs)
 
+Docking Bay sweeps the cargo against colliders built from the visible meshes. Widening the gate changed the contact position from **−0.615 m to −0.725 m** in a new take. The original take and its rendered frame stayed byte-identical. [Collision guide and fixture](docs/collision.md)
+
+In 512-query batches against 506 static boxes, the median was **0.647 ms** in Riffglass and **1.365 ms** in Three.js r187 with a segment bounds filter. Three.js led on the 11-box scene. Nearest hits and face normals matched in both scenes on Apple M1 Max. [Reproduce the raycast benchmark](docs/benchmarks/README.md#static-box-raycasts)
+
 Build a desktop ZIP with `riffglass package DockingBay` on macOS arm64 or Windows x64. It ships the runtime and bundled game assets for offline play. Use `--profile debug` for Developer Tools and a separate save profile. [Desktop packaging](docs/desktop.md)
 
 ## Connect an agent

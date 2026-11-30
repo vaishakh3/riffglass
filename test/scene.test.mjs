@@ -131,11 +131,41 @@ test('packages a scripted 3D game, records the solved stage, and reframes its im
   assert.equal(frame.time, '1/2');
 
   const filename = join(root, 'main.rg');
-  writeFileSync(filename, readFileSync(filename, 'utf8').replace('let docked = x == 3 && z == -2', 'let docked = false'));
+  writeFileSync(filename, readFileSync(filename, 'utf8').replace('if id == "dock" { docked = true }', 'if id == "dock" { docked = false }'));
   const revised = loadProject(root);
   assert.throws(() => replay(revised, 'DockingBay', recorded.replay), { code: 'RG405' });
   assert.deepEqual(framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90),
     readFileSync(join(root, frame.output)));
+});
+
+test('captures a new contact position when the gate mesh changes and preserves the original take', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'contact.json'), JSON.stringify({ commands: [
+    { ticks: 1, keys: ['right'] }, { ticks: 1, keys: ['up'] }, { ticks: 2, keys: ['right'] },
+    { ticks: 1, keys: ['left'] }, { ticks: 1, keys: ['action'] }, { ticks: 5, keys: ['right'] },
+    { ticks: 3, keys: ['up'] }, { ticks: 12, keys: [] },
+  ] }));
+  const project = loadProject(root);
+  const first = capture(project, 'DockingBay', 'takes/final.take', undefined, 'contact.json');
+  const read = path => readFileSync(join(root, path));
+  const baked = read(first.object);
+  const contact = take => JSON.parse(take).samples[4][2].find(row => row[0] === 'cargo')[2];
+  assert.equal(contact(baked), -0.615);
+  const oldShot = framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90);
+  const source = join(root, 'main.rg');
+  const text = readFileSync(source, 'utf8');
+  writeFileSync(source, text.replace('const barrierGate = box(0.49m', 'const barrierGate = box(0.71m'));
+  const changed = loadProject(root);
+  const second = capture(changed, 'DockingBay', 'takes/thicker-gate.take', undefined, 'contact.json');
+  assert.notEqual(second.content, first.content);
+  assert.equal(contact(read(second.object)), -0.725);
+  assert.deepEqual(read(first.object), baked);
+  assert.deepEqual(framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90), oldShot);
+  assert.equal(replay(changed, 'DockingBay', second.replay).ticks, 26);
+  assert.throws(() => replay(changed, 'DockingBay', first.replay), { code: 'RG405' });
+
+  writeFileSync(source, text.replace('const openBay = collisionWorld(bayBoxes)', 'const openBay = collisionWorld(bayBoxes.concat(bayBoxes))'));
+  assert.throws(() => loadProject(root).game('DockingBay'), { code: 'RG428', message: /Duplicate collider ID/ });
 });
 
 test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium', {
@@ -174,7 +204,7 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     }
     await move('Right');
     await move('Up');
-    await move('Right', 2); // The second attempt leaves the cargo at x = -1.
+    await move('Right', 2); // The second move stops the cargo at the closed gate.
     await move('Left');
     await move('Action');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');

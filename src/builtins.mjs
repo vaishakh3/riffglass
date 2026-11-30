@@ -37,6 +37,15 @@ export const builtins = {
   ], result: 'Clip' },
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
+  boxCollider: { params: [
+    parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
+    parameter('layer', 'Int', 1), parameter('sensor', 'Bool', false),
+  ], result: 'BoxCollider' },
+  meshColliders: { params: [
+    parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'),
+    parameter('layer', 'Int', 1), parameter('sensor', 'Bool', false),
+  ], result: 'List<BoxCollider>' },
+  collisionWorld: { params: [parameter('boxes', 'List<BoxCollider>')], result: 'CollisionWorld' },
   object3d: { params: [
     parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
     parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
@@ -73,6 +82,17 @@ export const meshMethods = {
 
 export const methods = {
   Mesh: meshMethods,
+  CollisionWorld: {
+    moveBox: { params: [
+      parameter('at', 'Point3'), parameter('half', 'Point3'), parameter('delta', 'Point3'), parameter('mask', 'Int', 65535),
+    ], result: 'BoxMotion' },
+    overlapBox: { params: [
+      parameter('at', 'Point3'), parameter('half', 'Point3'), parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
+    ], result: 'List<String>' },
+    raycast: { params: [
+      parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
+    ], result: 'Option<RayHit>' },
+  },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
   },
@@ -98,4 +118,12 @@ export const methods = {
       parameter('gain', 'Float'), parameter('fadeIn', 'Time', 0), parameter('fadeOut', 'Time', 0),
     ], result: 'Clip' },
   },
+};
+
+export const collisionFields = {
+  BoxMotion: {
+    at: 'Point3', blockedX: 'Bool', blockedY: 'Bool', blockedZ: 'Bool', grounded: 'Bool',
+    contacts: 'List<String>', triggers: 'List<String>',
+  },
+  RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
 };

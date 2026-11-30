@@ -58,7 +58,7 @@ video KineticSignal {
 
 export KineticSignal to "film/kinetic-signal.mp4" at 30fps
 
-record DockState(x: Int, z: Int, armed: Bool = false, won: Bool = false)
+record DockState(x: Length, z: Length, armed: Bool = false, won: Bool = false)
 event DockUnlocked()
 event ModuleDocked(moveTick: Int)
 sound DockPower = tone(265, 230ms, endHz = 530)
@@ -66,21 +66,29 @@ sound DockLock = tone(560, 310ms, endHz = 830)
 
 system steerDock(state: DockState, input: WorldInput) -> DockState {
     if state.won { return state }
-    var x = state.x
-    var z = state.z
-    if input.up { z = z - 1 }
+    var dx = 0m
+    var dz = 0m
+    if input.up { dz = -1m }
     else {
-        if input.down { z = z + 1 }
+        if input.down { dz = 1m }
         else {
-            if input.left { x = x - 1 }
-            else { if input.right { x = x + 1 } }
+            if input.left { dx = -1m }
+            else { if input.right { dx = 1m } }
         }
     }
-    if x < -4 || x > 4 || z < -4 || z > 4 { return state }
-    if x == 0 && (z != 1 || !state.armed) { return state }
-
-    let armed = state.armed || (x == -2 && z == 1 && input.action)
-    let docked = x == 3 && z == -2
+    var space = closedBay
+    if state.armed { space = openBay }
+    let motion = space.moveBox(point3(state.x, 0.32m, state.z), cargoHalf, point3(dx, 0m, dz))
+    var armed = state.armed
+    if input.action {
+        for id in space.overlapBox(motion.at, cargoHalf, mask = 4, sensors = true) {
+            if id == "switch" { armed = true }
+        }
+    }
+    var docked = false
+    for id in motion.triggers {
+        if id == "dock" { docked = true }
+    }
     if armed && !state.armed {
         emit DockUnlocked()
         playSoundAt(DockPower, point3(-2m, 0m, 1m), radius = 36m)
@@ -89,7 +97,7 @@ system steerDock(state: DockState, input: WorldInput) -> DockState {
         emit ModuleDocked(input.tick)
         playSoundAt(DockLock, point3(3m, 0m, -2m), radius = 36m)
     }
-    return DockState(x, z, armed, docked)
+    return DockState(motion.at.x, motion.at.z, armed, docked)
 }
 
 const bayView = orthographic(point3(9m, 10m, 12m), point3(0m, 0m, 0m), height = 11.6m)
@@ -99,10 +107,10 @@ const bayDeck = merge([
     box(9.15m, 0.14m, 9.15m).at(0m, -0.18m, 0m).paint("#7b6288")
 ])
 const barricade = merge([
-    box(0.34m, 0.65m, 5.88m).at(0m, 0.25m, -2m).paint("#774d7e"),
-    box(0.34m, 0.65m, 2.88m).at(0m, 0.25m, 3m).paint("#774d7e"),
-    box(0.38m, 0.06m, 5.88m).at(0m, 0.61m, -2m).paint("#c68fcb"),
-    box(0.38m, 0.06m, 2.88m).at(0m, 0.61m, 3m).paint("#c68fcb")
+    box(0.34m, 0.65m, 4.95m).at(0m, 0.25m, -2.025m).paint("#774d7e"),
+    box(0.34m, 0.65m, 2.95m).at(0m, 0.25m, 3.025m).paint("#774d7e"),
+    box(0.38m, 0.06m, 4.95m).at(0m, 0.61m, -2.025m).paint("#c68fcb"),
+    box(0.38m, 0.06m, 2.95m).at(0m, 0.61m, 3.025m).paint("#c68fcb")
 ])
 const moduleMesh = merge([
     box(0.68m, 0.35m, 0.75m).at(0m, 0.24m, 0m).paint("#ffcb7d"),
@@ -116,6 +124,16 @@ const dockPad = merge([
 const armedPad = box(0.72m, 0.08m, 0.72m).paint("#84f5c6")
 const unarmedPad = box(0.72m, 0.08m, 0.72m).paint("#b28af0")
 const barrierGate = box(0.49m, 0.6m, 0.8m).at(0m, 0.3m, 0m).paint("#ff77a5")
+const cargoHalf = point3(0.37m, 0.3m, 0.385m)
+const bayBoxes = meshColliders("wall", barricade, point3(0m, 0m, 0m))
+    .append(boxCollider("west", point3(-4.75m, 0.4m, 0m), point3(0.25m, 0.4m, 4.5m)))
+    .append(boxCollider("east", point3(4.75m, 0.4m, 0m), point3(0.25m, 0.4m, 4.5m)))
+    .append(boxCollider("north", point3(0m, 0.4m, -4.75m), point3(4.5m, 0.4m, 0.25m)))
+    .append(boxCollider("south", point3(0m, 0.4m, 4.75m), point3(4.5m, 0.4m, 0.25m)))
+    .append(boxCollider("switch", point3(-2m, 0.25m, 1m), point3(0.1m, 0.25m, 0.1m), layer = 4, sensor = true))
+    .append(boxCollider("dock", point3(3m, 0.25m, -2m), point3(0.08m, 0.25m, 0.08m), layer = 4, sensor = true))
+const openBay = collisionWorld(bayBoxes)
+const closedBay = collisionWorld(bayBoxes.concat(meshColliders("gate", barrierGate, point3(0m, 0m, 1m))))
 
 fn drawDock(state: DockState) -> Scene3D {
     var switchMesh = unarmedPad
@@ -126,18 +144,18 @@ fn drawDock(state: DockState) -> Scene3D {
         object3d("barricade", barricade, point3(0m, 0m, 0m)),
         object3d("switch", switchMesh, point3(-2m, 0.04m, 1m)),
         object3d("dock", dockPad, point3(3m, 0.04m, -2m)),
-        object3d("cargo", moduleMesh, point3(state.x * 1m, 0.02m, state.z * 1m))
+        object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z))
     ]
     if !state.armed { nodes = nodes.append(object3d("gate", barrierGate, point3(0m, 0m, 1m))) }
     return scene3d(nodes, bayView, background = "#171121")
 }
 
 game DockingBay {
-    initial = DockState(-3, 2)
+    initial = DockState(-3m, 2m)
     step = steerDock
     draw = drawDock
     tickRate = 12
-    saveVersion = 1
+    saveVersion = 2
     instructions = "Move the gold module onto the violet switch and press Action. Cross the opened gate and reach the turquoise dock."
 }
 

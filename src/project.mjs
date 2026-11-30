@@ -17,7 +17,7 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -279,6 +279,7 @@ export function loadProject(directory, sources = new Map(), {
     });
     const value = evaluator.evaluate(item.id);
     let sounds;
+    let collisionWorlds;
     if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
       const world = core.makeAuthoredGame(value, evaluator);
       if (value.saveVersion !== undefined) {
@@ -290,6 +291,8 @@ export function loadProject(directory, sources = new Map(), {
         }
       }
       sounds = bakeGameSounds(declarations, evaluator, core);
+      collisionWorlds = declarations.filter(([, decl]) => decl.kind === 'const' && decl.type === 'CollisionWorld')
+        .map(([id]) => [id, evaluator.evaluate(id)]);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects']);
@@ -297,7 +300,7 @@ export function loadProject(directory, sources = new Map(), {
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
-    return { item, value, fps, evaluator, language, sounds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
+    return { item, value, fps, evaluator, language, sounds, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
   }
 
   function game(name) {

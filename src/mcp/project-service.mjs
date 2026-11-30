@@ -84,6 +84,10 @@ export function projectService(directory) {
       output.stage = { tickRate: plan.value.tickRate, step: plan.value.step, draw: plan.value.draw };
     }
     if (plan.sounds?.length) output.sounds = plan.sounds.map(([id, sound]) => ({ id, samples: sound.samples, sampleRate: 48_000 }));
+    if (plan.collisionWorlds?.length) output.collisionWorlds = plan.collisionWorlds.map(([id, { colliders }]) => ({
+      id, solids: colliders.filter(box => !box.sensor).length, sensors: colliders.filter(box => box.sensor).length,
+      layers: [...new Set(colliders.map(box => box.layer))].sort((a, b) => a - b),
+    }));
     if (item.type !== 'Video') return output;
     const timeline = core.timeline(plan.value);
     const samples = Number(sampleBoundary(timeline.duration, audioRate));

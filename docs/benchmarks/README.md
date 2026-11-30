@@ -61,6 +61,22 @@ The exporter test runs on Node without a browser. It prepares one shared set of 
 
 After 64 warmup exports per engine per asset, two 64-sample runs per engine measure encoding to GLB bytes in memory. They exclude procedural generation, input buffer setup, disk I/O, validation and reimport. Both outputs are validated by Khronos and independently reloaded with `GLTFLoader`. The comparison hashes every indexed position and normal in triangle order per material and compares decoded material values. The geometry check preserves winding and catches changes hidden by file-size and triangle-count comparisons. This profile covers solid-material static geometry. [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) · [Raw export samples and geometry hashes](glb-export.json)
 
+## Static box raycasts
+
+```sh
+npm run benchmark:collision -- --output /tmp/riffglass-collision.json
+```
+
+The harness reads Docking Bay’s evaluated closed collision world and tests it at its authored size and in a layout with 46 copies. Each profile checks 512 seeded finite segments with the same millimeter inputs, layer masks, sensor selection, and lexical tie order. Every segment begins above the geometry. Before timing, the harness verifies hit/miss, collider ID, and normals exactly, and compares contact position and distance within 0.0000001 m. The largest measured difference was about 1.4 × 10⁻¹⁴ m. [Docking Bay collider source](../../templates/stage/main.rg) · [Riffglass collision semantics](../collision.md)
+
+The flat Three.js adapter uses the stock `Ray.intersectBox` on each eligible `Box3`. The second Three.js adapter first rejects boxes outside the segment’s bounding box. Riffglass applies the same bounding-box rejection and uses its spatial index for the 506-box layout. Each adapter warms up for 12 batches, then runs 30 timed batches with a rotating starting order. Times cover all 512 queries per batch. Fixture setup, index construction, correctness checks, and disk I/O finish before measurement. [Three.js Ray API](https://threejs.org/docs/pages/Ray.html) · [Harness and raw results](collision-raycasts.json)
+
+| Layout | Riffglass p50 / p95 | Three.js flat p50 / p95 | Three.js with bounds filter p50 / p95 |
+| --- | ---: | ---: | ---: |
+| Docking Bay · 11 boxes | 0.326 / 0.709 ms | 0.131 / 0.244 ms | 0.130 / 0.340 ms |
+| Docking Bay ×46 · 506 boxes | 0.647 / 1.034 ms | 2.715 / 2.814 ms | 1.365 / 1.470 ms |
+
+On Apple M1 Max with Node 24.15.0 and Three.js r187, the bounds-filtered Three.js adapter led at 11 boxes and Riffglass finished the 506-box batches about 2.1× faster at the median. This profile measures warm finite ray queries against static axis-aligned boxes. [Benchmark implementation](../../benchmarks/collision.mjs)
 
 ## Film frame delivery
 

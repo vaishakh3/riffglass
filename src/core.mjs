@@ -1,8 +1,11 @@
+import { createCollision3d } from './collision3d.mjs';
+
 // This factory also runs verbatim in the standalone browser package.
-export function createCore() {
+export function createCore(collisionFactory = createCollision3d) {
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
+  const collision = collisionFactory(fault);
 
   function fraction(n, d = 1n) {
     if (d === 0n) fault('RG301', 'Division by zero.');
@@ -310,6 +313,10 @@ export function createCore() {
       }
     }
 
+    function charge(cost, loc) {
+      if ((budget -= cost) < 0) fault('RG303', 'Evaluation budget exhausted.', loc);
+    }
+
     function builtin(name, values, loc) {
       const [a, b, c, d, e, f, g] = values;
       switch (name) {
@@ -393,6 +400,13 @@ export function createCore() {
             fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
           }
           return { x: a, y: b, z: c };
+        case 'boxCollider': return collision.box(a, b, c, d, e, loc);
+        case 'meshColliders':
+          charge(b.length, loc);
+          return collision.fromMesh(a, b, c, d, e, loc);
+        case 'collisionWorld':
+          charge(a.length, loc);
+          return collision.world(a, loc);
         case 'object3d': return transformNode(a, b, c, d, e, f, loc);
         case 'group3d': return transformNode(a, undefined, b, c, d, e, loc);
         case 'poseKey':
@@ -421,6 +435,12 @@ export function createCore() {
 
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h] = values;
+      if (node.target.type === 'CollisionWorld') {
+        charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
+        if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
+        if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
+        return collision.ray(target, a, b, c, d, node.loc);
+      }
       if (node.target.type.startsWith('List<')) {
         switch (node.name) {
           case 'length': return target.length;
@@ -429,6 +449,10 @@ export function createCore() {
             if (target.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.');
             if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
             return [...target, a];
+          case 'concat':
+            if (target.length + a.length > 4096) fault('RG302', 'Concatenating is limited to 4096 list elements.');
+            charge(target.length + a.length, node.loc);
+            return [...target, ...a];
           case 'updated':
             if (a < 0 || a >= target.length) return { variant: 'Err', values: [`List index ${a} is out of bounds.`] };
             if (target.length > 4096) return { variant: 'Err', values: ['Updating is limited to 4096 list elements.'] };
