@@ -42,6 +42,7 @@ Options:
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
   --png-only             Save PNGs and WAV without encoding MP4
+  --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
   --renderer <profile>   Select software (default) or webgl for video
   --chrome <path>        Use this Chrome executable for WebGL delivery
   --allow-write          Enable checked source writes through MCP or Studio
@@ -74,6 +75,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
+      'audio-only': { type: 'boolean' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
       check: { type: 'boolean' },
@@ -87,7 +89,7 @@ try {
   const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
-    chrome: values.chrome,
+    chrome: values.chrome, audioOnly: values['audio-only'],
   };
   if (values.version) console.log(version);
   else if (values.help || !command) console.log(help);
@@ -97,7 +99,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' :
         command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
@@ -115,6 +117,9 @@ try {
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
     if (command !== 'fmt' && values.check !== undefined) throw new Diagnostic('RG000', '--check is only available for fmt.');
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
+    if (values['audio-only'] && (values.portrait || values.size || values['png-only'] || values.renderer || values.chrome)) {
+      throw new Diagnostic('RG000', 'Use --audio-only without picture sizing, renderer, or PNG options.');
+    }
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
     }
@@ -211,7 +216,9 @@ try {
         case 'render': {
           const target = project.target(name);
           const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
-          report(result, `${result.output ?? result.sequence} · ${result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`}`);
+          const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
+            result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`;
+          report(result, `${result.output ?? result.sequence} · ${info}`);
           break;
         }
         case 'demo': {

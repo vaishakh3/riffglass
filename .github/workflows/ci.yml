@@ -28,7 +28,7 @@ jobs:
         run: |
           npx --no-install playwright install --with-deps chromium
           node --input-type=module -e 'import { chromium } from "playwright"; console.log("RIFFGLASS_CHROME=" + chromium.executablePath())' >> "$GITHUB_ENV"
-      - run: npm test
+      - run: npm test -- --test-concurrency=1
         env:
           RIFFGLASS_MEDIA_TEST: '1'
           RIFFGLASS_MCP_HTTP_TEST: '1'

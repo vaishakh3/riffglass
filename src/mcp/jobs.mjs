@@ -46,6 +46,7 @@ function commandArguments(request, chrome) {
     if (request.size) args.push('--size', request.size);
     if (request.portrait) args.push('--portrait');
     if (request.pngOnly) args.push('--png-only');
+    if (request.audioOnly) args.push('--audio-only');
     if (request.renderer) args.push('--renderer', request.renderer);
     if (request.renderer === 'webgl' && chrome) args.push('--chrome', chrome);
   }

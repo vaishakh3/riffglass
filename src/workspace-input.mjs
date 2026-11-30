@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
+import { maxVideoFrames } from './project.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
-const frameIndex = z.number().int().min(0).max(35_999);
+const frameIndex = z.number().int().min(0).max(maxVideoFrames - 1);
 export const jobId = z.uuid();
 const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
@@ -29,8 +30,8 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
   z.strictObject({
     kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
-    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(36_000)]).optional(),
-    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(),
+    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
+    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(),
   }),
 ]);
 
@@ -38,4 +39,7 @@ export function validateJob(request, allowGPU) {
   if (request.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled for this session.');
   if (request.frame !== undefined && request.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
   if (request.range && request.range[0] >= request.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
+  if (request.audioOnly && (request.portrait || request.size || request.pngOnly || request.renderer)) {
+    throw new Diagnostic('RG405', 'WAV-only delivery does not accept picture sizing, renderer, or PNG options.');
+  }
 }

@@ -195,6 +195,8 @@ Import an MP4, WAV or still with `riffglass ingest`, then pin the returned objec
 
 Use `overlay` for picture-in-picture or transparent text and `dissolve` for a linear-light transition with a stereo crossfade. The **SignalBroadcast** target ships a layered edit you can seek in Studio. [Compositing rules and example](docs/compositing.md)
 
+Export a WAV master or a frame range with `riffglass render Film --audio-only`. At **30000/1001 fps**, the 54,000-frame conformance edit produced **86,486,400 stereo sample frames**. Four ranges rendered out of order matched the continuous PCM mix byte for byte. [Audio delivery and test fixture](docs/language.md#audio-only-delivery)
+
 ## Own the 3D scene
 
 Kinetic Signal animates a parented sculpture through perspective and orthographic shots. Docking Bay uses the same scene model to run an authored 3D game and cut a replay from its typed docking event. The scene, game logic, cameras and edit live in one Riffglass project. [Source and walkthrough](docs/scenes.md)

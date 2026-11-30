@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import { endianness } from 'node:os';
 import { createGraphics } from './graphics.mjs';
-import { core, hash, json, version } from './project.mjs';
+import { core, json, version } from './project.mjs';
 
 export const graphics = createGraphics();
 
@@ -160,7 +160,7 @@ export function provenance(plan, outputs, profile) {
   return json({
     format: 'riffglass.artifacts/1', toolchain: version, target: plan.item.id, fingerprint: plan.fingerprint,
     inputs: plan.inputs, ...(plan.packages?.length ? { packages: plan.packages } : {}), profile,
-    outputs: Object.fromEntries(outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }])),
+    outputs: Object.fromEntries(outputs),
   });
 }
 
@@ -191,16 +191,34 @@ function gainAt(index, windows) {
   return result;
 }
 
-export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration) {
-  const first = sampleBoundary(from, sampleRate);
-  const last = sampleBoundary(until, sampleRate);
+function wavHeader(count, sampleRate) {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + count * 4, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(2, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 4, 28);
+  header.writeUInt16LE(4, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(count * 4, 40);
+  return header;
+}
+
+function mixPcm(timeline, sampleRate, first, last) {
   const count = Number(last - first);
-  const mix = new Float64Array(count);
+  let left;
+  let right;
   const firstIndex = Number(first);
   for (const { clip, start, envelopes } of timeline.cueSegments ?? timeline.segments) {
     if (clip.kind !== 'take') continue;
-    const windows = gainWindows(envelopes, sampleRate);
+    if (sampleBoundary(start, sampleRate) >= last) continue;
     const clipEnd = sampleBoundary(core.add(start, clip.duration), sampleRate);
+    if (clipEnd <= first) continue;
+    const windows = gainWindows(envelopes, sampleRate);
     for (const event of clip.take.events) {
       const time = core.tickTime(event.tick, clip.take.tickRate);
       if (core.compare(time, clip.start) < 0 || core.compare(time, clip.end) >= 0) continue;
@@ -209,20 +227,24 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
       const audible = Number((clipEnd < last ? clipEnd : last) - cue);
       const begin = Math.max(0, Number(first - cue));
       const length = Math.min(Math.round(sampleRate * 0.22), audible);
+      if (begin >= length) continue;
+      left ??= new Float64Array(count);
       for (let i = begin; i < length; i++) {
         const t = i / sampleRate;
         const envelope = Math.min(1, t * 700) * Math.max(0, 1 - t / 0.22) ** 2;
         const volume = gainAt(Number(cue) + i, windows);
-        mix[Number(cue - first) + i] += volume * envelope * (Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08);
+        left[Number(cue - first) + i] += volume * envelope * (Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08);
       }
     }
   }
-  const right = timeline.audio?.length ? mix.slice() : mix;
   for (const { media, start, end, sourceStart, speed, gain, pan, envelopes } of timeline.audio ?? []) {
     const cue = sampleBoundary(start, sampleRate);
     const stop = sampleBoundary(end, sampleRate);
     const begin = Math.max(0, Number(cue - first));
     const finish = Math.min(count, Number(stop - first));
+    if (begin >= finish) continue;
+    left ??= new Float64Array(count);
+    right ??= left.slice();
     const initial = core.asNumber(sourceStart) * media.sampleRate;
     const step = core.asNumber(speed) * media.sampleRate / sampleRate;
     const leftGain = gain * (1 - Math.max(0, pan));
@@ -233,31 +255,36 @@ export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = 
       const position = initial + (i + offset) * step;
       const sample = Math.floor(position);
       const interpolation = position - sample;
-      const left = media.audio(sample, 0);
+      const leftSample = media.audio(sample, 0);
       const rightSample = media.audio(sample, 1);
       const volume = gainAt(firstIndex + i, windows);
-      mix[i] += volume * leftGain * (left + (media.audio(sample + 1, 0) - left) * interpolation);
+      left[i] += volume * leftGain * (leftSample + (media.audio(sample + 1, 0) - leftSample) * interpolation);
       right[i] += volume * rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
     }
   }
-  const wav = Buffer.alloc(44 + count * 4);
-  wav.write('RIFF', 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write('WAVEfmt ', 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(2, 22);
-  wav.writeUInt32LE(sampleRate, 24);
-  wav.writeUInt32LE(sampleRate * 4, 28);
-  wav.writeUInt16LE(4, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write('data', 36);
-  wav.writeUInt32LE(count * 4, 40);
+  const pcm = Buffer.alloc(count * 4);
+  if (!left) return pcm;
+  right ??= left;
   for (let i = 0; i < count; i++) {
-    wav.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, mix[i]))), 44 + i * 4);
-    wav.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 46 + i * 4);
+    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, left[i]))), i * 4);
+    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 2 + i * 4);
   }
-  return wav;
+  return pcm;
+}
+
+export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration) {
+  const first = sampleBoundary(from, sampleRate);
+  const last = sampleBoundary(until, sampleRate);
+  return Buffer.concat([wavHeader(Number(last - first), sampleRate), mixPcm(timeline, sampleRate, first, last)]);
+}
+
+export function* wavBlocks(timeline, sampleRate, first, last) {
+  yield wavHeader(Number(last - first), sampleRate);
+  const block = 262_144n;
+  for (let start = first; start < last; start += block) {
+    const end = start + block < last ? start + block : last;
+    yield mixPcm(timeline, sampleRate, start, end);
+  }
 }
 
 export function waveformPeaks(timeline, until, bins, sampleRate = 48_000) {
