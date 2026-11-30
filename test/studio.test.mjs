@@ -153,14 +153,22 @@ test('works through editing, capture and event-frame preview in the browser', {
   await editor.fill(original.replace('5.3m', '5.3s'));
   await page.getByRole('button', { name: 'Check' }).click();
   await page.locator('#status').getByText('RG204', { exact: false }).waitFor();
+  let sourceReads = 0;
+  const countSourceReads = request => {
+    if (request.method() === 'POST' && request.postDataJSON()?.action === 'source') sourceReads++;
+  };
+  page.on('request', countSourceReads);
   await page.getByRole('button', { name: 'Go to source' }).click();
-  assert.ok(await editor.evaluate(element => element.selectionStart > 100));
+  assert.equal(await editor.evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd)), '5.3s');
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), original);
   const edited = original.replace('5.3m', '5m');
-  await editor.fill(edited);
+  await page.keyboard.insertText('5m');
+  assert.ok(await editor.evaluate((element, text) => element.value === text, edited));
+  page.off('request', countSourceReads);
+  assert.equal(sourceReads, 0, 'Jumping within the draft does not reload its text');
   await page.reload();
   await page.getByRole('tab', { name: 'Source' }).click();
-  assert.equal(await editor.inputValue(), edited);
+  assert.ok(await editor.evaluate((element, text) => element.value === text, edited), 'The corrected draft survived reload');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.locator('#status').getByText('Source applied').waitFor();
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);

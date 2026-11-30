@@ -318,8 +318,25 @@ function sourceControls() {
   highlightSource();
 }
 
+function revealSource(location) {
+  useTab('source');
+  nav();
+  if (location) {
+    const lines = editor.value.split('\n');
+    const index = Math.max(0, location.line - 1);
+    const start = lines.slice(0, index).reduce((offset, line) => offset + line.length + 1, 0) + Math.max(0, location.column - 1);
+    editor.focus();
+    editor.setSelectionRange(start, start + (location.length || 1));
+    editor.scrollTop = Math.max(0, (index - 3) * 21);
+  }
+}
+
 async function openSource(path, location, discard = false) {
   const version = ++lastSourceRequest;
+  if (location && currentFile?.path === path && !discard) {
+    revealSource(location);
+    return;
+  }
   try {
     const file = await api('source', { path });
     if (version !== lastSourceRequest) return;
@@ -329,16 +346,7 @@ async function openSource(path, location, discard = false) {
     editor.value = draft?.text ?? file.text;
     editor.scrollTop = 0;
     sourceControls();
-    useTab('source');
-    nav();
-    if (location) {
-      const lines = editor.value.split('\n');
-      const index = Math.max(0, location.line - 1);
-      const start = lines.slice(0, index).reduce((offset, line) => offset + line.length + 1, 0) + Math.max(0, location.column - 1);
-      editor.focus();
-      editor.setSelectionRange(start, start + (location.length || 1));
-      editor.scrollTop = Math.max(0, (index - 3) * 21);
-    }
+    revealSource(location);
     if (currentFile.stale) announce('This draft is based on an earlier revision. Discard it or copy its changes before applying.', { code: 'RG411' });
     else if (discard) announce('Reloaded source from disk');
   } catch (problem) {
