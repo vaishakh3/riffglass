@@ -15,12 +15,14 @@ const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+  ['/fonts/geist.woff2', ['fonts/geist.woff2', 'font/woff2']],
+  ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ]);
 const requestHeader = z.strictObject({ action: z.string().min(1).max(40), input: z.unknown() });
 const byId = z.strictObject({ id: jobId });
@@ -97,6 +99,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['edit_preview', [editInput, edit(false)]],
     ['edit_apply', [editInput, edit(true)]],
     ['preview', [previewInput, ({ target, frame, width, height }) => project.frame(target, frame, width, height)]],
+    ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
     ['waveform', [waveformInput, ({ target, bins }) => project.waveform(target, bins)]],
     ['job_list', [listInput, ({ limit }) => {
       requireJobs();
@@ -155,7 +158,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (!route) throw new Diagnostic('RG420', 'Unknown Studio request.');
       const [schema, run] = route;
       const result = run(validate(schema, input));
-      if (action === 'preview') {
+      if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
         });

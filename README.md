@@ -12,7 +12,7 @@ A statically typed creative programming language for procedural assets, games, a
 
 ![Rover Rally title card, rotating procedural Scout rover, and a sunset checkpoint captured from the Riffglass renderer](docs/media/rover-rally.gif)
 
-[**Run the demo**](#run-rover-rally) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+[**Run the demo**](#run-rover-rally) · [**Open Studio**](#open-studio) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
 
 </div>
 
@@ -226,9 +226,9 @@ Publish typed Riffglass modules to a local archive with `riffglass bundle`. Inst
 
 ## Open Studio
 
-Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub a film, inspect its scene hierarchy, jump from a target to source, and run capture or delivery jobs with the same toolchain used by the CLI and MCP. [Walkthrough and browser checks](docs/studio.md)
+Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Browse rendered shot thumbnails, zoom the timeline, turn on safe-area guides, or jump from a binding to highlighted source. The same workspace previews assets and game scenes and runs capture or delivery jobs through the CLI toolchain. [Walkthrough and browser checks](docs/studio.md)
 
-![Riffglass Studio showing the Kinetic Signal camera cut, source bindings and timeline](docs/media/studio.png)
+![Riffglass Studio showing the Signal Broadcast picture monitor, scene inspector, and layered timeline](docs/media/studio.png)
 
 ## Project status
 

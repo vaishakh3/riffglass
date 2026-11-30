@@ -3,6 +3,7 @@ const editor = get('editor');
 const frame = get('frame');
 const scrub = get('scrub');
 const tabs = ['view', 'source'];
+const inspectorTabs = ['details', 'bindings', 'jobs'];
 const status = get('status');
 const access = get('access');
 const activeJobs = new Set(['queued', 'running', 'cancelling']);
@@ -24,6 +25,9 @@ let selected;
 let targetInfo;
 let frameRequest;
 let pictureUrl;
+let filmstripRequest;
+const filmstripUrls = [];
+let highlightRequest;
 let playing = false;
 let playGeneration = 0;
 let jobsTimer;
@@ -31,6 +35,7 @@ let lastSourceRequest = 0;
 let lastTargetRequest = 0;
 let actionPending = false;
 let activeTab = 'view';
+let detailsFrameKey;
 let jobDetails = new Map();
 let statusDiagnostic;
 const drafts = new Map();
@@ -49,7 +54,9 @@ async function api(action, input = {}, signal) {
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ action, input }),
   });
-  if (response.ok && action === 'preview') return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time') };
+  if (response.ok && (action === 'preview' || action === 'picture')) {
+    return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time') };
+  }
   const payload = await response.json();
   if (!payload.ok) {
     throw payload.diagnostic ?? { message: response.status === 403 ? 'Reopen the Studio link printed by Riffglass.' : 'Studio could not complete that request.' };
@@ -73,6 +80,10 @@ function number(value) {
   return Number(n) / Number(d);
 }
 
+function durationLabel(value) {
+  return `${Number(number(value).toFixed(3))} s`;
+}
+
 function timeText(seconds) {
   const milliseconds = Math.max(0, Math.round(seconds * 1000));
   const minutes = Math.floor(milliseconds / 60_000);
@@ -93,13 +104,35 @@ function useTab(name, focus = false) {
   if (name === 'source') stop();
 }
 
+function useInspector(name, focus = false) {
+  for (const id of inspectorTabs) {
+    const active = id === name;
+    const tab = get('inspect-' + id);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    get(id + '-panel').hidden = !active;
+    if (active && focus) tab.focus();
+  }
+}
+
+function title(name) {
+  return name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+}
+
 function nav() {
+  const focused = document.activeElement?.dataset.nav;
+  const entries = [];
   get('sources').replaceChildren(...project.files.map(({ path }) => {
     const li = make('li');
-    const button = make('button', path);
+    const button = make('button');
     button.type = 'button';
+    button.dataset.nav = path;
+    const icon = make('span', '≋', 'file-symbol');
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, make('span', path, 'file-name'));
     button.setAttribute('aria-current', String(activeTab === 'source' && currentFile?.path === path));
     button.addEventListener('click', () => void openSource(path));
+    entries.push(button);
     li.append(button);
     return li;
   }));
@@ -107,12 +140,55 @@ function nav() {
     const li = make('li');
     const button = make('button');
     button.type = 'button';
+    button.dataset.nav = target.id;
+    button.setAttribute('aria-label', `${kinds[target.type] ?? target.type} ${target.name}`);
     button.setAttribute('aria-current', String(selected?.name === target.name));
-    button.append(make('span', kinds[target.type] ?? target.type, 'kind'), make('span', target.name));
+    const icon = make('span', { Mesh: '◇', Game: '✛', Video: '◫' }[target.type] ?? '·', 'target-symbol');
+    icon.dataset.kind = target.type;
+    icon.setAttribute('aria-hidden', 'true');
+    const label = make('span', undefined, 'target-label');
+    label.append(make('span', title(target.name)), make('small', target.type === 'Video' ? 'Composition' : target.type));
+    button.append(icon, label);
     button.addEventListener('click', () => void selectTarget(target, { view: true }));
+    entries.push(button);
     li.append(button);
     return li;
   }));
+  if (focused) entries.find(button => button.dataset.nav === focused)?.focus({ preventScroll: true });
+}
+
+const syntaxPattern = /\/\/[^\n]*|"(?:[^"\\\r\n]|\\.)*"|\b\d+(?:\.\d+)?(?:fps|ms|deg|px|m|s)?\b|\b(?:pub|use|export|asset|const|fn|record|enum|system|rule|on|game|video|input|event|let|var|if|else|for|in|match|while|emit|return|sequence|true|false)\b|\b[A-Z][A-Za-z0-9_]*\b/g;
+
+function syncEditorScroll() {
+  get('line-numbers').scrollTop = editor.scrollTop;
+  const sheet = get('source-highlight');
+  sheet.scrollTop = editor.scrollTop;
+  sheet.scrollLeft = editor.scrollLeft;
+}
+
+function highlightSource() {
+  cancelAnimationFrame(highlightRequest);
+  highlightRequest = requestAnimationFrame(() => {
+    const source = editor.value;
+    const sheet = get('source-highlight');
+    if (source.length > 40_000) {
+      sheet.textContent = source + '\n';
+    } else {
+      let end = 0;
+      const fragment = document.createDocumentFragment();
+      for (const match of source.matchAll(syntaxPattern)) {
+        const text = match[0];
+        fragment.append(source.slice(end, match.index));
+        const kind = text.startsWith('//') ? 'comment' : text.startsWith('"') ? 'string' :
+          /^\d/.test(text) ? 'number' : /^[A-Z]/.test(text) ? 'type' : 'keyword';
+        fragment.append(make('span', text, 'syntax-' + kind));
+        end = match.index + text.length;
+      }
+      fragment.append(source.slice(end), '\n');
+      sheet.replaceChildren(fragment);
+    }
+    syncEditorScroll();
+  });
 }
 
 function readDraft(path) {
@@ -141,7 +217,7 @@ function sourceControls() {
   get('source-name').textContent = currentFile ? currentFile.path +
     (editor.readOnly ? ' · locked package' : active ? ' · draft' : '') : '';
   get('line-numbers').textContent = Array.from({ length: editor.value.split('\n').length }, (_, index) => index + 1).join('\n');
-  get('line-numbers').scrollTop = editor.scrollTop;
+  highlightSource();
 }
 
 async function openSource(path, location, discard = false) {
@@ -213,12 +289,12 @@ function showInspector() {
     panel.replaceChildren(make('p', 'Select a target to inspect its output and inputs.', 'muted'));
     return;
   }
-  const { target, type, path, fps, frames, duration, segments, declarations, inputs, stage, grid } = targetInfo ?? selected;
+  const { type, path, fps, frames, duration, segments, inputs, stage, grid } = targetInfo ?? selected;
   const values = [['Output', path]];
-  if (frames !== undefined) values.push(['Frames', frames], ['Rate', `${fps} fps`], ['Duration', `${duration} s`]);
+  if (frames !== undefined) values.push(['Frames', frames], ['Rate', `${fps} fps`], ['Duration', durationLabel(duration)]);
   if (stage || grid) values.push(['Tick rate', `${(stage ?? grid).tickRate} Hz`]);
   if (grid) values.push(['Board', `${grid.width} × ${grid.height}`]);
-  panel.replaceChildren(make('strong', target ?? selected.name), propertyList(values));
+  panel.replaceChildren(make('h3', type === 'Video' ? 'Composition' : 'Target properties'), propertyList(values));
   if (segments) {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
@@ -239,8 +315,9 @@ function showInspector() {
       for (const node of segment.nodes) {
         const depth = node.parent ? (depths.get(node.parent) ?? 0) + 1 : 0;
         depths.set(node.id, depth);
-        const li = make('li', node.id + (node.keys ? ` · ${node.keys} keys` : ''));
-        li.style.paddingInlineStart = Math.min(depth, 8) * 9 + 'px';
+        const li = make('li', node.id + (node.keys ? ` · ${node.keys} keys` : ''), 'scene-node');
+        li.dataset.group = String(segment.nodes.some(other => other.parent === node.id));
+        li.style.paddingInlineStart = Math.min(depth, 8) * 13 + 'px';
         list.append(li);
       }
       hierarchy.append(list);
@@ -254,18 +331,6 @@ function showInspector() {
     linked.append(rows);
     panel.append(linked);
   }
-  if (declarations?.length) {
-    const references = detailsHeading('Source bindings');
-    for (const declaration of declarations.slice(0, 16)) {
-      if (!declaration.location?.file) continue;
-      const button = make('button', declaration.name, 'inspect-link');
-      button.type = 'button';
-      button.title = `${declaration.kind} · ${declaration.location.file}:${declaration.location.line}`;
-      button.addEventListener('click', () => void openSource(declaration.location.file, declaration.location));
-      references.append(button, ' ');
-    }
-    panel.append(references);
-  }
   get('job-actions').hidden = !project.capabilities.runJobs;
   get('job-primary').textContent = type === 'Video' ? 'Render' : 'Build';
   get('job-primary').disabled = type === 'Video' && !targetInfo;
@@ -274,26 +339,79 @@ function showInspector() {
   get('render-field').hidden = type !== 'Video';
 }
 
+function showBindings() {
+  const panel = get('source-bindings');
+  const declarations = targetInfo?.declarations?.filter(declaration => declaration.location?.file) ?? [];
+  if (!declarations.length) {
+    panel.replaceChildren(make('p', 'Choose a checked target to follow its source bindings.', 'muted'));
+    return;
+  }
+  const list = make('ul', undefined, 'source-list');
+  for (const { name, kind, location } of declarations) {
+    const row = make('li');
+    const button = make('button', undefined, 'inspect-link');
+    button.type = 'button';
+    button.title = `${location.file}:${location.line}`;
+    button.append(make('span', name), make('span', kind, 'inspect-link-label'));
+    button.addEventListener('click', () => void openSource(location.file, location));
+    row.append(button);
+    list.append(row);
+  }
+  panel.replaceChildren(make('h3', 'Source bindings'), list);
+}
+
+function drawRuler() {
+  const scale = get('track-scale');
+  scale.replaceChildren();
+  const duration = number(targetInfo?.duration);
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  const zoom = Number(get('timeline-zoom').value);
+  const width = Math.max(180, get('timeline-scroll').clientWidth * zoom);
+  const minimum = duration / Math.max(2, Math.floor(width / 88));
+  const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(value => value >= minimum) ?? Math.ceil(minimum);
+  const mark = (time, minor, last = false) => {
+    const node = make('span', minor ? '' : `${Number(time.toFixed(3))} s`, 'ruler-mark');
+    if (minor) node.classList.add('minor');
+    if (last) node.classList.add('last');
+    node.style.left = (100 * time / duration) + '%';
+    node.setAttribute('aria-hidden', 'true');
+    scale.append(node);
+  };
+  for (let index = 0; index * step / 4 < duration; index++) {
+    const time = index * step / 4;
+    // Keep the end label clear of the preceding major label.
+    if (index % 4 === 0 && time !== 0 && (duration - time) / duration * width < 55) continue;
+    mark(time, index % 4 !== 0);
+  }
+  mark(duration, false, true);
+}
+
 function timeline() {
   const enabled = Boolean(targetInfo?.frames);
-  for (const id of ['frame', 'scrub', 'play', 'previous', 'next']) get(id).disabled = !enabled;
+  for (const id of ['frame', 'scrub', 'play', 'previous', 'next', 'timeline-zoom']) get(id).disabled = !enabled;
   for (const control of [frame, scrub]) control.max = enabled ? targetInfo.frames - 1 : 0;
   get('frame-total').textContent = enabled ? `/ ${targetInfo.frames - 1}` : '';
   get('timeline-meta').textContent = enabled ? `${targetInfo.frames} frames · ${targetInfo.fps} fps` : '';
-  get('timeline-end').textContent = enabled ? `${number(targetInfo.duration).toFixed(3)} s` : '';
   get('playhead').hidden = !enabled;
   get('waveform').hidden = true;
+  get('audio-label').hidden = true;
   const track = get('track');
   const overlayTracks = get('overlay-tracks');
+  const overlayLabels = get('overlay-labels');
   overlayTracks.replaceChildren();
+  overlayLabels.replaceChildren();
   overlayTracks.hidden = !targetInfo?.overlays?.length;
+  get('timeline-content').style.width = (enabled ? Number(get('timeline-zoom').value) * 100 : 100) + '%';
+  drawRuler();
   if (!enabled) {
     track.replaceChildren(make('span', selected?.type === 'Video' ? 'Waiting for inputs' : 'Select a video target', 'muted'));
     return;
   }
   track.replaceChildren(...targetInfo.segments.map(segment => {
-    const button = make('button', segment.caption || segmentNames[segment.kind] || segment.kind);
+    const button = make('button');
     button.type = 'button';
+    const camera = { perspective: 'Perspective', orthographic: 'Orthographic' }[segment.projection];
+    button.append(make('span', segment.caption || camera || segmentNames[segment.kind] || segment.kind, 'clip-title'));
     button.dataset.kind = segment.kind;
     button.title = `${segmentNames[segment.kind] || segment.kind} · ${segment.start}–${segment.end} s`;
     button.style.flexGrow = Math.max(0.0001, number(segment.end) - number(segment.start));
@@ -313,11 +431,13 @@ function timeline() {
       lane = { element: make('div', undefined, 'overlay-lane') };
       lanes.push(lane);
       overlayTracks.append(lane.element);
+      overlayLabels.append(make('span', 'Overlay'));
     }
     lane.end = end;
     const text = number(layer.fade) > 0 ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
     const clip = make('button', text);
     clip.type = 'button';
+    clip.dataset.kind = number(layer.fade) > 0 ? 'fade' : layer.kinds[0] ?? '';
     clip.style.left = (start / duration * 100) + '%';
     clip.style.width = ((end - start) / duration * 100) + '%';
     clip.title = `${text} · ${layer.start}–${layer.end} s`;
@@ -329,6 +449,34 @@ function timeline() {
   }
 }
 
+function releaseFilmstrip() {
+  filmstripRequest?.abort();
+  filmstripRequest = undefined;
+  for (const url of filmstripUrls.splice(0)) URL.revokeObjectURL(url);
+}
+
+async function filmstrip(sequence, info) {
+  const controller = new AbortController();
+  filmstripRequest = controller;
+  const clips = Array.from(get('track').children).slice(0, 10);
+  await Promise.all(clips.map(async (clip, index) => {
+    const segment = info.segments[index];
+    if (!segment) return;
+    const time = (number(segment.start) + number(segment.end)) / 2;
+    const frame = Math.min(info.frames - 1, Math.floor(time * number(info.fps)));
+    try {
+      const response = await api('preview', { target: info.target, frame, width: 144, height: 81 }, controller.signal);
+      if (sequence !== lastTargetRequest || controller.signal.aborted) return;
+      const image = make('img', undefined, 'clip-thumb');
+      image.alt = '';
+      image.decoding = 'async';
+      image.src = URL.createObjectURL(response.image);
+      filmstripUrls.push(image.src);
+      clip.prepend(image);
+    } catch { /* Keep the clip label usable when a thumbnail is unavailable. */ }
+  }));
+}
+
 async function waveform(sequence, target) {
   try {
     const data = await api('waveform', { target });
@@ -337,16 +485,17 @@ async function waveform(sequence, target) {
     const context = canvas.getContext('2d');
     if (!context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#b797db';
+    context.fillStyle = '#96c6a0';
     const step = canvas.width / data.peaks.length * number(data.duration) / number(targetInfo.duration);
     for (const [index, [left, right]] of data.peaks.entries()) {
       const x = index * step;
-      context.fillRect(x, 20 - left * 16, Math.max(1, step - 1), left * 16);
-      context.fillRect(x, 21, Math.max(1, step - 1), right * 16);
+      context.fillRect(x, 15 - left * 14, Math.max(1, step - 1), left * 14);
+      context.fillRect(x, 16, Math.max(1, step - 1), right * 14);
     }
     get('waveform-label').textContent = number(data.duration) < number(targetInfo.duration) ?
       'Stereo mix · first 30 s' : 'Stereo mix';
     get('waveform').hidden = false;
+    get('audio-label').hidden = false;
   } catch { /* Picture preview and jobs remain available when the waveform request fails. */ }
 }
 
@@ -354,11 +503,27 @@ function transport(index) {
   const time = number(targetInfo.fps) > 0 ? index / number(targetInfo.fps) : 0;
   for (const control of [frame, scrub]) control.value = index;
   get('preview-time').textContent = timeText(time);
+  scrub.setAttribute('aria-valuetext', `Frame ${index}, ${timeText(time)}`);
   get('playhead').style.left = (100 * time / number(targetInfo.duration)) + '%';
   Array.from(get('track').children).forEach((button, index) => {
     const segment = targetInfo.segments[index];
     button.setAttribute('aria-current', String(time >= number(segment.start) && time < number(segment.end)));
   });
+}
+
+function setMonitorPicture(response, alt) {
+  const picture = get('picture');
+  if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+  pictureUrl = URL.createObjectURL(response.image);
+  picture.src = pictureUrl;
+  picture.alt = alt;
+  picture.hidden = false;
+  get('view-empty').hidden = true;
+  get('preview-time').textContent = timeText(number(response.time));
+  get('monitor-size').textContent = '768 × 432';
+  get('monitor-size').hidden = false;
+  get('guides').disabled = false;
+  get('guides-layer').hidden = get('guides').getAttribute('aria-pressed') !== 'true';
 }
 
 async function showFrame(requested) {
@@ -372,15 +537,16 @@ async function showFrame(requested) {
   try {
     const response = await api('preview', { target: selectedName, frame: index, width: 768, height: 432 }, controller.signal);
     if (frameRequest !== controller || selected?.name !== selectedName) return;
-    const picture = get('picture');
-    if (pictureUrl) URL.revokeObjectURL(pictureUrl);
-    pictureUrl = URL.createObjectURL(response.image);
-    picture.src = pictureUrl;
-    picture.alt = `${selectedName}, frame ${index}`;
-    picture.hidden = false;
-    get('view-empty').hidden = true;
-    get('preview-time').textContent = timeText(number(response.time));
-    showInspector();
+    setMonitorPicture(response, `${selectedName}, frame ${index}`);
+    const time = number(response.time);
+    const segment = targetInfo.segments.find(segment => time < number(segment.end));
+    const overlapping = targetInfo.overlays?.filter(layer => time >= number(layer.start) && time < number(layer.end)).length ?? 0;
+    get('monitor-mode').textContent = segment?.projection ? title(segment.projection) : segmentNames[segment?.kind] ?? 'Timeline';
+    const frameKey = `${segment?.start ?? ''}/${overlapping}`;
+    if (detailsFrameKey !== frameKey) {
+      detailsFrameKey = frameKey;
+      showInspector();
+    }
   } catch (problem) {
     if (problem.name !== 'AbortError') stop();
     error(problem);
@@ -390,6 +556,7 @@ async function showFrame(requested) {
 function clearFrame() {
   frameRequest?.abort();
   frameRequest = undefined;
+  releaseFilmstrip();
   const picture = get('picture');
   picture.hidden = true;
   picture.removeAttribute('src');
@@ -397,7 +564,12 @@ function clearFrame() {
   pictureUrl = undefined;
   get('view-empty').hidden = false;
   get('view-empty').querySelector('p').textContent = selected?.type === 'Video' ?
-    'Checking the selected video…' : 'Choose a video target to preview its frames.';
+    'Checking the selected video…' : selected ? 'Preparing a target preview…' : 'Choose a target to preview its output.';
+  get('guides').disabled = true;
+  get('guides-layer').hidden = true;
+  get('monitor-size').hidden = true;
+  get('monitor-mode').textContent = '';
+  get('monitor-title').textContent = selected ? title(selected.name) : 'Preview';
   get('preview-time').textContent = '00:00.000';
 }
 
@@ -406,25 +578,41 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
   const index = preserve && selected?.name === target.name ? Number(frame.value) : 0;
   selected = target;
   targetInfo = undefined;
+  detailsFrameKey = undefined;
   stop();
   clearFrame();
   const path = get('active-path');
   path.textContent = target.path;
   path.title = target.path;
-  if (view) useTab('view');
+  if (view) {
+    useTab('view');
+    useInspector('details');
+  }
   nav();
   timeline();
   showInspector();
+  showBindings();
   try {
     const info = await api('inspect', { target: target.name });
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
     showInspector();
+    showBindings();
     timeline();
     announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
     if (info.frames) {
       await showFrame(index);
-      if (sequence === lastTargetRequest) void waveform(sequence, target.name);
+      if (sequence === lastTargetRequest) {
+        void waveform(sequence, target.name);
+        void filmstrip(sequence, info);
+      }
+    } else {
+      const controller = new AbortController();
+      frameRequest = controller;
+      const response = await api('picture', { target: target.name, width: 768, height: 432 }, controller.signal);
+      if (sequence !== lastTargetRequest || controller.signal.aborted) return;
+      setMonitorPicture(response, `${target.name}, initial view`);
+      get('monitor-mode').textContent = info.type === 'Game' ? 'Initial state' : 'Asset view';
     }
   } catch (problem) {
     if (sequence !== lastTargetRequest) return;
@@ -436,14 +624,18 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
 function stop() {
   playing = false;
   playGeneration++;
-  get('play').textContent = 'Play';
+  get('play').dataset.playing = 'false';
+  get('play').setAttribute('aria-label', 'Play');
+  get('play-label').textContent = 'Play';
 }
 
 async function play() {
   if (playing) { stop(); return; }
   if (!targetInfo?.frames) return;
   playing = true;
-  get('play').textContent = 'Pause';
+  get('play').dataset.playing = 'true';
+  get('play').setAttribute('aria-label', 'Pause');
+  get('play-label').textContent = 'Pause';
   const generation = ++playGeneration;
   const fps = number(targetInfo.fps);
   const last = targetInfo.frames - 1;
@@ -466,11 +658,16 @@ async function refreshJobs() {
   clearTimeout(jobsTimer);
   try {
     const { jobs } = await api('job_list', { limit: 8 });
+    const active = jobs.filter(job => activeJobs.has(job.status)).length;
+    get('job-count').hidden = active === 0;
+    get('job-count').textContent = active;
     const details = await Promise.all(jobs.filter(job => !activeJobs.has(job.status) &&
       !jobDetails.has(job.id)).map(job => api('job_status', { id: job.id })));
     for (const job of details) jobDetails.set(job.id, job);
     jobDetails = new Map(jobs.filter(job => jobDetails.has(job.id)).map(job => [job.id, jobDetails.get(job.id)]));
-    get('jobs').replaceChildren(...jobs.map(job => {
+    const focused = document.activeElement?.dataset.cancelJob;
+    let cancelFocus;
+    get('jobs').replaceChildren(...(jobs.length ? jobs.map(job => {
       const li = make('li');
       const row = make('div', undefined, 'job-row');
       const badge = make('span', job.status, 'job-state');
@@ -482,6 +679,8 @@ async function refreshJobs() {
       if (activeJobs.has(job.status) && job.status !== 'cancelling') {
         const cancel = make('button', 'Cancel');
         cancel.type = 'button';
+        cancel.dataset.cancelJob = job.id;
+        if (job.id === focused) cancelFocus = cancel;
         cancel.addEventListener('click', async () => {
           try {
             await api('job_cancel', { id: job.id });
@@ -491,7 +690,8 @@ async function refreshJobs() {
         li.append(cancel);
       }
       return li;
-    }));
+    }) : [make('li', 'No jobs yet.', 'muted')]));
+    cancelFocus?.focus({ preventScroll: true });
     jobsTimer = setTimeout(refreshJobs, jobs.some(job => activeJobs.has(job.status)) ? 400 : 2500);
   } catch (problem) { error(problem); }
 }
@@ -509,6 +709,7 @@ async function launchJob(kind) {
   try {
     await api('job_start', operation);
     announce(`${kind[0].toUpperCase()}${kind.slice(1)} queued`);
+    useInspector('jobs', true);
     void refreshJobs();
   } catch (problem) {
     error(problem);
@@ -522,6 +723,7 @@ async function refresh(first = false) {
     project = await api('project');
     get('workspace-name').textContent = project.name;
     access.textContent = project.capabilities.applySource ? 'Edit access' : 'Read-only source';
+    access.dataset.readonly = String(!project.capabilities.applySource);
     get('webgl-option').hidden = !project.capabilities.webglJobs;
     const target = (selected && project.targets.find(target => target.name === selected.name)) ??
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
@@ -538,6 +740,7 @@ async function refresh(first = false) {
       stop();
       clearFrame();
       showInspector();
+      showBindings();
       timeline();
     }
     if (project.diagnostic) error(project.diagnostic);
@@ -546,15 +749,21 @@ async function refresh(first = false) {
   } catch (problem) { error(problem); }
 }
 
-for (const [index, tab] of tabs.entries()) {
-  get('tab-' + tab).addEventListener('click', () => { useTab(tab); if (project) nav(); });
-  get('tab-' + tab).addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    useTab(tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + 1) % tabs.length], true);
-    if (project) nav();
-  });
+function connectTabs(prefix, names, select) {
+  for (const [index, name] of names.entries()) {
+    const button = get(prefix + name);
+    button.addEventListener('click', () => select(name));
+    button.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? names.length - 1 :
+        (index + (event.key === 'ArrowLeft' ? -1 : 1) + names.length) % names.length;
+      select(names[next], true);
+    });
+  }
 }
+connectTabs('tab-', tabs, (name, focus) => { useTab(name, focus); if (project) nav(); });
+connectTabs('inspect-', inspectorTabs, useInspector);
 
 editor.addEventListener('input', () => {
   if (!currentFile) return;
@@ -562,7 +771,7 @@ editor.addEventListener('input', () => {
   writeDraft(currentFile.path, value === currentFile.text && !currentFile.stale ? null : { text: value, base: currentFile.base });
   sourceControls();
 });
-editor.addEventListener('scroll', () => { get('line-numbers').scrollTop = editor.scrollTop; });
+editor.addEventListener('scroll', syncEditorScroll);
 editor.addEventListener('keydown', event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
@@ -584,6 +793,30 @@ for (const id of ['previous', 'next']) get(id).addEventListener('click', () => {
   void showFrame(Number(frame.value) + (id === 'next' ? 1 : -1));
 });
 get('play').addEventListener('click', () => void play());
+get('guides').addEventListener('click', () => {
+  const button = get('guides');
+  const shown = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(shown));
+  get('guides-layer').hidden = !shown;
+});
+get('viewport').addEventListener('keydown', event => {
+  if (!targetInfo?.frames || ![' ', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === ' ') { void play(); return; }
+  stop();
+  const distance = event.shiftKey ? 10 : 1;
+  void showFrame(Number(frame.value) + (event.key === 'ArrowLeft' ? -distance : distance));
+});
+get('timeline-zoom').addEventListener('change', () => {
+  if (!targetInfo?.frames) return;
+  const scroller = get('timeline-scroll');
+  get('timeline-content').style.width = (Number(get('timeline-zoom').value) * 100) + '%';
+  drawRuler();
+  const duration = number(targetInfo.duration);
+  const time = Number(frame.value) / number(targetInfo.fps);
+  scroller.scrollLeft = Math.max(0, scroller.scrollWidth * time / duration - scroller.clientWidth / 2);
+});
+window.addEventListener('resize', drawRuler);
 frame.addEventListener('change', () => { stop(); void showFrame(frame.value); });
 scrub.addEventListener('input', () => { stop(); void showFrame(scrub.value); });
 get('job-primary').addEventListener('click', () => void launchJob(selected.type === 'Video' ? 'render' : 'build'));
