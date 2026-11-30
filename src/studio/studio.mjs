@@ -7,11 +7,14 @@ const frame = get('frame');
 const scrub = get('scrub');
 const audioMute = get('preview-mute');
 const workspace = document.querySelector('.workspace');
+const split = get('split');
+const divider = get('split-divider');
 const switcher = get('switcher');
 const switcherInput = get('switcher-input');
 const switcherResults = get('switcher-results');
 const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-const tabs = ['view', 'source'];
+const tabs = ['view', 'source', 'split'];
+const editorPanels = [['view', 'monitor-title'], ['source', 'source-name']];
 const inspectorTabs = ['details', 'controls', 'bindings', 'jobs'];
 const controlReview = get('control-review');
 const undoControls = [];
@@ -136,9 +139,25 @@ function durationLabel(value) {
 
 function useTab(name, focus = false) {
   activeTab = name;
+  const combined = name === 'split';
+  for (const [id, heading] of editorPanels) {
+    const panel = get(id);
+    if (combined && panel.parentElement !== split) {
+      if (id === 'view') divider.before(panel);
+      else divider.after(panel);
+    }
+    if (!combined && panel.parentElement === split) get('desk').insertBefore(panel, split);
+    panel.hidden = !combined && name !== id;
+    panel.setAttribute('role', combined ? 'region' : 'tabpanel');
+    panel.setAttribute('aria-labelledby', combined ? heading : 'tab-' + id);
+  }
+  split.hidden = !combined;
+  const focusButton = get('focus-monitor');
+  const focusLabel = combined ? 'Focus split workspace' : 'Focus monitor';
+  focusButton.setAttribute('aria-label', focusLabel);
+  focusButton.title = focusLabel + ' (F)';
   for (const id of tabs) {
     const active = id === name;
-    get(id).hidden = !active;
     const tab = get('tab-' + id);
     tab.setAttribute('aria-selected', String(active));
     tab.tabIndex = active ? 0 : -1;
@@ -154,6 +173,14 @@ function focusMonitor(enabled) {
   const button = get('focus-monitor');
   workspace.dataset.focus = String(enabled);
   button.setAttribute('aria-pressed', String(enabled));
+}
+
+function resizeSplit(width) {
+  const percentage = Math.max(30, Math.min(70, Math.round(width)));
+  split.style.setProperty('--picture-share', percentage + 'fr');
+  split.style.setProperty('--source-share', 100 - percentage + 'fr');
+  divider.setAttribute('aria-valuenow', percentage);
+  divider.setAttribute('aria-valuetext', `${percentage}% picture, ${100 - percentage}% source`);
 }
 
 function useInspector(name, focus = false) {
@@ -180,7 +207,7 @@ function nav() {
     button.type = 'button';
     button.dataset.nav = path;
     button.append(itemIcon('File'), make('span', path, 'file-name'));
-    button.setAttribute('aria-current', String(activeTab === 'source' && currentFile?.path === path));
+    button.setAttribute('aria-current', String(activeTab !== 'view' && currentFile?.path === path));
     button.addEventListener('click', () => void openSource(path));
     entries.push(button);
     li.append(button);
@@ -322,7 +349,7 @@ function sourceControls() {
 }
 
 function revealSource(location) {
-  useTab('source');
+  if (activeTab !== 'split') useTab('source');
   nav();
   if (location) {
     const lines = editor.value.split('\n');
@@ -666,11 +693,16 @@ function drawRuler() {
   const scale = get('track-scale');
   scale.replaceChildren();
   const duration = number(targetInfo?.duration);
-  if (!Number.isFinite(duration) || duration <= 0) return;
+  const content = get('timeline-content');
+  if (!Number.isFinite(duration) || duration <= 0) {
+    content.style.removeProperty('--time-grid-step');
+    return;
+  }
   const zoom = Number(get('timeline-zoom').value);
   const width = Math.max(180, get('timeline-scroll').clientWidth * zoom);
   const minimum = duration / Math.max(2, Math.floor(width / 88));
   const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(value => value >= minimum) ?? Math.ceil(minimum);
+  content.style.setProperty('--time-grid-step', (100 * step / duration) + '%');
   const mark = (time, minor, last = false) => {
     const node = make('span', minor ? '' : `${Number(time.toFixed(3))} s`, 'ruler-mark');
     if (minor) node.classList.add('minor');
@@ -906,6 +938,11 @@ function clearFrame() {
   get('monitor-size').hidden = true;
   get('monitor-mode').textContent = '';
   get('monitor-title').textContent = selected ? title(selected.name) : 'Preview';
+  const kind = get('monitor-kind');
+  kind.textContent = kinds[selected?.type] ?? selected?.type ?? '';
+  kind.hidden = !selected;
+  kind.dataset.kind = selected?.type ?? '';
+  if (!selected) get('active-path').textContent = get('active-path').title = '';
   get('preview-time').textContent = '00:00.000';
 }
 
@@ -921,7 +958,7 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
   path.textContent = target.path;
   path.title = target.path;
   if (view) {
-    useTab('view');
+    if (activeTab !== 'split') useTab('view');
     useInspector('details');
   }
   nav();
@@ -1147,6 +1184,22 @@ function connectTabs(prefix, names, select) {
 }
 connectTabs('tab-', tabs, (name, focus) => { useTab(name, focus); if (project) nav(); });
 connectTabs('inspect-', inspectorTabs, useInspector);
+divider.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  divider.setPointerCapture(event.pointerId);
+});
+divider.addEventListener('pointermove', event => {
+  if (!divider.hasPointerCapture(event.pointerId)) return;
+  const bounds = split.getBoundingClientRect();
+  resizeSplit(100 * (event.clientX - bounds.left) / bounds.width);
+});
+divider.addEventListener('keydown', event => {
+  const current = Number(divider.getAttribute('aria-valuenow'));
+  const next = { ArrowLeft: current - 5, ArrowRight: current + 5, Home: 30, End: 70 }[event.key];
+  if (typeof next !== 'number') return;
+  event.preventDefault();
+  resizeSplit(next);
+});
 get('control-undo').addEventListener('click', () => void controlHistory(true));
 get('control-redo').addEventListener('click', () => void controlHistory(false));
 get('control-apply').addEventListener('click', () => void applyControl());

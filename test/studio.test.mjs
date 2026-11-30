@@ -161,6 +161,30 @@ test('works through editing, capture and event-frame preview in the browser', {
   }
   const original = readFileSync(join(root, 'main.rg'), 'utf8');
   const editor = page.getByRole('textbox', { name: 'Riffglass source' });
+  const splitTab = page.getByRole('tab', { name: 'Split' });
+  await splitTab.click();
+  const split = page.getByRole('tabpanel', { name: 'Split' });
+  await split.getByAltText('SignalBroadcast, frame 36').waitFor();
+  await split.getByRole('textbox', { name: 'Riffglass source' }).waitFor();
+  const [pictureBox, editorBox] = await Promise.all([monitor.boundingBox(), editor.boundingBox()]);
+  assert.ok(pictureBox.x + pictureBox.width <= editorBox.x, 'Split places the editor beside the monitor on desktop');
+  const divider = split.getByRole('separator', { name: 'Resize picture and source' });
+  await divider.press('ArrowRight');
+  assert.equal(await divider.getAttribute('aria-valuenow'), '58');
+  assert.ok((await monitor.boundingBox()).width > pictureBox.width);
+  const splitBox = await split.boundingBox();
+  const dividerBox = await divider.boundingBox();
+  const dividerY = dividerBox.y + dividerBox.height / 2;
+  await page.mouse.move(dividerBox.x + dividerBox.width / 2, dividerY);
+  await page.mouse.down();
+  await page.mouse.move(splitBox.x + splitBox.width * 0.53, dividerY);
+  await page.mouse.up();
+  assert.equal(await divider.getAttribute('aria-valuenow'), '53');
+  if (process.env.RIFFGLASS_STUDIO_SPLIT_SCREENSHOT) {
+    await page.locator('#picture').evaluate(image => image.decode());
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SPLIT_SCREENSHOT });
+  }
   await editor.fill(original.replace('5.3m', '5.3s'));
   await page.getByRole('button', { name: 'Check' }).click();
   await page.locator('#status').getByText('RG204', { exact: false }).waitFor();
@@ -170,6 +194,8 @@ test('works through editing, capture and event-frame preview in the browser', {
   };
   page.on('request', countSourceReads);
   await page.getByRole('button', { name: 'Go to source' }).click();
+  assert.equal(await splitTab.getAttribute('aria-selected'), 'true');
+  assert.ok(await monitor.isVisible());
   assert.equal(await editor.evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd)), '5.3s');
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), original);
   const edited = original.replace('5.3m', '5m');
@@ -180,8 +206,19 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.reload();
   await page.getByRole('tab', { name: 'Source' }).click();
   assert.ok(await editor.evaluate((element, text) => element.value === text, edited), 'The corrected draft survived reload');
+  await splitTab.click();
+  await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+  await page.getByAltText('SignalBroadcast, frame 0').waitFor();
+  await page.getByLabel('Frame', { exact: true }).fill('120');
+  await page.getByLabel('Frame', { exact: true }).press('Tab');
+  const appliedFrame = split.getByAltText('SignalBroadcast, frame 120');
+  await appliedFrame.evaluate(image => image.decode());
+  const beforeApply = await appliedFrame.screenshot();
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.locator('#status').getByText('Source applied').waitFor();
+  assert.equal(await splitTab.getAttribute('aria-selected'), 'true');
+  await appliedFrame.evaluate(image => image.decode());
+  assert.notDeepEqual(await appliedFrame.screenshot(), beforeApply, 'Applying a camera edit refreshes the picture at the same frame');
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
 
   await page.getByRole('tab', { name: 'Preview' }).click();
@@ -258,6 +295,10 @@ test('works through editing, capture and event-frame preview in the browser', {
   if (process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT) {
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT, fullPage: true });
   }
+  await splitTab.click();
+  const [mobilePicture, mobileEditor] = await Promise.all([monitor.boundingBox(), editor.boundingBox()]);
+  assert.ok(await divider.isHidden());
+  assert.ok(mobilePicture.y + mobilePicture.height <= mobileEditor.y, 'Split stacks the editor below the monitor on phones');
   await page.setViewportSize({ width: 320, height: 720 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(errors, []);
