@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { desktopTargets, electronVersion } from '../src/desktop.mjs';
+import { fileMetadata } from '../src/file-metadata.mjs';
+import { projectJobs } from '../src/mcp/jobs.mjs';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+const platform = `${process.platform}-${process.arch}`;
+const mac = process.platform === 'darwin';
+
+function run(project, ...args) {
+  return JSON.parse(execFileSync(process.execPath, [cli, ...args, '--project', project, '--json'], {
+    encoding: 'utf8', timeout: 180_000,
+  }));
+}
+
+function unpack(root, project, artifact, name) {
+  const destination = join(root, name);
+  mkdirSync(destination);
+  execFileSync(mac ? '/usr/bin/ditto' : 'tar.exe', mac ?
+    ['-x', '-k', join(project, artifact.output), destination] :
+    ['-xf', join(project, artifact.output), '-C', destination], { timeout: 45_000 });
+  return join(destination, artifact.executable);
+}
+
+function smoke(root, name, executable, software = false) {
+  const output = join(root, `${name}.json`);
+  const profile = join(root, 'verification-data', name);
+  execFileSync(executable, [
+    `--smoke-test=${output}`, `--user-data-dir=${profile}`, ...(software ? ['--disable-gpu', '--disable-software-rasterizer'] : []),
+  ], { encoding: 'utf8', timeout: 30_000 });
+  const report = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(report.ok, true);
+  assert.equal(report.electron, electronVersion);
+  assert.equal(report.origin, 'riffglass-game://local');
+  assert.equal(report.nodeExposed, false);
+  return report;
+}
+
+async function move(page, control, count = 1) {
+  for (let step = 0; step < count; step++) {
+    await page.getByRole('button', { name: control, exact: true }).click();
+    const before = await page.locator('#ticks').textContent();
+    await page.waitForFunction(prior => document.querySelector('#ticks').textContent !== prior, before);
+  }
+}
+
+test('rejects non-game targets and unverified archives during desktop preflight', t => {
+  const root = mkdtempSync(join(tmpdir(), 'rg-desktop-preflight-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  run(root, 'init', '--template', 'stage');
+  function reject(args, code, message) {
+    assert.throws(() => run(root, ...args), error => {
+      const diagnostic = JSON.parse(error.stderr);
+      return diagnostic.code === code && message.test(diagnostic.message);
+    });
+  }
+  reject(['package', 'KineticSignal'], 'RG404', /game export/);
+  if (desktopTargets[platform]) {
+    reject(['package', 'DockingBay', '--offline'], 'RG427', /runtime .* is missing/);
+    const invalid = join(root, 'not-official.zip');
+    writeFileSync(invalid, 'incorrect runtime archive');
+    reject(['package', 'DockingBay', '--runtime', invalid, '--offline'], 'RG427', /published SHA-256/);
+  } else reject(['package', 'DockingBay', '--offline'], 'RG427', /respective hosts/);
+});
+
+test('packages and launches both native game styles, verifies an offline rebuild, and restores a save after relaunch', {
+  skip: process.env.RIFFGLASS_DESKTOP_TEST !== '1' || !desktopTargets[platform],
+  timeout: 240_000,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'rg-desktop-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }));
+  const stage = join(root, 'stage');
+  const grid = join(root, 'grid');
+  run(stage, 'init', '--template', 'stage');
+  run(grid, 'init', '--template', 'game');
+  const runtime = process.env.RIFFGLASS_DESKTOP_RUNTIME;
+  const released = run(stage, 'package', 'DockingBay', ...(runtime ? ['--runtime', runtime, '--offline'] : []));
+  assert.equal(released.profile, 'release');
+  assert.equal(released.cached, false);
+  assert.equal(released.platform, platform);
+  assert.equal(fileMetadata(join(stage, released.output)).sha256, released.sha256);
+  assert.equal(run(stage, 'package', 'DockingBay', '--offline').cached, true);
+  const projectRoot = realpathSync(stage);
+  const jobs = projectJobs(projectRoot);
+  let persisted;
+  try {
+    const queued = jobs.start({ kind: 'package', target: 'DockingBay', profile: 'release' });
+    persisted = await jobs.wait(queued.id, 10_000, new AbortController().signal);
+    assert.equal(persisted.status, 'succeeded');
+    assert.equal(persisted.result.sha256, released.sha256);
+  } finally { jobs.close(); }
+  const reopened = projectJobs(projectRoot);
+  try {
+    assert.equal(reopened.status(persisted.id).result.output, released.output);
+  } finally { reopened.close(); }
+  const binary = unpack(root, stage, released, 'stage-release');
+  if (mac) execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', dirname(dirname(dirname(binary)))]);
+  const licenses = mac ? join(dirname(dirname(binary)), 'Resources') : dirname(binary);
+  assert.match(readFileSync(join(licenses, 'LICENSE'), 'utf8'), /Electron/);
+  assert.ok(readFileSync(join(licenses, 'LICENSES.chromium.html')).length > 1_000_000);
+  const stageReport = smoke(root, 'stage-release', binary, true);
+  assert.equal(stageReport.renderer, 'software');
+  assert.equal(stageReport.profile, 'release');
+
+  const runtimePath = join('build', '_desktop', 'runtime', `electron-v${electronVersion}-${platform}.zip`);
+  const gridRuntime = join(grid, runtimePath);
+  mkdirSync(dirname(gridRuntime), { recursive: true });
+  copyFileSync(join(stage, runtimePath), gridRuntime);
+  const puzzle = run(grid, 'package', 'Switchyard', '--offline');
+  assert.notEqual(puzzle.appId, released.appId);
+  const puzzleBinary = unpack(root, grid, puzzle, 'grid-release');
+  assert.equal(smoke(root, 'grid-release', puzzleBinary).renderer, 'software');
+
+  const debug = run(stage, 'package', 'DockingBay', '--profile', 'debug', '--offline');
+  const debugBinary = unpack(root, stage, debug, 'stage-debug');
+  const { getCurrentFuseWire, FuseV1Options, FuseState } = await import('@electron/fuses');
+  const releaseFuses = await getCurrentFuseWire(mac ? dirname(dirname(dirname(binary))) : binary);
+  const debugFuses = await getCurrentFuseWire(mac ? dirname(dirname(dirname(debugBinary))) : debugBinary);
+  assert.equal(releaseFuses[FuseV1Options.RunAsNode], FuseState.DISABLE);
+  assert.equal(releaseFuses[FuseV1Options.OnlyLoadAppFromAsar], FuseState.ENABLE);
+  assert.equal(releaseFuses[FuseV1Options.EnableEmbeddedAsarIntegrityValidation], FuseState.ENABLE);
+  assert.equal(releaseFuses[FuseV1Options.EnableNodeCliInspectArguments], FuseState.DISABLE);
+  assert.equal(debugFuses[FuseV1Options.EnableNodeCliInspectArguments], FuseState.ENABLE);
+
+  const { _electron } = await import('playwright');
+  const options = {
+    executablePath: debugBinary, args: [`--user-data-dir=${join(root, 'profile')}`], timeout: 30_000,
+  };
+  let tick;
+  const saved = join(root, 'progress.rgsave');
+  let instance = await _electron.launch(options);
+  try {
+    const page = await instance.firstWindow();
+    await page.getByRole('heading', { name: 'DockingBay', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.open('http://127.0.0.1:1') === null), true);
+    assert.equal(await page.evaluate(async () => {
+      try { await fetch('http://127.0.0.1:1'); return true; } catch { return false; }
+    }), false);
+    const start = page.getByRole('button', { name: 'Start', exact: true });
+    await start.click();
+    for (const control of ['Right', 'Up', 'Action']) await move(page, control);
+    await page.getByText('Dock Unlocked', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    tick = await page.locator('#ticks').textContent();
+    assert.notEqual(tick, 'Tick 0');
+    await page.getByText('Save progress', { exact: true }).click();
+    await page.getByRole('button', { name: 'Save to browser' }).click();
+    await page.locator('#save-status').getByText(/Saved progress/).waitFor();
+    await instance.evaluate(({ session }, path) => {
+      globalThis.riffglassDownload = new Promise(resolve => {
+        session.defaultSession.once('will-download', (_event, item) => {
+          item.setSavePath(path);
+          item.once('done', (_event, state) => resolve(state));
+        });
+      });
+    }, saved);
+    await page.getByRole('button', { name: 'Download save' }).click();
+    assert.equal(await instance.evaluate(() => globalThis.riffglassDownload), 'completed');
+    assert.equal(JSON.parse(readFileSync(saved, 'utf8')).format, 'riffglass.save/1');
+  } finally { await instance.close(); }
+
+  instance = await _electron.launch(options);
+  try {
+    const page = await instance.firstWindow();
+    await page.getByRole('heading', { name: 'DockingBay', exact: true }).waitFor();
+    assert.equal(await page.locator('#ticks').textContent(), 'Tick 0');
+    await page.getByText('Save progress', { exact: true }).click();
+    await page.getByRole('button', { name: 'Restore from browser' }).click();
+    await page.locator('#save-status').getByText(/Restored progress/).waitFor();
+    assert.equal(await page.locator('#ticks').textContent(), tick);
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.getByLabel('Open save file').setInputFiles(saved);
+    await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, tick);
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await move(page, 'Right', 5);
+    await move(page, 'Up', 3);
+    await page.getByText('Module Docked', { exact: true }).waitFor();
+  } finally { await instance.close(); }
+});

@@ -18,6 +18,7 @@ Usage: riffglass <command> [target] [options]
   fmt [file]             Format one source file or the project's local modules
   build [target]         Build assets and standalone web games
   play <game>            Build the game and print its standalone HTML path
+  package <game>         Build a desktop game ZIP for this host
   capture <game>         Drive a scripted run and write a take and input replay
   replay <game> <path>   Verify a saved input replay
   render <video>         Render PNG frames, a WAV master and an MP4
@@ -43,6 +44,9 @@ Options:
   --size <WxH>           Override the even-numbered output dimensions
   --png-only             Save PNGs and WAV without encoding MP4
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
+  --profile <profile>    Package a release (default) or debug desktop game
+  --runtime <zip>        Use a local copy of the pinned Electron desktop runtime
+  --offline              Package with a verified runtime already on disk
   --renderer <profile>   Select software (default) or webgl for video
   --chrome <path>        Use this Chrome executable for WebGL delivery
   --allow-write          Enable checked source writes through MCP or Studio
@@ -76,6 +80,7 @@ try {
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' },
+      profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
       check: { type: 'boolean' },
@@ -86,7 +91,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'],
@@ -116,6 +121,12 @@ try {
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
     if (command !== 'fmt' && values.check !== undefined) throw new Diagnostic('RG000', '--check is only available for fmt.');
+    for (const option of ['profile', 'runtime', 'offline']) {
+      if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
+    }
+    if (values.profile !== undefined && !['debug', 'release'].includes(values.profile)) {
+      throw new Diagnostic('RG000', 'Choose --profile debug or --profile release.');
+    }
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
     if (values['audio-only'] && (values.portrait || values.size || values['png-only'] || values.renderer || values.chrome)) {
       throw new Diagnostic('RG000', 'Use --audio-only without picture sizing, renderer, or PNG options.');
@@ -200,6 +211,14 @@ try {
           const result = build(project, item);
           const file = resolve(project.root, result.output);
           report({ ...result, file }, `Open in a browser\n${file}`);
+          break;
+        }
+        case 'package': {
+          const { packageDesktop } = await import('../src/desktop.mjs');
+          const result = await packageDesktop(project, project.target(name), {
+            profile: values.profile, runtime: values.runtime, offline: values.offline,
+          });
+          report(result, `${result.output}\nDesktop launch path after extraction\n${result.executable}`);
           break;
         }
         case 'capture': {
