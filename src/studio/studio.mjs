@@ -58,6 +58,7 @@ let jobsTimer;
 let lastSourceRequest = 0;
 let lastTargetRequest = 0;
 let actionPending = false;
+let renderEstimateRequest;
 let activeTab = 'view';
 let detailsFrameKey;
 let pictureClips = [];
@@ -490,6 +491,53 @@ function showInspector() {
   const stems = Boolean(targetInfo?.audioBuses?.length);
   get('stems-option').hidden = !stems;
   if (!stems && targetInfo && get('render-profile').value === 'stems') get('render-profile').value = 'audio';
+}
+
+function deliverySettings() {
+  const profile = get('render-profile').value;
+  if (profile === 'audio' || profile === 'stems') return { audioOnly: true, ...(profile === 'stems' && { stems: true }) };
+  if (profile === 'webgl') return { renderer: 'webgl' };
+  const sampling = get('sampling').value;
+  const [name] = profile.split('-');
+  return {
+    ...(['proxy', '1080p', '4k'].includes(name) && { preset: name }),
+    ...((profile === 'portrait' || profile.endsWith('-portrait')) && { portrait: true }),
+    ...(profile === 'frames' && { pngOnly: true }),
+    ...((sampling === 'spatial' || sampling === 'both') && { spatial: 2 }),
+    ...((sampling === 'motion' || sampling === 'both') && { temporal: 4 }),
+  };
+}
+
+async function updateDelivery() {
+  renderEstimateRequest?.abort();
+  const output = get('render-estimate');
+  output.textContent = '';
+  if (!project?.capabilities.runJobs || selected?.type !== 'Video') return;
+  const profile = get('render-profile').value;
+  get('sampling-field').hidden = ['audio', 'stems', 'webgl'].includes(profile);
+  const sampling = get('sampling');
+  const supportsSpatial = !profile.startsWith('4k');
+  for (const option of sampling.options) {
+    option.disabled = !supportsSpatial && ['spatial', 'both'].includes(option.value);
+  }
+  if (sampling.selectedOptions[0]?.disabled) sampling.value = sampling.value === 'both' ? 'motion' : 'single';
+  if (!targetInfo) return;
+  const controller = new AbortController();
+  renderEstimateRequest = controller;
+  try {
+    const estimate = await api('render_estimate', { target: selected.name, fingerprint: targetInfo.fingerprint, ...deliverySettings() }, controller.signal);
+    if (controller.signal.aborted) return;
+    const n = value => value.toLocaleString('en-US');
+    if (estimate.work) {
+      const { spatial, temporal } = estimate.quality;
+      const parts = [`${estimate.width} × ${estimate.height}`, `${n(estimate.work.frames)} fr`];
+      if (temporal > 1) parts.push(`${n(estimate.work.subframes)} samples`);
+      output.append(make('span', parts.join(' · ')));
+      if (spatial > 1 || temporal > 1) output.append(make('span', `${spatial * spatial * temporal}× raster work`));
+    } else output.textContent = `${estimate.tracks} WAV ${estimate.tracks === 1 ? 'track' : 'tracks'} · 48 kHz`;
+  } catch (problem) {
+    if (!controller.signal.aborted) output.textContent = problem.message;
+  }
 }
 
 function showBindings() {
@@ -1019,6 +1067,7 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
   nav();
   timeline();
   showInspector();
+  void updateDelivery();
   showBindings();
   showControls();
   try {
@@ -1026,6 +1075,7 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
     showInspector();
+    void updateDelivery();
     showBindings();
     showControls();
     timeline();
@@ -1178,14 +1228,7 @@ async function launchJob(kind) {
   actionPending = true;
   const operation = { kind, target: selected.name };
   if (kind === 'capture' && (targetInfo?.grid || targetInfo?.stage)) operation.input = get('script').value;
-  if (kind === 'render') {
-    const profile = get('render-profile').value;
-    if (profile === 'portrait') operation.portrait = true;
-    if (profile === 'frames') operation.pngOnly = true;
-    if (profile === 'audio' || profile === 'stems') operation.audioOnly = true;
-    if (profile === 'stems') operation.stems = true;
-    if (profile === 'webgl') operation.renderer = 'webgl';
-  }
+  if (kind === 'render') Object.assign(operation, deliverySettings());
   try {
     await api('job_start', operation);
     announce(`${kind[0].toUpperCase()}${kind.slice(1)} queued`);
@@ -1383,6 +1426,8 @@ audioMute.addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) stop(); });
 get('job-primary').addEventListener('click', () => void launchJob(selected.type === 'Video' ? 'render' : 'build'));
 get('job-capture').addEventListener('click', () => void launchJob('capture'));
+get('render-profile').addEventListener('change', () => void updateDelivery());
+get('sampling').addEventListener('change', () => void updateDelivery());
 
 if (token) void refresh(true);
 else announce('Open the Studio link printed by Riffglass.', { code: 'RG420' });

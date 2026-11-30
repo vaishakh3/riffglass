@@ -765,5 +765,5 @@ export function createGraphics(shapeFilmText) {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, texturePixels,
-    requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText };
+    requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }

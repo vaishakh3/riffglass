@@ -7,7 +7,10 @@ import { reachable } from './compiler.mjs';
 import { applyControlPatch, controlPatch } from './control-value.mjs';
 import { graphics, sampleBoundary } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
-import { prepareRender, renderPrepared, renderPreparedWebGL } from './jobs.mjs';
+import { estimateRender, prepareRender, renderPrepared, renderPreparedWebGL } from './jobs.mjs';
+import { batchSpecLimit, pictureOptions } from './workspace-input.mjs';
+
+export { batchSpecLimit };
 
 const key = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 const specSchema = z.strictObject({
@@ -18,13 +21,11 @@ const specSchema = z.strictObject({
 const dimensions = z.number().int().min(64).max(3840).multipleOf(2);
 const maxCaptions = 16;
 const maxDiagnostics = 8;
-export const batchSpecLimit = 64_000;
 const variantSchema = z.strictObject({
   id: key,
   target: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/),
   controls: z.record(z.string().min(1).max(512), z.union([z.number(), z.boolean(), z.string().max(4096)])).optional(),
-  size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
-  portrait: z.boolean().optional(),
+  ...pictureOptions,
   stems: z.boolean().optional(),
   expect: z.strictObject({
     dimensions: z.tuple([dimensions, dimensions]).optional(),
@@ -71,7 +72,7 @@ function openProject(root) {
   }
 }
 
-function prepareVariant(base, variant) {
+function prepareVariant(base, variant, renderer) {
   if (base.error) throw base.error;
   let project = base.project;
   const edits = Object.entries(variant.controls ?? {});
@@ -95,7 +96,7 @@ function prepareVariant(base, variant) {
     }
     project = loadProject(project.root, new Map(), { ...limits, overlay });
   }
-  const prepared = prepareRender(project, project.target(variant.target), variant);
+  const prepared = prepareRender(project, project.target(variant.target), { ...variant, renderer });
   return { project, prepared };
 }
 
@@ -107,7 +108,8 @@ function diagnostic(error) {
     notes: (error.notes ?? []).slice(0, 3).map(note => note.slice(0, 180)) };
 }
 
-function inspectVariant({ timeline, fps, details, width, height, layout }, expect = {}) {
+function inspectVariant(prepared, expect = {}) {
+  const { timeline, fps, details, width, height, layout } = prepared;
   const diagnostics = [];
   let issues = 0;
   const fail = message => {
@@ -178,7 +180,8 @@ function inspectVariant({ timeline, fps, details, width, height, layout }, expec
     if (entry.overflow) fail(`The ${where} does not fit in its ${entry.availableWidth ?? width}x${entry.availableHeight ?? height} area.`);
     if (entry.unsupported.length) fail(`The ${where} uses unsupported glyphs: ${JSON.stringify(entry.unsupported)}.`);
   }
-  const actual = { ...details, layout, sampleRate: audioRate, audioSamples: Number(audioSamples), firstMediaSample,
+  const actual = { ...details, layout, work: estimateRender(prepared).work,
+    sampleRate: audioRate, audioSamples: Number(audioSamples), firstMediaSample,
     audioBuses: timeline.audioBuses,
     pictureDuration: core.show(pictureDuration), audioDuration: core.show(audioDuration), pictureTail: core.show(tail),
     subtitleCues: timeline.subtitles.length,
@@ -215,10 +218,11 @@ function prepareBatch(input, renderer) {
   const variants = input.spec.variants.map(value => {
     try {
       const variant = checkedSchema(variantSchema, value);
-      const { prepared } = prepareVariant(base, variant);
+      const { prepared } = prepareVariant(base, variant, renderer);
       const { actual, diagnostics, issues } = inspectVariant(prepared, variant.expect);
       const fingerprint = prepared.plan.fingerprint;
-      const key = hash(JSON.stringify([fingerprint, actual.width, actual.height, actual.layout, renderer, Boolean(variant.stems)])).slice(0, 24);
+      const key = hash(JSON.stringify([fingerprint, actual.width, actual.height, actual.layout, actual.preset,
+        actual.quality, renderer, Boolean(variant.stems)])).slice(0, 24);
       return { id: variant.id, target: variant.target, status: issues ? 'invalid' : 'ready',
         directory: `${input.folder}/${variant.id}-${key}`, fingerprint, actual, diagnostics, issues };
     } catch (error) {
@@ -250,12 +254,12 @@ export async function renderBatch(directory, source, { renderer = 'software', ch
     save();
     try {
       const specification = checkedSchema(variantSchema, input.spec.variants[index]);
-      const { project, prepared } = prepareVariant(openProject(input.root), specification);
+      const { project, prepared } = prepareVariant(openProject(input.root), specification, renderer);
       if (prepared.plan.fingerprint !== variant.fingerprint) {
         throw new Diagnostic('RG411', 'Variant sources or pinned inputs changed after batch preflight.');
       }
       prepared.outputBase = `${variant.directory}/film`;
-      const options = { chrome, stems: specification.stems };
+      const options = { ...specification, chrome, renderer };
       variant.delivery = renderer === 'webgl' ? await renderPreparedWebGL(project, prepared, options) :
         renderPrepared(project, prepared, options);
       variant.status = 'succeeded';

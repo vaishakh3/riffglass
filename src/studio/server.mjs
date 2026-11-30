@@ -8,7 +8,7 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -114,6 +114,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['preview', [previewInput.extend({ fingerprint: revision.optional() }),
       ({ target, frame, width, height, fingerprint }) => project.frame(target, frame, width, height, fingerprint)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
+    ['render_estimate', [estimateInput, options => project.renderEstimate(options)]],
     ['waveform', [waveformInput.extend({ fingerprint: revision.optional() }),
       ({ target, bins, fingerprint }) => project.waveform(target, bins, fingerprint)]],
     ['audio_preview', [audioInput, ({ target, fingerprint, start, count }) => project.audioPreview(target, start, count, fingerprint)]],

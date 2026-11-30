@@ -63,6 +63,8 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), file.text);
   const inspection = await data('inspect', { target: 'KineticSignal' });
   assert.equal(inspection.frames, 150);
+  const plan = await data('render_estimate', { target: 'KineticSignal', fingerprint: inspection.fingerprint, preset: 'proxy', temporal: 4 });
+  assert.deepEqual(plan.work, { frames: 150, subframes: 600, rasterPixels: 77_760_000, rgbaBytes: 77_760_000 });
   const iris = inspection.controls.find(control => control.id === 'main.rg#nearHeight');
   const candidate = { target: 'KineticSignal', id: iris.id, expectedSha256: iris.sha256, value: 6.4 };
   assert.equal((await data('control_preview', candidate)).patch.after, '6.4m');
@@ -294,7 +296,19 @@ test('works through editing, capture and event-frame preview in the browser', {
     await page.evaluate(() => document.activeElement?.blur());
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_AUDIO_SCREENSHOT });
   }
-  await page.getByLabel('Delivery').selectOption('stems');
+  const delivery = page.getByLabel('Delivery');
+  const sampling = page.getByLabel('Sampling');
+  await delivery.selectOption('1080p-portrait');
+  await sampling.selectOption('both');
+  await page.locator('#render-estimate').getByText('1080 × 1920 · 30 fr · 120 samples').waitFor();
+  await delivery.selectOption('4k');
+  assert.equal(await sampling.inputValue(), 'motion');
+  await page.locator('#render-estimate').getByText('3840 × 2160 · 30 fr · 120 samples').waitFor();
+  await page.setViewportSize({ width: 393, height: 852 });
+  assert.ok(await page.locator('#render-field').evaluate(element => element.scrollWidth <= element.clientWidth));
+  await delivery.selectOption('stems');
+  await page.locator('#render-estimate').getByText('2 WAV tracks · 48 kHz').waitFor();
+  assert.equal(await sampling.isVisible(), false);
   await page.getByRole('button', { name: 'Render', exact: true }).click();
   await page.locator('#jobs').getByText('build/film/dock-review.mix.wav', { exact: true }).waitFor();
   assert.equal(readFileSync(join(root, 'build/film/dock-review.mix.wav')).readUInt32LE(40), 240_000);

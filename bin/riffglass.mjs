@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
-import { build, capture, exportSubtitles, render, renderWebGL, replay } from '../src/jobs.mjs';
+import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderWebGL, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
@@ -41,7 +41,7 @@ Options:
   --project <directory>  Use this project (working directory by default)
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
-  --check                Check formatting or preflight a render batch without writes
+  --check                Check formatting or preflight render settings without writes
   --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
@@ -52,6 +52,10 @@ Options:
   --range <start:end>    Sample a half-open frame range as PNG
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
+  --preset <name>        Select proxy, 1080p, or 4k dimensions
+  --spatial <1|2>        Use a software supersampling grid per axis
+  --temporal <1–8>       Take multiple shutter samples per software frame
+  --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
   --png-only             Save PNGs and WAV without encoding MP4
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
   --stems                Include one sample-aligned WAV for each audio bus
@@ -100,7 +104,8 @@ try {
       project: { type: 'string', short: 'p' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
-      size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
+      size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
+      'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
@@ -117,7 +122,7 @@ try {
   const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
-    chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems,
+    chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
   };
   if (values.version) console.log(version);
   else if (values.help || !command) console.log(help);
@@ -127,7 +132,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
         command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
@@ -144,8 +149,8 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
-    if (!['fmt', 'render-batch'].includes(command) && values.check !== undefined) {
-      throw new Diagnostic('RG000', '--check is only available for fmt and render-batch.');
+    if (!['fmt', 'render', 'render-batch'].includes(command) && values.check !== undefined) {
+      throw new Diagnostic('RG000', '--check is only available for fmt, render and render-batch.');
     }
     for (const option of ['profile', 'runtime', 'offline']) {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
@@ -161,7 +166,13 @@ try {
       throw new Diagnostic('RG000', 'Choose --profile debug or --profile release.');
     }
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
-    if (values['audio-only'] && (values.portrait || values.size || values['png-only'] || values.renderer || values.chrome)) {
+    for (const option of ['spatial', 'temporal', 'shutter']) {
+      if (values[option] === undefined) continue;
+      if (!/^\d{1,3}$/.test(values[option])) throw new Diagnostic('RG000', `--${option} takes an integer.`);
+      settings[option] = Number(values[option]);
+    }
+    if (values['audio-only'] && (values.portrait || values['png-only'] ||
+        ['size', 'preset', 'spatial', 'temporal', 'shutter', 'renderer', 'chrome'].some(option => values[option] !== undefined))) {
       throw new Diagnostic('RG000', 'Use --audio-only without picture sizing, renderer, or PNG options.');
     }
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
@@ -304,6 +315,13 @@ try {
         }
         case 'render': {
           const target = project.target(name);
+          if (values.check) {
+            const result = estimateRender(prepareRender(project, target, settings), settings);
+            const work = result.work ? `${result.width}×${result.height} · ${result.work.frames} frames · ${result.work.subframes} scene samples · ${result.work.rasterPixels} raster pixels` :
+              `${result.tracks} WAV tracks · ${result.sampleRange[1] - result.sampleRange[0]} sample frames`;
+            report(result, `${result.target} · ${work}`);
+            break;
+          }
           const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
             result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`;

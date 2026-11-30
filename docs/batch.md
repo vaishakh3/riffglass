@@ -51,6 +51,8 @@ Each edition names a video export. Control keys are the declaration IDs from the
 
 `portrait` selects the 360 × 640 preset. The default is 640 × 360. Use `size` to set both dimensions explicitly. The delivery uses the authored frame rate. Add `--renderer webgl` for WebGL delivery and `--chrome /path/to/chrome` to select a local browser.
 
+An edition can name a `preset` of `proxy`, `1080p`, or `4k` in place of `size`. With the software renderer, set `spatial`, `temporal`, and `shutter` for supersampling and motion. The report exposes `actual.quality` and `actual.work` before encoding. [Render settings and work estimate](render-quality.md)
+
 Set `"stems": true` on an edition to deliver WAV files for its active buses alongside its master. `expect.audioBuses` asserts the exact set of names in any order. The preflight report lists `actual.audioBuses` with their faders. [Film audio and stems](audio-mix.md)
 
 ## Preflight and recovery

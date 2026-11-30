@@ -111,7 +111,9 @@ The four passes returned matching SHA-256 values for all 90 frame IDs at each re
 npm run benchmark:delivery -- --output /tmp/riffglass-delivery-cache.json
 ```
 
-Three paired runs use a fresh project and 1080p checkpoint sequence. The cold run includes browser startup, frame delivery, disk writes, WAV mixing, and FFmpeg encoding. The warm run verifies all frames and published outputs from the same plan and recorded renderer profile. It skips browser and encoder startup. Both paths yield the same MP4 digest. ffprobe checks 90 video frames, exact three-second audio and video durations, and 48 kHz stereo. The current renderer uses two matched Chrome contexts to overlap capture at 720p and above. The earlier single-context results use the same host and workload. Both variants produced the same movie digest on all three trials. This test measures the Riffglass delivery workflow. [Parallel timings and movie hashes](delivery-cache.json) · [Single-context timings](delivery-cache-single.json)
+Three paired runs use a fresh project and 1080p checkpoint sequence. The cold run includes browser startup, frame delivery, disk writes, WAV mixing, and FFmpeg encoding. The warm run verifies all frames and published outputs from the same plan and recorded renderer profile. It skips browser and encoder startup. Both paths yield the same MP4 digest. FFprobe checks 90 video frames, exact three-second audio and video durations, 48 kHz stereo, and the matrix, transfer, primaries, pixel format, and range of the BT.709 output. The renderer uses two matched Chrome contexts to overlap capture at 720p and above. [Current timings and movie hashes](delivery-cache-bt709.json)
+
+The earlier single-context and parallel runs used the same host and 1080p workload before explicit BT.709 transfer conversion. [Earlier parallel results](delivery-cache.json) · [Single-context results](delivery-cache-single.json)
 
 ## Studio edit feedback
 

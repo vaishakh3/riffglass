@@ -68,7 +68,7 @@ Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shu
 
 The timed stage covers GPU drawing and browser PNG capture. The two-context run also includes hashing and capture-context initialization. At 1080p the pipelines delivered essentially the same throughput. [Film methodology](docs/benchmarks/README.md#film-frame-delivery) · [360p samples and frame hashes](docs/benchmarks/checkpoint-film.json) · [1080p samples and frame hashes](docs/benchmarks/checkpoint-film-1080p.json) · [Matched two-context run](docs/benchmarks/checkpoint-film-dual-context.json)
 
-**Parallel 1080p delivery took 4.30 s median**, down from 5.91 s with one capture context. Verified re-delivery took **65 ms median**. All runs produced the same H.264/AAC movie bytes. The warm run verified all 90 PNGs and the published WAV and MP4 by SHA-256. It skipped browser startup, rasterization and re-encoding, and returned the byte-identical 90-frame movie. [Parallel delivery timings](docs/benchmarks/delivery-cache.json) · [Single-context timings](docs/benchmarks/delivery-cache-single.json)
+**Full 1080p delivery took 4.55 s median** across three fresh runs on Apple M1 Max, including BT.709 conversion and H.264/AAC encoding. Verified re-delivery took **67 ms median**. The warm runs verified all 90 PNGs and the published WAV and MP4 by SHA-256. All six deliveries returned the same movie bytes. [Raw timings, codec checks, and movie hashes](docs/benchmarks/delivery-cache-bt709.json)
 
 | Asset-to-film check | Measured result |
 | --- | --- |
@@ -231,6 +231,10 @@ Each Orbit Study edition also ships **WebVTT and SRT** sidecars. Import existing
 Export a WAV master or a frame range with `riffglass render Film --audio-only`. At **30000/1001 fps**, the 54,000-frame conformance edit produced **86,486,400 stereo sample frames**. Four ranges rendered out of order matched the continuous PCM mix byte for byte. [Audio delivery and test fixture](docs/language.md#audio-only-delivery)
 
 Route dialogue, music, and effects in code, automate gain and stereo balance, and export synchronized WAV stems from the CLI, Studio, or MCP. The **Dock Review** demo exports the docking cue as **12,000 stereo sample frames** with zero clipped samples. A fractional-rate test reassembled the master and all four stems byte for byte from separately rendered ranges. [Run the mix and inspect the evidence](docs/audio-mix.md)
+
+Render **proxy, 1080p, or 4K** from the same source. Preview the work before rendering, then use spatial supersampling for geometry edges and exact-time shutter samples for motion. A conformance fixture puts a hard cut inside the shutter interval and verifies that the next shot contributes zero color to the preceding frame. [Sampling recipe and independent decode checks](docs/render-quality.md)
+
+![Kinetic Signal at the same output frame, with a single sample on the left and spatial and shutter sampling on the right](docs/media/kinetic-exposure.png)
 
 ## Own the 3D scene
 

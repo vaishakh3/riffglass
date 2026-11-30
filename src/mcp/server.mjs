@@ -12,7 +12,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
+  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
   validateJob, waveformInput,
 } from '../workspace-input.mjs';
 
@@ -116,6 +116,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       waveformInput, readOnly, ({ target, bins, bus }) => result(project.waveform(target, bins, undefined, bus)));
     tool(server, 'riffglass_audio_meter', 'Read sample peaks and clipping counts for up to 30 seconds of a master mix or named bus.',
       audioMeterInput, readOnly, args => result(project.audioMeter(args)));
+    tool(server, 'riffglass_render_estimate', 'Resolve a delivery’s settings, sample schedule for a selected frame, and work before rendering.',
+      estimateInput, readOnly, args => result(project.renderEstimate(args)));
     tool(server, 'riffglass_save_migration_preview', 'Validate a project-relative portable save against a game and preview its upgrade without writes.',
       targetInput.extend({ path: z.string().max(499).regex(saveExtension) }), readOnly,
       ({ target, path }) => result(project.previewSave(target, path)));

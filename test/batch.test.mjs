@@ -42,7 +42,7 @@ export Missing to "missing.mp4" at 24fps
   const spec = { format: 'riffglass.batch/1', id: 'checkpoint', variants: [
     { id: 'landscape', target: 'Edition', size: '128x72',
       expect: { ...high, dimensions: [128, 72], captions: ['READY'] } },
-    { id: 'portrait', target: 'Edition', portrait: true, size: '72x128',
+    { id: 'portrait', target: 'Edition', portrait: true, size: '72x128', spatial: 2, temporal: 2, shutter: 90,
       controls: { 'main.rg#caption': 'LISTO', 'main.rg#heading': 'CONTROL', 'main.rg#accent': '#7aff99' },
       expect: { ...high, dimensions: [72, 128], captions: ['LISTO'] } },
     { id: 'missing', target: 'Missing' },
@@ -73,6 +73,8 @@ test('preflights typed variants, nested glyph bounds, missing pins and exact aud
   assert.equal(wide.actual.pictureDuration, '1/4');
   assert.equal(wide.actual.pictureTail, '1/25');
   assert.deepEqual(tall.actual.captions, ['LISTO']);
+  assert.deepEqual(tall.actual.quality, { spatial: 2, temporal: 2, shutterDegrees: 90, rasterSize: [144, 256] });
+  assert.deepEqual(tall.actual.work, { frames: 6, subframes: 12, rasterPixels: 442_368, rgbaBytes: 221_184 });
   assert.equal(missing.diagnostics[0].code, 'RG402');
   assert.match(overflow.diagnostics.map(issue => issue.message).join('\n'), /label.*does not fit in 18x32/);
   assert.match(overflow.diagnostics.map(issue => issue.message).join('\n'), /caption.*unsupported glyphs/);
@@ -109,6 +111,7 @@ test('delivers and independently decodes valid editions while retaining failures
     assert.equal(wav.readInt16LE(46 + 1200 * 4), 0);
     const manifest = JSON.parse(readFileSync(join(root, delivery.manifest)));
     assert.equal(manifest.fingerprint, variant.fingerprint);
+    assert.deepEqual(manifest.profile.quality, actual.quality);
   }
   const changed = structuredClone(spec);
   changed.variants[1].controls['main.rg#caption'] = 'SALIDA';

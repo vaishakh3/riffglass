@@ -48,8 +48,8 @@ jobs:
           ffmpeg -version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ffprobe -version
-      - name: Import, seek and deliver both film edits from Studio
-        run: node --test test/media.test.mjs
+      - name: Deliver both Studio edits and verify the film presets and color conversion
+        run: node --test test/media.test.mjs test/render-quality.test.mjs
         env:
           RIFFGLASS_MEDIA_TEST: '1'
           RIFFGLASS_MEDIA_STUDIO_BROWSER: '1'
