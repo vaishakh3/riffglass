@@ -11,12 +11,13 @@
 <body>
 <header class="app-bar">
   <div class="brand">
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9L16 2Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 9l13 7 13-7M16 16v14M16 2v7l7 4v7l-7 4-7-4v-7l7-4Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m16 9 7 4-7 3-7-3Z" fill="currentColor"/></svg>
+    <span class="brand-mark"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10 16 3l13 7-13 7-13-7Zm0 6 13 7 13-7M3 22l13 7 13-7"/></svg></span>
     <span class="brand-wordmark">Riffglass <strong>Studio</strong></span>
   </div>
   <div role="tablist" aria-label="Workspace mode" class="tabs">
     <button type="button" id="tab-view" role="tab" aria-controls="view" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6m-3-3v3"/></svg>Preview</button>
     <button type="button" id="tab-source" role="tab" aria-controls="source" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6-4 4 4 4m8-8 4 4-4 4m-2-11-4 14"/></svg>Source</button>
+    <button type="button" id="tab-split" role="tab" aria-controls="split" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1"/><path d="M10 4v12"/></svg>Split</button>
   </div>
   <div class="top-actions">
     <button type="button" id="open-switcher" aria-label="Quick open" aria-keyshortcuts="Meta+K Control+K" title="Quick open" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg><span>Quick open</span><kbd id="switcher-shortcut">Ctrl K</kbd></button>
@@ -34,10 +35,10 @@
     <div class="nav-group"><h3>Files</h3><ul id="sources"></ul></div>
   </aside>
 
-  <main class="desk">
+  <main class="desk" id="desk">
     <div id="view" class="view" role="tabpanel" aria-labelledby="tab-view">
       <div class="monitor-head">
-        <div class="monitor-heading"><h1 id="monitor-title">Preview</h1><span id="active-path" class="path" title=""></span></div>
+        <div class="monitor-heading"><div class="monitor-output"><span id="monitor-kind" hidden></span><span id="active-path" class="path" title=""></span></div><h1 id="monitor-title">Preview</h1></div>
         <button id="focus-monitor" class="icon-button" type="button" aria-label="Focus monitor" aria-pressed="false" aria-keyshortcuts="F" title="Focus monitor (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
       </div>
       <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="Picture monitor">
@@ -68,7 +69,7 @@
 
     <div id="source" class="source" role="tabpanel" aria-labelledby="tab-source" hidden>
       <div class="editor-toolbar">
-        <span id="source-name" class="path"></span>
+        <h2 id="source-name" class="path">Source</h2>
         <button type="button" id="discard" class="plain-button" hidden>Discard draft</button>
         <button type="button" id="check" disabled>Check</button>
         <button type="button" id="save" class="primary" disabled>Apply</button>
@@ -83,6 +84,9 @@
       </div>
     </div>
 
+    <div id="split" class="split" role="tabpanel" aria-labelledby="tab-split" hidden>
+      <div id="split-divider" role="separator" tabindex="0" aria-label="Resize picture and source" aria-controls="view" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="53" aria-valuetext="53% picture, 47% source" title="Drag to resize the picture and source panes"></div>
+    </div>
   </main>
 
   <section class="timeline" aria-labelledby="timeline-title">
@@ -121,18 +125,6 @@
     </div>
     <section id="details-panel" class="inspect-panel" role="tabpanel" aria-labelledby="inspect-details">
       <div id="target-inspector" class="inspector-content"><p class="muted">Select a target to inspect its output and inputs.</p></div>
-      <div id="job-actions" class="job-actions" hidden>
-        <label id="script-field" hidden for="script">Input script<input id="script" value="solve.json" autocomplete="off"></label>
-        <div id="render-field" hidden>
-          <label for="render-profile">Delivery</label>
-          <select id="render-profile">
-            <option value="landscape">Landscape MP4</option><option value="portrait">Portrait MP4</option>
-            <option value="frames">PNG and WAV</option><option value="audio">WAV master</option>
-            <option value="webgl" id="webgl-option" hidden>WebGL MP4</option>
-          </select>
-        </div>
-        <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
-      </div>
     </section>
     <section id="controls-panel" class="inspect-panel" role="tabpanel" aria-labelledby="inspect-controls" hidden>
       <div id="control-fields" class="inspector-content"></div>
@@ -147,6 +139,18 @@
     <section id="jobs-panel" class="inspect-panel jobs" role="tabpanel" aria-labelledby="inspect-jobs" hidden>
       <ul id="jobs"><li class="muted">No jobs yet.</li></ul>
     </section>
+    <div id="job-actions" class="job-actions" hidden>
+      <label id="script-field" hidden for="script">Input script<input id="script" value="solve.json" autocomplete="off"></label>
+      <div id="render-field" hidden>
+        <label for="render-profile">Delivery</label>
+        <select id="render-profile">
+          <option value="landscape">Landscape MP4</option><option value="portrait">Portrait MP4</option>
+          <option value="frames">PNG and WAV</option><option value="audio">WAV master</option>
+          <option value="webgl" id="webgl-option" hidden>WebGL MP4</option>
+        </select>
+      </div>
+      <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
+    </div>
   </aside>
 
   <footer class="status-bar">
