@@ -34,6 +34,6 @@ Ray endpoints count. A ray that starts strictly inside a box returns distance ze
 
 Docking Bay derives its barricade and gate collision boxes from the visible meshes. Board edges use authored boxes. Switch and dock sensors use layer 4. The authored system opens the gate by choosing the open collision world and emits the same typed docking events used by the film.
 
-An integration test widens the gate from 0.49 m to 0.71 m. It records the stopped cargo position changing from −0.615 m to −0.725 m. The first take and its rendered frame stay byte-identical. The new Docking Bay save version is 2 because position fields now use `Length`. Version 1 saves and old input replays require their matching build. Baked takes from that build can still be used in the new project. [Scene example](scenes.md) · [Physics and take test](../test/scene.test.mjs)
+An integration test widens the gate from 0.49 m to 0.71 m. It records the stopped cargo position changing from −0.615 m to −0.725 m. The first take and its rendered frame stay byte-identical. Docking Bay converts version 1 saves from grid coordinates to lengths and resumes at the saved tick. Baked takes from the previous build can still be used in the new project. Recorded input replays require their matching build. [Save upgrades](language.md#upgrade-a-save) · [Physics and take test](../test/scene.test.mjs)
 
 The current profile models static axis-aligned colliders and authored kinematic motion. Dynamic bodies, rotational collision, and joints remain release work. [Release gates](engineering.md)

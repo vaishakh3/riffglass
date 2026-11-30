@@ -249,12 +249,13 @@ export function createCore(collisionFactory = createCollision3d) {
       else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
-        const { spatial, width, height, tickRate, saveVersion, initial, step, draw, instructions } = decl.grid;
+        const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions } = decl.grid;
         result = {
           kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw,
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
+          ...(saveMigrations?.length ? { saveMigrations } : {}),
           instructions: instructions ? expr(instructions, empty()) : '',
         };
       }
@@ -621,6 +622,7 @@ export function createCore(collisionFactory = createCollision3d) {
       evaluate(id) { budget = 500_000; return value(id); },
       stepRule(id, values, emit) { budget = 20_000; invoke(id, values, emit); },
       stepSystem(id, state, input, emit) { budget = 20_000; return invoke(id, [state, input], emit); },
+      migrateState(id, state) { budget = 20_000; return invoke(id, [state]); },
       layout(id, state) { budget = 120_000; return invoke(id, [state]); },
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')

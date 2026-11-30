@@ -1,5 +1,5 @@
 import {
-  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync, chmodSync,
+  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync, chmodSync, linkSync,
 } from 'node:fs';
 import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -69,12 +69,13 @@ export function fileInside(root, path, { write = false, location } = {}) {
   return filename;
 }
 
-export function atomic(file, data, mode) {
+export function atomic(file, data, mode, { exclusive = false } = {}) {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporary, data, { flag: 'wx' });
     if (mode !== undefined) chmodSync(temporary, mode);
-    renameSync(temporary, file);
+    if (exclusive) linkSync(temporary, file);
+    else renameSync(temporary, file);
   } finally {
     rmSync(temporary, { force: true });
   }
@@ -284,10 +285,10 @@ export function loadProject(directory, sources = new Map(), {
       const world = core.makeAuthoredGame(value, evaluator);
       if (value.saveVersion !== undefined) {
         try {
-          createGameSaveCodec(declarations, { ...value, id: item.id }, core).encode(world.snapshot());
+          createGameSaveCodec(declarations, { ...value, id: item.id }, core, evaluator).encode(world.snapshot());
         } catch (error) {
           if (error.code !== 'RG423') throw error;
-          throw new Diagnostic(error.code, error.message, program.declarations.get(item.id).grid.saveVersion.loc);
+          throw new Diagnostic(error.code, error.message, error.location ?? program.declarations.get(item.id).grid.saveVersion.loc);
         }
       }
       sounds = bakeGameSounds(declarations, evaluator, core);

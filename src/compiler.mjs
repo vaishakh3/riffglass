@@ -565,7 +565,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const required = ['initial', 'step', 'draw'];
     const fields = new Map();
     for (const field of decl.grid) {
-      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'instructions'].includes(field.name)) {
+      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'saveMigrations', 'instructions'].includes(field.name)) {
         fail('RG205', `Unknown game field ${field.name}.`, field);
       }
       if (fields.has(field.name)) fail('RG202', `Repeated game field ${field.name}.`, field);
@@ -604,12 +604,60 @@ export function compile(entry, read, semantic, resolvePackage) {
     requireType(expression(initial, ctx, state), state, initial);
     const instructions = fields.get('instructions');
     if (instructions) requireType(expression(instructions, ctx, 'String'), 'String', instructions);
+    const saveVersion = fields.get('saveVersion');
+    const saveMigrations = fields.has('saveMigrations') ?
+      checkSaveMigrations(fields.get('saveMigrations'), saveVersion, state, ctx) : undefined;
     decl.grid = {
       ...(spatial ? { spatial: true } : {}),
       width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
-      saveVersion: fields.get('saveVersion'),
+      saveVersion, saveMigrations,
       initial, instructions, step: step.id, draw: draw.id,
     };
+  }
+
+  function checkSaveMigrations(list, saveVersion, state, ctx) {
+    if (!saveVersion) fail('RG206', 'Game saveMigrations requires saveVersion.', list);
+    if (list.kind !== 'list' || list.items.length > 16) {
+      fail('RG203', 'Use a list of up to 16 saveMigration(from, to, handler) entries.', list);
+    }
+    function version(node) {
+      const value = Number(node.value);
+      if (node.kind !== 'number' || node.unit || node.value.includes('.') || !Number.isInteger(value) ||
+          value < 1 || value > 2147483647) {
+        fail('RG203', 'Save migration versions must be integer literals from 1 to 2147483647.', node);
+      }
+      semantic?.detail(node.loc, 'Int');
+      return value;
+    }
+    const migrations = new Map();
+    for (const node of list.items) {
+      if (node.kind !== 'call' || node.callee.kind !== 'name' || node.callee.name !== 'saveMigration' ||
+          node.args.length !== 3 || node.args.some(arg => arg.name)) {
+        fail('RG203', 'Use saveMigration(from, to, handler) with three positional arguments.', node);
+      }
+      const [fromNode, toNode, handler] = node.args.map(({ value }) => value);
+      const from = version(fromNode);
+      const to = version(toNode);
+      if (from >= to) fail('RG203', 'A save migration must increase the version.', toNode);
+      if (migrations.has(from)) fail('RG202', `Duplicate migration from save version ${from}.`, fromNode);
+      if (handler.kind !== 'name') fail('RG203', 'A save migration needs a named function.', handler);
+      const fn = reference(handler.name, ctx, handler);
+      const input = fn.params?.[0]?.annotation ?? '';
+      const result = inside(fn.result ?? '', 'Result');
+      const [target, error] = result ? genericArguments(result) : [fn.result ?? ''];
+      if (fn.kind !== 'fn' || fn.params.length !== 1 || !inside(input, 'Record') || !inside(target, 'Record') ||
+          result && error !== 'String') {
+        fail('RG203', 'A save migration needs a function from a record to a record or Result<Record, String>.', handler);
+      }
+      migrations.set(from, { from, to, handler: fn.id, input, target, fallible: Boolean(result), loc: handler.loc });
+    }
+    for (const rule of migrations.values()) {
+      const next = migrations.get(rule.to);
+      if (rule.target !== (next?.input ?? state)) {
+        fail('RG203', `Migration to save version ${rule.to} must return ${display(next?.input ?? state)}.`, rule);
+      }
+    }
+    return [...migrations.values()].sort((a, b) => a.from - b.from);
   }
 
   function check(decl) {
@@ -701,6 +749,12 @@ export function compile(entry, read, semantic, resolvePackage) {
     for (const ref of decl.refs) effects(declarations.get(ref), rootDecl, [...chain, decl.name], seen);
   }
   for (const decl of declarations.values()) if (!['fn', 'event'].includes(decl.kind)) effects(decl, decl);
+  for (const decl of declarations.values()) {
+    for (const migration of decl.grid?.saveMigrations ?? []) {
+      const handler = declarations.get(migration.handler);
+      effects(handler, handler);
+    }
+  }
   return { declarations, exports };
 }
 

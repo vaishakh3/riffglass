@@ -21,6 +21,7 @@ Usage: riffglass <command> [target] [options]
   package <game>         Build a desktop game ZIP for this host
   capture <game>         Drive a scripted run and write a take and input replay
   replay <game> <path>   Verify a saved input replay
+  migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
   bundle                Bundle a reusable package from riffglass.package.json
@@ -35,7 +36,7 @@ Options:
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
   --check                With fmt, exit 1 if any selected file needs formatting
-  --out <takes/path>     Set capture alias (default takes/final.take)
+  --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
   --frame <index>        Sample one zero-based video frame
@@ -91,7 +92,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'],
@@ -106,7 +107,7 @@ try {
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
         command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
@@ -230,6 +231,18 @@ try {
         case 'replay': {
           const result = replay(project, name, path);
           report(result, `Verified ${result.ticks} input ticks (digest ${result.digest})`);
+          break;
+        }
+        case 'migrate-save': {
+          const { migrateSave } = await import('../src/save-migration.mjs');
+          const result = migrateSave(project, name, path, values.out);
+          const mode = result.output ? `Wrote ${result.output}` : 'Dry run';
+          report(result, [
+            `${mode} · ${name} save v${result.fromVersion} → v${result.toVersion} · tick ${result.tick}`,
+            ...(result.schemaChanged ? ['State schema changed.'] : []),
+            ...result.stateChanges.map(({ field, before, after }) =>
+              `${field}  ${JSON.stringify(before) ?? '(absent)'} → ${JSON.stringify(after) ?? '(absent)'}`),
+          ].join('\n'));
           break;
         }
         case 'render': {

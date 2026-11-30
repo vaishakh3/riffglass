@@ -157,19 +157,22 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
   });
 
   if (game.saveVersion !== undefined) {
-    const codec = createGameSaveCodec(plans, game, core);
+    const codec = createGameSaveCodec(plans, game, core, evaluator);
     const slot = createGameSaveSlot(() => localStorage, `riffglass.save:${location.pathname}#${id}`, codec);
     const feedback = get('save-status');
     const picker = get('save-file');
     get('saves').hidden = false;
 
-    function restore(snapshot, recovered = false) {
+    function restore({ snapshot, fromVersion, recovered = false }) {
       const restored = core.makeAuthoredGame(game, evaluator, snapshot);
       pause();
       world = restored;
       status.textContent = '';
       paint(world.snapshot());
       feedback.textContent = `${recovered ? 'Recovered previous save' : 'Restored progress'} at tick ${snapshot.tick}.`;
+      if (fromVersion !== game.saveVersion) {
+        feedback.textContent += ` Upgraded save v${fromVersion} to v${game.saveVersion}.`;
+      }
     }
 
     get('save-browser').addEventListener('click', () => {
@@ -181,8 +184,7 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
     });
     get('load-browser').addEventListener('click', () => {
       try {
-        const { snapshot, recovered } = slot.read();
-        restore(snapshot, recovered);
+        restore(slot.read());
       } catch (error) { feedback.textContent = error.message; }
     });
     get('download-save').addEventListener('click', () => {
@@ -203,7 +205,7 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
       if (!file) return;
       try {
         if (file.size > codec.maxBytes) throw new Error('Save files are limited to 64 KiB.');
-        restore(codec.decode(await file.text()));
+        restore(codec.read(await file.text()));
       } catch (error) { feedback.textContent = error.message; }
     });
   }

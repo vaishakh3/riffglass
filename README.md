@@ -219,6 +219,8 @@ In 512-query batches against 506 static boxes, the median was **0.647 ms** in Ri
 
 Build a desktop ZIP with `riffglass package DockingBay` on macOS arm64 or Windows x64. It ships the runtime and bundled game assets for offline play. Use `--profile debug` for Developer Tools and a separate save profile. [Desktop packaging](docs/desktop.md)
 
+Docking Bay upgrades saves from before the collision update and resumes at the same tick. `riffglass migrate-save DockingBay player.rgsave --json` previews the conversion. Add `--out player-v2.rgsave` to create a separate file. [Authoring save migrations](docs/language.md#upgrade-a-save)
+
 ## Connect an agent
 
 Riffglass exposes the compiler and delivery workflow over MCP. A local agent can inspect typed declarations, preview checked edits, and receive a frame as a PNG. With the launch capabilities enabled, it can apply source edits and run cancellable jobs with verified artifact links.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { framePng, graphics, mixWav } from '../src/artifacts.mjs';
 import { core, loadProject } from '../src/project.mjs';
@@ -253,6 +253,9 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     await file.setInputFiles(savePath);
     await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, finalTick);
     assert.deepEqual(await page.locator('canvas').screenshot(), finalImage);
+    await file.setInputFiles(fileURLToPath(new URL('./fixtures/docking-bay-v1.rgsave', import.meta.url)));
+    await page.locator('#save-status').getByText(/Restored progress at tick 3\. Upgraded save v1 to v2/).waitFor();
+    assert.equal(await page.locator('#ticks').textContent(), 'Tick 3');
     await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await page.waitForSelector('canvas[data-renderer="software"]');
     await page.getByRole('button', { name: 'Reset' }).click();

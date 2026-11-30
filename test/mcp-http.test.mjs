@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -77,7 +77,10 @@ function statusAtSpoofedHost(endpoint, authorization) {
 }
 
 test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-only', { skip: !enabled, timeout: 15_000 }, async t => {
-  const { configuration } = await launch(t);
+  const { configuration, directory } = await launch(t);
+  const input = join(directory, 'legacy.rgsave');
+  copyFileSync(new URL('./fixtures/docking-bay-v1.rgsave', import.meta.url), input);
+  const legacySave = readFileSync(input);
   const { url, headers } = configuration;
   const endpoint = new URL(url);
   assert.equal(endpoint.hostname, '127.0.0.1');
@@ -92,7 +95,7 @@ test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-o
   assert.equal((await post(url, {})).cache, 'no-store');
 
   for (const [mode, era] of [[modern, 'modern'], ['legacy', 'legacy']]) {
-    const { client, success } = await connect(t, url, headers.Authorization, mode);
+    const { client, call, success } = await connect(t, url, headers.Authorization, mode);
     assert.equal(client.getProtocolEra(), era);
     const { tools } = await client.listTools();
     assert.ok(tools.some(tool => tool.name === 'riffglass_preview_frame'));
@@ -102,6 +105,14 @@ test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-o
     assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
     const manifest = await client.readResource({ uri: 'riffglass://project/manifest' });
     assert.equal(JSON.parse(manifest.contents[0].text).entry, 'main.rg');
+    const checked = await success('check', { target: 'DockingBay' });
+    assert.deepEqual(checked.save, { version: 2, migrations: [{ from: 1, to: 2, handler: 'main.rg#upgradeDockSave' }] });
+    const migrated = await success('save_migration_preview', { target: 'DockingBay', path: 'legacy.rgsave' });
+    assert.deepEqual([migrated.fromVersion, migrated.toVersion, migrated.tick, migrated.schemaChanged, migrated.output],
+      [1, 2, 3, true, undefined]);
+    const escape = await call('save_migration_preview', { target: 'DockingBay', path: '../legacy.rgsave' });
+    assert.equal(escape.structuredContent.diagnostics[0].code, 'RG401');
+    assert.deepEqual(readFileSync(input), legacySave);
   }
 });
 

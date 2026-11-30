@@ -1,11 +1,11 @@
-import { lstatSync, linkSync, realpathSync, writeFileSync, rmSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
 import { framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
+import { migrateSave } from '../save-migration.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
@@ -82,6 +82,10 @@ export function projectService(directory) {
     }
     if (plan.value?.kind === 'stage') {
       output.stage = { tickRate: plan.value.tickRate, step: plan.value.step, draw: plan.value.draw };
+    }
+    if (item.type === 'Game' && plan.value.saveVersion !== undefined) {
+      output.save = { version: plan.value.saveVersion, migrations: (plan.value.saveMigrations ?? []).map(({ from, to, handler }) =>
+        ({ from, to, handler })) };
     }
     if (plan.sounds?.length) output.sounds = plan.sounds.map(([id, sound]) => ({ id, samples: sound.samples, sampleRate: 48_000 }));
     if (plan.collisionWorlds?.length) output.collisionWorlds = plan.collisionWorlds.map(([id, { colliders }]) => ({
@@ -207,19 +211,17 @@ export function projectService(directory) {
     }
     ensureRevision(path, expectedSha256);
     if (expectedSha256 === null) {
-      const temporary = `${filename}.${randomUUID()}.tmp`;
       try {
-        writeFileSync(temporary, text, { flag: 'wx' });
-        linkSync(temporary, filename);
+        atomic(filename, text, undefined, { exclusive: true });
       } catch (error) {
         if (error.code === 'EEXIST') throw new Diagnostic('RG411', 'The source file appeared while creating it. Read it again.');
         throw error;
-      } finally {
-        rmSync(temporary, { force: true });
       }
     } else atomic(filename, text);
     return { ...details, applied: true };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit };
+  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit,
+    previewSave(target, path) { return migrateSave(load(), target, path); },
+  };
 }
