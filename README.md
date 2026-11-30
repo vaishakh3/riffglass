@@ -213,6 +213,8 @@ riffglass render DockReview
 
 Docking Bay plays distinct spatial sounds when you unlock the gate and deliver the module. The replay cut keeps the original stereo mix while changing the camera. An end-to-end test also imports a WAV effect, removes the original and materialized files, then decodes that effect from the finished MP4. [Game audio guide](docs/language.md#game-audio-and-takes) · [Delivery test](test/media.test.mjs)
 
+Build a desktop ZIP with `riffglass package DockingBay` on macOS arm64 or Windows x64. It ships the runtime and bundled game assets for offline play. Use `--profile debug` for Developer Tools and a separate save profile. [Desktop packaging](docs/desktop.md)
+
 ## Connect an agent
 
 Riffglass exposes the compiler and delivery workflow over MCP. A local agent can inspect typed declarations, preview checked edits, and receive a frame as a PNG. With the launch capabilities enabled, it can apply source edits and run cancellable jobs with verified artifact links.
@@ -240,7 +242,7 @@ Run `riffglass studio --allow-write --allow-jobs` inside a project and open the 
 
 ## Project status
 
-**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require expanded Studio, media and game workflows, a package registry, native builds, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
+**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require expanded Studio, media and game workflows, a package registry, signed desktop distribution, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
 
 ```sh
 npm test

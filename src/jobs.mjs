@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -6,6 +6,7 @@ import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, v
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, framePng, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
+import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
@@ -190,24 +191,6 @@ function savedRecord(project, path) {
     if (!['RG401', 'RG402', 'RG403'].includes(error.code)) throw error;
     return undefined;
   }
-}
-
-function fileMetadata(filename, expectedSize) {
-  const stat = statSync(filename);
-  if (!stat.isFile() || expectedSize !== undefined && stat.size !== expectedSize) return undefined;
-  const descriptor = openSync(filename, 'r');
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  const digest = createHash('sha256');
-  try {
-    let offset = 0;
-    while (offset < stat.size) {
-      const bytes = readSync(descriptor, buffer, 0, Math.min(buffer.length, stat.size - offset), offset);
-      if (!bytes) return undefined;
-      digest.update(buffer.subarray(0, bytes));
-      offset += bytes;
-    }
-    return { size: stat.size, sha256: digest.digest('hex') };
-  } finally { closeSync(descriptor); }
 }
 
 function verifiedDelivery(project, manifest, profile, paths) {

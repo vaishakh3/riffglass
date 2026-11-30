@@ -32,6 +32,7 @@ function snapshotArtifacts(root, result) {
 function commandArguments(request, chrome) {
   const { kind, target } = request;
   if (kind === 'build') return target ? [kind, target] : [kind];
+  if (kind === 'package') return [kind, target, '--offline', ...(request.profile ? ['--profile', request.profile] : [])];
   if (kind === 'bundle' || kind === 'deps') return [kind];
   if (kind === 'ingest') return [kind, request.path];
   if (kind === 'replay') return [kind, target, request.path];
