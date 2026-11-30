@@ -29,7 +29,9 @@ asset Floor() -> Mesh {
 }
 
 const far = perspective(point3(8m, 5.4m, 9m), point3(0m, 1.05m, 0m), fov = 43deg)
-const near = orthographic(point3(-6m, 3.4m, 7m), point3(0m, 1.55m, 0m), height = 5.3m)
+const nearHeight: Length = control(5.3m, min = 3m, max = 8m, step = 0.1m,
+    label = "Orthographic height", description = "Sets how much of the installation the close shot can see.")
+const near = orthographic(point3(-6m, 3.4m, 7m), point3(0m, 1.55m, 0m), height = nearHeight)
 const pedestal = Base()
 const lattice = Lattice()
 const floorMesh = Floor()

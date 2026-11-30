@@ -208,7 +208,7 @@ kbd {padding:1px 4px; border:1px solid var(--edge); border-radius:3px; color:var
 .waveform {height:32px; border:1px solid #35534f; background:#162624}
 .waveform canvas {display:block; width:100%; height:30px}
 
-.inspect-tabs {display:flex; min-height:38px; padding:0 12px; gap:13px; border-bottom:1px solid var(--edge)}
+.inspect-tabs {display:flex; min-height:38px; padding:0 12px; gap:8px; border-bottom:1px solid var(--edge)}
 .inspect-tabs button {min-height:32px; padding:3px 4px; white-space:nowrap; color:var(--muted); font-size:11px; border:0; border-bottom:2px solid transparent; background:transparent; border-radius:0}
 .inspect-tabs button[aria-selected="true"] {color:var(--ink); border-color:var(--accent)}
 #job-count {display:inline-block; margin-left:5px; color:var(--signal); font:10px var(--mono)}
@@ -231,6 +231,35 @@ kbd {padding:1px 4px; border:1px solid var(--edge); border-radius:3px; color:var
 .job-actions input,.job-actions select {display:block; width:100%; min-height:33px; margin:5px 0 9px; padding:4px 7px; font:11px var(--mono)}
 .action-buttons {display:flex; gap:6px}
 .action-buttons .primary {flex:1}
+.control-form {display:grid; gap:8px; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--edge)}
+.control-form:last-child {margin-bottom:0}
+.control-label,.control-value,.control-actions {display:flex; gap:8px; align-items:center; justify-content:space-between}
+.control-label label {font-weight:650; overflow-wrap:anywhere}
+.control-description {color:var(--muted)}
+.control-value input:not([type="checkbox"]),.control-value textarea {width:100%; min-width:0; padding:5px 7px; background:var(--base); border:1px solid var(--edge); border-radius:4px}
+.control-value textarea {min-height:70px; resize:vertical}
+.control-form input[type="range"] {width:100%; margin:3px 0; accent-color:var(--accent)}
+.control-limits {display:flex; justify-content:space-between; margin-top:-6px; color:var(--faint)}
+.control-actions button {min-height:29px}
+.control-history {display:flex; gap:7px; padding:0 16px 16px}
+#control-review {width:min(700px,calc(100% - 22px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid #625779; border-radius:7px; background:var(--panel); color:var(--ink); box-shadow:0 24px 80px #090815ad; overflow:auto}
+#control-review::backdrop {background:#090810c4}
+.review-heading,.review-actions {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 14px}
+.review-heading {border-bottom:1px solid var(--edge)}
+.review-heading h2 {font-size:16px}
+.review-actions {color:var(--muted); font-size:12px}
+.review-actions .primary {margin-left:auto; flex:none}
+#control-review-figure {margin:12px 14px 0}
+#control-review-picture {display:block; width:100%; max-height:45dvh; object-fit:contain; background:var(--base); aspect-ratio:16/9}
+#control-review-caption {padding-top:6px}
+.source-diff {margin:9px 14px 0; border:1px solid var(--edge); border-radius:3px}
+.source-diff pre {padding:7px 9px; font:11px/1.45 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere}
+#control-before {background:#402633; color:#e6bdc6}
+#control-after {background:#203631; color:#bae1d4}
+.source-diff mark {color:var(--ink); border-radius:2px; font-weight:700}
+#control-before mark {background:#7c354d}
+#control-after mark {background:#2c6654}
+.review-actions .error {color:var(--warn)}
 .jobs ul {padding:6px 16px 14px}
 .jobs li {border-bottom:1px solid var(--edge); padding:9px 0; overflow-wrap:anywhere}
 .job-row {display:flex; justify-content:space-between; gap:8px; align-items:start; font-size:12px}

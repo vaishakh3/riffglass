@@ -50,7 +50,7 @@ export function workflowEvidence() {
   async function check(directory, project) {
     const main = join(directory, 'main.rg');
     const source = readFileSync(main, 'utf8');
-    const edited = source.replace('wheelRadius = 0.29m', 'wheelRadius = 0.39m');
+    const edited = source.replace('wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,');
     assert.notEqual(source, edited);
     const { object } = capture(project, 'TimeTrial3D', 'takes/final.take');
     const immutable = hash(readFileSync(join(directory, object)));

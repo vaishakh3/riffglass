@@ -11,7 +11,7 @@ import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import {
-  editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob, waveformInput,
+  controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob, waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -92,6 +92,11 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       ({ target }) => result(target ? project.inspect(target) : project.describe()));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
+    tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
+      controlPreviewInput, readOnly, args => {
+        const { details, bytes } = project.editControl(args);
+        return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+      });
     tool(server, 'riffglass_preview_frame', 'Sample a zero-based frame of a video as a software PNG. This does not write any files.',
       previewInput, readOnly,
       ({ target, frame, width, height }) => {
@@ -115,6 +120,11 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         editInput, mutable, args => {
           if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a source edit.');
           return result(project.edit({ ...args, apply: true }));
+        });
+      tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',
+        controlInput, mutable, args => {
+          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a control edit.');
+          return result(project.editControl({ ...args, apply: true }).details);
         });
     }
 

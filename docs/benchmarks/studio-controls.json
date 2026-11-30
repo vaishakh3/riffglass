@@ -1,0 +1,156 @@
+{
+  "target": "SignalBroadcast",
+  "frame": 120,
+  "resolution": [
+    480,
+    270
+  ],
+  "warmup": 6,
+  "sampleCount": 32,
+  "node": "24.15.0",
+  "chromium": "158.0.8127.88",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.5.0",
+    "cpu": "Apple M1 Max"
+  },
+  "p50Ms": 27.599999994039536,
+  "p95Ms": 32.3999999910593,
+  "maxMs": 40.29999999701977,
+  "previewSha256ByHeight": {
+    "3.8": "f8814e6a518d7744b3b02c7f0cca6f8f43ac060b83015825591bfd933792bfdf",
+    "6.4": "28987e67b745641fa62b08933c55513bbb47a123a63ba2bb388919b1d76a9a38"
+  },
+  "sourceSha256": "8c9ad0fff06502ca9a8b8043f0efc2a9aa0ef6d052de153fb4f8cba9979c33bf",
+  "samples": [
+    {
+      "heightMeters": 3.8,
+      "ms": 28
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 25.799999997019768
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 28.099999994039536
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 25.700000002980232
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 28.900000005960464
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 25.30000001192093
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 29.399999991059303
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 27
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 27.599999994039536
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 26.799999997019768
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 29.700000002980232
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 26.399999991059303
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 29.5
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 26.600000008940697
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 28.700000002980232
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 27.5
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 28.900000005960464
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 25.900000005960464
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 27.599999994039536
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 25
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 27.80000001192093
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 24.599999994039536
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 28.599999994039536
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 26
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 27.900000005960464
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 32.3999999910593
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 29.299999997019768
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 40.29999999701977
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 30.700000002980232
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 24.799999997019768
+    },
+    {
+      "heightMeters": 3.8,
+      "ms": 29.099999994039536
+    },
+    {
+      "heightMeters": 6.4,
+      "ms": 27.599999994039536
+    }
+  ]
+}

@@ -296,7 +296,7 @@ export function loadProject(directory, sources = new Map(), {
         .map(([id]) => [id, evaluator.evaluate(id)]);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects']);
+    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
     const encode = (key, entry) => compilerMetadata.has(key) ? undefined : entry;
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);

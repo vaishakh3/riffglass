@@ -115,6 +115,7 @@
     <div class="panel-heading"><h2 id="inspector-title">Inspector</h2><span id="target-kind" class="path"></span></div>
     <div class="inspect-tabs" role="tablist" aria-label="Inspector views">
       <button id="inspect-details" type="button" role="tab" aria-controls="details-panel" aria-selected="true">Details</button>
+      <button id="inspect-controls" type="button" role="tab" aria-controls="controls-panel" aria-selected="false" tabindex="-1">Controls</button>
       <button id="inspect-bindings" type="button" role="tab" aria-controls="bindings-panel" aria-selected="false" tabindex="-1">Bindings</button>
       <button id="inspect-jobs" type="button" role="tab" aria-controls="jobs-panel" aria-selected="false" tabindex="-1">Jobs<span id="job-count" hidden></span></button>
     </div>
@@ -131,6 +132,13 @@
           </select>
         </div>
         <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
+      </div>
+    </section>
+    <section id="controls-panel" class="inspect-panel" role="tabpanel" aria-labelledby="inspect-controls" hidden>
+      <div id="control-fields" class="inspector-content"></div>
+      <div id="control-history" class="control-history" aria-label="Control edit history" hidden>
+        <button type="button" id="control-undo" disabled>Undo</button>
+        <button type="button" id="control-redo" disabled>Redo</button>
       </div>
     </section>
     <section id="bindings-panel" class="inspect-panel" role="tabpanel" aria-labelledby="inspect-bindings" hidden>
@@ -158,6 +166,21 @@
   </div>
   <ul id="switcher-results" role="listbox" aria-label="Project matches"></ul>
   <p id="switcher-empty" role="status" hidden>No matching outputs or files.</p>
+</dialog>
+<dialog id="control-review" aria-labelledby="control-review-title">
+  <div class="review-heading">
+    <div><h2 id="control-review-title">Review control edit</h2><span id="control-review-location" class="path"></span></div>
+    <button type="button" id="control-close" class="icon-button" aria-label="Close control preview" title="Close (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  <figure id="control-review-figure"><img id="control-review-picture" alt=""><figcaption id="control-review-caption" class="path"></figcaption></figure>
+  <div class="source-diff">
+    <pre id="control-before" aria-label="Current source"></pre>
+    <pre id="control-after" aria-label="Proposed source"></pre>
+  </div>
+  <div class="review-actions">
+    <span id="control-review-status" role="status"></span>
+    <button type="button" id="control-apply" class="primary">Apply edit</button>
+  </div>
 </dialog>
 </body>
 </html>

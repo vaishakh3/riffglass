@@ -69,7 +69,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (!module.imports.includes(imported)) module.imports.push(imported);
       } else if (node.kind === 'export') module.exports.push(node);
       else {
-        if (module.declarations.has(node.name) || own(builtins, node.name)) {
+        if (module.declarations.has(node.name) || own(builtins, node.name) || node.name === 'control') {
           fail('RG202', `Duplicate or reserved declaration ${node.name}.`, node);
         }
         node.id = `${file}#${node.name}`;
@@ -675,7 +675,9 @@ export function compile(entry, read, semantic, resolvePackage) {
       ctx.locals.set(parameter.name, parameter.annotation);
       ctx.localSymbols?.set(parameter.name, parameter);
     }
-    if (decl.value) {
+    if (decl.value?.kind === 'call' && decl.value.callee.kind === 'name' && decl.value.callee.name === 'control') {
+      checkControl(decl, ctx);
+    } else if (decl.value) {
       const expected = decl.annotation ?? decl.type;
       const actual = expression(decl.value, ctx, expected);
       if (decl.type) requireType(actual, decl.type, decl.value);
@@ -689,6 +691,65 @@ export function compile(entry, read, semantic, resolvePackage) {
     }
     checking.delete(decl.id);
     checked.add(decl.id);
+  }
+
+  function checkControl(decl, ctx) {
+    const call = decl.value;
+    const numeric = [...scalars, ...quantities].includes(decl.annotation);
+    if (decl.kind !== 'const' || !numeric && !['Bool', 'String'].includes(decl.annotation)) {
+      fail('RG429', 'A control needs an explicitly typed const of Int, Float, Length, Time, Angle, Pixels, Bool, or String.', call);
+    }
+    const [first, ...options] = call.args;
+    if (!first || first.name) fail('RG429', 'Pass the control value as its first positional argument.', call);
+    const entries = new Map();
+    const supported = numeric ? ['label', 'description', 'min', 'max', 'step'] : ['label', 'description'];
+    for (const option of options) {
+      if (!supported.includes(option.name)) fail('RG429', 'Use a named control option: ' + supported.join(', ') + '.', option.value);
+      if (entries.has(option.name)) fail('RG429', `Repeated control option ${option.name}.`, option.value);
+      entries.set(option.name, option.value);
+    }
+    function literal(node, expected) {
+      const value = node.kind === 'unary' && node.op === '-' && node.value.kind === 'number' ? node.value : node;
+      if (!['number', 'bool', 'string'].includes(value.kind) || value.loc.line !== node.loc.line) {
+        fail('RG429', 'Use a single literal on one line for a control value or bound.', node);
+      }
+      requireType(expression(node, ctx, expected), expected, node);
+      return {
+        value: value.kind === 'number' ? Number(value.value) * (node === value ? 1 : -1) : value.value,
+        unit: value.unit ?? '',
+        location: { ...node.loc, length: value.loc.column - node.loc.column + value.loc.length },
+      };
+    }
+    const { value, unit, location } = literal(first.value, decl.annotation);
+    const text = (name, fallback, limit) => {
+      const node = entries.get(name);
+      if (!node) return fallback;
+      const label = literal(node, 'String').value;
+      if (label.length > limit) fail('RG429', `Control ${name} can contain up to ${limit} characters.`, node);
+      return label;
+    };
+    const label = text('label', decl.name, 80).trim() || decl.name;
+    const control = { kind: typeof value, value, unit, location, label, description: text('description', '', 320) };
+    if (numeric) {
+      const bound = name => {
+        const node = entries.get(name);
+        if (!node) fail('RG429', `Numeric controls require ${name}.`, call);
+        const bound = literal(node, decl.annotation);
+        if (bound.unit !== unit) fail('RG429', 'Use the same unit in a control and its bounds.', node);
+        return bound.value;
+      };
+      const min = bound('min');
+      const max = bound('max');
+      const step = bound('step');
+      if (!(min < max) || step <= 0 || step > max - min || value < min || value > max) {
+        fail('RG429', 'A control needs an increasing range, a positive step within the range, and a value within its bounds.', call);
+      }
+      Object.assign(control, { min, max, step });
+    } else if (typeof value === 'string' && value.length > 4096) {
+      fail('RG429', 'Control text is limited to 4096 characters.', first.value);
+    }
+    decl.control = control;
+    decl.value = first.value;
   }
 
   for (const decl of declarations.values()) check(decl);

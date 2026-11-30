@@ -29,8 +29,9 @@ function setup(t) {
     manifest(library, 'riffglass.package.json', { format: 1, name: 'panel-kit', version, entry: 'lib.rg', license: 'MIT' });
     writeFileSync(join(library, 'lib.rg'), `
 use "parts/finish.rg"
+const panelHeight: Length = control(${height}m, min = 0.1m, max = 2m, step = 0.1m)
 pub fn makePanel(width: Length) -> Mesh {
-    return finish(box(width, ${height}m, 0.12m))
+    return finish(box(width, panelHeight, 0.12m))
 }
 `);
     writeFileSync(join(library, 'parts', 'finish.rg'), 'pub fn finish(mesh: Mesh) -> Mesh { return mesh.paint("#6948aa") }\n');
@@ -61,6 +62,11 @@ test('bundles and locks local packages, builds offline, and invalidates only dep
   const service = projectService(project);
   assert.equal(service.source('@panel-kit/lib.rg').readOnly, true);
   assert.throws(() => service.edit({ path: '@panel-kit/lib.rg', apply: true }), { code: 'RG401' });
+  const [height] = service.inspect('Panel').controls;
+  assert.equal(height.readOnly, true);
+  assert.equal(height.value, 0.5);
+  assert.throws(() => service.editControl({ target: 'Panel', id: height.id, value: 0.6, expectedSha256: height.sha256 }),
+    { code: 'RG429', message: /locked packages are read-only/ });
   const panel = loaded.plan(loaded.target('Panel'));
   const blank = loaded.plan(loaded.target('Blank'));
   assert.equal(panel.packages[0].sha256, first.packed.sha256);

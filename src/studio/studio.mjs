@@ -11,7 +11,10 @@ const switcherInput = get('switcher-input');
 const switcherResults = get('switcher-results');
 const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const tabs = ['view', 'source'];
-const inspectorTabs = ['details', 'bindings', 'jobs'];
+const inspectorTabs = ['details', 'controls', 'bindings', 'jobs'];
+const controlReview = get('control-review');
+const undoControls = [];
+const redoControls = [];
 const status = get('status');
 const access = get('access');
 const activeJobs = new Set(['queued', 'running', 'cancelling']);
@@ -55,6 +58,10 @@ let activeTab = 'view';
 let detailsFrameKey;
 let jobDetails = new Map();
 let statusDiagnostic;
+let controlProposal;
+let controlPicture;
+let controlRequest = 0;
+let controlWriting = false;
 let switcherMatches = [];
 let switcherIndex = -1;
 const drafts = new Map();
@@ -466,6 +473,198 @@ function showBindings() {
   panel.replaceChildren(make('h3', 'Source bindings'), list);
 }
 
+function syncControlHistory() {
+  get('control-history').hidden = !project.capabilities.applySource;
+  get('control-undo').disabled = controlWriting || !undoControls.length;
+  get('control-redo').disabled = controlWriting || !redoControls.length;
+}
+
+function showControls() {
+  const container = get('control-fields');
+  const controls = targetInfo?.controls ?? [];
+  const fields = controls.map((control, index) => {
+    const form = make('form', undefined, 'control-form');
+    form.noValidate = true;
+    const header = make('div', undefined, 'control-label');
+    const input = document.createElement(control.kind === 'string' ? 'textarea' : 'input');
+    const label = make('label', control.label);
+    input.id = 'control-value-' + index;
+    label.htmlFor = input.id;
+    header.append(label, make('span', control.unit || control.type, 'path'));
+    form.append(header);
+    if (control.description) {
+      const description = make('p', control.description, 'control-description');
+      description.id = 'control-description-' + index;
+      input.setAttribute('aria-describedby', description.id);
+      form.append(description);
+    }
+    const row = make('div', undefined, 'control-value');
+    row.append(input);
+    form.append(row);
+    if (control.kind === 'number') {
+      input.type = 'number';
+      const slider = make('input');
+      slider.type = 'range';
+      slider.setAttribute('aria-label', `${control.label} slider`);
+      for (const field of [input, slider]) {
+        Object.assign(field, { min: control.min, max: control.max, step: control.step, value: control.value, disabled: control.readOnly });
+      }
+      input.addEventListener('input', () => { if (Number.isFinite(input.valueAsNumber)) slider.value = input.value; });
+      slider.addEventListener('input', () => { input.value = slider.value; });
+      const limits = make('div', undefined, 'control-limits path');
+      limits.setAttribute('aria-hidden', 'true');
+      limits.append(make('span', control.min + control.unit), make('span', control.max + control.unit));
+      form.append(slider, limits);
+    } else if (control.kind === 'boolean') {
+      input.type = 'checkbox';
+      input.checked = control.value;
+    } else {
+      input.maxLength = 4096;
+      input.value = control.value;
+    }
+    input.disabled = control.readOnly;
+    const actions = make('div', undefined, 'control-actions');
+    const link = make('button', 'Source ↗', 'plain-button');
+    link.type = 'button';
+    link.setAttribute('aria-label', 'Go to ' + control.label + ' source');
+    link.addEventListener('click', () => void openSource(control.path, control.location));
+    const preview = make('button', 'Preview change');
+    preview.type = 'submit';
+    preview.disabled = control.readOnly;
+    actions.append(link, preview);
+    form.append(actions);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const value = control.kind === 'number' ? input.valueAsNumber : control.kind === 'boolean' ? input.checked : input.value;
+      void previewControl(control, value, preview);
+    });
+    return form;
+  });
+  container.replaceChildren(...(fields.length ? fields : [make('p', 'This target exposes no controls.', 'muted')]));
+  syncControlHistory();
+}
+
+async function previewControl(control, value, button) {
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    announce('Enter a number before previewing.', { code: 'RG429', location: control.location });
+    return;
+  }
+  const request = ++controlRequest;
+  const input = { target: selected.name, id: control.id, value, expectedSha256: control.sha256, fingerprint: targetInfo.fingerprint };
+  stop();
+  button.disabled = true;
+  try {
+    const { png, ...details } = await api('control_preview', { ...input, frame: targetInfo.frames ? Number(frame.value) : 0 });
+    if (request !== controlRequest || selected?.name !== input.target || targetInfo?.fingerprint !== input.fingerprint) return;
+    controlProposal = { input, details };
+    get('control-review-title').textContent = control.label;
+    get('control-review-location').textContent = `${details.path}:${details.location.line}`;
+    const column = details.location.column - 1;
+    for (const [id, sign, text, literal] of [
+      ['control-before', '−', details.patch.previousLine, details.patch.before],
+      ['control-after', '+', details.patch.nextLine, details.patch.after],
+    ]) get(id).replaceChildren(`${sign} ${text.slice(0, column)}`,
+      make('mark', literal), text.slice(column + literal.length));
+    get('control-review-figure').hidden = !png;
+    if (png) {
+      const image = get('control-review-picture');
+      const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0));
+      controlPicture = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+      image.src = controlPicture;
+      image.alt = `Proposed ${title(input.target)} preview`;
+      get('control-review-caption').textContent = targetInfo.frames ? `Frame ${details.picture.frame} · ${timeText(number(details.picture.time))}` : 'Initial view';
+    }
+    reviewStatus(details.patch.before === details.patch.after ? 'Value is unchanged.' :
+      project.capabilities.applySource ? 'Ready to apply' : 'Read-only preview');
+    get('control-apply').hidden = !project.capabilities.applySource;
+    get('control-apply').disabled = details.patch.before === details.patch.after;
+    controlReview.showModal();
+  } catch (problem) {
+    if (request === controlRequest) error(problem);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function reviewStatus(message, failed = false) {
+  const status = get('control-review-status');
+  status.textContent = message;
+  status.classList.toggle('error', failed);
+}
+
+function patchedText(text, { offset, before, after }, reverse = false) {
+  const from = reverse ? after : before;
+  const to = reverse ? before : after;
+  if (text.slice(offset, offset + from.length) !== from) {
+    throw { code: 'RG411', message: 'The source changed since this control edit.' };
+  }
+  return text.slice(0, offset) + to + text.slice(offset + from.length);
+}
+
+function updateSourceAfterControl(change, reverse = false) {
+  const expected = reverse ? change.sha256 : change.previousSha256;
+  const revision = reverse ? change.previousSha256 : change.sha256;
+  if (currentFile?.path !== change.path || currentFile.sha256 !== expected || readDraft(change.path)) return;
+  const text = patchedText(currentFile.text, change.patch, reverse);
+  currentFile = { ...currentFile, text, sha256: revision, base: revision, stale: false };
+  editor.value = text;
+  sourceControls();
+}
+
+async function applyControl() {
+  if (!controlProposal || controlWriting) return;
+  const { input, details } = controlProposal;
+  if (readDraft(details.path)) {
+    reviewStatus('Apply or discard the open source draft for this file first.', true);
+    return;
+  }
+  controlWriting = true;
+  get('control-apply').disabled = true;
+  get('control-close').disabled = true;
+  try {
+    const change = await api('control_apply', input);
+    if (change.applied) {
+      undoControls.push(change);
+      redoControls.length = 0;
+      updateSourceAfterControl(change);
+    }
+    controlReview.close();
+    await refresh(false);
+    announce('Control edit applied');
+  } catch (problem) {
+    reviewStatus(problem.message, true);
+    get('control-apply').disabled = false;
+  } finally {
+    get('control-close').disabled = false;
+    controlWriting = false;
+    syncControlHistory();
+  }
+}
+
+async function controlHistory(reverse) {
+  const history = reverse ? undoControls : redoControls;
+  const change = history.at(-1);
+  if (!change || controlWriting) return;
+  controlWriting = true;
+  syncControlHistory();
+  try {
+    if (readDraft(change.path)) throw { code: 'RG411', message: 'Apply or discard the open source draft for this file first.' };
+    const { text, sha256 } = await api('source', { path: change.path });
+    if (sha256 !== (reverse ? change.sha256 : change.previousSha256)) throw { code: 'RG411', message: 'The source changed since this control edit.' };
+    await api('edit_apply', { path: change.path, text: patchedText(text, change.patch, reverse), expectedSha256: sha256 });
+    history.pop();
+    (reverse ? redoControls : undoControls).push(change);
+    updateSourceAfterControl(change, reverse);
+    await refresh(false);
+    announce(reverse ? 'Control edit undone' : 'Control edit redone');
+  } catch (problem) {
+    error(problem);
+  } finally {
+    controlWriting = false;
+    syncControlHistory();
+  }
+}
+
 function drawRuler() {
   const scale = get('track-scale');
   scale.replaceChildren();
@@ -728,12 +927,14 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
   timeline();
   showInspector();
   showBindings();
+  showControls();
   try {
     const info = await api('inspect', { target: target.name });
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
     showInspector();
     showBindings();
+    showControls();
     timeline();
     announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
     if (info.frames) {
@@ -921,6 +1122,7 @@ async function refresh(first = false) {
       clearFrame();
       showInspector();
       showBindings();
+      showControls();
       timeline();
     }
     if (project.diagnostic) error(project.diagnostic);
@@ -944,6 +1146,17 @@ function connectTabs(prefix, names, select) {
 }
 connectTabs('tab-', tabs, (name, focus) => { useTab(name, focus); if (project) nav(); });
 connectTabs('inspect-', inspectorTabs, useInspector);
+get('control-undo').addEventListener('click', () => void controlHistory(true));
+get('control-redo').addEventListener('click', () => void controlHistory(false));
+get('control-apply').addEventListener('click', () => void applyControl());
+get('control-close').addEventListener('click', () => controlReview.close());
+controlReview.addEventListener('cancel', event => { if (controlWriting) event.preventDefault(); });
+controlReview.addEventListener('close', () => {
+  if (controlPicture) URL.revokeObjectURL(controlPicture);
+  controlPicture = undefined;
+  get('control-review-picture').removeAttribute('src');
+  controlProposal = undefined;
+});
 
 editor.addEventListener('input', () => {
   if (!currentFile) return;
@@ -982,7 +1195,7 @@ switcherInput.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || !project) return;
   event.preventDefault();
-  if (!event.repeat) {
+  if (!event.repeat && !controlReview.open) {
     if (switcher.open) switcher.close();
     else openSwitcher();
   }
