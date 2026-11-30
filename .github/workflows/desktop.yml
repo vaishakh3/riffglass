@@ -1,4 +1,4 @@
-name: Desktop packaging
+name: Desktop packaging and film conformance
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
       matrix:
         runner: [macos-15, windows-2025]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,3 +27,29 @@ jobs:
       - run: node --test test/desktop.test.mjs
         env:
           RIFFGLASS_DESKTOP_TEST: '1'
+      - name: Prepare FFmpeg on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            brew install ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Prepare FFmpeg on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffprobe -version
+      - name: Import, seek and deliver both film edits from Studio
+        run: node --test test/media.test.mjs
+        env:
+          RIFFGLASS_MEDIA_TEST: '1'
+          RIFFGLASS_MEDIA_STUDIO_BROWSER: '1'

@@ -138,9 +138,12 @@ export function projectService(directory) {
             media: 'stage', projection: clip.view?.mode ?? 'recorded',
           } : {}),
         } : {}),
-        ...(['footage', 'still'].includes(clip.kind) ? {
+        ...(['footage', 'imageSequence', 'still'].includes(clip.kind) ? {
           sourceStart: core.show(clip.start), speed: core.show(clip.speed),
           sourceSize: [clip.media.width, clip.media.height],
+          ...(clip.kind === 'imageSequence' ? {
+            sourceRate: core.show(clip.rate), sourceFrames: clip.media.frames, firstSourceImage: clip.media.first,
+          } : {}),
         } : {}),
         ...(clip.kind === 'scene3d' ? {
           sourceStart: core.show(clip.start), speed: core.show(clip.speed),
@@ -174,7 +177,9 @@ export function projectService(directory) {
     const scene = timeline.sample(time);
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
-    return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
+    return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes),
+      ...(scene.sourceImage !== undefined ? { sourceImage: scene.sourceImage } : {}),
+    } };
   }
 
   function targetPicture(target, width, height) {

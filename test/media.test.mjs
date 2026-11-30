@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { framePng, mixWav, png } from '../src/artifacts.mjs';
 import { core, hash, loadProject, validateTake } from '../src/project.mjs';
+import { decodeMedia } from '../src/media-format.mjs';
+import { serveStudio } from '../src/studio/server.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args]);
@@ -178,4 +180,205 @@ test('materializes real media, seeks retimed pictures and produces a decoded nar
   original[original.length - 1] ^= 1;
   writeFileSync(filename, original);
   assert.throws(() => loadProject(root).plan(project.target('FirstCut')), { code: 'RG409' });
+});
+
+test('imports a numbered alpha sequence at an exact rate and rejects incomplete or mixed-size batches', { skip: !mediaEnabled }, t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-sequence-profile-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'frames'));
+  const frame = (id, width = 16, height = 9) => {
+    const pixels = Uint8Array.from({ length: width * height * 4 }, (_, i) => [id, 221, 182, 160][i % 4]);
+    writeFileSync(join(root, 'frames', `plate-${1000 + id}.png`), png({ width, height, pixels }));
+  };
+  frame(2);
+  frame(1);
+  frame(4, 8, 9);
+  const importRange = (count, rate = '30000/1001', pattern = 'frames/plate-%04d.png') => spawnSync(process.execPath,
+    [cli, 'ingest-sequence', pattern, '--first', '1001', '--count', String(count), '--rate', rate, '--project', root, '--json'],
+    { encoding: 'utf8' });
+  const imported = importRange(2);
+  assert.equal(imported.status, 0, imported.stderr);
+  const asset = JSON.parse(imported.stdout);
+  assert.deepEqual([asset.kind, asset.first, asset.frames, asset.rate, asset.samples], ['sequence', 1001, 2, '30000/1001', 0]);
+  const files = () => readdirSync(join(root, 'media', 'objects'));
+  const saved = files();
+  const bytes = readFileSync(join(root, asset.output));
+  assert.equal(hash(bytes), asset.sha256);
+  assert.equal(JSON.parse(importRange(2, '60000/2002').stdout).sha256, asset.sha256);
+  const media = decodeMedia(bytes);
+  assert.deepEqual([...media.picture(0).pixels.subarray(0, 4)], [1, 221, 182, 160]);
+  assert.deepEqual([...media.picture(1).pixels.subarray(0, 4)], [2, 221, 182, 160]);
+  const broken = [
+    [importRange(4), 'RG402', /plate-1003\.png/],
+    [importRange(2, '30000/0'), 'RG409', /positive sequence frame rate/],
+    [importRange(2, '24', '../frames/plate-%04d.png'), 'RG401', /sequence frame/],
+    [importRange(2, '24', 'frames/%04d-%d.png'), 'RG409', /one numbered/],
+  ];
+  frame(3);
+  broken.push([importRange(4), 'RG409', /plate-1004\.png.*same 16 × 9/]);
+  writeFileSync(join(root, 'frames/plate-1003.png'), 'damaged picture');
+  broken.push([importRange(3), 'RG409', /one readable PNG image|Could not import/]);
+  for (const [result, code, message] of broken) {
+    assert.equal(result.status, 1);
+    assert.equal(JSON.parse(result.stderr).code, code);
+    assert.match(result.stderr, message);
+  }
+  assert.deepEqual(files(), saved);
+
+  for (const index of [1001, 1002]) {
+    ffmpeg('-i', join(root, 'frames', `plate-${index}.png`), '-frames:v', '1', join(root, 'frames', `jpeg-${index}.jpg`));
+  }
+  const jpeg = importRange(2, '25', 'frames/jpeg-%d.jpg');
+  assert.equal(jpeg.status, 0, jpeg.stderr);
+  const opaque = decodeMedia(readFileSync(join(root, JSON.parse(jpeg.stdout).output)));
+  assert.equal(opaque.picture(1).pixels[3], 255);
+});
+
+test('edits footage, fractional-rate sequence and narration in Studio and decodes both deliveries', {
+  skip: !mediaEnabled, timeout: 60_000,
+}, async t => {
+  const { root, run, film, voice } = importedFilm(t);
+  const originals = join(root, 'sequence');
+  mkdirSync(originals);
+  const colors = Array.from({ length: 12 }, (_, index) => [11 + 12 * index, 211 - 8 * index, 24 + 16 * index, 144 + 6 * index]);
+  for (const [index, rgba] of colors.entries()) {
+    const pixels = Uint8Array.from({ length: 16 * 9 * 4 }, (_, i) => rgba[i % 4]);
+    writeFileSync(join(originals, `titles-${1001 + index}.png`), png({ width: 16, height: 9, pixels }));
+  }
+  const artwork = run('ingest-sequence', 'sequence/titles-%04d.png', '--first', '1001', '--count', '12', '--rate', '30000/1001');
+  writeFileSync(join(root, 'main.rg'), `
+input reel: Media = mediaFile("${film.output}")
+input narration: Media = mediaFile("${voice.output}")
+input artwork: Media = mediaFile("${artwork.output}")
+const sourceRate = rate(30000, 1001)
+video SequenceCut {
+    let footageSection = footage(reel, sound = false).trim(0s, seconds(15, sourceRate))
+    let art = imageSequence(artwork).trim(seconds(2, sourceRate), seconds(10, sourceRate))
+    let cut = compose([art]).retime(2).narrate(narration, at = seconds(1, sourceRate), pan = -1)
+    sequence [footageSection, cut]
+}
+video PortraitCut {
+    let art = imageSequence(artwork).trim(seconds(1, sourceRate), seconds(6, sourceRate))
+    let opening = footage(reel, sound = false).trim(0s, seconds(5, sourceRate)).overlay(art, at = 0s)
+    let reveal = footage(reel).trim(seconds(15, sourceRate), seconds(25, sourceRate)).withCaption("SECOND CUT")
+    sequence [opening, reveal]
+}
+export SequenceCut to "sequence.mp4" at rate(30000, 1001)
+export PortraitCut to "portrait.mp4" at rate(30000, 1001)
+`);
+  rmSync(originals, { recursive: true });
+  const project = loadProject(root);
+  const plan = project.plan(project.target('SequenceCut'));
+  const timeline = core.timeline(plan.value);
+  const { frameTime, fraction, show } = core;
+  assert.equal(show(timeline.duration), '19019/30000');
+  assert.deepEqual(Object.keys(plan.inputs).sort(), [film.output, voice.output, artwork.output].sort());
+  const at = time => [...timeline.sample(time).picture.pixels.subarray(0, 4)];
+  assert.deepEqual(at(fraction(31n * 1001n - 1n, 60000n)), colors[2]);
+  assert.deepEqual(at(fraction(31n * 1001n, 60000n)), colors[3]);
+  const expected = new Map();
+  for (const frame of [18, 15, 17, 16]) {
+    const out = run('render', 'SequenceCut', '--frame', String(frame), '--size', '128x72');
+    const bytes = readFileSync(join(root, out.output));
+    expected.set(frame, hash(bytes));
+    const rgba = ffmpeg('-i', join(root, out.output), '-pix_fmt', 'rgba', '-f', 'rawvideo', 'pipe:1');
+    assert.deepEqual([...rgba.subarray(0, 4)], colors[2 + (frame - 15) * 2]);
+    assert.deepEqual(bytes, framePng(timeline.sample(frameTime(frame, plan.fps)), 128, 72));
+  }
+  const pcm = mixWav(timeline).subarray(44);
+  const audioStart = Number(frameTime(16, plan.fps).n * 48_000n / frameTime(16, plan.fps).d);
+  assert.equal(pcm.length / 4, 30_430);
+  assert.ok(pcm.subarray(0, audioStart * 4).every(value => value === 0));
+  assert.ok(pcm.subarray(audioStart * 4).some(value => value !== 0));
+  for (let offset = 2; offset < pcm.length; offset += 4) assert.equal(pcm.readInt16LE(offset), 0);
+
+  const studio = await serveStudio(root, { allowJobs: true });
+  t.after(() => studio.close());
+  const url = new URL(studio.url);
+  async function request(action, input) {
+    const response = await fetch(url.origin + '/api', { method: 'POST',
+      headers: { Origin: url.origin, Authorization: 'Bearer ' + url.hash.slice(1), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, input }),
+    });
+    assert.equal(response.status, 200, 'Studio ' + action);
+    if (action === 'preview') return { bytes: Buffer.from(await response.arrayBuffer()),
+      sourceImage: response.headers.get('X-Riffglass-Source-Image'),
+    };
+    const reply = await response.json();
+    assert.equal(reply.ok, true);
+    return reply.data;
+  }
+  const checked = await request('inspect', { target: 'SequenceCut' });
+  const layer = checked.segments[1];
+  assert.deepEqual([layer.kind, layer.firstSourceImage, layer.sourceRate, layer.sourceFrames, layer.sourceStart, layer.speed],
+    ['imageSequence', 1001, '30000/1001', 12, '1001/15000', '2']);
+  const still = await request('preview', { target: 'SequenceCut', frame: 17, width: 128, height: 72 });
+  assert.equal(hash(still.bytes), expected.get(17));
+  assert.equal(still.sourceImage, '1007');
+  const started = await request('job_start', { kind: 'render', target: 'SequenceCut', size: '128x72' });
+  const until = Date.now() + 20_000;
+  let job;
+  do {
+    job = await request('job_status', { id: started.id });
+    if (['succeeded', 'failed', 'cancelled'].includes(job.status)) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  } while (Date.now() < until);
+  assert.equal(job.status, 'succeeded', JSON.stringify(job));
+  const wide = job.result;
+  assert.deepEqual(readFileSync(join(root, wide.audio)).subarray(44), pcm);
+  const portraitPlan = project.plan(project.target('PortraitCut'));
+  const overlay = core.timeline(portraitPlan.value).sample(core.zero);
+  assert.equal(overlay.layers[0].scene.sourceImage, 1002);
+  assert.deepEqual([...overlay.layers[0].scene.picture.pixels.subarray(0, 4)], colors[1]);
+  const portrait = run('render', 'PortraitCut', '--portrait', '--size', '72x128');
+  for (const [delivery, width, height, frames] of [[wide, 128, 72, 19], [portrait, 72, 128, 15]]) {
+    const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json',
+      join(root, delivery.output)]));
+    assert.deepEqual([streams[0].codec_name, streams[0].width, streams[0].height, Number(streams[0].nb_read_frames)], ['h264', width, height, frames]);
+    assert.equal(streams[0].r_frame_rate, '30000/1001');
+    assert.deepEqual([streams[1].codec_name, streams[1].sample_rate, streams[1].channels], ['aac', '48000', 2]);
+  }
+
+  const verifyPlayer = process.env.RIFFGLASS_MEDIA_STUDIO_BROWSER === '1';
+  if (process.env.RIFFGLASS_CHROME || verifyPlayer) {
+    const { chromium } = await import('playwright');
+    const engine = process.env.RIFFGLASS_CHROME ? { executablePath: process.env.RIFFGLASS_CHROME } : { channel: 'chrome' };
+    const browser = await chromium.launch({ ...engine, headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      page.setDefaultTimeout(8_000);
+      await page.goto(studio.url);
+      await page.getByAltText('SequenceCut, frame 0').waitFor();
+      await page.locator('#track').getByRole('button', { name: 'Image sequence' }).click();
+      const preview = page.getByAltText('SequenceCut, frame 15');
+      await preview.waitFor();
+      const source = await preview.evaluate(async image => {
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight, document.querySelector('#preview-time').textContent,
+          document.querySelector('#monitor-mode').textContent];
+      });
+      assert.deepEqual(source, [768, 432, '00:00.501', 'Image sequence · #1003']);
+      if (verifyPlayer) {
+        for (const [delivery, width, height] of [[wide, 128, 72], [portrait, 72, 128]]) {
+          await page.goto(pathToFileURL(join(root, delivery.output)).href);
+          await page.waitForFunction(() => document.querySelector('video')?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
+          const dimensions = await page.locator('video').evaluate(async video => {
+            video.pause();
+            video.muted = true;
+            await new Promise(resolve => {
+              video.addEventListener('seeked', resolve, { once: true });
+              video.currentTime = 0.17;
+            });
+            await video.play();
+            return [video.videoWidth, video.videoHeight];
+          });
+          assert.deepEqual(dimensions, [width, height]);
+          await page.waitForFunction(() => document.querySelector('video').currentTime > 0.25);
+        }
+        t.diagnostic(`Both MP4 deliveries played in Chrome ${browser.version()}.`);
+      }
+    } finally {
+      await browser.close();
+    }
+  }
 });

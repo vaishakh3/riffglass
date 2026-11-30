@@ -1,4 +1,5 @@
-import { frameAtSample, previewAudio, samplesAtFrame } from './preview-audio.mjs';
+import { previewAudio } from './preview-audio.mjs';
+import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from './timing.mjs';
 
 const get = id => document.getElementById(id);
 const editor = get('editor');
@@ -25,7 +26,7 @@ const glyphs = {
   Video: 'M3 4h14v12H3Zm4 0v12m6-12v12M3 8h4m-4 4h4m6-4h4m-4 4h4',
   File: 'M5 2.5h7l3 3V17H5Zm7 0v3.5h3M8 10h4m-4 3h4',
 };
-const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', label: 'Text' };
+const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', imageSequence: 'Image sequence', label: 'Text' };
 const accessKey = 'riffglass:studio-token';
 let token = location.hash.slice(1);
 try {
@@ -95,7 +96,9 @@ async function api(action, input = {}, signal) {
     body: JSON.stringify({ action, input }),
   });
   if (response.ok && (action === 'preview' || action === 'picture')) {
-    return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time') };
+    return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time'),
+      sourceImage: response.headers.get('X-Riffglass-Source-Image'),
+    };
   }
   if (response.ok && action === 'audio_preview') {
     return {
@@ -129,13 +132,6 @@ function number(value) {
 
 function durationLabel(value) {
   return `${Number(number(value).toFixed(3))} s`;
-}
-
-function timeText(seconds) {
-  const milliseconds = Math.max(0, Math.round(seconds * 1000));
-  const minutes = Math.floor(milliseconds / 60_000);
-  const rest = milliseconds % 60_000;
-  return `${String(minutes).padStart(2, '0')}:${(rest / 1000).toFixed(3).padStart(6, '0')}`;
 }
 
 function useTab(name, focus = false) {
@@ -412,11 +408,12 @@ function showInspector() {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
     const overlayCount = (targetInfo.overlays ?? []).filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
-    if (segment?.projection || segment?.caption || overlayCount) {
+    if (segment?.projection || segment?.caption || segment?.sourceRate || overlayCount) {
       const summary = detailsHeading('Current clip');
       const properties = [];
       if (segment.projection) properties.push(['Camera', segment.projection]);
       if (segment.caption) properties.push(['Caption', segment.caption]);
+      if (segment.sourceRate) properties.push(['Source rate', `${segment.sourceRate} fps`], ['Source images', segment.sourceFrames]);
       if (overlayCount) properties.push(['Overlays', overlayCount]);
       summary.append(propertyList(properties));
       panel.append(summary);
@@ -572,7 +569,7 @@ async function previewControl(control, value, button) {
       controlPicture = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
       image.src = controlPicture;
       image.alt = `Proposed ${title(input.target)} preview`;
-      get('control-review-caption').textContent = targetInfo.frames ? `Frame ${details.picture.frame} · ${timeText(number(details.picture.time))}` : 'Initial view';
+      get('control-review-caption').textContent = targetInfo.frames ? `Frame ${details.picture.frame} · ${formatTimecode(details.picture.time)}` : 'Initial view';
     }
     reviewStatus(details.patch.before === details.patch.after ? 'Value is unchanged.' :
       project.capabilities.applySource ? 'Ready to apply' : 'Read-only preview');
@@ -729,12 +726,14 @@ function timeline() {
     strip.setAttribute('aria-hidden', 'true');
     button.append(strip, make('span', segment.caption || camera || segmentNames[segment.kind] || segment.kind, 'clip-title'));
     button.dataset.kind = segment.kind;
+    button.dataset.startFrame = firstFrameAt(segment.start, targetInfo.fps);
+    button.dataset.endFrame = firstFrameAt(segment.end, targetInfo.fps);
     button.title = `${segmentNames[segment.kind] || segment.kind} · ${segment.start}–${segment.end} s`;
     button.style.left = (100 * number(segment.start) / duration) + '%';
     button.style.width = (100 * (number(segment.end) - number(segment.start)) / duration) + '%';
     button.addEventListener('click', () => {
       stop();
-      void showFrame(Math.ceil(number(segment.start) * number(targetInfo.fps) - 0.00001));
+      void showFrame(button.dataset.startFrame);
     });
     return button;
   }));
@@ -764,7 +763,7 @@ function timeline() {
     clip.title = `${text} · ${layer.start}–${layer.end} s`;
     clip.addEventListener('click', () => {
       stop();
-      void showFrame(Math.ceil(start * number(targetInfo.fps) - 0.00001));
+      void showFrame(firstFrameAt(layer.start, targetInfo.fps));
     });
     lane.element.append(clip);
   }
@@ -834,13 +833,13 @@ async function waveform(sequence, info) {
 
 function transport(index) {
   const time = number(targetInfo.fps) > 0 ? index / number(targetInfo.fps) : 0;
+  const timecode = frameTimecode(index, targetInfo.fps);
   for (const control of [frame, scrub]) control.value = index;
-  get('preview-time').textContent = timeText(time);
-  scrub.setAttribute('aria-valuetext', `Frame ${index}, ${timeText(time)}`);
+  get('preview-time').textContent = timecode;
+  scrub.setAttribute('aria-valuetext', `Frame ${index}, ${timecode}`);
   get('playhead').style.left = (100 * time / number(targetInfo.duration)) + '%';
-  Array.from(get('track').children).forEach((button, index) => {
-    const segment = targetInfo.segments[index];
-    button.setAttribute('aria-current', String(time >= number(segment.start) && time < number(segment.end)));
+  Array.from(get('track').children).forEach(button => {
+    button.setAttribute('aria-current', String(index >= Number(button.dataset.startFrame) && index < Number(button.dataset.endFrame)));
   });
 }
 
@@ -852,7 +851,7 @@ function setMonitorPicture(response, alt) {
   picture.alt = alt;
   picture.hidden = false;
   get('view-empty').hidden = true;
-  get('preview-time').textContent = timeText(number(response.time));
+  get('preview-time').textContent = formatTimecode(response.time);
   get('monitor-size').textContent = '768 × 432';
   get('monitor-size').hidden = false;
   get('guides').disabled = false;
@@ -876,7 +875,9 @@ async function showFrame(requested) {
     const time = number(response.time);
     const segment = targetInfo.segments.find(segment => time < number(segment.end));
     const overlapping = targetInfo.overlays?.filter(layer => time >= number(layer.start) && time < number(layer.end)).length ?? 0;
-    get('monitor-mode').textContent = segment?.projection ? title(segment.projection) : segmentNames[segment?.kind] ?? 'Timeline';
+    get('monitor-mode').textContent = response.sourceImage === null ?
+      (segment?.projection ? title(segment.projection) : segmentNames[segment?.kind] ?? 'Timeline') :
+      `Image sequence · #${response.sourceImage}`;
     const frameKey = `${segment?.start ?? ''}/${overlapping}`;
     if (detailsFrameKey !== frameKey) {
       detailsFrameKey = frameKey;

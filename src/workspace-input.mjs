@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
 import { maxVideoFrames } from './project.mjs';
+import { maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
@@ -33,6 +34,9 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('bundle') }),
   z.strictObject({ kind: z.literal('deps') }),
   z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
+  z.strictObject({ kind: z.literal('ingest-sequence'), pattern: pathName.regex(/^(?!-)/).regex(sequencePattern),
+    first: z.number().int().min(0).max(999_999_999).optional(), count: z.number().int().min(1).max(maxSequenceFrames),
+    rate: z.string().refine(value => Boolean(sequenceRate(value)), 'Use a positive rational rate up to 120 fps.') }),
   z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),

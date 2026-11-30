@@ -12,17 +12,6 @@ function pcmBuffer(context, wav, count, rate) {
   return buffer;
 }
 
-// Converts a seek frame to the same half-open PCM grid used by exports.
-export function samplesAtFrame(frame, fps, rate) {
-  const [numerator, denominator = '1'] = String(fps).split('/');
-  return Number(BigInt(frame) * BigInt(denominator) * BigInt(rate) / BigInt(numerator));
-}
-
-export function frameAtSample(sample, fps, rate) {
-  const [numerator, denominator = '1'] = String(fps).split('/');
-  return Number(((BigInt(sample) + 1n) * BigInt(numerator) - 1n) / (BigInt(rate) * BigInt(denominator)));
-}
-
 export function previewAudio(context, { first, total, rate, read, onError }) {
   const controller = new AbortController();
   const { signal } = controller;
