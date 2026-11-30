@@ -9,7 +9,7 @@ const units = { m: 'Length', s: 'Time', ms: 'Time', deg: 'Angle', px: 'Pixels', 
 const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId']);
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
-  'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
+  'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography',
   'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
   'Socket3D', 'RigidRig', 'Texture',
 ]);
@@ -183,7 +183,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'sound') decl.type = 'Sound';
     if (decl.kind === 'input') {
       decl.type = decl.annotation ?? 'Take';
-      if (!['Take', 'Media', 'Texture'].includes(decl.type)) fail('RG203', 'An input must declare Take, Media, or Texture.', decl);
+      if (!['Take', 'Media', 'Texture', 'Font'].includes(decl.type)) fail('RG203', 'An input must declare Take, Media, Texture, or Font.', decl);
     }
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
   }
@@ -794,7 +794,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
       if (rootDecl.kind === 'video' || decl.type === 'Texture') return;
-      fail('RG208', 'Only a video may read a declared take or media input.', rootDecl, [[...chain, decl.name].join(' → ')]);
+      fail('RG208', 'Only a video may read a declared take, media, or font input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'sound' && decl !== rootDecl) {
       if (['sound', 'game', 'system'].includes(rootDecl.kind)) return;

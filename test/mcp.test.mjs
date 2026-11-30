@@ -283,23 +283,34 @@ export Art to "art.mp4" at rate(24000, 1001)
   } finally { await next.close(); }
 });
 
-test('preflights an inline batch and retrieves successful artifacts from a partial delivery across MCP eras', {
+test('pins a font, preflights an inline batch and retrieves partial delivery artifacts across MCP eras', {
   skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
   const directory = workspace(t, 'motion');
-  const main = 'video Slate { sequence [card("RIFF", "CUT", 250ms).withCaption("READY")] }\nexport Slate to "slate.mp4" at 24fps\n';
-  writeFileSync(join(directory, 'main.rg'), main);
   const spec = { format: 'riffglass.batch/1', id: 'launch', variants: [
-    { id: 'film', target: 'Slate', size: '96x64', expect: { captions: ['READY'], audioSamples: 12000 } },
+    { id: 'film', target: 'Slate', size: '192x144', expect: { captions: ['جاهز'], audioSamples: 12000 } },
     { id: 'wrong-caption', target: 'Slate', expect: { captions: ['NOT READY'] } },
   ] };
   const first = await connect(modern, directory, '--allow-jobs');
   let complete;
   try {
+    const typeface = readFileSync(new URL('../src/fonts/NotoSansArabic-Regular.ttf', import.meta.url));
+    writeFileSync(join(directory, 'launch.ttf'), typeface);
+    const ingest = await first.success('job_start', { operation: { kind: 'ingest-font', path: 'launch.ttf' } });
+    const pinned = await first.success('job_wait', { id: ingest.id });
+    assert.equal(pinned.status, 'succeeded');
+    assert.equal(pinned.artifacts[0].mimeType, 'font/ttf');
+    const font = await first.client.readResource({ uri: pinned.artifacts[0].uri });
+    assert.deepEqual(Buffer.from(font.contents[0].blob, 'base64'), typeface);
+    const main = `input face: Font = fontFile("${pinned.result.output}")
+video Slate { sequence [card("RIFF", "CUT", 250ms).withCaption("جاهز").withTypography(typography([face]))] }
+export Slate to "slate.mp4" at 24fps
+`;
+    writeFileSync(join(directory, 'main.rg'), main);
     const preflight = await first.success('batch_preflight', { spec });
     assert.equal(preflight.status, 'partial');
     assert.equal(preflight.spec, null);
-    assert.ok(!existsSync(join(directory, 'build')));
+    assert.ok(!existsSync(join(directory, 'build', '_batches')));
     const invalid = await first.call('batch_preflight', { path: 'variants.json', spec });
     assert.equal(invalid.structuredContent.diagnostics[0].code, 'RG436');
     const noGPU = await first.call('job_start', { operation: { kind: 'render-batch', renderer: 'webgl', spec } });

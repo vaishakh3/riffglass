@@ -1,9 +1,11 @@
 record Slate(title: String, subtitle: String, duration: Time)
 
 const editionTitle: String = control("ORBIT STUDY", label = "Edition title")
+const editionSubtitle: String = control("AN EXERCISE IN SCALE", label = "Edition subtitle")
 const stationCaption: String = control("SURVEY STATION", label = "Station caption")
 const wideCaption: String = control("WIDE CONFIGURATION", label = "Wide caption")
 const accentColor: String = control("#ff729f", label = "Station base color")
+const creditLine: String = control("BUILT FROM SOURCE", label = "Credit line")
 
 fn title(slate: Slate) -> Clip {
     return card(slate.title, slate.subtitle, slate.duration)
@@ -21,15 +23,16 @@ asset station(width: Length = 1.8m) -> Mesh {
 }
 
 video OrbitStudy {
-    let opener = title(Slate(editionTitle, "AN EXERCISE IN SCALE", 2s))
+    let style = typography()
+    let opener = title(Slate(editionTitle, editionSubtitle, 2s)).withTypography(style)
     let walkthrough = compose([
         showcase(station(), 5s).withCaption(stationCaption),
         showcase(station(width = 2.4m), 5s).withCaption(wideCaption)
     ])
-    let ending = title(Slate("RIFFGLASS", "BUILT FROM SOURCE", 3s))
+    let ending = title(Slate("RIFFGLASS", creditLine, 3s)).withTypography(style)
     sequence [
         opener,
-        walkthrough.trim(1s, 9s).retime(4, 5),
+        walkthrough.trim(1s, 9s).retime(4, 5).withTypography(style),
         ending
     ]
 }

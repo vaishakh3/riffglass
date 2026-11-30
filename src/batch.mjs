@@ -129,7 +129,7 @@ function inspectVariant({ timeline, fps, details, width, height, layout }, expec
           else if (captions.size <= maxCaptions) captions.add(entry.text);
         }
         if (!visible) continue;
-        if (entry.overflow) fail(`The ${where} needs ${entry.width}x${entry.height} pixels and does not fit in ${w}x${h}.`);
+        if (entry.overflow) fail(`The ${where} needs ${entry.width}x${entry.height} pixels and does not fit in ${entry.availableWidth ?? w}x${entry.availableHeight ?? h}.`);
         if (entry.unsupported.length) fail(`The ${where} uses unsupported glyphs: ${JSON.stringify(entry.unsupported)}.`);
       }
     }

@@ -20,6 +20,7 @@ export const builtins = {
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
+  fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },
   soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },
   tone: { params: [parameter('hz', 'Float'), parameter('duration', 'Time'), parameter('endHz', 'Float', 0)], result: 'Sound' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
@@ -29,6 +30,12 @@ export const builtins = {
   card: { params: [
     parameter('title', 'String'), parameter('subtitle', 'String'), parameter('duration', 'Time'),
   ], result: 'Clip' },
+  typography: { params: [
+    parameter('fonts', 'List<Font>', []), parameter('align', 'String', 'center'),
+    parameter('direction', 'String', 'auto'), parameter('safeArea', 'Float', 0.05),
+    parameter('captionColor', 'String', '#fff3d8'), parameter('captionBackground', 'String', '#151018'),
+    parameter('locale', 'String', 'und'),
+  ], result: 'Typography' },
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
@@ -122,6 +129,7 @@ export const methods = {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
+    withTypography: { params: [parameter('style', 'Typography')], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
     narrate: { params: [

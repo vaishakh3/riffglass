@@ -1,5 +1,5 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
-export function createGraphics() {
+export function createGraphics(shapeFilmText) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -513,8 +513,12 @@ export function createGraphics() {
     backdrop(surface, Math.round(h * 0.71));
     surface.rect(0, y - h * 0.12, w, h * 0.37, ink);
     surface.rect(0, y - h * 0.12, w * scene.progress, 2, pink);
-    surface.text(title.text, w / 2, title.y, title.scale, lime, 'center');
-    surface.text(subtitle.text, w / 2, subtitle.y, subtitle.scale, white, 'center');
+    if (!drawShaped(surface, title.text, 'title', scene.typography, lime)) {
+      surface.text(title.text, w / 2, title.y, title.scale, lime, 'center');
+    }
+    if (!drawShaped(surface, subtitle.text, 'subtitle', scene.typography, white)) {
+      surface.text(subtitle.text, w / 2, subtitle.y, subtitle.scale, white, 'center');
+    }
   }
 
   const showcaseBounds = new WeakMap();
@@ -550,8 +554,25 @@ export function createGraphics() {
     return { text, y: h - 7 * scale, scale };
   }
 
-  function drawCaption(surface, text) {
+  function usesShapedText(text, typography) {
+    return Boolean(shapeFilmText && text && (typography || /[^ -~]/.test(text) ||
+      [...text.toUpperCase()].some(letter => letter !== ' ' && !Object.hasOwn(font, letter))));
+  }
+
+  function drawShaped(surface, text, role, typography, color, size) {
+    if (!usesShapedText(text, typography)) return false;
+    const row = shapeFilmText(text, role, surface.width, surface.height, typography, color, size, true);
+    if (row.tile) surface.composite(row.tile, row.x, row.y, 1);
+    return true;
+  }
+
+  function shapedCaption(text, typography, w, h) {
+    return usesShapedText(text, typography) ? shapeFilmText(text, 'caption', w, h, typography, undefined, undefined, true) : undefined;
+  }
+
+  function drawCaption(surface, text, typography) {
     const { width: w, height: h } = surface;
+    if (drawShaped(surface, text, 'caption', typography)) return;
     const { y, scale } = captionText(text, w, h);
     surface.rect(0, h - 9 * scale, w, 9 * scale, black);
     surface.text(text, w / 2, y, scale, white, 'center');
@@ -572,6 +593,10 @@ export function createGraphics() {
     if (scene.kind === 'label') entries.push(['label', labelText(scene, w, h)]);
     if (scene.caption !== undefined) entries.push(['caption', captionText(scene.caption, w, h)]);
     return entries.map(([role, { text, y, scale }]) => {
+      if (usesShapedText(text, scene.typography)) {
+        const color = role === 'title' ? lime : role === 'label' ? scene.color : role === 'subtitle' ? white : undefined;
+        return { role, text, ...shapeFilmText(text, role, w, h, scene.typography, color, role === 'label' ? scene.size : undefined) };
+      }
       const letters = [...text.toUpperCase()];
       const width = Math.max(0, (letters.length * 6 - 1) * scale);
       return {
@@ -714,7 +739,9 @@ export function createGraphics() {
     }
     else if (scene.kind === 'label') {
       const { text, y, scale } = labelText(scene, surface.width, surface.height);
-      surface.text(text, surface.width / 2, y, scale, scene.color, 'center');
+      if (!drawShaped(surface, text, 'label', scene.typography, scene.color, scene.size)) {
+        surface.text(text, surface.width / 2, y, scale, scene.color, 'center');
+      }
     }
     else if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
@@ -732,10 +759,10 @@ export function createGraphics() {
     }
     else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
     else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
-    if (scene.caption) drawCaption(surface, scene.caption);
+    if (scene.caption) drawCaption(surface, scene.caption, scene.typography);
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, texturePixels,
-    requiresSoftwareRace, drawCaption, draw, layerBounds, measureSceneText };
+    requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText };
 }
