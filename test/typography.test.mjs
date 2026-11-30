@@ -86,14 +86,15 @@ export Localized to "localized.mp4" at 24fps
   assert.throws(() => loadProject(root).plan(project.target('Localized')), { code: 'RG438', message: /pinned digest/ });
 });
 
-test('composites the exact same shaped caption pixels through software and WebGL delivery', {
+test('composites the exact same timed multiline caption pixels through software and WebGL delivery', {
   skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' || !process.env.RIFFGLASS_CHROME, timeout: 30_000,
 }, t => {
   const { root, cli } = workspace(t, 'stage');
   appendFileSync(join(root, 'main.rg'), `
 video Localized {
     let style = typography(align = "start", safeArea = 0.1, locale = "ar")
-    sequence [sceneShot(installation(near), duration = 250ms).withCaption("محطة 23").withTypography(style)]
+    let captions = subtitles([subtitleCue(0s, 250ms, "محطة 23\\nÉdition française")])
+    sequence [sceneShot(installation(near), duration = 250ms).withSubtitles(captions, burn = true).withTypography(style)]
 }
 export Localized to "film/localized.mp4" at 24fps
 `);
@@ -105,7 +106,7 @@ export Localized to "film/localized.mp4" at 24fps
   assert.equal(gpu.renderer.backend, 'webgl2');
   const project = loadProject(root);
   const scene = core.timeline(project.plan(project.target('Localized')).value).sample(core.zero);
-  const { x, y, tile } = graphics.shapedCaption(scene.caption, scene.typography, width, height);
+  const { x, y, tile } = graphics.shapedCaption(scene.timedSubtitle.text, scene.timedSubtitle.typography, width, height);
   for (const result of [software, gpu]) {
     const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', join(root, result.output),
       '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']);

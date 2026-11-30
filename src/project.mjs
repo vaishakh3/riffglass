@@ -12,6 +12,7 @@ import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
+import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
@@ -24,7 +25,7 @@ const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
   Video: ['artifacts.mjs', 'jobs.mjs', 'game-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -287,9 +288,11 @@ export function loadProject(directory, sources = new Map(), {
     const media = new Map();
     const textures = new Map();
     const fonts = new Map();
+    const subtitleTracks = new Map();
     let mediaBytes = 0;
     let textureBytes = 0;
     let fontBytes = 0;
+    let subtitleBytes = 0;
     function readMedia(path, location) {
       const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
       if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
@@ -315,6 +318,20 @@ export function loadProject(directory, sources = new Map(), {
         return validateTake(parseJson(bytes, path, location), path, location, { hydrate: true });
       },
       readMedia,
+      readSubtitles(path, location) {
+        const pin = typeof path === 'string' && subtitlePath.exec(path)?.[1];
+        if (!pin) throw new Diagnostic('RG439', 'Use the pinned subtitle path printed by riffglass ingest-subtitles.', location);
+        if (subtitleTracks.has(path)) return subtitleTracks.get(path);
+        const bytes = get(path, subtitleObjectLimit, location);
+        if ((subtitleBytes += bytes.length) > 2 * subtitleObjectLimit || subtitleTracks.size === 32) {
+          throw new Diagnostic('RG439', 'A target supports up to 32 subtitle inputs and 6 MiB of subtitle data.', location);
+        }
+        if (hash(bytes) !== pin) throw new Diagnostic('RG439', 'Subtitle bytes do not match the pinned digest.', location);
+        const cues = decodeSubtitleObject(parseJson(bytes, path, location), core, location);
+        subtitleTracks.set(path, cues);
+        inputs.set(path, pin);
+        return cues;
+      },
       readFont(path, location) {
         const pin = typeof path === 'string' && fontPath.exec(path);
         if (!pin) throw new Diagnostic('RG438', 'Use the pinned font path printed by riffglass ingest-font.', location);

@@ -31,6 +31,7 @@ const variantSchema = z.strictObject({
     frames: z.number().int().positive().optional(),
     audioSamples: z.number().int().nonnegative().optional(),
     firstMediaSample: z.number().int().nonnegative().nullable().optional(),
+    subtitleCues: z.number().int().nonnegative().max(core.maxSubtitleCues).optional(),
     captions: z.array(z.string().min(1).max(640)).max(maxCaptions).optional(),
   }).optional(),
 });
@@ -164,8 +165,20 @@ function inspectVariant({ timeline, fps, details, width, height, layout }, expec
     if (firstMediaSample === null || start < firstMediaSample) firstMediaSample = start;
   }
   inspectTrack(timeline, core.zero, width, height, 0n);
+  for (const cue of timeline.subtitles) {
+    if (!cue.burn) continue;
+    const where = `burned subtitle at ${core.show(cue.start)}s`;
+    if (frameAtOrAfter(cue.start) >= frameAtOrAfter(cue.end)) {
+      fail(`The ${where} never appears on a delivered frame.`);
+      continue;
+    }
+    const [entry] = graphics.measureSceneText({ caption: cue.text, typography: cue.typography }, width, height);
+    if (entry.overflow) fail(`The ${where} does not fit in its ${entry.availableWidth ?? width}x${entry.availableHeight ?? height} area.`);
+    if (entry.unsupported.length) fail(`The ${where} uses unsupported glyphs: ${JSON.stringify(entry.unsupported)}.`);
+  }
   const actual = { ...details, layout, sampleRate: audioRate, audioSamples: Number(audioSamples), firstMediaSample,
     pictureDuration: core.show(pictureDuration), audioDuration: core.show(audioDuration), pictureTail: core.show(tail),
+    subtitleCues: timeline.subtitles.length,
     captions: [...captions].slice(0, maxCaptions).map(text => text.slice(0, 640)), captionsTruncated: captions.size > maxCaptions,
   };
   if (expect.dimensions && (width !== expect.dimensions[0] || height !== expect.dimensions[1])) {
@@ -177,7 +190,7 @@ function inspectVariant({ timeline, fps, details, width, height, layout }, expec
       fail(`Expected duration ${expect.duration}s, got ${actual.duration}s.`);
     }
   }
-  for (const field of ['frames', 'audioSamples', 'firstMediaSample']) {
+  for (const field of ['frames', 'audioSamples', 'firstMediaSample', 'subtitleCues']) {
     if (expect[field] !== undefined && expect[field] !== actual[field]) {
       fail(`Expected ${field} ${expect[field]}, got ${actual[field]}.`);
     }

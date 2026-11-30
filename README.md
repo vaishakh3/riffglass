@@ -226,6 +226,8 @@ Run `riffglass render-batch variants.json` in the motion template to deliver Eng
 
 ![Orbit Study at nine seconds, with English landscape, accented Spanish portrait, and right-to-left Arabic portrait captions](docs/media/orbit-batch.png)
 
+Each Orbit Study edition also ships **WebVTT and SRT** sidecars. Import existing cues or author them with `subtitleCue`, then trim and retime them with the shot. A conformance fixture verified both formats with FFprobe and checked cue activation while seeking the delivered MP4 in Chrome. [Subtitle interchange and format profile](docs/subtitles.md)
+
 Export a WAV master or a frame range with `riffglass render Film --audio-only`. At **30000/1001 fps**, the 54,000-frame conformance edit produced **86,486,400 stereo sample frames**. Four ranges rendered out of order matched the continuous PCM mix byte for byte. [Audio delivery and test fixture](docs/language.md#audio-only-delivery)
 
 ## Own the 3D scene

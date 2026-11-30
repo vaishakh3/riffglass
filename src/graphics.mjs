@@ -726,9 +726,9 @@ export function createGraphics(shapeFilmText) {
     }
   }
 
-  function draw(surface, scene) {
+  function draw(surface, scene, omitCaption = false) {
     if (scene.kind === 'layered') {
-      draw(surface, scene.base);
+      draw(surface, scene.base, omitCaption || Boolean(scene.timedSubtitle));
       for (const { scene: overlay, rectangle, opacity } of scene.layers) {
         const { x, y, width, height } = layerBounds(rectangle, surface.width, surface.height);
         if (width <= 0 || height <= 0) continue;
@@ -759,7 +759,8 @@ export function createGraphics(shapeFilmText) {
     }
     else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
     else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
-    if (scene.caption) drawCaption(surface, scene.caption, scene.typography);
+    if (scene.timedSubtitle) drawCaption(surface, scene.timedSubtitle.text, scene.timedSubtitle.typography);
+    else if (scene.caption && !omitCaption) drawCaption(surface, scene.caption, scene.typography);
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));

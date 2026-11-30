@@ -37,7 +37,8 @@ The English landscape, Spanish portrait, and Arabic portrait editions share the 
         "frames": 450,
         "audioSamples": 720000,
         "firstMediaSample": null,
-        "captions": ["PUESTO DE SONDEO", "CONFIGURACIÓN ANCHA"]
+        "captions": ["PUESTO DE SONDEO", "CONFIGURACIÓN ANCHA"],
+        "subtitleCues": 2
       }
     }
   ]
@@ -54,11 +55,11 @@ Each edition names a video export. Control keys are the declaration IDs from the
 
 `--check` evaluates source and pinned inputs without writing files. It checks title, subtitle, label and caption bounds against the delivery canvas or inset, including the shaped text's safe area. Preflight reports missing glyphs and empty or unsampled captions. [Typography and font coverage](typography.md)
 
-Fields under `expect` are optional assertions. `duration` is a string in seconds, such as `"3/2"`. `captions` matches up to 16 distinct visible caption strings from `.withCaption` in any order. `firstMediaSample` checks the earliest mixed pinned media at 48 kHz, including baked audio in current take formats. Use `null` when there are no pinned media windows. The report shows exact timeline and delivery spans. Picture rounds up to a whole frame and the WAV master rounds down to a whole stereo sample frame.
+Fields under `expect` are optional assertions. `duration` is a string in seconds, such as `"3/2"`. `captions` matches up to 16 distinct authored caption strings from `.withCaption` on sampled clips. `subtitleCues` asserts the count of timed cues that survive the edit. `firstMediaSample` checks the earliest mixed pinned media at 48 kHz, including baked audio in current take formats. Use `null` when there are no pinned media windows. The report shows exact timeline and delivery spans. Picture rounds up to a whole frame and the WAV master rounds down to a whole stereo sample frame. [Timed subtitles](subtitles.md)
 
 A render returns status `succeeded`, `partial`, or `failed`, with results and diagnostics for each edition. An invalid variant skips rendering. If encoding fails for an otherwise valid variant, the runner records its diagnostic and continues. The CLI exits 1 for a partial or failed batch and still prints the report on stdout with `--json`.
 
-Each attempt writes its own report under `build/_batches/`, updates it as variants progress, and saves the exact input spec at `specSnapshot`. Each successful variant contains the MP4, WAV, provenance manifest, and PNG cache paths. Edition directories depend on the variant ID, source and pinned-input fingerprint, dimensions, and renderer. Changing one edition leaves unrelated deliveries available for verified reuse.
+Each attempt writes its own report under `build/_batches/`, updates it as variants progress, and saves the exact input spec at `specSnapshot`. Each successful variant contains the MP4, WAV, provenance manifest, and PNG cache paths, plus WebVTT and SRT sidecars when it has timed cues. Edition directories depend on the variant ID, source and pinned-input fingerprint, dimensions, and renderer. Changing one edition leaves unrelated deliveries available for verified reuse.
 
 After an interruption, run the same command again or pass the saved `specSnapshot` path. The new attempt checks the project again and reuses verified frame and delivery artifacts where the inputs and settings match. The earlier report preserves the last recorded status of each edition.
 

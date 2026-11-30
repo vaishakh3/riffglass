@@ -41,6 +41,8 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('deps') }),
   z.strictObject({ kind: z.literal('ingest'), path: pathName.regex(/^(?!-).+\.(?:mp4|wav|png|jpe?g)$/i) }),
   z.strictObject({ kind: z.literal('ingest-font'), path: pathName.regex(/^(?!-).+\.(?:ttf|otf)$/i) }),
+  z.strictObject({ kind: z.literal('ingest-subtitles'), path: pathName.regex(/^(?!-).+\.(?:vtt|srt)$/i) }),
+  z.strictObject({ kind: z.literal('export-subtitles'), target: targetName }),
   z.strictObject({ kind: z.literal('ingest-sequence'), pattern: pathName.regex(/^(?!-)/).regex(sequencePattern),
     first: z.number().int().min(0).max(999_999_999).optional(), count: z.number().int().min(1).max(maxSequenceFrames),
     rate: z.string().refine(value => Boolean(sequenceRate(value)), 'Use a positive rational rate up to 120 fps.') }),

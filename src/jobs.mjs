@@ -1,4 +1,4 @@
-import { closeSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -10,6 +10,7 @@ import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
+import { encodeSubtitleSidecars } from './subtitles.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -148,7 +149,9 @@ export function prepareRender(project, item, options = {}) {
     }
   }
   const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height };
-  return { plan, timeline, fps, layout, first, last, width, height, details };
+  const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !options.audioOnly ?
+    encodeSubtitleSidecars(timeline.subtitles) : undefined;
+  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams };
 }
 
 function renderJob(project, prepared, options, renderer) {
@@ -183,7 +186,8 @@ function renderJob(project, prepared, options, renderer) {
       return { ...info, frame: first, time: core.show(core.frameTime(first, fps)), output: framePath(first) };
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
-    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey: key }, base, framePath(0), options);
+    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey: key },
+      base, framePath(0), options, prepared.subtitleStreams);
   }
 
   return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)) };
@@ -201,16 +205,17 @@ function savedRecord(project, path) {
 function verifiedDelivery(project, manifest, profile, paths) {
   const previous = savedRecord(project, manifest);
   if (previous?.profile?.cacheKey !== profile.cacheKey) return false;
-  return paths.every(path => {
-    const entry = previous.outputs?.[path.slice(6)];
-    if (!Number.isSafeInteger(entry?.size) || entry.size < 0 || !/^[\da-f]{64}$/.test(entry.sha256)) return false;
-    try {
-      return fileMetadata(fileInside(project.root, path), entry.size)?.sha256 === entry.sha256;
-    } catch (error) {
-      if (!['RG401', 'RG402', 'ENOENT'].includes(error.code)) throw error;
-      return false;
-    }
-  });
+  return paths.every(path => matchesOutput(project, path, previous.outputs?.[path.slice(6)]));
+}
+
+function matchesOutput(project, path, entry) {
+  if (!Number.isSafeInteger(entry?.size) || entry.size < 0 || !/^[\da-f]{64}$/.test(entry.sha256)) return false;
+  try {
+    return fileMetadata(fileInside(project.root, path), entry.size)?.sha256 === entry.sha256;
+  } catch (error) {
+    if (!['RG401', 'RG402', 'ENOENT'].includes(error.code)) throw error;
+    return false;
+  }
 }
 
 function writeMixedAudio(project, path, timeline, first, last) {
@@ -254,12 +259,50 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
   return { ...delivery, reusedDelivery: false };
 }
 
-function deliver(project, timeline, plan, fps, profile, base, firstFrame, options) {
+const subtitleFiles = base => ({ vtt: `${base}.vtt`, srt: `${base}.srt` });
+
+function writeSubtitles(project, files, streams) {
+  return Object.entries(files).map(([format, path]) => {
+    const bytes = streams[format];
+    project.write(path, bytes);
+    return [path.slice(6), { size: bytes.length, sha256: hash(bytes) }];
+  });
+}
+
+function retireSubtitles(project, base, manifest) {
+  const manifests = [savedRecord(project, manifest), savedRecord(project, `${base}.subtitles.manifest.json`)];
+  for (const path of Object.values(subtitleFiles(base))) {
+    if (!manifests.some(record => matchesOutput(project, path, record?.outputs?.[path.slice(6)]))) continue;
+    const file = fileInside(project.root, path, { write: true });
+    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) rmSync(file, { force: true });
+  }
+}
+
+export function exportSubtitles(project, item) {
+  if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  const plan = project.plan(item);
+  const timeline = core.timeline(plan.value);
+  if (!timeline.subtitles.length) throw new Diagnostic('RG439', 'This video has no timed subtitle cues.');
+  const streams = encodeSubtitleSidecars(timeline.subtitles);
+  const base = `build/${item.path.slice(0, -4)}`;
+  const subtitles = subtitleFiles(base);
+  const manifest = `${base}.subtitles.manifest.json`;
+  const profile = { kind: 'subtitle-sidecars', cacheKey: hash(JSON.stringify([plan.fingerprint, 'subtitle-sidecars'])) };
+  const result = { target: item.name, cues: timeline.subtitles.length, subtitles, manifest };
+  if (verifiedDelivery(project, manifest, profile, Object.values(subtitles))) return { ...result, reusedDelivery: true };
+  const outputs = writeSubtitles(project, subtitles, streams);
+  project.write(manifest, provenance(plan, outputs, profile));
+  return { ...result, reusedDelivery: false };
+}
+
+function deliver(project, timeline, plan, fps, profile, base, firstFrame, options, subtitleStreams) {
   const audio = `${base}.wav`;
   const output = `${base}.mp4`;
   const manifest = `${base}.video.manifest.json`;
   const paths = options.pngOnly ? [audio] : [audio, output];
-  const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), manifest };
+  const subtitles = subtitleStreams && subtitleFiles(base);
+  if (subtitles) paths.push(...Object.values(subtitles));
+  const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), ...(subtitles && { subtitles }), manifest };
   if (verifiedDelivery(project, manifest, profile, paths)) return { ...delivery, reusedDelivery: true };
   const { filename: audioFile, metadata } = writeMixedAudio(project, audio, timeline, 0n, sampleBoundary(timeline.duration, audioRate));
   const outputs = [[audio.slice(6), metadata]];
@@ -288,6 +331,8 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
       rmSync(temporary, { force: true });
     }
   }
+  if (subtitles) outputs.push(...writeSubtitles(project, subtitles, subtitleStreams));
+  else retireSubtitles(project, base, manifest);
   project.write(manifest, provenance(plan, outputs, profile));
   return { ...delivery, reusedDelivery: false };
 }

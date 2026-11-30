@@ -9,8 +9,9 @@ const storage = 'build/_mcp-jobs';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const historyBytes = 2 * 1024 * 1024;
-const kinds = new Set(['build', 'package', 'bundle', 'deps', 'capture', 'ingest', 'ingest-font', 'ingest-sequence', 'render', 'render-batch', 'replay']);
-export const artifactPath = /^(?:build|takes|media\/objects|fonts\/objects)\/(?!_mcp-jobs(?:\/|$))[\w./-]+$/;
+const kinds = new Set(['build', 'package', 'bundle', 'deps', 'capture', 'ingest', 'ingest-font', 'ingest-subtitles', 'ingest-sequence',
+  'export-subtitles', 'render', 'render-batch', 'replay']);
+export const artifactPath = /^(?:build|takes|media\/objects|fonts\/objects|subtitles\/objects)\/(?!_mcp-jobs(?:\/|$))[\w./-]+$/;
 
 export function readArtifact(root, path, max) {
   if (typeof path !== 'string' || !artifactPath.test(path) || fileInside(root, path) !== resolve(root, path)) {

@@ -15,7 +15,10 @@ const childEnvironment = () => Object.fromEntries(Object.entries(process.env).fi
 function snapshotArtifacts(root, result) {
   const outputs = result?.format === 'riffglass.batch-report/1' ? [result, ...result.variants.map(variant => variant.delivery)] :
     Array.isArray(result) ? result : [result];
-  const paths = [...new Set(outputs.flatMap(item => ['report', 'specSnapshot', 'output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
+  const paths = [...new Set(outputs.flatMap(item => [
+    ...['report', 'specSnapshot', 'output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]),
+    ...Object.values(item?.subtitles ?? {}),
+  ])
     .filter(path => typeof path === 'string' && artifactPath.test(path)))];
   let availableBytes = 16 * 1024 * 1024;
   return paths.slice(0, 256).map(path => {
@@ -36,7 +39,8 @@ function commandArguments(request, chrome) {
   if (kind === 'build') return target ? [kind, target] : [kind];
   if (kind === 'package') return [kind, target, '--offline', ...(request.profile ? ['--profile', request.profile] : [])];
   if (kind === 'bundle' || kind === 'deps') return [kind];
-  if (kind === 'ingest' || kind === 'ingest-font') return [kind, request.path];
+  if (['ingest', 'ingest-font', 'ingest-subtitles'].includes(kind)) return [kind, request.path];
+  if (kind === 'export-subtitles') return [kind, target];
   if (kind === 'ingest-sequence') return [kind, request.pattern, '--count', String(request.count), '--rate', request.rate,
     ...(request.first === undefined ? [] : ['--first', String(request.first)])];
   if (kind === 'replay') return [kind, target, request.path];

@@ -39,6 +39,25 @@ export function createCore(collisionFactory = createCollision3d) {
   const ceil = ({ n, d }) => n / d + (n % d > 0n ? 1n : 0n);
   const frameTime = (frame, fps) => div(fraction(BigInt(frame)), fps);
   const tickTime = (tick, rate) => fraction(BigInt(tick), BigInt(rate));
+  const maxSubtitleCues = 4096;
+  function subtitleCue(start, end, text, location) {
+    const lines = text.split('\n');
+    if (compare(start, zero) < 0 || compare(start, end) >= 0 || compare(end, fraction(86_400n)) > 0 ||
+        !text.isWellFormed() || text.length > 2048 || lines.length > 4 || lines.some(line => !line.trim()) ||
+        /[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/.test(text)) {
+      fault('RG439', 'A subtitle needs an increasing time range within 24 hours and up to four nonempty lines totaling no more than 2048 UTF-16 code units.', location);
+    }
+    return { start, end, text };
+  }
+
+  function subtitleTrack(cues, location) {
+    if (cues.length > maxSubtitleCues) fault('RG439', 'A subtitle track supports at most 4096 cues.', location);
+    const ordered = cues.toSorted((a, b) => compare(a.start, b.start));
+    if (ordered.some((cue, index) => index > 0 && compare(ordered[index - 1].end, cue.start) > 0)) {
+      fault('RG439', 'Subtitle cues overlap. Move or trim them to fit one subtitle track.', location);
+    }
+    return ordered;
+  }
   const truth = (op, cmp) => {
     switch (op) {
       case '==': return cmp === 0;
@@ -397,6 +416,9 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'fontFile':
           if (!host.readFont) fault('RG304', 'Font I/O is only available from the film project host.', loc);
           return host.readFont(a, loc);
+        case 'subtitleFile':
+          if (!host.readSubtitles) fault('RG304', 'Subtitle I/O is only available from the film project host.', loc);
+          return host.readSubtitles(a, loc);
         case 'soundFile': {
           if (!host.readMedia) fault('RG304', 'Sound I/O is only available from the project host.', loc);
           const media = host.readMedia(a, loc);
@@ -435,6 +457,8 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           return { fonts: a, align: b, direction: c, safeArea: d, captionColor: e, captionBackground: f, locale: g };
         }
+        case 'subtitleCue': return subtitleCue(a, b, c, loc);
+        case 'subtitles': return subtitleTrack(a, loc);
         case 'showcase':
           if (compare(b, zero) <= 0) fault('RG302', 'Showcase duration must be positive.');
           return { kind: 'showcase', mesh: a, duration: b };
@@ -691,6 +715,8 @@ export function createCore(collisionFactory = createCollision3d) {
           break;
         case 'withCaption': return { ...target, caption: a };
         case 'withTypography': return { ...target, typography: a };
+        case 'withSubtitles':
+          return { kind: 'subtitled', clip: target, cues: a, at: b || zero, burn: c, duration: target.duration, typography: target.typography, loc: node.loc };
         case 'narrate':
           if (a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
           if (compare(b, zero) < 0 || compare(b, target.duration) >= 0) {
@@ -962,12 +988,13 @@ export function createCore(collisionFactory = createCollision3d) {
     const raceScenes = new WeakMap();
     const audio = [];
     const cueSegments = [];
+    const subtitleSegments = [];
     let nodes = 0;
     let layers = 0;
     const minimum = (a, b) => compare(a, b) <= 0 ? a : b;
     const maximum = (a, b) => compare(a, b) >= 0 ? a : b;
-    const track = (origin = zero, audible = true, layerDepth = 0) => ({
-      origin, audible, layerDepth, duration: zero, segments: [], overlays: [],
+    const track = (origin = zero, audible = true, layerDepth = 0, visible = true) => ({
+      origin, audible, visible, layerDepth, duration: zero, segments: [], overlays: [],
     });
     const playhead = output => add(output.origin, output.duration);
 
@@ -991,6 +1018,22 @@ export function createCore(collisionFactory = createCollision3d) {
       const sourceEnd = mul(until, speed);
       const inheritedCaption = caption ?? clip.caption;
       const style = clip.typography ?? typography;
+      if (clip.kind === 'subtitled') {
+        if (output.visible) {
+          const startIndex = firstAfter(clip.cues, cue => compare(add(cue.end, clip.at), sourceStart) <= 0);
+          for (let index = startIndex; index < clip.cues.length; index++) {
+            const cue = clip.cues[index];
+            const at = add(cue.start, clip.at);
+            if (compare(at, sourceEnd) >= 0) break;
+            if (subtitleSegments.length === maxSubtitleCues) fault('RG439', 'The film exceeds its 4096 cue subtitle budget.', clip.loc);
+            const time = edge => add(playhead(output), div(sub(edge, sourceStart), effectiveSpeed));
+            subtitleSegments.push({ start: time(maximum(sourceStart, at)), end: time(minimum(sourceEnd, add(cue.end, clip.at))),
+              text: cue.text, burn: clip.burn, typography: style });
+          }
+        }
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
+        return;
+      }
       if (clip.kind === 'trim') {
         flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
         return;
@@ -1017,7 +1060,7 @@ export function createCore(collisionFactory = createCollision3d) {
         if (compare(first, last) >= 0 || !clip.opacity && !clip.sound) return;
         if (++layers > 1024 || output.layerDepth >= 8) fault('RG307', 'The composition exceeds its overlay budget.');
         const start = add(outset, div(sub(first, sourceStart), effectiveSpeed));
-        const branch = track(add(output.origin, start), output.audible && clip.sound, output.layerDepth + 1);
+        const branch = track(add(output.origin, start), output.audible && clip.sound, output.layerDepth + 1, output.visible && Boolean(clip.opacity));
         flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, style, depth + 1, envelopes);
         output.overlays.push({
           start, end: add(start, branch.duration), track: branch, opacity: clip.opacity, rectangle: clip.rectangle,
@@ -1148,13 +1191,22 @@ export function createCore(collisionFactory = createCollision3d) {
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
     const output = track();
     for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, undefined, 0, []);
+    const subtitles = subtitleTrack(subtitleSegments);
+    function subtitleAt(time) {
+      const cue = subtitles[firstAfter(subtitles, ({ end }) => compare(end, time) <= 0)];
+      return cue && compare(cue.start, time) <= 0 ? cue : undefined;
+    }
     return {
-      duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments,
-      sample: time => sampleTrack(output, time, { active: 0 }),
+      duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
+      sample(time) {
+        const scene = sampleTrack(output, time, { active: 0 });
+        const subtitle = subtitleAt(time);
+        return subtitle?.burn ? { ...scene, timedSubtitle: subtitle } : scene;
+      },
     };
   }
 
   return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes,
+    packTextureMeshes, hydrateTextureMeshes, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
