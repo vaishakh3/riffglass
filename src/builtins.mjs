@@ -23,7 +23,7 @@ export const builtins = {
   tone: { params: [parameter('hz', 'Float'), parameter('duration', 'Time'), parameter('endHz', 'Float', 0)], result: 'Sound' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
   follow: { params: [
-    parameter('entity', 'Entity'), parameter('distance', 'Length'), parameter('angle', 'Angle', 0),
+    parameter('entity', 'Entity'), parameter('distance', 'Length'), parameter('angle', 'Angle', 0), parameter('socket', 'String', ''),
   ], result: 'Camera' },
   card: { params: [
     parameter('title', 'String'), parameter('subtitle', 'String'), parameter('duration', 'Time'),
@@ -38,6 +38,8 @@ export const builtins = {
   ], result: 'Clip' },
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
+  socket3d: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'Socket3D' },
+  rigidRig: { params: [parameter('id', 'String'), parameter('sockets', 'List<Socket3D>')], result: 'RigidRig' },
   boxCollider: { params: [
     parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
     parameter('layer', 'Int', 1), parameter('sensor', 'Bool', false),
@@ -96,9 +98,15 @@ export const methods = {
   },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
+    withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
+  },
+  Game: {
+    withRig: { params: [parameter('rig', 'RigidRig')], result: 'Game' },
   },
   Take: {
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
+    object: { params: [parameter('id', 'String')], result: 'Entity' },
+    rebind: { params: [parameter('entity', 'Entity'), parameter('mesh', 'Mesh'), parameter('rig', 'RigidRig')], result: 'Take' },
     window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
   },
   Clip: {

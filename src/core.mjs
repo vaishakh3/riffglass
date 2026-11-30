@@ -68,6 +68,16 @@ export function createCore(collisionFactory = createCollision3d) {
   const defaultColor = '#cbff65';
   const colorPattern = /^#[\da-f]{6}$/i;
   const stableId = /^[A-Za-z_][\w-]{0,63}$/;
+  const validId = value => typeof value === 'string' && stableId.test(value);
+  const validSocket = socket => validId(socket?.id) && Array.isArray(socket.position) && socket.position.length === 3 &&
+    socket.position.every(axis => Number.isFinite(axis) && Math.abs(axis) <= 10_000);
+  const validRigidRig = rig => validId(rig?.id) && Array.isArray(rig.sockets) && rig.sockets.length <= 64 &&
+    rig.sockets.every((socket, index) => validSocket(socket) && (!index || rig.sockets[index - 1].id < socket.id));
+  const sameSocket = (a, b) => a.id === b?.id && a.position.every((axis, index) => axis === b.position[index]);
+  const sameRigidRig = (a, b) => a?.id === b?.id && a?.sockets.length === b?.sockets.length &&
+    (!a || a.sockets.every((socket, index) => sameSocket(socket, b.sockets[index])));
+  const rigChannels = format => ({ 'riffglass.take/1': 'rally-root/1', 'riffglass.stage-take/1': 'stage-world/1' })[format];
+  const stageBinding = (take, name) => ({ id: `${take.game}/objects/${name}`, name });
   const radians = Math.PI / 180;
   const normalizedYaw = value => (value % 360 + 360) % 360;
   const fullFrame = { x: 0, y: 0, width: 1, height: 1 };
@@ -162,7 +172,7 @@ export function createCore(collisionFactory = createCollision3d) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
       }
       world.set(node.id, pose);
-      if (node.mesh) objects.push({ id: node.id, mesh: node.mesh, ...pose });
+      if (node.mesh) objects.push({ id: node.id, mesh: node.mesh, ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, objects };
   }
@@ -218,6 +228,7 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   function createEvaluator(declarations, host = {}) {
+    const appearances = new WeakMap();
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0;
@@ -361,7 +372,17 @@ export function createCore(collisionFactory = createCollision3d) {
           return { kind: 'tone', hz: a, endHz: c || a, duration: b };
         case 'follow':
           if (b < 1 || b > 40) fault('RG302', 'Camera distance must be between 1m and 40m.');
-          return { binding: a.id, distance: b, angle: c % 360 };
+          return { binding: a.id, distance: b, angle: c % 360, ...(d && { socket: d }) };
+        case 'socket3d': {
+          const socket = { id: a, position: [b.x, b.y, b.z] };
+          if (!validSocket(socket)) fault('RG308', 'A socket needs a stable ID and local coordinates within 10,000m.', loc);
+          return socket;
+        }
+        case 'rigidRig': {
+          const rig = { id: a, sockets: b.toSorted((left, right) => left.id < right.id ? -1 : Number(left.id > right.id)) };
+          if (!validRigidRig(rig)) fault('RG308', 'A rigid rig needs a stable ID and up to 64 uniquely named sockets.', loc);
+          return rig;
+        }
         case 'card':
           if (compare(c, zero) <= 0) fault('RG302', 'Card duration must be positive.');
           return { kind: 'card', title: a, subtitle: b, duration: c };
@@ -439,6 +460,42 @@ export function createCore(collisionFactory = createCollision3d) {
       fault('RG304', `Host operation ${name} is unavailable.`);
     }
 
+    function rebindTake(take, entity, mesh, rig, loc) {
+      const stage = take.format === 'riffglass.stage-take/1';
+      const expectedBinding = stage ? stageBinding(take, entity.name) : take.binding;
+      if (entity.id !== expectedBinding.id || entity.name !== expectedBinding.name) {
+        fault('RG305', 'Appearance binding does not belong to this take.', loc);
+      }
+      const entry = take.rigs?.find(binding => binding.name === entity.name);
+      if (!entry || entry.channels !== rigChannels(take.format)) {
+        fault('RG305', `The take has no compatible recorded rig and pose channels for ${entity.name}.`, loc,
+          ['Capture a new take from a game that declares a rigid rig for this binding.']);
+      }
+      if (entry.rig.id !== rig.id) {
+        fault('RG305', `Replacement rig ${rig.id} does not match recorded rig ${entry.rig.id} for ${entity.name}.`, loc);
+      }
+      if (!sameRigidRig(entry.rig, rig)) {
+        const describe = sockets => sockets.map(({ id, position }) => `${id} (${position.join(', ')})`).join('; ') || 'none';
+        fault('RG305', `Replacement sockets are incompatible with recorded rig ${rig.id}.`, loc, [
+          `Recorded sockets and local positions in meters: ${describe(entry.rig.sockets)}.`,
+          `Replacement sockets and local positions in meters: ${describe(rig.sockets)}.`,
+        ]);
+      }
+      const bindings = new Map(appearances.get(take));
+      bindings.set(entity.name, { ...entry, id: entity.id, mesh });
+      if (stage) {
+        charge(take.samples.length, loc);
+        for (const [, , objects] of take.samples) {
+          charge(objects.length, loc);
+          const parts = objects.reduce((sum, [id, index]) => sum + (bindings.get(id)?.mesh ?? take.scene.assets[index]).length, 0);
+          if (parts > 1024) fault('RG305', 'The replacement appearance exceeds 1024 mesh parts in a recorded frame.', loc);
+        }
+      }
+      const edit = { ...take };
+      appearances.set(edit, bindings);
+      return edit;
+    }
+
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h] = values;
       if (node.target.type === 'CollisionWorld') {
@@ -479,9 +536,24 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           if (!['linear', 'smooth'].includes(b)) fault('RG308', 'Motion easing must be "linear" or "smooth".', node.loc);
           return { ...target, keys: a, easing: b };
+        case 'withRig':
+          if (node.target.type === 'Node3D' && !target.mesh) {
+            fault('RG308', 'Attach a rigid rig to a mesh object with object3d().', node.loc);
+          }
+          if (node.target.type === 'Game' && target.kind) {
+            fault('RG308', 'For an authored 3D game, attach rigid rigs to its mesh objects.', node.loc);
+          }
+          return { ...target, rig: a };
         case 'entity':
-          if (target.binding.name !== a) fault('RG305', `Take has no entity binding named ${a}.`, undefined, [`Available binding: ${target.binding.name}.`]);
+          if (target.binding.name !== a) fault('RG305', `Take has no entity binding named ${a}.`, node.loc, [`Available binding: ${target.binding.name}.`]);
           return target.binding;
+        case 'object': {
+          const names = target.format === 'riffglass.stage-take/1' ? target.rigs?.map(({ name }) => name) ?? [] : [];
+          if (!names.includes(a)) fault('RG305', `Take has no captured rigged object named ${a}.`, node.loc,
+            [`Available rigged objects: ${names.join(', ') || 'none'}.`]);
+          return stageBinding(target, a);
+        }
+        case 'rebind': return rebindTake(target, a, b, c, node.loc);
         case 'events': {
           const id = node.binding;
           const name = plans.get(id).name;
@@ -515,13 +587,21 @@ export function createCore(collisionFactory = createCollision3d) {
           if (compare(a, start) < 0 || compare(b, end) > 0 || compare(a, b) >= 0) {
             fault('RG307', `Requested take window [${show(a)}s, ${show(b)}s) must fit inside [${show(start)}s, ${show(end)}s).`);
           }
-          return { kind: 'take', take: target, start: a, end: b, duration: sub(b, a) };
+          const bindings = appearances.get(target);
+          return { kind: 'take', take: target, start: a, end: b, duration: sub(b, a), ...(bindings && { bindings }) };
         }
         case 'withCamera':
           if (target.kind !== 'take' || target.take.binding.id !== a.binding) {
             fault('RG305', 'Camera binding does not belong to this take clip.');
           }
           if (target.take.format !== 'riffglass.take/1') fault('RG305', 'Follow cameras require a Rover Rally take.');
+          if (a.socket) {
+            const rig = target.take.rigs?.find(({ name }) => name === target.take.binding.name)?.rig;
+            const socket = rig?.sockets.find(({ id }) => id === a.socket);
+            if (!socket) fault('RG305', `The recorded rig has no camera socket named ${a.socket}.`, node.loc,
+              [`Available sockets: ${rig?.sockets.map(({ id }) => id).join(', ') || 'none'}.`]);
+            return { ...target, camera: { ...a, socketOffset: socket.position } };
+          }
           return { ...target, camera: a };
         case 'withView':
           if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
@@ -771,6 +851,7 @@ export function createCore(collisionFactory = createCollision3d) {
       return {
         format: 'riffglass.take/1', game: game.id, version: game.version, tickRate, startTick: 0, endTick: tick,
         binding, schemas: evaluator.schemas, samples: samples.map(row => [...row]), events: events.map(event => ({ ...event })),
+        ...(game.rig && { rigs: [{ name: binding.name, channels: rigChannels('riffglass.take/1'), rig: game.rig }] }),
         scene: encoded,
       };
     }
@@ -797,6 +878,7 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   function timeline(clips) {
+    const raceScenes = new WeakMap();
     const audio = [];
     const cueSegments = [];
     let nodes = 0;
@@ -882,6 +964,13 @@ export function createCore(collisionFactory = createCollision3d) {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
         leaf.speed = effectiveSpeed;
+        if (clip.take.format === 'riffglass.take/1') {
+          if (!raceScenes.has(clip.take)) {
+            const mesh = clip.bindings?.get(clip.take.binding.name)?.mesh ?? clip.take.scene.mesh;
+            raceScenes.set(clip.take, { ...clip.take.scene, mesh, view: 'chase' });
+          }
+          leaf.raceScene = raceScenes.get(clip.take);
+        }
         if (output.audible && clip.take.audio) {
           const { cues, sounds, longest } = clip.take.audio;
           const tickRate = clip.take.tickRate;
@@ -936,7 +1025,9 @@ export function createCore(collisionFactory = createCollision3d) {
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects] = take.samples[index];
         return { kind: 'scene3d', view: clip.view ?? view, background, caption: clip.caption,
-          objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({ id, mesh: take.scene.assets[mesh], position: [x, y, z], yaw, scale })) };
+          objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({
+            id, mesh: clip.bindings?.get(id)?.mesh ?? take.scene.assets[mesh], position: [x, y, z], yaw, scale,
+          })) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);
       const before = take.samples[index];
@@ -946,7 +1037,7 @@ export function createCore(collisionFactory = createCollision3d) {
       const latest = take.events[firstAfter(take.events, event => event.tick <= tick) - 1];
       const next = take.scene.course.gates.filter(gate => z >= gate).length + 1;
       return {
-        kind: 'race', game: { ...take.scene, view: 'chase' }, state: { x, z, steer, next, tick },
+        kind: 'race', game: clip.raceScene, state: { x, z, steer, next, tick },
         camera: clip.camera, caption: clip.caption,
         eventAge: latest ? (asNumber(exact) - latest.tick) / (take.tickRate * asNumber(speed)) : Infinity,
       };
@@ -980,5 +1071,6 @@ export function createCore(collisionFactory = createCollision3d) {
     };
   }
 
-  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, validRigidRig, sameRigidRig, rigChannels,
+    fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

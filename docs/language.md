@@ -162,6 +162,36 @@ Simulation starts at tick 0. Controls are quantized to integers. A tick samples 
 
 Baked takes contain the content version, stable binding, exact tick rate, one transform sample per tick, embedded scene data, and an ordered list of typed event payloads. Transforms interpolate linearly between samples. Input replays separately preserve controls and state digests at one-second checkpoints and at the final tick. The verifier compares the captured content version and reports the first inconsistent checkpoint. Named scripted captures are replaceable aliases. Original take bytes are stored by SHA-256 under `takes/objects/`.
 
+### Replace appearance in a take
+
+Declare a rigid rig with named local attachment points. Attach it to a Rally game with `.withRig(rig)` or to a mesh object inside an authored 3D game's scene with `object3d(...).withRig(rig)`. The capture stores the rig ID, sockets, and pose-channel profile for the bound object. Use `take.entity("Scout")` for Rally or `take.object("cargo")` for a rigged 3D object.
+
+```text
+const ScoutRig = rigidRig("scout", [socket3d("roof", point3(0m, 0.62m, 0.12m))])
+
+// Inside a video using the Rover Rally template
+let racer = race.entity("Scout")
+let refreshed = race.rebind(racer, Scout, ScoutRig)
+let shot = refreshed.window(2s, 5s)
+sequence [shot.withCamera(follow(racer, distance = 6m, angle = -18deg, socket = "roof"))]
+```
+
+`rebind` creates an edited take value for this film. It applies a new mesh in the recorded local space and retains the original poses, scene, event schemas, and audio. Rally stores X/Z position in millimeters and steering in thousandths. Authored 3D takes store per-object world position in meters, yaw in degrees, and uniform scale. They hold the sampled pose until the next tick. If a 3D object is absent in a frame it stays absent in the edit. A named Rally camera socket offsets the chase camera in the rover's local space.
+
+Authoring preflight checks the exact rig ID, socket names and positions, and the recorded pose-channel profile. It reports incompatible bindings at the source expression. Older takes can still be sampled and use their original appearance. To rebind a track, capture it with an explicit rig. Use the original capture's `takes/objects/<sha256>.take` path if you want the edit to survive changes to `takes/final.take`. Riffglass verifies the pinned SHA-256 when it opens that path.
+
+```sh
+riffglass capture TimeTrial3D
+riffglass render CheckpointRefresh --frame 30 --size 640x360
+# Change wheelRadius from 0.29m to 0.39m in main.rg. Keep the same take for this comparison.
+riffglass render CheckpointRefresh --frame 30 --size 640x360
+riffglass render CheckpointRefresh
+```
+
+The available rig profile covers rigid meshes and static socket positions. When the new geometry changes contact, capture a fresh run to show the revised physics. [Rover Rally source](../templates/rover-rally/main.rg) · [Docking Bay source](../templates/stage/main.rg)
+
+### Timeline sampling
+
 Timeline sequences concatenate clips. Clip boundaries are half-open. Output frame index `i` starts at `i / fps`. The output frame count is the ceiling of timeline length times fps. Frame requests are absolute, so repeated or out-of-order requests sample the same state. Audio cues derive from immutable events. An audio boundary uses the floor of seconds times 48,000, and range assembly preserves cue phase at the split.
 
 ## Delivery profiles

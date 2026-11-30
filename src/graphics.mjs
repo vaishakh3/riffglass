@@ -292,6 +292,13 @@ export function createGraphics() {
     const distance = camera?.distance ?? 4.4;
     const angle = (camera?.angle ?? 10) * Math.PI / 180;
     const eye = [x - Math.sin(angle) * distance, 1.7 + distance * 0.13, z - Math.cos(angle) * distance];
+    if (camera?.socketOffset) {
+      const [localX, localY, localZ] = camera.socketOffset;
+      const yaw = (state.steer ?? 0) * 0.00013;
+      eye[0] += localX * Math.cos(yaw) + localZ * Math.sin(yaw);
+      eye[1] += localY;
+      eye[2] += localZ * Math.cos(yaw) - localX * Math.sin(yaw);
+    }
     return { x, z, distance, angle, eye };
   }
 

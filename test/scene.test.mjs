@@ -168,6 +168,34 @@ test('captures a new contact position when the gate mesh changes and preserves t
   assert.throws(() => loadProject(root).game('DockingBay'), { code: 'RG428', message: /Duplicate collider ID/ });
 });
 
+test('repaints one captured stage object while preserving world poses and the recorded audio mix', t => {
+  const root = workspace(t);
+  const captureProject = loadProject(root);
+  const recording = capture(captureProject, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const archived = readFileSync(join(root, recording.object));
+  const original = timeline(root, 'DockReview');
+  const main = join(root, 'main.rg');
+  writeFileSync(main, readFileSync(main, 'utf8') + `
+video RepaintedDock {
+    let arrival = docking.events<ModuleDocked>().exactlyOne()
+    let repaint = docking.rebind(docking.object("cargo"), moduleMesh.paint("#13a9fa"), ModuleRig)
+    let shot = repaint.window(arrival.time - 500ms, arrival.time + 750ms).withView(reviewView)
+    sequence [shot.withCaption("MODULE DOCKED")]
+}
+export RepaintedDock to "film/repainted.mp4" at 24fps
+`);
+  const updated = timeline(root, 'RepaintedDock');
+  const after = at(updated, 0.5);
+  const before = at(original, 0.5);
+  const cargo = scene => scene.objects.find(object => object.id === 'cargo');
+  assert.deepEqual(after.view, before.view);
+  assert.deepEqual(after.objects.filter(object => object.id !== 'cargo'), before.objects.filter(object => object.id !== 'cargo'));
+  assert.deepEqual(cargo(after), { ...cargo(before), mesh: cargo(before).mesh.map(part => ({ ...part, color: '#13a9fa' })) });
+  assert.notDeepEqual(framePng(after, 160, 90), framePng(before, 160, 90));
+  assert.deepEqual(mixWav(updated), mixWav(original));
+  assert.deepEqual(readFileSync(join(root, recording.object)), archived);
+});
+
 test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium', {
   skip: !process.env.RIFFGLASS_CHROME,
   timeout: 30_000,

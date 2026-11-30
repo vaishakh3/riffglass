@@ -125,6 +125,12 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     const timeline = await success('check', { target: 'CheckpointShot' });
     assert.equal(timeline.frames, 90);
     assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '2', takeEnd: '5', speed: '1' }]);
+    const refreshed = await success('check', { target: 'CheckpointRefresh' });
+    assert.deepEqual(refreshed.inputs, timeline.inputs);
+    assert.deepEqual(refreshed.segments[0].appearance, [
+      { id: 'main.rg#TimeTrial3D/scout', name: 'Scout', channels: 'rally-root/1', rig: 'scout', sockets: ['roof'] },
+    ]);
+    assert.equal(refreshed.segments[0].cameraSocket, 'roof');
     const peaks = await success('audio_peaks', { target: 'CheckpointShot', bins: 60 });
     assert.equal(peaks.duration, '3');
     assert.equal(peaks.peaks.length, 60);

@@ -157,8 +157,8 @@ export async function openOfflineWebGL(width, height, executablePath) {
           }),
         })) : shots.map(scene => {
           const game = scene.game;
-          if (!definitions.has(game.mesh)) definitions.set(game.mesh, nextScene++);
-          const id = definitions.get(game.mesh);
+          if (!definitions.has(game)) definitions.set(game, nextScene++);
+          const id = definitions.get(game);
           used.set(id, game);
           return { scene: id, state: scene.state, camera: scene.camera,
             caption: scene.caption, eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };

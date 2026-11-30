@@ -183,7 +183,11 @@ Switchyard and Docking Bay let players save in the browser or carry a `.rgsave` 
 
 Open **Controls** in an offline game to remap keys and controller buttons, adjust the stick dead zone, or change focus-loss pause. The browser test solves Switchyard with remapped keys, pointer taps, and a simulated standard controller, then bakes those inputs into an event-driven film cut. Rover Rally downloads a verifiable replay from the player. [Controls and live recordings](docs/language.md#game-controls-and-live-recordings) · [Browser proof](test/game-input.test.mjs)
 
-Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
+Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. **CheckpointShot** draws the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
+
+Render **CheckpointRefresh** before and after the wheel edit to put the revised mesh on the original pose track. These renders both show frame 30 at recorded tick 180. The wheel radius changes from 0.29 m on the left to 0.39 m on the right. The tests verify the take hash, recorded poses, event timing, and PCM mix, then decode both 90-frame deliveries. [Rebind walkthrough](docs/language.md#replace-appearance-in-a-take) · [Conformance tests](test/conformance.test.mjs)
+
+![The same recorded third checkpoint with the original wheels on the left and larger wheels on the right](docs/media/appearance-rebind.png)
 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.
 

@@ -37,6 +37,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
   const assets = [];
   const contents = new Map();
   const identities = new WeakMap();
+  const objectRigs = new Map();
+  const rigs = [];
   let assetParts = 0;
   let eventBytes = 0;
   let count = 0;
@@ -60,8 +62,18 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     if (stage) {
       const { view, background, objects } = snapshot.scene;
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(({ id, mesh, position, yaw, scale }) =>
-        [id, meshIndex(mesh), ...position, yaw, scale])]);
+      samples.push([view, background, objects.map(({ id, mesh, position, yaw, scale, rig }) => {
+        if (!objectRigs.has(id)) {
+          objectRigs.set(id, rig);
+          if (rig) {
+            if (rigs.length === 256) throw new Diagnostic('RG405', 'A stage take can record at most 256 rigid rig bindings.');
+            rigs.push({ name: id, channels: core.rigChannels('riffglass.stage-take/1'), rig });
+          }
+        } else if (objectRigs.get(id) !== rig && !core.sameRigidRig(objectRigs.get(id), rig)) {
+          throw new Diagnostic('RG405', `Recorded object ${id} changed its rigid rig or sockets during the take.`);
+        }
+        return [id, meshIndex(mesh), ...position, yaw, scale];
+      })]);
     } else {
       if ((count += snapshot.tiles.length) > maximumTiles) throw new Diagnostic('RG405', 'The grid take exceeds 128,000 captured tiles.');
       samples.push(snapshot.tiles.map(({ x, y, color }) => [x, y, color]));
@@ -94,6 +106,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       format: `riffglass.${game.kind}-take/1`, game: game.id, version: game.version, tickRate: game.tickRate,
       startTick: 0, endTick, binding: { id: `${game.id}/${stage ? 'stage' : 'board'}`, name: stage ? 'Stage' : 'Board' },
       scene: stage ? { assets } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
+      ...(rigs.length && { rigs }),
       ...(sounds.length && { audio: capturedGameAudio(sounds, cues) }),
     },
     replay: {
