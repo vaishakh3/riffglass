@@ -24,6 +24,7 @@
     "templates/*/*.rg",
     "templates/*/riffglass*.json",
     "templates/*/solve.json",
+    "templates/*/variants.json",
     "docs"
   ],
   "devDependencies": {

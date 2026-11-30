@@ -499,16 +499,22 @@ export function createGraphics() {
     surface.blit(sprites.sheet, sprites.frames[(direction + 8) % 8], x, roverY, scale / sprites.scale);
   }
 
-  function card(surface, scene) {
-    const { width: w, height: h } = surface;
-    backdrop(surface, Math.round(h * 0.71));
+  function cardText(scene, w, h) {
     const scale = Math.max(1, Math.floor(Math.min(h / 17, (w - 30) / Math.max(1, [...scene.title].length * 6))));
     const small = Math.max(1, Math.min(Math.ceil(h / 105), Math.floor((w - 20) / Math.max(1, [...scene.subtitle].length * 6))));
     const y = Math.round(h * 0.41);
+    return [{ text: scene.title, y, scale }, { text: scene.subtitle, y: y + scale * 5 + Math.round(h * 0.065), scale: small }];
+  }
+
+  function card(surface, scene) {
+    const { width: w, height: h } = surface;
+    const [title, subtitle] = cardText(scene, w, h);
+    const { y } = title;
+    backdrop(surface, Math.round(h * 0.71));
     surface.rect(0, y - h * 0.12, w, h * 0.37, ink);
     surface.rect(0, y - h * 0.12, w * scene.progress, 2, pink);
-    surface.text(scene.title, w / 2, y, scale, lime, 'center');
-    surface.text(scene.subtitle, w / 2, y + scale * 5 + Math.round(h * 0.065), small, white, 'center');
+    surface.text(title.text, w / 2, title.y, title.scale, lime, 'center');
+    surface.text(subtitle.text, w / 2, subtitle.y, subtitle.scale, white, 'center');
   }
 
   const showcaseBounds = new WeakMap();
@@ -539,11 +545,48 @@ export function createGraphics() {
     layer(surface, items);
   }
 
+  function captionText(text, w, h) {
+    const scale = Math.max(1, Math.min(Math.ceil(h / 125), Math.floor((w - 24) / ([...text].length * 6))));
+    return { text, y: h - 7 * scale, scale };
+  }
+
   function drawCaption(surface, text) {
     const { width: w, height: h } = surface;
-    const scale = Math.max(1, Math.min(Math.ceil(h / 125), Math.floor((w - 24) / ([...text].length * 6))));
+    const { y, scale } = captionText(text, w, h);
     surface.rect(0, h - 9 * scale, w, 9 * scale, black);
-    surface.text(text, w / 2, h - 7 * scale, scale, white, 'center');
+    surface.text(text, w / 2, y, scale, white, 'center');
+  }
+
+  function labelText(scene, w, h) {
+    const fit = w / Math.max(1, [...scene.text].length * 6);
+    const scale = Math.max(1, Math.floor(Math.min(scene.size / 5, h / 5, fit)));
+    return { text: scene.text, y: (h - scale * 5) / 2, scale };
+  }
+
+  function measureSceneText(scene, w, h) {
+    const entries = [];
+    if (scene.kind === 'card') {
+      const [title, subtitle] = cardText(scene, w, h);
+      entries.push(['title', title], ['subtitle', subtitle]);
+    }
+    if (scene.kind === 'label') entries.push(['label', labelText(scene, w, h)]);
+    if (scene.caption !== undefined) entries.push(['caption', captionText(scene.caption, w, h)]);
+    return entries.map(([role, { text, y, scale }]) => {
+      const letters = [...text.toUpperCase()];
+      const width = Math.max(0, (letters.length * 6 - 1) * scale);
+      return {
+        role, text, width, height: scale * 5, overflow: Boolean(text) && (width > w || y < 0 || y + scale * 5 > h),
+        unsupported: [...new Set(letters.filter(glyph => glyph !== ' ' && !Object.hasOwn(font, glyph)))].slice(0, 8),
+      };
+    });
+  }
+
+  function layerBounds(rectangle, w, h) {
+    const x = Math.round(rectangle.x * w);
+    const y = Math.round(rectangle.y * h);
+    const width = Math.min(w, Math.round((rectangle.x + rectangle.width) * w)) - x;
+    const height = Math.min(h, Math.round((rectangle.y + rectangle.height) * h)) - y;
+    return { x, y, width, height };
   }
 
   function cameraBasis(view) {
@@ -662,10 +705,7 @@ export function createGraphics() {
     if (scene.kind === 'layered') {
       draw(surface, scene.base);
       for (const { scene: overlay, rectangle, opacity } of scene.layers) {
-        const x = Math.round(rectangle.x * surface.width);
-        const y = Math.round(rectangle.y * surface.height);
-        const width = Math.min(surface.width, Math.round((rectangle.x + rectangle.width) * surface.width)) - x;
-        const height = Math.min(surface.height, Math.round((rectangle.y + rectangle.height) * surface.height)) - y;
+        const { x, y, width, height } = layerBounds(rectangle, surface.width, surface.height);
         if (width <= 0 || height <= 0) continue;
         const layer = raster(width, height);
         draw(layer, overlay);
@@ -673,9 +713,8 @@ export function createGraphics() {
       }
     }
     else if (scene.kind === 'label') {
-      const fit = surface.width / Math.max(1, [...scene.text].length * 6);
-      const scale = Math.max(1, Math.floor(Math.min(scene.size / 5, surface.height / 5, fit)));
-      surface.text(scene.text, surface.width / 2, (surface.height - scale * 5) / 2, scale, scene.color, 'center');
+      const { text, y, scale } = labelText(scene, surface.width, surface.height);
+      surface.text(text, surface.width / 2, y, scale, scene.color, 'center');
     }
     else if (scene.kind === 'card') card(surface, scene);
     else if (scene.kind === 'showcase') showcase(surface, scene);
@@ -698,5 +737,5 @@ export function createGraphics() {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, texturePixels,
-    requiresSoftwareRace, drawCaption, draw };
+    requiresSoftwareRace, drawCaption, draw, layerBounds, measureSceneText };
 }

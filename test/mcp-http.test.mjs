@@ -103,6 +103,13 @@ test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-o
     const project = await success('project');
     assert.equal(project.name, 'Stage Workshop');
     assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
+    const batch = await success('batch_preflight', { spec: {
+      format: 'riffglass.batch/1', id: 'signal', variants: [
+        { id: 'film', target: 'KineticSignal', expect: { duration: '5', captions: ['KINETIC SIGNAL'] } },
+      ],
+    } });
+    assert.equal(batch.status, 'ready');
+    assert.equal(batch.variants[0].actual.frames, 150);
     const manifest = await client.readResource({ uri: 'riffglass://project/manifest' });
     assert.equal(JSON.parse(manifest.contents[0].text).entry, 'main.rg');
     const checked = await success('check', { target: 'DockingBay' });

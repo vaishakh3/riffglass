@@ -24,6 +24,7 @@ Usage: riffglass <command> [target] [options]
   replay <game> <path>   Verify a saved input replay
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
+  render-batch <spec>    Deliver variants from local JSON (use - for stdin)
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
   ingest-sequence <pattern>  Materialize a consecutive range of PNG or JPEG frames
   bundle                Bundle a reusable package from riffglass.package.json
@@ -37,7 +38,7 @@ Options:
   --project <directory>  Use this project (working directory by default)
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
-  --check                With fmt, exit 1 if any selected file needs formatting
+  --check                Check formatting or preflight a render batch without writes
   --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
@@ -77,6 +78,17 @@ function closeOnSignal(close) {
   process.once('SIGTERM', stop);
 }
 
+async function standardInput(limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    size += chunk.length;
+    if (size > limit) throw new Diagnostic('RG436', `A batch spec can use up to ${limit} bytes.`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
+
 try {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -98,7 +110,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'],
@@ -114,7 +126,8 @@ try {
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
-        command === 'render' || (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
+        command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
+        (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
@@ -127,7 +140,9 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
-    if (command !== 'fmt' && values.check !== undefined) throw new Diagnostic('RG000', '--check is only available for fmt.');
+    if (!['fmt', 'render-batch'].includes(command) && values.check !== undefined) {
+      throw new Diagnostic('RG000', '--check is only available for fmt and render-batch.');
+    }
     for (const option of ['profile', 'runtime', 'offline']) {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
     }
@@ -200,6 +215,19 @@ try {
       const { installPackages } = await import('../src/packages.mjs');
       const resolved = installPackages(values.project ?? '.');
       report(resolved, `Installed ${resolved.dependencies.length} package(s) and wrote ${resolved.output}`);
+    } else if (command === 'render-batch') {
+      const { batchSpecLimit, preflightBatch, renderBatch } = await import('../src/batch.mjs');
+      const spec = name === '-' ? await standardInput(batchSpecLimit) : name;
+      const options = { renderer: values.renderer, chrome: values.chrome };
+      const result = values.check ? preflightBatch(values.project ?? '.', spec, options) :
+        await renderBatch(values.project ?? '.', spec, options);
+      const summary = result.variants.flatMap(variant => [
+        `${variant.id} · ${variant.status}${variant.delivery ? ' → ' + variant.delivery.output : ''}`,
+        ...variant.diagnostics.flatMap(({ code, message, notes }) => [`  ${code}: ${message}`, ...notes.map(note => '    ' + note)]),
+      ]);
+      if (result.report) summary.push(`Report → ${result.report}`);
+      report(result, summary.join('\n'));
+      if (!['ready', 'succeeded'].includes(result.status)) process.exitCode = 1;
     } else {
       const directory = values.project ?? (command === 'demo' ? fileURLToPath(template) : '.');
       const project = loadProject(directory, sources);

@@ -10,8 +10,10 @@ import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
+import { preflightBatch } from '../batch.mjs';
 import {
-  controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob, waveformInput,
+  batchInput, batchSource, controlInput, controlPreviewInput, editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
+  validateJob, waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -29,7 +31,7 @@ const mimeTypes = new Map([
 ]);
 
 function artifacts(job) {
-  if (job.status !== 'succeeded') return [];
+  if (!job.files) return [];
   return job.files.map((file, index) => ({
     ...file, mimeType: mimeTypes.get(extname(file.path)) ?? 'application/octet-stream',
     ...(file.sha256 ? { uri: `riffglass://job/${job.id}/artifact/${index}` } : {}),
@@ -90,6 +92,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_check', 'Check project source, or evaluate reachable inputs to preflight one target.',
       z.strictObject({ target: targetName.optional() }), readOnly,
       ({ target }) => result(target ? project.inspect(target) : project.describe()));
+    tool(server, 'riffglass_batch_preflight', 'Check a project-local or inline film variant spec and return timing, captions, and per-variant diagnostics without writing files.',
+      batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
     tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
@@ -146,7 +150,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media or numbered image sequence import, capture, replay, or render. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media import, capture, replay, render, or batch delivery. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           validateJob(args, allowGPU);
           return result(jobs.start(args));

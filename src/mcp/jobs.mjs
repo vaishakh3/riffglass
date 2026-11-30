@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Diagnostic } from '../diagnostic.mjs';
 import { hash } from '../project.mjs';
+import { batchSource } from '../workspace-input.mjs';
 import { artifactPath, compareJobs, historyLimit, jobHistory, readArtifact, terminal } from './history.mjs';
 
 const cli = fileURLToPath(new URL('../../bin/riffglass.mjs', import.meta.url));
@@ -12,8 +13,9 @@ export const artifactLimit = 4 * 1024 * 1024;
 const childEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'RIFFGLASS_MCP_TOKEN'));
 
 function snapshotArtifacts(root, result) {
-  const outputs = Array.isArray(result) ? result : [result];
-  const paths = [...new Set(outputs.flatMap(item => ['output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
+  const outputs = result?.format === 'riffglass.batch-report/1' ? [result, ...result.variants.map(variant => variant.delivery)] :
+    Array.isArray(result) ? result : [result];
+  const paths = [...new Set(outputs.flatMap(item => ['report', 'specSnapshot', 'output', 'audio', 'manifest', 'object', 'replay'].map(key => item?.[key]))
     .filter(path => typeof path === 'string' && artifactPath.test(path)))];
   let availableBytes = 16 * 1024 * 1024;
   return paths.slice(0, 256).map(path => {
@@ -38,6 +40,8 @@ function commandArguments(request, chrome) {
   if (kind === 'ingest-sequence') return [kind, request.pattern, '--count', String(request.count), '--rate', request.rate,
     ...(request.first === undefined ? [] : ['--first', String(request.first)])];
   if (kind === 'replay') return [kind, target, request.path];
+  if (kind === 'render-batch') return [kind, request.path ?? '-', ...(request.renderer ? ['--renderer', request.renderer] : []),
+    ...(request.renderer === 'webgl' && chrome ? ['--chrome', chrome] : [])];
   const args = [kind, target];
   if (kind === 'capture') {
     if (request.path) args.push('--out', request.path);
@@ -111,8 +115,14 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
     job.startedAt = new Date().toISOString();
     active = job;
     const child = spawn(process.execPath, [cli, ...commandArguments(job.request, chrome), '--project', root, '--json'], {
-      cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32', env: childEnvironment(),
+      cwd: root, stdio: [job.input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      windowsHide: true, detached: process.platform !== 'win32', env: childEnvironment(),
     });
+    if (job.input) {
+      child.stdin.on('error', () => { /* The child can exit while its input is being sent. */ });
+      child.stdin.end(job.input);
+      job.input = undefined;
+    }
     job.child = child;
     let stdout = Buffer.alloc(0);
     let stderr = Buffer.alloc(0);
@@ -141,10 +151,15 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
       clearTimeout(forceTimeout);
       if (job.status === 'cancelling') {
         finish(job, 'cancelled');
-      } else if (code === 0 && !reason) {
+      } else if (!reason && (code === 0 || (code === 1 && job.kind === 'render-batch' && stdout.length))) {
         try {
           const result = JSON.parse(stdout.toString('utf8'));
-          finish(job, 'succeeded', { result, files: snapshotArtifacts(root, result) });
+          const files = snapshotArtifacts(root, result);
+          if (code === 0) finish(job, 'succeeded', { result, files });
+          else if (result.format === 'riffglass.batch-report/1' && ['partial', 'failed'].includes(result.status)) {
+            finish(job, 'failed', { result, files,
+              diagnostic: { code: 'RG437', message: 'Some batch variants did not deliver. See the batch report.', notes: [] } });
+          } else throw new Diagnostic('RG413', 'Invalid batch result.');
         } catch {
           finish(job, 'failed', { diagnostic: { code: 'RG413', message: 'The toolchain returned an invalid job result.', notes: [] } });
         }
@@ -162,7 +177,9 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
 
   function start(request) {
     if (closed || queue.length >= maxQueue) throw new Diagnostic('RG412', 'The job queue is full or closed.');
-    const record = { id: randomUUID(), kind: request.kind, target: request.target, request, status: 'queued', createdAt: new Date().toISOString(), waiters: new Set() };
+    const source = request.kind === 'render-batch' ? batchSource(request) : undefined;
+    const record = { id: randomUUID(), kind: request.kind, target: request.target, request,
+      input: Buffer.isBuffer(source) ? source : undefined, status: 'queued', createdAt: new Date().toISOString(), waiters: new Set() };
     jobs.set(record.id, record);
     queue.push(record);
     launch();

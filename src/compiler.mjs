@@ -764,6 +764,9 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (item.path.split('/').some(part => !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) || part.endsWith('.'))) {
       fail('RG203', 'Export paths must be relative and use portable filenames.', item);
     }
+    if (item.path.split('/')[0].toLowerCase() === '_batches') {
+      fail('RG203', 'The _batches directory is reserved for batch film delivery.', item);
+    }
     const extension = { Mesh: '.glb', Video: '.mp4', Game: '.html' }[decl.type];
     if (!item.path.endsWith(extension)) fail('RG203', `${decl.type} exports use ${extension}.`, item);
     if (item.fps) {

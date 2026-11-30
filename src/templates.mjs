@@ -14,7 +14,7 @@ export function templateDirectory(name) {
 export function initializeProject(directory, name = 'rover-rally') {
   const template = templateDirectory(name);
   const root = resolve(directory);
-  const extra = { 'rover-rally': ['kit.rg'], game: ['solve.json'], stage: ['solve.json'] };
+  const extra = { 'rover-rally': ['kit.rg'], motion: ['variants.json'], game: ['solve.json'], stage: ['solve.json'] };
   const files = [...sharedFiles, ...(extra[name] ?? [])];
   const sources = files.map(path => {
     const destination = resolve(root, path);

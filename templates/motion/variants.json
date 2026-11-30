@@ -1,0 +1,39 @@
+{
+  "format": "riffglass.batch/1",
+  "id": "orbit-study",
+  "variants": [
+    {
+      "id": "english-landscape",
+      "target": "OrbitStudy",
+      "size": "320x180",
+      "expect": {
+        "dimensions": [320, 180],
+        "duration": "15",
+        "frames": 450,
+        "audioSamples": 720000,
+        "firstMediaSample": null,
+        "captions": ["SURVEY STATION", "WIDE CONFIGURATION"]
+      }
+    },
+    {
+      "id": "spanish-portrait",
+      "target": "OrbitStudy",
+      "portrait": true,
+      "size": "180x320",
+      "controls": {
+        "main.rg#editionTitle": "ESTUDIO ORBITAL",
+        "main.rg#stationCaption": "PUESTO DE SONDEO",
+        "main.rg#wideCaption": "CONFIGURACION ANCHA",
+        "main.rg#accentColor": "#a88df4"
+      },
+      "expect": {
+        "dimensions": [180, 320],
+        "duration": "15",
+        "frames": 450,
+        "audioSamples": 720000,
+        "firstMediaSample": null,
+        "captions": ["PUESTO DE SONDEO", "CONFIGURACION ANCHA"]
+      }
+    }
+  ]
+}

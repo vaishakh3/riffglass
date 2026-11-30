@@ -50,7 +50,7 @@ The local endpoint validates Host and Origin and requires the token on every req
 | --- | --- |
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
 | `--allow-write` | Adds template initialization and revision-checked source-file creation and replacement |
-| `--allow-jobs` | Adds project-local builds, package bundling and dependency installation, media import, scripted captures, replay checks, and film renders |
+| `--allow-jobs` | Adds project-local builds, package bundling and dependency installation, media import, scripted captures, replay checks, and single or batch film renders |
 | `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
 | `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
 
@@ -61,6 +61,7 @@ A host controls these launch options. Source operations are confined to the sele
 - In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, `game`, or `stage` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
+- Call `riffglass_batch_preflight` with a project-relative JSON `path` or an inline `spec` object to check each film edition before rendering. [Batch schema and partial results](batch.md)
 - Mesh checks return `asset` with bounds, units, and named parts with their resolved colors. In the `asset` template, change the `main.rg#creekSpan` control on `CreekCrossing` to regenerate the bridge while retaining its deck finish. [Named parts and material overrides](language.md#name-mesh-parts-and-override-materials)
 - Textured mesh checks also return `asset.textures` with content IDs and dimensions. A named part reports the IDs of its texture maps. The `inputs` object gives the materialized source paths and digests. [Texture inputs and bindings](language.md#map-a-texture-to-a-mesh)
 - Call `riffglass_source_read` for a file and its `sha256` revision. Pass that value as `expectedSha256` to `riffglass_edit_preview` along with the replacement `text`. Use `null` for a new file. A new module can be added before it is imported. The result reports whether it was reachable from the project entry during preflight.
@@ -85,6 +86,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
+{"operation":{"kind":"render-batch","path":"variants.json"}}
 {"operation":{"kind":"ingest","path":"footage.mp4"}}
 {"operation":{"kind":"ingest-sequence","pattern":"plates/shot-%04d.png","first":1001,"count":12,"rate":"30000/1001"}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
