@@ -54,6 +54,7 @@ Options:
   --size <WxH>           Override the even-numbered output dimensions
   --png-only             Save PNGs and WAV without encoding MP4
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
+  --stems                Include one sample-aligned WAV for each audio bus
   --profile <profile>    Package a release (default) or debug desktop game
   --runtime <zip>        Use a local copy of the pinned Electron desktop runtime
   --offline              Package with a verified runtime already on disk
@@ -100,7 +101,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
       frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
-      'audio-only': { type: 'boolean' },
+      'audio-only': { type: 'boolean' }, stems: { type: 'boolean' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
@@ -116,7 +117,7 @@ try {
   const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
-    chrome: values.chrome, audioOnly: values['audio-only'],
+    chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems,
   };
   if (values.version) console.log(version);
   else if (values.help || !command) console.log(help);
@@ -126,7 +127,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
         command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
@@ -306,7 +307,8 @@ try {
           const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
             result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`;
-          report(result, [`${result.output ?? result.sequence} · ${info}`, ...Object.values(result.subtitles ?? {})].join('\n'));
+          report(result, [`${result.output ?? result.sequence} · ${info}`,
+            ...Object.values(result.subtitles ?? {}), ...Object.values(result.stems ?? {})].join('\n'));
           break;
         }
         case 'export-subtitles': {

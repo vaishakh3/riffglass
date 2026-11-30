@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
 import { maxVideoFrames } from './project.mjs';
-import { maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
+import { audioRate, maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
 import { batchSpecLimit } from './batch.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
@@ -30,7 +30,13 @@ export const previewInput = targetInput.extend({
   width: z.number().int().min(64).max(960).default(320),
   height: z.number().int().min(64).max(540).default(180),
 });
-export const waveformInput = targetInput.extend({ bins: z.number().int().min(32).max(512).default(192) });
+const audioBusName = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/);
+export const waveformInput = targetInput.extend({ bins: z.number().int().min(32).max(512).default(192), bus: audioBusName.optional() });
+export const audioMeterInput = targetInput.extend({
+  bus: audioBusName.default('master'), fingerprint: digest.optional(),
+  startSample: z.number().int().min(0).max(audioRate * 3600).default(0),
+  sampleCount: z.number().int().min(1).max(audioRate * 30).default(audioRate * 30),
+});
 export const listInput = z.strictObject({ limit: z.number().int().min(1).max(64).default(20) });
 const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
@@ -54,6 +60,7 @@ export const jobInput = z.discriminatedUnion('kind', [
     kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
     frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
     size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(),
+    stems: z.boolean().optional(),
   }),
 ]);
 
@@ -61,6 +68,9 @@ export function validateJob(request, allowGPU) {
   if (request.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled for this session.');
   if (request.frame !== undefined && request.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
   if (request.range && request.range[0] >= request.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
+  if (request.stems && !request.audioOnly && (request.frame !== undefined || request.range !== undefined)) {
+    throw new Diagnostic('RG405', 'Stems need a full film or an audio-only delivery.');
+  }
   if (request.audioOnly && (request.portrait || request.size || request.pngOnly || request.renderer)) {
     throw new Diagnostic('RG405', 'WAV-only delivery does not accept picture sizing, renderer, or PNG options.');
   }

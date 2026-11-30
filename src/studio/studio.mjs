@@ -487,6 +487,9 @@ function showInspector() {
   get('job-capture').hidden = type !== 'Game';
   get('script-field').hidden = !(stage || grid);
   get('render-field').hidden = type !== 'Video';
+  const stems = Boolean(targetInfo?.audioBuses?.length);
+  get('stems-option').hidden = !stems;
+  if (!stems && targetInfo && get('render-profile').value === 'stems') get('render-profile').value = 'audio';
 }
 
 function showBindings() {
@@ -1144,7 +1147,12 @@ async function refreshJobs() {
       row.append(make('strong', job.target ? job.kind + ' · ' + job.target : job.kind), badge);
       li.append(row);
       if (job.diagnostic) li.append(make('span', job.diagnostic.message, 'job-file'));
-      for (const file of (jobDetails.get(job.id)?.files ?? []).slice(0, 3)) li.append(make('code', file.path, 'job-file'));
+      const detail = jobDetails.get(job.id);
+      const files = detail?.files ?? [];
+      const stems = new Set(Object.values(detail?.result?.stems ?? {}));
+      for (const [index, file] of files.entries()) {
+        if (index < 3 || stems.has(file.path)) li.append(make('code', file.path, 'job-file'));
+      }
       if (activeJobs.has(job.status) && job.status !== 'cancelling') {
         const cancel = make('button', 'Cancel');
         cancel.type = 'button';
@@ -1171,10 +1179,12 @@ async function launchJob(kind) {
   const operation = { kind, target: selected.name };
   if (kind === 'capture' && (targetInfo?.grid || targetInfo?.stage)) operation.input = get('script').value;
   if (kind === 'render') {
-    if (get('render-profile').value === 'portrait') operation.portrait = true;
-    if (get('render-profile').value === 'frames') operation.pngOnly = true;
-    if (get('render-profile').value === 'audio') operation.audioOnly = true;
-    if (get('render-profile').value === 'webgl') operation.renderer = 'webgl';
+    const profile = get('render-profile').value;
+    if (profile === 'portrait') operation.portrait = true;
+    if (profile === 'frames') operation.pngOnly = true;
+    if (profile === 'audio' || profile === 'stems') operation.audioOnly = true;
+    if (profile === 'stems') operation.stems = true;
+    if (profile === 'webgl') operation.renderer = 'webgl';
   }
   try {
     await api('job_start', operation);

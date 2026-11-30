@@ -69,7 +69,7 @@ A host controls these launch options. Source operations are confined to the sele
 - When source writes are enabled, call `riffglass_edit_apply` with the same argument shape. It checks the revision again before replacing the file. A stale revision produces diagnostic `RG411`.
 - Use `controls` from a target check to discover authored labels, kinds, units, ranges, and revisions. Call `riffglass_control_preview` with `target`, control `id`, typed `value` in the displayed unit, and `expectedSha256`. Include the inspected `fingerprint` to check the whole target revision. An optional `frame` returns the candidate PNG with the source diff. When writes are enabled, call `riffglass_control_apply` with the same edit arguments and omit `frame`. [Control declaration contract](language.md#author-inspector-controls)
 - For a film, call `riffglass_preview_frame` with the target name and a zero-based frame. It returns timing and SHA-256 metadata alongside an image content block that a compatible client can display.
-- Call `riffglass_audio_peaks` for per-channel peak levels from the first 30 seconds. Video preflight also reports the position and bounds of picture overlays.
+- Call `riffglass_audio_peaks` for a waveform of the first 30 seconds. Call `riffglass_audio_meter` for sample peaks and clipping counts over a sample window of up to 30 seconds. Both accept an optional `bus` from the target check's `audioBuses`. [Meter inputs and delivery](audio-mix.md#read-or-render-a-mix-over-mcp)
 - Call `riffglass_save_migration_preview` with `{"target":"DockingBay","path":"player.rgsave"}` to check a portable save and preview its upgrade. It returns the input hash, preserved tick, versions, schema change, and state field differences. The path must resolve inside the selected project. This tool is available to read-only sessions. [Save upgrade contract](language.md#upgrade-a-save)
 
 Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
@@ -87,6 +87,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
+{"operation":{"kind":"render","target":"DockReview","range":[12,18],"audioOnly":true,"stems":true}}
 {"operation":{"kind":"render-batch","path":"variants.json"}}
 {"operation":{"kind":"ingest-font","path":"Brand-Regular.ttf"}}
 {"operation":{"kind":"ingest-subtitles","path":"dialogue.vtt"}}

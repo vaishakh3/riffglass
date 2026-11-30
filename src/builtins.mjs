@@ -39,6 +39,8 @@ export const builtins = {
   ], result: 'Typography' },
   subtitleCue: { params: [parameter('start', 'Time'), parameter('end', 'Time'), parameter('text', 'String')], result: 'SubtitleCue' },
   subtitles: { params: [parameter('cues', 'List<SubtitleCue>')], result: 'SubtitleTrack' },
+  audioBus: { params: [parameter('name', 'String'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0)], result: 'AudioBus' },
+  audioKey: { params: [parameter('time', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0)], result: 'AudioKey' },
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
@@ -138,6 +140,7 @@ export const methods = {
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
     narrate: { params: [
       parameter('source', 'Media'), parameter('at', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
+      parameter('bus', 'AudioBus', null),
     ], result: 'Clip' },
     overlay: { params: [
       parameter('clip', 'Clip'), parameter('at', 'Time'), parameter('opacity', 'Float', 1),
@@ -147,6 +150,8 @@ export const methods = {
     audioGain: { params: [
       parameter('gain', 'Float'), parameter('fadeIn', 'Time', 0), parameter('fadeOut', 'Time', 0),
     ], result: 'Clip' },
+    withAudioBus: { params: [parameter('bus', 'AudioBus')], result: 'Clip' },
+    audioAutomation: { params: [parameter('keys', 'List<AudioKey>')], result: 'Clip' },
   },
 };
 

@@ -3,7 +3,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
-import { describeAsset, framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
+import { createAudioMeter, describeAsset, describeAudioMeter, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
@@ -11,6 +11,11 @@ import { applyControlPatch, controlPatch } from '../control-value.mjs';
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
 const subtitleView = ({ start, end, text, burn }) => ({ start: core.show(start), end: core.show(end), text, burn });
+function checkAudioBus(timeline, bus) {
+  if (bus && bus !== 'master' && !timeline.audioBuses.some(entry => entry.name === bus)) {
+    throw new Diagnostic('RG440', `The film has no audio bus named ${bus}.`);
+  }
+}
 
 export function sourcePath(path) {
   if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
@@ -109,6 +114,7 @@ export function projectService(directory) {
       ...output, fps: core.show(plan.fps), duration: core.show(timeline.duration),
       frames: Number(core.ceil(core.mul(timeline.duration, plan.fps))),
       ...(timeline.subtitles.length && { subtitleCues: timeline.subtitles.length }),
+      ...(timeline.audioBuses.length && { audioBuses: timeline.audioBuses }),
       ...(Number.isSafeInteger(samples) && (timeline.audio.length || timeline.cueSegments.length) ? {
         playbackAudio: { rate: audioRate, samples },
       } : {}),
@@ -149,6 +155,7 @@ export function projectService(directory) {
       ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({
         start: core.show(layer.start), end: core.show(layer.end), sourceStart: core.show(layer.sourceStart),
         speed: core.show(layer.speed), gain: layer.gain, pan: layer.pan,
+        ...(layer.bus && { bus: layer.bus.name }),
         ...(layer.media.id && { sound: layer.media.id }),
       })) } : {}),
     };
@@ -202,13 +209,33 @@ export function projectService(directory) {
     return { bytes, meta: { target: item.name, frame: 0, time: '0', width, height, sha256: hash(bytes) } };
   }
 
-  function waveform(target, bins, fingerprint) {
+  function waveform(target, bins, fingerprint, bus) {
     const { item, plan } = findTarget(target, fingerprint);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
     const timeline = core.timeline(plan.value);
+    checkAudioBus(timeline, bus);
     const limit = core.fraction(30n);
     const until = core.compare(timeline.duration, limit) > 0 ? limit : timeline.duration;
-    return { target, duration: core.show(until), sampleRate: 48_000, peaks: waveformPeaks(timeline, until, bins) };
+    return { target, duration: core.show(until), sampleRate: audioRate, peaks: waveformPeaks(timeline, until, bins, audioRate, bus),
+      ...(bus && { bus }) };
+  }
+
+  function audioMeter({ target, bus = 'master', startSample = 0, sampleCount = audioRate * 30, fingerprint }) {
+    const { item, plan } = findTarget(target, fingerprint);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    checkAudioBus(timeline, bus);
+    const start = BigInt(startSample);
+    const total = sampleBoundary(timeline.duration, audioRate);
+    if (start >= total) throw new Diagnostic('RG426', 'The audio range begins outside the edit.');
+    const requestedEnd = start + BigInt(sampleCount);
+    const end = requestedEnd < total ? requestedEnd : total;
+    const meter = createAudioMeter();
+    for (const _ of wavBlocks(timeline, audioRate, start, end, { bus, meter })) {
+      // The streaming mixer updates the meter before yielding each block.
+    }
+    return { target, fingerprint: plan.fingerprint, bus, sampleRate: audioRate, sampleRange: [startSample, Number(end)],
+      ...describeAudioMeter(meter) };
   }
 
   function audioPreview(target, start, count, fingerprint) {
@@ -291,7 +318,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, subtitles, targetPicture, waveform, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, inspect, frame, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
