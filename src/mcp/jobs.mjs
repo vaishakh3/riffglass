@@ -9,6 +9,7 @@ const cli = fileURLToPath(new URL('../../bin/riffglass.mjs', import.meta.url));
 const maxQueue = 8;
 const outputLimit = 1024 * 1024;
 export const artifactLimit = 4 * 1024 * 1024;
+const childEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'RIFFGLASS_MCP_TOKEN'));
 
 function snapshotArtifacts(root, result) {
   const outputs = Array.isArray(result) ? result : [result];
@@ -54,7 +55,9 @@ function commandArguments(request, chrome) {
 function signalTree(child, signal) {
   if (!child?.pid) return;
   if (process.platform === 'win32') {
-    const processTree = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    const processTree = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore', windowsHide: true, env: childEnvironment(),
+    });
     processTree.on('error', () => child.kill(signal));
     processTree.unref();
     return;
@@ -104,7 +107,7 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
     job.startedAt = new Date().toISOString();
     active = job;
     const child = spawn(process.execPath, [cli, ...commandArguments(job.request, chrome), '--project', root, '--json'], {
-      cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32',
+      cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32', env: childEnvironment(),
     });
     job.child = child;
     let stdout = Buffer.alloc(0);
