@@ -1,9 +1,10 @@
 import { deflateSync } from 'node:zlib';
 import { endianness } from 'node:os';
 import { createGraphics } from './graphics.mjs';
+import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
 
-export const graphics = createGraphics();
+export const graphics = createGraphics(filmText);
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;

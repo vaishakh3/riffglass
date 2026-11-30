@@ -11,6 +11,7 @@ import { textureAsset, textureBudget, validateTextureAssets } from './texture-as
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
+import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
@@ -22,7 +23,8 @@ const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
-  Video: ['artifacts.mjs', 'jobs.mjs', 'game-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
+  Video: ['artifacts.mjs', 'jobs.mjs', 'game-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
+    'stage-gl.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -284,8 +286,10 @@ export function loadProject(directory, sources = new Map(), {
     const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
     const media = new Map();
     const textures = new Map();
+    const fonts = new Map();
     let mediaBytes = 0;
     let textureBytes = 0;
+    let fontBytes = 0;
     function readMedia(path, location) {
       const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
       if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
@@ -311,6 +315,22 @@ export function loadProject(directory, sources = new Map(), {
         return validateTake(parseJson(bytes, path, location), path, location, { hydrate: true });
       },
       readMedia,
+      readFont(path, location) {
+        const pin = typeof path === 'string' && fontPath.exec(path);
+        if (!pin) throw new Diagnostic('RG438', 'Use the pinned font path printed by riffglass ingest-font.', location);
+        if (fonts.has(path)) return fonts.get(path);
+        const bytes = get(path, fontLimit, location);
+        if ((fontBytes += bytes.length) > 2 * fontLimit || fonts.size === 16) {
+          throw new Diagnostic('RG438', 'A target supports up to 16 project fonts and 8 MiB of font data.', location);
+        }
+        if (hash(bytes) !== pin[1]) throw new Diagnostic('RG438', 'Font bytes do not match the pinned digest.', location);
+        const face = validateTypeface(bytes, location);
+        if (face.extension !== pin[2]) throw new Diagnostic('RG438', 'The pinned font extension differs from its format.', location);
+        const font = { key: pin[1], bytes };
+        fonts.set(path, font);
+        inputs.set(path, pin[1]);
+        return font;
+      },
       readTexture(path, location) {
         if (textures.has(path)) return textures.get(path);
         const texture = textureAsset(readMedia(path, location), location);

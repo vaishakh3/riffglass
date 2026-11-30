@@ -9,9 +9,9 @@ riffglass render-batch variants.json --check --json
 riffglass render-batch variants.json --json
 ```
 
-The two editions share the same Riffglass source. The Spanish portrait edition overrides the title, captions, and station color for that delivery. Both editions decoded to 450 frames at 30 fps. Their 48 kHz stereo WAV masters each contain 720,000 sample frames. The dimensions were 320 × 180 and 180 × 320. [Example spec](../templates/motion/variants.json) · [Independent decode test](../test/batch.test.mjs)
+The English landscape, Spanish portrait, and Arabic portrait editions share the same Riffglass source. Each portrait edition overrides the title, subtitle, captions, station color, and credit line. FFprobe decoded 450 video frames per edition at 30 fps. Their 48 kHz stereo WAV masters each contain 720,000 sample frames. The dimensions were 320 × 180 for landscape and 180 × 320 for portrait. [Example spec](../templates/motion/variants.json) · [Independent decode test](../test/batch.test.mjs)
 
-![Frames decoded from the English landscape and Spanish portrait editions of Orbit Study](media/orbit-batch.png)
+![Frames decoded from the English, Spanish, and Arabic editions of Orbit Study](media/orbit-batch.png)
 
 ## Specify an edition
 
@@ -28,7 +28,7 @@ The two editions share the same Riffglass source. The Spanish portrait edition o
       "controls": {
         "main.rg#editionTitle": "ESTUDIO ORBITAL",
         "main.rg#stationCaption": "PUESTO DE SONDEO",
-        "main.rg#wideCaption": "CONFIGURACION ANCHA",
+        "main.rg#wideCaption": "CONFIGURACIÓN ANCHA",
         "main.rg#accentColor": "#a88df4"
       },
       "expect": {
@@ -37,7 +37,7 @@ The two editions share the same Riffglass source. The Spanish portrait edition o
         "frames": 450,
         "audioSamples": 720000,
         "firstMediaSample": null,
-        "captions": ["PUESTO DE SONDEO", "CONFIGURACION ANCHA"]
+        "captions": ["PUESTO DE SONDEO", "CONFIGURACIÓN ANCHA"]
       }
     }
   ]
@@ -52,7 +52,7 @@ Each edition names a video export. Control keys are the declaration IDs from the
 
 ## Preflight and recovery
 
-`--check` evaluates source and pinned media without writing files. It checks title, subtitle, label and caption bounds against the delivery canvas or inset. The built-in bitmap font has limited glyph coverage. Preflight reports unsupported characters and empty or unsampled captions.
+`--check` evaluates source and pinned inputs without writing files. It checks title, subtitle, label and caption bounds against the delivery canvas or inset, including the shaped text's safe area. Preflight reports missing glyphs and empty or unsampled captions. [Typography and font coverage](typography.md)
 
 Fields under `expect` are optional assertions. `duration` is a string in seconds, such as `"3/2"`. `captions` matches up to 16 distinct visible caption strings from `.withCaption` in any order. `firstMediaSample` checks the earliest mixed pinned media at 48 kHz, including baked audio in current take formats. Use `null` when there are no pinned media windows. The report shows exact timeline and delivery spans. Picture rounds up to a whole frame and the WAV master rounds down to a whole stereo sample frame.
 

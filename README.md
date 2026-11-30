@@ -222,9 +222,9 @@ Import a numbered PNG or JPEG range with `riffglass ingest-sequence`. Riffglass 
 
 Use `overlay` for picture-in-picture or transparent text and `dissolve` for a linear-light transition with a stereo crossfade. The **SignalBroadcast** target ships a layered edit you can seek in Studio. [Compositing rules and example](docs/compositing.md)
 
-Run `riffglass render-batch variants.json` in the motion template to deliver English landscape and Spanish portrait edits from one source file. Preflight checks text fit, captions, pinned media, dimensions, and picture and audio timing. Both Orbit Study MP4s decoded to **450 frames at 30 fps**, with **15 seconds** of 48 kHz stereo audio. An MCP client can run the same spec inline and retrieve the successful editions from a partial batch. [Reproduce the deliveries](docs/batch.md)
+Run `riffglass render-batch variants.json` in the motion template to deliver English, Spanish, and Arabic editions from one project. Riffglass shapes Unicode text offline, supports pinned project fonts, and checks the shaped text against the layout before rendering. All three Orbit Study MP4s decoded to **450 frames at 30 fps**, with **15 seconds** of 48 kHz stereo audio. A separate conformance test matched every Arabic caption pixel across software and WebGL delivery. [Reproduce the deliveries](docs/batch.md) · [Typography guide](docs/typography.md)
 
-![Orbit Study at five seconds, with the English landscape cut in pink and Spanish portrait cut in lavender](docs/media/orbit-batch.png)
+![Orbit Study at nine seconds, with English landscape, accented Spanish portrait, and right-to-left Arabic portrait captions](docs/media/orbit-batch.png)
 
 Export a WAV master or a frame range with `riffglass render Film --audio-only`. At **30000/1001 fps**, the 54,000-frame conformance edit produced **86,486,400 stereo sample frames**. Four ranges rendered out of order matched the continuous PCM mix byte for byte. [Audio delivery and test fixture](docs/language.md#audio-only-delivery)
 

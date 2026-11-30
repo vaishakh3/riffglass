@@ -47,7 +47,7 @@ export Missing to "missing.mp4" at 24fps
       expect: { ...high, dimensions: [72, 128], captions: ['LISTO'] } },
     { id: 'missing', target: 'Missing' },
     { id: 'overflow', target: 'Edition', size: '72x128',
-      controls: { 'main.rg#inset': 'THIS OVERFLOWS THE NARROW OVERLAY', 'main.rg#caption': 'DÉJÀ VU' } },
+      controls: { 'main.rg#inset': 'THIS OVERFLOWS THE NARROW OVERLAY', 'main.rg#caption': '文字' } },
     { id: 'wrong-expectations', target: 'Edition', size: '128x72',
       expect: { duration: '1/5', frames: 5, audioSamples: 9000, firstMediaSample: 0, dimensions: [72, 128], captions: ['HELLO'] } },
   ] };

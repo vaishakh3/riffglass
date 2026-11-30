@@ -394,6 +394,9 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'textureFile':
           if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return host.readTexture(a, loc);
+        case 'fontFile':
+          if (!host.readFont) fault('RG304', 'Font I/O is only available from the film project host.', loc);
+          return host.readFont(a, loc);
         case 'soundFile': {
           if (!host.readMedia) fault('RG304', 'Sound I/O is only available from the project host.', loc);
           const media = host.readMedia(a, loc);
@@ -424,6 +427,14 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'card':
           if (compare(c, zero) <= 0) fault('RG302', 'Card duration must be positive.');
           return { kind: 'card', title: a, subtitle: b, duration: c };
+        case 'typography': {
+          if (a.length > 4 || !['start', 'center', 'end'].includes(b) || !['auto', 'ltr', 'rtl'].includes(c) ||
+              !Number.isFinite(d) || d < 0 || d > 0.25 || ![e, f].every(value => colorPattern.test(value)) ||
+              !/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,5}$/.test(g)) {
+            fault('RG438', 'Typography needs up to four fonts, a supported alignment and direction, a safe area from 0 to 0.25, six-digit caption colors, and a language tag.', loc);
+          }
+          return { fonts: a, align: b, direction: c, safeArea: d, captionColor: e, captionBackground: f, locale: g };
+        }
         case 'showcase':
           if (compare(b, zero) <= 0) fault('RG302', 'Showcase duration must be positive.');
           return { kind: 'showcase', mesh: a, duration: b };
@@ -679,6 +690,7 @@ export function createCore(collisionFactory = createCollision3d) {
           fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
           break;
         case 'withCaption': return { ...target, caption: a };
+        case 'withTypography': return { ...target, typography: a };
         case 'narrate':
           if (a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
           if (compare(b, zero) < 0 || compare(b, target.duration) >= 0) {
@@ -971,20 +983,21 @@ export function createCore(collisionFactory = createCollision3d) {
       });
     }
 
-    function flatten(output, clip, from, until, outerSpeed, caption, depth, envelopes) {
+    function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, envelopes) {
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
       const speed = clip.speed ?? one;
       const effectiveSpeed = mul(outerSpeed, speed);
       const sourceStart = mul(from, speed);
       const sourceEnd = mul(until, speed);
       const inheritedCaption = caption ?? clip.caption;
+      const style = clip.typography ?? typography;
       if (clip.kind === 'trim') {
-        flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+        flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
         return;
       }
       if (clip.kind === 'narration') {
         addAudio(output, clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed, envelopes, clip.gain, clip.pan);
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
         return;
       }
       if (clip.kind === 'audio-gain') {
@@ -993,19 +1006,19 @@ export function createCore(collisionFactory = createCollision3d) {
         const volume = {
           start, end, gain: clip.gain, fadeIn: div(clip.fadeIn, effectiveSpeed), fadeOut: div(clip.fadeOut, effectiveSpeed),
         };
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, [...envelopes, volume]);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, [...envelopes, volume]);
         return;
       }
       if (clip.kind === 'layered') {
         const outset = output.duration;
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
         const first = maximum(sourceStart, clip.at);
         const last = minimum(sourceEnd, add(clip.at, clip.overlay.duration));
         if (compare(first, last) >= 0 || !clip.opacity && !clip.sound) return;
         if (++layers > 1024 || output.layerDepth >= 8) fault('RG307', 'The composition exceeds its overlay budget.');
         const start = add(outset, div(sub(first, sourceStart), effectiveSpeed));
         const branch = track(add(output.origin, start), output.audible && clip.sound, output.layerDepth + 1);
-        flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, depth + 1, envelopes);
+        flatten(branch, clip.overlay, sub(first, clip.at), sub(last, clip.at), effectiveSpeed, undefined, style, depth + 1, envelopes);
         output.overlays.push({
           start, end: add(start, branch.duration), track: branch, opacity: clip.opacity, rectangle: clip.rectangle,
           fadeStart: sub(start, div(sub(first, clip.at), effectiveSpeed)), fade: div(clip.fade, effectiveSpeed),
@@ -1019,7 +1032,7 @@ export function createCore(collisionFactory = createCollision3d) {
           const first = maximum(sourceStart, childStart);
           const last = minimum(sourceEnd, childEnd);
           if (compare(first, last) < 0) {
-            flatten(output, child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, depth + 1, envelopes);
+            flatten(output, child, sub(first, childStart), sub(last, childStart), effectiveSpeed, inheritedCaption, style, depth + 1, envelopes);
           }
           if (compare(childEnd, sourceEnd) >= 0) break;
           childStart = childEnd;
@@ -1028,7 +1041,7 @@ export function createCore(collisionFactory = createCollision3d) {
       }
 
       const outputDuration = div(sub(until, from), outerSpeed);
-      const leaf = { ...clip, duration: outputDuration, caption: inheritedCaption };
+      const leaf = { ...clip, duration: outputDuration, caption: inheritedCaption, ...(style && { typography: style }) };
       if (clip.kind === 'take') {
         leaf.start = add(clip.start, sourceStart);
         leaf.end = add(clip.start, sourceEnd);
@@ -1118,6 +1131,7 @@ export function createCore(collisionFactory = createCollision3d) {
         fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(output.duration)}s).`);
       }
       const base = sampleLeaf(segment, time);
+      if (segment.clip.typography) base.typography = segment.clip.typography;
       const layers = [];
       for (const layer of output.overlays) {
         if (!layer.opacity || compare(time, layer.start) < 0 || compare(time, layer.end) >= 0) continue;
@@ -1133,7 +1147,7 @@ export function createCore(collisionFactory = createCollision3d) {
 
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
     const output = track();
-    for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, 0, []);
+    for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, undefined, 0, []);
     return {
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments,
       sample: time => sampleTrack(output, time, { active: 0 }),

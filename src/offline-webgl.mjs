@@ -3,6 +3,7 @@ import { createChaseEngine } from './chase.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { graphics, png } from './artifacts.mjs';
 
 function startOfflinePage(width, height, graphics, createChaseEngine, createWebGLBatch, createStageRenderer) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
@@ -70,26 +71,37 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     return data.slice(data.indexOf(',') + 1);
   }
 
-  function picture(renderer, caption) {
-    if (!caption) return encodePng(renderer.canvas);
+  async function decodeCaptions(tiles) {
+    return new Map(await Promise.all(tiles.map(async ([id, { data, x, y }]) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      return [id, { image, x, y }];
+    })));
+  }
+
+  function picture(renderer, caption, shaped) {
+    if (!caption && !shaped) return encodePng(renderer.canvas);
     context.drawImage(renderer.canvas, 0, 0);
-    context.drawImage(drawCaption(caption), 0, 0);
+    if (shaped) context.drawImage(shaped.image, shaped.x, shaped.y);
+    else context.drawImage(drawCaption(caption), 0, 0);
     return encodePng(composite);
   }
 
-  window.renderRaceFrames = async (definitions, frames) => {
+  window.renderRaceFrames = async (definitions, frames, tiles) => {
     const games = new Map(definitions);
+    const captions = await decodeCaptions(tiles);
     const pngs = [];
-    for (const { scene, state, camera, eventAge, caption } of frames) {
+    for (const { scene, state, camera, eventAge, caption, captionTile } of frames) {
       const renderer = getRenderer(scene, games.get(scene));
       if (renderer.gl.isContextLost()) throw new Error('Chrome lost its WebGL2 context during export.');
       renderer.render(state, camera, eventAge ?? Infinity);
-      pngs.push(picture(renderer, caption));
+      pngs.push(picture(renderer, caption, captions.get(captionTile)));
     }
     return Promise.all(pngs);
   };
 
-  window.renderStageFrames = async (definitions, frames) => {
+  window.renderStageFrames = async (definitions, frames, tiles) => {
     stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true });
     if (!stage || stage.gl.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
     const meshes = new Map(definitions.map(([id, mesh]) => [id, stageMeshes.get(id) ?? mesh]));
@@ -98,10 +110,11 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
       stageMeshes.set(id, mesh);
     }
     while (stageMeshes.size > 256) stageMeshes.delete(stageMeshes.keys().next().value);
+    const captions = await decodeCaptions(tiles);
     const pngs = [];
-    for (const { view, background, objects, caption } of frames) {
+    for (const { view, background, objects, caption, captionTile } of frames) {
       stage.render({ view, background, objects: objects.map(object => ({ ...object, mesh: meshes.get(object.mesh) })) });
-      pngs.push(picture(stage, caption));
+      pngs.push(picture(stage, caption, captions.get(captionTile)));
     }
     return Promise.all(pngs);
   };
@@ -141,16 +154,36 @@ export async function openOfflineWebGL(width, height, executablePath) {
     let secondary;
     const definitions = new WeakMap();
     const meshIds = new WeakMap();
+    const captionImages = new WeakMap();
     let nextScene = 0;
     let nextMesh = 0;
     return {
       profile: { backend: 'webgl2', chrome: browser.version(), ...profile },
       async render(shots) {
         const used = new Map();
+        const tiles = new Map();
+        const ids = new Map();
+        function captionData(scene) {
+          if (!scene.caption) return {};
+          const row = graphics.shapedCaption(scene.caption, scene.typography, width, height);
+          if (!row) return { caption: scene.caption };
+          if (!row.tile) return {};
+          if (!ids.has(row.tile)) {
+            let data = captionImages.get(row.tile);
+            if (!data) {
+              data = png(row.tile).toString('base64');
+              captionImages.set(row.tile, data);
+            }
+            const id = ids.size;
+            ids.set(row.tile, id);
+            tiles.set(id, { data, x: row.x, y: row.y });
+          }
+          return { captionTile: ids.get(row.tile) };
+        }
         const stage = shots[0]?.kind === 'scene3d';
-        const frames = stage ? shots.map(({ objects, view, background, caption }) => ({
-          view, background, caption,
-          objects: objects.map(object => {
+        const frames = stage ? shots.map(scene => ({
+          view: scene.view, background: scene.background, ...captionData(scene),
+          objects: scene.objects.map(object => {
             if (!meshIds.has(object.mesh)) meshIds.set(object.mesh, nextMesh++);
             const id = meshIds.get(object.mesh);
             used.set(id, object.mesh);
@@ -163,12 +196,12 @@ export async function openOfflineWebGL(width, height, executablePath) {
           const id = definitions.get(game);
           used.set(id, game);
           return { scene: id, state: scene.state, camera: scene.camera,
-            caption: scene.caption, eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };
+            ...captionData(scene), eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };
         });
         try {
           const capture = (destination, frames) => destination.evaluate(
-            ({ used, frames, stage }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames),
-            { used: [...used], frames, stage },
+            ({ used, frames, stage, tiles }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames, tiles),
+            { used: [...used], frames, stage, tiles: [...tiles] },
           );
           let pngs;
           if (width * height >= 1280 * 720 && frames.length > 4) {

@@ -27,6 +27,7 @@ const mimeTypes = new Map([
   ['.png', 'image/png'], ['.html', 'text/html'], ['.json', 'application/json'], ['.take', 'application/json'],
   ['.glb', 'model/gltf-binary'], ['.mp4', 'video/mp4'], ['.wav', 'audio/wav'],
   ['.rgmedia', 'application/octet-stream'],
+  ['.ttf', 'font/ttf'], ['.otf', 'font/otf'],
   ['.rgpack', 'application/json'],
 ]);
 
@@ -150,7 +151,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media import, capture, replay, render, or batch delivery. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media or font import, capture, replay, render, or batch delivery. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           validateJob(args, allowGPU);
           return result(jobs.start(args));
