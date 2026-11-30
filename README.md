@@ -187,6 +187,8 @@ With a Playwright Chromium browser installed, use `riffglass render CheckpointSh
 
 Try `riffglass render CheckpointShot --range 29:32` to render a few frames, or `--png-only` to keep the image sequence and stereo 48 kHz WAV. Use `riffglass check Trailer` for film preflight and `--json` for command results and source diagnostics.
 
+Use `riffglass fmt` to format your project’s source and `riffglass fmt --check --json` to check it in CI. The CLI and editor use the same syntax-aware formatter. [Formatting and diagnostics](docs/language.md)
+
 ## Edit real footage
 
 Import an MP4, WAV or still with `riffglass ingest`, then pin the returned object in source. Cut footage alongside a gameplay take, add captions, and mix separate narration. The media fixture decodes two complete edits, verifies out-of-order picture sampling, and gets identical PCM bytes from a full mix and uneven audio ranges. [Working recipe and verification](docs/media.md)

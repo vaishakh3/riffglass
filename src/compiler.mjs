@@ -22,6 +22,16 @@ const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefine
 const param = (name, annotation) => ({ name, annotation });
 const genericArity = new Map([['List', 1], ['Option', 1], ['Result', 2]]);
 
+export function localImportPath(file, node) {
+  const fromPackage = file.startsWith('@');
+  const resolved = posix.normalize(posix.join(posix.dirname(file), node.path));
+  if (node.path.startsWith('/') || node.path.includes('\\') || resolved.startsWith('../') || !resolved.endsWith('.rg') ||
+      (fromPackage && resolved.split('/', 1)[0] !== file.split('/', 1)[0]) || (!fromPackage && resolved.startsWith('@'))) {
+    fail('RG201', 'Module imports must resolve to a .rg file inside their project or package.', node);
+  }
+  return resolved;
+}
+
 function genericArguments(text) {
   let depth = 0;
   let start = 0;
@@ -51,17 +61,10 @@ export function compile(entry, read, semantic, resolvePackage) {
     for (const node of nodes) {
       if (node.kind === 'use') {
         let resolved;
-        const fromPackage = file.startsWith('@');
         if (node.path.startsWith('@')) {
-          if (fromPackage || !resolvePackage) fail('RG201', 'Package bundles only import their own relative modules.', node);
+          if (file.startsWith('@') || !resolvePackage) fail('RG201', 'Package bundles only import their own relative modules.', node);
           resolved = resolvePackage(node.path, node.loc);
-        } else {
-          resolved = posix.normalize(posix.join(posix.dirname(file), node.path));
-          if (node.path.startsWith('/') || node.path.includes('\\') || resolved.startsWith('../') || !resolved.endsWith('.rg') ||
-              (fromPackage && resolved.split('/', 1)[0] !== file.split('/', 1)[0]) || (!fromPackage && resolved.startsWith('@'))) {
-            fail('RG201', 'Module imports must resolve to a .rg file inside their project or package.', node);
-          }
-        }
+        } else resolved = localImportPath(file, node);
         const imported = load(resolved, node);
         if (!module.imports.includes(imported)) module.imports.push(imported);
       } else if (node.kind === 'export') module.exports.push(node);
