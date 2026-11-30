@@ -12,10 +12,10 @@ import { png } from '../src/artifacts.mjs';
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const modern = { pin: '2026-07-28' };
 
-function workspace(t) {
+function workspace(t, template = 'rover-rally') {
   const directory = mkdtempSync(join(tmpdir(), 'riffglass-mcp-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  execFileSync(process.execPath, [cli, 'init', directory]);
+  execFileSync(process.execPath, [cli, 'init', directory, '--template', template]);
   return directory;
 }
 
@@ -106,6 +106,30 @@ test('previews checked edits without writes and rejects stale or invalid replace
   } finally {
     await close();
   }
+});
+
+test('checks, regenerates, and builds a bridge variant through MCP', async t => {
+  const directory = workspace(t, 'asset');
+  const { success, close } = await connect(modern, directory, '--allow-write', '--allow-jobs');
+  const target = 'CreekCrossing';
+  try {
+    const checked = await success('check', { target });
+    const span = checked.controls.find(control => control.id === 'main.rg#creekSpan');
+    const argument = { target, id: span.id, value: 7, expectedSha256: span.sha256, fingerprint: checked.fingerprint };
+    const draft = await success('control_preview', { ...argument, frame: 0 });
+    assert.equal(draft.patch.after, '7m');
+    const { sha256, ...picture } = draft.picture;
+    assert.match(sha256, /^[a-f0-9]{64}$/);
+    assert.deepEqual(picture, { target, frame: 0, time: '0', width: 480, height: 270 });
+    assert.equal((await success('control_apply', argument)).applied, true);
+    const changed = await success('check', { target });
+    assert.deepEqual(changed.asset.parts, checked.asset.parts);
+    assert.deepEqual(changed.asset.bounds[2], [-3.5, 3.5]);
+    const job = await success('job_start', { operation: { kind: 'build', target } });
+    const result = await success('job_wait', { id: job.id });
+    assert.equal(result.status, 'succeeded');
+    assert.equal(result.result[0].fingerprint, changed.fingerprint);
+  } finally { await close(); }
 });
 
 test('drives a capture, previews an event frame, builds an asset and cancels a running render over MCP', async t => {

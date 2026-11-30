@@ -81,10 +81,16 @@ export const soundStatements = {
 export const meshMethods = {
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
+  namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
+  namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },
+  paintPart: { params: [parameter('key', 'String'), parameter('hex', 'String')], result: 'Mesh' },
 };
 
 export const methods = {
   Mesh: meshMethods,
+  RigidRig: {
+    moveSocket: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'RigidRig' },
+  },
   CollisionWorld: {
     moveBox: { params: [
       parameter('at', 'Point3'), parameter('half', 'Point3'), parameter('delta', 'Point3'), parameter('mask', 'Int', 65535),

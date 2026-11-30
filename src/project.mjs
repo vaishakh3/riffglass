@@ -98,7 +98,7 @@ export function parseJson(bytes, path, location) {
 
 function validParts(parts) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
-    part && ['box', 'wheel'].includes(part.kind) &&
+    part && ['box', 'wheel'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
@@ -321,7 +321,11 @@ export function loadProject(directory, sources = new Map(), {
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
-    return { item, value, fps, evaluator, language, sounds, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements };
+    const parameters = item.type === 'Mesh' ? declarations.flatMap(([id, declaration]) => {
+      const control = declaration.control;
+      return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
+    }) : undefined;
+    return { item, value, fps, evaluator, language, sounds, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
   }
 
   function game(name) {

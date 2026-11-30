@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
 import { build, capture, render, renderWebGL, replay } from '../src/jobs.mjs';
+import { describeAsset } from '../src/artifacts.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
 const template = templateDirectory('rover-rally');
@@ -212,7 +213,9 @@ try {
             core.timeline(plan.value);
           }
           const exports = name ? [name] : [...project.program.exports.keys()];
-          report({ exports, ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}) }, `Checked ${exports.join(', ')}`);
+          report({ exports, ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}),
+            ...(item?.type === 'Mesh' ? { asset: describeAsset(plan.value), parameters: plan.parameters } : {}),
+          }, `Checked ${exports.join(', ')}`);
           break;
         }
         case 'build': {

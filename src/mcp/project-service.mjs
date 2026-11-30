@@ -3,7 +3,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
-import { framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
+import { describeAsset, framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 
@@ -104,6 +104,7 @@ export function projectService(directory) {
       return [{ id, type: decl.type, ...decl.control, path, sha256: hash(sources.get(path)), readOnly: path.startsWith('@') }];
     });
     if (controls.length) output.controls = controls;
+    if (item.type === 'Mesh') output.asset = describeAsset(plan.value);
     if (plan.value?.kind === 'grid') {
       output.grid = { width: plan.value.width, height: plan.value.height, tickRate: plan.value.tickRate,
         step: plan.value.step, draw: plan.value.draw };

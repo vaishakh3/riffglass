@@ -12,8 +12,8 @@ import validator from 'gltf-validator';
 import { encodeGlb, linearColor, meshBuffers } from '../src/artifacts.mjs';
 import { json, loadProject } from '../src/project.mjs';
 
-const { values } = parseArgs({ options: { output: { type: 'string' } } });
-const project = loadProject(fileURLToPath(new URL('../templates/rover-rally/', import.meta.url)));
+const { values } = parseArgs({ options: { output: { type: 'string' }, bridges: { type: 'boolean' } } });
+const project = loadProject(fileURLToPath(new URL(values.bridges ? '../templates/asset/' : '../templates/rover-rally/', import.meta.url)));
 const exporter = new GLTFExporter();
 const reader = new GLTFLoader();
 const warmup = 64;
@@ -39,11 +39,12 @@ function threeMesh({ positions, normals, groups }, name) {
   const indices = new Index(groups.reduce((sum, group) => sum + group.indices.length, 0));
   const materials = [];
   let offset = 0;
-  for (const { color, indices: group } of groups) {
+  for (const { color, key, indices: group } of groups) {
     indices.set(group, offset);
     geometry.addGroup(offset, group.length, materials.length);
     materials.push(new THREE.MeshStandardMaterial({
-      name: color, color: new THREE.Color(...linearColor(color)), metalness: 0, roughness: .8,
+      name: key ?? color, color: new THREE.Color(...linearColor(color)), metalness: 0, roughness: .8,
+      ...(key && { userData: { riffglassPart: key } }),
     }));
     offset += group.length;
   }
@@ -75,7 +76,10 @@ async function inspect(bytes, name) {
         .forEach((value, axis) => bytes.writeFloatLE(value, axis * 4));
       digest.update(bytes);
     }
-    hashes.set(material.name, { triangles: index.count / 3, geometry: digest.digest('hex'),
+    const part = material.userData.riffglassPart;
+    const materialKey = part ? `${part} · #${material.color.getHexString()}` : material.name;
+    assert.ok(!hashes.has(materialKey), `Duplicate material group ${materialKey}`);
+    hashes.set(materialKey, { triangles: index.count / 3, geometry: digest.digest('hex'), ...(part && { part }),
       color: material.color.toArray(), metalness: material.metalness, roughness: material.roughness });
   });
   return { bytes: bytes.length, errors: numErrors, warnings: numWarnings,
@@ -88,15 +92,15 @@ function percentiles(samples) {
   return { p50: rank(.5), p95: rank(.95) };
 }
 
-const rover = project.plan(project.target('Scout')).value;
-const figures = [
-  ['Gate', project.plan(project.target('Gate')).value],
-  ['ScoutGame', project.plan(project.target('ScoutGame')).value],
-  ['Scout', rover],
-  ['ScoutFleet', Array.from({ length: 24 }, (_, index) => rover.map(part => ({
+const names = values.bridges ? ['CreekCrossing', 'CanalCrossing'] : ['Gate', 'ScoutGame', 'Scout'];
+const figures = names.map(name => [name, project.plan(project.target(name)).value]);
+if (!values.bridges) {
+  const rover = figures.at(-1)[1];
+  const fleet = Array.from({ length: 24 }, (_, index) => rover.map(part => ({
     ...part, center: part.center.map((value, axis) => value + (axis === 0 ? index % 6 * 3 : axis === 2 ? Math.floor(index / 6) * 4 : 0)),
-  }))).flat()],
-];
+  }))).flat();
+  figures.push(['ScoutFleet', fleet]);
+}
 const results = [];
 for (const [name, parts] of figures) {
   const mesh = meshBuffers(parts);
@@ -132,6 +136,7 @@ for (const [name, parts] of figures) {
 }
 
 const report = {
+  ...(values.bridges && { fixture: 'named-bridge-variants' }),
   three: `r${THREE.REVISION}`, validator: validator.version(), node: process.versions.node,
   host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model },
   warmup, samplesPerRun, engines, results,
