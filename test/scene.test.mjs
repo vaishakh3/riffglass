@@ -149,6 +149,7 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(12_000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -164,18 +165,18 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     await page.goto(pathToFileURL(join(root, game.output)).href);
     await page.waitForSelector('canvas[data-renderer="webgl2"]');
     await page.getByRole('button', { name: 'Start' }).click();
-    async function move(key, count = 1) {
+    async function move(control, count = 1) {
       for (let i = 0; i < count; i++) {
-        await page.keyboard.press(key);
+        await page.getByRole('button', { name: control, exact: true }).click();
         const tick = await page.locator('#ticks').textContent();
         await page.waitForFunction(old => document.querySelector('#ticks').textContent !== old, tick);
       }
     }
-    await move('ArrowRight');
-    await move('ArrowUp');
-    await move('ArrowRight', 2); // The second attempt leaves the cargo at x = -1.
-    await move('ArrowLeft');
-    await move('Space');
+    await move('Right');
+    await move('Up');
+    await move('Right', 2); // The second attempt leaves the cargo at x = -1.
+    await move('Left');
+    await move('Action');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
     await page.waitForFunction(() => window.startedSounds.length === 1);
     assert.deepEqual(await page.evaluate(() => window.startedSounds.map(({ samples, rate }) => [samples, rate])), [[11_040, 48_000]]);
@@ -186,8 +187,8 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     const firstTick = await page.locator('#ticks').textContent();
     const firstImage = await page.locator('canvas').screenshot();
     await page.getByRole('button', { name: 'Resume' }).click();
-    await move('ArrowRight', 5);
-    await move('ArrowUp', 3);
+    await move('Right', 5);
+    await move('Up', 3);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Module Docked');
     await page.waitForFunction(() => window.startedSounds.length === 2);
     await page.keyboard.press('Escape');
@@ -233,9 +234,9 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     await page.keyboard.press('Space');
     assert.equal(await mute.getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'Start' }).click();
-    await move('ArrowRight');
-    await move('ArrowUp');
-    await move('Space');
+    await move('Right');
+    await move('Up');
+    await move('Action');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
     assert.equal(await page.evaluate(() => window.startedSounds.length), 0);
     assert.deepEqual(errors, []);

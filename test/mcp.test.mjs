@@ -128,6 +128,12 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     assert.equal(peaks.duration, '3');
     assert.equal(peaks.peaks.length, 60);
     assert.ok(peaks.peaks.slice(20, 24).some(([left, right]) => left === right && left > 0));
+    const mixed = await wait((await start({ kind: 'render', target: 'CheckpointShot', audioOnly: true, range: [29, 32] })).id);
+    assert.equal(mixed.status, 'succeeded');
+    assert.deepEqual(mixed.result.sampleRange, [46_400, 51_200]);
+    const wave = mixed.artifacts.find(file => file.path.endsWith('.wav'));
+    const linked = await client.readResource({ uri: wave.uri });
+    assert.equal(Buffer.from(linked.contents[0].blob, 'base64').subarray(0, 4).toString(), 'RIFF');
     const buildEntries = readdirSync(join(directory, 'build')).sort();
     const preview = await call('preview_frame', { target: 'CheckpointShot', frame: 30 });
     assert.equal(preview.structuredContent.data.time, '1');

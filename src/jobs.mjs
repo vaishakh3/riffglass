@@ -1,10 +1,11 @@
-import { readFileSync, renameSync, rmSync } from 'node:fs';
+import { closeSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { fileInside, core, hash, json, maximumTake, parseJson, validateTake } from './project.mjs';
+import { createHash, randomUUID } from 'node:crypto';
+import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
+import { assetFiles, framePng, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
+import { audioRate } from './media-format.mjs';
 import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
@@ -34,7 +35,8 @@ export function build(project, item) {
   const contents = game ? [webPackage(plan)] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
-  project.write(manifest, provenance(plan, outputs, game ? 'standalone-web' : 'glb-static'));
+  const metadata = outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }]);
+  project.write(manifest, provenance(plan, metadata, game ? 'standalone-web' : 'glb-static'));
   return { ...result, cached: false };
 }
 
@@ -115,8 +117,8 @@ function prepareRender(project, item, options) {
   const rate = core.asNumber(fps);
   if (rate <= 0 || rate > 240) throw new Diagnostic('RG405', 'Export frame rate must be between 0 and 240 fps (exclusive of zero).');
   const count = Number(core.ceil(core.mul(timeline.duration, fps)));
-  if (count > 36_000 || core.asNumber(timeline.duration) > 600) {
-    throw new Diagnostic('RG405', 'Prototype renders are limited to 36,000 frames and 10 minutes.');
+  if (count > maxVideoFrames || core.compare(timeline.duration, core.fraction(3600n)) > 0) {
+    throw new Diagnostic('RG405', 'Delivery is limited to 216,000 frames and 60 minutes.');
   }
   const layout = options.portrait ? 'portrait' : 'landscape';
   const size = options.size ?? (options.portrait ? '360x640' : '640x360');
@@ -175,7 +177,7 @@ function renderJob(project, prepared, options, renderer) {
       return { ...info, frame: first, time: core.show(core.frameTime(first, fps)), output: framePath(first) };
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
-    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: 48_000, sequence: folder, cacheKey: key }, base, framePath(0), options);
+    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey: key }, base, framePath(0), options);
   }
 
   return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)) };
@@ -190,20 +192,78 @@ function savedRecord(project, path) {
   }
 }
 
+function fileMetadata(filename, expectedSize) {
+  const stat = statSync(filename);
+  if (!stat.isFile() || expectedSize !== undefined && stat.size !== expectedSize) return undefined;
+  const descriptor = openSync(filename, 'r');
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  const digest = createHash('sha256');
+  try {
+    let offset = 0;
+    while (offset < stat.size) {
+      const bytes = readSync(descriptor, buffer, 0, Math.min(buffer.length, stat.size - offset), offset);
+      if (!bytes) return undefined;
+      digest.update(buffer.subarray(0, bytes));
+      offset += bytes;
+    }
+    return { size: stat.size, sha256: digest.digest('hex') };
+  } finally { closeSync(descriptor); }
+}
+
 function verifiedDelivery(project, manifest, profile, paths) {
   const previous = savedRecord(project, manifest);
   if (previous?.profile?.cacheKey !== profile.cacheKey) return false;
   return paths.every(path => {
     const entry = previous.outputs?.[path.slice(6)];
-    if (!entry || !/^[\da-f]{64}$/.test(entry.sha256)) return false;
+    if (!Number.isSafeInteger(entry?.size) || entry.size < 0 || !/^[\da-f]{64}$/.test(entry.sha256)) return false;
     try {
-      const bytes = project.read(path, 128 * 1024 * 1024);
-      return bytes.length === entry.size && hash(bytes) === entry.sha256;
+      return fileMetadata(fileInside(project.root, path), entry.size)?.sha256 === entry.sha256;
     } catch (error) {
-      if (!['RG401', 'RG402'].includes(error.code)) throw error;
+      if (!['RG401', 'RG402', 'ENOENT'].includes(error.code)) throw error;
       return false;
     }
   });
+}
+
+function writeMixedAudio(project, path, timeline, first, last) {
+  const filename = fileInside(project.root, path, { write: true });
+  const temporary = `${filename}.${randomUUID()}.tmp`;
+  let size = 0;
+  const digest = createHash('sha256');
+  try {
+    const descriptor = openSync(temporary, 'wx');
+    try {
+      for (const block of wavBlocks(timeline, audioRate, first, last)) {
+        writeFileSync(descriptor, block);
+        digest.update(block);
+        size += block.length;
+      }
+    } finally { closeSync(descriptor); }
+    renameSync(temporary, filename);
+    return { filename, metadata: { size, sha256: digest.digest('hex') } };
+  } finally { rmSync(temporary, { force: true }); }
+}
+
+function deliverAudioRange(project, { timeline, plan, first, last, fps, details }) {
+  const full = first === 0 && last === details.frames;
+  const base = `build/${plan.item.path.slice(0, -4)}.mix${full ? '' : `.${first}-${last}`}`;
+  const output = `${base}.wav`;
+  const manifest = `${base}.manifest.json`;
+  const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
+  const end = sampleBoundary(last === details.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
+  const profile = {
+    kind: 'wave-pcm-s16le', rate: details.rate, sampleRate: audioRate, channels: 2, range: [first, last],
+    sampleRange: [Number(begin), Number(end)],
+    cacheKey: hash(JSON.stringify([plan.fingerprint, first, last, audioRate, 'wave-pcm-s16le'])),
+  };
+  const delivery = {
+    target: details.target, frames: details.frames, rate: details.rate, duration: details.duration,
+    ...profile, sampleFrames: Number(end - begin), output, audio: output, manifest,
+  };
+  if (verifiedDelivery(project, manifest, profile, [output])) return { ...delivery, reusedDelivery: true };
+  const { metadata } = writeMixedAudio(project, output, timeline, begin, end);
+  project.write(manifest, provenance(plan, [[output.slice(6), metadata]], profile));
+  return { ...delivery, reusedDelivery: false };
 }
 
 function deliver(project, timeline, plan, fps, profile, base, firstFrame, options) {
@@ -213,9 +273,8 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const paths = options.pngOnly ? [audio] : [audio, output];
   const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), manifest };
   if (verifiedDelivery(project, manifest, profile, paths)) return { ...delivery, reusedDelivery: true };
-  const samples = mixWav(timeline);
-  const audioFile = project.write(audio, samples);
-  const outputs = [[audio.slice(6), samples]];
+  const { filename: audioFile, metadata } = writeMixedAudio(project, audio, timeline, 0n, sampleBoundary(timeline.duration, audioRate));
+  const outputs = [[audio.slice(6), metadata]];
   if (!options.pngOnly) {
     const filename = fileInside(project.root, output, { write: true });
     const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
@@ -233,8 +292,10 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
       if (result.error || result.status !== 0) {
         throw new Diagnostic('RG407', 'FFmpeg could not encode the delivery.', undefined, [result.stderr?.trim() || result.error?.message || 'The encoder exited early.']);
       }
+      const encoded = fileMetadata(temporary);
+      if (!encoded) throw new Diagnostic('RG407', 'The encoded MP4 changed before it could be delivered.');
       renameSync(temporary, filename);
-      outputs.push([output.slice(6), readFileSync(filename)]);
+      outputs.push([output.slice(6), encoded]);
     } finally {
       rmSync(temporary, { force: true });
     }
@@ -245,6 +306,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
 
 export function render(project, item, options = {}) {
   const prepared = prepareRender(project, item, options);
+  if (options.audioOnly) return deliverAudioRange(project, prepared);
   const { first, last, width, height } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
   for (let index = first; index < last; index++) {
@@ -254,6 +316,7 @@ export function render(project, item, options = {}) {
 }
 
 export async function renderWebGL(project, item, options = {}) {
+  if (options.audioOnly) throw new Diagnostic('RG405', 'WAV-only delivery does not need WebGL.');
   const prepared = prepareRender(project, item, options);
   const { first, last, width, height } = prepared;
   const selector = hash(JSON.stringify([prepared.plan.fingerprint, width, height, options.chrome ?? null]));

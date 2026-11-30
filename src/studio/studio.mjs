@@ -766,6 +766,7 @@ async function launchJob(kind) {
   if (kind === 'render') {
     if (get('render-profile').value === 'portrait') operation.portrait = true;
     if (get('render-profile').value === 'frames') operation.pngOnly = true;
+    if (get('render-profile').value === 'audio') operation.audioOnly = true;
     if (get('render-profile').value === 'webgl') operation.renderer = 'webgl';
   }
   try {

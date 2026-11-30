@@ -145,6 +145,10 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByLabel('Frame', { exact: true }).press('Tab');
   await page.getByAltText('DockReview, frame 12').waitFor();
   assert.equal(await page.locator('#preview-time').textContent(), '00:00.500');
+  await page.getByLabel('Delivery').selectOption('audio');
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  await page.locator('#jobs').getByText('build/film/dock-review.mix.wav', { exact: true }).waitFor();
+  assert.equal(readFileSync(join(root, 'build/film/dock-review.mix.wav')).readUInt32LE(40), 240_000);
   await page.getByRole('tab', { name: 'Bindings' }).click();
   await page.locator('#source-bindings').getByRole('button', { name: 'DockReview video' }).click();
   await page.locator('#source').waitFor({ state: 'visible' });
@@ -222,6 +226,7 @@ export ListeningCut to "film/listening.mp4" at 24fps
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(12_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
