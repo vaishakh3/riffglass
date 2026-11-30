@@ -91,13 +91,13 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       () => result({ ...project.describe(), capabilities }));
     tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
-    tool(server, 'riffglass_check', 'Check project source, or evaluate reachable inputs to preflight one target.',
+    tool(server, 'riffglass_check', 'Check project source or preflight one target. Video inspection includes nested overlays and mask definitions.',
       z.strictObject({ target: targetName.optional() }), readOnly,
       ({ target }) => result(target ? project.inspect(target) : project.describe()));
     tool(server, 'riffglass_subtitles', 'Read a page of exact, timeline-relative subtitle cues for a checked video target.',
       targetInput.extend({ offset: z.number().int().min(0).max(4096).default(0), limit: z.number().int().min(1).max(128).default(64) }),
       readOnly, ({ target, offset, limit }) => result(project.subtitles(target, offset, limit)));
-    tool(server, 'riffglass_batch_preflight', 'Check a project-local or inline film variant spec and return timing, captions, and per-variant diagnostics without writing files.',
+    tool(server, 'riffglass_batch_preflight', 'Check a film variant spec and return timing, captions, mask kinds, and per-variant diagnostics without writing files.',
       batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
@@ -106,7 +106,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const { details, bytes } = project.editControl(args);
         return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
-    tool(server, 'riffglass_preview_frame', 'Sample a zero-based frame of a video as a software PNG. This does not write any files.',
+    tool(server, 'riffglass_preview_frame', 'Sample a zero-based video frame as a software PNG with timings and active masks, without writing files.',
       previewInput, readOnly,
       ({ target, frame, width, height }) => {
         const preview = project.frame(target, frame, width, height);

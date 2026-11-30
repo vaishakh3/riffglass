@@ -197,3 +197,27 @@ video SignalBroadcast {
 }
 
 export SignalBroadcast to "film/signal-broadcast.mp4" at 30fps
+
+const scopeFeather: Float = control(0.025, min = 0, max = 0.15, step = 0.005, label = "Scope feather")
+const scopeWidth: Float = control(0.37, min = 0.15, max = 0.9, step = 0.01, label = "Scope width")
+const scopeHeight: Float = control(0.65, min = 0.15, max = 0.9, step = 0.01, label = "Scope height")
+const scopeTop: Float = control(0.09, min = 0, max = 0.55, step = 0.01, label = "Scope top")
+const scopeTitleWidth: Float = control(0.32, min = 0.25, max = 0.8, step = 0.01, label = "Scope title width")
+const scopeGlass = ellipseMask(x = 0.027, y = 0.027, width = 0.946, height = 0.946, feather = scopeFeather)
+const tagOutline = polygonMask([
+    maskPoint(0, 0), maskPoint(1, 0), maskPoint(1, 0.73),
+    maskPoint(0.91, 1), maskPoint(0, 1)
+])
+
+video SignalScope {
+    let wide = sceneShot(installation(far), duration = 3s)
+    let detail = sceneShot(installation(near), duration = 3s)
+    let scope = shape(ellipseMask(), 3s, fill = "#ae8be7")
+        .overlay(detail, at = 0s, mask = scopeGlass)
+    let tag = shape(tagOutline, 3s, fill = "#27203c")
+        .overlay(label("SIGNAL SCOPE", 3s, color = "#e0ff8d", size = 19px), at = 0s)
+    let combined = wide.overlay(scope, at = 0s, x = 0.94 - scopeWidth, y = scopeTop, width = scopeWidth, height = scopeHeight)
+    sequence [combined.overlay(tag, at = 0s, x = 0.05, y = 0.075, width = scopeTitleWidth, height = 0.10)]
+}
+
+export SignalScope to "film/signal-scope.mp4" at 30fps

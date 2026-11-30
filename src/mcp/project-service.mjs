@@ -3,7 +3,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
-import { createAudioMeter, describeAsset, describeAudioMeter, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
+import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
@@ -13,6 +13,23 @@ import { validateJob } from '../workspace-input.mjs';
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
 const subtitleView = ({ start, end, text, burn }) => ({ start: core.show(start), end: core.show(end), text, burn });
+function describeOverlay(layer) {
+  return {
+    start: core.show(layer.start), end: core.show(layer.end), opacity: layer.opacity,
+    rectangle: layer.rectangle, fade: core.show(layer.fade),
+    ...(layer.fade.n && { fadeStart: core.show(layer.fadeStart) }),
+    kinds: [...new Set(layer.track.segments.map(segment => segment.clip.kind))],
+    ...(layer.mask && { mask: describeMask(layer.mask) }),
+    ...(layer.track.overlays.length && { overlays: layer.track.overlays.map(describeOverlay) }),
+  };
+}
+
+function activeMasks(scene) {
+  if (scene.kind === 'shape') return [describeMask(scene.mask)];
+  if (scene.kind !== 'layered') return [];
+  return [...activeMasks(scene.base), ...scene.layers.flatMap(({ scene: branch, mask }) =>
+    [...(mask ? [describeMask(mask)] : []), ...activeMasks(branch)])];
+}
 function checkAudioBus(timeline, bus) {
   if (bus && bus !== 'master' && !timeline.audioBuses.some(entry => entry.name === bus)) {
     throw new Diagnostic('RG440', `The film has no audio bus named ${bus}.`);
@@ -123,6 +140,7 @@ export function projectService(directory) {
       segments: timeline.segments.map(({ clip, start, end }) => ({
         kind: clip.kind, start: core.show(start), end: core.show(end),
         ...(clip.caption ? { caption: clip.caption } : {}),
+        ...(clip.kind === 'shape' && { outline: describeMask(clip.mask), fill: clip.fill }),
         ...(clip.kind === 'take' ? {
           takeStart: core.show(clip.start), takeEnd: core.show(clip.end), speed: core.show(clip.speed ?? core.one),
           ...(clip.camera?.socket ? { cameraSocket: clip.camera.socket } : {}),
@@ -149,11 +167,7 @@ export function projectService(directory) {
           })),
         } : {}),
       })),
-      ...(timeline.overlays.length ? { overlays: timeline.overlays.map(layer => ({
-        start: core.show(layer.start), end: core.show(layer.end), opacity: layer.opacity,
-        rectangle: layer.rectangle, fade: core.show(layer.fade),
-        kinds: [...new Set(layer.track.segments.map(segment => segment.clip.kind))],
-      })) } : {}),
+      ...(timeline.overlays.length ? { overlays: timeline.overlays.map(describeOverlay) } : {}),
       ...(timeline.audio.length ? { audio: timeline.audio.map(layer => ({
         start: core.show(layer.start), end: core.show(layer.end), sourceStart: core.show(layer.sourceStart),
         speed: core.show(layer.speed), gain: layer.gain, pan: layer.pan,
@@ -193,11 +207,13 @@ export function projectService(directory) {
     const time = core.frameTime(index, plan.fps);
     const scene = timeline.sample(time);
     const subtitle = timeline.subtitleAt(time);
+    const masks = activeMasks(scene);
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
     return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes),
       ...(scene.sourceImage !== undefined ? { sourceImage: scene.sourceImage } : {}),
       ...(subtitle && { subtitle: subtitleView(subtitle) }),
+      ...(masks.length && { masks }),
     } };
   }
 

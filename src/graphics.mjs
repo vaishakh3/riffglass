@@ -116,6 +116,118 @@ export function createGraphics(shapeFilmText) {
     '?':'0e11020404',"'":'0408000000','>':'1008040810','+':'00041f0400',
   };
 
+  const maskIds = new WeakMap();
+  const maskCache = new Map();
+  let nextMaskId = 0;
+  let maskBytes = 0;
+
+  function outlineDistance(mask, width, height) {
+    if (mask.kind === 'polygon') {
+      const points = mask.points.map(([x, y]) => [x * width, y * height]);
+      const edges = points.map(([x, y], i) => {
+        const [endX, endY] = points[(i + 1) % points.length];
+        const dx = endX - x;
+        const dy = endY - y;
+        return { x, y, dx, dy, endY, inverseLength: 1 / (dx * dx + dy * dy) };
+      });
+      return (px, py) => {
+        let inside = false;
+        let nearest = Infinity;
+        for (const { x, y, dx, dy, endY, inverseLength } of edges) {
+          const vx = px - x;
+          const vy = py - y;
+          if ((py >= y) !== (py >= endY) && vx < dx * vy / dy) inside = !inside;
+          const projection = Math.max(0, Math.min(1, (vx * dx + vy * dy) * inverseLength));
+          nearest = Math.min(nearest, (vx - projection * dx) ** 2 + (vy - projection * dy) ** 2);
+        }
+        return Math.sqrt(nearest) * (inside ? -1 : 1);
+      };
+    }
+    const { x, y, width: w, height: h } = mask.bounds;
+    const halfW = w * width / 2;
+    const halfH = h * height / 2;
+    const centerX = x * width + halfW;
+    const centerY = y * height + halfH;
+    if (mask.kind === 'ellipse') {
+      return (px, py) => {
+        const dx = (px - centerX) / halfW;
+        const dy = (py - centerY) / halfH;
+        const slope = 2 * Math.hypot(dx / halfW, dy / halfH);
+        return slope ? (dx * dx + dy * dy - 1) / slope : -Infinity;
+      };
+    }
+    const radius = 2 * Math.min(halfW, halfH) * mask.radius;
+    return (px, py) => {
+      const dx = Math.abs(px - centerX) - halfW + radius;
+      const dy = Math.abs(py - centerY) - halfH + radius;
+      return Math.hypot(Math.max(0, dx), Math.max(0, dy)) + Math.min(0, Math.max(dx, dy)) - radius;
+    };
+  }
+
+  function imageCoverage(mask, width, height) {
+    const image = mask.media.picture(0);
+    const { pixels } = image;
+    const sample = mask.channel === 'alpha' ? index => pixels[index + 3] :
+      index => pixels[index + 3] * (0.2126 * linear[pixels[index]] + 0.7152 * linear[pixels[index + 1]] + 0.0722 * linear[pixels[index + 2]]);
+    function axis(outputSize, sourceSize) {
+      return Array.from({ length: outputSize }, (_, at) => {
+        const point = Math.max(0, Math.min(sourceSize - 1, (at + 0.5) * sourceSize / outputSize - 0.5));
+        const first = Math.floor(point);
+        return [first, Math.min(first + 1, sourceSize - 1), point - first];
+      });
+    }
+    const columns = axis(width, image.width);
+    const rows = axis(height, image.height);
+    const blend = (left, right, phase) => left + (right - left) * phase;
+    const coverage = new Uint8ClampedArray(width * height);
+    for (let y = 0; y < height; y++) {
+      const [top, bottom, v] = rows[y];
+      for (let x = 0; x < width; x++) {
+        const [left, right, u] = columns[x];
+        const topRow = blend(sample((top * image.width + left) * 4), sample((top * image.width + right) * 4), u);
+        const bottomRow = blend(sample((bottom * image.width + left) * 4), sample((bottom * image.width + right) * 4), u);
+        const value = blend(topRow, bottomRow, v);
+        coverage[y * width + x] = mask.invert ? 255 - value : value;
+      }
+    }
+    return coverage;
+  }
+
+  function maskCoverage(mask, width, height) {
+    if (!maskIds.has(mask)) maskIds.set(mask, nextMaskId++);
+    const key = maskIds.get(mask) + '/' + width + 'x' + height;
+    const cached = maskCache.get(key);
+    if (cached) {
+      maskCache.delete(key);
+      maskCache.set(key, cached);
+      return cached;
+    }
+    let coverage;
+    if (mask.kind === 'image') coverage = imageCoverage(mask, width, height);
+    else {
+      coverage = new Uint8ClampedArray(width * height);
+      const distance = outlineDistance(mask, width, height);
+      const edge = Math.max(1, mask.feather * Math.min(width, height));
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const alpha = Math.max(0, Math.min(1, 0.5 - distance(x + 0.5, y + 0.5) / edge));
+          coverage[y * width + x] = 255 * (mask.invert ? 1 - alpha : alpha);
+        }
+      }
+    }
+    const byteLimit = 32 * 1024 * 1024;
+    if (coverage.length <= byteLimit) {
+      while (maskBytes + coverage.length > byteLimit) {
+        const oldest = maskCache.keys().next().value;
+        maskBytes -= maskCache.get(oldest).length;
+        maskCache.delete(oldest);
+      }
+      maskCache.set(key, coverage);
+      maskBytes += coverage.length;
+    }
+    return coverage;
+  }
+
   function raster(width, height) {
     const pixels = new Uint8ClampedArray(width * height * 4);
     const packed = new Uint32Array(pixels.buffer);
@@ -188,12 +300,12 @@ export function createGraphics(shapeFilmText) {
         }
       }
     }
-    function composite(source, left, top, opacity) {
+    function composite(source, left, top, opacity, coverage) {
       for (let y = 0; y < source.height; y++) {
         for (let x = 0; x < source.width; x++) {
           const from = (y * source.width + x) * 4;
           const to = ((top + y) * width + left + x) * 4;
-          const front = source.pixels[from + 3] * opacity / 255;
+          const front = source.pixels[from + 3] * opacity / 255 * (coverage ? coverage[from / 4] / 255 : 1);
           if (!front) continue;
           const back = pixels[to + 3] * (1 - front) / 255;
           const alpha = front + back;
@@ -204,6 +316,16 @@ export function createGraphics(shapeFilmText) {
           }
           pixels[to + 3] = alpha * 255;
         }
+      }
+    }
+    function fillShape(mask, hex) {
+      const coverage = maskCoverage(mask, width, height);
+      const value = color(hex);
+      const rgb = value & 0x00ffffff;
+      const alpha = (value >>> 24) / 255;
+      for (let i = 0; i < coverage.length; i++) {
+        const visible = Math.round(alpha * coverage[i]);
+        packed[i] = visible ? rgb | (visible << 24) : 0;
       }
     }
     let depth;
@@ -261,7 +383,7 @@ export function createGraphics(shapeFilmText) {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, fillShape, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -729,12 +851,12 @@ export function createGraphics(shapeFilmText) {
   function draw(surface, scene, omitCaption = false) {
     if (scene.kind === 'layered') {
       draw(surface, scene.base, omitCaption || Boolean(scene.timedSubtitle));
-      for (const { scene: overlay, rectangle, opacity } of scene.layers) {
+      for (const { scene: overlay, rectangle, opacity, mask } of scene.layers) {
         const { x, y, width, height } = layerBounds(rectangle, surface.width, surface.height);
         if (width <= 0 || height <= 0) continue;
         const layer = raster(width, height);
         draw(layer, overlay);
-        surface.composite(layer, x, y, opacity);
+        surface.composite(layer, x, y, opacity, mask && maskCoverage(mask, width, height));
       }
     }
     else if (scene.kind === 'label') {
@@ -744,6 +866,7 @@ export function createGraphics(shapeFilmText) {
       }
     }
     else if (scene.kind === 'card') card(surface, scene);
+    else if (scene.kind === 'shape') surface.fillShape(scene.mask, scene.fill);
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.kind === 'media') surface.picture(scene.picture);
     else if (scene.kind === 'scene3d') drawScene3d(surface, scene);
@@ -757,8 +880,10 @@ export function createGraphics(shapeFilmText) {
         surface.rect(left + x * scale + spacing, top + y * scale + spacing, scale - spacing * 2, scale - spacing * 2, color);
       }
     }
-    else if (scene.game.view === 'top') top(surface, scene.game, scene.state);
-    else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
+    else if (scene.kind !== 'transparent') {
+      if (scene.game.view === 'top') top(surface, scene.game, scene.state);
+      else chase(surface, scene.game, scene.state, scene.camera, scene.eventAge ?? Infinity);
+    }
     if (scene.timedSubtitle) drawCaption(surface, scene.timedSubtitle.text, scene.timedSubtitle.typography);
     else if (scene.caption && !omitCaption) drawCaption(surface, scene.caption, scene.typography);
   }

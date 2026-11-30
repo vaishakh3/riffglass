@@ -224,6 +224,12 @@ export function framePng(scene, width, height) {
   return png(surface);
 }
 
+export function describeMask(mask) {
+  if (mask.kind !== 'image') return mask;
+  const { kind, media, channel, invert } = mask;
+  return { kind, channel, invert, source: media.path, size: [media.width, media.height] };
+}
+
 export function sampleBoundary(time, sampleRate = 48_000) {
   return time.n * BigInt(sampleRate) / time.d;
 }

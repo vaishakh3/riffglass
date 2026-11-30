@@ -33,6 +33,7 @@ const variantSchema = z.strictObject({
     frames: z.number().int().positive().optional(),
     audioSamples: z.number().int().nonnegative().optional(),
     audioBuses: z.array(z.string().regex(/^[a-z][a-z0-9-]{0,23}$/)).max(17).optional(),
+    maskKinds: z.array(z.enum(['ellipse', 'rounded', 'polygon', 'image'])).max(4).optional(),
     firstMediaSample: z.number().int().nonnegative().nullable().optional(),
     subtitleCues: z.number().int().nonnegative().max(core.maxSubtitleCues).optional(),
     captions: z.array(z.string().min(1).max(640)).max(maxCaptions).optional(),
@@ -116,17 +117,19 @@ function inspectVariant(prepared, expect = {}) {
     if (issues++ < maxDiagnostics) diagnostics.push({ code: 'RG437', message, notes: [] });
   };
   const captions = new Set();
+  const maskKinds = new Set();
   const frameAtOrAfter = time => core.ceil(core.mul(time, fps));
 
   function inspectTrack(track, origin, w, h, minimumFrame) {
     for (const { clip, start, end } of track.segments) {
       const entries = graphics.measureSceneText(clip, w, h);
-      if (!entries.length) continue;
+      if (!entries.length && clip.kind !== 'shape') continue;
       const first = core.add(origin, start);
       const last = core.add(origin, end);
       const firstFrame = frameAtOrAfter(first);
       const endFrame = frameAtOrAfter(last);
       const visible = firstFrame < endFrame && minimumFrame < endFrame;
+      if (visible && clip.kind === 'shape') maskKinds.add(clip.mask.kind);
       for (const entry of entries) {
         const where = `${entry.role} at ${core.show(first)}s`;
         if (entry.role === 'caption') {
@@ -149,7 +152,9 @@ function inspectVariant(prepared, expect = {}) {
       let first = frameAtOrAfter(start);
       if (layer.fade.n && core.compare(layer.fadeStart, layer.start) === 0 &&
           core.compare(core.frameTime(first, fps), start) === 0) first++;
-      inspectTrack(layer.track, start, bounds.width, bounds.height, first > minimumFrame ? first : minimumFrame);
+      const firstVisible = first > minimumFrame ? first : minimumFrame;
+      if (layer.mask && firstVisible < frameAtOrAfter(core.add(origin, layer.end))) maskKinds.add(layer.mask.kind);
+      inspectTrack(layer.track, start, bounds.width, bounds.height, firstVisible);
     }
   }
 
@@ -182,7 +187,7 @@ function inspectVariant(prepared, expect = {}) {
   }
   const actual = { ...details, layout, work: estimateRender(prepared).work,
     sampleRate: audioRate, audioSamples: Number(audioSamples), firstMediaSample,
-    audioBuses: timeline.audioBuses,
+    audioBuses: timeline.audioBuses, maskKinds: [...maskKinds].sort(),
     pictureDuration: core.show(pictureDuration), audioDuration: core.show(audioDuration), pictureTail: core.show(tail),
     subtitleCues: timeline.subtitles.length,
     captions: [...captions].slice(0, maxCaptions).map(text => text.slice(0, 640)), captionsTruncated: captions.size > maxCaptions,
@@ -192,6 +197,9 @@ function inspectVariant(prepared, expect = {}) {
   }
   if (expect.audioBuses && JSON.stringify([...expect.audioBuses].sort()) !== JSON.stringify(actual.audioBuses.map(({ name }) => name))) {
     fail('The routed audio buses differ from the expected bus list.');
+  }
+  if (expect.maskKinds && JSON.stringify([...expect.maskKinds].sort()) !== JSON.stringify(actual.maskKinds)) {
+    fail('The visible masks and vector outlines differ from the expected kinds.');
   }
   if (expect.duration !== undefined) {
     const [n, d = '1'] = expect.duration.split('/');

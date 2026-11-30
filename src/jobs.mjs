@@ -319,6 +319,18 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
 }
 
 const subtitleFiles = base => ({ vtt: `${base}.vtt`, srt: `${base}.srt` });
+const clipsWithAlpha = new Set(['transparent', 'shape', 'label', 'still', 'footage', 'imageSequence']);
+
+function encodeColorFilter(timeline) {
+  const alpha = timeline.segments.some(({ clip }) => clipsWithAlpha.has(clip.kind));
+  const linear = 'if(lte(val/maxval,0.04045),val/12.92,maxval*pow((val/maxval+0.055)/1.055,2.4))';
+  const toLinear = ['r', 'g', 'b'].map(channel => `${channel}='${linear}'`).join(':');
+  return [
+    ...(alpha ? ['format=gbrap16le', `lutrgb=${toLinear}`, 'premultiply=inplace=1'] : []),
+    'scale=out_color_matrix=bt709:out_range=tv', 'format=yuv444p10le',
+    `colorspace=iall=bt709:itrc=${alpha ? 'linear' : 'iec61966-2-1'}:irange=tv:all=bt709:range=tv:format=yuv420p`,
+  ].join(',');
+}
 
 function writeSubtitles(project, files, streams) {
   return Object.entries(files).map(([format, path]) => {
@@ -363,7 +375,8 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, 0n, end, options.stems));
   if (!options.pngOnly) {
     profile.mix.videoAudioCodec = 'aac-lc';
-    profile.video = { codec: 'h264', pixelFormat: 'yuv420p', primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', range: 'limited' };
+    profile.video = { codec: 'h264', pixelFormat: 'yuv420p', primaries: 'bt709', transfer: 'bt709', matrix: 'bt709',
+      range: 'limited', alphaBackdrop: '#000000' };
   }
   paths.push(...Object.values(profile.stems ?? {}));
   const subtitles = subtitleStreams && subtitleFiles(base);
@@ -375,16 +388,12 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   if (!options.pngOnly) {
     const filename = fileInside(project.root, output, { write: true });
     const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
-    const colorConversion = [
-      'scale=out_color_matrix=bt709:out_range=tv', 'format=yuv444p10le',
-      'colorspace=iall=bt709:itrc=iec61966-2-1:irange=tv:all=bt709:range=tv:format=yuv420p',
-    ].join(',');
     try {
       const result = spawnSync('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
         '-framerate', core.show(fps), '-start_number', '0',
         '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
-        '-i', audioFile, '-vf', colorConversion,
+        '-i', audioFile, '-vf', encodeColorFilter(timeline),
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
         '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart', temporary,

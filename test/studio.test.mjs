@@ -338,6 +338,14 @@ test('works through editing, capture and event-frame preview in the browser', {
   assert.ok(mobilePicture.y + mobilePicture.height <= mobileEditor.y, 'Split stacks the editor below the monitor on phones');
   await page.setViewportSize({ width: 320, height: 720 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.locator('#targets').getByRole('button', { name: 'FILM SignalScope' }).click();
+  await page.getByAltText('SignalScope, frame 0').waitFor();
+  await page.locator('#target-inspector').getByText('Ellipse', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Controls' }).click();
+  const feather = page.getByLabel('Scope feather', { exact: true });
+  await feather.fill('0.1');
+  await page.locator('.control-form').filter({ has: feather }).getByRole('button', { name: 'Preview change' }).click();
+  await page.getByRole('dialog', { name: 'Scope feather' }).getByAltText('Proposed Signal Scope preview').evaluate(image => image.decode());
   assert.deepEqual(errors, []);
 });
 
