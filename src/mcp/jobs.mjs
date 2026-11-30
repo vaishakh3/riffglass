@@ -56,6 +56,10 @@ function commandArguments(request, chrome) {
     if (request.frame !== undefined) args.push('--frame', String(request.frame));
     if (request.range) args.push('--range', request.range.join(':'));
     if (request.size) args.push('--size', request.size);
+    if (request.preset) args.push('--preset', request.preset);
+    for (const name of ['spatial', 'temporal', 'shutter']) {
+      if (request[name] !== undefined) args.push(`--${name}`, String(request[name]));
+    }
     if (request.portrait) args.push('--portrait');
     if (request.pngOnly) args.push('--png-only');
     if (request.audioOnly) args.push('--audio-only');

@@ -1,0 +1,92 @@
+{
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "release": "25.5.0",
+    "cpu": "Apple M1 Max"
+  },
+  "node": "24.15.0",
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "158.0.8127.88",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+    "samples": 4
+  },
+  "streamInfo": {
+    "width": 1920,
+    "height": 1080,
+    "frames": 90,
+    "duration": 3,
+    "video": "h264",
+    "pixelFormat": "yuv420p",
+    "matrix": "bt709",
+    "primaries": "bt709",
+    "transfer": "bt709",
+    "range": "tv",
+    "audio": "aac",
+    "channels": 2
+  },
+  "repetitions": 3,
+  "medianMs": {
+    "cold": 4554.3216250000005,
+    "warm": 67.04779199999939
+  },
+  "runs": [
+    {
+      "cold": {
+        "elapsedMs": 4597.766708,
+        "browserStarted": true,
+        "reusedFrames": 0,
+        "reusedDelivery": false,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      },
+      "warm": {
+        "elapsedMs": 71.16779200000019,
+        "browserStarted": false,
+        "reusedFrames": 90,
+        "reusedDelivery": true,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      }
+    },
+    {
+      "cold": {
+        "elapsedMs": 4550.271583,
+        "browserStarted": true,
+        "reusedFrames": 0,
+        "reusedDelivery": false,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      },
+      "warm": {
+        "elapsedMs": 67.04779199999939,
+        "browserStarted": false,
+        "reusedFrames": 90,
+        "reusedDelivery": true,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      }
+    },
+    {
+      "cold": {
+        "elapsedMs": 4554.3216250000005,
+        "browserStarted": true,
+        "reusedFrames": 0,
+        "reusedDelivery": false,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      },
+      "warm": {
+        "elapsedMs": 65.42408400000022,
+        "browserStarted": false,
+        "reusedFrames": 90,
+        "reusedDelivery": true,
+        "movieBytes": 1918660,
+        "movieSHA256": "7f2d77d80e1695f96046da0690aac55478200f4c008665846813d47d9b839b77"
+      }
+    }
+  ]
+}

@@ -25,7 +25,7 @@ const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
   Video: ['artifacts.mjs', 'jobs.mjs', 'game-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 

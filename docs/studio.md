@@ -37,6 +37,8 @@ Choose **Split** to keep the picture and source visible together. Drag the divid
 
 ### Preview and delivery
 
+For a film, **Delivery** offers proxy, 1080p, and 4K MP4 profiles alongside the default sizes. **Sampling** controls spatial edge coverage and optional shutter averaging in software delivery. The estimate below the controls shows dimensions, frame count, and the increase in raster work so you can choose a profile before queuing the job. [Render quality](render-quality.md)
+
 Playback uses the 48 kHz stereo export mix in blocks of up to two seconds. Studio advances the picture against the audio output clock and skips picture frames when rendering falls behind. If an audio block is late, Studio holds the last buffered frame until sound resumes. Seeking, switching targets, opening source, or hiding the page stops playback. Studio checks the target revision on picture and audio requests so external edits require reopening the target. [Web Audio timing](https://www.w3.org/TR/webaudio/#dom-audiocontext-getoutputtimestamp)
 
 Numbered PNG and JPEG sequences appear in the picture lane after they are imported and referenced with `imageSequence`. Click the clip to seek to its first visible frame. The monitor reports the original image number for a direct sequence preview, while the inspector reports its source rate and image count. [Import a numbered range](media.md#cut-a-numbered-image-sequence)

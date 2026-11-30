@@ -11,6 +11,7 @@ import { webPackage } from './web.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
+import { frameExposure, pictureQuality, pictureSize, sampledPng } from './render-quality.mjs';
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -130,12 +131,13 @@ export function prepareRender(project, item, options = {}) {
     throw new Diagnostic('RG405', 'Delivery is limited to 216,000 frames and 60 minutes.');
   }
   const layout = options.portrait ? 'portrait' : 'landscape';
-  const size = options.size ?? (options.portrait ? '360x640' : '640x360');
+  const size = pictureSize(options);
   const match = /^(\d{2,4})x(\d{2,4})$/.exec(size);
   const [width, height] = match?.slice(1).map(Number) ?? [];
   if (!width || !height || [width, height].some(value => value < 64 || value > 3840 || value % 2)) {
     throw new Diagnostic('RG405', 'Frame size must use two even dimensions from 64 to 3840, such as 640x360.');
   }
+  const quality = pictureQuality(options, width, height);
   let first = 0;
   let last = count;
   if (options.frame !== undefined) {
@@ -151,18 +153,44 @@ export function prepareRender(project, item, options = {}) {
       throw new Diagnostic('RG405', `Frame range must be a non-empty half-open START:END within 0:${count}.`);
     }
   }
-  const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height };
+  const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height,
+    ...(options.preset && { preset: options.preset }), quality };
   const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !options.audioOnly ?
     encodeSubtitleSidecars(timeline.subtitles) : undefined;
   return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams };
 }
 
+export function estimateRender(prepared, options = {}) {
+  const { plan, timeline, fps, details, first, last, layout, width, height } = prepared;
+  const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
+    frames: details.frames, range: [first, last] };
+  if (options.audioOnly) {
+    const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
+    const end = sampleBoundary(last === details.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
+    const tracks = 1 + (options.stems ? timeline.audioBuses.length : 0);
+    return { ...base, kind: 'wave-pcm-s16le', sampleRate: audioRate, sampleRange: [Number(begin), Number(end)],
+      tracks, pcmBytes: Number(end - begin) * 4 * tracks };
+  }
+  const count = last - first;
+  const { quality } = details;
+  const subframes = count * quality.temporal;
+  return { ...base, ...details, layout, renderer: options.renderer ?? 'software',
+    kind: options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
+    work: { frames: count, subframes, rasterPixels: subframes * quality.rasterSize[0] * quality.rasterSize[1], rgbaBytes: count * width * height * 4 },
+    ...(options.frame !== undefined && { sampleTimes: frameExposure(timeline, fps, quality)(first).map(core.show) }),
+  };
+}
+
 function renderJob(project, prepared, options, renderer) {
   const { plan, timeline, fps, layout, first, last, width, height, details } = prepared;
-  const key = hash(JSON.stringify([plan.fingerprint, width, height, renderer]));
+  const { spatial, temporal, shutterDegrees } = details.quality;
+  const sampled = spatial !== 1 || temporal !== 1;
+  const key = hash(JSON.stringify([plan.fingerprint, width, height, renderer, spatial, temporal, shutterDegrees]));
   const folder = `build/_frames/${key.slice(0, 24)}`;
   const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
-  const suffix = (options.portrait ? '.portrait' : '') + (renderer.backend === 'webgl2' ? '.webgl' : '');
+  const sizing = options.preset ? `.${options.preset}` : sampled && options.size ? `.${options.size}` : '';
+  const sampling = sampled ? `.aa${spatial}.t${temporal}-s${shutterDegrees}` : '';
+  const suffix = (options.portrait ? '.portrait' : '') + sizing + sampling + (renderer.backend === 'webgl2' ? '.webgl' : '');
   const base = prepared.outputBase ? prepared.outputBase + (renderer.backend === 'webgl2' ? '-' + hash(JSON.stringify(renderer)).slice(0, 24) : '') :
     `build/${plan.item.path.slice(0, -4)}${suffix}`;
   const info = { ...details, renderer };
@@ -186,7 +214,8 @@ function renderJob(project, prepared, options, renderer) {
 
   function finish() {
     if (options.frame !== undefined) {
-      return { ...info, frame: first, time: core.show(core.frameTime(first, fps)), output: framePath(first) };
+      return { ...info, frame: first, time: core.show(core.frameTime(first, fps)),
+        sampleTimes: exposure(first).map(core.show), output: framePath(first) };
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
     const cacheKey = options.stems ? hash(JSON.stringify([key, 'stems'])) : key;
@@ -194,7 +223,8 @@ function renderJob(project, prepared, options, renderer) {
       base, framePath(0), options, prepared.subtitleStreams);
   }
 
-  return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)) };
+  const exposure = frameExposure(timeline, fps, details.quality);
+  return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)), exposure };
 }
 
 function savedRecord(project, path) {
@@ -331,7 +361,10 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const paths = options.pngOnly ? [audio] : [audio, output];
   const end = sampleBoundary(timeline.duration, audioRate);
   Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, 0n, end, options.stems));
-  if (!options.pngOnly) profile.mix.videoAudioCodec = 'aac-lc';
+  if (!options.pngOnly) {
+    profile.mix.videoAudioCodec = 'aac-lc';
+    profile.video = { codec: 'h264', pixelFormat: 'yuv420p', primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', range: 'limited' };
+  }
   paths.push(...Object.values(profile.stems ?? {}));
   const subtitles = subtitleStreams && subtitleFiles(base);
   if (subtitles) paths.push(...Object.values(subtitles));
@@ -342,14 +375,18 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   if (!options.pngOnly) {
     const filename = fileInside(project.root, output, { write: true });
     const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
+    const colorConversion = [
+      'scale=out_color_matrix=bt709:out_range=tv', 'format=yuv444p10le',
+      'colorspace=iall=bt709:itrc=iec61966-2-1:irange=tv:all=bt709:range=tv:format=yuv420p',
+    ].join(',');
     try {
       const result = spawnSync('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
         '-framerate', core.show(fps), '-start_number', '0',
         '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
-        '-i', audioFile, '-vf', 'scale=out_color_matrix=bt709,format=yuv420p',
+        '-i', audioFile, '-vf', colorConversion,
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
-        '-color_primaries', 'bt709', '-color_trc', 'bt709',
+        '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart', temporary,
       ], { encoding: 'utf8' });
       if (result.error?.code === 'ENOENT') throw new Diagnostic('RG407', 'MP4 needs FFmpeg on PATH. Reuse the frames with render --png-only or install FFmpeg with libx264.');
@@ -376,17 +413,20 @@ export function render(project, item, options = {}) {
 
 export function renderPrepared(project, prepared, options = {}) {
   if (options.audioOnly) return deliverAudioRange(project, prepared, options);
-  const { first, last, width, height } = prepared;
+  const { first, last, width, height, details: { quality }, timeline } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
+  const sampled = quality.spatial > 1 || quality.temporal > 1;
   for (let index = first; index < last; index++) {
-    if (!job.cached(index)) job.write(index, framePng(job.sample(index), width, height));
+    if (job.cached(index)) continue;
+    job.write(index, sampled ? sampledPng(timeline, job.exposure(index), width, height, quality) :
+      framePng(job.sample(index), width, height));
   }
   return job.finish();
 }
 
 export async function renderWebGL(project, item, options = {}) {
   if (options.audioOnly) throw new Diagnostic('RG405', 'WAV-only delivery does not need WebGL.');
-  return renderPreparedWebGL(project, prepareRender(project, item, options), options);
+  return renderPreparedWebGL(project, prepareRender(project, item, { ...options, renderer: 'webgl' }), options);
 }
 
 export async function renderPreparedWebGL(project, prepared, options = {}) {

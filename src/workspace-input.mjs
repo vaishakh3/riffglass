@@ -2,14 +2,20 @@ import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
 import { maxVideoFrames } from './project.mjs';
 import { audioRate, maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
-import { batchSpecLimit } from './batch.mjs';
+import { picturePresets } from './render-quality.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const frameIndex = z.number().int().min(0).max(maxVideoFrames - 1);
 export const jobId = z.uuid();
-const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
+export const batchSpecLimit = 64_000;
+export const pictureOptions = {
+  size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
+  preset: z.enum(Object.keys(picturePresets)).optional(),
+  portrait: z.boolean().optional(), spatial: z.number().int().min(1).max(2).optional(),
+  temporal: z.number().int().min(1).max(8).optional(), shutter: z.number().int().min(1).max(360).optional(),
+};
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
 export const sourceInput = z.strictObject({ path: pathName });
 export const batchInput = z.strictObject({
@@ -38,6 +44,13 @@ export const audioMeterInput = targetInput.extend({
   sampleCount: z.number().int().min(1).max(audioRate * 30).default(audioRate * 30),
 });
 export const listInput = z.strictObject({ limit: z.number().int().min(1).max(64).default(20) });
+const renderInput = targetInput.extend({
+  ...pictureOptions,
+  renderer: z.enum(['software', 'webgl']).optional(),
+  frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
+  pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(), stems: z.boolean().optional(),
+});
+export const estimateInput = renderInput.extend({ fingerprint: digest.optional() });
 const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
 const replayPath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.replay\.json$/);
 export const jobInput = z.discriminatedUnion('kind', [
@@ -56,12 +69,7 @@ export const jobInput = z.discriminatedUnion('kind', [
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
   batchInput.extend({ kind: z.literal('render-batch') }),
-  z.strictObject({
-    kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
-    frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
-    size: size.optional(), portrait: z.boolean().optional(), pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(),
-    stems: z.boolean().optional(),
-  }),
+  renderInput.extend({ kind: z.literal('render') }),
 ]);
 
 export function validateJob(request, allowGPU) {
@@ -71,7 +79,8 @@ export function validateJob(request, allowGPU) {
   if (request.stems && !request.audioOnly && (request.frame !== undefined || request.range !== undefined)) {
     throw new Diagnostic('RG405', 'Stems need a full film or an audio-only delivery.');
   }
-  if (request.audioOnly && (request.portrait || request.size || request.pngOnly || request.renderer)) {
+  if (request.audioOnly && (request.portrait || request.pngOnly ||
+      ['size', 'preset', 'spatial', 'temporal', 'shutter', 'renderer'].some(key => request[key] !== undefined))) {
     throw new Diagnostic('RG405', 'WAV-only delivery does not accept picture sizing, renderer, or PNG options.');
   }
 }

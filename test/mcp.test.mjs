@@ -132,6 +132,34 @@ test('checks, regenerates, and builds a bridge variant through MCP', async t => 
   } finally { await close(); }
 });
 
+test('estimates a sampled delivery read-only and runs the same frame plan through an MCP job', async t => {
+  const directory = workspace(t, 'motion');
+  const request = { target: 'OrbitStudy', frame: 12, preset: 'proxy', temporal: 4, spatial: 2, shutter: 180 };
+  const inspector = await connect(modern, directory);
+  let estimate;
+  try {
+    const listed = (await inspector.client.listTools()).tools.find(tool => tool.name === 'riffglass_render_estimate');
+    assert.equal(listed.annotations.readOnlyHint, true);
+    const { fingerprint } = await inspector.success('check', { target: request.target });
+    estimate = await inspector.success('render_estimate', { ...request, fingerprint });
+    assert.deepEqual(estimate.work, { frames: 1, subframes: 4, rasterPixels: 2_073_600, rgbaBytes: 518_400 });
+    assert.equal(estimate.fingerprint, fingerprint);
+    assert.equal(existsSync(join(directory, 'build')), false);
+    const stale = await inspector.call('render_estimate', { ...request, fingerprint: '0'.repeat(64) });
+    assert.equal(stale.structuredContent.diagnostics[0].code, 'RG411');
+  } finally { await inspector.close(); }
+  const author = await connect('legacy', directory, '--allow-jobs');
+  try {
+    const { id } = await author.success('job_start', { operation: { kind: 'render', ...request } });
+    const { result, status } = await author.success('job_wait', { id, waitMs: 2500 });
+    assert.equal(status, 'succeeded');
+    assert.deepEqual(result.quality, estimate.quality);
+    assert.deepEqual(result.sampleTimes, estimate.sampleTimes);
+    const png = readFileSync(join(directory, result.output));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [480, 270]);
+  } finally { await author.close(); }
+});
+
 test('drives a capture, previews an event frame, builds an asset and cancels a running render over MCP', async t => {
   const directory = workspace(t);
   const { client, call, success, close } = await connect('legacy', directory, '--allow-jobs');

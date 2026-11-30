@@ -43,9 +43,13 @@ for (let trial = 0; trial < repetitions; trial++) {
       '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', resolve(directory, 'build/film/checkpoint.webgl.mp4'),
     ], { encoding: 'utf8' })).streams;
     assert.deepEqual([video.codec_name, video.nb_read_frames, video.duration], ['h264', '90', '3.000000']);
+    assert.deepEqual([video.pix_fmt, video.color_space, video.color_primaries, video.color_transfer, video.color_range],
+      ['yuv420p', 'bt709', 'bt709', 'bt709', 'tv']);
     assert.deepEqual([audio.codec_name, audio.channels, audio.sample_rate, audio.duration], ['aac', 2, '48000', '3.000000']);
     streamInfo ??= { width: video.width, height: video.height, frames: Number(video.nb_read_frames),
-      duration: Number(video.duration), video: video.codec_name, audio: audio.codec_name, channels: audio.channels };
+      duration: Number(video.duration), video: video.codec_name, pixelFormat: video.pix_fmt,
+      matrix: video.color_space, primaries: video.color_primaries, transfer: video.color_transfer, range: video.color_range,
+      audio: audio.codec_name, channels: audio.channels };
     return { cold: timings[0], warm: timings[1] };
   });
   runs.push(result);
@@ -53,7 +57,8 @@ for (let trial = 0; trial < repetitions; trial++) {
 const med = name => runs.map(run => run[name].elapsedMs).toSorted((a, b) => a - b)[Math.floor(repetitions / 2)];
 const report = {
   host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model },
-  node: process.versions.node, renderer, streamInfo, repetitions,
+  node: process.versions.node, ffmpeg: execFileSync('ffmpeg', ['-version'], { encoding: 'utf8' }).split('\n')[0],
+  renderer, streamInfo, repetitions,
   medianMs: { cold: med('cold'), warm: med('warm') }, runs,
 };
 if (values.output) writeFileSync(values.output, json(report));

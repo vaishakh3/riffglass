@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
+import test from 'node:test';
+import { initializeProject } from '../src/templates.mjs';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-exposure-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), `
+const camera = orthographic(point3(0m, 0m, 8m), point3(0m, 0m, 0m), height = 4m)
+const mesh = box(0.43m, 0.61m, 0.32m).paint("#ffffff")
+const moving = object3d("marker", mesh, at = point3(-2m, 0m, 0m)).motion([
+  poseKey(0s, at = point3(-2m, 0m, 0m)), poseKey(120ms, at = point3(2m, 0m, 0m))
+])
+const fixedMarker = object3d("marker", mesh, at = point3(0.13m, 0.17m, 0m), yaw = 15deg)
+const black = sceneShot(scene3d([moving], camera, background = "#000000"), duration = 120ms)
+const red = sceneShot(scene3d([fixedMarker], camera, background = "#ff0000"), duration = 100ms)
+video Shutter { sequence [black, red] }
+video Inset {
+  sequence [card("RIFF", "INSET", 300ms).overlay(compose([black, red]), at = 7ms, x = 0.1, y = 0.1, width = 0.5, height = 0.5)]
+}
+video GrayCard {
+  sequence [sceneShot(scene3d([fixedMarker], camera, background = "#808080"), duration = 100ms)]
+}
+export Shutter to "film/shutter.mp4" at 10fps
+export Inset to "film/inset.mp4" at 10fps
+export GrayCard to "film/gray.mp4" at 10fps
+`);
+  const args = (...options) => [cli, 'render', ...options, '--project', root, '--json'];
+  const run = (...options) => JSON.parse(execFileSync(process.execPath, args(...options), { encoding: 'utf8' }));
+  const reject = (...options) => {
+    const result = spawnSync(process.execPath, args(...options), { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    return JSON.parse(result.stderr);
+  };
+  return { root, run, reject, read: result => readFileSync(join(root, result.output)) };
+}
+
+function pngRow(bytes, y) {
+  const width = bytes.readUInt32BE(16);
+  const data = [];
+  for (let at = 8; at < bytes.length;) {
+    const length = bytes.readUInt32BE(at);
+    if (bytes.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(bytes.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  const rgba = inflateSync(Buffer.concat(data));
+  const start = (width * 4 + 1) * y;
+  assert.equal(rgba[start], 0);
+  return Array.from({ length: width }, (_, x) => [...rgba.subarray(start + 1 + x * 4, start + 5 + x * 4)]);
+}
+
+test('preflights sampled rendering without writes and keeps exact shutter times inside picture and inset cuts', t => {
+  const { root, run, reject, read } = fixture(t);
+  const options = ['--size', '128x72', '--temporal', '4'];
+  const plan = run('Shutter', ...options, '--frame', '1', '--check');
+  assert.equal(plan.frames, 3);
+  assert.deepEqual(plan.work, { frames: 1, subframes: 4, rasterPixels: 36_864, rgbaBytes: 36_864 });
+  assert.deepEqual(plan.quality, { spatial: 1, temporal: 4, shutterDegrees: 180, rasterSize: [128, 72] });
+  assert.deepEqual(plan.sampleTimes, ['41/400', '43/400', '9/80', '47/400']);
+  assert.deepEqual(run('Inset', ...options, '--frame', '1', '--check').sampleTimes,
+    ['827/8000', '881/8000', '187/1600', '989/8000']);
+  const portrait = run('Shutter', '--preset', '1080p', '--portrait', '--spatial', '2', '--check');
+  assert.deepEqual([portrait.width, portrait.height, ...portrait.quality.rasterSize], [1080, 1920, 2160, 3840]);
+  assert.equal(reject('Shutter', '--preset', '4k', '--spatial', '2', '--check').code, 'RG405');
+  assert.equal(reject('Shutter', '--renderer', 'webgl', '--temporal', '2', '--check').code, 'RG405');
+  assert.equal(reject('Shutter', '--shutter', '90', '--check').code, 'RG405');
+  assert.equal(reject('Shutter', '--preset', '4k', '--size', '640x360', '--check').code, 'RG405');
+  assert.equal(existsSync(join(root, 'build')), false);
+
+  const second = run('Shutter', ...options, '--frame', '2');
+  assert.deepEqual(pngRow(read(second), 0)[0], [255, 0, 0, 255]);
+  const before = run('Shutter', ...options, '--frame', '1');
+  const original = read(before);
+  assert.deepEqual(before.sampleTimes, plan.sampleTimes);
+  assert.deepEqual(pngRow(original, 0)[0], [0, 0, 0, 255]);
+  const range = run('Shutter', ...options, '--range', '0:3');
+  assert.equal(before.output, `${range.sequence}/frame-000001.png`);
+  writeFileSync(join(root, before.output), 'interrupted write');
+  run('Shutter', ...options, '--range', '0:3');
+  assert.deepEqual(read(before), original);
+  assert.notEqual(run('Shutter', ...options, '--shutter', '90', '--frame', '1').output, before.output);
+  const sharp = run('Shutter', '--size', '128x72', '--frame', '1');
+  const bright = raster => pngRow(raster, 36).map(([r]) => r);
+  assert.ok(bright(original).filter(Boolean).length > bright(read(sharp)).filter(Boolean).length);
+  assert.ok(bright(original).some(value => value > 0 && value < Math.max(...bright(read(sharp)))));
+
+  const edge = run('Shutter', '--size', '128x72', '--frame', '2');
+  const aa = run('Shutter', '--size', '128x72', '--frame', '2', '--spatial', '2');
+  const green = raster => pngRow(raster, 35).map(([, g]) => g);
+  assert.ok(green(read(aa)).some(value => value > 0 && value < Math.max(...green(read(edge)))));
+});
+
+test('independently decodes proxy, portrait HD and 4K delivery and verifies quality-aware reuse', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, t => {
+  const { root, run } = fixture(t);
+  const profiles = [
+    [['--preset', 'proxy', '--spatial', '2', '--temporal', '4'], [480, 270]],
+    [['--preset', '1080p', '--portrait'], [1080, 1920]],
+    [['--preset', '4k'], [3840, 2160]],
+  ];
+  const outputs = new Set();
+  for (const [settings, dimensions] of profiles) {
+    const result = run('Shutter', ...settings);
+    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', join(root, result.output)]));
+    const video = probe.streams.find(stream => stream.codec_type === 'video');
+    const audio = probe.streams.find(stream => stream.codec_type === 'audio');
+    assert.deepEqual([video.width, video.height], dimensions);
+    assert.deepEqual([video.codec_name, video.pix_fmt, video.color_space, video.color_primaries, video.color_transfer, video.color_range,
+      video.nb_read_frames], ['h264', 'yuv420p', 'bt709', 'bt709', 'bt709', 'tv', '3']);
+    assert.deepEqual([audio.codec_name, audio.profile, audio.sample_rate, audio.channels], ['aac', 'LC', '48000', 2]);
+    const manifest = JSON.parse(readFileSync(join(root, result.manifest)));
+    assert.deepEqual(manifest.profile.quality, result.quality);
+    assert.equal(run('Shutter', ...settings).reusedDelivery, true);
+    outputs.add(result.output);
+  }
+  assert.equal(outputs.size, 3);
+  const gray = run('GrayCard', '--size', '128x72');
+  const decoded = execFileSync('ffmpeg', ['-v', 'error', '-i', join(root, gray.output),
+    '-map', '0:v:0', '-frames:v', '1', '-pix_fmt', 'yuv420p', '-f', 'rawvideo', 'pipe:1']);
+  const linear = ((128 / 255 + 0.055) / 1.055) ** 2.4;
+  const limitedLuma = Math.round(16 + 219 * (1.099 * linear ** 0.45 - 0.099));
+  assert.ok(Math.abs(decoded[0] - limitedLuma) <= 2, `Decoded luma ${decoded[0]} should be near ${limitedLuma}.`);
+});

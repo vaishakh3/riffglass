@@ -1,0 +1,42 @@
+# Choose film resolution and sampling
+
+Render a small proxy for review, then select a delivery resolution and sample count for the final export. Use `--check` with any render request to see its effective settings and estimated work without writing artifacts or opening a browser.
+
+```sh
+riffglass init exposure-study --template stage
+cd exposure-study
+riffglass render KineticSignal --preset proxy
+riffglass render KineticSignal --preset 1080p --spatial 2 --temporal 4 --check --json
+riffglass render KineticSignal --preset 1080p --spatial 2 --temporal 4
+```
+
+| Preset | Landscape | With `--portrait` |
+| --- | --- | --- |
+| `proxy` | 480 × 270 | 270 × 480 |
+| `1080p` | 1920 × 1080 | 1080 × 1920 |
+| `4k` | 3840 × 2160 | 2160 × 3840 |
+
+Use `--size 1280x720` for custom dimensions. With no sizing option, render uses 640 × 360, or 360 × 640 in portrait. In Studio, choose **Delivery** and **Sampling** to see the frame count, raster workload multiplier, and dimensions next to Render. The live monitor samples the selected timeline frame at its starting timestamp.
+
+The JSON estimate gives the half-open frame range, output settings, scene evaluation count (`work.subframes`), and `work.rasterPixels` across all subframes before cache reuse. `work.rgbaBytes` is the uncompressed size of the final picture sequence. A `--frame` estimate includes every exact exposure timestamp as a rational number of seconds. Time depends on the project, machine, and encoder. At 1080p with 2× spatial and four shutter samples, the 150-frame Kinetic Signal edit uses 600 scene evaluations and **4,976,640,000 raster pixels**, 16× the single-sample workload.
+
+## Spatial and temporal sampling
+
+`--spatial 2` renders at twice the delivery dimensions on each axis, then resolves each 2 × 2 block to one output pixel. `--temporal 2` through `--temporal 8` evaluate each frame over a shutter interval. The default is 180° with multiple shutter samples. Set `--shutter 360` to expose over an entire frame period. Both controls use a premultiplied-alpha box average in linear sRGB before resolving straight-alpha RGBA8. Explicit sampling uses the software renderer and up to nine million pixels per sample. WebGL delivery reports the browser's MSAA profile. [sRGB transfer functions](https://www.w3.org/TR/css-color-4/#color-conversion-code)
+
+The exposure starts at frame index divided by fps. Its end is the earlier of the shutter close and the next visible edit boundary, including inset starts, stops, and cuts, and burned cue changes. Sample `j` of `N` is at `(2j + 1)/(2N)` of that half-open exposure. Each subframe uses the authored scene seeds and a fixed spatial grid and shutter phase. A single temporal sample uses the frame start. Verified PNG checkpoints distinguish dimensions and sampling settings. A preset or sampled delivery uses a distinct filename, and the manifest records its effective quality settings.
+
+![Kinetic Signal frame 44, with a single sample on the left and supersampling and shutter averaging on the right](media/kinetic-exposure.png)
+
+```sh
+riffglass render KineticSignal --preset proxy --frame 44 --json
+riffglass render KineticSignal --preset proxy --frame 44 --spatial 2 --temporal 8 --shutter 360 --json
+```
+
+## Verify delivery and use it from an agent
+
+The test fixture places a 120 ms hard cut in a 10 fps edit. For frame 1, the four 180° shutter samples land at **102.5, 107.5, 112.5, and 117.5 ms**. The moving marker softens while the black background stays black. The following frame shows the red background. Rendering out of order and repairing a damaged frame gives back the same PNG bytes. [Fixture and decode checks](../test/render-quality.test.mjs)
+
+MP4 delivery uses system FFmpeg with libx264 and the `colorspace` filter. It converts the sRGB frame transfer to BT.709 and encodes limited-range 8-bit 4:2:0. FFprobe checks all three preset dimensions, decoded frame counts, the color tags, and stereo 48 kHz AAC-LC. The gray-card fixture also reads the decoded luma of an sRGB `#808080` patch and checks it against BT.709's expected code value of 115. [FFmpeg color conversion](https://ffmpeg.org/ffmpeg-filters.html#colorspace) · [FFmpeg libx264 encoder](https://ffmpeg.org/ffmpeg-codecs.html#libx264_002c-libx264rgb)
+
+Call `riffglass_render_estimate` on a read-only MCP session with the same `target`, `preset`, `spatial`, `temporal`, `shutter`, and optional frame range as the planned render. Include the fingerprint from `riffglass_check` to require the inspected source revision. With jobs enabled, send those render settings to `riffglass_job_start` with `kind: "render"`. Batch specs accept the same picture settings per edition and expose work in `actual.work`. [MCP job protocol](mcp.md#build-import-capture-and-render) · [Batch variants](batch.md)

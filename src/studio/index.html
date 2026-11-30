@@ -151,12 +151,25 @@
       <label id="script-field" hidden for="script">Input script<input id="script" value="solve.json" autocomplete="off"></label>
       <div id="render-field" hidden>
         <label for="render-profile">Delivery</label>
-        <select id="render-profile">
+        <select id="render-profile" aria-describedby="render-estimate">
           <option value="landscape">Landscape MP4</option><option value="portrait">Portrait MP4</option>
+          <option value="proxy">Proxy MP4</option>
+          <optgroup label="Delivery resolution">
+            <option value="1080p">1080p landscape MP4</option><option value="1080p-portrait">1080p portrait MP4</option>
+            <option value="4k">4K landscape MP4</option><option value="4k-portrait">4K portrait MP4</option>
+          </optgroup>
           <option value="frames">PNG and WAV</option><option value="audio">WAV master</option>
           <option value="stems" id="stems-option" hidden>WAV master and stems</option>
           <option value="webgl" id="webgl-option" hidden>WebGL MP4</option>
         </select>
+        <div id="sampling-field" class="sampling-field">
+          <label for="sampling">Sampling</label>
+          <select id="sampling" aria-describedby="render-estimate">
+            <option value="single">Single sample</option><option value="spatial">2× spatial</option>
+            <option value="motion">4 shutter samples</option><option value="both">2× spatial + 4 shutter</option>
+          </select>
+        </div>
+        <p id="render-estimate" class="render-estimate" role="status"></p>
       </div>
       <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
     </div>

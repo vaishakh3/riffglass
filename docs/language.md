@@ -237,9 +237,11 @@ Timeline sequences concatenate clips. Clip boundaries are half-open. Output fram
 | Standalone HTML | WebGL2 chase and sprite previews, with MSAA on the chase view where available. Software Canvas fallback. Keyboard, touch and gamepad input, take download, and local best times. |
 | PNG frames and WAV | Random access RGBA8 frames and signed 16-bit interleaved stereo PCM at 48 kHz |
 | WAV stems | Per-bus 48 kHz stereo PCM with the exact sample range of the master and pre-clamp peak and clipping measurements |
-| MP4 | FFmpeg H.264 and AAC-LC, yuv420p and BT.709 tags, with PNG and WAV intermediates available |
+| MP4 | FFmpeg H.264 and AAC-LC, sRGB to BT.709 transfer conversion and limited-range yuv420p, with PNG and WAV intermediates available |
 
 The default software delivery uses deterministic PNG and MP4 frame sampling. The WebGL profile shares the browser chase shader, camera and poses for take footage. Titles and turntables use the software path. Use `--renderer webgl` with a Playwright Chromium install, or add `--chrome` to select an existing Chrome executable. The profile writes `.webgl.*` deliveries and includes the browser, adapter and sample count in its frame-cache key. [Renderer profiles and comparison](benchmarks/README.md)
+
+Use `--preset proxy`, `--preset 1080p`, or `--preset 4k` for a named resolution. `render --check` estimates the chosen delivery with the same dimensions, frame clock, and sampling settings used by the renderer. Software delivery supports `--spatial 2` and up to eight temporal samples per frame. [Render quality and exact shutter timing](render-quality.md)
 
 ### Audio-only delivery
 

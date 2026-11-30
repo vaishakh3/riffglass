@@ -7,6 +7,8 @@ import { createAudioMeter, describeAsset, describeAudioMeter, framePng, mixWav, 
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
+import { estimateRender, prepareRender } from '../jobs.mjs';
+import { validateJob } from '../workspace-input.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
@@ -165,6 +167,17 @@ export function projectService(directory) {
     return renderFrame(findTarget(target, fingerprint), index, width, height);
   }
 
+  function renderEstimate({ target, fingerprint, ...request }) {
+    validateJob(request, true);
+    const options = { ...request, range: request.range?.join(':') };
+    const project = load();
+    const prepared = prepareRender(project, project.target(target), options);
+    if (fingerprint !== undefined && prepared.plan.fingerprint !== fingerprint) {
+      throw new Diagnostic('RG411', 'The target changed. Reopen it to check the latest render plan.');
+    }
+    return estimateRender(prepared, options);
+  }
+
   function subtitles(target, offset, limit) {
     const { item, plan } = findTarget(target);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
@@ -318,7 +331,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, inspect, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
