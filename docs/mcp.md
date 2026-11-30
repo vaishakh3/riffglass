@@ -84,12 +84,13 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
 {"operation":{"kind":"ingest","path":"footage.mp4"}}
+{"operation":{"kind":"ingest-sequence","pattern":"plates/shot-%04d.png","first":1001,"count":12,"rate":"30000/1001"}}
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
 
 Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each server process runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
 
-Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. [Media profile](media.md)
+Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. An image-sequence clip reports its original numbering and exact playback rate during inspection. A direct preview of the clip reports the sampled filename number as `sourceImage`. [Media profile](media.md)
 
 Package jobs use the selected project's manifests. After installing a package, the project and target tools expose its version and archive digest. Use `riffglass_source_read` for imported modules listed with an `@package/` prefix. [Package authoring and offline builds](packages.md)
 

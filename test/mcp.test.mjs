@@ -200,13 +200,16 @@ test('builds and captures a code-defined grid game entirely through MCP', async 
   }
 });
 
-test('imports a project image, checks its pin, and previews it through MCP', {
+test('imports a still and numbered sequence, checks their pins and previews through MCP', {
   skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
   const directory = workspace(t);
   const pixels = Uint8Array.from([15, 220, 180, 128]);
   writeFileSync(join(directory, 'slate.png'), png({ width: 1, height: 1, pixels }));
+  writeFileSync(join(directory, 'art-001.png'), png({ width: 1, height: 1, pixels }));
+  writeFileSync(join(directory, 'art-002.png'), png({ width: 1, height: 1, pixels: Uint8Array.from([200, 15, 50, 140]) }));
   const { client, success, close } = await connect(modern, directory, '--allow-jobs', '--allow-write');
+  let sequenceJob;
   try {
     const job = await success('job_start', { operation: { kind: 'ingest', path: 'slate.png' } });
     const imported = await success('job_wait', { id: job.id });
@@ -215,10 +218,20 @@ test('imports a project image, checks its pin, and previews it through MCP', {
     assert.equal(imported.artifacts[0].mimeType, 'application/octet-stream');
     const object = await client.readResource({ uri: imported.artifacts[0].uri });
     assert.deepEqual(Buffer.from(object.contents[0].blob, 'base64'), readFileSync(join(directory, output)));
+    const queued = await success('job_start', { operation: {
+      kind: 'ingest-sequence', pattern: 'art-%03d.png', first: 1, count: 2, rate: '24000/1001',
+    } });
+    sequenceJob = await success('job_wait', { id: queued.id });
+    assert.equal(sequenceJob.status, 'succeeded');
+    const sequenceMedia = sequenceJob.result;
+    assert.equal(sequenceMedia.rate, '24000/1001');
     const source = await success('source_read', { path: 'main.rg' });
     const text = `input slate: Media = mediaFile("${output}")
+input animation: Media = mediaFile("${sequenceMedia.output}")
 video Slate { sequence [still(slate, duration = 1s)] }
+video Art { sequence [imageSequence(animation)] }
 export Slate to "slate.mp4" at 30fps
+export Art to "art.mp4" at rate(24000, 1001)
 `;
     await success('edit_apply', { path: 'main.rg', text, expectedSha256: source.sha256 });
     const edit = await success('check', { target: 'Slate' });
@@ -226,9 +239,18 @@ export Slate to "slate.mp4" at 30fps
     assert.equal(edit.segments[0].kind, 'still');
     const frame = await success('preview_frame', { target: 'Slate', frame: 0, width: 64, height: 64 });
     assert.equal(frame.time, '0');
+    const art = await success('check', { target: 'Art' });
+    assert.equal(art.inputs[sequenceMedia.output], sequenceMedia.sha256);
+    assert.equal(art.segments[0].sourceRate, '24000/1001');
+    const second = await success('preview_frame', { target: 'Art', frame: 1, width: 64, height: 64 });
+    assert.deepEqual([second.time, second.sourceImage], ['1001/24000', 2]);
   } finally {
     await close();
   }
+  const next = await connect('legacy', directory, '--allow-jobs');
+  try {
+    assert.deepEqual(await next.success('job_status', { id: sequenceJob.id }), sequenceJob);
+  } finally { await next.close(); }
 });
 
 test('reopens an earlier agent’s completed jobs and preserves artifact verification', async t => {

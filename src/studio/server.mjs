@@ -23,6 +23,7 @@ const files = new Map([
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
   ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
+  ['/timing.mjs', ['timing.mjs', 'text/javascript; charset=utf-8']],
   ['/fonts/geist.woff2', ['fonts/geist.woff2', 'font/woff2']],
   ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ]);
@@ -176,6 +177,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
+          ...(result.meta.sourceImage !== undefined ? { 'X-Riffglass-Source-Image': result.meta.sourceImage } : {}),
         });
       } else if (action === 'audio_preview') {
         send(response, 200, 'audio/wav', result.bytes, {

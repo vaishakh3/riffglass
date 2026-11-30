@@ -374,6 +374,11 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'footage':
           if (a.kind !== 'video') fault('RG307', 'footage() needs an imported MP4 source.');
           return { kind: 'footage', media: a, sound: b, duration: tickTime(a.frames, a.frameRate) };
+        case 'imageSequence': {
+          if (a.kind !== 'sequence') fault('RG307', 'imageSequence() needs an imported numbered PNG or JPEG sequence.', loc);
+          const rate = fraction(BigInt(a.frameRate), BigInt(a.rateDenominator));
+          return { kind: 'imageSequence', media: a, rate, duration: frameTime(a.frames, rate) };
+        }
         case 'still':
           if (a.kind !== 'image') fault('RG307', 'still() needs an imported PNG or JPEG source.');
           if (compare(b, zero) <= 0) fault('RG307', 'A still needs a positive duration.');
@@ -890,7 +895,7 @@ export function createCore(collisionFactory = createCollision3d) {
               leaf.start, leaf.end, effectiveSpeed, envelopes, cue.gain, cue.pan);
           }
         } else if (output.audible) cueSegments.push({ clip: leaf, start: playhead(output), envelopes });
-      } else if (['footage', 'still', 'scene3d'].includes(clip.kind)) {
+      } else if (['footage', 'imageSequence', 'still', 'scene3d'].includes(clip.kind)) {
         leaf.start = sourceStart;
         leaf.speed = effectiveSpeed;
         if (clip.kind === 'footage' && clip.sound) addAudio(output, clip.media, zero, sourceStart, sourceEnd, effectiveSpeed, envelopes);
@@ -910,10 +915,12 @@ export function createCore(collisionFactory = createCollision3d) {
         return { ...sampleScene(clip.scene, add(clip.start, mul(local, clip.speed))),
           view: clip.view ?? clip.scene.view, caption: clip.caption };
       }
-      if (clip.kind === 'footage' || clip.kind === 'still') {
-        const exact = mul(add(clip.start, mul(local, clip.speed)), fraction(BigInt(clip.media.frameRate)));
+      if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
+        const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
         const index = clip.kind === 'still' ? 0 : Number(exact.n / exact.d);
-        return { kind: 'media', picture: clip.media.picture(index), caption: clip.caption };
+        return { kind: 'media', picture: clip.media.picture(index), caption: clip.caption,
+          ...(clip.kind === 'imageSequence' ? { sourceImage: clip.media.first + index } : {}),
+        };
       }
       if (clip.kind !== 'take') {
         return { ...clip, progress: asNumber(add(clip.progressOffset, mul(local, clip.progressRate))) };

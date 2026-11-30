@@ -8,7 +8,14 @@ import { initializeProject } from '../src/templates.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { capture } from '../src/jobs.mjs';
 import { mixWav } from '../src/artifacts.mjs';
-import { frameAtSample, samplesAtFrame } from '../src/studio/preview-audio.mjs';
+import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from '../src/studio/timing.mjs';
+
+test('rounds fractional source times and clip-frame boundaries without a floating tolerance', () => {
+  assert.equal(formatTimecode('1001/2000'), '00:00.501');
+  assert.equal(frameTimecode(15, '30000/1001'), '00:00.501');
+  assert.equal(firstFrameAt('1001/30000', '30000/1001'), 1);
+  assert.equal(firstFrameAt('1001001/30000000', '30000/1001'), 2);
+});
 
 async function workspace(t, capabilities = {}) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));

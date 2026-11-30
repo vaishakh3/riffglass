@@ -32,6 +32,29 @@ riffglass render LaunchCut --portrait
 
 The SHA-256 in each `media/objects/<digest>.rgmedia` path is checked before sampling. The export manifest records the hashes of inputs used by that target. Keep original files and immutable objects with the project when moving it between machines. Re-import a changed source and update its declaration to adopt the new hash.
 
+## Cut a numbered image sequence
+
+```sh
+riffglass ingest-sequence 'plates/shot-%04d.png' --first 1001 --count 12 --rate 30000/1001
+```
+
+Use one `%d` or `%0Nd` placeholder in a project-relative PNG or JPEG pattern. Import requires a count and an exact rate. The first image number defaults to zero. The example reads `shot-1001.png` through `shot-1012.png` in numerical order. Each file must be readable and have the same square-pixel dimensions. Import publishes one immutable RGBA object with the ordered sources' digest, first image number, and canonical frame-rate fraction. The originals can be moved once the project pins that object. [FFmpeg numbered image format](https://ffmpeg.org/ffmpeg-formats.html#image2-1)
+
+Rename the import's printed declaration to `plates`. Add a clip next to footage or artwork already in the edit.
+
+```text
+const plateRate = rate(30000, 1001)
+video Flight {
+    let opening = footage(reel, sound = false).trim(0s, seconds(15, plateRate))
+    let art = imageSequence(plates).trim(seconds(2, plateRate), seconds(10, plateRate))
+    let credits = compose([art]).retime(2).narrate(voice, at = seconds(1, plateRate))
+    sequence [opening, credits]
+}
+export Flight to "flight.mp4" at rate(30000, 1001)
+```
+
+`imageSequence` starts at the imported range's first image. Trimming still uses elapsed time within that range. The clip holds the source image at or immediately before the sampled time, preserving the original cadence across different output rates. Studio shows the original image number for a direct sequence preview and exposes the source rate and image count in the current clip's inspector. [Studio workflow](studio.md)
+
 ## Import profile
 
 | Source | Accepted streams and normalized representation |
@@ -39,13 +62,14 @@ The SHA-256 in each `media/objects/<digest>.rgmedia` path is checked before samp
 | MP4 | One square-pixel SDR H.264 8-bit 4:2:0 video stream and optional AAC audio. Pictures are normalized to 30 fps RGBA. Bake display rotation before import. |
 | WAV | PCM s16, s24, s32 or float32. Import resamples to stereo 48 kHz signed 16-bit PCM. |
 | PNG and JPEG | One still image. PNG alpha is retained in PNG deliveries as straight RGBA. JPEG is opaque. |
+| Numbered PNG or JPEG range | Consecutive, uniform-dimension stills. Import keeps one RGBA image per source at the exact requested rate, up to 120 fps. PNG keeps straight alpha throughout the sequence. |
 
-Each source is limited to 64 MiB, 120 seconds and 2,073,600 pixels per picture. A materialized object fits within 128 MiB, and one film can load up to 256 MiB of distinct objects. Raw RGBA can reach the byte cap before the duration cap. Use short cuts or smaller proxies with this profile. The materialized header includes the original file hash and stream dimensions or counts. Materialization uses the local decoder's color conversion. Platform cross-certification, ICC conversion, color-profile conformance, and image sequences remain release work.
+Each source or ordered range is limited to 64 MiB of input, 120 seconds, and 2,073,600 pixels per picture. A materialized object fits within 128 MiB, and one film can load up to 256 MiB of distinct objects. Raw RGBA can reach the byte cap before the duration cap. Use short cuts or smaller proxies with this profile. The materialized header includes the source digest and stream dimensions or counts. Materialization uses the local decoder's color conversion. ICC conversion and full color-profile conformance remain release work.
 
 The software renderer fits pictures into the output frame and holds the source frame at or immediately before the requested time. Source windows are half-open. Narration placement is relative to the clip when `.narrate()` is called. Outer trims clip narration to the resulting window. Outer retimes change both playback speed and pitch. Audio boundaries floor to the preceding PCM sample and interpolation uses the same absolute sample index in standalone ranges. Multiple narration calls mix together. Pan ranges from -1 for left to 1 for right. MP4 delivery is opaque.
 
 ## Verify the workflow
 
-`RIFFGLASS_MEDIA_TEST=1 node --test test/media.test.mjs test/mcp.test.mjs` builds two edits from H.264/AAC, WAV and PNG, samples frames out of order, checks the trim and speed against a timed red-to-blue source, and decodes a straight-alpha pixel independently. It also checks that narration starts at sample 15,000, is isolated to the left channel, and gives byte-identical PCM when mixed in uneven ranges. The two delivered MP4s decode to 24 and 30 frames at their respective 48 and 30 fps delivery rates. The MCP test imports a PNG as a job, reads its artifact, edits the source, checks its pin and previews a frame.
+`RIFFGLASS_MEDIA_TEST=1 node --test test/media.test.mjs test/mcp.test.mjs` checks stills, exact-rate numbered imports, half-open trims, seeking, alpha preservation, narration and delivery. In the mixed sequence fixture, Studio's frame 17 matches the same CLI frame byte for byte and reports original image 1007. FFmpeg decodes a 19-frame landscape MP4 and a 15-frame portrait MP4. The landscape WAV contains 30,430 stereo sample frames. Set `RIFFGLASS_MEDIA_STUDIO_BROWSER=1` to seek in Studio and play both MP4s in the installed Chrome. The desktop CI matrix runs that browser check using its macOS and Windows hosts. MCP conformance imports a sequence, previews an exact source image, and reopens the completed import job in another client. [Film tests](../test/media.test.mjs) · [Desktop film workflow](../.github/workflows/desktop.yml)
 
 [Media filters and normalization](https://ffmpeg.org/ffmpeg-filters.html) · [FFmpeg format support](https://ffmpeg.org/ffmpeg-formats.html)

@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { Diagnostic } from './diagnostic.mjs';
-import { audioRate, decodeMedia, mediaFormat, mediaLimit, mediaRate } from './media-format.mjs';
+import { audioRate, decodeMedia, maxSequenceFrames, mediaFormat, mediaLimit, mediaRate, mediaSeconds, sequencePattern, sequenceRate } from './media-format.mjs';
 import { hash, readProjectFile, fileInside, atomic } from './project.mjs';
 
 const formats = {
@@ -15,9 +16,22 @@ const formats = {
 };
 const sourceLimit = 64 * 1024 * 1024;
 
-function ff(command, args, maxBuffer) {
+function publish(root, info, pixels, samples = Buffer.alloc(0)) {
+  const header = Buffer.from(JSON.stringify(info) + '\n');
+  if (header.length + pixels.length + samples.length > mediaLimit) {
+    throw new Diagnostic('RG409', 'The decoded media exceeds 128 MiB. Try a shorter source or pre-scale it.');
+  }
+  const bytes = Buffer.concat([header, pixels, samples]);
+  decodeMedia(bytes);
+  const sha256 = hash(bytes);
+  const output = `media/objects/${sha256}.rgmedia`;
+  atomic(fileInside(root, output, { write: true }), bytes);
+  return { ...info, output, sha256, bytes: bytes.length };
+}
+
+function ff(command, args, maxBuffer, cwd) {
   const result = spawnSync(command, ['-hide_banner', '-loglevel', 'error', ...args], {
-    maxBuffer, timeout: 60_000, windowsHide: true,
+    maxBuffer, timeout: 60_000, windowsHide: true, cwd,
   });
   if (result.error?.code === 'ENOENT') {
     throw new Diagnostic('RG409', 'Media import requires ffmpeg and ffprobe on PATH.');
@@ -65,7 +79,7 @@ export function ingest(root, path) {
       throw new Diagnostic('RG409', 'Import needs square-pixel SDR frames up to 2,073,600 pixels with display rotation baked in.');
     }
     const duration = Number(report.format?.duration);
-    if (config.kind !== 'image' && (!Number.isFinite(duration) || duration <= 0 || duration > 120)) {
+    if (config.kind !== 'image' && (!Number.isFinite(duration) || duration <= 0 || duration > mediaSeconds)) {
       throw new Diagnostic('RG409', 'Import needs a known duration between zero and 120 seconds.');
     }
     const decode = ['-nostdin', '-xerror', '-filter_threads', '1', '-threads', '1', '-noautorotate', ...input];
@@ -82,16 +96,81 @@ export function ingest(root, path) {
     const height = picture?.height ?? 0;
     const frames = picture ? pixels.length / (width * height * 4) : 0;
     const info = { format: mediaFormat, kind: config.kind, source: hash(source), width, height, frames, samples: samples.length / 4 };
-    const header = Buffer.from(JSON.stringify(info) + '\n');
-    if (header.length + pixels.length + samples.length > mediaLimit) {
-      throw new Diagnostic('RG409', 'The decoded media exceeds 128 MiB. Try a shorter source or pre-scale it.');
+    return publish(root, info, pixels, samples);
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+export function ingestSequence(root, pattern, { first = 0, count, rate: rateText } = {}) {
+  root = realpathSync(root);
+  const numbered = sequencePattern.exec(pattern);
+  if (!numbered) throw new Diagnostic('RG409', 'Use one numbered PNG or JPEG pattern such as frames/picture-%04d.png.');
+  const rate = sequenceRate(rateText);
+  if (!rate) throw new Diagnostic('RG409', 'Provide a positive sequence frame rate up to 120 fps, such as 24 or 30000/1001.');
+  if (!Number.isSafeInteger(first) || first < 0 || !Number.isSafeInteger(count) || count < 1 ||
+      count > maxSequenceFrames || first + count > 1_000_000_000) {
+    throw new Diagnostic('RG409', 'Specify a valid first image number and a positive sequence frame count.');
+  }
+  if (count * rate.denominator > mediaSeconds * rate.numerator) {
+    throw new Diagnostic('RG409', 'The image sequence exceeds 120 seconds at its source frame rate.');
+  }
+  const [, prefix, placeholder, suffix] = numbered;
+  const widthDigits = placeholder.length === 4 ? Number(placeholder[2]) : 0;
+  const extension = extname(suffix).toLowerCase() || suffix.toLowerCase();
+  const name = number => prefix + String(number).padStart(widthDigits, '0') + suffix;
+  const temporary = mkdtempSync(join(tmpdir(), 'riffglass-sequence-'));
+  try {
+    const digest = createHash('sha256');
+    let remaining = sourceLimit;
+    for (let index = 0; index < count; index++) {
+      const frame = name(first + index);
+      let source;
+      try {
+        source = readProjectFile(root, frame, remaining);
+      } catch (error) {
+        if (!/^RG40[12]$/.test(error.code ?? '')) throw error;
+        throw new Diagnostic(error.code, `Cannot read sequence frame ${frame}.`, undefined, [error.message]);
+      }
+      if (!source.length || source.length > remaining) {
+        throw new Diagnostic('RG409', `Sequence frame ${frame} is empty or exceeds the remaining 64 MiB source budget.`);
+      }
+      remaining -= source.length;
+      digest.update(hash(source), 'hex');
+      writeFileSync(join(temporary, `image-${String(index).padStart(6, '0')}${extension}`), source);
     }
-    const bytes = Buffer.concat([header, pixels, samples]);
-    decodeMedia(bytes);
-    const sha256 = hash(bytes);
-    const output = `media/objects/${sha256}.rgmedia`;
-    atomic(fileInside(root, output, { write: true }), bytes);
-    return { ...info, output, sha256, bytes: bytes.length };
+    // FFmpeg only sees the staged frames. The authored pattern is never passed to the decoder.
+    const input = ['-protocol_whitelist', 'file,pipe', '-max_pixels', '16777216', '-err_detect', 'explode',
+      '-f', 'image2', '-pattern_type', 'sequence', '-start_number', '0', '-start_number_range', '1',
+      '-framerate', rate.text, '-i', 'image-%06d' + extension];
+    const report = JSON.parse(ff('ffprobe', [...input, '-select_streams', 'v:0', '-show_streams', '-show_frames',
+      '-show_entries', 'stream=codec_name:frame=width,height,sample_aspect_ratio:stream_side_data=rotation:frame_side_data=rotation',
+      '-of', 'json'], 5 * 1024 * 1024, temporary));
+    const frames = report.frames ?? [];
+    const picture = frames[0];
+    if (report.streams?.length !== 1 || report.streams[0].codec_name !== formats[extension].codec || frames.length !== count) {
+      throw new Diagnostic('RG409', `Expected one readable ${extension.slice(1).toUpperCase()} image per frame. Decoder read ${frames.length} of ${count} frames.`);
+    }
+    const { width, height } = picture;
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+        width > 4096 || height > 4096 || width * height > 1920 * 1080 || report.streams[0].side_data_list?.some(data => data.rotation)) {
+      throw new Diagnostic('RG409', 'Use square-pixel sequence frames up to 2,073,600 pixels with display rotation baked in.');
+    }
+    for (const [index, frame] of frames.entries()) {
+      if (frame.width !== width || frame.height !== height || !['1:1', 'N/A', undefined].includes(frame.sample_aspect_ratio) ||
+          frame.side_data_list?.some(data => data.rotation)) {
+        throw new Diagnostic('RG409', `Sequence frame ${name(first + index)} must use the same ${width} × ${height} square-pixel dimensions and baked orientation.`);
+      }
+    }
+    if (width * height * 4 * count + 2048 > mediaLimit) {
+      throw new Diagnostic('RG409', 'The decoded image sequence exceeds 128 MiB. Import a shorter range or use smaller frames.');
+    }
+    const pixels = ff('ffmpeg', ['-nostdin', '-xerror', '-filter_threads', '1', '-threads', '1', '-noautorotate', ...input,
+      '-map', '0:v:0', '-an', '-sn', '-dn', '-fps_mode', 'passthrough', '-pix_fmt', 'rgba',
+      '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'], mediaLimit, temporary);
+    if (pixels.length !== width * height * count * 4) throw new Diagnostic('RG409', 'The decoded sequence does not contain the requested number of pictures.');
+    return publish(root, { format: mediaFormat, kind: 'sequence', source: digest.digest('hex'), width, height,
+      frames: count, samples: 0, first, rate: rate.text }, pixels);
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

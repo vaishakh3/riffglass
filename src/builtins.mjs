@@ -31,6 +31,7 @@ export const builtins = {
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
   compose: { params: [parameter('clips', 'List<Clip>')], result: 'Clip' },
   footage: { params: [parameter('source', 'Media'), parameter('sound', 'Bool', true)], result: 'Clip' },
+  imageSequence: { params: [parameter('source', 'Media')], result: 'Clip' },
   still: { params: [parameter('source', 'Media'), parameter('duration', 'Time')], result: 'Clip' },
   label: { params: [
     parameter('text', 'String'), parameter('duration', 'Time'), parameter('color', 'String', '#fff3d8'), parameter('size', 'Pixels', 30),

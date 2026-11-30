@@ -24,6 +24,7 @@ Usage: riffglass <command> [target] [options]
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
+  ingest-sequence <pattern>  Materialize a consecutive range of PNG or JPEG frames
   bundle                Bundle a reusable package from riffglass.package.json
   deps                  Verify and install manifest dependencies from local archives
   demo                  Build, capture and render the bundled Rover Rally sample
@@ -39,6 +40,9 @@ Options:
   --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
+  --first <number>       Set the first image number for ingest-sequence (default 0)
+  --count <number>       Set the number of images to import
+  --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG
   --portrait             Use the portrait preset and output suffix
@@ -82,6 +86,7 @@ try {
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
+      first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
       check: { type: 'boolean' },
@@ -92,7 +97,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'],
@@ -124,6 +129,13 @@ try {
     if (command !== 'fmt' && values.check !== undefined) throw new Diagnostic('RG000', '--check is only available for fmt.');
     for (const option of ['profile', 'runtime', 'offline']) {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
+    }
+    for (const option of ['first', 'count', 'rate']) {
+      if (command !== 'ingest-sequence' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for ingest-sequence.`);
+    }
+    if (command === 'ingest-sequence' && (!/^\d{1,5}$/.test(values.count ?? '') || !values.rate ||
+        values.first !== undefined && !/^\d{1,9}$/.test(values.first))) {
+      throw new Diagnostic('RG000', 'Use ingest-sequence <pattern> --count <frames> --rate <fps> and an optional --first <number>.');
     }
     if (values.profile !== undefined && !['debug', 'release'].includes(values.profile)) {
       throw new Diagnostic('RG000', 'Choose --profile debug or --profile release.');
@@ -173,9 +185,11 @@ try {
     } else if (command === 'lsp') {
       const { serveLanguage } = await import('../src/lsp/server.mjs');
       serveLanguage(values.project ?? '.');
-    } else if (command === 'ingest') {
-      const { ingest } = await import('../src/ingest.mjs');
-      const materialized = ingest(values.project ?? '.', name);
+    } else if (command === 'ingest' || command === 'ingest-sequence') {
+      const { ingest, ingestSequence } = await import('../src/ingest.mjs');
+      const root = values.project ?? '.';
+      const materialized = command === 'ingest' ? ingest(root, name) :
+        ingestSequence(root, name, { first: Number(values.first ?? 0), count: Number(values.count), rate: values.rate });
       report(materialized, `input source: Media = mediaFile("${materialized.output}")`);
     } else if (command === 'bundle') {
       const { bundle } = await import('../src/packages.mjs');

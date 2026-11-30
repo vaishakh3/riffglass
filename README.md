@@ -193,6 +193,8 @@ Use `riffglass fmt` to format your project’s source and `riffglass fmt --check
 
 Import an MP4, WAV or still with `riffglass ingest`, then pin the returned object in source. Cut footage alongside a gameplay take, add captions, and mix separate narration. The media fixture decodes two complete edits, verifies out-of-order picture sampling, and gets identical PCM bytes from a full mix and uneven audio ranges. [Working recipe and verification](docs/media.md)
 
+Import a numbered PNG or JPEG range with `riffglass ingest-sequence`. Riffglass preserves the exact source rate and PNG alpha through cuts and retimes. The mixed-media fixture combines 30000/1001 fps artwork, H.264 footage, and WAV narration. Studio and the CLI agree on sampled frames, and the 19-frame landscape and 15-frame portrait MP4s both play in Chrome. [Image-sequence walkthrough](docs/media.md#cut-a-numbered-image-sequence)
+
 Use `overlay` for picture-in-picture or transparent text and `dissolve` for a linear-light transition with a stereo crossfade. The **SignalBroadcast** target ships a layered edit you can seek in Studio. [Compositing rules and example](docs/compositing.md)
 
 Export a WAV master or a frame range with `riffglass render Film --audio-only`. At **30000/1001 fps**, the 54,000-frame conformance edit produced **86,486,400 stereo sample frames**. Four ranges rendered out of order matched the continuous PCM mix byte for byte. [Audio delivery and test fixture](docs/language.md#audio-only-delivery)

@@ -35,6 +35,8 @@ function commandArguments(request, chrome) {
   if (kind === 'package') return [kind, target, '--offline', ...(request.profile ? ['--profile', request.profile] : [])];
   if (kind === 'bundle' || kind === 'deps') return [kind];
   if (kind === 'ingest') return [kind, request.path];
+  if (kind === 'ingest-sequence') return [kind, request.pattern, '--count', String(request.count), '--rate', request.rate,
+    ...(request.first === undefined ? [] : ['--first', String(request.first)])];
   if (kind === 'replay') return [kind, target, request.path];
   const args = [kind, target];
   if (kind === 'capture') {

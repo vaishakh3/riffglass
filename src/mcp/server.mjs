@@ -146,7 +146,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           type: 'resource_link', uri: file.uri, name: file.path, mimeType: file.mimeType,
         })));
       };
-      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media import, capture, replay, or render. Returns a handle for polling.',
+      tool(server, 'riffglass_job_start', 'Queue a build, offline desktop package, source package operation, media or numbered image sequence import, capture, replay, or render. Returns a handle for polling.',
         z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
           validateJob(args, allowGPU);
           return result(jobs.start(args));
