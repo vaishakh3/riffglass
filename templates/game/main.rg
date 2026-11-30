@@ -2,6 +2,9 @@ record Yard(x: Int, y: Int, north: Bool = false, south: Bool = false, moves: Int
 
 event GateOpened(moves: Int)
 event PuzzleSolved(moves: Int)
+sound Relay = tone(380, 130ms, endHz = 600)
+sound GateMotor = tone(220, 290ms, endHz = 155)
+sound YardClear = tone(550, 360ms, endHz = 905)
 
 system advance(state: Yard, input: GridInput) -> Yard {
     if state.done { return state }
@@ -24,8 +27,16 @@ system advance(state: Yard, input: GridInput) -> Yard {
     var moves = state.moves
     if moved { moves = moves + 1 }
     let done = x == 8 && y == 4
-    if north && south && !(state.north && state.south) { emit GateOpened(moves) }
-    if done { emit PuzzleSolved(moves) }
+    if north && !state.north { playSound(Relay, gain = 0.5, pan = -0.45) }
+    if south && !state.south { playSound(Relay, gain = 0.5, pan = 0.45) }
+    if north && south && !(state.north && state.south) {
+        emit GateOpened(moves)
+        playSound(GateMotor, gain = 0.75)
+    }
+    if done {
+        emit PuzzleSolved(moves)
+        playSound(YardClear, gain = 0.85)
+    }
     return Yard(x, y, north, south, moves, done)
 }
 

@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { parse } from './parser.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { builtins, methods } from './builtins.mjs';
+import { builtins, methods, soundStatements } from './builtins.mjs';
 
 const scalars = ['Int', 'Float'];
 const quantities = ['Length', 'Time', 'Angle', 'Pixels'];
@@ -10,7 +10,7 @@ const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool',
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
-  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput',
+  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -179,6 +179,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (['rule', 'on'].includes(decl.kind)) decl.type = `Rule<${decl.params.map(item => item.annotation).join(',')}>`;
     if (decl.kind === 'video') decl.type = 'Video';
     if (decl.kind === 'game') decl.type = 'Game';
+    if (decl.kind === 'sound') decl.type = 'Sound';
     if (decl.kind === 'input') {
       decl.type = decl.annotation ?? 'Take';
       if (!['Take', 'Media'].includes(decl.type)) fail('RG203', 'An input must declare Take or Media.', decl);
@@ -528,6 +529,20 @@ export function compile(entry, read, semantic, resolvePackage) {
           bind(statement, event, scope);
           break;
         }
+        case 'sound-cue': {
+          if (ctx.decl.kind !== 'system') fail('RG208', 'Only gameplay systems can play sounds.', statement);
+          if (statement.name === 'playSoundAt' && ctx.decl.params[1]?.annotation !== 'WorldInput') {
+            fail('RG203', 'Spatial audio needs a 3D game system with WorldInput.', statement);
+          }
+          semantic?.builtin(statement.name, statement.loc, soundStatements[statement.name]);
+          bind(statement, soundStatements[statement.name], scope);
+          const source = statement.bound.find(({ index }) => index === 0).value;
+          const sound = source.kind === 'name' && declarations.get(source.binding);
+          if (sound?.kind !== 'sound') fail('RG203', 'Play a named sound declaration.', source);
+          statement.binding = sound.id;
+          statement.bound = statement.bound.filter(({ index }) => index !== 0);
+          break;
+        }
         case 'return':
           if (!ctx.decl.result) fail('RG203', 'Only functions, asset recipes, and systems return values.', statement);
           requireType(expression(statement.value, scope, ctx.decl.result), ctx.decl.result, statement.value);
@@ -665,11 +680,16 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (rootDecl.kind === 'video') return;
       fail('RG208', 'Only a video may read a declared take or media input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
+    if (decl.kind === 'sound' && decl !== rootDecl) {
+      if (['sound', 'game', 'system'].includes(rootDecl.kind)) return;
+      fail('RG208', 'Sound declarations are available to gameplay.', rootDecl, [[...chain, decl.name].join(' → ')]);
+    }
     if (decl.kind === 'video' && decl !== rootDecl) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     for (const [effect, call] of decl.effects) {
       if (effect === 'input' && rootDecl.kind === 'input') continue;
+      if (effect === 'sound-input' && rootDecl.kind === 'sound') continue;
       fail('RG208', `${rootDecl.name} reaches a prohibited host operation.`, rootDecl, [
         [...chain, decl.name, call.name].join(' → '),
         `Host call at ${call.loc.file}:${call.loc.line}:${call.loc.column}.`,

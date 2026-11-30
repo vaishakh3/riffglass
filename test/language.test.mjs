@@ -84,6 +84,41 @@ test('supports nested Option and Result plus bounded generic collections', () =>
   assert.throws(() => evaluate('const Output: Result<Int> = Result.Ok(1)'), { code: 'RG203' });
 });
 
+test('requires named gameplay sounds and keeps media reads outside ticks', () => {
+  assert.throws(() => program({
+    'main.rg': 'sound Beep = tone(500, 30ms) fn bad() -> Int { playSound(Beep) return 1 }',
+  }), { code: 'RG208', message: /Only gameplay systems/ });
+  assert.throws(() => program({
+    'main.rg': 'record State(n: Int) system step(s: State, keys: GridInput) -> State { playSound(tone(500, 50ms)) return s }',
+  }), { code: 'RG203', message: /named sound declaration/ });
+  assert.throws(() => program({
+    'main.rg': 'const Broken = soundFile("file.rgmedia")',
+  }), { code: 'RG208', message: /prohibited host operation/ });
+  assert.throws(() => program({
+    'main.rg': 'sound Beep = tone(500, 30ms) record State(n: Int) system step(s: State, keys: GridInput) -> State { playSoundAt(Beep, point3(0m, 0m, 0m)) return s }',
+  }), { code: 'RG203', message: /WorldInput/ });
+});
+
+test('publishes audio cues only from a tick that commits successfully', () => {
+  const source = `
+    sound Beep = tone(500, 30ms)
+    record State(x: Int)
+    system step(s: State, keys: GridInput) -> State {
+        playSound(Beep, gain = 0.5)
+        if keys.right { return State(6) }
+        return State(s.x + 1)
+    }
+    fn draw(s: State) -> List<Tile> { return [tile(s.x, 0, "#caff69")] }
+    game Test { width = 2 height = 2 initial = State(0) step = step draw = draw }
+  `;
+  const evaluator = core.createEvaluator([...program({ 'main.rg': source }).declarations]);
+  const game = core.makeAuthoredGame(evaluator.evaluate('main.rg#Test'), evaluator);
+  const initial = game.snapshot();
+  assert.throws(() => game.step({ right: true }), { code: 'RG302' });
+  assert.deepEqual(game.snapshot(), initial);
+  assert.deepEqual(game.step({}).cues, [{ id: 'main.rg#Beep', tick: 1, gain: 0.5, pan: 0 }]);
+});
+
 test('mutates only lexical var bindings and budgets enclosing loops', () => {
   const source = `
     enum Mode { Ready, Run }

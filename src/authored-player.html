@@ -21,6 +21,8 @@ button:focus-visible,summary:focus-visible,.file-button:focus-within{outline:2px
 canvas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 button:hover,.file-button:hover{border-color:var(--accent)}
 #toggle{background:var(--accent);color:#1c172c;border-color:var(--accent)}
+#mute[aria-pressed=true]{color:#f3d798;border-color:currentColor}
+#mute:disabled{cursor:default;color:#9e88a1}
 .controls button{touch-action:manipulation;min-width:54px}
 p{line-height:1.5;color:#dbc5d9;margin:.75em 0 0}
 #status{min-height:1.5em;color:#f3d798}
@@ -40,7 +42,7 @@ kbd{font:inherit;color:#f3d798}
 <h1 id="title">Game</h1>
 <section class="panel" aria-label="Game board">
 <canvas role="img" tabindex="0" aria-label="Game viewport">Canvas support is required to display the game.</canvas>
-<div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
+<div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><button type="button" id="mute" aria-pressed="false" hidden>Mute</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
 <div class="controls" aria-label="Movement controls">
 <button type="button" data-input="up">Up</button><button type="button" data-input="left">Left</button><button type="button" data-input="down">Down</button><button type="button" data-input="right">Right</button><button type="button" data-input="action">Action</button>
 </div>

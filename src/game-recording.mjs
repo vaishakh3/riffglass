@@ -1,5 +1,6 @@
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
+import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
 
 const controls = ['up', 'down', 'left', 'right', 'action'];
 const maximumTicks = 2048;
@@ -25,12 +26,13 @@ function validateCommands(commands) {
   return ticks;
 }
 
-export function recordAuthoredGame(game, evaluator, commands) {
+export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
   const endTick = validateCommands(commands);
   const world = core.makeAuthoredGame(game, evaluator);
   const stage = game.kind === 'stage';
   const samples = [];
   const events = [];
+  const cues = [];
   const checkpoints = [];
   const assets = [];
   const contents = new Map();
@@ -71,6 +73,12 @@ export function recordAuthoredGame(game, evaluator, commands) {
       }
       events.push({ ...event, sequence: events.length });
     }
+    if (snapshot.cues) {
+      if (cues.length + snapshot.cues.length > maxRecordedCues) {
+        throw new Diagnostic('RG425', `A take can store up to ${maxRecordedCues} gameplay sound cues.`);
+      }
+      cues.push(...snapshot.cues);
+    }
     if (snapshot.tick && (snapshot.tick % game.tickRate === 0 || snapshot.tick === endTick)) {
       checkpoints.push([snapshot.tick, stateDigest(snapshot)]);
     }
@@ -86,6 +94,7 @@ export function recordAuthoredGame(game, evaluator, commands) {
       format: `riffglass.${game.kind}-take/1`, game: game.id, version: game.version, tickRate: game.tickRate,
       startTick: 0, endTick, binding: { id: `${game.id}/${stage ? 'stage' : 'board'}`, name: stage ? 'Stage' : 'Board' },
       scene: stage ? { assets } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
+      ...(sounds.length && { audio: capturedGameAudio(sounds, cues) }),
     },
     replay: {
       format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,

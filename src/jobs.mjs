@@ -2,7 +2,7 @@ import { readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { fileInside, core, hash, json, parseJson, validateTake } from './project.mjs';
+import { fileInside, core, hash, json, maximumTake, parseJson, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, framePng, mixWav, provenance } from './artifacts.mjs';
 import { webPackage } from './web.mjs';
@@ -42,13 +42,13 @@ export function capture(project, name, path, customTicks, inputPath) {
   if (!/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/.test(path) || path.startsWith('takes/objects/')) {
     throw new Diagnostic('RG401', 'Choose a .take path inside takes/ outside the objects directory.');
   }
-  const { value: game, evaluator } = project.game(name);
+  const { value: game, evaluator, sounds } = project.game(name);
   if (game.kind === 'grid' || game.kind === 'stage') {
     if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
       throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
     }
     const script = parseJson(project.read(inputPath, 64_000), inputPath);
-    const { take, replay } = recordAuthoredGame(game, evaluator, script?.commands);
+    const { take, replay } = recordAuthoredGame(game, evaluator, script?.commands, sounds);
     return persistRecording(project, name, path, take, replay);
   }
   if (inputPath) throw new Diagnostic('RG405', 'Rally captures use their built-in driving script.');
@@ -62,13 +62,16 @@ export function capture(project, name, path, customTicks, inputPath) {
 function persistRecording(project, name, path, take, replay) {
   validateTake(take, path);
   const bytes = json(take);
+  if (Buffer.byteLength(bytes) > maximumTake) throw new Diagnostic('RG405', 'The baked take exceeds the 32 MiB file limit. Capture a shorter session.');
   const content = hash(bytes);
   const object = `takes/objects/${content}.take`;
   const replayPath = `takes/objects/${content}.replay.json`;
   project.write(object, bytes);
   project.write(replayPath, json(replay));
   project.write(path, bytes);
-  return { target: name, output: path, content, object, replay: replayPath, ticks: take.endTick, events: take.events.length };
+  return { target: name, output: path, content, object, replay: replayPath, ticks: take.endTick, events: take.events.length,
+    ...(take.audio && { sounds: take.audio.sounds.length, audioCues: take.audio.cues.length }),
+  };
 }
 
 export function replay(project, name, path) {

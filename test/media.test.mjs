@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { framePng, mixWav, png } from '../src/artifacts.mjs';
-import { core, hash, loadProject } from '../src/project.mjs';
+import { core, hash, loadProject, validateTake } from '../src/project.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args]);
@@ -51,6 +51,78 @@ export SecondCut to "second.mp4" at 30fps
 }
 
 const mediaEnabled = process.env.RIFFGLASS_MEDIA_TEST === '1';
+
+test('embeds imported game sounds and delivers a trimmed, retimed stereo take without its source media', {
+  skip: !mediaEnabled,
+}, t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-game-audio-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [cli, ...args, '--project', root, '--json']));
+  run('init', '--template', 'game');
+  const source = join(root, 'relay.wav');
+  ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=780:sample_rate=48000:duration=0.4', '-c:a', 'pcm_s16le', source);
+  const imported = run('ingest', 'relay.wav');
+  const filename = join(root, 'main.rg');
+  writeFileSync(filename, `
+sound Relay = soundFile("${imported.output}")
+record State(active: Bool)
+system stepGate(state: State, input: GridInput) -> State {
+    if !state.active && input.action {
+        playSound(Relay, gain = 0.75, pan = -1)
+        return State(true)
+    }
+    return state
+}
+fn drawGate(state: State) -> List<Tile> { return [tile(0, 0, "#caff69")] }
+game Gate {
+    width = 2
+    height = 2
+    tickRate = 8
+    initial = State(false)
+    step = stepGate
+    draw = drawGate
+}
+export Gate to "gate.html"
+input tape = takeFile("takes/final.take")
+video RelayCut {
+    sequence [tape.window(150ms, 950ms).retime(2)]
+}
+export RelayCut to "relay.mp4" at 30fps
+`);
+  writeFileSync(join(root, 'route.json'), JSON.stringify({ commands: [{ ticks: 1, keys: ['action'] }, { ticks: 7, keys: [] }] }));
+  const built = run('play', 'Gate');
+  const capture = run('capture', 'Gate', '--input', 'route.json');
+  assert.equal(capture.audioCues, 1);
+  assert.equal(run('replay', 'Gate', capture.replay).ticks, 8);
+  const take = JSON.parse(readFileSync(join(root, capture.output), 'utf8'));
+  assert.ok(readFileSync(built.file, 'utf8').includes(take.audio.sounds[0][1].pcm));
+  assert.deepEqual(take.audio.cues, [{ id: 'main.rg#Relay', tick: 1, gain: 0.75, pan: -1 }]);
+  assert.equal(take.audio.sounds[0][1].samples, imported.samples);
+  rmSync(join(root, imported.output));
+  rmSync(source);
+  const project = loadProject(root);
+  assert.throws(() => project.game('Gate'), { code: 'RG402' });
+  const edit = core.timeline(project.plan(project.target('RelayCut')).value);
+  assert.equal(core.show(edit.audio[0].sourceStart), '1/40');
+  assert.equal(core.show(edit.audio[0].end), '3/16');
+  assert.equal(core.show(edit.audio[0].speed), '2');
+  const pcm = mixWav(edit).subarray(44);
+  assert.ok(pcm.subarray(0, 128).some(byte => byte !== 0));
+  assert.ok(pcm.subarray(48_000 * 3 / 16 * 4).every(byte => byte === 0));
+  for (let offset = 2; offset < pcm.length; offset += 4) assert.equal(pcm.readInt16LE(offset), 0);
+  const delivery = run('render', 'RelayCut', '--size', '128x72');
+  assert.deepEqual(readFileSync(join(root, delivery.audio)).subarray(44), pcm);
+  const decoded = ffmpeg('-i', join(root, delivery.output), '-map', '0:a:0', '-t', '0.1', '-f', 's16le', 'pipe:1');
+  let leftPeak = 0;
+  let rightPeak = 0;
+  for (let offset = 0; offset < decoded.length; offset += 4) {
+    leftPeak = Math.max(leftPeak, Math.abs(decoded.readInt16LE(offset)));
+    rightPeak = Math.max(rightPeak, Math.abs(decoded.readInt16LE(offset + 2)));
+  }
+  assert.ok(leftPeak > 1000 && rightPeak < leftPeak / 20);
+  take.audio.cues[0].id = 'unbound';
+  assert.throws(() => validateTake(take, capture.output), { code: 'RG305', message: /game sound cue/ });
+});
 
 test('materializes real media, seeks retimed pictures and produces a decoded narrated film', { skip: !mediaEnabled }, t => {
   const { root, run, film, voice, slate } = importedFilm(t);
