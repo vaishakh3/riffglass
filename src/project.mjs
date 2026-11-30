@@ -302,7 +302,7 @@ export function loadProject(directory, sources = new Map(), {
         throw new Diagnostic('RG409', 'The target exceeds the 256 MiB materialized media budget.', location);
       }
       if (hash(bytes) !== digest) throw new Diagnostic('RG409', 'Media bytes do not match the pinned digest.', location);
-      const decoded = decodeMedia(bytes, location);
+      const decoded = { ...decodeMedia(bytes, location), path };
       inputs.set(path, digest);
       media.set(path, decoded);
       return decoded;

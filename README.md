@@ -222,6 +222,10 @@ Import a numbered PNG or JPEG range with `riffglass ingest-sequence`. Riffglass 
 
 Use `overlay` for picture-in-picture or transparent text and `dissolve` for a linear-light transition with a stereo crossfade. The **SignalBroadcast** target ships a layered edit you can seek in Studio. [Compositing rules and example](docs/compositing.md)
 
+Cut out a camera view with a feathered ellipse, a polygon, or a pinned alpha or luma matte. **Signal Scope** pairs a live camera inset with a vector title. It renders from one source into 90-frame landscape and portrait editions, and Studio lets you preview a mask adjustment before applying it. [Run the demo](docs/compositing.md#try-signal-scope)
+
+![Signal Scope using a circular camera inset and polygon title in landscape and portrait layouts](docs/media/signal-scope.png)
+
 Run `riffglass render-batch variants.json` in the motion template to deliver English, Spanish, and Arabic editions from one project. Riffglass shapes Unicode text offline, supports pinned project fonts, and checks the shaped text against the layout before rendering. All three Orbit Study MP4s decoded to **450 frames at 30 fps**, with **15 seconds** of 48 kHz stereo audio. A separate conformance test matched every Arabic caption pixel across software and WebGL delivery. [Reproduce the deliveries](docs/batch.md) · [Typography guide](docs/typography.md)
 
 ![Orbit Study at nine seconds, with English landscape, accented Spanish portrait, and right-to-left Arabic portrait captions](docs/media/orbit-batch.png)

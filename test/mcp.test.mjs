@@ -160,6 +160,30 @@ test('estimates a sampled delivery read-only and runs the same frame plan throug
   } finally { await author.close(); }
 });
 
+test('inspects a nested mask and previews a feather change through read-only MCP', async t => {
+  const directory = workspace(t, 'stage');
+  const { success, close } = await connect(modern, directory);
+  const target = 'SignalScope';
+  try {
+    const inspection = await success('check', { target });
+    const mask = inspection.overlays[0].overlays[0].mask;
+    assert.equal(mask.kind, 'ellipse');
+    assert.equal(mask.feather, 0.025);
+    const frame = 44;
+    const preview = await success('preview_frame', { target, frame, width: 480, height: 270 });
+    assert.deepEqual(preview.masks.map(({ kind }) => kind), ['ellipse', 'ellipse', 'polygon']);
+    const control = inspection.controls.find(control => control.id === 'main.rg#scopeFeather');
+    const next = await success('control_preview', {
+      target, frame, id: control.id, value: 0.1, expectedSha256: control.sha256, fingerprint: inspection.fingerprint,
+    });
+    assert.equal(next.applied, false);
+    assert.notEqual(next.picture.sha256, preview.sha256);
+    assert.equal(next.picture.masks[1].feather, 0.1);
+    assert.equal((await success('check', { target })).fingerprint, inspection.fingerprint);
+    assert.equal(existsSync(join(directory, 'build')), false);
+  } finally { await close(); }
+});
+
 test('drives a capture, previews an event frame, builds an asset and cancels a running render over MCP', async t => {
   const directory = workspace(t);
   const { client, call, success, close } = await connect('legacy', directory, '--allow-jobs');

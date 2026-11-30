@@ -55,6 +55,8 @@ An edition can name a `preset` of `proxy`, `1080p`, or `4k` in place of `size`. 
 
 Set `"stems": true` on an edition to deliver WAV files for its active buses alongside its master. `expect.audioBuses` asserts the exact set of names in any order. The preflight report lists `actual.audioBuses` with their faders. [Film audio and stems](audio-mix.md)
 
+Use `expect.maskKinds` to check the authored mask and vector outline kinds active in the edition. The report returns the sorted kinds in `actual.maskKinds`. [Signal Scope landscape and portrait editions](compositing.md#try-signal-scope)
+
 ## Preflight and recovery
 
 `--check` evaluates source and pinned inputs without writing files. It checks title, subtitle, label and caption bounds against the delivery canvas or inset, including the shaped text's safe area. Preflight reports missing glyphs and empty or unsampled captions. [Typography and font coverage](typography.md)

@@ -104,6 +104,44 @@ export function createCore(collisionFactory = createCollision3d) {
   const gainClip = (clip, gain, fadeIn, fadeOut) => ({ kind: 'audio-gain', clip, gain, fadeIn, fadeOut, duration: clip.duration });
   const validAudioLevels = (gain, pan) => Number.isFinite(gain) && gain >= 0 && gain <= 4 &&
     Number.isFinite(pan) && pan >= -1 && pan <= 1;
+  const normalized = value => Number.isFinite(value) && value >= 0 && value <= 1;
+  const validFeather = value => normalized(value) && value <= 0.25;
+
+  function rectangularMask(kind, x, y, width, height, radius, feather, invert, loc) {
+    if (![x, y, width, height].every(normalized) || width <= 0 || height <= 0 ||
+        x + width > 1 + Number.EPSILON || y + height > 1 + Number.EPSILON ||
+        !validFeather(feather) || (radius !== undefined && (!normalized(radius) || radius > 0.5))) {
+      fault('RG441', 'A mask needs a positive rectangle inside the clip, feather 0–0.25, and optional corner radius 0–0.5.', loc);
+    }
+    return { kind, bounds: { x, y, width, height }, feather, invert, ...(radius !== undefined && { radius }) };
+  }
+
+  function validMaskPolygon(points) {
+    if (points.length < 3 || points.length > 32) return false;
+    const turn = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const nearZero = value => Math.abs(value) <= 1e-10;
+    const straddles = (a, b) => !nearZero(a) && !nearZero(b) && Math.sign(a) !== Math.sign(b);
+    const between = (a, b, p) => p >= Math.min(a, b) - 1e-10 && p <= Math.max(a, b) + 1e-10;
+    const onEdge = (a, b, p, side) => nearZero(side) && between(a[0], b[0], p[0]) && between(a[1], b[1], p[1]);
+    let area = 0;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const next = points[(i + 2) % points.length];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= 1e-10 ||
+          nearZero(turn(a, b, next)) && (b[0] - a[0]) * (next[0] - b[0]) + (b[1] - a[1]) * (next[1] - b[1]) < 0) return false;
+      area += a[0] * b[1] - a[1] * b[0];
+      for (let j = i + 2; j < points.length; j++) {
+        if (i === 0 && j === points.length - 1) continue;
+        const c = points[j];
+        const d = points[(j + 1) % points.length];
+        const [p, q, r, s] = [turn(a, b, c), turn(a, b, d), turn(c, d, a), turn(c, d, b)];
+        if (straddles(p, q) && straddles(r, s) || onEdge(a, b, c, p) || onEdge(a, b, d, q) ||
+            onEdge(c, d, a, r) || onEdge(c, d, b, s)) return false;
+      }
+    }
+    return !nearZero(area);
+  }
 
   function spatialPose(point, yaw, scale, loc) {
     if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
@@ -494,6 +532,26 @@ export function createCore(collisionFactory = createCollision3d) {
             fault('RG307', 'A label needs a positive duration, a six-digit color, 5–240px text and at most 512 characters.', loc);
           }
           return { kind: 'label', text: a, duration: b, color: c, size: d };
+        case 'maskPoint':
+          if (!normalized(a) || !normalized(b)) fault('RG441', 'Mask points use coordinates from 0 to 1.', loc);
+          return [a, b];
+        case 'ellipseMask': return rectangularMask('ellipse', a, b, c, d, undefined, e, f, loc);
+        case 'roundedMask': return rectangularMask('rounded', a, b, c, d, e, f, g, loc);
+        case 'polygonMask':
+          if (!validFeather(b) || !validMaskPolygon(a)) {
+            fault('RG441', 'A polygon mask needs 3–32 points on a simple, nonzero outline and feather 0–0.25.', loc);
+          }
+          return { kind: 'polygon', points: a, feather: b, invert: c };
+        case 'imageMask':
+          if (a.kind !== 'image' || !['alpha', 'luma'].includes(b)) {
+            fault('RG441', 'An image mask needs an imported still and channel "alpha" or "luma".', loc);
+          }
+          return { kind: 'image', media: a, channel: b, invert: c };
+        case 'shape':
+          if (a.kind === 'image' || compare(b, zero) <= 0 || !/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(c)) {
+            fault('RG441', 'A vector shape needs a procedural outline, a positive duration, and a six- or eight-digit hex fill.', loc);
+          }
+          return { kind: 'shape', mask: a, duration: b, fill: c };
         case 'dissolve': {
           if (compare(c, zero) <= 0 || compare(c, a.duration) >= 0 || compare(c, b.duration) >= 0) {
             fault('RG307', 'A dissolve overlap must be positive and shorter than either clip.', loc);
@@ -582,7 +640,7 @@ export function createCore(collisionFactory = createCollision3d) {
     }
 
     function method(node, target, values) {
-      const [a, b, c, d, e, f, g, h] = values;
+      const [a, b, c, d, e, f, g, h, i] = values;
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
@@ -754,7 +812,12 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           return {
             kind: 'layered', clip: target, overlay: a, at: b, duration: target.duration,
-            rectangle: { x: d, y: e, width: f, height: g }, opacity: c, fade: zero, sound: h,
+            rectangle: { x: d, y: e, width: f, height: g }, opacity: c, fade: zero, sound: h, ...(i && { mask: i }),
+          };
+        case 'withMask':
+          return {
+            kind: 'layered', clip: { kind: 'transparent', duration: target.duration },
+            overlay: target, at: zero, duration: target.duration, rectangle: fullFrame, opacity: 1, fade: zero, sound: true, mask: a,
           };
         case 'audioGain': {
           const fadeIn = b || zero;
@@ -1110,6 +1173,7 @@ export function createCore(collisionFactory = createCollision3d) {
         output.overlays.push({
           start, end: add(start, branch.duration), track: branch, opacity: clip.opacity, rectangle: clip.rectangle,
           fadeStart: sub(start, div(sub(first, clip.at), effectiveSpeed)), fade: div(clip.fade, effectiveSpeed),
+          ...(clip.mask && { mask: clip.mask }),
         });
         return;
       }
@@ -1231,6 +1295,7 @@ export function createCore(collisionFactory = createCollision3d) {
         if (++budget.active > 24) fault('RG307', 'A frame can contain at most 24 active layers.');
         layers.push({
           scene: sampleTrack(layer.track, sub(time, layer.start), budget), rectangle: layer.rectangle, opacity: layer.opacity * fade,
+          ...(layer.mask && { mask: layer.mask }),
         });
       }
       return layers.length ? { kind: 'layered', base, layers } : base;

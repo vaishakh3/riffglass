@@ -29,7 +29,8 @@ const glyphs = {
   Video: 'M3 4h14v12H3Zm4 0v12m6-12v12M3 8h4m-4 4h4m6-4h4m-4 4h4',
   File: 'M5 2.5h7l3 3V17H5Zm7 0v3.5h3M8 10h4m-4 3h4',
 };
-const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', imageSequence: 'Image sequence', label: 'Text' };
+const segmentNames = { scene3d: '3D scene', take: 'Recorded take', showcase: 'Mesh turntable', still: 'Still', card: 'Title', footage: 'Footage', imageSequence: 'Image sequence', label: 'Text', shape: 'Vector shape', transparent: 'Transparent' };
+const maskNames = { ellipse: 'Ellipse', rounded: 'Rounded rectangle', polygon: 'Polygon', image: 'Image matte' };
 const accessKey = 'riffglass:studio-token';
 let token = location.hash.slice(1);
 try {
@@ -421,6 +422,18 @@ function detailsHeading(text) {
   return section;
 }
 
+function masksAt(layers, time) {
+  const names = [];
+  for (const layer of layers ?? []) {
+    const start = number(layer.start);
+    if (!layer.opacity || time < start || time >= number(layer.end)) continue;
+    if (layer.fadeStart !== undefined && time <= number(layer.fadeStart)) continue;
+    if (layer.mask) names.push(maskNames[layer.mask.kind]);
+    names.push(...masksAt(layer.overlays, time - start));
+  }
+  return names;
+}
+
 function showInspector() {
   const panel = get('target-inspector');
   get('target-kind').textContent = selected?.type ?? '';
@@ -447,7 +460,9 @@ function showInspector() {
     const time = Number(frame.value) / number(fps);
     const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
     const overlayCount = (targetInfo.overlays ?? []).filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
-    if (segment?.projection || segment?.cameraSocket || segment?.caption || segment?.sourceRate || segment?.appearance || overlayCount) {
+    const masks = [...new Set(masksAt(targetInfo.overlays, time))];
+    if (segment?.projection || segment?.cameraSocket || segment?.caption || segment?.sourceRate ||
+        segment?.appearance || segment?.outline || overlayCount || masks.length) {
       const summary = detailsHeading('Current clip');
       const properties = [];
       if (segment.projection) properties.push(['Camera', segment.projection]);
@@ -456,6 +471,8 @@ function showInspector() {
       if (segment.sourceRate) properties.push(['Source rate', `${segment.sourceRate} fps`], ['Source images', segment.sourceFrames]);
       if (segment.appearance) properties.push(['Appearance', segment.appearance.map(binding => binding.name + ' · ' + binding.rig).join(', ')]);
       if (overlayCount) properties.push(['Overlays', overlayCount]);
+      if (segment?.outline) properties.push(['Outline', maskNames[segment.outline.kind]]);
+      if (masks.length) properties.push(['Masks', masks.join(', ')]);
       summary.append(propertyList(properties));
       panel.append(summary);
     }
@@ -858,7 +875,8 @@ function timeline() {
       lane.label.textContent = 'Overlay';
     }
     lane.end = end;
-    const text = fade ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
+    const base = fade ? 'Dissolve' : layer.kinds.map(kind => segmentNames[kind] ?? kind).join(', ');
+    const text = layer.mask ? base + ' · ' + maskNames[layer.mask.kind] : base;
     const clip = make('button', text);
     clip.type = 'button';
     clip.dataset.kind = kind ?? '';

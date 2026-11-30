@@ -81,6 +81,7 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 - `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
 - `boxCollider(…)`, `meshColliders(…)`, and `collisionWorld(…)` provide collision geometry for `moveBox`, `overlapBox`, and `raycast`. [Collision queries and examples](collision.md)
 - `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
+- `ellipseMask`, `roundedMask`, `polygonMask`, and `imageMask` construct reusable `Mask` values. Pass one to `overlay` or `.withMask`, or paint a procedural outline with `shape`. [Mask geometry, image channels, and alpha delivery](compositing.md#shape-a-picture-with-masks)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
 ## Name mesh parts and override materials

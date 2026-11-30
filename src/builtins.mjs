@@ -1,6 +1,11 @@
 const parameter = (name, annotation, value) => ({
   name, annotation, fallback: value === undefined ? undefined : { kind: 'literal', value },
 });
+const maskBounds = [
+  parameter('x', 'Float', 0), parameter('y', 'Float', 0),
+  parameter('width', 'Float', 1), parameter('height', 'Float', 1),
+];
+const maskEdge = [parameter('feather', 'Float', 0), parameter('invert', 'Bool', false)];
 
 export const builtins = {
   box: { params: [parameter('width', 'Length'), parameter('height', 'Length'), parameter('depth', 'Length')], result: 'Mesh' },
@@ -49,6 +54,12 @@ export const builtins = {
   label: { params: [
     parameter('text', 'String'), parameter('duration', 'Time'), parameter('color', 'String', '#fff3d8'), parameter('size', 'Pixels', 30),
   ], result: 'Clip' },
+  maskPoint: { params: [parameter('x', 'Float'), parameter('y', 'Float')], result: 'MaskPoint' },
+  ellipseMask: { params: [...maskBounds, ...maskEdge], result: 'Mask' },
+  roundedMask: { params: [...maskBounds, parameter('radius', 'Float', 0.2), ...maskEdge], result: 'Mask' },
+  polygonMask: { params: [parameter('points', 'List<MaskPoint>'), ...maskEdge], result: 'Mask' },
+  imageMask: { params: [parameter('source', 'Media'), parameter('channel', 'String', 'alpha'), parameter('invert', 'Bool', false)], result: 'Mask' },
+  shape: { params: [parameter('outline', 'Mask'), parameter('duration', 'Time'), parameter('fill', 'String', '#fff3d8')], result: 'Clip' },
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
   socket3d: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'Socket3D' },
@@ -145,8 +156,9 @@ export const methods = {
     overlay: { params: [
       parameter('clip', 'Clip'), parameter('at', 'Time'), parameter('opacity', 'Float', 1),
       parameter('x', 'Float', 0), parameter('y', 'Float', 0), parameter('width', 'Float', 1), parameter('height', 'Float', 1),
-      parameter('sound', 'Bool', false),
+      parameter('sound', 'Bool', false), parameter('mask', 'Mask', null),
     ], result: 'Clip' },
+    withMask: { params: [parameter('mask', 'Mask')], result: 'Clip' },
     audioGain: { params: [
       parameter('gain', 'Float'), parameter('fadeIn', 'Time', 0), parameter('fadeOut', 'Time', 0),
     ], result: 'Clip' },
