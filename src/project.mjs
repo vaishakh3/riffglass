@@ -1,5 +1,5 @@
 import {
-  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync,
+  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync, chmodSync,
 } from 'node:fs';
 import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -67,10 +67,11 @@ export function fileInside(root, path, { write = false, location } = {}) {
   return filename;
 }
 
-export function atomic(file, data) {
+export function atomic(file, data, mode) {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporary, data, { flag: 'wx' });
+    if (mode !== undefined) chmodSync(temporary, mode);
     renameSync(temporary, file);
   } finally {
     rmSync(temporary, { force: true });

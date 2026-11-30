@@ -11,7 +11,7 @@ import { builtins } from '../builtins.mjs';
 import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
-import { format } from './format.mjs';
+import { format } from '../format.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'on', 'pub', 'record', 'rule',

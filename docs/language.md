@@ -10,6 +10,8 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 
 `riffglass check` compiles all declarations and export settings. `riffglass check Name` also evaluates the named target and its reachable inputs. Building a game therefore works before a film’s first take has been captured. Exit status `0` means success, `1` means project or execution failure, and `2` means invalid CLI usage. `--json` diagnostics carry a code, message, notes, and a source location when available.
 
+`riffglass fmt` formats the entry module and its local imports using four-space indentation. `riffglass fmt path/to/source.rg` formats one file. Both forms accept `--check` for a read-only check that exits `1` when a selected file needs formatting. Use `--json` to get the list of selected and changed files. The formatter checks syntax and preserves comments, string literals, and the file’s line-ending style. Installed package snapshots are read-only.
+
 ## Declarations and values
 
 | Declaration | Use |

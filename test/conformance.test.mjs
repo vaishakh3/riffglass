@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,39 @@ const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const compileSources = files => compile('main.rg', path => {
   assert.ok(Object.hasOwn(files, path), `Fixture is missing ${path}`);
   return files[path];
+});
+
+test('checks and formats local source from the CLI without rewriting on a syntax failure', t => {
+  const { directory, file } = fixture(t);
+  mkdirSync(file('lib'));
+  const main = 'use "lib/scene.rg"\nuse "@locked/palette.rg"\nfn Start() -> Int {\n return 1\n}\n';
+  const scene = 'pub fn pose() -> String {\r\n// Brackets in a comment }}}\r\n return "a }"  \r\n}\r\n';
+  writeFileSync(file('main.rg'), main);
+  writeFileSync(file('lib/scene.rg'), scene + 'const Broken =');
+  const fmt = (...args) => spawnSync(process.execPath, [cli, 'fmt', ...args, '--project', directory, '--json'], { encoding: 'utf8' });
+  const invalid = fmt();
+  assert.equal(invalid.status, 1);
+  assert.equal(JSON.parse(invalid.stderr).location.file, 'lib/scene.rg');
+  assert.equal(readFileSync(file('main.rg'), 'utf8'), main);
+  writeFileSync(file('lib/scene.rg'), scene);
+
+  const expected = { files: ['main.rg', 'lib/scene.rg'], changed: ['main.rg', 'lib/scene.rg'] };
+  const check = fmt('--check');
+  assert.equal(check.status, 1);
+  assert.deepEqual(JSON.parse(check.stdout), expected);
+  assert.equal(readFileSync(file('lib/scene.rg'), 'utf8'), scene);
+  const one = fmt('lib/scene.rg');
+  assert.equal(one.status, 0, one.stderr);
+  assert.deepEqual(JSON.parse(one.stdout), { files: ['lib/scene.rg'], changed: ['lib/scene.rg'] });
+  assert.match(readFileSync(file('lib/scene.rg'), 'utf8'), /\r\n    \/\/ Brackets in a comment \}\}\}\r\n    return "a \}"\r\n/);
+  assert.equal(readFileSync(file('main.rg'), 'utf8'), main);
+  assert.equal(fmt().status, 0);
+  const again = fmt('--check');
+  assert.equal(again.status, 0);
+  assert.deepEqual(JSON.parse(again.stdout), { ...expected, changed: [] });
+  const escape = fmt('../outside.rg');
+  assert.equal(escape.status, 1);
+  assert.equal(JSON.parse(escape.stderr).code, 'RG401');
 });
 
 function fixture(t) {

@@ -15,6 +15,7 @@ Usage: riffglass <command> [target] [options]
   init [directory]       Create a project from a template
   check                 Compile the project
   check <target>         Compile and resolve inputs for one target
+  fmt [file]             Format one source file or the project's local modules
   build [target]         Build assets and standalone web games
   play <game>            Build the game and print its standalone HTML path
   capture <game>         Drive a scripted run and write a take and input replay
@@ -32,6 +33,7 @@ Options:
   --project <directory>  Use this project (working directory by default)
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
+  --check                With fmt, exit 1 if any selected file needs formatting
   --out <takes/path>     Set capture alias (default takes/final.take)
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
@@ -74,6 +76,7 @@ try {
       size: { type: 'string' }, 'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' },
+      check: { type: 'boolean' },
       input: { type: 'string' },
       port: { type: 'string' },
       transport: { type: 'string' },
@@ -81,7 +84,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], capture: [1, 1], replay: [2, 2], render: [1, 1], ingest: [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome,
@@ -110,6 +113,7 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
+    if (command !== 'fmt' && values.check !== undefined) throw new Diagnostic('RG000', '--check is only available for fmt.');
     if (values.frame !== undefined && values.range !== undefined) throw new Diagnostic('RG000', 'Choose either --frame or --range.');
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
@@ -120,6 +124,12 @@ try {
     if (command === 'init') {
       const created = initializeProject(name ?? values.project ?? '.', values.template);
       report(created, `Created ${created.template} project in ${created.output}`);
+    } else if (command === 'fmt') {
+      const { formatProject } = await import('../src/project-format.mjs');
+      const result = formatProject(values.project ?? '.', name, values.check, sources);
+      const action = values.check ? 'Needs formatting' : 'Formatted';
+      report(result, result.changed.length ? result.changed.map(file => `${action} ${file}`).join('\n') : 'Source formatting is up to date.');
+      if (values.check && result.changed.length) process.exitCode = 1;
     } else if (localHost) {
       if (values['allow-gpu'] && !values['allow-jobs']) throw new Diagnostic('RG000', 'GPU jobs require --allow-jobs.');
       if (values.chrome && !values['allow-gpu']) throw new Diagnostic('RG000', '--chrome requires --allow-gpu for mcp and studio.');
