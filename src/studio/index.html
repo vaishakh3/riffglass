@@ -11,7 +11,7 @@
 <body>
 <header class="app-bar">
   <div class="brand">
-    <span class="brand-mark"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10 16 3l13 7-13 7-13-7Zm0 6 13 7 13-7M3 22l13 7 13-7"/></svg></span>
+    <span class="brand-mark"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 7h12l8 9-8 9H6l8-9Zm8 9h12M18 7l-4 9 4 9"/></svg></span>
     <span class="brand-wordmark">Riffglass <strong>Studio</strong></span>
   </div>
   <div role="tablist" aria-label="Workspace mode" class="tabs">
@@ -28,7 +28,7 @@
 <div class="workspace">
   <aside class="navigator" aria-label="Project navigator">
     <div class="project-heading">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5h6l2 2h7v8h-15Z"/><path d="M2.5 5.5V4h5.75l2 1.5h5.25v2"/></svg>
+      <span>Project</span>
       <h2 id="workspace-name">Opening project</h2>
     </div>
     <div class="nav-group"><h3>Outputs</h3><ul id="targets"></ul></div>
@@ -38,7 +38,7 @@
   <main class="desk" id="desk">
     <div id="view" class="view" role="tabpanel" aria-labelledby="tab-view">
       <div class="monitor-head">
-        <div class="monitor-heading"><div class="monitor-output"><span id="monitor-kind" hidden></span><span id="active-path" class="path" title=""></span></div><h1 id="monitor-title">Preview</h1></div>
+        <div class="monitor-heading"><h1 id="monitor-title">Preview</h1><div class="monitor-output"><span id="monitor-kind" hidden></span><span id="active-path" class="path" title=""></span></div></div>
         <button id="focus-monitor" class="icon-button" type="button" aria-label="Focus monitor" aria-pressed="false" aria-keyshortcuts="F" title="Focus monitor (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
       </div>
       <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="Picture monitor">
@@ -53,7 +53,7 @@
         </div>
       </div>
       <div class="transport" aria-label="Frame controls">
-        <div class="time-display"><span class="sr-only">Timecode</span><span class="frame-time" id="preview-time">00:00.000</span></div>
+        <div class="time-display"><span class="time-label">Timecode</span><span class="frame-time" id="preview-time">00:00.000</span></div>
         <div class="transport-buttons">
           <button id="previous" type="button" class="icon-button step-button" aria-label="Previous frame" title="Previous frame (←)" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5v10m10-10-8 5 8 5Z"/></svg></button>
           <button id="play" type="button" class="primary play-button" aria-label="Play" title="Play or pause (Space)" disabled><span class="play-icon" aria-hidden="true"></span><span id="play-label">Play</span></button>
@@ -89,12 +89,20 @@
     </div>
   </main>
 
-  <section class="timeline" aria-labelledby="timeline-title">
+  <section class="timeline" id="timeline" aria-labelledby="timeline-title">
     <div class="timeline-head">
-      <div><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7.5h16m-14-3h5v3m2 0H5v4h8m-5 3h8v-4h-5m-8 5h14"/></svg><h2 id="timeline-title">Timeline</h2><span id="timeline-meta" class="path"></span></div>
-      <label class="timeline-zoom" for="timeline-zoom"><span>Zoom</span><select id="timeline-zoom" disabled><option value="1">Fit</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      <div class="timeline-heading"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7.5h16m-14-3h5v3m2 0H5v4h8m-5 3h8v-4h-5m-8 5h14"/></svg><h2 id="timeline-title">Timeline</h2><span id="timeline-meta" class="path"></span></div>
+      <div class="cut-nav" id="cut-nav" hidden>
+        <button id="previous-cut" class="icon-button" type="button" aria-label="Previous cut" aria-keyshortcuts="[" title="Previous cut ([)" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5v10m10-10-5 5 5 5"/></svg></button>
+        <div id="current-cut"><span id="cut-index"></span><span id="cut-name"></span></div>
+        <button id="next-cut" class="icon-button" type="button" aria-label="Next cut" aria-keyshortcuts="]" title="Next cut (])" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 5v10M6 5l5 5-5 5"/></svg></button>
+      </div>
+      <div class="timeline-tools">
+        <label class="timeline-zoom" for="timeline-zoom"><span>Zoom</span><select id="timeline-zoom" disabled><option value="1">Fit</option><option value="2">2×</option><option value="4">4×</option></select></label>
+        <button id="timeline-toggle" class="icon-button" type="button" aria-expanded="true" aria-controls="timeline-body" aria-label="Collapse timeline" title="Collapse timeline"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg></button>
+      </div>
     </div>
-    <div class="timeline-body">
+    <div class="timeline-body" id="timeline-body">
       <div class="track-labels" aria-hidden="true">
         <span>Time</span><div id="overlay-labels"></div><span class="picture-label">Picture</span><span id="audio-label" hidden>Audio</span>
       </div>

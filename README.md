@@ -269,7 +269,7 @@ Publish typed Riffglass modules to a local archive with `riffglass bundle`. Inst
 
 ## Open Studio
 
-Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub across cuts on the filmstrip, then switch to **Split** to edit code beside the current picture. **Apply** checks the edit and refreshes the same frame. Use **⌘ K / Ctrl K** to find an output or source file, or jump to a declaration from the inspector. Play from any frame to hear the stereo delivery mix. The inspector keeps delivery and capture controls in reach while you work. [Walkthrough and browser checks](docs/studio.md)
+Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub the full-width filmstrip or jump between cuts with **[** and **]** while the monitor or timeline has focus. Switch to **Split** to edit code beside the picture. **Apply** checks the edit and refreshes the frame you were on. Use **⌘ K / Ctrl K** to open an output or source file. Play from any frame to hear the stereo delivery mix. [Walkthrough and browser checks](docs/studio.md)
 
 Adjust an authored control, review the candidate frame and source diff, then apply, undo, or redo the edit. The Signal Broadcast camera benchmark measured **32.4 ms p95** across 32 browser previews on Apple M1 Max. [Controls walkthrough](docs/studio.md#edit-a-control) · [Reproduce the timing](docs/benchmarks/README.md#studio-edit-feedback)
 
