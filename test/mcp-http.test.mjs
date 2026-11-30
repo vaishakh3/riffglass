@@ -122,6 +122,10 @@ test('shares capture and verified assets across HTTP clients and streams job pro
   assert.equal(gpu.structuredContent.diagnostics[0].code, 'RG414');
   const game = await editor.success('check', { target: 'DockingBay' });
   assert.deepEqual(game.sounds.map(({ id }) => id).sort(), ['main.rg#DockLock', 'main.rg#DockPower']);
+  assert.deepEqual(game.collisionWorlds.toSorted((a, b) => a.id.localeCompare(b.id)), [
+    { id: 'main.rg#closedBay', solids: 9, sensors: 2, layers: [1, 4] },
+    { id: 'main.rg#openBay', solids: 8, sensors: 2, layers: [1, 4] },
+  ]);
 
   const queued = await monitor.success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
   const progress = [];

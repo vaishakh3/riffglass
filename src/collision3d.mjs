@@ -1,0 +1,251 @@
+// The same bounded, integer-millimeter collision queries run in the CLI and packaged players.
+export function createCollision3d(fault) {
+  const axes = [0, 1, 2];
+  const scale = 1000;
+  const area = 10_000 * scale;
+  const rayIndexes = new WeakMap();
+  const leafSize = 8;
+  const indexedBoxCount = 16;
+  const coordinates = point => [point.x, point.y, point.z];
+  const mm = value => Math.round(value * scale) || 0;
+  const vector = ({ x, y, z }) => [mm(x), mm(y), mm(z)];
+  const point = ([x, y, z]) => ({ x: x / scale, y: y / scale, z: z / scale });
+  const fail = (message, loc) => fault('RG428', message, loc);
+  const plus = (a, b) => a.map((value, axis) => value + b[axis]);
+  const minus = (a, b) => a.map((value, axis) => value - b[axis]);
+  const inside = (at, low, high) => axes.every(axis => at[axis] > low[axis] && at[axis] < high[axis]);
+
+  function collider(id, low, high, layer, sensor, loc) {
+    if (!/^[A-Za-z_][\w-]{0,63}$/.test(id)) fail('Collider IDs need 1–64 letters, digits, underscores or hyphens and start with a letter or underscore.', loc);
+    if (!Number.isSafeInteger(layer) || layer < 1 || layer > 65535) fail('Collision layers use nonzero masks from 1 to 65535.', loc);
+    if (axes.some(axis => low[axis] < -area || high[axis] > area || low[axis] >= high[axis])) {
+      fail('Each collider must have positive millimeter extents and fit inside ±10,000m.', loc);
+    }
+    return { id, low, high, layer, sensor };
+  }
+
+  function positiveHalf(half, loc) {
+    const extent = vector(half);
+    if (extent.some(value => value < 1)) fail('Box half extents must round to at least 1mm per axis.', loc);
+    return extent;
+  }
+
+  function box(id, at, half, layer, sensor, loc) {
+    const center = vector(at);
+    const extent = positiveHalf(half, loc);
+    return collider(id, minus(center, extent), plus(center, extent), layer, sensor, loc);
+  }
+
+  function fromMesh(id, mesh, at, layer, sensor, loc) {
+    const offset = coordinates(at);
+    return mesh.map(({ center, size }, index) => {
+      // Round proxy faces outward so even a submillimeter mesh part stays inside its proxy.
+      const low = center.map((value, axis) => Math.floor((value + offset[axis] - size[axis] / 2) * scale));
+      const high = center.map((value, axis) => Math.ceil((value + offset[axis] + size[axis] / 2) * scale));
+      return collider(`${id}_${index}`, low, high, layer, sensor, loc);
+    });
+  }
+
+  function world(colliders, loc) {
+    if (colliders.length > 512) fail('A collision world can contain up to 512 boxes.', loc);
+    const ordered = [...colliders].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    for (let index = 1; index < ordered.length; index++) {
+      if (ordered[index - 1].id === ordered[index].id) fail(`Duplicate collider ID ${ordered[index].id}.`, loc);
+    }
+    return { colliders: ordered };
+  }
+
+  function checkMask(mask, loc) {
+    if (!Number.isSafeInteger(mask) || mask < 0 || mask > 65535) fail('Query masks must be from 0 to 65535.', loc);
+  }
+
+  function selected(target, mask, loc) {
+    checkMask(mask, loc);
+    return target.colliders.filter(collider => (collider.layer & mask) !== 0);
+  }
+
+  // Fractions carry integer numerators and positive denominators. With the world bound,
+  // cross-products remain safe integers, including equal-time contacts on different axes.
+  const compare = (a, b) => a.n * b.d - b.n * a.d;
+  const end = { n: 1, d: 1 };
+
+  function cast(from, delta, low, high, solid) {
+    let entryNumerator = 0;
+    let entryDenominator = 1;
+    let exitNumerator = 1;
+    let exitDenominator = 1;
+    const normal = [0, 0, 0];
+    let interval = -1;
+    for (const axis of axes) {
+      const p = from[axis];
+      const d = delta[axis];
+      if (!d) {
+        if (solid ? p <= low[axis] || p >= high[axis] : p < low[axis] || p > high[axis]) return;
+        continue;
+      }
+      const direction = Math.sign(d);
+      const denominator = Math.abs(d);
+      const entry = direction > 0 ? low[axis] - p : p - high[axis];
+      const exit = direction > 0 ? high[axis] - p : p - low[axis];
+      const ordering = entry * entryDenominator - entryNumerator * denominator;
+      if (ordering > 0) {
+        entryNumerator = entry;
+        entryDenominator = denominator;
+        normal.fill(0);
+      }
+      if (ordering >= 0) normal[axis] = -direction;
+      if (exit * exitDenominator < exitNumerator * denominator) {
+        exitNumerator = exit;
+        exitDenominator = denominator;
+      }
+      interval = entryNumerator * exitDenominator - exitNumerator * entryDenominator;
+      if (interval > 0) return;
+    }
+    if (solid) {
+      if (!normal.some(Boolean)) return;
+      // An isolated tangent does not enter a solid. Arrival exactly on a face still counts.
+      if (interval === 0 && entryNumerator < entryDenominator) return;
+      if (entryNumerator === entryDenominator && axes.some(axis =>
+        from[axis] + delta[axis] === low[axis] && delta[axis] < 0 ||
+        from[axis] + delta[axis] === high[axis] && delta[axis] > 0)) return;
+    }
+    return { first: { n: entryNumerator, d: entryDenominator }, normal };
+  }
+
+  const expanded = ({ low, high }, half) => [minus(low, half), plus(high, half)];
+  const distance = (delta, time) => delta.map(value => Math.trunc(value * time.n / time.d) || 0);
+
+  function overlap(target, at, half, mask, sensors, loc) {
+    const center = vector(at);
+    const extent = positiveHalf(half, loc);
+    return selected(target, mask, loc).filter(collider =>
+      collider.sensor === sensors && inside(center, ...expanded(collider, extent))).map(({ id }) => id);
+  }
+
+  function sweep(target, at, half, delta, mask, loc) {
+    let center = vector(at);
+    const extent = positiveHalf(half, loc);
+    let remaining = vector(delta);
+    const destination = plus(center, remaining);
+    if (destination.some(value => Math.abs(value) > area)) fail('The requested move must end inside ±10,000m.', loc);
+    const nearby = selected(target, mask, loc).map(collider => {
+      const [low, high] = expanded(collider, extent);
+      return { id: collider.id, sensor: collider.sensor, low, high };
+    });
+    const solids = nearby.filter(collider => !collider.sensor);
+    const sensors = nearby.filter(collider => collider.sensor);
+    const overlap = solids.find(({ low, high }) => inside(center, low, high));
+    if (overlap) fail(`A moving box starts inside collider ${overlap.id}. Choose a clear starting position.`, loc);
+    const blocked = [false, false, false];
+    const contacts = new Set();
+    const triggers = new Set();
+
+    function sense(travel) {
+      for (const { id, low, high } of sensors) {
+        if (cast(center, travel, low, high, false)) triggers.add(id);
+      }
+    }
+    for (let iteration = 0; iteration < 3 && remaining.some(Boolean); iteration++) {
+      let first = end;
+      let hits = [];
+      for (const { id, low, high } of solids) {
+        const result = cast(center, remaining, low, high, true);
+        if (!result) continue;
+        const order = compare(result.first, first);
+        if (order < 0) {
+          hits = [];
+          first = result.first;
+        }
+        if (order <= 0) hits.push({ id, normal: result.normal });
+      }
+      const travel = distance(remaining, first);
+      sense(travel);
+      center = plus(center, travel);
+      remaining = minus(remaining, travel);
+      for (const { id, normal } of hits) {
+        contacts.add(id);
+        for (const axis of axes) {
+          if (!normal[axis]) continue;
+          blocked[axis] = true;
+          remaining[axis] = 0;
+        }
+      }
+    }
+    sense([0, 0, 0]);
+    const grounded = solids.some(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1);
+    return { at: point(center), blockedX: blocked[0], blockedY: blocked[1], blockedZ: blocked[2], grounded,
+      contacts: [...contacts], triggers: [...triggers],
+    };
+  }
+
+  function rayIndex(colliders) {
+    const low = [area, area, area];
+    const high = [-area, -area, -area];
+    let layers = 0;
+    for (const collider of colliders) {
+      layers |= collider.layer;
+      for (const axis of axes) {
+        low[axis] = Math.min(low[axis], collider.low[axis]);
+        high[axis] = Math.max(high[axis], collider.high[axis]);
+      }
+    }
+    if (colliders.length <= leafSize) return { low, high, layers, colliders };
+    const axis = axes.reduce((best, axis) => high[axis] - low[axis] > high[best] - low[best] ? axis : best);
+    colliders.sort((a, b) => a.low[axis] + a.high[axis] - b.low[axis] - b.high[axis]);
+    const middle = colliders.length >> 1;
+    return { low, high, layers, axis, left: rayIndex(colliders.slice(0, middle)), right: rayIndex(colliders.slice(middle)) };
+  }
+
+  function ray(target, from, to, mask, sensors, loc) {
+    checkMask(mask, loc);
+    const start = vector(from);
+    const finish = vector(to);
+    const delta = minus(finish, start);
+    // Most candidates miss the segment's own bounds without requiring a slab test.
+    const minX = Math.min(start[0], finish[0]);
+    const maxX = Math.max(start[0], finish[0]);
+    const minY = Math.min(start[1], finish[1]);
+    const maxY = Math.max(start[1], finish[1]);
+    const minZ = Math.min(start[2], finish[2]);
+    const maxZ = Math.max(start[2], finish[2]);
+    const spans = (low, high) => high[0] >= minX && low[0] <= maxX && high[1] >= minY &&
+      low[1] <= maxY && high[2] >= minZ && low[2] <= maxZ;
+    let nearest;
+    function intersect({ id, low, high, sensor, layer }) {
+      if (!(layer & mask) || sensor && !sensors || !spans(low, high)) return;
+      const hit = cast(start, delta, low, high, false);
+      if (!hit) return;
+      const order = nearest ? compare(hit.first, nearest.first) : -1;
+      if (order < 0 || order === 0 && id < nearest.id) nearest = { id, ...hit };
+    }
+    function visit(node) {
+      if (!(node.layers & mask) || !spans(node.low, node.high)) return;
+      const bounds = cast(start, delta, node.low, node.high, false);
+      if (!bounds || nearest && compare(bounds.first, nearest.first) > 0) return;
+      if (node.colliders) {
+        for (const collider of node.colliders) intersect(collider);
+      } else if (delta[node.axis] >= 0) {
+        visit(node.left);
+        visit(node.right);
+      } else {
+        visit(node.right);
+        visit(node.left);
+      }
+    }
+    if (mask && target.colliders.length >= indexedBoxCount) {
+      if (!rayIndexes.has(target)) rayIndexes.set(target, rayIndex(target.colliders.slice()));
+      visit(rayIndexes.get(target));
+    } else if (mask) {
+      for (const collider of target.colliders) intersect(collider);
+    }
+    if (!nearest) return { variant: 'None', values: [] };
+    const { id, first, normal: [normalX, normalY, normalZ] } = nearest;
+    const ratio = first.n / first.d;
+    return { variant: 'Some', values: [{
+      id, at: point(plus(start, delta.map(value => value * ratio))),
+      distance: Math.hypot(...delta) * ratio / scale, normalX, normalY, normalZ,
+    }] };
+  }
+
+  return { box, fromMesh, world, overlap, sweep, ray };
+}

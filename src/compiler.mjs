@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import { parse } from './parser.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { builtins, methods, soundStatements } from './builtins.mjs';
+import { builtins, collisionFields, methods, soundStatements } from './builtins.mjs';
 
 const scalars = ['Int', 'Float'];
 const quantities = ['Length', 'Time', 'Angle', 'Pixels'];
@@ -10,7 +10,7 @@ const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool',
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
-  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound',
+  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -304,6 +304,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         length: { params: [], result: 'Int' },
         at: { params: [param('index', 'Int')], result: `Option<${item}>` },
         append: { params: [param('value', item)], result: target },
+        concat: { params: [param('items', target)], result: target },
         updated: { params: [param('index', 'Int'), param('value', item)], result: `Result<${target},String>` },
       };
       const signature = own(listMethods, node.name);
@@ -416,6 +417,8 @@ export function compile(entry, read, semantic, resolvePackage) {
         }
         if (target === 'Point3' && ['x', 'y', 'z'].includes(node.name)) result = 'Length';
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
+        const fields = own(collisionFields, target);
+        if (fields) result = own(fields, node.name);
         if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
         if (!member) semantic?.detail(node.loc, result);
         break;

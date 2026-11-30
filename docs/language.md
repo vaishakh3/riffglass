@@ -55,7 +55,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
 - `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1).
-- `list.at(index)` returns `Option<T>`. `list.updated(index, value)` returns `Result<List<T>, String>`. Both use zero-based indices. `list.append(value)` returns a new list, and `list.length()` returns the element count.
+- `list.at(index)` returns `Option<T>`. `list.updated(index, value)` returns `Result<List<T>, String>`. Both use zero-based indices. `list.append(value)` adds one element, `list.concat(items)` joins lists of the same type, and `list.length()` returns the element count.
 - `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.
 - `take.window(start, end)` creates a validated clip. `follow(entity, distance, angle = 0deg)` supplies a camera for `clip.withCamera(…)`. `card(title, subtitle, duration)` creates a title and `showcase(mesh, duration)` rotates a procedural asset. `clip.withCaption(text)` adds an on-screen caption. Titles and captions use a small ASCII raster font.
@@ -63,6 +63,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 - `compose([clips])` wraps a sequence as one clip. `clip.trim(start, end)` takes a half-open window in that clip’s current playback time. Trims and speed ratios can wrap nested sequences. Rendering and the audio mix share the same normalized clip intervals.
 - `footage(source, sound = true)` plays an imported MP4. `still(source, duration)` holds an imported PNG or JPEG. `clip.narrate(source, at, gain = 1, pan = 0)` mixes an imported WAV from a time in the clip. [Media profile and example](media.md)
 - `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
+- `boxCollider(…)`, `meshColliders(…)`, and `collisionWorld(…)` provide collision geometry for `moveBox`, `overlapBox`, and `raycast`. [Collision queries and examples](collision.md)
 - `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
 
