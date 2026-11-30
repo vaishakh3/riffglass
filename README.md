@@ -179,6 +179,8 @@ riffglass render GateCut
 
 One activated switch keeps the gate closed. Two produce `GateOpened` at tick 8 on the bundled route. The decoded film lasts two seconds and shows the gate opening on frame 15. [Switchyard source](templates/game/main.rg)
 
+Switchyard and Docking Bay let players save in the browser or carry a `.rgsave` file between compatible builds. With a damaged browser save, the player can recover the previous checkpoint. [Save format and compatibility](docs/language.md#save-progress)
+
 Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.

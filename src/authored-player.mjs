@@ -1,11 +1,11 @@
 // Serialized into the offline web package together with the evaluator.
-export function startAuthoredPlayer(id, plans, core, graphics, createStageRenderer) {
+export function startAuthoredPlayer(id, plans, core, graphics, createStageRenderer, createGameSaveCodec, createGameSaveSlot) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
   const toggle = get('toggle');
   const evaluator = core.createEvaluator(plans);
-  const game = evaluator.evaluate(id);
+  const game = { ...evaluator.evaluate(id), id };
   const stage = game.kind === 'stage';
   const cell = 32;
   canvas.width = stage ? 840 : game.width * cell;
@@ -135,6 +135,58 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
     paint(world.snapshot());
   });
 
+  if (game.saveVersion !== undefined) {
+    const codec = createGameSaveCodec(plans, game, core);
+    const slot = createGameSaveSlot(() => localStorage, `riffglass.save:${location.pathname}#${id}`, codec);
+    const feedback = get('save-status');
+    const picker = get('save-file');
+    get('saves').hidden = false;
+
+    function restore(snapshot, recovered = false) {
+      const restored = core.makeAuthoredGame(game, evaluator, snapshot);
+      pause();
+      world = restored;
+      status.textContent = '';
+      paint(world.snapshot());
+      feedback.textContent = `${recovered ? 'Recovered previous save' : 'Restored progress'} at tick ${snapshot.tick}.`;
+    }
+
+    get('save-browser').addEventListener('click', () => {
+      try {
+        const snapshot = world.snapshot();
+        slot.write(snapshot);
+        feedback.textContent = `Saved progress at tick ${snapshot.tick}.`;
+      } catch (error) { feedback.textContent = error.message; }
+    });
+    get('load-browser').addEventListener('click', () => {
+      try {
+        const { snapshot, recovered } = slot.read();
+        restore(snapshot, recovered);
+      } catch (error) { feedback.textContent = error.message; }
+    });
+    get('download-save').addEventListener('click', () => {
+      try {
+        const snapshot = world.snapshot();
+        const url = URL.createObjectURL(new Blob([codec.encode(snapshot)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${game.name}.rgsave`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        feedback.textContent = `Downloaded save at tick ${snapshot.tick}.`;
+      } catch (error) { feedback.textContent = error.message; }
+    });
+    picker.addEventListener('change', async () => {
+      const file = picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      try {
+        if (file.size > codec.maxBytes) throw new Error('Save files are limited to 64 KiB.');
+        restore(codec.decode(await file.text()));
+      } catch (error) { feedback.textContent = error.message; }
+    });
+  }
+
   window.addEventListener('keydown', event => {
     if (!running) return;
     if (event.code === 'Escape') {
@@ -143,8 +195,8 @@ export function startAuthoredPlayer(id, plans, core, graphics, createStageRender
       return;
     }
     const input = keyMap[event.code];
-    const overControl = event.target instanceof HTMLButtonElement && event.code === 'Space';
-    if (!input || overControl || event.altKey || event.ctrlKey || event.metaKey) return;
+    const overControl = event.target instanceof HTMLElement && event.target.closest('button, summary, input');
+    if (!input || (overControl && event.code === 'Space') || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     if (!event.repeat) pending.add(input);
     held.add(input);
