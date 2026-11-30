@@ -128,6 +128,24 @@ export function projectService(directory) {
     return { bytes, meta: { target, frame: index, time: core.show(time), width, height, sha256: hash(bytes) } };
   }
 
+  function targetPicture(target, width, height) {
+    const { item, plan } = findTarget(target);
+    let scene;
+    if (item.type === 'Mesh') scene = { kind: 'showcase', mesh: plan.value, progress: 0 };
+    else if (item.type === 'Game' && plan.value.kind === 'stage') scene = core.makeAuthoredGame(plan.value, plan.evaluator).snapshot().scene;
+    else if (item.type === 'Game' && plan.value.kind === 'grid') {
+      const { width, height } = plan.value;
+      const { tiles } = core.makeAuthoredGame(plan.value, plan.evaluator).snapshot();
+      scene = { kind: 'grid', width, height, tiles: tiles.map(({ x, y, color }) => [x, y, color]) };
+    } else if (item.type === 'Game') {
+      const game = { ...plan.value, id: item.id };
+      scene = { kind: 'race', game, state: core.makeRace(game, plan.evaluator).snapshot() };
+    } else throw new Diagnostic('RG404', 'Use a timeline frame to preview a video target.');
+    const bytes = framePng(scene, width, height);
+    if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
+    return { bytes, meta: { target, frame: 0, time: '0', width, height, sha256: hash(bytes) } };
+  }
+
   function waveform(target, bins) {
     const { item, plan } = findTarget(target);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
@@ -179,5 +197,5 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, waveform, edit };
+  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, edit };
 }

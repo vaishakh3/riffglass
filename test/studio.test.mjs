@@ -56,6 +56,9 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
   assert.equal(picture.headers.get('content-type'), 'image/png');
   assert.equal(picture.headers.get('x-riffglass-time'), '3');
   assert.equal(Buffer.from(await picture.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
+  const game = await request('picture', { target: 'DockingBay', width: 160, height: 90 });
+  assert.equal(game.headers.get('content-type'), 'image/png');
+  assert.equal(game.headers.get('x-riffglass-time'), '0');
 });
 
 test('works through editing, capture and event-frame preview in the browser', {
@@ -75,16 +78,40 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.locator('#track').getByRole('button', { name: 'KINETIC SIGNAL' }).click();
   await page.getByAltText('KineticSignal, frame 90').waitFor();
   assert.match(await page.locator('#target-inspector').textContent(), /orthographic/);
-  if (process.env.RIFFGLASS_STUDIO_SCREENSHOT) await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SCREENSHOT });
 
   await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
   await page.locator('#overlay-tracks').getByRole('button', { name: 'Dissolve' }).click();
   await page.getByAltText('SignalBroadcast, frame 75').waitFor();
+  await page.getByRole('button', { name: 'Safe area guides' }).click();
+  await page.locator('#guides-layer').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Safe area guides' }).click();
+  await page.getByLabel('Zoom').selectOption('2');
+  assert.ok(await page.locator('#timeline-scroll').evaluate(element => element.scrollWidth > element.clientWidth * 1.9));
+  await page.getByLabel('Zoom').selectOption('1');
+  await page.getByRole('region', { name: 'Picture monitor' }).focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.getByAltText('SignalBroadcast, frame 65').waitFor();
+  await page.getByLabel('Frame', { exact: true }).fill('36');
+  await page.getByLabel('Frame', { exact: true }).press('Tab');
+  await page.getByAltText('SignalBroadcast, frame 36').waitFor();
+  await page.locator('#track .clip-thumb').first().waitFor();
+  if (process.env.RIFFGLASS_STUDIO_SCREENSHOT) {
+    await page.locator('#picture').evaluate(image => image.decode());
+    await page.locator('#track .clip-thumb').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SCREENSHOT });
+  }
 
   const previewTab = page.getByRole('tab', { name: 'Preview' });
   await previewTab.focus();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.getByRole('tab', { name: 'Source' }).getAttribute('aria-selected'), 'true');
+  await page.locator('#source-highlight .syntax-keyword').first().waitFor();
+  if (process.env.RIFFGLASS_STUDIO_SOURCE_SCREENSHOT) {
+    await page.getByRole('tab', { name: 'Bindings' }).click();
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SOURCE_SCREENSHOT });
+  }
   const original = readFileSync(join(root, 'main.rg'), 'utf8');
   const editor = page.getByRole('textbox', { name: 'Riffglass source' });
   await editor.fill(original.replace('5.3m', '5.3s'));
@@ -104,6 +131,7 @@ test('works through editing, capture and event-frame preview in the browser', {
 
   await page.locator('#targets').getByRole('button', { name: 'GAME DockingBay' }).click();
   await page.getByText('Game target checked').waitFor();
+  await page.getByAltText('DockingBay, initial view').waitFor();
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.locator('#jobs').getByText('succeeded').waitFor();
   await page.locator('#targets').getByRole('button', { name: 'FILM DockReview' }).click();
@@ -113,7 +141,21 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByLabel('Frame', { exact: true }).press('Tab');
   await page.getByAltText('DockReview, frame 12').waitFor();
   assert.equal(await page.locator('#preview-time').textContent(), '00:00.500');
+  await page.getByRole('tab', { name: 'Bindings' }).click();
+  await page.locator('#source-bindings').getByRole('button', { name: 'DockReview video' }).click();
+  await page.locator('#source').waitFor({ state: 'visible' });
+  assert.equal(await page.getByRole('tab', { name: 'Source' }).getAttribute('aria-selected'), 'true');
+  assert.match(await editor.evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd)), /video/);
+  await page.getByRole('tab', { name: 'Preview' }).click();
   await page.setViewportSize({ width: 393, height: 852 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.waitForFunction(() => {
+    const marks = document.querySelectorAll('#track-scale .ruler-mark:not(.minor)');
+    const labels = Array.from(marks, label => label.getBoundingClientRect());
+    return labels.length > 1 && labels.slice(1).every((next, index) => next.left >= labels[index].right);
+  });
+  if (process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT) {
+    await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT, fullPage: true });
+  }
   assert.deepEqual(errors, []);
 });
