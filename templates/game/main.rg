@@ -75,7 +75,7 @@ game Switchyard {
     height = 9
     tickRate = 8
     saveVersion = 1
-    instructions = "Stand on each violet switch and press Space. The pink gate opens when both switches are on. Reach the gold exit."
+    instructions = "Stand on each violet switch and press Action. The pink gate opens when both switches are on. Reach the gold exit."
     initial = Yard(2, 4)
     step = advance
     draw = drawYard

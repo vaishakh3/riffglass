@@ -181,6 +181,8 @@ One activated switch keeps the gate closed. Two produce `GateOpened` at tick 8 o
 
 Switchyard and Docking Bay let players save in the browser or carry a `.rgsave` file between compatible builds. With a damaged browser save, the player can recover the previous checkpoint. [Save format and compatibility](docs/language.md#save-progress)
 
+Open **Controls** in an offline game to remap keys and controller buttons, adjust the stick dead zone, or change focus-loss pause. The browser test solves Switchyard with remapped keys, pointer taps, and a simulated standard controller, then bakes those inputs into an event-driven film cut. Rover Rally downloads a verifiable replay from the player. [Controls and live recordings](docs/language.md#game-controls-and-live-recordings) · [Browser proof](test/game-input.test.mjs)
+
 Edit `wheelRadius` in `main.rg` and rebuild. The two meshes, sprites, collision data, and the trailer’s authored rover shots use that parameter. Captured shots still draw the mesh stored in the take. Run `riffglass capture TimeTrial3D` again to capture the revised rover. The CLI keeps each scripted capture and replay under `takes/objects/`, keyed by the take’s SHA-256 digest.
 
 With a Playwright Chromium browser installed, use `riffglass render CheckpointShot --renderer webgl` to export the shader-lit chase view. Pass `--chrome /path/to/chrome` to use an existing Chrome installation.

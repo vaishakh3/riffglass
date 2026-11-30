@@ -20,7 +20,7 @@ The command writes a ZIP and manifest under `build/desktop/`. The manifest recor
 
 The first build fetches the pinned Electron ZIP and verifies its SHA-256. Future builds can use `--offline` with the verified ZIP in `build/_desktop/runtime/`. Use `--runtime /path/to/electron.zip` to seed that cache from an official archive you already have. MCP packaging jobs use the offline path. [Official archive checksums](https://github.com/electron/electron/releases/download/v45.5.0/SHASUMS256.txt)
 
-Release is the default. Debug adds Chromium Developer Tools and reload under **View** and uses a separate save profile. Both profiles run the game in a browser sandbox, serve its bundled content on an isolated origin, and keep Node.js out of the renderer. The game can download its own take or save file through the native save dialog. [Electron security model](https://www.electronjs.org/docs/latest/tutorial/security) · [Package-time fuses](https://www.electronjs.org/docs/latest/tutorial/fuses)
+Release is the default. Debug adds Chromium Developer Tools and reload under **View** and uses a separate profile for saves and controls. Both profiles run the game in a browser sandbox, serve its bundled content on an isolated origin, and keep Node.js out of the renderer. The game can download its own take, input recording, replay, or save through the native save dialog. [Controls and live recordings](language.md#game-controls-and-live-recordings) · [Electron security model](https://www.electronjs.org/docs/latest/tutorial/security) · [Package-time fuses](https://www.electronjs.org/docs/latest/tutorial/fuses)
 
 ## Game identity and saves
 
@@ -43,6 +43,6 @@ Run the extracted executable with `--smoke-test` to open a hidden window and che
 RIFFGLASS_DESKTOP_TEST=1 node --test test/desktop.test.mjs
 ```
 
-In PowerShell, set `$env:RIFFGLASS_DESKTOP_TEST = '1'` before running the test command. The test launches extracted Switchyard and Docking Bay packages, exercises software fallback, and restores a Docking Bay save after quitting the executable. It also opens a version 1 save captured with commit `4b20cbc` and plays to the dock in the new build. [Native package test](../test/desktop.test.mjs)
+In PowerShell, set `$env:RIFFGLASS_DESKTOP_TEST = '1'` before running the test command. The test launches extracted Switchyard and Docking Bay packages, exercises software fallback, and restores a Docking Bay save after quitting the executable. It also opens a version 1 save captured with commit `4b20cbc` and plays to the dock in the new build. A simulated standard controller unlocks the gate with a remapped button, and the downloaded inputs bake into a verified take. [Native package test](../test/desktop.test.mjs)
 
 These ZIPs are for development and internal testing. macOS packages have an ad-hoc signature and Windows packages are unsigned. Publisher signing, macOS notarization and client OS certification remain release work. [Desktop workflow](../.github/workflows/desktop.yml) · [Release gates](engineering.md)

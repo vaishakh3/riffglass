@@ -1,8 +1,9 @@
-export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine) {
+export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls) {
   const get = id => document.getElementById(id);
   const canvas = document.querySelector('canvas');
   const start = get('start');
   const download = get('download');
+  const downloadReplay = get('download-replay');
   const mute = get('mute');
   const feedback = get('feedback');
   let drawFrame;
@@ -49,8 +50,6 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
 
   const evaluator = core.createEvaluator(plans);
   const storageKey = `riffglass.best.v1:${game.id}:${game.version}`;
-  const arrows = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'];
-  const keys = new Set();
   let race = core.makeRace(game, evaluator);
   let phase = 'ready';
   let best = null;
@@ -63,6 +62,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   let lastThrottle = 0;
   let request;
   get('view-name').textContent = game.view === 'top' ? 'Top-down view' : 'Chase view';
+  const controls = mountGameControls(input, { id: game.id, rally: true, toggle: start, pause: () => phaseIs('paused') });
 
   try {
     const saved = localStorage.getItem(storageKey);
@@ -94,19 +94,19 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     get('timer').value = seconds(state.finishTick ?? state.tick);
     get('best').value = best ? seconds(best) : '—';
     get('recording').value = phase === 'running' ? 'REC' : state.tick > 0 ? 'Saved in memory' : 'Ready';
-    download.disabled = state.tick === 0 || phase === 'running';
+    download.disabled = downloadReplay.disabled = state.tick === 0 || phase === 'running';
   }
 
   function phaseIs(next) {
     phase = next;
-    keys.clear();
     cancelAnimationFrame(request);
     const playing = next === 'running';
+    controls.setRunning(playing);
     get('overlay').hidden = playing;
     get('overlay-title').textContent = next === 'paused' ? 'Run paused' :
       next === 'finished' ? 'Race complete' : 'Start your run';
     get('overlay-copy').textContent = next === 'finished' ? `Finish time ${seconds(race.snapshot().finishTick)}.` :
-      next === 'paused' ? 'Resume driving or download the take so far.' : 'Clear every checkpoint to finish the race.';
+      next === 'paused' ? 'Resume driving or download the recording so far.' : 'Clear every checkpoint to finish the race.';
     start.textContent = playing ? 'Pause' : next === 'paused' ? 'Resume' : next === 'finished' ? 'Race again' : 'Start run';
     if (playing) {
       elapsed = 0;
@@ -116,25 +116,13 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     paint();
   }
 
-  function readInput() {
-    const pad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : undefined;
-    const axis = value => Math.abs(value ?? 0) < 0.18 ? 0 : Math.round(value * 1000);
-    const digital = (positive, positiveAlt, negative, negativeAlt) =>
-      (Number(keys.has(positive) || keys.has(positiveAlt)) - Number(keys.has(negative) || keys.has(negativeAlt))) * 1000;
-    return [
-      digital('ArrowUp', 'KeyW', 'ArrowDown', 'KeyS') || -axis(pad?.axes[1]),
-      digital('ArrowRight', 'KeyD', 'ArrowLeft', 'KeyA') || axis(pad?.axes[0]),
-      Number(keys.has('ShiftLeft') || keys.has('ShiftRight') || Boolean(pad?.buttons[7]?.pressed)),
-    ];
-  }
-
   function frame(now) {
     if (phase !== 'running') return;
     const interval = 1000 / game.tickRate;
     elapsed += Math.min(250, now - lastTime);
     lastTime = now;
-    const input = readInput();
     for (let step = 0; elapsed >= interval && step < 12; step++, elapsed -= interval) {
+      const input = controls.sample();
       const previous = race.snapshot().next;
       const state = race.step(input);
       lastSteer = input[1];
@@ -179,6 +167,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   start.addEventListener('click', () => {
     if (phase === 'finished') reset();
     phaseIs(phase === 'running' ? 'paused' : 'running');
+    if (phase === 'running') (gpuCanvas?.isConnected ? gpuCanvas : canvas).focus({ preventScroll: true });
   });
   get('reset').addEventListener('click', reset);
   mute.addEventListener('click', async () => {
@@ -197,40 +186,19 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   });
   mute.textContent = 'Sound off';
 
-  download.addEventListener('click', () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(race.take(), null, 2) + '\n'], { type: 'application/json' }));
+  function exportRecording(name, value, message) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2) + '\n'], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'final.take';
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    feedback.textContent = 'Take downloaded. Place final.take in your project’s takes folder to edit it.';
-  });
-
-  window.addEventListener('keydown', event => {
-    if (event.code === 'Escape' && phase === 'running') {
-      phaseIs('paused');
-      start.focus();
-    } else if (phase === 'running' && arrows.includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      event.preventDefault();
-      keys.add(event.code);
-    }
-  });
-  window.addEventListener('keyup', event => keys.delete(event.code));
-  window.addEventListener('blur', () => {
-    if (phase === 'running') phaseIs('paused');
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && phase === 'running') phaseIs('paused');
-  });
-  document.querySelectorAll('[data-drive]').forEach(button => {
-    const code = button.dataset.drive;
-    button.addEventListener('pointerdown', event => {
-      button.setPointerCapture(event.pointerId);
-      if (phase === 'running') keys.add(code);
-    });
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, () => keys.delete(code));
-  });
+    feedback.textContent = message;
+  }
+  download.addEventListener('click', () => exportRecording('final.take', race.take(),
+    'Take downloaded. Place final.take in your project’s takes folder to edit it.'));
+  downloadReplay.addEventListener('click', () => exportRecording('run.replay.json', race.replay(),
+    'Replay downloaded. Use riffglass replay with the game and this file to verify the run.'));
 
   phaseIs('ready');
 }

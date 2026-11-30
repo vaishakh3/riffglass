@@ -50,6 +50,19 @@ async function move(page, control, count = 1) {
   }
 }
 
+async function nativeDownload(instance, page, name, destination) {
+  await instance.evaluate(({ session }, path) => {
+    globalThis.riffglassDownload = new Promise(resolve => {
+      session.defaultSession.once('will-download', (_event, item) => {
+        item.setSavePath(path);
+        item.once('done', (_event, state) => resolve(state));
+      });
+    });
+  }, destination);
+  await page.getByRole('button', { name, exact: true }).click();
+  assert.equal(await instance.evaluate(() => globalThis.riffglassDownload), 'completed');
+}
+
 test('rejects non-game targets and unverified archives during desktop preflight', t => {
   const root = mkdtempSync(join(tmpdir(), 'rg-desktop-preflight-'));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
@@ -142,9 +155,23 @@ test('packages and launches both native game styles, verifies an offline rebuild
     assert.equal(await page.evaluate(async () => {
       try { await fetch('http://127.0.0.1:1'); return true; } catch { return false; }
     }), false);
-    const start = page.getByRole('button', { name: 'Start', exact: true });
-    await start.click();
-    for (const control of ['Right', 'Up', 'Action']) await move(page, control);
+    await page.evaluate(() => {
+      let pulse;
+      window.pressControllerButton = index => { pulse = index; };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => {
+        const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: index === pulse }));
+        pulse = undefined;
+        return [{ connected: true, mapping: 'standard', index: 0, buttons, axes: [0, 0] }];
+      } });
+    });
+    await page.getByRole('button', { name: 'Controls', exact: true }).click();
+    const controls = page.getByRole('dialog', { name: 'Controls', exact: true });
+    await controls.getByText('Standard controller connected').waitFor();
+    await controls.getByRole('combobox', { name: 'Action controller button' }).selectOption('2');
+    await controls.getByRole('button', { name: 'Save controls' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    for (const control of ['Right', 'Up']) await move(page, control);
+    await page.evaluate(() => window.pressControllerButton(2));
     await page.getByText('Dock Unlocked', { exact: true }).waitFor();
     await page.keyboard.press('Escape');
     tick = await page.locator('#ticks').textContent();
@@ -152,17 +179,15 @@ test('packages and launches both native game styles, verifies an offline rebuild
     await page.getByText('Save progress', { exact: true }).click();
     await page.getByRole('button', { name: 'Save to browser' }).click();
     await page.locator('#save-status').getByText(/Saved progress/).waitFor();
-    await instance.evaluate(({ session }, path) => {
-      globalThis.riffglassDownload = new Promise(resolve => {
-        session.defaultSession.once('will-download', (_event, item) => {
-          item.setSavePath(path);
-          item.once('done', (_event, state) => resolve(state));
-        });
-      });
-    }, saved);
-    await page.getByRole('button', { name: 'Download save' }).click();
-    assert.equal(await instance.evaluate(() => globalThis.riffglassDownload), 'completed');
+    await nativeDownload(instance, page, 'Download save', saved);
     assert.equal(JSON.parse(readFileSync(saved, 'utf8')).format, 'riffglass.save/1');
+    await page.getByText('Recording', { exact: true }).click();
+    const inputPath = 'session.inputs.json';
+    await nativeDownload(instance, page, 'Download inputs', join(stage, inputPath));
+    const nativeCapture = run(stage, 'capture', 'DockingBay', '--input', inputPath);
+    assert.equal(nativeCapture.events, 1);
+    assert.equal(nativeCapture.ticks, Number(tick.split(' ')[1]));
+    assert.equal(run(stage, 'replay', 'DockingBay', nativeCapture.replay).ticks, nativeCapture.ticks);
   } finally { await instance.close(); }
 
   instance = await _electron.launch(options);
@@ -170,10 +195,16 @@ test('packages and launches both native game styles, verifies an offline rebuild
     const page = await instance.firstWindow();
     await page.getByRole('heading', { name: 'DockingBay', exact: true }).waitFor();
     assert.equal(await page.locator('#ticks').textContent(), 'Tick 0');
+    await page.getByRole('button', { name: 'Controls', exact: true }).click();
+    const controls = page.getByRole('dialog', { name: 'Controls', exact: true });
+    assert.equal(await controls.getByRole('combobox', { name: 'Action controller button' }).inputValue(), '2');
+    await controls.getByRole('button', { name: 'Close control settings' }).click();
     await page.getByText('Save progress', { exact: true }).click();
     await page.getByRole('button', { name: 'Restore from browser' }).click();
     await page.locator('#save-status').getByText(/Restored progress/).waitFor();
     assert.equal(await page.locator('#ticks').textContent(), tick);
+    await page.getByText('Recording', { exact: true }).click();
+    assert.ok(await page.getByRole('button', { name: 'Download inputs', exact: true }).isDisabled());
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await page.getByLabel('Open save file').setInputFiles(saved);
     await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, tick);

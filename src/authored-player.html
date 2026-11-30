@@ -23,18 +23,19 @@ button:hover,.file-button:hover{border-color:var(--accent)}
 #toggle{background:var(--accent);color:#1c172c;border-color:var(--accent)}
 #mute[aria-pressed=true]{color:#f3d798;border-color:currentColor}
 #mute:disabled{cursor:default;color:#9e88a1}
-.controls button{touch-action:manipulation;min-width:54px}
+.controls button{min-width:54px}
 p{line-height:1.5;color:#dbc5d9;margin:.75em 0 0}
 #status{min-height:1.5em;color:#f3d798}
-#saves{margin-top:12px;border-top:1px solid var(--border)}
-#saves summary{padding:12px 2px;cursor:pointer;color:#f7e9dd;font-weight:650}
-#saves .toolbar{margin-top:0}
+#saves,#recordings{margin-top:12px;border-top:1px solid var(--border)}
+.panel details summary{padding:12px 2px;cursor:pointer;color:#f7e9dd;font-weight:650}
+.panel details .toolbar{margin-top:0}
 #save-status{min-height:1.5em;color:#f3d798}
 .file-button{position:relative;display:inline-flex;align-items:center}
 .file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 kbd{font:inherit;color:#f3d798}
 @media(max-width:540px){main{width:calc(100% - 24px);padding-top:15px}.panel{padding:8px}.controls{gap:6px}.controls button{flex:1;min-width:48px;padding:8px}}
 </style>
+<style>/* RIFFGLASS_INPUT_STYLE */</style>
 </head>
 <body>
 <main>
@@ -42,12 +43,12 @@ kbd{font:inherit;color:#f3d798}
 <h1 id="title">Game</h1>
 <section class="panel" aria-label="Game board">
 <canvas role="img" tabindex="0" aria-label="Game viewport">Canvas support is required to display the game.</canvas>
-<div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><button type="button" id="mute" aria-pressed="false" hidden>Mute</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
+<div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><button type="button" id="mute" aria-pressed="false" hidden>Mute</button><button type="button" id="input-settings" disabled>Controls</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
 <div class="controls" aria-label="Movement controls">
 <button type="button" data-input="up">Up</button><button type="button" data-input="left">Left</button><button type="button" data-input="down">Down</button><button type="button" data-input="right">Right</button><button type="button" data-input="action">Action</button>
 </div>
 <p id="instructions" hidden></p>
-<p>Use the <kbd>arrow keys</kbd> to move, <kbd>Space</kbd> for action, and <kbd>Esc</kbd> to pause.</p>
+<p>Default keys &middot; <kbd>arrows</kbd> move and <kbd>Space</kbd> acts. <kbd>Esc</kbd> or controller Start pauses.</p>
 <p id="status" role="status"></p>
 <details id="saves" hidden>
 <summary>Save progress</summary>
@@ -59,7 +60,13 @@ kbd{font:inherit;color:#f3d798}
 </div>
 <p id="save-status" role="status"></p>
 </details>
+<details id="recordings" hidden>
+<summary>Recording</summary>
+<button type="button" id="download-inputs" disabled>Download inputs</button>
+<p id="recording-status" role="status">Play from the start and pause to download the inputs for an editable take.</p>
+</details>
 </section>
+<!-- RIFFGLASS_INPUT_CONTROLS -->
 </main>
 <script>/* RIFFGLASS_BOOT */</script>
 </body>

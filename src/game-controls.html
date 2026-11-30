@@ -1,0 +1,23 @@
+<dialog class="input-dialog" id="input-dialog" aria-labelledby="input-title">
+  <form id="input-form">
+    <div class="input-head">
+      <div><h2 id="input-title">Controls</h2><p id="input-device"></p></div>
+      <button id="input-cancel" type="button" aria-label="Close control settings">Cancel</button>
+    </div>
+    <p class="input-help" id="input-help">Select a key slot and press a new key. Use Backspace to clear it. Escape or controller Start pauses play.</p>
+    <div class="input-grid" id="input-bindings">
+      <span>Action</span><span class="input-key-heading">Keys</span><span>Controller</span>
+    </div>
+    <div class="input-options">
+      <label for="input-deadzone">Left stick dead zone</label>
+      <div><input id="input-deadzone" type="range" min="10" max="60" step="1"><output id="input-deadzone-value" for="input-deadzone"></output></div>
+      <label class="input-pause"><input id="input-pause" type="checkbox">Pause when the window loses focus</label>
+    </div>
+    <p class="input-message" id="input-message" role="status"></p>
+    <div class="input-footer">
+      <button id="input-defaults" type="button">Reset defaults</button>
+      <button class="input-apply" type="submit">Save controls</button>
+    </div>
+  </form>
+</dialog>
+<p id="input-feedback" class="input-feedback" role="status" hidden></p>

@@ -10,9 +10,16 @@ import { startAuthoredPlayer } from './authored-player.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio } from './web-audio.mjs';
+import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
+import { mountGameControls } from './game-controls.mjs';
 
-const shell = readFileSync(new URL('./player.html', import.meta.url), 'utf8');
-const authoredShell = readFileSync(new URL('./authored-player.html', import.meta.url), 'utf8');
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const controlStyle = read('./game-controls.css');
+const controlMarkup = read('./game-controls.html');
+const shell = path => read(path).replace('/* RIFFGLASS_INPUT_STYLE */', () => controlStyle)
+  .replace('<!-- RIFFGLASS_INPUT_CONTROLS -->', () => controlMarkup);
+const rallyShell = shell('./player.html');
+const authoredShell = shell('./authored-player.html');
 
 export function webPackage(plan) {
   const { value, language, sounds } = plan;
@@ -20,9 +27,9 @@ export function webPackage(plan) {
   const runtime = `(${createCore})(${createCollision3d})`;
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio});`);
+      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks});`);
   }
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
-  return shell.replace('/* RIFFGLASS_BOOT */', () =>
-    `(${startPlayer})(${escape(JSON.stringify(value))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine});`);
+  return rallyShell.replace('/* RIFFGLASS_BOOT */', () =>
+    `(${startPlayer})(${escape(JSON.stringify(value))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls});`);
 }

@@ -92,6 +92,8 @@ Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Wait
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. An image-sequence clip reports its original numbering and exact playback rate during inspection. A direct preview of the clip reports the sampled filename number as `sourceImage`. [Media profile](media.md)
 
+Use a player's `session.inputs.json` in place of `solve.json` in a capture operation to bake a live grid or 3D session. Place the export inside the active project and use the same game build that recorded it. [Recording and replay contract](language.md#game-controls-and-live-recordings)
+
 Package jobs use the selected project's manifests. After installing a package, the project and target tools expose its version and archive digest. Use `riffglass_source_read` for imported modules listed with an `@package/` prefix. [Package authoring and offline builds](packages.md)
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
