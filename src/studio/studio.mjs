@@ -1,7 +1,11 @@
+import { frameAtSample, previewAudio, samplesAtFrame } from './preview-audio.mjs';
+
 const get = id => document.getElementById(id);
 const editor = get('editor');
 const frame = get('frame');
 const scrub = get('scrub');
+const audioMute = get('preview-mute');
+const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const tabs = ['view', 'source'];
 const inspectorTabs = ['details', 'bindings', 'jobs'];
 const status = get('status');
@@ -30,6 +34,9 @@ const filmstripUrls = [];
 let highlightRequest;
 let playing = false;
 let playGeneration = 0;
+let reachedPlaybackEnd = false;
+let audioContext;
+let playingAudio;
 let jobsTimer;
 let lastSourceRequest = 0;
 let lastTargetRequest = 0;
@@ -56,6 +63,13 @@ async function api(action, input = {}, signal) {
   });
   if (response.ok && (action === 'preview' || action === 'picture')) {
     return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time') };
+  }
+  if (response.ok && action === 'audio_preview') {
+    return {
+      wav: await response.arrayBuffer(),
+      start: Number(response.headers.get('X-Riffglass-Sample-Start')),
+      end: Number(response.headers.get('X-Riffglass-Sample-End')),
+    };
   }
   const payload = await response.json();
   if (!payload.ok) {
@@ -395,6 +409,8 @@ function timeline() {
   get('playhead').hidden = !enabled;
   get('waveform').hidden = true;
   get('audio-label').hidden = true;
+  audioMute.hidden = !targetInfo?.playbackAudio?.samples;
+  audioMute.disabled = !AudioContext;
   const track = get('track');
   const overlayTracks = get('overlay-tracks');
   const overlayLabels = get('overlay-labels');
@@ -465,7 +481,9 @@ async function filmstrip(sequence, info) {
     const time = (number(segment.start) + number(segment.end)) / 2;
     const frame = Math.min(info.frames - 1, Math.floor(time * number(info.fps)));
     try {
-      const response = await api('preview', { target: info.target, frame, width: 144, height: 81 }, controller.signal);
+      const response = await api('preview', {
+        target: info.target, frame, width: 144, height: 81, fingerprint: info.fingerprint,
+      }, controller.signal);
       if (sequence !== lastTargetRequest || controller.signal.aborted) return;
       const image = make('img', undefined, 'clip-thumb');
       image.alt = '';
@@ -477,9 +495,9 @@ async function filmstrip(sequence, info) {
   }));
 }
 
-async function waveform(sequence, target) {
+async function waveform(sequence, info) {
   try {
-    const data = await api('waveform', { target });
+    const data = await api('waveform', { target: info.target, fingerprint: info.fingerprint });
     if (sequence !== lastTargetRequest || !data.peaks.some(pair => pair.some(peak => peak > 0))) return;
     const canvas = get('audio-peaks');
     const context = canvas.getContext('2d');
@@ -535,7 +553,9 @@ async function showFrame(requested) {
   const controller = new AbortController();
   frameRequest = controller;
   try {
-    const response = await api('preview', { target: selectedName, frame: index, width: 768, height: 432 }, controller.signal);
+    const response = await api('preview', {
+      target: selectedName, frame: index, width: 768, height: 432, fingerprint: targetInfo.fingerprint,
+    }, controller.signal);
     if (frameRequest !== controller || selected?.name !== selectedName) return;
     setMonitorPicture(response, `${selectedName}, frame ${index}`);
     const time = number(response.time);
@@ -603,7 +623,7 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
     if (info.frames) {
       await showFrame(index);
       if (sequence === lastTargetRequest) {
-        void waveform(sequence, target.name);
+        if (info.playbackAudio?.samples) void waveform(sequence, info);
         void filmstrip(sequence, info);
       }
     } else {
@@ -623,7 +643,10 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
 
 function stop() {
   playing = false;
+  reachedPlaybackEnd = false;
   playGeneration++;
+  playingAudio?.stop();
+  playingAudio = undefined;
   get('play').dataset.playing = 'false';
   get('play').setAttribute('aria-label', 'Play');
   get('play-label').textContent = 'Play';
@@ -637,17 +660,56 @@ async function play() {
   get('play').setAttribute('aria-label', 'Pause');
   get('play-label').textContent = 'Pause';
   const generation = ++playGeneration;
-  const fps = number(targetInfo.fps);
-  const last = targetInfo.frames - 1;
+  const { target, fingerprint, fps: rate, frames, duration, playbackAudio } = targetInfo;
+  const fps = number(rate);
+  const last = frames - 1;
+  const initial = reachedPlaybackEnd ? 0 : Number(frame.value);
+  reachedPlaybackEnd = false;
+  if (AudioContext && playbackAudio?.samples) {
+    const { rate: sampleRate, samples } = playbackAudio;
+    const first = samplesAtFrame(initial, rate, sampleRate);
+    if (first < samples) {
+      try {
+        get('play-label').textContent = 'Buffering';
+        audioContext ??= new AudioContext();
+        const audio = previewAudio(audioContext, {
+          first, total: samples, rate: sampleRate,
+          read: (range, signal) => api('audio_preview', { target, fingerprint, ...range }, signal),
+          onError(problem) {
+            if (playGeneration !== generation) return;
+            stop();
+            error(problem);
+          },
+        });
+        playingAudio = audio;
+        audio.mute(audioMute.getAttribute('aria-pressed') === 'true');
+        if (!await audio.start() || playGeneration !== generation) return;
+        get('play-label').textContent = 'Pause';
+      } catch (problem) {
+        if (playGeneration !== generation) return;
+        stop();
+        error(problem);
+        return;
+      }
+    }
+  }
   const origin = performance.now();
-  const initial = Number(frame.value) >= last ? 0 : Number(frame.value);
   let previous = -1;
   while (playing && playGeneration === generation) {
-    const index = Math.min(last, initial + Math.floor((performance.now() - origin) * fps / 1000));
+    const sample = playingAudio?.sample();
+    const elapsed = (performance.now() - origin) / 1000;
+    const index = sample === undefined ? Math.min(last, initial + Math.floor(elapsed * fps)) :
+      Math.min(last, Math.max(initial, frameAtSample(sample, rate, playbackAudio.rate)));
+    const playingLabel = playingAudio?.buffering() ? 'Buffering' : 'Pause';
+    if (get('play-label').textContent !== playingLabel) get('play-label').textContent = playingLabel;
+    const ended = sample === undefined ? initial / fps + elapsed >= number(duration) : sample >= playbackAudio.samples;
     if (index !== previous) {
       previous = index;
       await showFrame(index);
-      if (index === last && playGeneration === generation) stop();
+    }
+    if (ended && playGeneration === generation) {
+      stop();
+      reachedPlaybackEnd = true;
     }
     await new Promise(resolve => setTimeout(resolve, 32));
   }
@@ -817,8 +879,15 @@ get('timeline-zoom').addEventListener('change', () => {
   scroller.scrollLeft = Math.max(0, scroller.scrollWidth * time / duration - scroller.clientWidth / 2);
 });
 window.addEventListener('resize', drawRuler);
+frame.addEventListener('input', () => { if (playing) stop(); });
 frame.addEventListener('change', () => { stop(); void showFrame(frame.value); });
 scrub.addEventListener('input', () => { stop(); void showFrame(scrub.value); });
+audioMute.addEventListener('click', () => {
+  const muted = audioMute.getAttribute('aria-pressed') !== 'true';
+  audioMute.setAttribute('aria-pressed', String(muted));
+  playingAudio?.mute(muted);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing) stop(); });
 get('job-primary').addEventListener('click', () => void launchJob(selected.type === 'Video' ? 'render' : 'build'));
 get('job-capture').addEventListener('click', () => void launchJob('capture'));
 

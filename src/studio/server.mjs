@@ -7,6 +7,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
+import { audioRate } from '../media-format.mjs';
 import { editInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
@@ -21,11 +22,17 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+  ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
   ['/fonts/geist.woff2', ['fonts/geist.woff2', 'font/woff2']],
   ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ]);
 const requestHeader = z.strictObject({ action: z.string().min(1).max(40), input: z.unknown() });
 const byId = z.strictObject({ id: jobId });
+const revision = z.string().regex(/^[a-f0-9]{64}$/);
+const audioInput = targetInput.extend({
+  fingerprint: revision, start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - audioRate * 2),
+  count: z.number().int().min(1).max(audioRate * 2),
+});
 
 function diagnostic(error) {
   if (typeof error?.code === 'string' && /^RG\d+$/.test(error.code)) {
@@ -98,9 +105,12 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
     ['edit_preview', [editInput, edit(false)]],
     ['edit_apply', [editInput, edit(true)]],
-    ['preview', [previewInput, ({ target, frame, width, height }) => project.frame(target, frame, width, height)]],
+    ['preview', [previewInput.extend({ fingerprint: revision.optional() }),
+      ({ target, frame, width, height, fingerprint }) => project.frame(target, frame, width, height, fingerprint)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
-    ['waveform', [waveformInput, ({ target, bins }) => project.waveform(target, bins)]],
+    ['waveform', [waveformInput.extend({ fingerprint: revision.optional() }),
+      ({ target, bins, fingerprint }) => project.waveform(target, bins, fingerprint)]],
+    ['audio_preview', [audioInput, ({ target, fingerprint, start, count }) => project.audioPreview(target, start, count, fingerprint)]],
     ['job_list', [listInput, ({ limit }) => {
       requireJobs();
       return { jobs: jobs.list(limit) };
@@ -161,6 +171,10 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
+        });
+      } else if (action === 'audio_preview') {
+        send(response, 200, 'audio/wav', result.bytes, {
+          'X-Riffglass-Sample-Start': result.start, 'X-Riffglass-Sample-End': result.end,
         });
       } else sendJson(response, 200, { ok: true, data: result });
     } catch (error) {

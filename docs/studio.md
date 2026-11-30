@@ -12,12 +12,18 @@ Open the link printed by the CLI. It includes an access token for this session. 
 
 1. Select **Signal Broadcast** to see picture-in-picture, a transparent title, and a dissolve on separate timeline lanes. Click a clip or drag on the ruler to seek. Zoom the timeline for tighter frame selection. Use the safe-area button beside the frame field to see the 5% and 10% insets.
 2. Select **Bindings** to follow a declaration into the source editor. Change the orthographic height from `5.3m` to `5.3s`. **Check** shows the compiler's unit error, and **Go to source** selects its location. Restore a length, check the draft, then choose **Apply** to save against the source revision you opened. The tab retains a draft across reloads when browser session storage is available.
-3. Select **DockingBay** and choose **Capture** with the included `solve.json`. Once the job finishes, select **DockReview** and go to frame 12. The preview shows the docked module at 00:00.500. Use **Render** to write an MP4 or select **PNG and WAV**.
+3. Select **DockingBay** and choose **Capture** with the included `solve.json`. Once the job finishes, select **DockReview** and go to frame 12. The preview shows the docked module at 00:00.500. Press **Play** to hear the docking cue from that exact frame. Use **Render** to write an MP4 or select **PNG and WAV**.
 4. The **Jobs** panel shows output paths, cancellations, and diagnostic failures. The Studio and MCP panels share the project's completed job history.
 
 Without flags, Studio supports source reads, draft checking, target inspection, and picture previews. `--allow-write` enables revision-checked applies. `--allow-jobs` enables artifact-producing commands. Add `--allow-gpu` to make WebGL delivery available, with `--chrome` to select a Chrome executable.
 
-With the picture monitor focused, press **Space** to play or pause, **←** and **→** to step one frame, or hold **Shift** to step ten. Both tab bars support arrow-key navigation. The software preview shows stereo mix peaks for edits with sound. Studio waveform editing, interactive game embedding, native installers, and accessibility certification remain release work. [VS Code setup](editor.md)
+With the picture monitor focused, press **Space** to play or pause, **←** and **→** to step one frame, or hold **Shift** to step ten. Both tab bars support arrow-key navigation. **Mute** affects the monitor while delivery uses the authored mix. The software preview shows stereo mix peaks for the first 30 seconds of an edit.
+
+Playback uses the 48 kHz stereo export mix in blocks of up to two seconds. Studio advances the picture against the audio output clock and skips picture frames when rendering falls behind. If an audio block is late, Studio holds the last buffered frame until sound resumes. Seeking, switching targets, opening source, or hiding the page stops playback. Studio checks the target revision on picture and audio requests so external edits require reopening the target. [Web Audio timing](https://www.w3.org/TR/webaudio/#dom-audiocontext-getoutputtimestamp)
+
+![Dock Review at frame 12, with the captured docking cue beginning under the playhead in the stereo waveform](media/studio-audio.png)
+
+Studio waveform editing, interactive game embedding, native installers, and accessibility certification remain release work. [VS Code setup](editor.md)
 
 ![Riffglass Studio source mode showing typed code and declaration bindings](media/studio-source.png)
 
@@ -29,4 +35,4 @@ Studio bundles Geist Sans and Geist Mono 1.9.2 locally under the SIL Open Font L
 RIFFGLASS_STUDIO_TEST=1 RIFFGLASS_CHROME="/path/to/chrome" node --test test/studio.test.mjs
 ```
 
-The test opens an isolated localhost session, opens a layered edit, uses the safe-area and zoom controls, checks a typed source mistake and its location, reloads a draft, and saves against the revision. It also previews and captures a game, selects the event frame, and verifies binding navigation, keyboard controls, a 393-pixel layout, and rejection of an unrelated Origin.
+The tests open an isolated localhost session, work through a layered edit, use the safe-area and zoom controls, check a typed source mistake and its location, reload a draft, and save against the revision. A captured game provides exact audio offset, buffering, mute, and cancellation checks in Chromium at a 390-pixel viewport. A server test rejoins two audio preview blocks and compares them byte for byte with the export mix.

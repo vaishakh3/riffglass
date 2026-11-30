@@ -4,7 +4,8 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
-import { framePng, waveformPeaks } from '../artifacts.mjs';
+import { framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
+import { audioRate } from '../media-format.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
@@ -54,10 +55,13 @@ export function projectService(directory) {
     };
   }
 
-  function findTarget(name) {
+  function findTarget(name, fingerprint) {
     const project = load();
     const item = project.target(name);
     const plan = project.plan(item);
+    if (fingerprint !== undefined && plan.fingerprint !== fingerprint) {
+      throw new Diagnostic('RG426', 'The target changed. Reopen it to play the latest edit.');
+    }
     return { project, item, plan };
   }
 
@@ -82,9 +86,13 @@ export function projectService(directory) {
     if (plan.sounds?.length) output.sounds = plan.sounds.map(([id, sound]) => ({ id, samples: sound.samples, sampleRate: 48_000 }));
     if (item.type !== 'Video') return output;
     const timeline = core.timeline(plan.value);
+    const samples = Number(sampleBoundary(timeline.duration, audioRate));
     return {
       ...output, fps: core.show(plan.fps), duration: core.show(timeline.duration),
       frames: Number(core.ceil(core.mul(timeline.duration, plan.fps))),
+      ...(Number.isSafeInteger(samples) && (timeline.audio.length || timeline.cueSegments.length) ? {
+        playbackAudio: { rate: audioRate, samples },
+      } : {}),
       segments: timeline.segments.map(({ clip, start, end }) => ({
         kind: clip.kind, start: core.show(start), end: core.show(end),
         ...(clip.caption ? { caption: clip.caption } : {}),
@@ -118,8 +126,8 @@ export function projectService(directory) {
     };
   }
 
-  function frame(target, index, width, height) {
-    const { item, plan } = findTarget(target);
+  function frame(target, index, width, height, fingerprint) {
+    const { item, plan } = findTarget(target, fingerprint);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
     const timeline = core.timeline(plan.value);
     if (core.compare(plan.fps, core.zero) <= 0) throw new Diagnostic('RG405', 'Choose a positive frame rate.');
@@ -148,13 +156,23 @@ export function projectService(directory) {
     return { bytes, meta: { target, frame: 0, time: '0', width, height, sha256: hash(bytes) } };
   }
 
-  function waveform(target, bins) {
-    const { item, plan } = findTarget(target);
+  function waveform(target, bins, fingerprint) {
+    const { item, plan } = findTarget(target, fingerprint);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
     const timeline = core.timeline(plan.value);
     const limit = core.fraction(30n);
     const until = core.compare(timeline.duration, limit) > 0 ? limit : timeline.duration;
     return { target, duration: core.show(until), sampleRate: 48_000, peaks: waveformPeaks(timeline, until, bins) };
+  }
+
+  function audioPreview(target, start, count, fingerprint) {
+    const { item, plan } = findTarget(target, fingerprint);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${target} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    const total = Number(sampleBoundary(timeline.duration, audioRate));
+    if (start >= total) throw new Diagnostic('RG426', 'The audio range begins outside the edit.');
+    const end = Math.min(total, start + count);
+    return { start, end, bytes: mixWav(timeline, audioRate, core.tickTime(start, audioRate), core.tickTime(end, audioRate)) };
   }
 
   function ensureRevision(path, expected) {
@@ -199,5 +217,5 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, edit };
+  return { root, describe, source, readManifest, inspect, frame, targetPicture, waveform, audioPreview, edit };
 }

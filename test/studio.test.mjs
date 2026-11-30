@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { core, loadProject } from '../src/project.mjs';
+import { capture } from '../src/jobs.mjs';
+import { mixWav } from '../src/artifacts.mjs';
+import { frameAtSample, samplesAtFrame } from '../src/studio/preview-audio.mjs';
 
 async function workspace(t, capabilities = {}) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));
@@ -158,4 +162,135 @@ test('works through editing, capture and event-frame preview in the browser', {
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_MOBILE_SCREENSHOT, fullPage: true });
   }
   assert.deepEqual(errors, []);
+});
+
+test('serves authenticated sample windows that join to the exact export mix', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+}, async t => {
+  const { root, request, data } = await workspace(t);
+  const project = loadProject(root);
+  capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const target = 'DockReview';
+  const inspection = await data('inspect', { target });
+  assert.deepEqual(inspection.playbackAudio, { rate: 48_000, samples: 60_000 });
+  const requestBlock = { target, fingerprint: inspection.fingerprint, start: 0, count: 24_000 };
+  assert.equal((await request('audio_preview', requestBlock, { authorized: false })).status, 403);
+  assert.equal((await request('audio_preview', requestBlock, { origin: 'https://unrelated.example' })).status, 403);
+  assert.equal((await request('audio_preview', { ...requestBlock, count: 96_001 })).status, 400);
+  assert.equal((await request('audio_preview', { ...requestBlock, start: 60_000 })).status, 400);
+  const first = await request('audio_preview', requestBlock);
+  const second = await request('audio_preview', { ...requestBlock, start: 24_000, count: 96_000 });
+  assert.equal(first.headers.get('content-type'), 'audio/wav');
+  assert.equal(first.headers.get('x-riffglass-sample-end'), '24000');
+  assert.equal(second.headers.get('x-riffglass-sample-start'), '24000');
+  assert.equal(second.headers.get('x-riffglass-sample-end'), '60000');
+  const pieces = await Promise.all([first, second].map(async response => Buffer.from(await response.arrayBuffer()).subarray(44)));
+  const mix = mixWav(core.timeline(project.plan(project.target(target)).value)).subarray(44);
+  assert.deepEqual(Buffer.concat(pieces), mix);
+  for (const frame of [1, 12, 53999]) {
+    const start = samplesAtFrame(frame, '30000/1001', 48_000);
+    assert.equal(frameAtSample(start, '30000/1001', 48_000), frame);
+    assert.equal(frameAtSample(start - 1, '30000/1001', 48_000), frame - 1);
+  }
+  const source = join(root, 'main.rg');
+  writeFileSync(source, readFileSync(source, 'utf8').replace('MODULE DOCKED', 'ARRIVAL'));
+  const checks = await Promise.all([
+    request('audio_preview', requestBlock),
+    request('preview', { target, frame: 12, fingerprint: inspection.fingerprint }),
+    request('waveform', { target, fingerprint: inspection.fingerprint }),
+  ]);
+  for (const response of checks) {
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).diagnostic.code, 'RG426');
+  }
+});
+
+test('keeps the picture on the audio clock across a delayed block and stops sound on a target switch', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 30_000,
+}, async t => {
+  const { root, url } = await workspace(t);
+  capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  appendFileSync(join(root, 'main.rg'), `
+video ListeningCut {
+  let beat = docking.window(250ms, 1750ms)
+  sequence [beat, beat, beat, beat, beat]
+}
+export ListeningCut to "film/listening.mp4" at 24fps
+`);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    const connect = AudioBufferSourceNode.prototype.connect;
+    window.playback = { sources: [], gains: [], stopped: 0 };
+    AudioBufferSourceNode.prototype.connect = function (destination, ...args) {
+      window.playback.gains.push(destination.gain);
+      return connect.call(this, destination, ...args);
+    };
+    AudioBufferSourceNode.prototype.start = function (when) {
+      window.playback.sources.push({ when, length: this.buffer.length, rate: this.buffer.sampleRate });
+      return start.call(this, when);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      window.playback.stopped++;
+      return stop.apply(this, args);
+    };
+  });
+  const blocked = Promise.withResolvers();
+  const calls = [];
+  await page.route('**/api', async route => {
+    const payload = route.request().postDataJSON();
+    if (payload.action === 'audio_preview') {
+      calls.push(payload.input.start);
+      if (payload.input.start === 120_000) await blocked.promise;
+    }
+    await route.continue();
+  });
+  try {
+    await page.goto(url.href);
+    await page.getByRole('button', { name: 'FILM ListeningCut' }).click();
+    await page.getByAltText('ListeningCut, frame 0').waitFor();
+    const field = page.getByLabel('Frame', { exact: true });
+    await field.fill('12');
+    await field.press('Tab');
+    await page.getByAltText('ListeningCut, frame 12').waitFor();
+    const mute = page.getByRole('button', { name: 'Mute' });
+    assert.ok(await mute.isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(() => window.playback.sources.length === 1);
+    await mute.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await mute.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.evaluate(() => window.playback.gains[0].value), 0);
+    await page.waitForFunction(() => document.querySelector('#play-label').textContent === 'Buffering' &&
+      document.querySelector('#frame').value === '59');
+    assert.deepEqual(calls.slice(0, 2), [24_000, 120_000]);
+    blocked.resolve();
+    await page.waitForFunction(() => window.playback.sources.length >= 2 && Number(document.querySelector('#frame').value) >= 60);
+    const [first, second] = await page.evaluate(() => window.playback.sources);
+    assert.equal(first.rate, 48_000);
+    assert.equal(first.length, 96_000);
+    assert.ok(second.when > first.when + 2);
+    await field.fill('27');
+    await field.press('Tab');
+    await page.getByAltText('ListeningCut, frame 27').waitFor();
+    const stopped = await page.evaluate(() => window.playback.stopped);
+    assert.ok(stopped >= 1);
+    const previouslyStarted = await page.evaluate(() => window.playback.sources.length);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.waitForFunction(previous => window.playback.sources.length > previous, previouslyStarted);
+    assert.ok(calls.includes(54_000));
+    await page.getByRole('button', { name: 'FILM KineticSignal' }).click();
+    await page.getByAltText('KineticSignal, frame 0').waitFor();
+    assert.equal(await mute.isVisible(), false);
+    assert.ok(await page.evaluate(previous => window.playback.stopped > previous, stopped));
+    assert.deepEqual(errors, []);
+  } finally { blocked.resolve(); }
 });
