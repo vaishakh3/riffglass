@@ -97,6 +97,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
 
   const plan = project.game(item.name);
   const { appId, appVersion } = identity(project.manifest, item);
+  const companyName = (typeof project.manifest.name === 'string' && project.manifest.name.trim()) || 'Riffglass';
   const stem = item.name.slice(0, 64);
   const name = /^(?:aux|con|nul|prn|com[1-9]|lpt[1-9])$/i.test(stem) ? `Riffglass-${stem}` : stem;
   const title = profile === 'debug' ? `${item.name} Debug` : item.name;
@@ -105,7 +106,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   const destination = `build/desktop/${item.path.slice(0, -5)}.${platform}.${profile}`;
   const output = `${destination}.zip`;
   const manifest = `${destination}.manifest.json`;
-  const fingerprint = hash(JSON.stringify([plan.fingerprint, appId, appVersion, profile, pin, hash(runner), hash(builder), packagingTools]));
+  const fingerprint = hash(JSON.stringify([plan.fingerprint, appId, appVersion, companyName, profile, pin, hash(runner), hash(builder), packagingTools]));
   const result = { target: item.name, platform, profile, electron: electronVersion, appId, appVersion, output, manifest, executable, fingerprint };
   try {
     const saved = parseJson(project.read(manifest, 64_000), manifest);
@@ -145,6 +146,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
       dir: source, out: join(work, 'out'), tmpdir: work, name, platform: process.platform, arch: process.arch,
       electronVersion, electronZipDir: dirname(zip), asar: true, prune: false, quiet: true, appBundleId: appId,
       appVersion, executableName: name,
+      ...(process.platform === 'win32' && { win32metadata: { CompanyName: companyName, ProductName: title } }),
     });
     const mac = process.platform === 'darwin';
     const native = mac ? join(built, `${name}.app`) : join(built, `${name}.exe`);
