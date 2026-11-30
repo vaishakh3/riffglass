@@ -27,6 +27,7 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `system Name(state: State, input: WorldInput) -> State { … }` | A fixed-tick transition that returns the next record and may emit typed events. Grid systems use `GridInput`. |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
 | `input name: Media = mediaFile("media/objects/<sha256>.rgmedia")` | An immutable source materialized by `riffglass ingest` |
+| `input name: Texture = textureFile("media/objects/<sha256>.rgmedia")` | A pinned opaque image for mesh materials |
 | `game Name = rally(…)` | A runnable time-trial target |
 | `game Name { … }` | A grid or 3D game with authored state, input rules and drawing |
 | `video Name { … sequence [clips] }` | A seekable timeline target |
@@ -49,7 +50,7 @@ Records and enums use nominal identities. Two types with identical fields remain
 
 Arithmetic checks units. Compatible quantities can add or subtract. Multiply or divide a quantity by a scalar. Dividing matching quantities yields a scalar. Boolean `&&` and `||` short-circuit. Equality supports scalars, quantities, text, booleans, and IDs. Ordering supports scalars and matching quantities. Unsafe or non-finite arithmetic fails evaluation. The compiler diagnoses incompatible units with both operand locations.
 
-Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.
+Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. Textures use a separate typed input that assets and scenes can share. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.
 
 ### Author inspector controls
 
@@ -95,6 +96,22 @@ let finished = bridge.paintPart("deck", "#4da98d")
 `.paintPart(key, hex)` applies the final sRGB base color to every piece with that exact key. A missing part raises `RG430` at the override. Keep overrides outside the geometry recipe to reuse them across parameter sets. `rig.moveSocket(id, at)` moves a named rigid socket in a variant and reports a missing socket at the call. A changed socket position requires a new capture for an edit that follows that rigid rig's original socket contract. [Take appearance rules](#replace-appearance-in-a-take)
 
 The GLB groups primitives by part key and color and stores `extras.riffglassPart` on their primitives and materials. The collision sidecar stores the same key in each named shape's `part` field. Atlas cells carry their pixel pivot and the atlas records its pixels per meter. Build manifests include reachable controls and their values, output hashes, bounds, and final named materials. `riffglass check CreekCrossing --json` and the Studio inspector expose the same asset dimensions and groups before a build. [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) · [Working bridge fixture](../templates/asset/main.rg)
+
+## Map a texture to a mesh
+
+Copy `bridge-deck.png` into a project initialized with `--template asset`. Import it with `riffglass ingest bridge-deck.png`. Use the returned path for the input below and append the variant to `main.rg`. [Sample deck image](media/bridge-deck.png)
+
+```text
+input deckMap: Texture = textureFile("media/objects/<sha256>.rgmedia")
+const TexturedCreek = CreekCrossing.texturePart("deck", deckMap)
+export TexturedCreek to "assets/textured-creek.glb"
+```
+
+`riffglass build TexturedCreek` embeds the image in the GLB and samples it in the directional atlas. `mesh.withTexture(texture)` applies it to the whole mesh. Both methods set the receiving base color to white. Use `.paint()` or `.paintPart()` afterward to tint the map in linear sRGB.
+
+Boxes project the full image onto each face. Wheels project each cap and unwrap one turn around the tread, with a seam at U = 0 and 1. UVs use the upper-left image origin and nearest sampling with edge clamp. The source profile accepts opaque PNG or JPEG stills up to 512 × 512 pixels, with a cumulative limit of 8 MiB of decoded texture data and 256 input paths per target. Alpha and incompatible media report a source diagnostic. [glTF 2.0 texture contract](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)
+
+Assets and timeline previews use the materialized texture. Standalone games and baked takes embed texture pixels so they can play away from the original source. Stage scenes support software and WebGL rendering. Textured Rally chase views use software rendering and WebGL delivery records that fallback in its renderer profile. [Texture and renderer conformance](../test/textures.test.mjs)
 
 ## Simulation, captures and film samples
 

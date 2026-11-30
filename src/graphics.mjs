@@ -22,6 +22,43 @@ export function createGraphics() {
   const minus = (a, b) => a.map((value, axis) => value - b[axis]);
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
 
+  const pixelCache = new WeakMap();
+  function texturePixels(texture) {
+    if (!pixelCache.has(texture)) {
+      const raw = atob(texture.rgba);
+      const pixels = new Uint8Array(raw.length);
+      for (let at = 0; at < raw.length; at++) pixels[at] = raw.charCodeAt(at);
+      pixelCache.set(texture, pixels);
+    }
+    return pixelCache.get(texture);
+  }
+
+  const tintCache = new Map();
+  function textureStyle(texture, tint, lighting) {
+    if (!tintCache.has(tint)) {
+      if (tintCache.size === 256) tintCache.delete(tintCache.keys().next().value);
+      const rgb = rgba(tint);
+      tintCache.set(tint, Uint8Array.from({ length: 768 }, (_, index) =>
+        Math.round(srgb(linear[index % 256] * linear[rgb[index >> 8]]))));
+    }
+    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting };
+  }
+
+  function faceUvs(kind, size, sides, index, normal, points) {
+    if (kind === 'wheel' && index >= 2) {
+      const begin = (index - 2) / sides;
+      const end = (index - 1) / sides;
+      return [[begin, 1], [end, 1], [end, 0], [begin, 0]];
+    }
+    const side = Math.abs(normal[0]) > 0.5;
+    const horizontal = Math.abs(normal[1]) > 0.5;
+    const u = side ? 2 : 0;
+    const v = horizontal ? 2 : 1;
+    const us = (side && normal[0] > 0) || normal[2] < -0.5 ? -1 : 1;
+    const vs = horizontal && normal[1] > 0 ? 1 : -1;
+    return points.map(point => [0.5 + us * point[u] / size[u], 0.5 + vs * point[v] / size[v]]);
+  }
+
   const faceCache = new WeakMap();
   function faces(part) {
     if (faceCache.has(part)) return faceCache.get(part);
@@ -46,13 +83,14 @@ export function createGraphics() {
         polygons.push([left[index], left[next], right[next], right[index]]);
       }
     }
-    const result = polygons.map(points => {
+    const result = polygons.map((points, index) => {
       const vector = cross(minus(points[1], points[0]), minus(points[2], points[0]));
       const length = Math.hypot(...vector);
+      const normal = vector.map(coordinate => coordinate / length);
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
-        normal: vector.map(coordinate => coordinate / length),
-        color,
+        normal, color,
+        ...(part.texture && { uvs: faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
     faceCache.set(part, result);
@@ -169,8 +207,8 @@ export function createGraphics() {
       }
     }
     let depth;
-    function triangle(a, b, c, hex) {
-      depth ??= new Float64Array(width * height).fill(-Infinity);
+    function triangle(a, b, c, hex, material, testDepth = true) {
+      if (testDepth) depth ??= new Float64Array(width * height).fill(-Infinity);
       const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
       const area = edge(a, b, c[0], c[1]);
       if (Math.abs(area) < 1e-10) return;
@@ -183,10 +221,25 @@ export function createGraphics() {
           const wb = edge(c, a, x + 0.5, y + 0.5) / area;
           const wc = 1 - wa - wb;
           if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
-          const z = wa * a[2] + wb * b[2] + wc * c[2];
           const index = y * width + x;
-          if (z > depth[index]) {
+          if (testDepth) {
+            const z = wa * a[2] + wb * b[2] + wc * c[2];
+            if (z <= depth[index]) continue;
             depth[index] = z;
+          }
+          if (material) {
+            const { width, height, pixels, tint, lighting } = material;
+            const divisor = wa * a[5] + wb * b[5] + wc * c[5];
+            const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
+            const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
+            const col = Math.min(width - 1, Math.max(0, Math.floor(u * width)));
+            const row = Math.min(height - 1, Math.max(0, Math.floor(v * height)));
+            const at = (row * width + col) * 4;
+            const red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
+            const green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
+            const blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
+            packed[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
+          } else {
             packed[index] = value;
           }
         }
@@ -215,9 +268,11 @@ export function createGraphics() {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const depth = point => (point[2] - z) * cos + (point[0] - x) * sin;
-    function point([px, py, pz], distance = depth([px, py, pz])) {
-      return [centerX + ((px - x) * cos - (pz - z) * sin) * focal / distance,
+    function point([px, py, pz, u, v], distance = depth([px, py, pz])) {
+      const projected = [centerX + ((px - x) * cos - (pz - z) * sin) * focal / distance,
         horizon + (y - py) * focal / distance, distance];
+      if (u !== undefined) projected.push(u / distance, v / distance, 1 / distance);
+      return projected;
     }
     function polygon(points) {
       const near = 0.2;
@@ -239,7 +294,12 @@ export function createGraphics() {
 
   const layer = (surface, items) => {
     items.sort((a, b) => b.depth - a.depth);
-    for (const item of items) surface.polygon(item.points, item.color);
+    for (const { points, color, material } of items) {
+      if (!material) surface.polygon(points, color);
+      else for (let index = 1; index < points.length - 1; index++) {
+        surface.triangle(points[0], points[index], points[index + 1], color, material, false);
+      }
+    }
   };
 
   function meshLayer(items, mesh, position, project, yaw = 0, camera, tint) {
@@ -252,10 +312,13 @@ export function createGraphics() {
           x * cos + z * sin + position[0], y + position[1], z * cos - x * sin + position[2],
         ]);
         if (camera && dot(normal, minus(camera, world[0])) <= 0) continue;
+        if (face.uvs) world.forEach((point, index) => point.push(...face.uvs[index]));
         const points = project.polygon(world);
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
-        items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length, color: shade(tint ?? face.color, lighting) });
+        items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length,
+          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting),
+        });
       }
     }
   }
@@ -365,7 +428,7 @@ export function createGraphics() {
   function sprite(surface, mesh, x, y, scale, angle = 0) {
     const items = [];
     const project = {
-      polygon: points => points.map(([px, py, pz]) => [x + px * scale, y - pz * scale - py * scale * 0.57, -py + pz * -0.27]),
+      polygon: points => points.map(([px, py, pz, u, v]) => [x + px * scale, y - pz * scale - py * scale * 0.57, -py + pz * -0.27, u, v, 1]),
     };
     meshLayer(items, mesh, [0, 0, 0], project, angle, [0, 20, -8]);
     layer(surface, items);
@@ -462,8 +525,8 @@ export function createGraphics() {
     const scale = Math.min(w * 0.67, h * 0.63) / extent;
     const yaw = Math.PI * 0.38 + scene.progress * tau;
     const project = {
-      polygon: points => points.map(([px, py, pz]) => [
-        w / 2 + px * scale, h * 0.58 - py * scale - pz * scale * 0.28, pz - py * 0.28,
+      polygon: points => points.map(([px, py, pz, u, v]) => [
+        w / 2 + px * scale, h * 0.58 - py * scale - pz * scale * 0.28, pz - py * 0.28, u, v, 1,
       ]),
     };
     const offset = [
@@ -499,13 +562,27 @@ export function createGraphics() {
   function stageGeometry(mesh) {
     const vertices = [];
     const indices = [];
-    for (const part of mesh) for (const face of faces(part)) {
-      const start = vertices.length / 9;
-      const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
-      for (const point of face.points) vertices.push(...point, ...face.normal, ...tint);
-      for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
+    const ranges = [];
+    const textured = mesh.some(part => part.texture);
+    const stride = textured ? 11 : 9;
+    for (const part of mesh) {
+      let range = ranges.at(-1);
+      if (!range || range.texture?.id !== part.texture?.id) {
+        range = { offset: indices.length, count: 0, texture: part.texture };
+        ranges.push(range);
+      }
+      for (const face of faces(part)) {
+        const start = vertices.length / stride;
+        const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
+        for (const [index, point] of face.points.entries()) {
+          vertices.push(...point, ...face.normal, ...tint);
+          if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
+        }
+        for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
+      }
+      range.count = indices.length - range.offset;
     }
-    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices) };
+    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured };
   }
 
   function stageInstances(objects, buffer) {
@@ -537,7 +614,7 @@ export function createGraphics() {
         if (inside) result.push(a);
         if (inside !== (minimum ? b[2] >= distance : b[2] <= distance)) {
           const phase = (distance - a[2]) / (b[2] - a[2]);
-          result.push([a[0] + (b[0] - a[0]) * phase, a[1] + (b[1] - a[1]) * phase, distance]);
+          result.push(a.map((value, axis) => axis === 2 ? distance : value + (b[axis] - value) * phase));
         }
       }
       return result;
@@ -553,20 +630,29 @@ export function createGraphics() {
         const normal = rotate(face.normal);
         const world = face.points.map(point => rotate(point).map((value, axis) => value * object.scale + object.position[axis]));
         if (perspective ? dot(normal, minus(eye, world[0])) <= 0 : dot(normal, forward) >= 0) continue;
-        const view = world.map(point => {
+        const view = world.map((point, index) => {
           const offset = minus(point, eye);
-          return [dot(offset, right), dot(offset, up), dot(offset, forward)];
+          const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
+          if (face.uvs) cameraPoint.push(...face.uvs[index]);
+          return cameraPoint;
         });
         const clipped = clipPlane(clipPlane(view, near, true), far, false);
         if (clipped.length < 3) continue;
-        const projected = clipped.map(([x, y, z]) => {
+        const projected = clipped.map(([x, y, z, u, v]) => {
           const factor = perspective ? focal / z : focal;
-          return [width / 2 + x * factor, height / 2 - y * factor, perspective ? 1 / z : -z];
+          const depth = perspective ? 1 / z : -z;
+          const point = [width / 2 + x * factor, height / 2 - y * factor, depth];
+          if (u !== undefined) {
+            const weight = perspective ? depth : 1;
+            point.push(u * weight, v * weight, weight);
+          }
+          return point;
         });
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
+        const material = part.texture && textureStyle(part.texture, face.color, light);
         for (let i = 1; i < projected.length - 1; i++) {
-          surface.triangle(projected[0], projected[i], projected[i + 1], color);
+          surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
       }
     }
@@ -610,5 +696,7 @@ export function createGraphics() {
     if (scene.caption) drawCaption(surface, scene.caption);
   }
 
-  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, drawCaption, draw };
+  const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
+  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, texturePixels,
+    requiresSoftwareRace, drawCaption, draw };
 }

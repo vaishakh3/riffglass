@@ -431,6 +431,7 @@ function showInspector() {
   if (stage || grid) values.push(['Tick rate', `${(stage ?? grid).tickRate} Hz`]);
   if (grid) values.push(['Board', `${grid.width} × ${grid.height}`]);
   if (asset) values.push(['Mesh pieces', asset.pieces], ['Size', asset.bounds.map(([min, max]) => Number((max - min).toFixed(3))).join(' × ') + ' m']);
+  if (asset?.textures) values.push(['Textures', asset.textures.map(({ width, height }) => `${width} × ${height}`).join(' · ')]);
   panel.replaceChildren(make('h3', type === 'Video' ? 'Composition' : 'Target properties'), propertyList(values));
   if (asset?.parts.length) {
     const section = detailsHeading('Named parts');

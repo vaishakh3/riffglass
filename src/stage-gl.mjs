@@ -11,13 +11,16 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     layout(location=3) in vec3 origin;
     layout(location=4) in vec2 rotation;
     layout(location=5) in float scale;
+    layout(location=6) in vec2 uv;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
     uniform vec3 up;
     uniform vec2 projection;
     uniform bool perspective;
-    flat out vec3 lit;
+    flat out vec3 baseTint;
+    flat out float lighting;
+    out vec2 texcoord;
 
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
@@ -25,7 +28,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec3 world = vec3(rotatedPosition.x, position.y, rotatedPosition.y) * scale + origin;
       vec2 rotated = yaw * normal.xz;
       vec3 n = vec3(rotated.x, normal.y, rotated.y);
-      lit = tint * (0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49))));
+      baseTint = tint;
+      lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
+      texcoord = uv;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
       float depth = dot(forward, delta);
@@ -40,9 +45,22 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   `;
   const fragment = `#version 300 es
     precision highp float;
-    flat in vec3 lit;
+    flat in vec3 baseTint;
+    flat in float lighting;
+    in vec2 texcoord;
+    uniform bool textured;
+    uniform sampler2D materialMap;
     out vec4 color;
-    void main() { color = vec4(lit, 1.0); }
+    vec3 toLinear(vec3 s) {
+      return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), greaterThan(s, vec3(0.04045)));
+    }
+    vec3 toSRGB(vec3 s) {
+      return mix(s * 12.92, 1.055 * pow(s, vec3(1.0 / 2.4)) - 0.055, greaterThan(s, vec3(0.0031308)));
+    }
+    void main() {
+      vec3 tint = textured ? toSRGB(toLinear(texture(materialMap, texcoord).rgb) * toLinear(baseTint)) : baseTint;
+      color = vec4(tint * lighting, 1.0);
+    }
   `;
 
   function compile(kind, source) {
@@ -70,7 +88,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     throw new Error(reason);
   }
   gl.useProgram(program);
-  const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective'].map(
+  const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured'].map(
     name => [name, gl.getUniformLocation(program, name)],
   ));
   gl.enable(gl.DEPTH_TEST);
@@ -78,13 +96,41 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   gl.depthFunc(gl.LESS);
 
   const cache = new Map();
+  const maps = new Map();
   const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+  const white = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, white);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.of(255, 255, 255, 255));
 
   function discard({ vao, vertices, index, instances }) {
     gl.deleteVertexArray(vao);
     gl.deleteBuffer(vertices);
     gl.deleteBuffer(index);
     gl.deleteBuffer(instances);
+  }
+
+  function bindMap(map) {
+    let texture = maps.get(map.id);
+    if (texture) {
+      maps.delete(map.id);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+    } else {
+      if (maps.size >= 32) {
+        const oldest = maps.keys().next().value;
+        gl.deleteTexture(maps.get(oldest));
+        maps.delete(oldest);
+      }
+      texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, map.width, map.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, graphics.texturePixels(map));
+    }
+    maps.set(map.id, texture);
   }
 
   function geometry(mesh) {
@@ -99,7 +145,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       discard(cache.get(oldest));
       cache.delete(oldest);
     }
-    const { vertices: packed, indices } = graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, ranges, stride, textured } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
@@ -109,7 +155,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     gl.bufferData(gl.ARRAY_BUFFER, packed, gl.STATIC_DRAW);
     for (let attribute = 0; attribute < 3; attribute++) {
       gl.enableVertexAttribArray(attribute);
-      gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, 36, attribute * 12);
+      gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, stride * 4, attribute * 12);
+    }
+    if (textured) {
+      gl.enableVertexAttribArray(6);
+      gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, 36);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
@@ -119,7 +169,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, offset);
       gl.vertexAttribDivisor(attribute, 1);
     }
-    const result = { vao, vertices, index, instances, count: indices.length, transforms: new Float32Array(0) };
+    const result = { vao, vertices, index, instances, ranges, transforms: new Float32Array(0) };
     cache.set(mesh, result);
     return result;
   }
@@ -141,9 +191,10 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     gl.uniform1i(uniforms.perspective, Number(perspective));
     const groups = Map.groupBy(objects, object => object.mesh);
     let triangles = 0;
+    let calls = 0;
     for (const [mesh, poses] of groups) {
       const batch = geometry(mesh);
-      const { vao, instances, count } = batch;
+      const { vao, instances, ranges } = batch;
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instances);
       const components = poses.length * 6;
@@ -153,15 +204,23 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       }
       graphics.stageInstances(poses, batch.transforms);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
-      gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0, poses.length);
-      triangles += count / 3 * poses.length;
+      for (const { offset, count, texture } of ranges) {
+        gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
+        if (texture) bindMap(texture);
+        gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset * 4, poses.length);
+        triangles += count / 3 * poses.length;
+        calls++;
+      }
     }
-    metrics = { calls: groups.size, triangles, instances: objects.length };
+    metrics = { calls, triangles, instances: objects.length };
   }
 
   function dispose() {
     for (const value of cache.values()) discard(value);
     cache.clear();
+    for (const texture of maps.values()) gl.deleteTexture(texture);
+    maps.clear();
+    gl.deleteTexture(white);
     gl.deleteProgram(program);
   }
 

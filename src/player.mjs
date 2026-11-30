@@ -1,4 +1,7 @@
-export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls) {
+export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls, textures) {
+  const textureBank = new Map(textures);
+  const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([game.mesh, game.gameMesh, game.arch], [...textureBank.values()]);
+  game = { ...game, mesh, gameMesh, arch };
   const get = id => document.getElementById(id);
   const canvas = document.querySelector('canvas');
   const start = get('start');
@@ -23,20 +26,24 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   }
 
   try {
-    const engine = createViewEngine(graphics, game);
-    gpuCanvas = canvas.cloneNode();
-    const renderer = createWebGLBatch(gpuCanvas, engine, engine.geometry(game), { texture: engine.texture });
-    if (renderer) {
-      canvas.replaceWith(gpuCanvas);
-      gpuCanvas.dataset.renderer = 'webgl2';
-      gpuCanvas.dataset.view = game.view;
-      drawFrame = (state, eventAge) => renderer.render(state, undefined, eventAge);
-      gpuCanvas.addEventListener('webglcontextlost', () => {
-        drawFrame = undefined;
-        useSoftware();
-        feedback.textContent = 'Graphics device lost. Using the software preview.';
-        paint();
-      }, { once: true });
+    if (graphics.requiresSoftwareRace(game)) {
+      feedback.textContent = 'Textured chase views use the software renderer.';
+    } else {
+      const engine = createViewEngine(graphics, game);
+      gpuCanvas = canvas.cloneNode();
+      const renderer = createWebGLBatch(gpuCanvas, engine, engine.geometry(game), { texture: engine.texture });
+      if (renderer) {
+        canvas.replaceWith(gpuCanvas);
+        gpuCanvas.dataset.renderer = 'webgl2';
+        gpuCanvas.dataset.view = game.view;
+        drawFrame = (state, eventAge) => renderer.render(state, undefined, eventAge);
+        gpuCanvas.addEventListener('webglcontextlost', () => {
+          drawFrame = undefined;
+          useSoftware();
+          feedback.textContent = 'Graphics device lost. Using the software preview.';
+          paint();
+        }, { once: true });
+      }
     }
   } catch {
     feedback.textContent = 'WebGL preview unavailable. Using the software preview.';
@@ -48,7 +55,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     return;
   }
 
-  const evaluator = core.createEvaluator(plans);
+  const evaluator = core.createEvaluator(plans, { readTexture: path => textureBank.get(path) });
   const storageKey = `riffglass.best.v1:${game.id}:${game.version}`;
   let race = core.makeRace(game, evaluator);
   let phase = 'ready';

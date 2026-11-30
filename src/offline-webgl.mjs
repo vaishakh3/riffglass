@@ -108,6 +108,7 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
 }
 
 export async function openOfflineWebGL(width, height, executablePath) {
+  const { requiresSoftwareRace } = createGraphics();
   let chromium;
   try {
     ({ chromium } = await import('playwright'));
@@ -157,6 +158,7 @@ export async function openOfflineWebGL(width, height, executablePath) {
           }),
         })) : shots.map(scene => {
           const game = scene.game;
+          if (requiresSoftwareRace(game)) throw new Diagnostic('RG408', 'Textured chase shots use the software renderer.');
           if (!definitions.has(game)) definitions.set(game, nextScene++);
           const id = definitions.get(game);
           used.set(id, game);

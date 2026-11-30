@@ -1,12 +1,13 @@
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
   const toggle = get('toggle');
   const soundBank = new Map(sounds);
-  const evaluator = core.createEvaluator(plans, { readSound: id => soundBank.get(id) });
+  const textureBank = new Map(textures);
+  const evaluator = core.createEvaluator(plans, { readSound: id => soundBank.get(id), readTexture: path => textureBank.get(path) });
   const game = { ...evaluator.evaluate(id), id };
   const stage = game.kind === 'stage';
   const cell = 32;
