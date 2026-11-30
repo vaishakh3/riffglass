@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
 import { maxVideoFrames } from './project.mjs';
 import { maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
+import { batchSpecLimit } from './batch.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
@@ -11,6 +12,11 @@ export const jobId = z.uuid();
 const size = z.string().regex(/^\d{2,4}x\d{2,4}$/);
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
 export const sourceInput = z.strictObject({ path: pathName });
+export const batchInput = z.strictObject({
+  path: pathName.regex(/^(?!-).+\.json$/).optional(),
+  spec: z.record(z.string(), z.json()).optional(),
+  renderer: z.enum(['software', 'webgl']).optional(),
+});
 export const targetInput = z.strictObject({ target: targetName });
 export const controlInput = targetInput.extend({
   id: z.string().min(1).max(512),
@@ -40,6 +46,7 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
+  batchInput.extend({ kind: z.literal('render-batch') }),
   z.strictObject({
     kind: z.literal('render'), target: targetName, renderer: z.enum(['software', 'webgl']).optional(),
     frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
@@ -54,4 +61,14 @@ export function validateJob(request, allowGPU) {
   if (request.audioOnly && (request.portrait || request.size || request.pngOnly || request.renderer)) {
     throw new Diagnostic('RG405', 'WAV-only delivery does not accept picture sizing, renderer, or PNG options.');
   }
+}
+
+export function batchSource({ path, spec }) {
+  if ((path === undefined) === (spec === undefined)) {
+    throw new Diagnostic('RG436', 'Choose one batch spec path or inline JSON object.');
+  }
+  if (path !== undefined) return path;
+  const bytes = Buffer.from(JSON.stringify(spec));
+  if (bytes.length > batchSpecLimit) throw new Diagnostic('RG436', `A batch spec can use up to ${batchSpecLimit} bytes.`);
+  return bytes;
 }

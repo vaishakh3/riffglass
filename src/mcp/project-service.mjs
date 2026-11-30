@@ -6,30 +6,10 @@ import { reachable } from '../compiler.mjs';
 import { describeAsset, framePng, mixWav, sampleBoundary, waveformPeaks } from '../artifacts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
+import { applyControlPatch, controlPatch } from '../control-value.mjs';
 
 const maxSource = 256_000;
 const maxPreviewBytes = 1_000_000;
-
-function controlLiteral(control, value) {
-  const fail = message => { throw new Diagnostic('RG429', message, control.location); };
-  if (typeof value !== control.kind) fail(`Set ${control.label} with a ${control.kind} value.`);
-  if (typeof value !== 'number') return JSON.stringify(value);
-  if (control.type === 'Int' && !Number.isSafeInteger(value)) fail(`${control.label} needs a whole number.`);
-  if (!Number.isFinite(value) || value < control.min || value > control.max) {
-    fail(`${control.label} needs a value from ${control.min}${control.unit} to ${control.max}${control.unit}.`);
-  }
-  const [significand, exponent] = String(value).split('e');
-  if (exponent === undefined) {
-    return significand + (control.type === 'Float' && !Number.isSafeInteger(value) && Number.isInteger(value) ? '.0' : '') + control.unit;
-  }
-  const negative = significand.startsWith('-');
-  const [integer, fractional = ''] = (negative ? significand.slice(1) : significand).split('.');
-  const digits = integer + fractional;
-  const index = integer.length + Number(exponent);
-  const decimal = index <= 0 ? '0.' + '0'.repeat(-index) + digits :
-    index >= digits.length ? digits.padEnd(index, '0') : digits.slice(0, index) + '.' + digits.slice(index);
-  return (negative ? '-' : '') + decimal + (control.type === 'Float' && !decimal.includes('.') ? '.0' : '') + control.unit;
-}
 
 export function sourcePath(path) {
   if (!/^([A-Za-z0-9_-][\w.-]*\/)*[A-Za-z0-9_-][\w.-]*\.rg$/.test(path) ||
@@ -273,16 +253,14 @@ export function projectService(directory) {
     const { project, item } = findTarget(target, fingerprint, load(sources));
     const decl = reachable(project.program, item.id, item.settings).get(id);
     if (!decl?.control) throw new Diagnostic('RG429', 'Choose a control reachable from this target.');
-    const control = { ...decl.control, type: decl.type };
-    const { file: path, line, column, length } = control.location;
-    if (path.startsWith('@')) throw new Diagnostic('RG429', 'Controls defined inside locked packages are read-only.', control.location);
+    const { location } = decl.control;
+    const { file: path, column, length } = location;
+    if (path.startsWith('@')) throw new Diagnostic('RG429', 'Controls defined inside locked packages are read-only.', location);
     const previous = sources.get(path);
-    if (hash(previous) !== expectedSha256) throw new Diagnostic('RG411', 'The source revision changed. Reload the control before editing.', control.location);
-    const lines = previous.split('\n');
-    const offset = lines.slice(0, line - 1).reduce((position, text) => position + text.length + 1, 0) + column - 1;
-    const before = previous.slice(offset, offset + length);
-    const after = control.value === value ? before : controlLiteral(control, value);
-    const text = previous.slice(0, offset) + after + previous.slice(offset + length);
+    if (hash(previous) !== expectedSha256) throw new Diagnostic('RG411', 'The source revision changed. Reload the control before editing.', location);
+    const patch = controlPatch(previous, decl, value);
+    const { before, after, previousLine } = patch;
+    const text = applyControlPatch(previous, patch);
     let picture;
     let nextFingerprint;
     const details = edit({ path, text, expectedSha256, apply: apply && before !== after }, checked => {
@@ -295,9 +273,8 @@ export function projectService(directory) {
         picture = renderFrame(result, Math.min(frame, frames - 1), 480, 270, timeline);
       } else picture = renderPicture(result, 480, 270);
     });
-    const previousLine = lines[line - 1].replace(/\r$/, '');
-    return { details: { ...details, target, id, value, fingerprint: nextFingerprint, location: control.location,
-      patch: { offset, before, after, previousLine, nextLine: previousLine.slice(0, column - 1) + after + previousLine.slice(column - 1 + length) },
+    return { details: { ...details, target, id, value, fingerprint: nextFingerprint, location,
+      patch: { ...patch, nextLine: previousLine.slice(0, column - 1) + after + previousLine.slice(column - 1 + length) },
       ...(picture ? { picture: picture.meta } : {}),
     }, bytes: picture?.bytes };
   }

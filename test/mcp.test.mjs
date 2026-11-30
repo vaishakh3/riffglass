@@ -283,6 +283,46 @@ export Art to "art.mp4" at rate(24000, 1001)
   } finally { await next.close(); }
 });
 
+test('preflights an inline batch and retrieves successful artifacts from a partial delivery across MCP eras', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, async t => {
+  const directory = workspace(t, 'motion');
+  const main = 'video Slate { sequence [card("RIFF", "CUT", 250ms).withCaption("READY")] }\nexport Slate to "slate.mp4" at 24fps\n';
+  writeFileSync(join(directory, 'main.rg'), main);
+  const spec = { format: 'riffglass.batch/1', id: 'launch', variants: [
+    { id: 'film', target: 'Slate', size: '96x64', expect: { captions: ['READY'], audioSamples: 12000 } },
+    { id: 'wrong-caption', target: 'Slate', expect: { captions: ['NOT READY'] } },
+  ] };
+  const first = await connect(modern, directory, '--allow-jobs');
+  let complete;
+  try {
+    const preflight = await first.success('batch_preflight', { spec });
+    assert.equal(preflight.status, 'partial');
+    assert.equal(preflight.spec, null);
+    assert.ok(!existsSync(join(directory, 'build')));
+    const invalid = await first.call('batch_preflight', { path: 'variants.json', spec });
+    assert.equal(invalid.structuredContent.diagnostics[0].code, 'RG436');
+    const noGPU = await first.call('job_start', { operation: { kind: 'render-batch', renderer: 'webgl', spec } });
+    assert.equal(noGPU.structuredContent.diagnostics[0].code, 'RG414');
+    const job = await first.success('job_start', { operation: { kind: 'render-batch', spec } });
+    complete = await first.success('job_wait', { id: job.id });
+    assert.equal(complete.status, 'failed');
+    assert.equal(complete.result.status, 'partial');
+    assert.equal(complete.result.specSha256, preflight.specSha256);
+    const report = complete.artifacts.find(artifact => artifact.path === complete.result.report);
+    const resource = await first.client.readResource({ uri: report.uri });
+    assert.deepEqual(JSON.parse(resource.contents[0].text), complete.result);
+    const movie = complete.artifacts.find(artifact => artifact.mimeType === 'video/mp4');
+    const bytes = await first.client.readResource({ uri: movie.uri });
+    assert.deepEqual(Buffer.from(bytes.contents[0].blob, 'base64'), readFileSync(join(directory, movie.path)));
+    assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), main);
+  } finally { await first.close(); }
+  const next = await connect('legacy', directory, '--allow-jobs');
+  try {
+    assert.deepEqual(await next.success('job_status', { id: complete.id }), complete);
+  } finally { await next.close(); }
+});
+
 test('reopens an earlier agent’s completed jobs and preserves artifact verification', async t => {
   const directory = workspace(t);
   const first = await connect(modern, directory, '--allow-jobs');

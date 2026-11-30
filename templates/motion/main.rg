@@ -1,11 +1,16 @@
 record Slate(title: String, subtitle: String, duration: Time)
 
+const editionTitle: String = control("ORBIT STUDY", label = "Edition title")
+const stationCaption: String = control("SURVEY STATION", label = "Station caption")
+const wideCaption: String = control("WIDE CONFIGURATION", label = "Wide caption")
+const accentColor: String = control("#ff729f", label = "Station base color")
+
 fn title(slate: Slate) -> Clip {
     return card(slate.title, slate.subtitle, slate.duration)
 }
 
 asset station(width: Length = 1.8m) -> Mesh {
-    let base = box(width, 0.26m, 1m).paint("#ff729f")
+    let base = box(width, 0.26m, 1m).paint(accentColor)
     let core = box(0.6m, 0.62m, 0.63m).paint("#59dfc8")
     let wing = box(0.5m, 0.13m, 0.6m).paint("#f7b778")
     let offset = width / 2 + 0.18m
@@ -16,10 +21,10 @@ asset station(width: Length = 1.8m) -> Mesh {
 }
 
 video OrbitStudy {
-    let opener = title(Slate("ORBIT STUDY", "AN EXERCISE IN SCALE", 2s))
+    let opener = title(Slate(editionTitle, "AN EXERCISE IN SCALE", 2s))
     let walkthrough = compose([
-        showcase(station(), 5s).withCaption("SURVEY STATION"),
-        showcase(station(width = 2.4m), 5s).withCaption("WIDE CONFIGURATION")
+        showcase(station(), 5s).withCaption(stationCaption),
+        showcase(station(width = 2.4m), 5s).withCaption(wideCaption)
     ])
     let ending = title(Slate("RIFFGLASS", "BUILT FROM SOURCE", 3s))
     sequence [

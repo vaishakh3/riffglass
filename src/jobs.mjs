@@ -114,7 +114,7 @@ export function replay(project, name, path) {
   return { target: name, ticks: race.snapshot().tick, digest: race.hashState(), finishTick: race.snapshot().finishTick };
 }
 
-function prepareRender(project, item, options) {
+export function prepareRender(project, item, options = {}) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
   const plan = project.plan(item);
   const timeline = core.timeline(plan.value);
@@ -157,7 +157,8 @@ function renderJob(project, prepared, options, renderer) {
   const folder = `build/_frames/${key.slice(0, 24)}`;
   const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
   const suffix = (options.portrait ? '.portrait' : '') + (renderer.backend === 'webgl2' ? '.webgl' : '');
-  const base = `build/${plan.item.path.slice(0, -4)}${suffix}`;
+  const base = prepared.outputBase ? prepared.outputBase + (renderer.backend === 'webgl2' ? '-' + hash(JSON.stringify(renderer)).slice(0, 24) : '') :
+    `build/${plan.item.path.slice(0, -4)}${suffix}`;
   const info = { ...details, renderer };
 
   function cached(index) {
@@ -292,7 +293,10 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
 }
 
 export function render(project, item, options = {}) {
-  const prepared = prepareRender(project, item, options);
+  return renderPrepared(project, prepareRender(project, item, options), options);
+}
+
+export function renderPrepared(project, prepared, options = {}) {
   if (options.audioOnly) return deliverAudioRange(project, prepared);
   const { first, last, width, height } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
@@ -304,7 +308,10 @@ export function render(project, item, options = {}) {
 
 export async function renderWebGL(project, item, options = {}) {
   if (options.audioOnly) throw new Diagnostic('RG405', 'WAV-only delivery does not need WebGL.');
-  const prepared = prepareRender(project, item, options);
+  return renderPreparedWebGL(project, prepareRender(project, item, options), options);
+}
+
+export async function renderPreparedWebGL(project, prepared, options = {}) {
   const { first, last, width, height } = prepared;
   const selector = hash(JSON.stringify([prepared.plan.fingerprint, width, height, options.chrome ?? null]));
   const record = `build/_frames/${selector.slice(0, 24)}.renderer.json`;
