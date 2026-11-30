@@ -60,6 +60,8 @@ let lastTargetRequest = 0;
 let actionPending = false;
 let activeTab = 'view';
 let detailsFrameKey;
+let pictureClips = [];
+let activeClip = -1;
 let jobDetails = new Map();
 let statusDiagnostic;
 let controlProposal;
@@ -749,37 +751,45 @@ function timeline() {
   audioMute.hidden = !targetInfo?.playbackAudio?.samples;
   audioMute.disabled = !AudioContext;
   const track = get('track');
+  const scroller = get('timeline-scroll');
   const overlayTracks = get('overlay-tracks');
   const overlayLabels = get('overlay-labels');
   overlayTracks.replaceChildren();
   overlayLabels.replaceChildren();
   overlayTracks.hidden = !targetInfo?.overlays?.length;
   get('timeline-content').style.width = (enabled ? Number(get('timeline-zoom').value) * 100 : 100) + '%';
+  scroller.scrollLeft = 0;
   drawRuler();
+  pictureClips = [];
+  activeClip = -1;
+  get('cut-nav').hidden = !enabled;
   if (!enabled) {
     track.replaceChildren(make('span', selected?.type === 'Video' ? 'Waiting for inputs' : 'Select a video target', 'muted'));
     return;
   }
   const duration = number(targetInfo.duration);
-  track.replaceChildren(...targetInfo.segments.map(segment => {
+  pictureClips = targetInfo.segments.map(segment => {
     const button = make('button');
     button.type = 'button';
     const camera = { perspective: 'Perspective', orthographic: 'Orthographic' }[segment.projection];
     const strip = make('span', undefined, 'clip-strip');
     strip.setAttribute('aria-hidden', 'true');
-    button.append(strip, make('span', segment.caption || camera || segmentNames[segment.kind] || segment.kind, 'clip-title'));
+    const name = segment.caption || camera || segmentNames[segment.kind] || segment.kind;
+    const start = firstFrameAt(segment.start, targetInfo.fps);
+    const end = firstFrameAt(segment.end, targetInfo.fps);
+    button.append(strip, make('span', name, 'clip-title'));
+    button.setAttribute('aria-current', 'false');
     button.dataset.kind = segment.kind;
-    button.dataset.startFrame = firstFrameAt(segment.start, targetInfo.fps);
-    button.dataset.endFrame = firstFrameAt(segment.end, targetInfo.fps);
     button.title = `${segmentNames[segment.kind] || segment.kind} · ${segment.start}–${segment.end} s`;
     button.style.left = (100 * number(segment.start) / duration) + '%';
     button.style.width = (100 * (number(segment.end) - number(segment.start)) / duration) + '%';
     button.addEventListener('click', () => {
       stop();
-      void showFrame(button.dataset.startFrame);
+      void showFrame(start);
     });
-    return button;
-  }));
+    return { button, name, start, end };
+  });
+  track.replaceChildren(...pictureClips.map(clip => clip.button));
   const lanes = [];
   for (const layer of (targetInfo.overlays ?? []).toSorted((a, b) => number(a.start) - number(b.start))) {
     const start = number(layer.start);
@@ -880,10 +890,41 @@ function transport(index) {
   for (const control of [frame, scrub]) control.value = index;
   get('preview-time').textContent = timecode;
   scrub.setAttribute('aria-valuetext', `Frame ${index}, ${timecode}`);
-  get('playhead').style.left = (100 * time / number(targetInfo.duration)) + '%';
-  Array.from(get('track').children).forEach(button => {
-    button.setAttribute('aria-current', String(index >= Number(button.dataset.startFrame) && index < Number(button.dataset.endFrame)));
-  });
+  const position = time / number(targetInfo.duration);
+  get('playhead').style.left = (100 * position) + '%';
+  const active = pictureClips.findIndex(clip => index >= clip.start && index < clip.end);
+  if (active !== activeClip) {
+    pictureClips[activeClip]?.button.setAttribute('aria-current', 'false');
+    activeClip = active;
+    const clip = pictureClips[activeClip];
+    clip?.button.setAttribute('aria-current', 'true');
+    get('cut-index').textContent = clip ? `Clip ${activeClip + 1} / ${pictureClips.length}` : '';
+    get('cut-name').textContent = get('cut-name').title = clip?.name ?? '';
+  }
+  get('previous-cut').disabled = !pictureClips.some(clip => clip.start < index);
+  get('next-cut').disabled = !pictureClips.some(clip => clip.start > index && clip.start < targetInfo.frames);
+  const scroller = get('timeline-scroll');
+  const marker = position * scroller.scrollWidth;
+  if (scroller.clientWidth && (marker < scroller.scrollLeft || marker >= scroller.scrollLeft + scroller.clientWidth)) {
+    scroller.scrollLeft = marker - scroller.clientWidth / 2;
+  }
+}
+
+function jumpCut(direction) {
+  if (!targetInfo?.frames) return;
+  const index = Number(frame.value);
+  const cut = direction < 0 ? pictureClips.findLast(clip => clip.start < index) :
+    pictureClips.find(clip => clip.start > index && clip.start < targetInfo.frames);
+  if (!cut) return;
+  stop();
+  void showFrame(cut.start);
+}
+
+function cutShortcut(event) {
+  if (!targetInfo?.frames || event.ctrlKey || event.metaKey || event.altKey ||
+      (event.key !== '[' && event.key !== ']') || event.target.closest('select, input')) return;
+  event.preventDefault();
+  jumpCut(event.key === '[' ? -1 : 1);
 }
 
 function setMonitorPicture(response, alt) {
@@ -1275,6 +1316,24 @@ for (const id of ['previous', 'next']) get(id).addEventListener('click', () => {
   void showFrame(Number(frame.value) + (id === 'next' ? 1 : -1));
 });
 get('play').addEventListener('click', () => void play());
+get('previous-cut').addEventListener('click', () => jumpCut(-1));
+get('next-cut').addEventListener('click', () => jumpCut(1));
+get('timeline').addEventListener('keydown', cutShortcut);
+get('viewport').addEventListener('keydown', cutShortcut);
+get('timeline-toggle').addEventListener('click', () => {
+  const button = get('timeline-toggle');
+  const body = get('timeline-body');
+  body.hidden = !body.hidden;
+  const label = body.hidden ? 'Expand timeline' : 'Collapse timeline';
+  button.setAttribute('aria-expanded', String(!body.hidden));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  get('timeline-zoom').hidden = body.hidden;
+  if (!body.hidden) {
+    drawRuler();
+    if (targetInfo?.frames) transport(Number(frame.value));
+  }
+});
 get('guides').addEventListener('click', () => {
   const button = get('guides');
   const shown = button.getAttribute('aria-pressed') !== 'true';

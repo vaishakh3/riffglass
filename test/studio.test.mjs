@@ -116,6 +116,25 @@ test('works through editing, capture and event-frame preview in the browser', {
   await search.press('Enter');
   await quickOpen.waitFor({ state: 'hidden' });
   await page.getByAltText('SignalBroadcast, frame 0').waitFor();
+  const previousCut = page.getByRole('button', { name: 'Previous cut' });
+  const nextCut = page.getByRole('button', { name: 'Next cut' });
+  assert.equal(await page.locator('#cut-index').textContent(), 'Clip 1 / 2');
+  assert.ok(await previousCut.isDisabled());
+  await page.getByLabel('Zoom').selectOption('2');
+  await nextCut.click();
+  await page.getByAltText('SignalBroadcast, frame 90').waitFor();
+  assert.equal(await page.locator('#cut-name').textContent(), 'Orthographic');
+  assert.ok(await nextCut.isDisabled());
+  assert.ok(await page.locator('#timeline-scroll').evaluate(element => element.scrollLeft > 0));
+  await monitor.focus();
+  await page.keyboard.press('[');
+  await page.getByAltText('SignalBroadcast, frame 0').waitFor();
+  await page.getByRole('button', { name: 'Collapse timeline' }).click();
+  await page.locator('#timeline-body').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Expand timeline' }).click();
+  await page.locator('#timeline-body').waitFor({ state: 'visible' });
+  assert.equal(await page.getByLabel('Zoom').inputValue(), '2');
+  await page.getByLabel('Zoom').selectOption('1');
   await page.getByRole('button', { name: 'Quick open' }).click();
   await search.press('Escape');
   assert.ok(await page.getByRole('button', { name: 'Quick open' }).evaluate(button => button === document.activeElement));
@@ -179,6 +198,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.mouse.down();
   await page.mouse.move(splitBox.x + splitBox.width * 0.53, dividerY);
   await page.mouse.up();
+  await page.mouse.move(0, 0);
   assert.equal(await divider.getAttribute('aria-valuenow'), '53');
   if (process.env.RIFFGLASS_STUDIO_SPLIT_SCREENSHOT) {
     await page.locator('#picture').evaluate(image => image.decode());
