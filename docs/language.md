@@ -91,6 +91,24 @@ The `draw` field names a deterministic function from the state record to `List<T
 
 Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
 
+### Game controls and live recordings
+
+The packaged grid and 3D players expose **Up**, **Down**, **Left**, **Right**, and **Action**. Rally maps these controls to drive, reverse, steering, and boost. The default keys are arrows or WASD for directions, Space for Action, and either Shift for Rally boost. Hold or tap the on-screen movement buttons to play with a pointer. A short key, pointer, or controller button press carries through to the next simulation tick.
+
+Open **Controls** to assign two physical key slots and one controller button per action. Select a key slot and press a new key. Use Backspace or Delete to clear the slot. To move an existing assignment, clear its old slot first. **Save controls** applies the profile to the current game and stores it when browser storage is available. A storage error keeps the profile active for the session. **Reset defaults** fills the dialog with the original bindings.
+
+Players use the first connected controller that the browser recognizes with the standard mapping. The D-pad and left stick move, the south face button triggers Action, and the right trigger boosts in Rally. Set the left stick dead zone between 10% and 60%. Digital directions take priority over the stick on that axis. Grid and 3D games receive Boolean actions. Rally receives steering and throttle quantized to −1000 through 1000. A newly connected controller or resumed game waits for neutral before accepting movement. [W3C Standard Gamepad layout](https://www.w3.org/TR/gamepad/#remapping)
+
+Escape pauses. Controller Start can start, pause, or resume play. Opening **Controls** or hiding the page pauses the game. If you turn off **Pause when the window loses focus**, the simulation continues with neutral inputs while the window is unfocused. Keyboard shortcuts and typing in fields stay available.
+
+For a grid or 3D game, play from the initial state, pause, then open **Recording → Download inputs**. Place `session.inputs.json` in the project and bake it against the same build with `riffglass capture`. The file records logical actions and tick counts for the first 2,048 ticks. After restoring a save, reset the game to start another recording. Let the game run long enough to cover any post-event footage that your edit requests.
+
+```sh
+riffglass capture DockingBay --input session.inputs.json --out takes/final.take
+```
+
+The capture prints the path to a checkpointed replay. Verify it with `riffglass replay DockingBay <replay-path>`. A Rally run offers **Download take** and **Download replay** directly when paused or finished. Verify `run.replay.json` against the game and build that recorded it. [Agent capture and replay jobs](mcp.md#build-import-capture-and-render)
+
 ### Save progress
 
 Set `saveVersion = 1` in a grid or 3D game declaration to display **Save progress** in its standalone player. Players can save to the browser or download a portable `.rgsave` file. Restoring pauses at the saved tick with the layout evaluated from the saved state. Each browser save retains the previous valid checkpoint for recovery. Save files also work when a browser blocks local storage.
@@ -140,7 +158,7 @@ Each sound lasts at most 5 seconds. Games can package up to 64 sounds and 4 MiB 
 
 ### Rally games and shared timeline rules
 
-Simulation starts at tick 0. Controls are quantized to integers. A tick samples throttle, steer and boost, integrates in integer millimeters, resolves track bounds and obstacles, visits forward gate crossings in course order, then records state. A cleared gate advances the race and calls the authored trigger with the gate and previous expected number. The browser accumulates elapsed time up to 250 ms per animation callback, runs up to 12 steps before drawing, and discards accumulated whole ticks beyond that budget. It pauses on focus loss. Best times are scoped to a content version and fall back to the current session if storage is unavailable.
+Simulation starts at tick 0. Controls are quantized to integers. A tick samples throttle, steer and boost, integrates in integer millimeters, resolves track bounds and obstacles, visits forward gate crossings in course order, then records state. A cleared gate advances the race and calls the authored trigger with the gate and previous expected number. The browser accumulates elapsed time up to 250 ms per animation callback, runs up to 12 steps before drawing, and discards accumulated whole ticks beyond that budget. Best times are scoped to a content version and fall back to the current session if storage is unavailable.
 
 Baked takes contain the content version, stable binding, exact tick rate, one transform sample per tick, embedded scene data, and an ordered list of typed event payloads. Transforms interpolate linearly between samples. Input replays separately preserve controls and state digests at one-second checkpoints and at the final tick. The verifier compares the captured content version and reports the first inconsistent checkpoint. Named scripted captures are replaceable aliases. Original take bytes are stored by SHA-256 under `takes/objects/`.
 

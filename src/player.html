@@ -23,6 +23,7 @@
   .readout output { color: var(--lime); white-space: nowrap; }
   .field { position: relative; background: #211833; }
   canvas { width: 100%; display: block; aspect-ratio: 16 / 9; image-rendering: pixelated; }
+  canvas:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
   canvas[data-view="chase"] { image-rendering: auto; }
   .overlay { position: absolute; inset: 0; display: grid; place-content: center; padding: 14px; background: #110d20a8; text-align: center; }
   .overlay[hidden] { display: none; }
@@ -41,9 +42,9 @@
   .notes, #feedback { color: var(--muted); font-size: .8rem; line-height: 1.65; }
   .notes { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 1px; }
   #feedback { min-height: 1.65em; margin-top: 0; }
-  .touch { display: none; gap: 6px; padding: 0 14px 14px; }
-  .touch button { flex: 1; touch-action: none; }
-  @media (pointer: coarse), (max-width: 620px) { .touch { display: flex; } }
+  .touch { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0 14px 14px; }
+  .touch button { padding-inline: 3px; }
+  @media (pointer: coarse), (max-width: 620px) { .touch { display: grid; } }
   @media (max-width: 620px) {
     main { width: calc(100% - 24px); padding-top: 16px; }
     header { font-size: .66rem; }
@@ -53,8 +54,10 @@
     .readout { gap: 6px; font-size: .63rem; }
     .title h1 { font-size: clamp(2.5rem, 12vw, 4.6rem); }
     .touch { padding: 0 9px 9px; }
+    .touch button { font-size: .68rem; }
   }
 </style>
+<style>/* RIFFGLASS_INPUT_STYLE */</style>
 </head>
 <body>
 <main>
@@ -68,7 +71,7 @@
       <div><span>Take</span> <output id="recording" aria-live="off">Ready</output></div>
     </div>
     <div class="field">
-      <canvas width="640" height="360" aria-label="Time-trial course with the Scout rover">A Canvas 2D browser is required to draw the course.</canvas>
+      <canvas width="640" height="360" tabindex="0" aria-label="Time-trial course with the Scout rover">A Canvas 2D browser is required to draw the course.</canvas>
       <div class="overlay" id="overlay">
         <div><h2 id="overlay-title">Start your run</h2><p id="overlay-copy">Clear every checkpoint to finish the race.</p></div>
       </div>
@@ -78,18 +81,24 @@
         <button class="primary" id="start" type="button">Start run</button>
         <button class="secondary" id="reset" type="button">Reset</button>
         <button class="secondary" id="mute" type="button" aria-pressed="false">Sound</button>
+        <button class="secondary" id="input-settings" type="button" disabled>Controls</button>
       </div>
-      <button id="download" type="button" disabled>Download take</button>
+      <div class="game-controls">
+        <button id="download" type="button" disabled>Download take</button>
+        <button id="download-replay" type="button" disabled>Download replay</button>
+      </div>
     </div>
     <div class="touch" aria-label="Touch driving controls">
-      <button type="button" data-drive="ArrowLeft">Left</button>
-      <button type="button" data-drive="ArrowUp">Drive</button>
-      <button type="button" data-drive="ArrowRight">Right</button>
-      <button type="button" data-drive="ShiftLeft">Boost</button>
+      <button type="button" data-input="left">Left</button>
+      <button type="button" data-input="up">Drive</button>
+      <button type="button" data-input="down">Reverse</button>
+      <button type="button" data-input="right">Right</button>
+      <button type="button" data-input="action">Boost</button>
     </div>
   </section>
-  <p class="notes"><span><kbd>WASD</kbd> / <kbd>Arrows</kbd> drive &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Esc</kbd> pause</span><span>Gamepad &middot; left stick / right trigger to boost</span></p>
+  <p class="notes"><span>Default keys &middot; <kbd>WASD</kbd> / <kbd>Arrows</kbd> drive &nbsp; <kbd>Shift</kbd> boosts</span><span><kbd>Esc</kbd> or controller Start pauses</span></p>
   <p id="feedback" role="status"></p>
+  <!-- RIFFGLASS_INPUT_CONTROLS -->
 </main>
 <script>/* RIFFGLASS_BOOT */</script>
 </body>

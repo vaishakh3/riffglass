@@ -33,7 +33,9 @@ async function open() {
     cancel: details.url !== page && !details.url.startsWith(`blob:${privateOrigin}/`),
   }));
   gameSession.on('will-download', (event, item) => {
-    if (!item.getURL().startsWith(`blob:${privateOrigin}/`) || !/\.(?:rgsave|take)$/.test(item.getFilename())) {
+    const filename = item.getFilename();
+    const gameFile = /\.(?:rgsave|take)$/.test(filename) || filename === 'session.inputs.json' || filename === 'run.replay.json';
+    if (!gameFile || !item.getURL().startsWith(`blob:${privateOrigin}/`)) {
       event.preventDefault();
     }
   });

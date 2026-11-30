@@ -1,9 +1,9 @@
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
 import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
+import { maxAuthoredRecordingTicks as maximumTicks } from './game-input.mjs';
 
 const controls = ['up', 'down', 'left', 'right', 'action'];
-const maximumTicks = 2048;
 const maximumTiles = 128_000;
 const maximumObjects = 85_000;
 const maximumAssetParts = 8192;

@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import test from 'node:test';
+import { createGameInput } from '../src/game-input.mjs';
+import { build, capture, render, replay } from '../src/jobs.mjs';
+import { loadProject } from '../src/project.mjs';
+import { initializeProject } from '../src/templates.mjs';
+
+const idle = { up: false, down: false, left: false, right: false, action: false };
+
+function controller(index, x, y, ...pressed) {
+  return {
+    index, connected: true, mapping: 'standard', axes: [x, y],
+    buttons: Array.from({ length: 16 }, (_, index) => ({ pressed: pressed.includes(index) })),
+  };
+}
+
+test('samples remappable physical keys, independent pointers and short button edges once per tick', () => {
+  const input = createGameInput(false);
+  input.key('KeyW', true);
+  input.key('ArrowUp', true);
+  assert.deepEqual(input.sample(), { ...idle, up: true });
+  input.key('ArrowUp', false);
+  assert.equal(input.sample().up, true);
+  input.key('KeyW', false);
+  assert.deepEqual(input.sample(), idle);
+
+  input.pointer('left', 1, true);
+  input.pointer('action', 2, true);
+  input.pointer('left', 1, false);
+  assert.deepEqual(input.sample(), { ...idle, left: true, action: true });
+  assert.deepEqual(input.sample(), { ...idle, action: true });
+  input.pointer('action', 2, false);
+  assert.deepEqual(input.sample(), idle);
+
+  const profile = input.current();
+  profile.keys.action = ['KeyW', null];
+  assert.equal(input.configure(profile), false, 'Reject duplicate keys without changing active bindings');
+  assert.equal(input.hasKey('Space'), true);
+  profile.keys.action = ['KeyJ', null];
+  profile.buttons.action = 9;
+  assert.equal(input.configure(profile), false, 'Start is reserved');
+  profile.buttons.action = 2;
+  assert.equal(input.configure(profile), true);
+  input.key('KeyJ', true);
+  input.key('KeyJ', false);
+  assert.deepEqual(input.sample(), { ...idle, action: true });
+  assert.deepEqual(input.sample(), idle);
+
+  input.usePad(controller(0, 0, 0));
+  input.usePad(controller(0, 0, 0, 2));
+  input.usePad(controller(0, 0, 0));
+  assert.deepEqual(input.sample(), { ...idle, action: true });
+  assert.deepEqual(input.sample(), idle);
+  input.usePad(controller(0, 0, 0, 2));
+  input.usePad(null);
+  assert.deepEqual(input.sample(), idle, 'A disconnected controller leaves no buffered actions');
+});
+
+test('quantizes rally axes, gives digital input priority, and requires neutral on resume or reconnect', () => {
+  const input = createGameInput(true);
+  const profile = input.current();
+  profile.deadzone = 0.25;
+  profile.pauseOnBlur = false;
+  assert.ok(input.configure(profile));
+  assert.equal(input.pauseOnBlur(), false);
+  input.usePad(controller(0, 0.2, -0.8, 7));
+  assert.deepEqual(input.sample(), [0, 0, 0]);
+  input.usePad(controller(0, 0.2, 0));
+  input.usePad(controller(0, 0.2, -0.8, 7));
+  assert.deepEqual(input.sample(), [800, 0, 1]);
+  input.usePad(controller(0, -1.1, -0.8));
+  input.key('ArrowRight', true);
+  assert.deepEqual(input.sample(), [800, 1000, 0]);
+  input.key('ArrowLeft', true);
+  assert.deepEqual(input.sample(), [800, 0, 0]);
+  input.reset();
+  input.usePad(controller(0, 0, -1));
+  assert.deepEqual(input.sample(), [0, 0, 0]);
+  input.usePad(controller(0, 0, 0));
+  input.usePad(controller(0, 0, -0.625));
+  assert.deepEqual(input.sample(), [625, 0, 0]);
+  input.usePad(controller(1, -1, 0));
+  assert.deepEqual(input.sample(), [0, 0, 0]);
+});
+
+function fixture(t, template, edit) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-input-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, template);
+  if (edit) {
+    const path = join(root, 'main.rg');
+    writeFileSync(path, edit(readFileSync(path, 'utf8')));
+  }
+  return { root, project: loadProject(root) };
+}
+
+async function openPlayer(t, root, project, name) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(8_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const pad = window.pad = { axes: [0, 0], pulse: null, polls: 0, connected: true };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => {
+      if (!pad.connected) return [];
+      const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: index === pad.pulse }));
+      pad.pulse = null;
+      pad.polls++;
+      return [{ index: 0, connected: true, mapping: 'standard', axes: pad.axes, buttons }];
+    } });
+  });
+  const result = build(project, project.target(name));
+  await page.goto(pathToFileURL(join(root, result.output)).href);
+  await page.getByRole('button', { name: 'Controls', exact: true }).waitFor();
+  await page.waitForFunction(() => window.pad.polls > 2);
+  return { page, errors };
+}
+
+async function pulse(page, button) {
+  await page.evaluate(index => { window.pad.pulse = index; }, button);
+  await page.waitForFunction(() => window.pad.pulse === null);
+}
+
+async function afterTick(page) {
+  const tick = await page.locator('#ticks').textContent();
+  await page.waitForFunction(before => document.getElementById('ticks').textContent !== before, tick);
+}
+
+async function download(page, name, path) {
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name, exact: true }).click();
+  const file = await downloading;
+  await file.saveAs(path);
+  return file.suggestedFilename();
+}
+
+const skipBrowser = !process.env.RIFFGLASS_CHROME;
+test('remaps controls in the packaged grid game and cuts a film from the player’s recorded actions', {
+  skip: skipBrowser, timeout: 35_000,
+}, async t => {
+  const { root, project } = fixture(t, 'game');
+  const { page, errors } = await openPlayer(t, root, project, 'Switchyard');
+  const settings = page.getByRole('button', { name: 'Controls', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Controls', exact: true });
+  await settings.click();
+  await dialog.getByText('Standard controller connected').waitFor();
+  const up = dialog.getByRole('button', { name: /^Up key 1/ });
+  await up.click();
+  await page.keyboard.press('ArrowDown');
+  await dialog.getByText(/Down arrow is already assigned/).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), true);
+  await up.click();
+  await page.keyboard.press('KeyI');
+  await dialog.getByRole('combobox', { name: 'Action controller button' }).selectOption('2');
+  await dialog.getByLabel('Pause when the window loses focus').uncheck();
+  await dialog.getByRole('slider', { name: 'Left stick dead zone' }).press('End');
+  assert.equal(await dialog.locator('#input-deadzone-value').textContent(), '60%');
+  assert.ok(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth));
+  if (process.env.RIFFGLASS_INPUT_SCREENSHOT) await page.screenshot({ path: process.env.RIFFGLASS_INPUT_SCREENSHOT });
+  await dialog.getByRole('button', { name: 'Save controls' }).click();
+  assert.ok(await settings.evaluate(button => document.activeElement === button));
+
+  await page.reload();
+  await page.waitForFunction(() => window.pad.polls > 2);
+  await settings.click();
+  await dialog.getByRole('button', { name: /Up key 1.*I$/ }).waitFor();
+  assert.equal(await dialog.getByRole('combobox', { name: 'Action controller button' }).inputValue(), '2');
+  await dialog.getByRole('button', { name: 'Reset defaults' }).click();
+  await dialog.getByRole('button', { name: /Up key 1.*Up arrow$/ }).waitFor();
+  await dialog.getByRole('button', { name: 'Close control settings' }).click();
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await afterTick(page);
+  assert.ok(await page.getByRole('button', { name: 'Pause', exact: true }).isVisible());
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('KeyI');
+    await afterTick(page);
+  }
+  async function move(button, count = 1) {
+    for (let i = 0; i < count; i++) {
+      await pulse(page, button);
+      await afterTick(page);
+    }
+  }
+  await move(2);
+  await page.getByRole('button', { name: 'Down', exact: true }).click();
+  await afterTick(page);
+  await move(13, 3);
+  await move(2);
+  await page.getByText('Gate Opened', { exact: true }).waitFor();
+  await move(12, 2);
+  await move(15, 6);
+  await page.getByText('Puzzle Solved', { exact: true }).waitFor();
+  const solvedAt = Number((await page.locator('#ticks').textContent()).split(' ')[1]);
+  await page.waitForFunction(tick => Number(document.getElementById('ticks').value.split(' ')[1]) >= tick + 8, solvedAt);
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  const playedTicks = Number((await page.locator('#ticks').textContent()).split(' ')[1]);
+  await page.getByText('Recording', { exact: true }).click();
+  const inputPath = 'session.inputs.json';
+  assert.equal(await download(page, 'Download inputs', join(root, inputPath)), inputPath);
+  const encoded = JSON.parse(readFileSync(join(root, inputPath), 'utf8'));
+  assert.equal(encoded.format, 'riffglass.input/1');
+  assert.equal(encoded.commands.reduce((ticks, command) => ticks + command.ticks, 0), playedTicks);
+  assert.deepEqual([...new Set(encoded.commands.flatMap(command => command.keys))].sort(), ['action', 'down', 'right', 'up']);
+  const baked = capture(project, 'Switchyard', 'takes/final.take', undefined, inputPath);
+  assert.equal(baked.events, 2);
+  assert.equal(replay(project, 'Switchyard', baked.replay).ticks, playedTicks);
+  assert.equal(render(project, project.target('GateCut'), { frame: '15' }).frames, 60);
+  encoded.version = '0'.repeat(64);
+  writeFileSync(join(root, inputPath), JSON.stringify(encoded));
+  assert.throws(() => capture(project, 'Switchyard', 'takes/final.take', undefined, inputPath), { code: 'RG405' });
+  assert.deepEqual(errors, []);
+});
+
+test('downloads a verifiable Rally replay with analog throttle and pauses on lost focus', {
+  skip: skipBrowser, timeout: 25_000,
+}, async t => {
+  const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
+  const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+  await page.evaluate(() => { window.pad.axes = [0, -0.75]; });
+  await page.getByRole('heading', { name: 'Race complete' }).waitFor();
+  const replayPath = 'run.replay.json';
+  assert.equal(await download(page, 'Download replay', join(root, replayPath)), replayPath);
+  const run = JSON.parse(readFileSync(join(root, replayPath), 'utf8'));
+  assert.ok(run.inputs.some(([throttle, steer, boost]) => throttle === 750 && steer === 0 && boost === 0));
+  const verified = replay(project, 'TimeTrial3D', replayPath);
+  assert.equal(verified.finishTick, verified.ticks);
+  assert.equal(verified.digest, run.final[1]);
+
+  await page.setViewportSize({ width: 320, height: 690 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Storage is blocked', 'SecurityError'); };
+  });
+  const settings = page.getByRole('button', { name: 'Controls', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Controls', exact: true });
+  await settings.click();
+  await dialog.getByRole('combobox', { name: 'Boost controller button' }).selectOption('1');
+  await dialog.getByRole('button', { name: 'Save controls' }).click();
+  await page.getByText('These controls last for this session.', { exact: false }).waitFor();
+  await settings.click();
+  assert.equal(await dialog.getByRole('combobox', { name: 'Boost controller button' }).inputValue(), '1');
+  assert.deepEqual(errors, []);
+});

@@ -1,5 +1,6 @@
 // Serialized into the offline web package together with the evaluator.
-export function startAuthoredPlayer(id, plans, sounds, core, graphics, createStageRenderer, createGameSaveCodec, createGameSaveSlot, createGameAudio) {
+export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -53,18 +54,18 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
   get('instructions').hidden = !game.instructions;
   document.title = `${game.name} · Riffglass`;
   let world = core.makeAuthoredGame(game, evaluator);
-  let pending = new Set();
-  const held = new Set();
-  const keyMap = {
-    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'action',
-  };
+  let commands = [];
   let running = false;
   let request;
   let last = 0;
   let elapsed = 0;
   const duration = 1000 / game.tickRate;
   const mute = get('mute');
+  const recording = get('download-inputs');
+  const recordingStatus = get('recording-status');
+  const initialRecordingStatus = recordingStatus.textContent;
+  const controls = mountGameControls(input, { id, toggle, pause });
+  get('recordings').hidden = false;
   let audio;
   if (soundBank.size) {
     mute.hidden = false;
@@ -102,8 +103,8 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
   function pause() {
     running = false;
     cancelAnimationFrame(request);
-    held.clear();
-    pending.clear();
+    controls.setRunning(false);
+    recording.disabled = !commands?.length;
     audio?.stop();
     toggle.textContent = 'Resume';
   }
@@ -118,9 +119,14 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
       const events = [];
       const cues = [];
       while (elapsed >= duration && steps++ < 8) {
-        const controls = Object.fromEntries([...held, ...pending].map(key => [key, true]));
-        pending = new Set();
-        snapshot = world.step(controls);
+        const actions = controls.sample();
+        snapshot = world.step(actions);
+        if (commands && snapshot.tick <= recordingLimit) {
+          const keys = input.actions.filter(action => actions[action]);
+          const last = commands.at(-1);
+          if (last && last.keys.length === keys.length && last.keys.every((key, index) => key === keys[index])) last.ticks++;
+          else commands.push({ ticks: 1, keys });
+        }
         events.push(...snapshot.events);
         if (snapshot.cues) cues.push(...snapshot.cues);
         elapsed -= duration;
@@ -141,6 +147,8 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
       return;
     }
     running = true;
+    controls.setRunning(true);
+    recording.disabled = true;
     audio?.enable();
     elapsed = 0;
     last = performance.now();
@@ -149,11 +157,26 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
     request = requestAnimationFrame(frame);
   });
   get('reset').addEventListener('click', () => {
+    commands = [];
     pause();
     world = core.makeAuthoredGame(game, evaluator);
     status.textContent = '';
+    recordingStatus.textContent = initialRecordingStatus;
     toggle.textContent = 'Start';
     paint(world.snapshot());
+  });
+
+  recording.addEventListener('click', () => {
+    const data = { format: 'riffglass.input/1', game: id, version, commands };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data) + '\n'], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'session.inputs.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    recordingStatus.textContent = world.snapshot().tick > recordingLimit ?
+      `Downloaded the first ${recordingLimit.toLocaleString()} ticks. Reset to start a new recording.` :
+      'Inputs downloaded. Use riffglass capture with this script to bake an editable take.';
   });
 
   if (game.saveVersion !== undefined) {
@@ -165,9 +188,11 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
 
     function restore({ snapshot, fromVersion, recovered = false }) {
       const restored = core.makeAuthoredGame(game, evaluator, snapshot);
+      commands = undefined;
       pause();
       world = restored;
       status.textContent = '';
+      recordingStatus.textContent = 'Reset to record a new session from the beginning.';
       paint(world.snapshot());
       feedback.textContent = `${recovered ? 'Recovered previous save' : 'Restored progress'} at tick ${snapshot.tick}.`;
       if (fromVersion !== game.saveVersion) {
@@ -210,25 +235,5 @@ export function startAuthoredPlayer(id, plans, sounds, core, graphics, createSta
     });
   }
 
-  window.addEventListener('keydown', event => {
-    if (!running) return;
-    if (event.code === 'Escape') {
-      pause();
-      toggle.focus();
-      return;
-    }
-    const input = keyMap[event.code];
-    const overControl = event.target instanceof HTMLElement && event.target.closest('button, summary, input');
-    if (!input || (overControl && event.code === 'Space') || event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    if (!event.repeat) pending.add(input);
-    held.add(input);
-  });
-  window.addEventListener('keyup', event => held.delete(keyMap[event.code]));
-  window.addEventListener('blur', () => { if (running) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause(); });
-  for (const button of document.querySelectorAll('[data-input]')) {
-    button.addEventListener('click', () => { if (running) pending.add(button.dataset.input); });
-  }
   paint(world.snapshot());
 }

@@ -50,7 +50,11 @@ export function capture(project, name, path, customTicks, inputPath) {
     if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
       throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
     }
-    const script = parseJson(project.read(inputPath, 64_000), inputPath);
+    const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
+    if (script?.format !== undefined && (script.format !== 'riffglass.input/1' ||
+        script.game !== game.id || script.version !== game.version)) {
+      throw new Diagnostic('RG405', 'This input recording belongs to a different game or build. Use the matching source and toolchain.');
+    }
     const { take, replay } = recordAuthoredGame(game, evaluator, script?.commands, sounds);
     return persistRecording(project, name, path, take, replay);
   }
