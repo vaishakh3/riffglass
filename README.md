@@ -236,7 +236,7 @@ Publish typed Riffglass modules to a local archive with `riffglass bundle`. Inst
 
 ## Open Studio
 
-Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Browse rendered shot thumbnails, zoom the timeline, turn on safe-area guides, or jump from a binding to highlighted source. Play an edit from any frame and hear the same stereo mix used in delivery. The same workspace previews assets and game scenes and runs capture or delivery jobs through the CLI toolchain. [Walkthrough and browser checks](docs/studio.md)
+Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Use **⌘ K / Ctrl K** to open any output or source file. Follow a cut across the full-width filmstrip, focus the monitor, or jump from an inspector binding to highlighted source. Play an edit from any frame and hear the same stereo mix used in delivery. Studio also previews assets and game scenes and runs capture or delivery jobs through the CLI toolchain. [Walkthrough and browser checks](docs/studio.md)
 
 ![Riffglass Studio showing the Signal Broadcast picture monitor, scene inspector, and layered timeline](docs/media/studio.png)
 
