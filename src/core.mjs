@@ -245,11 +245,12 @@ export function createCore() {
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
-        const { spatial, width, height, tickRate, initial, step, draw, instructions } = decl.grid;
+        const { spatial, width, height, tickRate, saveVersion, initial, step, draw, instructions } = decl.grid;
         result = {
           kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw,
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
+          saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
           instructions: instructions ? expr(instructions, empty()) : '',
         };
       }
@@ -587,14 +588,14 @@ export function createCore() {
     };
   }
 
-  function makeAuthoredGame(game, evaluator) {
+  function makeAuthoredGame(game, evaluator, saved) {
     const stage = game.kind === 'stage';
     if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
     if (!stage && (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64)) {
       fault('RG302', 'A grid game needs 2–64 cells per axis.');
     }
-    let state = game.initial;
-    let tick = 0;
+    let state = saved?.state ?? game.initial;
+    let tick = saved?.tick ?? 0;
     let events = [];
     function draw(state, time) {
       const layout = evaluator.layout(game.draw, state);
@@ -605,9 +606,10 @@ export function createCore() {
       }
       return { tiles };
     }
-    let layout = draw(state, zero);
+    let layout = draw(state, tickTime(tick, game.tickRate));
     const snapshot = () => ({ state, tick, ...layout, events });
     function step(input) {
+      if (tick === Number.MAX_SAFE_INTEGER) fault('RG302', 'The game has reached its last supported tick.');
       const nextEvents = [];
       const controls = { tick: tick + 1 };
       const nextTime = tickTime(controls.tick, game.tickRate);

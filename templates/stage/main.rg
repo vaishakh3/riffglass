@@ -129,6 +129,7 @@ game DockingBay {
     step = steerDock
     draw = drawDock
     tickRate = 12
+    saveVersion = 1
     instructions = "Move the gold module onto the violet switch and press Action. Cross the opened gate and reach the turquoise dock."
 }
 

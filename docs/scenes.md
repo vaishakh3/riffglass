@@ -13,6 +13,8 @@ riffglass render DockReview
 
 Open the HTML path printed by `play`. In the game, move the gold module onto the violet switch, press **Action** or **Space**, cross the gate, and reach the turquoise dock. The packaged game runs offline. It uses WebGL2 instancing for repeated meshes and shares a depth-tested software renderer with frame previews. Losing the GPU context falls back to software while keeping game state.
 
+Open **Save progress** to store a checkpoint or download a portable save. Restoring redraws the scene at the saved tick. [Save compatibility](language.md#save-progress)
+
 The included input script unlocks the gate on tick 3 and reaches the dock on tick 11 at 12 Hz. `DockReview` selects that typed event, sets a different camera on the baked take, and puts the arrival on frame 12 of a 30-frame cut at 24 fps. FFprobe decoded 30 H.264 frames at 640 × 360 and 1.25 seconds of stereo AAC. Replaying the input script verifies the executable version and state digests. Rendering the take uses the recorded poses and geometry.
 
 ## Scene and camera contract

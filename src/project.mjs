@@ -8,6 +8,7 @@ import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { lockedPackages } from './packages.mjs';
+import { createGameSaveCodec } from './game-saves.mjs';
 
 export const version = '0.1.0';
 export const hash = data => createHash('sha256').update(data).digest('hex');
@@ -16,7 +17,7 @@ export const core = createCore();
 const maximumTake = 32 * 1024 * 1024;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
+  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-saves.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
   Video: ['artifacts.mjs', 'jobs.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
 };
@@ -269,9 +270,19 @@ export function loadProject(directory, sources = new Map(), {
       },
     });
     const value = evaluator.evaluate(item.id);
-    if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) core.makeAuthoredGame(value, evaluator);
+    if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
+      const world = core.makeAuthoredGame(value, evaluator);
+      if (value.saveVersion !== undefined) {
+        try {
+          createGameSaveCodec(declarations, { ...value, id: item.id }, core).encode(world.snapshot());
+        } catch (error) {
+          if (error.code !== 'RG423') throw error;
+          throw new Diagnostic(error.code, error.message, program.declarations.get(item.id).grid.saveVersion.loc);
+        }
+      }
+    }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'effects']);
+    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects']);
     const encode = (key, entry) => compilerMetadata.has(key) ? undefined : entry;
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);

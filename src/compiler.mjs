@@ -71,6 +71,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         }
         node.id = `${file}#${node.name}`;
         node.refs = new Set();
+        node.typeRefs = new Set();
         node.effects = new Map();
         module.declarations.set(node.name, node);
         declarations.set(node.id, node);
@@ -100,7 +101,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     }
   }
 
-  function annotation(type, node, names) {
+  function annotation(type, node, names, declaring) {
     const token = names?.next().value ?? node;
     if (types.has(type)) {
       semantic?.detail(token.loc, type);
@@ -114,24 +115,25 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (params.length !== genericArity.get(generic)) {
         fail('RG203', `${generic} needs ${genericArity.get(generic)} type argument(s).`, node);
       }
-      return `${generic}<${params.map(parameter => annotation(parameter, node, names)).join(',')}>`;
+      return `${generic}<${params.map(parameter => annotation(parameter, node, names, declaring)).join(',')}>`;
     }
     const decl = lookup(type, owner(node), token);
     if (decl?.kind === 'record' || decl?.kind === 'enum') {
       semantic?.reference(decl, token.loc);
+      declaring.typeRefs.add(decl.id);
       return `${decl.kind === 'record' ? 'Record' : 'Enum'}<${decl.id}>`;
     }
     fail('RG203', `Unknown type ${type}.`, token);
   }
 
-  function checkAnnotation(node, property) {
-    return annotation(node[property], node, node[`${property}Names`]?.values());
+  function checkAnnotation(node, property, declaring = node) {
+    return annotation(node[property], node, node[`${property}Names`]?.values(), declaring);
   }
 
-  function checkParameters(params, kind) {
+  function checkParameters(params, kind, declaring) {
     const names = new Set();
     for (const parameter of params) {
-      parameter.annotation = checkAnnotation(parameter, 'annotation');
+      parameter.annotation = checkAnnotation(parameter, 'annotation', declaring);
       semantic?.define(parameter, kind === 'event' || kind === 'record' ? 'field' : 'parameter');
       if (kind === 'event') {
         let type = parameter.annotation;
@@ -155,7 +157,7 @@ export function compile(entry, read, semantic, resolvePackage) {
   for (const decl of declarations.values()) {
     if (decl.result) decl.result = checkAnnotation(decl, 'result');
     if (decl.annotation) decl.annotation = checkAnnotation(decl, 'annotation');
-    checkParameters(decl.params ?? [], decl.kind);
+    checkParameters(decl.params ?? [], decl.kind, decl);
     if (['enum', 'record'].includes(decl.kind) && (types.has(decl.name) || genericArity.has(decl.name))) {
       fail('RG203', `${decl.name} is a built-in type name.`, decl);
     }
@@ -166,7 +168,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       for (const variant of decl.variants) {
         if (names.has(variant.name)) fail('RG202', `Duplicate variant ${variant.name}.`, variant);
         names.add(variant.name);
-        checkParameters(variant.params, 'enum');
+        checkParameters(variant.params, 'enum', decl);
         semantic?.define(variant, 'variant');
       }
     }
@@ -442,7 +444,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         case 'let':
         case 'var': {
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
-          if (statement.annotation) statement.annotation = checkAnnotation(statement, 'annotation');
+          if (statement.annotation) statement.annotation = checkAnnotation(statement, 'annotation', ctx.decl);
           const actual = expression(statement.value, scope, statement.annotation);
           if (statement.annotation) requireType(actual, statement.annotation, statement.value);
           locals.set(statement.name, statement.annotation ?? actual);
@@ -542,7 +544,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const required = ['initial', 'step', 'draw'];
     const fields = new Map();
     for (const field of decl.grid) {
-      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'instructions'].includes(field.name)) {
+      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'instructions'].includes(field.name)) {
         fail('RG205', `Unknown game field ${field.name}.`, field);
       }
       if (fields.has(field.name)) fail('RG202', `Repeated game field ${field.name}.`, field);
@@ -573,7 +575,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (spatial && fields.has(name)) fail('RG203', `A 3D game uses the camera to size the view. Remove the ${name} field.`, fields.get(name));
       if (!spatial && !fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
     }
-    for (const name of ['width', 'height', 'tickRate']) {
+    for (const name of ['width', 'height', 'tickRate', 'saveVersion']) {
       const value = fields.get(name);
       if (value) requireType(expression(value, ctx, 'Int'), 'Int', value);
     }
@@ -584,6 +586,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     decl.grid = {
       ...(spatial ? { spatial: true } : {}),
       width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
+      saveVersion: fields.get('saveVersion'),
       initial, instructions, step: step.id, draw: draw.id,
     };
   }
@@ -682,6 +685,7 @@ export function reachable(project, ...ids) {
     const decl = project.declarations.get(id);
     result.set(id, decl);
     for (const ref of decl.refs) add(ref);
+    for (const ref of decl.typeRefs ?? []) add(ref);
   }
   for (const id of ids) add(id);
   return result;

@@ -125,7 +125,7 @@ test('packages a scripted 3D game, records the solved stage, and reframes its im
     readFileSync(join(root, frame.output)));
 });
 
-test('completes the packaged 3D game in Chrome and renders its authored camera tracks in WebGL2', {
+test('plays, saves, and restores the packaged 3D game in Chrome and renders authored WebGL2 camera tracks', {
   skip: !process.env.RIFFGLASS_CHROME,
   timeout: 30_000,
 }, async t => {
@@ -154,11 +154,47 @@ test('completes the packaged 3D game in Chrome and renders its authored camera t
     await move('ArrowLeft');
     await move('Space');
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Dock Unlocked');
+    await page.keyboard.press('Escape');
+    await page.getByText('Save progress', { exact: true }).click();
+    await page.getByRole('button', { name: 'Save to browser' }).click();
+    const firstTick = await page.locator('#ticks').textContent();
+    const firstImage = await page.locator('canvas').screenshot();
+    await page.getByRole('button', { name: 'Resume' }).click();
     await move('ArrowRight', 5);
     await move('ArrowUp', 3);
     await page.waitForFunction(() => document.querySelector('#status').textContent === 'Module Docked');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Resume' }).waitFor();
+    await page.getByRole('button', { name: 'Save to browser' }).click();
+    const finalTick = await page.locator('#ticks').textContent();
+    const finalImage = await page.locator('canvas').screenshot();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download save' }).click();
+    const savedFile = await downloading;
+    assert.equal(savedFile.suggestedFilename(), 'DockingBay.rgsave');
+    const savePath = join(root, 'docked.rgsave');
+    await savedFile.saveAs(savePath);
+
+    await page.reload();
+    await page.getByText('Save progress', { exact: true }).click();
+    await page.getByRole('button', { name: 'Restore from browser' }).click();
+    assert.equal(await page.locator('#ticks').textContent(), finalTick);
+    assert.deepEqual(await page.locator('canvas').screenshot(), finalImage);
+    await page.evaluate(() => {
+      const active = Object.keys(localStorage).find(key => key.startsWith('riffglass.save:') && !key.endsWith('.previous'));
+      localStorage.setItem(active, '{');
+    });
+    await page.getByRole('button', { name: 'Restore from browser' }).click();
+    assert.match(await page.locator('#save-status').textContent(), /Recovered previous save/);
+    assert.equal(await page.locator('#ticks').textContent(), firstTick);
+    assert.deepEqual(await page.locator('canvas').screenshot(), firstImage);
+    const file = page.getByLabel('Open save file');
+    await file.setInputFiles({ name: 'invalid.rgsave', mimeType: 'application/json', buffer: Buffer.from('[]') });
+    await page.waitForFunction(() => document.querySelector('#save-status').textContent.includes('supported Riffglass save'));
+    assert.equal(await page.locator('#ticks').textContent(), firstTick);
+    await file.setInputFiles(savePath);
+    await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, finalTick);
+    assert.deepEqual(await page.locator('canvas').screenshot(), finalImage);
     await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
     await page.waitForSelector('canvas[data-renderer="software"]');
     await page.getByRole('button', { name: 'Reset' }).click();

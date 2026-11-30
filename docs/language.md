@@ -73,6 +73,14 @@ The `draw` field names a deterministic function from the state record to `List<T
 
 Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
 
+### Save progress
+
+Set `saveVersion = 1` in a grid or 3D game declaration to display **Save progress** in its standalone player. Players can save to the browser or download a portable `.rgsave` file. Restoring pauses at the saved tick with the layout evaluated from the saved state. Each browser save retains the previous valid checkpoint for recovery. Save files also work when a browser blocks local storage.
+
+Saves carry the game’s module-path and declaration ID, tick rate, declared save version and state schema. Color and camera edits can share saves when those four properties match. Raise `saveVersion` when a gameplay change makes earlier state incompatible, even when the types stay the same. Saves store current state and a tick. Use capture and replay for input history and recorded events.
+
+Save state supports scalars, exact `Time` and `Fps`, records, enums and nested `List`, `Option` and `Result` values. Files are limited to 64 KiB and state is bounded to 4,096 values and 32 levels of nesting. Target preflight reports `RG423` for unsupported state types, oversized initial state or versions outside 1–2147483647.
+
 ### Rally games and shared timeline rules
 
 Simulation starts at tick 0. Controls are quantized to integers. A tick samples throttle, steer and boost, integrates in integer millimeters, resolves track bounds and obstacles, visits forward gate crossings in course order, then records state. A cleared gate advances the race and calls the authored trigger with the gate and previous expected number. The browser accumulates elapsed time up to 250 ms per animation callback, runs up to 12 steps before drawing, and discards accumulated whole ticks beyond that budget. It pauses on focus loss. Best times are scoped to a content version and fall back to the current session if storage is unavailable.

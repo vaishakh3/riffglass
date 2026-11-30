@@ -7,6 +7,7 @@ import { createWebGLBatch } from './webgl-batch.mjs';
 import { startPlayer } from './player.mjs';
 import { startAuthoredPlayer } from './authored-player.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
+import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 
 const shell = readFileSync(new URL('./player.html', import.meta.url), 'utf8');
 const authoredShell = readFileSync(new URL('./authored-player.html', import.meta.url), 'utf8');
@@ -16,7 +17,7 @@ export function webPackage(plan) {
   const escape = string => string.replaceAll('<', '\\u003c');
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${escape(language)}, (${createCore})(), (${createGraphics})(), ${createStageRenderer});`);
+      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${escape(language)}, (${createCore})(), (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot});`);
   }
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
   return shell.replace('/* RIFFGLASS_BOOT */', () =>
