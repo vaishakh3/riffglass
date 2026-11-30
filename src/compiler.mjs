@@ -11,7 +11,7 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile',
   'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig',
+  'Socket3D', 'RigidRig', 'Texture',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -183,7 +183,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'sound') decl.type = 'Sound';
     if (decl.kind === 'input') {
       decl.type = decl.annotation ?? 'Take';
-      if (!['Take', 'Media'].includes(decl.type)) fail('RG203', 'An input must declare Take or Media.', decl);
+      if (!['Take', 'Media', 'Texture'].includes(decl.type)) fail('RG203', 'An input must declare Take, Media, or Texture.', decl);
     }
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
   }
@@ -790,7 +790,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (seen.has(decl.id)) return;
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
-      if (rootDecl.kind === 'video') return;
+      if (rootDecl.kind === 'video' || decl.type === 'Texture') return;
       fail('RG208', 'Only a video may read a declared take or media input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'sound' && decl !== rootDecl) {
@@ -801,7 +801,8 @@ export function compile(entry, read, semantic, resolvePackage) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     for (const [effect, call] of decl.effects) {
-      if (effect === 'input' && rootDecl.kind === 'input') continue;
+      if (effect === 'input' && rootDecl.kind === 'input' && rootDecl.type !== 'Texture') continue;
+      if (effect === 'texture-input' && rootDecl.kind === 'input' && rootDecl.type === 'Texture') continue;
       if (effect === 'sound-input' && rootDecl.kind === 'sound') continue;
       fail('RG208', `${rootDecl.name} reaches a prohibited host operation.`, rootDecl, [
         [...chain, decl.name, call.name].join(' → '),

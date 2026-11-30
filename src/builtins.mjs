@@ -19,6 +19,7 @@ export const builtins = {
   ], result: 'Game' },
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
+  textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },
   tone: { params: [parameter('hz', 'Float'), parameter('duration', 'Time'), parameter('endHz', 'Float', 0)], result: 'Sound' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
@@ -84,6 +85,8 @@ export const meshMethods = {
   namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },
   paintPart: { params: [parameter('key', 'String'), parameter('hex', 'String')], result: 'Mesh' },
+  withTexture: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
+  texturePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
 };
 
 export const methods = {

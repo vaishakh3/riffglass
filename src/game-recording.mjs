@@ -7,7 +7,13 @@ const controls = ['up', 'down', 'left', 'right', 'action'];
 const maximumTiles = 128_000;
 const maximumObjects = 85_000;
 const maximumAssetParts = 8192;
-const stateDigest = snapshot => hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
+function stateDigest(snapshot) {
+  const { scene } = snapshot;
+  if (scene) snapshot = { ...snapshot, scene: { ...scene, objects: scene.objects.map(object => ({
+    ...object, mesh: core.packTextureMeshes([object.mesh]).meshes[0],
+  })) } };
+  return hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
+}
 
 function validateCommands(commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > maximumTicks) {
@@ -45,7 +51,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
 
   function meshIndex(mesh) {
     if (identities.has(mesh)) return identities.get(mesh);
-    const text = JSON.stringify(mesh);
+    const text = JSON.stringify(core.packTextureMeshes([mesh]).meshes[0]);
     if (!contents.has(text)) {
       if (assets.length === 256 || (assetParts += mesh.length) > maximumAssetParts) {
         throw new Diagnostic('RG405', 'The stage take exceeds its mesh budget.');
@@ -101,11 +107,13 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     const keys = Object.fromEntries(command.keys.map(key => [key, true]));
     for (let i = 0; i < command.ticks; i++) record(world.step(keys));
   }
+  const { meshes, textures } = core.packTextureMeshes(assets);
   return {
     take: {
       format: `riffglass.${game.kind}-take/1`, game: game.id, version: game.version, tickRate: game.tickRate,
       startTick: 0, endTick, binding: { id: `${game.id}/${stage ? 'stage' : 'board'}`, name: stage ? 'Stage' : 'Board' },
-      scene: stage ? { assets } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
+      scene: stage ? { assets: meshes } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
+      ...(textures && { textures }),
       ...(rigs.length && { rigs }),
       ...(sounds.length && { audio: capturedGameAudio(sounds, cues) }),
     },

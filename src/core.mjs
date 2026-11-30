@@ -189,6 +189,25 @@ export function createCore(collisionFactory = createCollision3d) {
     return hex.toLowerCase();
   }
 
+  function packTextureMeshes(meshes) {
+    const assets = new Map();
+    const packed = meshes.map(mesh => {
+      if (!mesh.some(part => part.texture)) return mesh;
+      return mesh.map(part => {
+        if (!part.texture) return part;
+        assets.set(part.texture.id, part.texture);
+        return { ...part, texture: part.texture.id };
+      });
+    });
+    return { meshes: packed, ...(assets.size && { textures: [...assets.values()] }) };
+  }
+
+  function hydrateTextureMeshes(meshes, textures = []) {
+    if (!textures.length) return meshes;
+    const assets = new Map(textures.map(texture => [texture.id, texture]));
+    return meshes.map(mesh => mesh.map(part => part.texture ? { ...part, texture: assets.get(part.texture) } : part));
+  }
+
   function track(gates, width, finish, seed) {
     if (!(width >= 2 && width <= 60) || !(finish >= 3 && finish <= 2000) || gates.length < 1 || gates.length > 64) {
       fault('RG302', 'A track needs 1–64 gates, width 2–60m and finish 3–2000m.');
@@ -372,6 +391,9 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'mediaFile':
           if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
           return host.readMedia(a, loc);
+        case 'textureFile':
+          if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return host.readTexture(a, loc);
         case 'soundFile': {
           if (!host.readMedia) fault('RG304', 'Sound I/O is only available from the project host.', loc);
           const media = host.readMedia(a, loc);
@@ -559,15 +581,18 @@ export function createCore(collisionFactory = createCollision3d) {
             if (!validPartKey(key)) fault('RG430', 'The prefixed part key exceeds 128 characters.', node.loc);
             return { ...part, key };
           });
-        case 'paintPart': {
-          const color = meshColor(b, node.loc);
+        case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
+        case 'paintPart':
+        case 'texturePart': {
+          if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
+          const material = node.name === 'paintPart' ? { color: meshColor(b, node.loc) } : { color: '#ffffff', texture: b };
           if (!target.some(part => part.key === a)) {
             const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
             const names = keys.slice(0, 16).join(', ');
             fault('RG430', `Material override refers to missing mesh part ${a}.`, node.loc,
               [`Available keys: ${names || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
           }
-          return target.map(part => part.key === a ? { ...part, color } : part);
+          return target.map(part => part.key === a ? { ...part, ...material } : part);
         }
         case 'moveSocket': {
           if (!target.sockets.some(socket => socket.id === a)) fault('RG430', `Rig ${target.id} has no socket named ${a}.`, node.loc);
@@ -891,12 +916,12 @@ export function createCore(collisionFactory = createCollision3d) {
     }
 
     function take() {
-      const encoded = Object.fromEntries(['mesh', 'gameMesh', 'arch', 'course'].map(key => [key, game[key]]));
+      const { meshes: [mesh, gameMesh, arch], textures } = packTextureMeshes([game.mesh, game.gameMesh, game.arch]);
       return {
         format: 'riffglass.take/1', game: game.id, version: game.version, tickRate, startTick: 0, endTick: tick,
         binding, schemas: evaluator.schemas, samples: samples.map(row => [...row]), events: events.map(event => ({ ...event })),
         ...(game.rig && { rigs: [{ name: binding.name, channels: rigChannels('riffglass.take/1'), rig: game.rig }] }),
-        scene: encoded,
+        scene: { mesh, gameMesh, arch, course: game.course }, ...(textures && { textures }),
       };
     }
 
@@ -1116,5 +1141,6 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+    packTextureMeshes, hydrateTextureMeshes,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

@@ -45,6 +45,8 @@ In a Rover Rally project, capture a run and open **Checkpoint Refresh**. The ins
 
 In the `asset` template, select **Creek Crossing** to see its dimensions and **Named parts** in the inspector. Preview a **Creek span** control edit, apply it, and choose **Build** to export the updated mesh, collision proxy, and atlas. The **Deck finish** control sets the material on the `deck` key for both bridge variants. [Bridge source and key contract](language.md#name-mesh-parts-and-override-materials)
 
+When the selected asset uses a texture, the monitor shows the mapped finish and the inspector reports the texture dimensions. [Sample textured bridge](language.md#map-a-texture-to-a-mesh)
+
 ![Dock Review at frame 12, with the captured docking cue beginning under the playhead in the stereo waveform](media/studio-audio.png)
 
 Studio waveform editing, interactive game embedding, native installers, and accessibility certification remain release work. [VS Code setup](editor.md)

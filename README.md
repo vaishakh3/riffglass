@@ -210,6 +210,10 @@ Both footbridges come from one recipe. Change **Creek span** from 5 m to 7 m in 
 
 ![Two renders of Creek Crossing using the same deck finish, with spans of five and seven meters](docs/media/bridge-variants.png)
 
+Import a PNG or JPEG and bind it to the `deck` key to add a mapped finish. The export carries its UVs and embedded image into Three.js, and the same texture appears in Studio, the directional atlas, and recorded 3D scenes. The browser fixture verified the texel orientation in Three.js and matched the sampled Riffglass software and WebGL colors within one RGB code value. [Texture walkthrough](docs/language.md#map-a-texture-to-a-mesh) · [Renderer checks](test/textures.test.mjs)
+
+![The same bridge on the left with a solid deck and on the right with mapped green planks](docs/media/textured-bridge.png)
+
 ## Edit real footage
 
 Import an MP4, WAV or still with `riffglass ingest`, then pin the returned object in source. Cut footage alongside a gameplay take, add captions, and mix separate narration. The media fixture decodes two complete edits, verifies out-of-order picture sampling, and gets identical PCM bytes from a full mix and uneven audio ranges. [Working recipe and verification](docs/media.md)

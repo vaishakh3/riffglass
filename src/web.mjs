@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { core } from './project.mjs';
 import { createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
@@ -22,14 +23,16 @@ const rallyShell = shell('./player.html');
 const authoredShell = shell('./authored-player.html');
 
 export function webPackage(plan) {
-  const { value, language, sounds } = plan;
+  const { value, language, sounds, textures } = plan;
   const escape = string => string.replaceAll('<', '\\u003c');
+  const assets = escape(JSON.stringify([...textures]));
   const runtime = `(${createCore})(${createCollision3d})`;
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks});`);
+      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets});`);
   }
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
+  const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
   return rallyShell.replace('/* RIFFGLASS_BOOT */', () =>
-    `(${startPlayer})(${escape(JSON.stringify(value))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls});`);
+    `(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets});`);
 }

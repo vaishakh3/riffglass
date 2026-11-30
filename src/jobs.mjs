@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { assetFiles, framePng, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
+import { assetFiles, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
@@ -321,6 +321,9 @@ export async function renderWebGL(project, item, options = {}) {
   const browser = await openOfflineWebGL(width, height, options.chrome);
   const profile = {
     ...browser.profile, ...(prepared.timeline.overlays.length ? { layeredCompositing: 'software-linear-srgb' } : {}),
+    ...(prepared.timeline.segments.some(({ clip }) => clip.raceScene && graphics.requiresSoftwareRace(clip.raceScene)) && {
+      texturedChase: 'software',
+    }),
   };
   const job = renderJob(project, prepared, options, profile);
   const batch = [];
@@ -339,7 +342,7 @@ export async function renderWebGL(project, item, options = {}) {
         continue;
       }
       const scene = job.sample(index);
-      if (scene.kind === 'race' || scene.kind === 'scene3d') {
+      if (scene.kind === 'scene3d' || (scene.kind === 'race' && !graphics.requiresSoftwareRace(scene.game))) {
         if (batch.length && batch[0].scene.kind !== scene.kind) await flush();
         batch.push({ index, scene });
         if (batch.length === 8) await flush();

@@ -42,27 +42,32 @@ export function meshBuffers(mesh) {
   const vertices = new Map();
   const positions = [];
   const normals = [];
+  const uvs = mesh.some(part => part.texture) ? [] : undefined;
+  const defaultUv = [0, 0];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
-    const group = part.key ? `${part.key}:${part.color}` : part.color;
+    const base = part.key ? `${part.key}:${part.color}` : part.color;
+    const group = part.texture ? `${base}:${part.texture.id}` : base;
     if (!groups.has(group)) groups.set(group, {
-      color: part.color, ...(part.key && { key: part.key }), indices: [],
+      color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }), indices: [],
     });
     const { indices } = groups.get(group);
     for (const face of graphics.faces(part)) {
       const normal = face.normal.map(Math.fround);
-      const polygon = face.points.map(point => {
+      const polygon = face.points.map((point, index) => {
         for (let axis = 0; axis < 3; axis++) {
           min[axis] = Math.min(min[axis], point[axis]);
           max[axis] = Math.max(max[axis], point[axis]);
         }
         const position = point.map(Math.fround);
-        const key = position.join(',') + '/' + normal.join(',');
+        const uv = face.uvs?.[index] ?? defaultUv;
+        const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '');
         if (!vertices.has(key)) {
           vertices.set(key, positions.length / 3);
           positions.push(...position);
           normals.push(...normal);
+          uvs?.push(...uv);
         }
         return vertices.get(key);
       });
@@ -75,6 +80,7 @@ export function meshBuffers(mesh) {
   return {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
+    ...(uvs && { uvs: Float32Array.from(uvs) }),
     min, max,
     groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
   };
@@ -87,13 +93,24 @@ export function linearColor(hex) {
   });
 }
 
-export function encodeGlb({ positions, normals, groups, min, max }, name) {
+export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
   const materials = [];
   const primitives = [];
+  const textureIds = new Map();
+  const images = [];
   let byteLength = 0;
+
+  function bufferView(bytes, target) {
+    const extra = (4 - bytes.length % 4) % 4;
+    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, ...(target && { target }) });
+    byteLength += bytes.length + extra;
+    buffers.push(bytes);
+    if (extra) buffers.push(Buffer.alloc(extra));
+    return bufferViews.length - 1;
+  }
 
   function accessor(array, type, components, componentType, target, limits = {}) {
     let bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength);
@@ -102,13 +119,8 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
       if (array.BYTES_PER_ELEMENT === 2) bytes.swap16();
       else bytes.swap32();
     }
-    const extra = (4 - bytes.length % 4) % 4;
-    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target });
-    byteLength += bytes.length + extra;
-    buffers.push(bytes);
-    if (extra) buffers.push(Buffer.alloc(extra));
     accessors.push({
-      bufferView: bufferViews.length - 1, componentType, count: array.length / components, type, ...limits,
+      bufferView: bufferView(bytes, target), componentType, count: array.length / components, type, ...limits,
     });
     return accessors.length - 1;
   }
@@ -117,16 +129,25 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
     POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
     NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
   };
+  const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
 
-  for (const { color, indices, key } of groups) {
+  for (const { color, indices, key, texture } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
+    if (texture && !textureIds.has(texture.id)) {
+      textureIds.set(texture.id, images.length);
+      const bytes = png({ width: texture.width, height: texture.height, pixels: graphics.texturePixels(texture) });
+      images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
+    }
     materials.push({
       name: key ?? color,
-      pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1], metallicFactor: 0, roughnessFactor: 0.8 },
+      pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1], metallicFactor: 0, roughnessFactor: 0.8,
+        ...(texture && { baseColorTexture: { index: textureIds.get(texture.id) } }),
+      },
       ...extras,
     });
     primitives.push({
-      attributes, indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
+      attributes: texture ? { ...attributes, TEXCOORD_0: texcoord } : attributes,
+      indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
       ...extras,
     });
@@ -135,6 +156,9 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
     asset: { version: '2.0', generator: `Riffglass ${version}` },
     scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name, mesh: 0 }], meshes: [{ name, primitives }],
     materials, accessors, bufferViews, buffers: [{ byteLength }],
+    ...(images.length && { images, textures: images.map((_, source) => ({ source, sampler: 0 })),
+      samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],
+    }),
   }));
   const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
   const header = Buffer.alloc(12);
@@ -152,16 +176,20 @@ export function encodeGlb({ positions, normals, groups, min, max }, name) {
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();
-  for (const { key, color } of mesh) {
+  const textures = new Map();
+  for (const { key, color, texture } of mesh) {
+    if (texture) textures.set(texture.id, { id: texture.id, width: texture.width, height: texture.height });
     if (!key) continue;
     if (!parts.has(key)) parts.set(key, { key, pieces: 0, colors: new Set() });
     const part = parts.get(key);
     part.pieces++;
     part.colors.add(color);
+    if (texture) (part.textures ??= new Set()).add(texture.id);
   }
   return {
     units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,
-    parts: [...parts.values()].map(part => ({ ...part, colors: [...part.colors] })),
+    parts: [...parts.values()].map(part => ({ ...part, colors: [...part.colors], ...(part.textures && { textures: [...part.textures] }) })),
+    ...(textures.size && { textures: [...textures.values()] }),
   };
 }
 

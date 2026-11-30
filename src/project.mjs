@@ -7,6 +7,7 @@ import { compile, reachable } from './compiler.mjs';
 import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
+import { textureAsset, textureBudget, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
@@ -17,7 +18,7 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -96,9 +97,10 @@ export function parseJson(bytes, path, location) {
   }
 }
 
-function validParts(parts) {
+function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
+    (part.texture === undefined || textures.has(part.texture)) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
@@ -121,7 +123,7 @@ function validValue(value, type) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-export function validateTake(take, path, location, { loadAudio = false } = {}) {
+export function validateTake(take, path, location, { hydrate = false } = {}) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
   const grid = take?.format === 'riffglass.grid-take/1';
   const stage = take?.format === 'riffglass.stage-take/1';
@@ -131,6 +133,7 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
   const scene = take.scene;
+  const textureIds = validateTextureAssets(take.textures, invalid);
   const unseenRigs = new Set();
   if (take.rigs !== undefined) {
     const channels = core.rigChannels(take.format);
@@ -148,6 +151,7 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
   }
   if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1) invalid('invalid track length.');
   if (grid) {
+    if (textureIds.size) invalid('this take profile has no mesh textures.');
     if (!integer(scene?.width, 2, 64) || !integer(scene?.height, 2, 64)) invalid('invalid grid dimensions.');
     let count = 0;
     for (const frame of take.samples) {
@@ -158,7 +162,7 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
       }
     }
   } else if (stage) {
-    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || !scene.assets.every(validParts) ||
+    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || !scene.assets.every(mesh => validParts(mesh, textureIds)) ||
         scene.assets.reduce((parts, mesh) => parts + mesh.length, 0) > 8192) invalid('invalid stage mesh assets.');
     const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
     const coordinate = (value, max) => Number.isFinite(value) && Math.abs(value) <= max;
@@ -189,7 +193,7 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
     if (unseenRigs.size) invalid('a rig binding has no recorded object poses.');
   } else {
     const course = scene?.course;
-    if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key])) ||
+    if (!scene || !['mesh', 'gameMesh', 'arch'].every(key => validParts(scene[key], textureIds)) ||
         !integer(course?.width, 2_000, 60_000) || !integer(course.finish, 3_000, 2_000_000) ||
         !Array.isArray(course.gates) || course.gates.length < 1 || course.gates.length > 64 ||
         !course.gates.every((gate, index) => integer(gate, (course.gates[index - 1] ?? 0) + 1, course.finish - 1)) ||
@@ -220,12 +224,19 @@ export function validateTake(take, path, location, { loadAudio = false } = {}) {
     }
     previous = event.tick;
   }
+  let audio;
   if (take.audio !== undefined) {
     if (!authored) invalid('this take profile does not support game audio tracks.');
-    const audio = decodeGameAudio(take.audio, take.endTick, invalid);
-    if (loadAudio) return { ...take, audio };
+    audio = decodeGameAudio(take.audio, take.endTick, invalid);
   }
-  return take;
+  if (!hydrate) return take;
+  let renderedScene = scene;
+  if (textureIds.size && stage) renderedScene = { ...scene, assets: core.hydrateTextureMeshes(scene.assets, take.textures) };
+  if (textureIds.size && !stage) {
+    const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([scene.mesh, scene.gameMesh, scene.arch], take.textures);
+    renderedScene = { ...scene, mesh, gameMesh, arch };
+  }
+  return { ...take, scene: renderedScene, ...(audio && { audio }) };
 }
 
 export function loadProject(directory, sources = new Map(), {
@@ -272,7 +283,23 @@ export function loadProject(directory, sources = new Map(), {
     const requirements = packages.used(declarations.map(([, declaration]) => declaration.loc.file));
     const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
     const media = new Map();
+    const textures = new Map();
     let mediaBytes = 0;
+    let textureBytes = 0;
+    function readMedia(path, location) {
+      const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
+      if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
+      if (media.has(path)) return media.get(path);
+      const bytes = get(path, mediaLimit, location);
+      if ((mediaBytes += bytes.length) > 2 * mediaLimit) {
+        throw new Diagnostic('RG409', 'The target exceeds the 256 MiB materialized media budget.', location);
+      }
+      if (hash(bytes) !== digest) throw new Diagnostic('RG409', 'Media bytes do not match the pinned digest.', location);
+      const decoded = decodeMedia(bytes, location);
+      inputs.set(path, digest);
+      media.set(path, decoded);
+      return decoded;
+    }
     const evaluator = core.createEvaluator(declarations, {
       readTake(path, location) {
         if (!relativePath(path) || !path.endsWith('.take')) throw new Diagnostic('RG401', 'Expected a project-relative .take path.', location);
@@ -281,23 +308,24 @@ export function loadProject(directory, sources = new Map(), {
         const pinned = /^takes\/objects\/([a-f0-9]{64})\.take$/.exec(path);
         if (pinned && digest !== pinned[1]) throw new Diagnostic('RG305', 'Take bytes do not match the pinned digest.', location);
         inputs.set(path, digest);
-        return validateTake(parseJson(bytes, path, location), path, location, { loadAudio: true });
+        return validateTake(parseJson(bytes, path, location), path, location, { hydrate: true });
       },
-      readMedia(path, location) {
-        const digest = typeof path === 'string' && mediaPath.exec(path)?.[1];
-        if (!digest) throw new Diagnostic('RG409', 'Use the content-addressed path printed by riffglass ingest.', location);
-        if (media.has(path)) return media.get(path);
-        const bytes = get(path, mediaLimit, location);
-        if ((mediaBytes += bytes.length) > 2 * mediaLimit) {
-          throw new Diagnostic('RG409', 'The target exceeds the 256 MiB materialized media budget.', location);
+      readMedia,
+      readTexture(path, location) {
+        if (textures.has(path)) return textures.get(path);
+        const texture = textureAsset(readMedia(path, location), location);
+        textureBytes += texture.width * texture.height * 4;
+        if (textureBytes > textureBudget || textures.size === 256) {
+          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
         }
-        if (hash(bytes) !== digest) throw new Diagnostic('RG409', 'Media bytes do not match the pinned digest.', location);
-        const decoded = decodeMedia(bytes, location);
-        inputs.set(path, digest);
-        media.set(path, decoded);
-        return decoded;
+        textures.set(path, texture);
+        return texture;
       },
     });
+    if (item.type === 'Game') {
+      // Load every reachable texture, including those first used after a state change.
+      for (const [id, decl] of declarations) if (decl.kind === 'input' && decl.type === 'Texture') evaluator.evaluate(id);
+    }
     const value = evaluator.evaluate(item.id);
     let sounds;
     let collisionWorlds;
@@ -325,7 +353,7 @@ export function loadProject(directory, sources = new Map(), {
       const control = declaration.control;
       return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
     }) : undefined;
-    return { item, value, fps, evaluator, language, sounds, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
+    return { item, value, fps, evaluator, language, sounds, textures, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
   }
 
   function game(name) {
