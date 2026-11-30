@@ -1,0 +1,1 @@
+{"format":"riffglass.save/1","game":"main.rg#DockingBay","version":2,"tickRate":12,"schema":"[[\"Record<main.rg#DockState>\",{\"kind\":\"Record\",\"fields\":[[\"armed\",\"Bool\"],[\"won\",\"Bool\"],[\"x\",\"Length\"],[\"z\",\"Length\"]]}],[\"Bool\",{\"kind\":\"Bool\"}],[\"Length\",{\"kind\":\"Length\"}]]","tick":4,"state":{"armed":false,"won":false,"x":-0.615,"z":1}}

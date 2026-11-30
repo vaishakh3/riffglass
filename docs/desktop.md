@@ -33,7 +33,7 @@ Set `desktop.id` and `desktop.version` in the project manifest before distributi
 }
 ```
 
-Projects without a desktop ID use a namespace derived from the project name. Keep the desktop ID, module path and declaration stable across updates to preserve the save location. The authored `saveVersion` still controls compatibility. Portable `.rgsave` files can be moved between compatible builds. [Save format](language.md#save-progress)
+Projects without a desktop ID use a namespace derived from the project name. Keep the desktop ID, module path and declaration stable across updates to preserve the save location. Portable `.rgsave` files can be moved between compatible builds. When a game declares a conversion for the old version, the player applies it on restore and reports the upgrade. [Save format and upgrades](language.md#save-progress)
 
 ## Verify a package
 
@@ -43,6 +43,6 @@ Run the extracted executable with `--smoke-test` to open a hidden window and che
 RIFFGLASS_DESKTOP_TEST=1 node --test test/desktop.test.mjs
 ```
 
-In PowerShell, set `$env:RIFFGLASS_DESKTOP_TEST = '1'` before running the test command. The test launches extracted Switchyard and Docking Bay packages, exercises software fallback, and restores a Docking Bay save after quitting the executable.
+In PowerShell, set `$env:RIFFGLASS_DESKTOP_TEST = '1'` before running the test command. The test launches extracted Switchyard and Docking Bay packages, exercises software fallback, and restores a Docking Bay save after quitting the executable. It also opens a version 1 save captured with commit `4b20cbc` and plays to the dock in the new build. [Native package test](../test/desktop.test.mjs)
 
 These ZIPs are for development and internal testing. macOS packages have an ad-hoc signature and Windows packages are unsigned. Publisher signing, macOS notarization and client OS certification remain release work. [Desktop workflow](../.github/workflows/desktop.yml) · [Release gates](engineering.md)

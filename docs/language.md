@@ -85,6 +85,34 @@ Saves carry the game’s module-path and declaration ID, tick rate, declared sav
 
 Save state supports scalars, exact `Time` and `Fps`, records, enums and nested `List`, `Option` and `Result` values. Files are limited to 64 KiB and state is bounded to 4,096 values and 32 levels of nesting. Target preflight reports `RG423` for unsupported state types, oversized initial state or versions outside 1–2147483647.
 
+#### Upgrade a save
+
+Keep a record that describes the old state and write a pure function that converts it to the next schema. In the game declaration, set the current `saveVersion` and list the conversion handlers.
+
+```text
+record PositionV1(x: Int)
+record Position(x: Length)
+
+fn convertPosition(old: PositionV1) -> Position {
+    return Position(old.x * 1m)
+}
+
+// Inside the game declaration
+saveVersion = 2
+saveMigrations = [saveMigration(1, 2, convertPosition)]
+```
+
+Each listed starting version must have one path to the current version. A handler takes the source version's record and returns the next version's record or `Result<NextState, String>`. Return `Err` to explain why a particular save cannot be upgraded. Versions in an entry are increasing integer literals. A game can declare up to 16 migrations.
+
+Riffglass checks the incoming save's game ID, tick rate, version, and legacy schema before running a handler. A legacy record or enum can have a new name if its complete serialized shape matches. Current-version saves still use their exact schema. The conversion preserves the saved tick and validates the resulting layout without advancing simulation. The player reports the upgrade on restore and writes the current format the next time the player saves.
+
+```sh
+riffglass migrate-save DockingBay player.rgsave --json
+riffglass migrate-save DockingBay player.rgsave --out player-v2.rgsave
+```
+
+The default is a dry run. The report includes the input hash, versions, tick, whether the schema changed, and differences in the top-level state fields. Use `--out` with a new project-relative path to write a separate portable save. MCP clients can make the same read-only check. [Docking Bay migration](../templates/stage/main.rg) · [MCP tools](mcp.md)
+
 ### Game audio and takes
 
 Declare a `sound` and call it from a gameplay system. `tone(hz, duration, endHz)` generates a swept sine with a short attack and a decay. Omit `endHz` for a fixed pitch. Use `riffglass ingest effect.wav` followed by `sound Chime = soundFile("media/objects/<sha256>.rgmedia")` for a recorded effect. WAV assets are materialized before play and embedded in the standalone build.

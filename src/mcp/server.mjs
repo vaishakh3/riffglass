@@ -9,6 +9,7 @@ import { projectService } from './project-service.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
 import { readArtifact } from './history.mjs';
 import { initializeProject, templateNames } from '../templates.mjs';
+import { saveExtension } from '../save-migration.mjs';
 import {
   editInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName, validateJob, waveformInput,
 } from '../workspace-input.mjs';
@@ -99,6 +100,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       });
     tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix.',
       waveformInput, readOnly, ({ target, bins }) => result(project.waveform(target, bins)));
+    tool(server, 'riffglass_save_migration_preview', 'Validate a project-relative portable save against a game and preview its upgrade without writes.',
+      targetInput.extend({ path: z.string().max(499).regex(saveExtension) }), readOnly,
+      ({ target, path }) => result(project.previewSave(target, path)));
 
     if (allowWrite) {
       tool(server, 'riffglass_initialize', 'Scaffold a project in the selected directory without overwriting any existing project files.',

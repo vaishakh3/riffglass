@@ -177,6 +177,9 @@ test('packages and launches both native game styles, verifies an offline rebuild
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await page.getByLabel('Open save file').setInputFiles(saved);
     await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, tick);
+    await page.getByLabel('Open save file').setInputFiles(fileURLToPath(new URL('./fixtures/docking-bay-v1.rgsave', import.meta.url)));
+    await page.locator('#save-status').getByText(/Restored progress at tick 3\. Upgraded save v1 to v2/).waitFor();
+    assert.equal(await page.locator('#ticks').textContent(), 'Tick 3');
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
     await move(page, 'Right', 5);
     await move(page, 'Up', 3);

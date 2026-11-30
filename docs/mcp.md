@@ -65,6 +65,7 @@ A host controls these launch options. Source operations are confined to the sele
 - When source writes are enabled, call `riffglass_edit_apply` with the same argument shape. It checks the revision again before replacing the file. A stale revision produces diagnostic `RG411`.
 - For a film, call `riffglass_preview_frame` with the target name and a zero-based frame. It returns timing and SHA-256 metadata alongside an image content block that a compatible client can display.
 - Call `riffglass_audio_peaks` for per-channel peak levels from the first 30 seconds. Video preflight also reports the position and bounds of picture overlays.
+- Call `riffglass_save_migration_preview` with `{"target":"DockingBay","path":"player.rgsave"}` to check a portable save and preview its upgrade. It returns the input hash, preserved tick, versions, schema change, and state field differences. The path must resolve inside the selected project. This tool is available to read-only sessions. [Save upgrade contract](language.md#upgrade-a-save)
 
 Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
 
@@ -95,7 +96,7 @@ Job results include project-relative output paths. Small artifacts can also be r
 
 Inspect an authored game to discover its named sounds and sample counts. A capture with sound reports `sounds` and `audioCues`. Inspect a film made from that take to read each cue's sound ID, timeline bounds, source offset, speed, gain and pan. Films with sound also report the mix rate and sample count in `playbackAudio`.
 
-Game inspection also lists reachable constant `CollisionWorld` values with their solid and sensor counts and layer masks. [Collision queries](collision.md)
+Game inspection also lists reachable constant `CollisionWorld` values with their solid and sensor counts and layer masks. If a game supports saves, `save.version` and `save.migrations` expose the current version and the declared handler for each upgrade. [Collision queries](collision.md)
 
 Desktop package jobs run with the verified local runtime on macOS arm64 or Windows x64. The result contains the ZIP path, SHA-256 and executable path inside the archive. [Desktop runtime setup](desktop.md)
 

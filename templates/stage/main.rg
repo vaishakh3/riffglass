@@ -59,6 +59,18 @@ video KineticSignal {
 export KineticSignal to "film/kinetic-signal.mp4" at 30fps
 
 record DockState(x: Length, z: Length, armed: Bool = false, won: Bool = false)
+record DockStateV1(x: Int, z: Int, armed: Bool, won: Bool)
+
+fn upgradeDockSave(old: DockStateV1) -> Result<DockState, String> {
+    if old.x < -4 || old.x > 4 || old.z < -4 || old.z > 4 {
+        return Result.Err("The saved cargo is outside the old deck.")
+    }
+    if old.x == 0 && (old.z != 1 || !old.armed) {
+        return Result.Err("The saved cargo is inside the old barricade.")
+    }
+    return Result.Ok(DockState(old.x * 1m, old.z * 1m, old.armed, old.won))
+}
+
 event DockUnlocked()
 event ModuleDocked(moveTick: Int)
 sound DockPower = tone(265, 230ms, endHz = 530)
@@ -156,6 +168,7 @@ game DockingBay {
     draw = drawDock
     tickRate = 12
     saveVersion = 2
+    saveMigrations = [saveMigration(1, 2, upgradeDockSave)]
     instructions = "Move the gold module onto the violet switch and press Action. Cross the opened gate and reach the turquoise dock."
 }
 
