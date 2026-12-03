@@ -22,6 +22,7 @@ Usage: riffglass <command> [target] [options]
   package <game>         Build a desktop game ZIP for this host
   capture <game>         Drive a scripted run and write a take and input replay
   replay <game> <path>   Verify a saved input replay
+  migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
   render-batch <spec>    Deliver variants from local JSON (use - for stdin)
@@ -41,6 +42,7 @@ Options:
   --project <directory>  Use this project (working directory by default)
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
+  --dry-run              Print what migrate would change, as a diff, without writing
   --check                Check formatting or preflight render settings without writes
   --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
   --ticks <number>       Limit a scripted capture
@@ -110,7 +112,7 @@ try {
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
-      template: { type: 'string' },
+      template: { type: 'string' }, 'dry-run': { type: 'boolean' },
       check: { type: 'boolean' },
       input: { type: 'string' },
       port: { type: 'string' },
@@ -119,7 +121,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -234,6 +236,16 @@ try {
       const { bundle } = await import('../src/packages.mjs');
       const packed = bundle(values.project ?? '.');
       report(packed, `Bundled ${packed.name}@${packed.version} → ${packed.output}`);
+    } else if (command === 'migrate') {
+      const { migrateProject } = await import('../src/migrate.mjs');
+      const result = migrateProject(values.project ?? '.', { dryRun: Boolean(values['dry-run']) });
+      const notes = result.findings.map(({ file, line, column, message }) => `${file}:${line}:${column} ${message}`);
+      report(result, result.compatible
+        ? `The project is current for language ${result.language} and toolchain ${result.toolchain}.`
+        : [...notes, ...result.changes.map(change => change.diff), result.dryRun
+          ? `${result.changes.length} file(s) would change. Run riffglass migrate to apply.`
+          : `Migrated ${result.changes.length} file(s). Run riffglass check.`].join('\n'));
+      if (result.dryRun && !result.compatible) process.exitCode = 1;
     } else if (command === 'deps') {
       const { installPackages } = await import('../src/packages.mjs');
       const resolved = installPackages(values.project ?? '.');
