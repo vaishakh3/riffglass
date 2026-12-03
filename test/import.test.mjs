@@ -206,3 +206,20 @@ test('builds an asset from an imported GLB in a clean project and tracks the fil
   const diagnostic = JSON.parse(result.stderr);
   assert.deepEqual([diagnostic.code, diagnostic.location.file, diagnostic.location.line], ['RG443', 'main.rg', 3]);
 });
+
+test('cuts a closed imported mesh and refuses one with a missing face in a Boolean', () => {
+  const whole = exported('box(2m, 2m, 2m)');
+  near(shape(imported(whole, 'model.subtract(box(1m, 1m, 4m))')).volume, 6);
+  near(shape(imported(whole, 'box(1m, 1m, 4m).intersect(model)')).volume, 2);
+  // Dropping the last triangle leaves a hole with three unmatched edges.
+  const size = whole.readUInt32LE(12);
+  const document = JSON.parse(whole.toString('utf8', 20, 20 + size));
+  const indices = document.accessors[document.meshes[0].primitives[0].indices];
+  indices.count -= 3;
+  const holed = glb(document, whole.subarray(20 + size + 8));
+  assert.equal(shape(imported(holed)).triangles, 11);
+  assert.throws(() => imported(holed, 'model.subtract(box(1m, 1m, 4m))'),
+    { code: 'RG302', message: 'Part "model" is not a closed solid: 3 of its edges have no matching face on the other side.' });
+  assert.throws(() => imported(holed, 'box(1m, 1m, 4m).union(model)'),
+    { code: 'RG302', message: 'The mesh given to union is not a closed solid: 3 of its edges have no matching face on the other side.' });
+});

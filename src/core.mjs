@@ -839,7 +839,26 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'subtract':
         case 'intersect':
         case 'union': {
-          const other = a.flatMap(part => partPolygons(part));
+          // A Boolean of a surface with holes has no defined inside, so open inputs are refused rather than guessed at.
+          const closed = (polygons, what) => {
+            const edges = new Map();
+            const id = point => point.map(value => Math.round(value * 1e6)).join(',');
+            for (const polygon of polygons) {
+              const ids = polygon.map(id);
+              ids.forEach((from, index) => {
+                const to = ids[(index + 1) % ids.length];
+                if (from === to) return;
+                edges.set(`${from}>${to}`, (edges.get(`${from}>${to}`) ?? 0) + 1);
+                edges.set(`${to}>${from}`, (edges.get(`${to}>${from}`) ?? 0) - 1);
+              });
+            }
+            let open = 0;
+            for (const count of edges.values()) if (count > 0) open += count;
+            if (open) fault('RG302', `${what} is not a closed solid: ${open} of its edges ${open === 1 ? 'has' : 'have'} no matching face on the other side.`, node.loc);
+            return polygons;
+          };
+          const other = closed(a.flatMap(part => partPolygons(part)), `The mesh given to ${node.name}`);
+          target.forEach((part, index) => closed(partPolygons(part), part.key ? `Part "${part.key}"` : `Part ${index + 1} of this mesh`));
           const cut = part => {
             const { triangles, tooMany } = boolean(node.name, partPolygons(part), other);
             if (tooMany || triangles.length > 4096) fault('RG302', `This ${node.name} needs more than 4,096 faces in one part. Use simpler shapes.`, node.loc);
