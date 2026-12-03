@@ -261,6 +261,8 @@ Timeline sequences concatenate clips. Clip boundaries are half-open. Output fram
 
 ## Delivery profiles
 
+What each format drops from the source, and how damaged inputs are reported, is listed in [Format losses and damaged inputs](formats.md).
+
 | Output | Current subset |
 | --- | --- |
 | GLB | Indexed static colored triangles with shared position and normal buffers, right-handed Y-up meters, positive Z forward in the game |

@@ -62,7 +62,7 @@ jobs:
             echo "RIFFGLASS_CHROME=C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" >> "$GITHUB_ENV"
           fi
       - name: Kill, cancel and resume jobs across Studio and MCP sessions
-        run: node --test --test-concurrency=1 test/recovery.test.mjs test/mcp.test.mjs test/mcp-http.test.mjs test/studio.test.mjs
+        run: node --test --test-concurrency=1 test/recovery.test.mjs test/mcp.test.mjs test/mcp-http.test.mjs test/studio.test.mjs test/malformed.test.mjs
         env:
           RIFFGLASS_MEDIA_TEST: '1'
           RIFFGLASS_MCP_HTTP_TEST: '1'
