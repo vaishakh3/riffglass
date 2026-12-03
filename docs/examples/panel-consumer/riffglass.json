@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "language": "0.1",
   "entry": "main.rg",
   "dependencies": {
     "panel-kit": "panel.rgpack"

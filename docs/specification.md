@@ -126,14 +126,33 @@ Every diagnostic has a stable code, a message, and a source location.
 
 ## Versions and compatibility
 
-Riffglass 0.1 is a pre-1.0 language. A later 0.x release may change the meaning of source, and there is no automatic source migration yet. These are the versioned formats and what happens when one does not match:
+Riffglass 0.1 is a pre-1.0 language. A later 0.x release may change the meaning of source. `riffglass.json` records the language version the source is written in, and `riffglass.lock.json` pins the exact toolchain. These are the versioned formats and what happens when one does not match:
 
 | Format | Version | On mismatch |
 | --- | --- | --- |
 | `riffglass.json` project manifest | `format: 1` | `RG403` |
-| `riffglass.lock.json` | `format: 1`, pinned to the exact toolchain version | `RG403`; run `riffglass deps` to re-resolve |
+| Language | `"language": "0.1"` in the manifest; an absent field reads as `0.1` | `RG403` for any other version |
+| `riffglass.lock.json` | `format: 1`, pinned to the exact toolchain version | `RG403`; run `riffglass migrate` |
 | Recorded take | `riffglass.take/1` | The take is rejected |
 | Game save | The game's `saveVersion` | Upgraded through [`saveMigrations`](language.md#upgrade-a-save), or reported as incompatible |
 | Job journal | `riffglass.job/2`; `riffglass.job/1` is still read | An unreadable entry is reported, not dropped |
 
 A build fingerprint covers the toolchain version, the compiled program, and every pinned input, so output from a different toolchain is never reused as current.
+
+### Migrate a project
+
+`riffglass migrate` upgrades a project written for an earlier toolchain. Preview it first:
+
+```sh
+riffglass migrate --dry-run
+```
+
+The dry run writes nothing. It lists each finding as `file:line:column`, prints a unified diff of every file that would change, and exits 1 while changes are pending. `--json` returns the same findings and diffs as data. `riffglass migrate` then applies exactly those changes, and a second dry run exits 0.
+
+| Step | Change |
+| --- | --- |
+| `manifest-language` | Records `"language"` in `riffglass.json` when it is absent |
+| `lock-toolchain` | Re-pins `riffglass.lock.json` to this toolchain; package hashes are kept and verified by the next `riffglass check` |
+| Source rules | Rewrites calls of a renamed standard function in the entry module and every local module it imports |
+
+Language 0.1 is the first version, so no source rule ships yet. The rewrite itself is tested with a fixture rule. A project that declares a later language than the toolchain reads is refused with `RG403` at the manifest line, and nothing is written. Installed packages are not rewritten; re-bundle a package with the new toolchain. Saves upgrade through `saveMigrations` and `riffglass migrate-save`.

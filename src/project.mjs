@@ -15,6 +15,7 @@ import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typogr
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
 
 export const version = '0.1.0';
+export const language = '0.1';
 export const hash = data => createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
@@ -251,6 +252,9 @@ export function loadProject(directory, sources = new Map(), {
   const lock = parseJson(get('riffglass.lock.json', 64_000), 'riffglass.lock.json');
   if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
     throw new Diagnostic('RG403', 'riffglass.json requires format 1 and an entry .rg file.');
+  }
+  if (manifest.language !== undefined && manifest.language !== language) {
+    throw new Diagnostic('RG403', `This project uses language ${JSON.stringify(manifest.language)}. Riffglass ${version} reads language ${language}.`);
   }
   const packages = lockedPackages(root, manifest, lock);
   let sourceBytes = 0;

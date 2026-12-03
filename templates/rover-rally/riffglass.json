@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "language": "0.1",
   "name": "Rover Rally",
   "entry": "main.rg"
 }
