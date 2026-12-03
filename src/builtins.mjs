@@ -123,6 +123,7 @@ export const meshMethods = {
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
   rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
+  smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
   namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },

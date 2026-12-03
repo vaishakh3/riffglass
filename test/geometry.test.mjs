@@ -175,3 +175,32 @@ test('scatters the documented rock field identically for one seed and differentl
     assert.ok(size[1] >= 0.6 * 0.8 * 0.6 - 1e-9 && size[1] <= 1.4 * 0.8 * 0.6 + 1e-9);
   }
 });
+
+test('smooths normals across faces within the crease angle and keeps sharp edges', async () => {
+  const cylinder = 'revolve([point2(0m, 0m), point2(1m, 0m), point2(1m, 2m), point2(0m, 2m)], 32)';
+  const flat = meshBuffers(mesh(cylinder));
+  const smooth = meshBuffers(mesh(`${cylinder}.smooth()`));
+  assert.ok(smooth.positions.length < flat.positions.length, 'shared corners reuse one vertex');
+  let side = 0;
+  let cap = 0;
+  for (let at = 0; at < smooth.positions.length; at += 3) {
+    const [x, y, z] = smooth.positions.subarray(at, at + 3);
+    const [nx, ny, nz] = smooth.normals.subarray(at, at + 3);
+    near(Math.hypot(nx, ny, nz), 1, 1e-6);
+    if (Math.abs(ny) > 0.5) { near(Math.abs(ny), 1, 1e-6); cap++; }
+    else { near(nx, x, 1e-5); near(nz, z, 1e-5); near(ny, 0, 1e-6); side++; }
+    assert.ok(y >= 0 && y <= 2);
+  }
+  // 32 rim points on each end for the side, and the same again plus a centre for each cap.
+  assert.deepEqual([side, cap], [64, 66]);
+  assert.equal(measure(mesh(`${cylinder}.smooth()`)).open, 0);
+  // A 90° crease keeps a box flat; 180° joins every face.
+  assert.equal(meshBuffers(mesh('box(1m, 1m, 1m).smooth()')).positions.length, 24 * 3);
+  assert.equal(meshBuffers(mesh('box(1m, 1m, 1m).smooth(180deg)')).positions.length, 8 * 3);
+  // Smoothing survives later transforms and passes independent validation.
+  const turned = mesh(`${cylinder}.smooth().rotate(90deg, 0deg, 0deg).at(0m, 1m, 0m)`);
+  assert.equal(turned[0].smooth, 40);
+  const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(turned), 'drum')));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  assert.throws(() => mesh('box(1m, 1m, 1m).smooth(0deg)'), { code: 'RG302' });
+});

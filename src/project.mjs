@@ -114,7 +114,8 @@ function validParts(parts, textures) {
     (part.texture === undefined || textures.has(part.texture)) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
-    /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) :
+    /^#[a-f\d]{6}$/i.test(part.color) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 

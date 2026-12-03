@@ -94,6 +94,34 @@ export function createGraphics(shapeFilmText) {
         ...(part.texture && { uvs: faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
+    if (part.smooth) {
+      // A corner shares one normal across the faces that meet within the crease angle.
+      const limit = Math.cos(part.smooth * Math.PI / 180) - 1e-9;
+      const corners = new Map();
+      const id = point => point.map(value => Math.round(value * 1e6)).join(',');
+      const weighted = polygons.map((points, index) => {
+        let area = [0, 0, 0];
+        for (let at = 1; at + 1 < points.length; at++) {
+          area = area.map((value, axis) => value + cross(minus(points[at], points[0]), minus(points[at + 1], points[0]))[axis]);
+        }
+        for (const point of points) {
+          const key = id(point);
+          if (!corners.has(key)) corners.set(key, []);
+          corners.get(key).push(index);
+        }
+        return area;
+      });
+      for (const [index, face] of result.entries()) {
+        face.normals = polygons[index].map(point => {
+          const sum = [0, 0, 0];
+          for (const other of corners.get(id(point))) {
+            if (dot(result[other].normal, face.normal) >= limit) for (let axis = 0; axis < 3; axis++) sum[axis] += weighted[other][axis];
+          }
+          const length = Math.hypot(...sum);
+          return length > 1e-12 ? sum.map(value => value / length) : face.normal;
+        });
+      }
+    }
     faceCache.set(part, result);
     return result;
   }
@@ -766,7 +794,7 @@ export function createGraphics(shapeFilmText) {
         const start = vertices.length / stride;
         const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
         for (const [index, point] of face.points.entries()) {
-          vertices.push(...point, ...face.normal, ...tint);
+          vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint);
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
         }
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);

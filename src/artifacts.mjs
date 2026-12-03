@@ -55,8 +55,8 @@ export function meshBuffers(mesh) {
     });
     const { indices } = groups.get(group);
     for (const face of graphics.faces(part)) {
-      const normal = face.normal.map(Math.fround);
       const polygon = face.points.map((point, index) => {
+        const normal = (face.normals?.[index] ?? face.normal).map(Math.fround);
         for (let axis = 0; axis < 3; axis++) {
           min[axis] = Math.min(min[axis], point[axis]);
           max[axis] = Math.max(max[axis], point[axis]);
