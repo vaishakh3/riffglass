@@ -11,7 +11,7 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
-  'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
+  'Point2', 'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
   'Socket3D', 'RigidRig', 'Texture',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
@@ -456,6 +456,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           if (node.name === 'color') result = 'String';
         }
         if (target === 'Point3' && ['x', 'y', 'z'].includes(node.name)) result = 'Length';
+        if (target === 'Point2' && ['x', 'y'].includes(node.name)) result = 'Length';
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
         const fields = own(collisionFields, target);
         if (fields) result = own(fields, node.name);

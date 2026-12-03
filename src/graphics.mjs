@@ -65,7 +65,8 @@ export function createGraphics(shapeFilmText) {
     const { kind, size, color, center, sides } = part;
     const [x, y, z] = size.map(value => value / 2);
     let polygons;
-    if (kind === 'box') {
+    if (kind === 'solid') polygons = part.polygons;
+    else if (kind === 'box') {
       const points = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z],
         [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
       polygons = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [3, 7, 6, 2], [0, 1, 5, 4]]

@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { Box3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { initializeProject } from '../src/templates.mjs';
+import validator from 'gltf-validator';
+import { compile } from '../src/compiler.mjs';
+import { core } from '../src/project.mjs';
+import { encodeGlb, meshBuffers } from '../src/artifacts.mjs';
+
+const mesh = body => {
+  const { declarations } = compile('main.rg', () => `const Output = ${body}`);
+  return core.createEvaluator(JSON.parse(JSON.stringify([...declarations]))).evaluate('main.rg#Output');
+};
+
+// Signed volume and edge pairing prove a closed, outward-facing surface.
+function measure(parts) {
+  const { positions, groups, min, max } = meshBuffers(parts);
+  const point = index => [positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]];
+  const id = index => point(index).map(value => value.toFixed(4)).join(',');
+  const edges = new Map();
+  let volume = 0;
+  let triangles = 0;
+  for (const { indices } of groups) for (let at = 0; at < indices.length; at += 3) {
+    const [a, b, c] = [point(indices[at]), point(indices[at + 1]), point(indices[at + 2])];
+    volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    triangles++;
+    for (const [from, to] of [[0, 1], [1, 2], [2, 0]]) {
+      const key = `${id(indices[at + from])}>${id(indices[at + to])}`;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  const open = [...edges].filter(([key, count]) => count !== 1 || edges.get(key.split('>').reverse().join('>')) !== 1).length;
+  return { volume, triangles, open, min, max };
+}
+const near = (actual, expected, tolerance = 1e-4) =>
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
+
+const L = '[point2(0m, 0m), point2(2m, 0m), point2(2m, 1m), point2(1m, 1m), point2(1m, 3m), point2(0m, 3m)]';
+
+test('extrudes a concave profile into a closed solid with the profile area times depth', async () => {
+  const solid = mesh(`extrude(${L}, 0.5m)`);
+  const { volume, open, triangles, min, max } = measure(solid);
+  near(volume, 4 * 0.5);
+  assert.equal(open, 0);
+  assert.equal(triangles, 4 * 2 + 6 * 2);
+  assert.deepEqual([min, max], [[0, 0, -0.25], [2, 3, 0.25]]);
+  // A clockwise outline describes the same solid.
+  const reversed = mesh(`extrude([point2(0m, 3m), point2(1m, 3m), point2(1m, 1m), point2(2m, 1m), point2(2m, 0m), point2(0m, 0m)], 0.5m)`);
+  near(measure(reversed).volume, 2);
+  const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(solid), 'bracket')));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+});
+
+test('revolves a profile about Y into a closed solid, including points on the axis', () => {
+  // A cone: the 64-gon volume is (1/3)·h·area of the inscribed polygon.
+  const cone = measure(mesh('revolve([point2(0m, 0m), point2(1m, 0m), point2(0m, 2m)], 64)'));
+  near(cone.volume, 2 / 3 * (64 / 2) * Math.sin(2 * Math.PI / 64));
+  assert.equal(cone.open, 0);
+  // A washer: a rectangle away from the axis leaves a hole.
+  const washer = measure(mesh('revolve([point2(1m, 0m), point2(2m, 0m), point2(2m, 1m), point2(1m, 1m)], 32)'));
+  near(washer.volume, 3 * (32 / 2) * Math.sin(2 * Math.PI / 32));
+  assert.equal(washer.open, 0);
+  near(washer.min[1], 0); near(washer.max[1], 1); near(washer.max[0], 2);
+});
+
+test('rotates and scales any mesh about its origin while keeping volume, keys and paint', () => {
+  const turned = mesh('box(2m, 1m, 4m).at(3m, 0m, 0m).namedPart("deck").paint("#ff0000").rotate(0deg, 90deg, 0deg)');
+  const { volume, open, min, max } = measure(turned);
+  near(volume, 8); assert.equal(open, 0);
+  // +X moves to −Z under a 90° turn about Y.
+  [[-2, -0.5, -4], [2, 0.5, -2]].forEach((corner, at) => corner.forEach((value, axis) => near([min, max][at][axis], value)));
+  assert.deepEqual([turned[0].key, turned[0].color, turned[0].kind], ['deck', '#ff0000', 'solid']);
+  const wheel = measure(mesh('wheel(1m, 0.5m, 12).rotate(30deg, 45deg, 60deg).scale(2, 3, 4)'));
+  near(wheel.volume, measure(mesh('wheel(1m, 0.5m, 12)')).volume * 24, 1e-3);
+  assert.equal(wheel.open, 0);
+  near(measure(mesh(`merge([extrude(${L}, 1m), box(1m, 1m, 1m).at(5m, 0m, 0m)]).scale(1, 1, 2)`)).volume, 10);
+});
+
+test('reports degenerate profiles and out-of-range transforms', () => {
+  const fails = (body, message) => assert.throws(() => mesh(body), error => error.code === 'RG302' && message.test(error.message), body);
+  fails('extrude([point2(0m, 0m), point2(1m, 0m)], 1m)', /3–256 points/);
+  fails('extrude([point2(0m, 0m), point2(1m, 0m), point2(2m, 0m)], 1m)', /encloses no area/);
+  fails('extrude([point2(0m, 0m), point2(0m, 0m), point2(1m, 1m)], 1m)', /repeats point 1/);
+  fails('extrude([point2(0m, 0m), point2(2m, 2m), point2(2m, 0m), point2(0m, 2m)], 1m)', /crosses itself between edges 1 and 3/);
+  fails(`extrude(${L}, 0m)`, /depth/);
+  fails('revolve([point2(0m - 1m, 0m), point2(1m, 0m), point2(0m, 2m)])', /x ≥ 0/);
+  fails('revolve([point2(0m, 0m), point2(1m, 0m), point2(0m, 2m)], 2)', /sides/);
+  fails('box(1m, 1m, 1m).scale(0, 1, 1)', /Scale factors/);
+  assert.throws(() => mesh('box(1m, 1m, 1m).rotate(90, 0deg, 0deg)'), { code: 'RG204' });
+});
+
+test('builds the documented lamp from a clean project and loads its named parts in Three.js', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-lamp-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  writeFileSync(join(root, 'main.rg'), readFileSync(new URL('../docs/examples/lamp-post.rg', import.meta.url)));
+  const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+  const build = () => {
+    const result = spawnSync(process.execPath, [cli, 'build', 'StreetLamp', '--project', root, '--json'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout)[0];
+  };
+  const built = build();
+  const bytes = readFileSync(join(root, built.output));
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  scene.updateMatrixWorld(true);
+  const parts = [];
+  scene.traverse(object => { if (object.isMesh) parts.push(object.material.userData.riffglassPart); });
+  assert.deepEqual(parts, ['base', 'pole', 'bracket', 'shade']);
+  const box = new Box3().setFromObject(scene);
+  near(box.min.y, 0); near(box.max.y, 3);
+  near(box.min.x, -0.3);
+  // The 45° shade spans its diagonal: 0.8 + 0.2·√2/2.
+  near(box.max.x, 0.8 + 0.1 * Math.SQRT2);
+  const manifest = JSON.parse(readFileSync(join(root, built.manifest)));
+  assert.deepEqual(manifest.asset.parts.map(part => part.key), ['base', 'pole', 'bracket', 'shade']);
+  // A second build from the same source is byte-identical.
+  rmSync(join(root, 'build'), { recursive: true, force: true });
+  rmSync(join(root, built.output), { force: true });
+  build();
+  assert.deepEqual(readFileSync(join(root, built.output)), bytes);
+});
