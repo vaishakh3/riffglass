@@ -1,0 +1,135 @@
+# Release evidence
+
+This file tracks what Riffglass can claim for 1.0 and what it cannot yet claim. Each row names the PRD requirement, the evidence that exists in this repository, and what is still missing. A claim belongs in the README only when its row is **Verified**.
+
+Status values:
+
+- **Verified** — a test or published measurement in this repository covers the requirement on the hosts named.
+- **Partial** — part of the requirement is implemented and tested; the missing part is listed.
+- **Missing** — no implementation or no evidence.
+
+Package version: `0.1.0`. Riffglass is a prototype. No gate below is closed.
+
+## Test hosts
+
+| Host | What runs | Workflow |
+| --- | --- | --- |
+| Ubuntu, Node 22 and 24, FFmpeg, Chromium (Node 24 only) | Whole suite with media, MCP HTTP, and Studio profiles | [Conformance](../../.github/workflows/ci.yml) |
+| macOS 15 arm64, Node 24, Chrome | Native desktop packaging, film presets, job recovery, MCP, Studio | [Desktop](../../.github/workflows/desktop.yml) |
+| Windows Server 2025 x64, Node 24, Chrome | Same as macOS | [Desktop](../../.github/workflows/desktop.yml) |
+
+Not covered on any host: a physical GPU, physical game controllers, screen readers, Linux native desktop packaging (no pinned runtime for Linux), and FFmpeg builds other than the ones the hosts install. Media import also runs on FFmpeg 4.4 on a local Ubuntu 22.04 machine.
+
+## Gates
+
+| Gate | Status | Closed by | Open |
+| --- | --- | --- | --- |
+| R1 Language conformance | Partial | Typing, units, effects, cycles, checkpoint, missing and ambiguous events, indirect host calls, save migrations | Published specification of evaluation order and versioning, user-defined generics, source and package migrations, CI compilation of every documentation example |
+| R2 Asset quality | Partial | GLB validated and rendered through Three.js, bridge variants, texture embedding, dependent rebuilds | UV packing, tangents and normal maps, PBR beyond base color, baking, simplification, skeletal rigs, skins, morphs, Booleans, malformed-input matrix, documented losses |
+| R3 Film production | Partial | Out-of-order capture, retimed seeking, decoded delivery, forced termination and resume, stems, captions, masks | 30-second Rover Rally trailer, Rec.709 color qualification, generalized animation and lighting, independent footage-and-narration brief by a creator |
+| R4 Playable games | Partial | Rally, grid, and 3D stage games, saves, input remapping, replay, takes, rebinds, native packaging on macOS and Windows | General ECS, dynamic physics, tilemaps, HUD and menus, localization, game audio buses, full Rover Rally 2D and 3D loops with menus, scoring, pause, and best times |
+| R5 Authoring and distribution | Partial | CLI, locked packages, offline builds, Studio edits, LSP, MCP, recoverable jobs | Asset browser, hierarchy, curves, registry, extension SDK, accessibility qualification, installers, independent creators’ projects |
+| R6 Supported release | Missing | — | Support matrix, performance budgets, license and codec decision, security review, installers, support policy, 30 clean builds, creator trials |
+
+## Requirements
+
+### Language (L) and time and determinism (T)
+
+| ID | Status | Evidence | Open |
+| --- | --- | --- | --- |
+| L01 | Partial | [language tests](../../test/language.test.mjs), [conformance](../../test/conformance.test.mjs) | User-defined generics; published evaluation-order and versioning specification |
+| L02 | Partial | Unit and control diagnostics in [conformance](../../test/conformance.test.mjs) and [controls](../../test/controls.test.mjs) | Typed transforms and pixel-to-world conversions are not specified as a whole |
+| L03 | Partial | [controls](../../test/controls.test.mjs), [Studio](../../test/studio.test.mjs) | Scene templates with composable modules |
+| L04 | Partial | Indirect host call and tick-context tests in [conformance](../../test/conformance.test.mjs) and [language](../../test/language.test.mjs) | Extension interfaces do not exist |
+| L05 | Partial | Collision, audio, typography, masks | Mesh operations, state machines, tilemaps, character controllers, camera packages |
+| L06 | Partial | Save migrations with dry run in [game saves](../../test/game-saves.test.mjs); locked packages in [packages](../../test/packages.test.mjs) | Source and package format migration tool; toolchain pinning |
+| T01 | Partial | Repeatable geometry and dependent invalidation in [conformance](../../test/conformance.test.mjs) and [packages](../../test/packages.test.mjs) | Concurrency and job-order matrix |
+| T02 | Verified (Linux) | Out-of-order checkpoint window, fractional-rate boundaries in [conformance](../../test/conformance.test.mjs) and [scene](../../test/scene.test.mjs) | — |
+| T03 | Partial | Fixed-tick input and event ordering in [game input](../../test/game-input.test.mjs) | Render interpolation and stall behavior are not specified |
+| T04 | Partial | Input replay with drift detection and baked takes in [conformance](../../test/conformance.test.mjs), [grid](../../test/grid.test.mjs), [scene](../../test/scene.test.mjs) | External events |
+| T05 | Partial | Exact PCM and frame comparisons across tests | Published per-output reproducibility contract; GPU tolerances on real GPUs |
+| T06 | Partial | Missing inputs, incompatible takes, cycles in [conformance](../../test/conformance.test.mjs) | Structured debug log with seeds and capabilities |
+
+### Scenes (S) and assets (A)
+
+| ID | Status | Evidence | Open |
+| --- | --- | --- | --- |
+| S01 | Partial | Parented motion, parent-cycle diagnostics in [scene](../../test/scene.test.mjs) | Templates, instances, overrides, save bindings |
+| S02 | Partial | Both projections, depth, masks, instancing | PBR, skinning, morphs, shadows, environment light, post-processing |
+| S03 | Partial | Software and WebGL agreement in [masks](../../test/masks.test.mjs), [typography](../../test/typography.test.mjs) | Fallback diagnostics for unsupported features |
+| S04 | Partial | Linear-light compositing, straight alpha, BT.709 delivery cache | Validated Rec.709 pipeline and reference suite |
+| S05 | Partial | Hierarchical tracks shared by game takes and film | Blending, additive layers, rig tracks |
+| A01 | Partial | Box and wheel generators, vector shapes | Extrusion, revolution, Booleans, scattering |
+| A02 | Partial | UV projection, LODs, collision proxies in [assets](../../test/assets.test.mjs), [textures](../../test/textures.test.mjs), [collision](../../test/collision3d.test.mjs) | Tangents, UV packing, baking, simplification, degeneracy reports |
+| A03 | Partial | Directional sprite atlases with pivots | Rig, skin, morph, and clip import |
+| A04 | Partial | Named variants, part keys, hashes in [assets](../../test/assets.test.mjs) | Licenses in output metadata |
+| A05 | Verified (Linux, macOS; Windows see recovery below) | Cache, batch, cancel, retry in [batch](../../test/batch.test.mjs), [recovery](../../test/recovery.test.mjs), [packages](../../test/packages.test.mjs) | AI-generated import provenance is untested |
+
+### Film (V) and games (G)
+
+| ID | Status | Evidence | Open |
+| --- | --- | --- | --- |
+| V01 | Partial | Cuts, dissolves, trims, retimes, nesting in [compositor](../../test/compositor.test.mjs), [conformance](../../test/conformance.test.mjs) | Markers, easing curves, shot templates, camera sequencing as tracks |
+| V02 | Partial | Shaping, fallback fonts, safe areas, masks, captions in [typography](../../test/typography.test.mjs), [subtitles](../../test/subtitles.test.mjs), [masks](../../test/masks.test.mjs) | Parameterized landscape and portrait layouts for one composition |
+| V03 | Partial | Buses, automation, stems, peak metering in [audio bus](../../test/audio-bus.test.mjs), [long audio](../../test/long-audio.test.mjs) | Loudness metering; waveform editing |
+| V04 | Partial | Checkpoints, cancel, resume, MP4, PNG, WAV in [recovery](../../test/recovery.test.mjs), [media](../../test/media.test.mjs) | Shot-range delivery; certified encoder matrix |
+| V05 | Verified (Linux) | [batch](../../test/batch.test.mjs) | — |
+| V06 | Verified (Linux, macOS, Windows) | [render quality](../../test/render-quality.test.mjs) | — |
+| G01 | Partial | Action input, sensors, typed rules | Components, queries, scene loading, state machines |
+| G02 | Partial | Grid game, 3D swept boxes, raycasts | Tilemaps, rigid bodies, skeletal animation, navigation |
+| G03 | Partial | Saves, remapping, positional sound | Menus, HUD, settings, localization |
+| G04 | Partial | Web packages; native on macOS and Windows in [desktop](../../test/desktop.test.mjs) | Profiling output; Linux native |
+| G05 | Partial | Captures and take pinning | Capture permissions and inspector |
+| G06 | Missing | — | Seeded level generation with validation |
+
+### Authoring (D), packaging (P), and operations (N)
+
+| ID | Status | Evidence | Open |
+| --- | --- | --- | --- |
+| D01 | Partial | Source, viewport, inspector, timeline, waveform, jobs in [Studio](../../test/studio.test.mjs) | Asset browser, hierarchy, curves, replay view |
+| D02 | Partial | Literal edits with stale-revision rejection, undo and redo | Timeline edits as source changes |
+| D03 | Partial | [LSP](../../test/lsp.test.mjs), VS Code extension | Quick fixes; certified third-party editor |
+| D04 | Partial | CLI check, format, build, render, package; games package before any take | `test` and `play` workflow equivalence statement |
+| D05 | Partial | Cancellable, resumable jobs; last validated delivery preserved | Hot-reload state rules; recovery of unsaved Studio edits |
+| D06 | Partial | Event and frame inspection | Tick stepping, state diffs, performance traces |
+| D07 | Missing | Roles and labels are used by Studio tests | Keyboard, contrast, reduced-motion, and assistive-tool qualification |
+| P01 | Partial | Lockfile, local packages, archives in [packages](../../test/packages.test.mjs) | Workspaces, registry |
+| P02 | Partial | Delivery manifests with fingerprints | Storage and merge guidance |
+| P03 | Partial | GLB, PNG, JPEG, WAV, MP4, WebVTT, SRT are tested | Published interchange matrix with losses |
+| P04 | Missing | — | Extension interfaces |
+| P05 | Partial | Pins for media and fonts | License metadata, attribution checks, example extension |
+| N01 | Missing | Host calls are rejected by the language | Trust decision and sandbox |
+| N02 | Partial | Size limits, path checks, digest checks on archives and media | Security contact and patch process |
+| N03 | Verified (Linux, macOS); Partial (Windows) | See job recovery below | Windows encoder-interruption case |
+| N04 | Partial | Everything runs locally; there is no telemetry | Support bundle |
+| N05 | Partial | Benchmarks under [docs/benchmarks](../benchmarks/README.md) | Per-stage profiles and budgets |
+
+## Job recovery (N03, V04, A05, D05)
+
+| Case | Test | Linux | macOS | Windows |
+| --- | --- | --- | --- | --- |
+| Accepted jobs are journaled; `riffglass.job/1` histories stay readable | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
+| Damaged journals, plans, and leases are ignored | [recovery](../../test/recovery.test.mjs) | Pass | See CI | Pass |
+| A reused process ID is not treated as the owning session | [recovery](../../test/recovery.test.mjs) | Pass | Pass | See CI |
+| Concurrent submissions from separate sessions run one at a time | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
+| Cancellation from another session | [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
+| Session killed during frame generation; resume reuses verified frames; changed plan gives `RG411` | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
+| Session killed during encoding; previous delivery is byte-identical | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Not run: the test replaces the encoder with a shell script |
+| Session killed during a batch; delivered variants are reused; edited spec is rejected | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
+| Studio Resume control starts a new attempt linked by `retryOf` | [Studio](../../test/studio.test.mjs) | Pass | Pass | See CI |
+
+“See CI” marks a case whose first run on that host failed for a reason in the test or checkout rather than the product, and whose fix is awaiting its first green run. Replace it with the result.
+
+## Release metrics
+
+None of the PRD section 14 metrics has been measured to its definition.
+
+| Metric | Status | What exists |
+| --- | --- | --- |
+| Cross-output revision time against Three.js with 8–12 users | Missing | A scripted workflow benchmark exists; no people have been timed |
+| First independent delivery within 45 minutes for 80% of participants | Missing | — |
+| Edit feedback at or below 1 second at the 95th percentile | Partial | [Studio controls benchmark](../benchmarks/studio-controls.json) on one machine |
+| 60 fps games with 95th-percentile frame time at or below 20 ms over five minutes | Missing | Short browser benchmarks without a GPU |
+| 1080p delivery on both Studio hosts and 4K on Linux | Partial | Presets are decoded in CI on all three hosts using small fixtures; the reference trailer does not exist |
+| Repeatability and sync | Partial | Exact PCM and frame tests; no published matrix |
+| Thirty clean end-to-end builds | Missing | — |
