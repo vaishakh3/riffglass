@@ -208,29 +208,43 @@ export Reel to "reel.mp4" at rate(30000, 1001)
 const recoveryOperation = { kind: 'render', target: 'Reel', size: '640x360', spatial: 2, temporal: 4 };
 
 test('serializes separate MCP writers and honours cancellation from another session', { timeout: 60_000 }, async t => {
+  // Step times are printed so a slow host shows where a hand-off between sessions waited.
+  const began = performance.now();
+  const steps = [];
+  const mark = name => steps.push(`${name} ${Math.round(performance.now() - began)}`);
+  t.after(() => t.diagnostic(`Hand-off steps (ms since start): ${steps.join(', ')}`));
   const directory = workspace(t, 'motion');
   writeFileSync(join(directory, 'main.rg'), recoverySource.replace('410ms', '12s'));
   const one = await connect(modern, directory, '--allow-jobs');
   const two = await connect('legacy', directory, '--allow-jobs', '--allow-write');
+  mark('connected');
   try {
     const { id } = await one.success('job_start', { operation: { ...recoveryOperation, pngOnly: true } });
     assert.equal((await two.success('job_status', { id })).status, 'running');
     const queued = await two.success('job_start', { operation: { kind: 'render', target: 'Reel', frame: 0, size: '128x72' } });
     assert.equal(queued.status, 'queued');
+    mark('queued');
     const source = await two.success('source_read', { path: 'main.rg' });
     const edit = await two.call('edit_apply', {
       path: source.path, expectedSha256: source.sha256, text: source.text.replace('RECOVERY', 'RENDER'),
     });
     assert.equal(edit.structuredContent.diagnostics[0].code, 'RG412');
+    mark('edit refused');
     assert.equal((await two.success('job_cancel', { id })).status, 'cancelling');
+    mark('cancel asked');
     const first = await two.success('job_wait', { id, waitMs: 5000 });
+    mark(`first ${first.status}`);
     assert.equal(first.status, 'cancelled');
     assert.equal(first.resumable, true);
     const second = await one.success('job_wait', { id: queued.id, waitMs: 5000 });
+    mark(`second ${second.status}`);
     assert.equal(second.status, 'succeeded');
     assert.equal(second.result.frame, 0);
     assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), source.text);
-  } finally { await Promise.all([one.close(), two.close()]); }
+  } finally {
+    await Promise.all([one.close(), two.close()]);
+    mark('closed');
+  }
 });
 
 test('resumes a killed delivery with the same source and verified PNGs, and refuses a different revision', {
