@@ -16,14 +16,21 @@ function linuxStat(pid) {
 }
 
 // The operating system reuses process IDs. A start time tells a recorded process from a later one with its number.
+// Asking Windows starts a shell, so its answers are kept longer.
+const startLifetime = process.platform === 'win32' ? 10_000 : 1000;
+
 export function processStart(pid) {
   if (!validPid(pid)) return;
   const cached = starts.get(pid);
-  if (cached && (pid === process.pid || Date.now() - cached.at < 1000)) return cached.value;
+  if (cached && (pid === process.pid || Date.now() - cached.at < startLifetime)) return cached.value;
   let value;
   try {
     if (process.platform === 'linux') value = linuxStat(pid).start;
-    else if (process.platform !== 'win32') {
+    else if (process.platform === 'win32') {
+      const listed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`], { encoding: 'utf8', timeout: 8000, windowsHide: true });
+      if (listed.status === 0) value = listed.stdout.trim();
+    } else {
       const listed = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000, env: { PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC' } });
       if (listed.status === 0) value = listed.stdout.trim().replace(/\s+/g, ' ');
     }

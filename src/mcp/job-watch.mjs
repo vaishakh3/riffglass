@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { Worker, isMainThread, workerData } from 'node:worker_threads';
 
 // Rendering and encoding block the worker's main thread, so a session that dies mid-frame is noticed here instead.
@@ -14,8 +15,11 @@ if (!isMainThread && Number.isInteger(workerData?.session)) {
   };
   setInterval(() => {
     if (!gone()) return;
-    // The job is its own process group, which includes a running encoder.
-    try { process.kill(process.platform === 'win32' ? process.pid : -process.pid, 'SIGTERM'); }
-    catch { process.kill(process.pid, 'SIGKILL'); }
+    // Stop the job's whole process tree, which includes a running encoder.
+    try {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(process.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 });
+      else process.kill(-process.pid, 'SIGTERM');
+    } catch { /* Fall through to stopping this process alone. */ }
+    process.kill(process.pid, 'SIGKILL');
   }, 200);
 }
