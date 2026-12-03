@@ -112,3 +112,14 @@ test('bundles, installs and builds the package guide example from its published 
   run(consumer, 'build', 'Panel');
   assert.equal(readFileSync(join(consumer, 'build', 'assets', 'panel.glb')).subarray(0, 4).toString(), 'glTF');
 });
+
+test('checks every standalone source in docs/examples, linked from a page', t => {
+  const folder = join(repository, 'docs', 'examples');
+  const pages = readdirSync(join(repository, 'docs')).filter(name => name.endsWith('.md'))
+    .map(name => readFileSync(join(repository, 'docs', name), 'utf8')).join('\n');
+  for (const name of readdirSync(folder).filter(name => name.endsWith('.rg'))) {
+    assert.ok(pages.includes(`examples/${name}`), `No documentation page links to examples/${name}.`);
+    if (name === 'media.rg') continue; // Needs ingested media; compiled through its excerpts above.
+    run(standalone(t, readFileSync(join(folder, name), 'utf8')), 'check');
+  }
+});
