@@ -108,13 +108,18 @@ function validPolygons({ polygons, size }) {
       point.every((value, axis) => Number.isFinite(value) && Math.abs(value) <= size[axis] / 2 + 1e-6)));
 }
 
+function validMaterial(material) {
+  return material === undefined || material && [material.metallic, material.roughness].every(value =>
+    Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive);
+}
+
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.texture === undefined || textures.has(part.texture)) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
-    /^#[a-f\d]{6}$/i.test(part.color) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
+    /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }

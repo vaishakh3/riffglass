@@ -204,3 +204,27 @@ test('smooths normals across faces within the crease angle and keeps sharp edges
   assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
   assert.throws(() => mesh('box(1m, 1m, 1m).smooth(0deg)'), { code: 'RG302' });
 });
+
+test('exports metallic, roughness and emissive surface values as glTF materials', async () => {
+  const lamp = mesh(`merge([
+    box(1m, 1m, 1m).paint("#b87333").material(1, 0.25).namedPart("frame"),
+    box(0.5m, 0.5m, 0.5m).at(0m, 1m, 0m).paint("#fff2c0").material(0, 0.9, "#ffcc66").namedPart("bulb"),
+    box(0.2m, 0.2m, 0.2m).at(0m, 2m, 0m).namedPart("cap")
+  ])`);
+  const bytes = new Uint8Array(encodeGlb(meshBuffers(lamp), 'lamp'));
+  const report = await validator.validateBytes(bytes);
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true);
+  const { materials } = JSON.parse(Buffer.from(bytes.buffer, bytes.byteOffset + 20, length).toString());
+  const named = Object.fromEntries(materials.map(material => [material.name, material]));
+  assert.deepEqual([named.frame.pbrMetallicRoughness.metallicFactor, named.frame.pbrMetallicRoughness.roughnessFactor], [1, 0.25]);
+  assert.equal(named.frame.emissiveFactor, undefined);
+  near(named.bulb.emissiveFactor[0], 1, 1e-9);
+  near(named.bulb.emissiveFactor[2], ((0.4 + 0.055) / 1.055) ** 2.4, 1e-9);
+  assert.deepEqual([named.cap.pbrMetallicRoughness.metallicFactor, named.cap.pbrMetallicRoughness.roughnessFactor], [0, 0.8]);
+  // The values survive later transforms.
+  assert.deepEqual(mesh('box(1m, 1m, 1m).material(1, 0.25).rotate(0deg, 30deg, 0deg)')[0].material,
+    { metallic: 1, roughness: 0.25, emissive: '#000000' });
+  assert.throws(() => mesh('box(1m, 1m, 1m).material(1.5, 0.2)'), { code: 'RG302' });
+  assert.throws(() => mesh('box(1m, 1m, 1m).material(1, 0.2, "amber")'));
+});

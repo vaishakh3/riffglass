@@ -843,6 +843,13 @@ export function createCore(collisionFactory = createCollision3d) {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));
         }
+        case 'material': {
+          if (![a, b].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+            fault('RG302', 'Metallic and roughness must be from 0 to 1.', node.loc);
+          }
+          const emissive = meshColor(c, node.loc);
+          return target.map(part => ({ ...part, material: { metallic: a, roughness: b, emissive } }));
+        }
         case 'namedPart':
           if (!validPartKey(a)) fault('RG430', 'Use a stable part key of up to 128 characters with slash-separated identifiers.', node.loc);
           if (target.some(part => part.key)) fault('RG430', 'Use .namespaceParts() to keep the keys on a named mesh.', node.loc);

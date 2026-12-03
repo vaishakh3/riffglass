@@ -49,9 +49,11 @@ export function meshBuffers(mesh) {
   const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
     const base = part.key ? `${part.key}:${part.color}` : part.color;
-    const group = part.texture ? `${base}:${part.texture.id}` : base;
+    const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
+    const group = part.texture ? `${surface}:${part.texture.id}` : surface;
     if (!groups.has(group)) groups.set(group, {
-      color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }), indices: [],
+      color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
+      ...(part.material && { material: part.material }), indices: [],
     });
     const { indices } = groups.get(group);
     for (const face of graphics.faces(part)) {
@@ -132,7 +134,7 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
   };
   const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
 
-  for (const { color, indices, key, texture } of groups) {
+  for (const { color, indices, key, texture, material } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
     if (texture && !textureIds.has(texture.id)) {
       textureIds.set(texture.id, images.length);
@@ -141,9 +143,11 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
     }
     materials.push({
       name: key ?? color,
-      pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1], metallicFactor: 0, roughnessFactor: 0.8,
+      pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1],
+        metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
         ...(texture && { baseColorTexture: { index: textureIds.get(texture.id) } }),
       },
+      ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
       ...extras,
     });
     primitives.push({
