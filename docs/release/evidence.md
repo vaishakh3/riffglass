@@ -37,7 +37,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 
 | ID | Status | Evidence | Open |
 | --- | --- | --- | --- |
-| L01 | Partial | [language tests](../../test/language.test.mjs), [conformance](../../test/conformance.test.mjs) | User-defined generics; published evaluation-order and versioning specification |
+| L01 | Partial | [language tests](../../test/language.test.mjs), [conformance](../../test/conformance.test.mjs) | Generic records and enums (functions only today) |
 | L02 | Partial | Unit and control diagnostics in [conformance](../../test/conformance.test.mjs) and [controls](../../test/controls.test.mjs) | Typed transforms and pixel-to-world conversions are not specified as a whole |
 | L03 | Partial | [controls](../../test/controls.test.mjs), [Studio](../../test/studio.test.mjs) | Scene templates with composable modules |
 | L04 | Partial | Indirect host call and tick-context tests in [conformance](../../test/conformance.test.mjs) and [language](../../test/language.test.mjs) | Extension interfaces do not exist |
