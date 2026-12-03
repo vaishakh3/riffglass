@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
+  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -27,7 +27,7 @@ const heavy = { kind: 'render', target: 'Reel', size: '640x360', spatial: 2, tem
 const frame = index => ({ kind: 'render', target: 'Reel', frame: index, size: '128x72' });
 
 function project(t, source = reel('410ms')) {
-  const root = mkdtempSync(join(tmpdir(), 'riffglass-recovery-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'riffglass-recovery-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initializeProject(root, 'motion');
   writeFileSync(join(root, 'main.rg'), source);
