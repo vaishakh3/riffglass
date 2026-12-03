@@ -12,7 +12,7 @@ riffglass ingest slate.png
 
 Rename the three printed declarations to `reel`, `voice`, and `slate` and paste them into `main.rg`. For this edit, use footage at least one second long.
 
-```text
+```riffglass excerpt=examples/media.rg
 video LaunchCut {
     let shot = footage(reel, sound = false)
         .trim(250ms, 1s)
@@ -42,7 +42,7 @@ Use one `%d` or `%0Nd` placeholder in a project-relative PNG or JPEG pattern. Im
 
 Rename the import's printed declaration to `plates`. Add a clip next to footage or artwork already in the edit.
 
-```text
+```riffglass excerpt=examples/media.rg
 const plateRate = rate(30000, 1001)
 video Flight {
     let opening = footage(reel, sound = false).trim(0s, seconds(15, plateRate))

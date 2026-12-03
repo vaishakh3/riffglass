@@ -2,7 +2,7 @@
 
 Use an immutable `CollisionWorld` from a fixed-tick game system. It supports swept box movement, overlap tests, raycasts, and sensor volumes. Positions use right-handed, Y-up meters, with movement and collider bounds quantized to millimeters. The same implementation runs in the CLI, browser, and desktop player.
 
-```text
+```riffglass
 const barrier = box(0.2m, 2m, 4m)
 const walls = meshColliders("barrier", barrier, point3(3m, 1m, 0m))
 const world = collisionWorld(walls.append(

@@ -119,7 +119,7 @@ Use `npm run demo -- --png-only` for a PNG sequence and WAV. The demo writes to 
 
 This is the full checkpoint edit from [Rover Rally’s source](templates/rover-rally/main.rg). The type checker follows the event schema from the race rule into the film.
 
-```text
+```riffglass excerpt=templates/rover-rally/main.rg
 input race = takeFile("takes/final.take")
 
 video CheckpointShot {

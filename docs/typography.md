@@ -2,7 +2,7 @@
 
 Film title cards, labels, and burned-in captions can use shaped Unicode text. The default fallback stack supplies Noto Sans, Noto Sans Arabic, and Noto Sans Devanagari. An unstyled row uses the original bitmap lettering when all its characters are covered by that font. Use `.withTypography(typography())` for shaped type throughout an edit. [Bundled font revision](https://github.com/notofonts/noto-fonts/tree/ffebf8c1ee449e544955a7e813c54f9b73848eac) · [SIL Open Font License](../src/fonts/OFL.txt)
 
-```text
+```riffglass
 video Headlines {
     let style = typography(align = "start", locale = "ar", safeArea = 0.08,
         captionColor = "#f8f5e9", captionBackground = "#203134")

@@ -23,7 +23,7 @@ Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1
 
 ## Scene and camera contract
 
-```text
+```riffglass
 const origin = point3(0m, 0m, 0m)
 const rig = group3d("rig", at = origin).motion([
     poseKey(0s, at = origin, yaw = 350deg),

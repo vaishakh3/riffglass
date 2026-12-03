@@ -56,7 +56,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 
 Use `control(…)` as the initializer of an explicitly typed `const`. The first argument is the authored value. An ordinary reference to the constant can feed several outputs.
 
-```text
+```riffglass
 const wheelRadius: Length = control(0.29m, min = 0.20m, max = 0.45m, step = 0.01m,
     label = "Wheel radius", description = "Sets the wheel size shared by the rover assets, play builds, and authored shots.")
 ```
@@ -88,7 +88,7 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 
 Assign a stable key to a piece or group with `.namedPart(key)`. The method takes an unnamed mesh and assigns one key to all its pieces. Keys use slash-separated identifiers, are case-sensitive, and can contain up to 128 characters. When instancing a keyed mesh, use `.namespaceParts(prefix)` to distinguish each instance. `merge` reports a duplicate key from separate inputs.
 
-```text
+```riffglass excerpt=examples/parts.rg
 let deck = box(settings.width, 0.2m, settings.span).namedPart("deck")
 let side = merge([rail, posts]).namespaceParts("west")
 let bridge = merge([deck, side])
@@ -103,8 +103,9 @@ The GLB groups primitives by part key and color and stores `extras.riffglassPart
 
 Copy `bridge-deck.png` into a project initialized with `--template asset`. Import it with `riffglass ingest bridge-deck.png`. Use the returned path for the input below and append the variant to `main.rg`. [Sample deck image](media/bridge-deck.png)
 
-```text
-input deckMap: Texture = textureFile("media/objects/<sha256>.rgmedia")
+```riffglass excerpt=examples/parts.rg
+// The path is the pinned object that riffglass ingest reports.
+input deckMap: Texture = textureFile("media/objects/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.rgmedia")
 const TexturedCreek = CreekCrossing.texturePart("deck", deckMap)
 export TexturedCreek to "assets/textured-creek.glb"
 ```
@@ -155,17 +156,18 @@ Save state supports scalars, exact `Time` and `Fps`, records, enums and nested `
 
 Keep a record that describes the old state and write a pure function that converts it to the next schema. In the game declaration, set the current `saveVersion` and list the conversion handlers.
 
-```text
-record PositionV1(x: Int)
-record Position(x: Length)
+```riffglass excerpt=../templates/stage/main.rg
+record DockState(x: Length, z: Length, armed: Bool = false, won: Bool = false)
+record DockStateV1(x: Int, z: Int, armed: Bool, won: Bool)
 
-fn convertPosition(old: PositionV1) -> Position {
-    return Position(old.x * 1m)
+fn upgradeDockSave(old: DockStateV1) -> Result<DockState, String> {
+    // Reject a save the new rules cannot represent.
+    return Result.Ok(DockState(old.x * 1m, old.z * 1m, old.armed, old.won))
 }
 
 // Inside the game declaration
 saveVersion = 2
-saveMigrations = [saveMigration(1, 2, convertPosition)]
+saveMigrations = [saveMigration(1, 2, upgradeDockSave)]
 ```
 
 Each listed starting version must have one path to the current version. A handler takes the source version's record and returns the next version's record or `Result<NextState, String>`. Return `Err` to explain why a particular save cannot be upgraded. Versions in an entry are increasing integer literals. A game can declare up to 16 migrations.
@@ -200,14 +202,15 @@ Baked takes contain the content version, stable binding, exact tick rate, one tr
 
 Declare a rigid rig with named local attachment points. Attach it to a Rally game with `.withRig(rig)` or to a mesh object inside an authored 3D game's scene with `object3d(...).withRig(rig)`. The capture stores the rig ID, sockets, and pose-channel profile for the bound object. Use `take.entity("Scout")` for Rally or `take.object("cargo")` for a rigged 3D object.
 
-```text
+```riffglass excerpt=../templates/rover-rally/main.rg
 const ScoutRig = rigidRig("scout", [socket3d("roof", point3(0m, 0.62m, 0.12m))])
 
 // Inside a video using the Rover Rally template
 let racer = race.entity("Scout")
-let refreshed = race.rebind(racer, Scout, ScoutRig)
-let shot = refreshed.window(2s, 5s)
-sequence [shot.withCamera(follow(racer, distance = 6m, angle = -18deg, socket = "roof"))]
+let pass = race.events<CheckpointPassed>().where(e => e.racer == racer.id && e.number == 3).exactlyOne()
+let updated = race.rebind(racer, Scout, ScoutRig)
+let clip = updated.window(pass.time - 1s, pass.time + 2s)
+sequence [clip.withCamera(follow(racer, distance = 6m, angle = -18deg, socket = "roof"))]
 ```
 
 `rebind` creates an edited take value for this film. It applies a new mesh in the recorded local space and retains the original poses, scene, event schemas, and audio. Rally stores X/Z position in millimeters and steering in thousandths. Authored 3D takes store per-object world position in meters, yaw in degrees, and uniform scale. They hold the sampled pose until the next tick. If a 3D object is absent in a frame it stays absent in the edit. A named Rally camera socket offsets the chase camera in the rover's local space.
