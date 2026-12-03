@@ -243,6 +243,99 @@ export function createCore(collisionFactory = createCollision3d) {
     return [{ kind, size, center: [0, 0, 0], color: defaultColor, ...(sides ? { sides } : {}) }];
   }
 
+  // A solid is a closed set of planar convex polygons around its bounding-box centre.
+  function solid(polygons, base = {}) {
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (const polygon of polygons) for (const point of polygon) for (let axis = 0; axis < 3; axis++) {
+      low[axis] = Math.min(low[axis], point[axis]);
+      high[axis] = Math.max(high[axis], point[axis]);
+    }
+    const center = low.map((value, axis) => (value + high[axis]) / 2);
+    const size = low.map((value, axis) => Math.max(high[axis] - value, 0.001));
+    if (polygons.length > 4096) fault('RG302', 'A solid can have up to 4,096 faces.');
+    if (size.some(value => !Number.isFinite(value) || value > 1000) || center.some(value => Math.abs(value) > 10000)) {
+      fault('RG302', 'Mesh dimensions must stay within 1000m and 10,000m of the origin.');
+    }
+    return {
+      ...base, kind: 'solid', size, center,
+      polygons: polygons.map(polygon => polygon.map(point => point.map((value, axis) => value - center[axis]))),
+    };
+  }
+
+  function partPolygons({ kind, size, sides, polygons, center }) {
+    const [x, y, z] = size.map(value => value / 2);
+    let local = polygons;
+    if (kind === 'box') {
+      const points = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]];
+      local = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [3, 7, 6, 2], [0, 1, 5, 4]]
+        .map(indices => indices.map(index => points[index]));
+    } else if (kind === 'wheel') {
+      const ring = Array.from({ length: sides }, (_, index) => {
+        const angle = index * 2 * Math.PI / sides;
+        return [y * Math.cos(angle), z * Math.sin(angle)];
+      });
+      const left = ring.map(point => [-x, ...point]);
+      const right = ring.map(point => [x, ...point]);
+      local = [left.toReversed(), right];
+      for (let index = 0; index < sides; index++) {
+        const next = (index + 1) % sides;
+        local.push([left[index], left[next], right[next], right[index]]);
+      }
+    }
+    return local.map(polygon => polygon.map(point => point.map((value, axis) => value + center[axis])));
+  }
+
+  function transformed(mesh, move) {
+    return mesh.map(({ sides, polygons, ...part }) =>
+      solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), part));
+  }
+
+  // Returns the outline counter-clockwise, or reports why it cannot bound a solid.
+  function outline(profile, what) {
+    if (profile.length < 3 || profile.length > 256) fault('RG302', `${what} needs a profile of 3–256 points.`);
+    let points = profile.map(point => [point.x, point.y]);
+    const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const count = points.length;
+    let area = 0;
+    for (let index = 0; index < count; index++) {
+      const [a, b] = [points[index], points[(index + 1) % count]];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6) fault('RG302', `${what} profile repeats point ${index + 1}.`);
+      area += a[0] * b[1] - b[0] * a[1];
+    }
+    for (let first = 0; first < count; first++) for (let second = first + 2; second < count; second++) {
+      if (first === 0 && second === count - 1) continue;
+      const [a, b, c, d] = [points[first], points[(first + 1) % count], points[second], points[(second + 1) % count]];
+      if (turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0) {
+        fault('RG302', `${what} profile crosses itself between edges ${first + 1} and ${second + 1}.`);
+      }
+    }
+    if (Math.abs(area) < 2e-6) fault('RG302', `${what} profile encloses no area.`);
+    if (area < 0) points = points.toReversed();
+    return { points, turn };
+  }
+
+  function triangulate(points, turn) {
+    const left = points.map((_, index) => index);
+    const triangles = [];
+    const inside = (p, a, b, c) => turn(a, b, p) >= 0 && turn(b, c, p) >= 0 && turn(c, a, p) >= 0;
+    while (left.length > 3) {
+      const ear = left.findIndex((at, index) => {
+        const before = left.at(index - 1);
+        const after = left[(index + 1) % left.length];
+        const [a, b, c] = [points[before], points[at], points[after]];
+        return turn(a, b, c) > 1e-12 &&
+          !left.some(other => ![before, at, after].includes(other) && inside(points[other], a, b, c));
+      });
+      // Collinear leftovers have no ear; dropping one keeps the covered area.
+      const index = ear < 0 ? 0 : ear;
+      if (ear >= 0) triangles.push([left.at(index - 1), left[index], left[(index + 1) % left.length]]);
+      left.splice(index, 1);
+    }
+    if (turn(...left.map(index => points[index])) > 1e-12) triangles.push(left);
+    return triangles;
+  }
+
   function meshColor(hex, loc) {
     if (!colorPattern.test(hex)) fault('RG302', 'Use a six-digit hex color such as "#bcff62".', loc);
     return hex.toLowerCase();
@@ -439,6 +532,45 @@ export function createCore(collisionFactory = createCollision3d) {
           if (a < 0 || a > 4096) fault('RG302', 'range() accepts 0–4096 elements.');
           return Array.from({ length: a }, (_, index) => index);
         case 'seeded': return random(a, b);
+        case 'point2':
+          if ([a, b].some(value => !Number.isFinite(value) || Math.abs(value) > 10_000)) {
+            fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
+          }
+          return { x: a, y: b };
+        case 'extrude': {
+          if (!Number.isFinite(b) || b < 0.001 || b > 1000) fault('RG302', 'Extrusion depth must be between 0.001m and 1000m.');
+          const { points, turn } = outline(a, 'extrude()');
+          const at = (index, z) => [...points[index], z];
+          const caps = triangulate(points, turn);
+          const polygons = [
+            ...caps.map(triangle => triangle.map(index => at(index, b / 2))),
+            ...caps.map(triangle => triangle.toReversed().map(index => at(index, -b / 2))),
+            ...points.map((_, index) => {
+              const next = (index + 1) % points.length;
+              return [at(index, -b / 2), at(next, -b / 2), at(next, b / 2), at(index, b / 2)];
+            }),
+          ];
+          return [solid(polygons, { color: defaultColor })];
+        }
+        case 'revolve': {
+          if (b < 3 || b > 64) fault('RG302', 'revolve() sides must be between 3 and 64.');
+          if (a.some(point => point.x < 0)) fault('RG302', 'revolve() profile must stay at or right of the Y axis (x ≥ 0).');
+          const { points } = outline(a, 'revolve()');
+          const around = ([radius, height], step) => {
+            const angle = step % b * 2 * Math.PI / b;
+            return [radius * Math.cos(angle), height, radius * Math.sin(angle)];
+          };
+          const polygons = [];
+          for (const [index, from] of points.entries()) {
+            const to = points[(index + 1) % points.length];
+            if (from[0] < 1e-9 && to[0] < 1e-9) continue;
+            for (let step = 0; step < b; step++) {
+              const ring = [around(from, step), around(to, step), around(to, step + 1), around(from, step + 1)];
+              polygons.push(from[0] < 1e-9 ? ring.slice(1) : to[0] < 1e-9 ? [ring[0], ring[1], ring[3]] : ring);
+            }
+          }
+          return [solid(polygons, { color: defaultColor })];
+        }
         case 'abs': return Math.abs(a);
         case 'min': return Math.min(a, b);
         case 'max': return Math.max(a, b);
@@ -689,6 +821,21 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
           return target.map(part => ({ ...part, center: part.center.map((coordinate, index) => coordinate + [a, b, c][index]) }));
+        case 'rotate': {
+          const [sx, sy, sz] = [a, b, c].map(angle => Math.sin(angle * Math.PI / 180));
+          const [cx, cy, cz] = [a, b, c].map(angle => Math.cos(angle * Math.PI / 180));
+          // Applied about the mesh origin in X, then Y, then Z order.
+          return transformed(target, ([x, y, z]) => {
+            [y, z] = [y * cx - z * sx, y * sx + z * cx];
+            [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+            return [x * cz - y * sz, x * sz + y * cz, z];
+          });
+        }
+        case 'scale':
+          if ([a, b, c].some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
+            fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
+          }
+          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]));
         case 'paint': {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));

@@ -10,6 +10,9 @@ const maskEdge = [parameter('feather', 'Float', 0), parameter('invert', 'Bool', 
 export const builtins = {
   box: { params: [parameter('width', 'Length'), parameter('height', 'Length'), parameter('depth', 'Length')], result: 'Mesh' },
   wheel: { params: [parameter('radius', 'Length'), parameter('width', 'Length'), parameter('sides', 'Int', 16)], result: 'Mesh' },
+  point2: { params: [parameter('x', 'Length'), parameter('y', 'Length')], result: 'Point2' },
+  extrude: { params: [parameter('profile', 'List<Point2>'), parameter('depth', 'Length')], result: 'Mesh' },
+  revolve: { params: [parameter('profile', 'List<Point2>'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   merge: { params: [parameter('meshes', 'List<Mesh>')], result: 'Mesh' },
   range: { params: [parameter('end', 'Int')], result: 'List<Int>' },
   abs: { params: [parameter('value', 'Float')], result: 'Float' },
@@ -118,6 +121,8 @@ export const soundStatements = {
 
 export const meshMethods = {
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
+  rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
+  scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
   namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },

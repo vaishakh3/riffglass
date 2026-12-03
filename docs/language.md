@@ -86,6 +86,8 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 ## Standard functions at a glance
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
+- `point2(x, y)` makes a profile point. `extrude(profile, depth)` sweeps a closed outline in the XY plane along Z, centred on Z. `revolve(profile, sides = 24)` turns a closed outline with x ≥ 0 about the Y axis. Either winding is accepted; an outline that repeats a point, crosses itself, or encloses no area is `RG302` and names the edges. See [`lamp-post.rg`](examples/lamp-post.rg).
+- `mesh.rotate(x, y, z)` turns a mesh about its origin by angles applied in X, Y, Z order, and `mesh.scale(x, y, z)` scales it about its origin by factors from 0.001 to 1000. Both keep part keys, paint and textures. Surfaces are flat-shaded, and a collision proxy stays the axis-aligned box around each part.
 - `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1).
 - `abs(value)`, `min(a, b)`, `max(a, b)`, `clamp(value, low, high)`, and `sqrt(value)` take and return scalars. `sqrt` of a negative value and a `clamp` with `low` above `high` are `RG302`.
 - `round(value)`, `roundDown(value)`, and `roundUp(value)` return `Int`. `round` sends halves away from zero, so `round(2.5)` is 3 and `round(-2.5)` is −3.

@@ -59,8 +59,8 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | S03 | Partial | Software and WebGL agreement in [masks](../../test/masks.test.mjs), [typography](../../test/typography.test.mjs) | Fallback diagnostics for unsupported features |
 | S04 | Partial | Linear-light compositing, straight alpha, BT.709 delivery cache | Validated Rec.709 pipeline and reference suite |
 | S05 | Partial | Hierarchical tracks shared by game takes and film | Blending, additive layers, rig tracks |
-| A01 | Partial | Box and wheel generators, vector shapes | Extrusion, revolution, Booleans, scattering |
-| A02 | Partial | UV projection, LODs, collision proxies in [assets](../../test/assets.test.mjs), [textures](../../test/textures.test.mjs), [collision](../../test/collision3d.test.mjs) | Tangents, UV packing, baking, simplification, degeneracy reports |
+| A01 | Partial | Box and wheel generators, vector shapes; extrusion, revolution, rotation and scaling with closed-surface and volume checks in [geometry](../../test/geometry.test.mjs) | Booleans, scattering, smooth normals, shipped prop and environment generators |
+| A02 | Partial | UV projection, LODs, collision proxies in [assets](../../test/assets.test.mjs), [textures](../../test/textures.test.mjs), [collision](../../test/collision3d.test.mjs) | Tangents, UV packing, baking, simplification; degeneracy is reported for profiles only; collision proxies for rotated parts are axis-aligned boxes |
 | A03 | Partial | Directional sprite atlases with pivots | Rig, skin, morph, and clip import |
 | A04 | Partial | Named variants, part keys, hashes in [assets](../../test/assets.test.mjs) | Licenses in output metadata |
 | A05 | Verified (Linux, macOS; Windows see recovery below) | Cache, batch, cancel, retry in [batch](../../test/batch.test.mjs), [recovery](../../test/recovery.test.mjs), [packages](../../test/packages.test.mjs) | AI-generated import provenance is untested |

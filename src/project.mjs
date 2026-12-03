@@ -101,13 +101,21 @@ export function parseJson(bytes, path, location) {
   }
 }
 
+function validPolygons({ polygons, size }) {
+  return Array.isArray(polygons) && polygons.length >= 4 && polygons.length <= 4096 && polygons.every(polygon =>
+    Array.isArray(polygon) && polygon.length >= 3 && polygon.length <= 256 && polygon.every(point =>
+      Array.isArray(point) && point.length === 3 &&
+      point.every((value, axis) => Number.isFinite(value) && Math.abs(value) <= size[axis] / 2 + 1e-6)));
+}
+
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
-    part && ['box', 'wheel'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
+    part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.texture === undefined || textures.has(part.texture)) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
-    /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
+    /^#[a-f\d]{6}$/i.test(part.color) && (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) :
+      Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 
 const integer = (value, low, high) => Number.isSafeInteger(value) && value >= low && value <= high;
