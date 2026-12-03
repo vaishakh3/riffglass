@@ -109,16 +109,16 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | Case | Test | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- |
 | Accepted jobs are journaled; `riffglass.job/1` histories stay readable | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
-| Damaged journals, plans, and leases are ignored | [recovery](../../test/recovery.test.mjs) | Pass | See CI | Pass |
-| A reused process ID is not treated as the owning session | [recovery](../../test/recovery.test.mjs) | Pass | Pass | See CI |
+| Damaged journals, plans, and leases are ignored | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
+| A reused process ID is not treated as the owning session | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
 | Concurrent submissions from separate sessions run one at a time | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
 | Cancellation from another session | [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
 | Session killed during frame generation; resume reuses verified frames; changed plan gives `RG411` | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
 | Session killed during encoding; previous delivery is byte-identical | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Not run: the test replaces the encoder with a shell script |
 | Session killed during a batch; delivered variants are reused; edited spec is rejected | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
-| Studio Resume control starts a new attempt linked by `retryOf` | [Studio](../../test/studio.test.mjs) | Pass | Pass | See CI |
+| Studio Resume control starts a new attempt linked by `retryOf` | [Studio](../../test/studio.test.mjs) | Pass | Pass | Pass |
 
-“See CI” marks a case whose first run on that host failed for a reason in the test or checkout rather than the product, and whose fix is awaiting its first green run. Replace it with the result.
+Results are from the workflow runs for commit `89584c6`.
 
 ## Release metrics
 
