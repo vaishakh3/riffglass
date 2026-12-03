@@ -1,0 +1,19 @@
+{
+  "format": "riffglass.job/1",
+  "job": {
+    "id": "60f2b916-17ad-4b2e-8d22-6a7b5a2b3763",
+    "kind": "render",
+    "target": "Nope",
+    "status": "failed",
+    "createdAt": "2026-12-03T17:29:36.341Z",
+    "startedAt": "2026-12-03T17:29:36.494Z",
+    "finishedAt": "2026-12-03T17:29:36.675Z",
+    "diagnostic": {
+      "code": "RG404",
+      "message": "Unknown target Nope.",
+      "notes": [
+        "Available exports: Reel."
+      ]
+    }
+  }
+}

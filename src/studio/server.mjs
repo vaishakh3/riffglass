@@ -8,7 +8,7 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, validateJob, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -75,7 +75,7 @@ function validate(schema, input) {
 
 export async function serveStudio(directory, { port = 0, allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
   const project = projectService(directory);
-  const jobs = projectJobs(project.root, { chrome });
+  const jobs = projectJobs(project.root, { chrome, allowGPU });
   const key = randomBytes(32).toString('base64url');
   const authorization = Buffer.from('Bearer ' + key);
   const workspaceId = hash(project.root);
@@ -88,8 +88,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   };
   const editing = (method, apply) => options => {
     if (apply && !allowWrite) throw new Diagnostic('RG414', 'Start Studio with --allow-write to save source.');
-    if (apply && jobs.busy()) throw new Diagnostic('RG412', 'Wait for the active jobs before saving source.');
-    return method({ ...options, apply });
+    const edit = () => method({ ...options, apply });
+    return apply ? jobs.write(edit) : edit();
   };
   const actions = new Map([
     ['project', [z.strictObject({}), () => {
@@ -124,7 +124,6 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     }]],
     ['job_start', [jobInput, operation => {
       requireJobs();
-      validateJob(operation, allowGPU);
       return jobs.start(operation);
     }]],
     ['job_status', [byId, ({ id }) => {
@@ -134,6 +133,10 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['job_cancel', [byId, ({ id }) => {
       requireJobs();
       return jobs.cancel(id);
+    }]],
+    ['job_resume', [byId, ({ id }) => {
+      requireJobs();
+      return jobs.resume(id);
     }]],
   ]);
   let host;
@@ -195,11 +198,11 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   return {
     url: `http://${host}/#${key}`,
     close: async () => {
-      jobs.close();
+      const pending = jobs.close();
       const closed = once(http, 'close');
       http.close();
       http.closeAllConnections();
-      await closed;
+      await Promise.all([closed, pending]);
     },
   };
 }

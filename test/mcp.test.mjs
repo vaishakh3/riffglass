@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,22 @@ async function connect(mode, directory, ...options) {
   return { client, call, success, close: () => client.close() };
 }
 
+async function eventually(read, description) {
+  const deadline = Date.now() + 12_000;
+  while (Date.now() < deadline) {
+    const value = await read();
+    if (value) return value;
+    await new Promise(resolve => setTimeout(resolve, 15));
+  }
+  assert.fail(description);
+}
+
+function terminate(pid) {
+  assert.ok(Number.isInteger(pid) && pid > 1 && pid !== process.pid);
+  try { process.kill(pid, 'SIGKILL'); }
+  catch (error) { if (error.code !== 'ESRCH') throw error; }
+}
+
 test('serves both MCP protocol eras with read-only discovery, resources and prompts', async t => {
   const directory = workspace(t);
   for (const [mode, era] of [['legacy', 'legacy'], [modern, 'modern']]) {
@@ -46,6 +62,7 @@ test('serves both MCP protocol eras with read-only discovery, resources and prom
       assert.ok(tools.every(tool => tool.inputSchema.type === 'object' && tool.outputSchema.type === 'object'));
       assert.ok(!tools.some(tool => tool.name === 'riffglass_edit_apply'));
       assert.ok(!tools.some(tool => tool.name === 'riffglass_job_start'));
+      assert.ok(!tools.some(tool => tool.name === 'riffglass_job_resume'));
       const project = await success('project');
       assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
       assert.ok(project.targets.some(target => target.name === 'TimeTrial3D'));
@@ -182,6 +199,113 @@ test('inspects a nested mask and previews a feather change through read-only MCP
     assert.equal((await success('check', { target })).fingerprint, inspection.fingerprint);
     assert.equal(existsSync(join(directory, 'build')), false);
   } finally { await close(); }
+});
+
+const recoverySource = `const heading: String = control("RECOVERY", label = "Heading")
+video Reel { sequence [card(heading, "RIFFGLASS", 410ms)] }
+export Reel to "reel.mp4" at rate(30000, 1001)
+`;
+const recoveryOperation = { kind: 'render', target: 'Reel', size: '640x360', spatial: 2, temporal: 4 };
+
+test('serializes separate MCP writers and honours cancellation from another session', { timeout: 60_000 }, async t => {
+  const directory = workspace(t, 'motion');
+  writeFileSync(join(directory, 'main.rg'), recoverySource.replace('410ms', '12s'));
+  const one = await connect(modern, directory, '--allow-jobs');
+  const two = await connect('legacy', directory, '--allow-jobs', '--allow-write');
+  try {
+    const { id } = await one.success('job_start', { operation: { ...recoveryOperation, pngOnly: true } });
+    assert.equal((await two.success('job_status', { id })).status, 'running');
+    const queued = await two.success('job_start', { operation: { kind: 'render', target: 'Reel', frame: 0, size: '128x72' } });
+    assert.equal(queued.status, 'queued');
+    const source = await two.success('source_read', { path: 'main.rg' });
+    const edit = await two.call('edit_apply', {
+      path: source.path, expectedSha256: source.sha256, text: source.text.replace('RECOVERY', 'RENDER'),
+    });
+    assert.equal(edit.structuredContent.diagnostics[0].code, 'RG412');
+    assert.equal((await two.success('job_cancel', { id })).status, 'cancelling');
+    const first = await two.success('job_wait', { id, waitMs: 5000 });
+    assert.equal(first.status, 'cancelled');
+    assert.equal(first.resumable, true);
+    const second = await one.success('job_wait', { id: queued.id, waitMs: 5000 });
+    assert.equal(second.status, 'succeeded');
+    assert.equal(second.result.frame, 0);
+    assert.equal(readFileSync(join(directory, 'main.rg'), 'utf8'), source.text);
+  } finally { await Promise.all([one.close(), two.close()]); }
+});
+
+test('resumes a killed delivery with the same source and verified PNGs, and refuses a different revision', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1',
+  timeout: 90_000,
+}, async t => {
+  const directory = workspace(t, 'motion');
+  writeFileSync(join(directory, 'main.rg'), recoverySource);
+  const before = await connect(modern, directory, '--allow-jobs', '--allow-gpu');
+  const active = await before.success('job_start', { operation: recoveryOperation });
+  const pending = await before.success('job_start', { operation: { kind: 'render', target: 'Reel', renderer: 'webgl', frame: 0 } });
+  assert.equal(pending.status, 'queued');
+  const store = join(directory, 'build', '_mcp-jobs');
+  const owner = JSON.parse(readFileSync(join(store, active.id + '.json'))).owner;
+  const worker = JSON.parse(readFileSync(join(store, active.id + '.json'))).worker;
+  let ownerStopped = false;
+  let workerStopped = false;
+  t.after(() => {
+    if (!workerStopped) terminate(worker);
+    if (!ownerStopped) terminate(owner);
+  });
+  const checkpoint = await eventually(() => {
+    const frames = join(directory, 'build', '_frames');
+    if (!existsSync(frames)) return;
+    for (const entry of readdirSync(frames, { withFileTypes: true })) {
+      const path = join(frames, entry.name, 'frame-000000.png');
+      if (entry.isDirectory() && existsSync(path + '.sha256')) return path;
+    }
+  }, 'The worker did not publish its first checkpoint.');
+  if (process.platform !== 'win32') process.kill(worker, 'SIGSTOP');
+  terminate(owner);
+  ownerStopped = true;
+  await before.close().catch(() => {});
+  const after = await connect('legacy', directory, '--allow-jobs');
+  try {
+    if (process.platform !== 'win32') {
+      assert.equal((await after.success('job_status', { id: active.id })).status, 'running');
+      const stillOwned = await after.call('job_resume', { id: active.id });
+      assert.equal(stillOwned.structuredContent.diagnostics[0].code, 'RG412');
+    }
+    terminate(worker);
+    workerStopped = true;
+    assert.equal(existsSync(join(directory, 'build', 'reel.640x360.aa2.t4-s180.mp4')), false);
+    const interrupted = await after.success('job_wait', { id: active.id, waitMs: 5000 });
+    assert.equal(interrupted.status, 'interrupted');
+    assert.equal(interrupted.resumable, true);
+    assert.equal((await after.success('job_status', { id: pending.id })).status, 'interrupted');
+    const denied = await after.call('job_resume', { id: pending.id });
+    assert.equal(denied.structuredContent.diagnostics[0].code, 'RG414');
+
+    const firstBytes = readFileSync(checkpoint);
+    const firstMtime = statSync(checkpoint).mtimeMs;
+    const attempt = await after.success('job_resume', { id: active.id });
+    assert.notEqual(attempt.id, active.id);
+    assert.equal(attempt.retryOf, active.id);
+    const recovered = await after.success('job_wait', { id: attempt.id, waitMs: 10_000 });
+    assert.equal(recovered.status, 'succeeded');
+    assert.ok(recovered.result.reusedFrames >= 1);
+    assert.deepEqual(readFileSync(checkpoint), firstBytes);
+    assert.equal(statSync(checkpoint).mtimeMs, firstMtime);
+    const video = join(directory, recovered.result.output);
+    const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', video]));
+    assert.equal(streams[0].nb_read_frames, '13');
+    assert.equal(streams[0].avg_frame_rate, '30000/1001');
+    assert.equal(streams[1].sample_rate, '48000');
+    assert.equal(readFileSync(join(directory, recovered.result.audio)).readUInt32LE(40) / 4, 19_680);
+    const artifact = readFileSync(video);
+
+    writeFileSync(join(directory, 'main.rg'), recoverySource.replace('RECOVERY', 'REVISED'));
+    const stale = await after.success('job_resume', { id: active.id });
+    const obsolete = await after.success('job_wait', { id: stale.id, waitMs: 5000 });
+    assert.equal(obsolete.status, 'failed');
+    assert.equal(obsolete.diagnostic.code, 'RG411');
+    assert.deepEqual(readFileSync(video), artifact);
+  } finally { await after.close(); }
 });
 
 test('drives a capture, previews an event frame, builds an asset and cancels a running render over MCP', async t => {

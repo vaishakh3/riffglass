@@ -1205,8 +1205,8 @@ async function refreshJobs() {
       !jobDetails.has(job.id)).map(job => api('job_status', { id: job.id })));
     for (const job of details) jobDetails.set(job.id, job);
     jobDetails = new Map(jobs.filter(job => jobDetails.has(job.id)).map(job => [job.id, jobDetails.get(job.id)]));
-    const focused = document.activeElement?.dataset.cancelJob;
-    let cancelFocus;
+    const focused = document.activeElement?.dataset.jobAction;
+    let jobFocus;
     get('jobs').replaceChildren(...(jobs.length ? jobs.map(job => {
       const li = make('li');
       const row = make('div', undefined, 'job-row');
@@ -1221,22 +1221,29 @@ async function refreshJobs() {
       for (const [index, file] of files.entries()) {
         if (index < 3 || stems.has(file.path)) li.append(make('code', file.path, 'job-file'));
       }
-      if (activeJobs.has(job.status) && job.status !== 'cancelling') {
-        const cancel = make('button', 'Cancel');
-        cancel.type = 'button';
-        cancel.dataset.cancelJob = job.id;
-        if (job.id === focused) cancelFocus = cancel;
-        cancel.addEventListener('click', async () => {
+      const action = job.resumable ? 'resume' : activeJobs.has(job.status) && job.status !== 'cancelling' ? 'cancel' : undefined;
+      if (action) {
+        const label = action === 'cancel' ? 'Cancel' : job.status === 'interrupted' ? 'Resume' : 'Retry';
+        const button = make('button', label);
+        button.type = 'button';
+        button.dataset.jobAction = action + ':' + job.id;
+        if (button.dataset.jobAction === focused) jobFocus = button;
+        button.addEventListener('click', async () => {
+          button.disabled = true;
           try {
-            await api('job_cancel', { id: job.id });
+            await api('job_' + action, { id: job.id });
+            if (action === 'resume') announce('New attempt queued');
             void refreshJobs();
-          } catch (problem) { error(problem); }
+          } catch (problem) {
+            button.disabled = false;
+            error(problem);
+          }
         });
-        li.append(cancel);
+        li.append(button);
       }
       return li;
     }) : [make('li', 'No jobs yet.', 'muted')]));
-    cancelFocus?.focus({ preventScroll: true });
+    jobFocus?.focus({ preventScroll: true });
     jobsTimer = setTimeout(refreshJobs, jobs.some(job => activeJobs.has(job.status)) ? 400 : 2500);
   } catch (problem) { error(problem); }
 }

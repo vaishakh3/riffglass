@@ -1,0 +1,12 @@
+{
+  "format": "riffglass.job/1",
+  "job": {
+    "id": "936bbf85-9726-4028-b771-d2eedae4f678",
+    "kind": "render",
+    "target": "Reel",
+    "status": "cancelled",
+    "createdAt": "2026-12-03T17:29:36.341Z",
+    "startedAt": "2026-12-03T17:29:36.676Z",
+    "finishedAt": "2026-12-03T17:29:36.682Z"
+  }
+}

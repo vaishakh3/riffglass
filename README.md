@@ -268,6 +268,8 @@ Docking Bay upgrades saves from before the collision update and resumes at the s
 
 Riffglass exposes the compiler and delivery workflow over MCP. A local agent can inspect typed declarations, preview checked edits, and receive a frame as a PNG. With the launch capabilities enabled, it can apply source edits and run cancellable jobs with verified artifact links.
 
+Studio and MCP share jobs on disk. Resume an interrupted render from either interface to reuse its verified frames. The recovery test kills a renderer mid-delivery and independently decodes the resumed film. [Recovery workflow](docs/mcp.md#resume-a-job)
+
 ```sh
 npm ci
 node bin/riffglass.mjs mcp --project templates/rover-rally --allow-write --allow-jobs
