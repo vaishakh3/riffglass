@@ -136,11 +136,11 @@ export function createChaseEngine(graphics) {
   function geometry(game) {
     const data = [];
     const rgb = color => [1, 3, 5].map(index => Number.parseInt(color.slice(index, index + 2), 16) / 255);
-    function polygon(points, normal, color, kind) {
+    function polygon(points, normal, color, kind, normals) {
       if (data.length > 3_000_000) throw new Error('The course exceeds the WebGL preview geometry budget.');
       const tint = rgb(color);
       for (let index = 1; index + 1 < points.length; index++) {
-        for (const point of [points[0], points[index], points[index + 1]]) data.push(...point, ...normal, ...tint, kind);
+        for (const at of [0, index, index + 1]) data.push(...points[at], ...(normals?.[at] ?? normal), ...tint, kind);
       }
     }
     const white = '#fff0d8';
@@ -155,7 +155,7 @@ export function createChaseEngine(graphics) {
       for (const part of parts) {
         for (const face of graphics.faces(part)) {
           const points = face.points.map(([px, y, pz]) => [px + x, y, pz + z]);
-          polygon(points, face.normal, part.color, kind);
+          polygon(points, face.normal, part.color, kind, face.normals);
         }
       }
     }

@@ -831,6 +831,9 @@ export function createCore(collisionFactory = createCollision3d) {
             return [x * cz - y * sz, x * sz + y * cz, z];
           });
         }
+        case 'smooth':
+          if (!Number.isFinite(a) || a <= 0 || a > 180) fault('RG302', 'The crease angle must be above 0° and at most 180°.', node.loc);
+          return transformed(target, point => point).map(part => ({ ...part, smooth: a }));
         case 'scale':
           if ([a, b, c].some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
