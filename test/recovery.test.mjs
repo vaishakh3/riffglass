@@ -178,6 +178,12 @@ test('does not mistake a reused process ID for the session that owned a job', {
   const { operation } = record(root, seed.id);
   const started = processStart(process.pid);
   assert.equal(liveProcess(process.pid, started), true);
+  // Every job hand-off asks for start times; the cost of one uncached answer is recorded per host.
+  const idle = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' });
+  t.after(() => idle.kill());
+  const asking = performance.now();
+  const answer = processStart(idle.pid);
+  t.diagnostic(`An uncached process start lookup took ${Math.round(performance.now() - asking)} ms on ${process.platform} and ${answer ? 'answered' : 'gave no answer'}.`);
   assert.equal(liveProcess(process.pid, started + '0'), false);
 
   // This process stands in for an unrelated program that was later given the dead session's process ID.
