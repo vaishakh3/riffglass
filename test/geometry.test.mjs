@@ -122,9 +122,38 @@ test('builds the documented lamp from a clean project and loads its named parts 
   near(box.max.x, 0.8 + 0.1 * Math.SQRT2);
   const manifest = JSON.parse(readFileSync(join(root, built.manifest)));
   assert.deepEqual(manifest.asset.parts.map(part => part.key), ['base', 'pole', 'bracket', 'shade']);
+  const { triangles } = await measureFile(bytes);
+  assert.equal(manifest.asset.triangles, triangles);
+  assert.equal(manifest.asset.triangles, 176);
+
+  // A budget below the asset stops check and build at the export, and names each excess.
+  const project = join(root, 'riffglass.json');
+  const settings = JSON.parse(readFileSync(project));
+  const attempt = (command, budgets) => {
+    writeFileSync(project, JSON.stringify({ ...settings, budgets }));
+    const result = spawnSync(process.execPath, [cli, command, 'StreetLamp', '--project', root, '--json'], { encoding: 'utf8' });
+    return result.status === 0 ? undefined : JSON.parse(result.stderr || result.stdout);
+  };
+  for (const command of ['check', 'build']) {
+    const error = attempt(command, { triangles: 150, parts: 3 });
+    assert.equal(error.code, 'RG442');
+    assert.equal(error.message, 'StreetLamp exceeds the project asset budget: 176 triangles of 150 allowed; 4 parts of 3 allowed.');
+    assert.equal(error.location.file, 'main.rg');
+  }
+  assert.equal(attempt('check', { triangles: 176, parts: 4, textures: 1 }), undefined);
+  assert.equal(attempt('check', { triangles: 0 }).code, 'RG403');
+  assert.equal(attempt('check', { vertices: 10 }).code, 'RG403');
+  writeFileSync(project, JSON.stringify(settings));
   // A second build from the same source is byte-identical.
   rmSync(join(root, 'build'), { recursive: true, force: true });
   rmSync(join(root, built.output), { force: true });
   build();
   assert.deepEqual(readFileSync(join(root, built.output)), bytes);
 });
+
+async function measureFile(bytes) {
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  let triangles = 0;
+  scene.traverse(object => { if (object.isMesh) triangles += object.geometry.index.count / 3; });
+  return { triangles };
+}

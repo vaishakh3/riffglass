@@ -264,6 +264,12 @@ export function loadProject(directory, sources = new Map(), {
   if (manifest.language !== undefined && manifest.language !== language) {
     throw new Diagnostic('RG403', `This project uses language ${JSON.stringify(manifest.language)}. Riffglass ${version} reads language ${language}.`);
   }
+  const budgets = manifest.budgets ?? {};
+  const budgetNames = ['triangles', 'parts', 'textures'];
+  if (budgets === null || typeof budgets !== 'object' || Array.isArray(budgets) ||
+      Object.entries(budgets).some(([name, limit]) => !budgetNames.includes(name) || !Number.isSafeInteger(limit) || limit < 1)) {
+    throw new Diagnostic('RG403', `riffglass.json budgets accepts positive whole numbers for ${budgetNames.join(', ')}.`);
+  }
   const packages = lockedPackages(root, manifest, lock);
   let sourceBytes = 0;
   const program = compile(manifest.entry, (file, via) => {
@@ -376,6 +382,18 @@ export function loadProject(directory, sources = new Map(), {
       for (const [id, decl] of declarations) if (decl.kind === 'input' && decl.type === 'Texture') evaluator.evaluate(id);
     }
     const value = evaluator.evaluate(item.id);
+    if (item.type === 'Mesh') {
+      const triangles = value.reduce((sum, part) => sum + (part.kind === 'box' ? 12 : part.kind === 'wheel' ? 4 * part.sides - 4 :
+        part.polygons.reduce((count, polygon) => count + polygon.length - 2, 0)), 0);
+      const used = new Set(value.flatMap(part => part.texture ? [part.texture.id] : []));
+      const over = [['triangles', triangles], ['parts', value.length], ['textures', used.size]]
+        .filter(([name, count]) => count > budgets[name])
+        .map(([name, count]) => `${count.toLocaleString('en-US')} ${name} of ${budgets[name].toLocaleString('en-US')} allowed`);
+      if (over.length) {
+        throw new Diagnostic('RG442', `${item.name} exceeds the project asset budget: ${over.join('; ')}.`,
+          program.declarations.get(item.id)?.loc, ['Simplify the recipe or raise budgets in riffglass.json.']);
+      }
+    }
     let sounds;
     let collisionWorlds;
     if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
