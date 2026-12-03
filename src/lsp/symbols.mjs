@@ -8,7 +8,8 @@ export function signature(kind, name, node) {
   if (node.params && !['variant', 'enum'].includes(kind)) {
     const parameters = node.params.map(parameter => `${parameter.name}: ${displayType(parameter.annotation)}`).join(', ');
     const result = node.result && kind !== 'record' ? ` -> ${displayType(node.result)}` : '';
-    return `${kind === 'builtin' ? 'fn' : kind} ${name}(${parameters})${result}`;
+    const generic = node.typeParams?.length ? `<${node.typeParams.map(parameter => parameter.value).join(', ')}>` : '';
+    return `${kind === 'builtin' ? 'fn' : kind} ${name}${generic}(${parameters})${result}`;
   }
   if (kind === 'variant' && node.params.length) {
     return `${name}(${node.params.map(parameter => `${parameter.name}: ${displayType(parameter.annotation)}`).join(', ')})`;

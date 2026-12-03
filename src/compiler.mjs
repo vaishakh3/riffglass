@@ -16,7 +16,7 @@ const types = new Set([
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
-export const displayType = type => type.replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
+export const displayType = type => type.replace(/Var<(\w+)>/g, '$1').replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
   (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
 const display = displayType;
 const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
@@ -108,6 +108,10 @@ export function compile(entry, read, semantic, resolvePackage) {
 
   function annotation(type, node, names, declaring) {
     const token = names?.next().value ?? node;
+    if (declaring.typeParams?.some(parameter => parameter.value === type)) {
+      semantic?.detail(token.loc, type);
+      return `Var<${type}>`;
+    }
     if (types.has(type)) {
       semantic?.detail(token.loc, type);
       return type;
@@ -160,6 +164,13 @@ export function compile(entry, read, semantic, resolvePackage) {
   }
 
   for (const decl of declarations.values()) {
+    for (const [index, parameter] of (decl.typeParams ?? []).entries()) {
+      const { value: name } = parameter;
+      if (types.has(name) || genericArity.has(name) || name === 'Var' || decl.typeParams.findIndex(other => other.value === name) !== index ||
+          lookup(name, owner(decl), parameter)) {
+        fail('RG203', `Type parameter ${name} repeats an existing type or declaration name.`, parameter);
+      }
+    }
     if (decl.result) decl.result = checkAnnotation(decl, 'result');
     if (decl.annotation) decl.annotation = checkAnnotation(decl, 'annotation');
     checkParameters(decl.params ?? [], decl.kind, decl);
@@ -218,6 +229,22 @@ export function compile(entry, read, semantic, resolvePackage) {
   function bind(node, signature, ctx) {
     const used = new Set();
     let named = false;
+    // A generic function is checked once against opaque type variables; each call infers them from its arguments.
+    const variables = signature.typeParams?.length ? new Set(signature.typeParams.map(parameter => parameter.value)) : undefined;
+    const inferred = new Map();
+    const substitute = type => type.replace(/Var<(\w+)>/g, (variable, name) => inferred.get(name) ?? variable);
+    const open = type => [...type.matchAll(/Var<(\w+)>/g)].some(([, name]) => variables.has(name) && !inferred.has(name));
+    const unify = (pattern, actual) => {
+      const name = inside(pattern, 'Var');
+      if (name && variables.has(name)) {
+        if (!inferred.has(name) || (inferred.get(name) === 'Int' && actual === 'Float')) inferred.set(name, actual);
+        return;
+      }
+      const outer = pattern.split('<', 1)[0];
+      if (!genericArity.has(outer) || !inside(actual, outer)) return;
+      const actuals = genericArguments(inside(actual, outer));
+      for (const [index, part] of genericArguments(inside(pattern, outer)).entries()) unify(part, actuals[index]);
+    };
     node.bound = node.args.map(({ name, nameLoc, value }, position) => {
       if (name) named = true;
       else if (named) fail('RG206', 'Positional arguments must precede named arguments.', value);
@@ -227,7 +254,13 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (used.has(index)) fail('RG206', `Repeated argument ${parameter.name}.`, value);
       used.add(index);
       if (nameLoc) semantic?.reference(parameter, nameLoc);
-      requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value);
+      if (!variables) {
+        requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value);
+      } else {
+        const actual = expression(value, ctx, open(parameter.annotation) ? undefined : substitute(parameter.annotation));
+        unify(parameter.annotation, actual);
+        requireType(actual, substitute(parameter.annotation), value);
+      }
       return { index, value };
     });
     for (const [index, parameter] of signature.params.entries()) {
@@ -235,7 +268,10 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (!parameter.fallback) fail('RG206', `Missing argument ${parameter.name}.`, node);
       if (parameter.fallback.kind === 'literal') node.bound.push({ index, value: parameter.fallback });
     }
-    return signature.result;
+    if (!variables) return signature.result;
+    const unknown = signature.typeParams.find(parameter => !inferred.has(parameter.value));
+    if (unknown) fail('RG203', `Cannot infer type ${unknown.value} from these arguments.`, node);
+    return substitute(signature.result);
   }
 
   function binary(node, ctx) {
@@ -257,7 +293,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (op === '*' && scaleLeft && quantityRight) return right;
     if (op === '/' && quantityLeft && scaleRight) return left;
     if (op === '/' && quantityLeft && left === right) return 'Float';
-    fail('RG207', `Operator ${op} cannot combine ${left} and ${right}.`, node, [
+    fail('RG207', `Operator ${op} cannot combine ${display(left)} and ${display(right)}.`, node, [
       `Left operand at ${node.left.loc.line}:${node.left.loc.column} has type ${left}.`,
       `Right operand at ${node.right.loc.line}:${node.right.loc.column} has type ${right}.`,
     ]);

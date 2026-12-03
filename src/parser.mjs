@@ -237,6 +237,7 @@ export function parse(file, source) {
       const { value: name, loc: nameLoc } = expect('name');
       const decl = { kind, name, nameLoc, pub, loc };
       if (['asset', 'fn', 'rule', 'on', 'event', 'record', 'system'].includes(kind)) {
+        if (kind === 'fn' && take('<')) decl.typeParams = commaList('>', () => expect('name'));
         expect('(');
         decl.params = commaList(')', parameter);
         if (['asset', 'fn', 'system'].includes(kind)) {
