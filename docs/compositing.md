@@ -2,7 +2,7 @@
 
 A clip can place another clip over its picture. Use normalized coordinates measured from the upper left. The overlay shares the primary clip's frame clock and ends at the earlier of its own out point and the primary clip's end.
 
-```text
+```riffglass excerpt=examples/compositing.rg
 let inset = wide.overlay(detail, at = 0s, x = 0.68, y = 0.05, width = 0.29, height = 0.30)
 let picture = dissolve(inset, detail, overlap = 500ms)
 let title = label("KINETIC SIGNAL", duration = 5s, color = "#d7fa86", size = 21px)
@@ -38,7 +38,7 @@ The test suite covers fractional boundaries, alpha, layer positioning, retiming,
 
 Use a typed `Mask` to cut a picture or draw a vector shape. Keep procedural masks in constants or return them from functions to reuse the same geometry in several clips. For an image matte, declare the result of `riffglass ingest matte.png` as a pinned `Media` input and call `imageMask` inside the video.
 
-```riffglass
+```riffglass excerpt=examples/compositing.rg
 let aperture = ellipseMask(x = 0.04, y = 0.04, width = 0.92, height = 0.92, feather = 0.035)
 let rim = shape(ellipseMask(), 3s, fill = "#ae8be7")
 let scope = rim.overlay(detail, at = 0s, mask = aperture)

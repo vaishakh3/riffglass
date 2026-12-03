@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "name": "panel-kit",
+  "version": "1.0.0",
+  "license": "MIT",
+  "entry": "lib.rg"
+}

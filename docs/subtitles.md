@@ -14,7 +14,7 @@ Paste the printed `input dialogue: SubtitleTrack = subtitleFile("subtitles/objec
 
 Tracks can also come directly from code.
 
-```text
+```riffglass
 video Film {
     let track = subtitles([
         subtitleCue(250ms, 1250ms, "Écoute la station\nالمسار 23"),

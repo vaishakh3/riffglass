@@ -18,7 +18,7 @@ In a separate folder, create `riffglass.package.json`. Use the license for the c
 
 Write your public API in `lib.rg`. Relative imports bring in the modules used by this entry.
 
-```text
+```riffglass excerpt=examples/panel-kit/lib.rg
 pub fn panel(width: Length) -> Mesh {
     return box(width, 0.5m, 0.12m).paint("#6948aa")
 }
@@ -42,7 +42,7 @@ Copy the archive into an initialized project as `panel.rgpack`. Add the dependen
 
 Run `riffglass deps`, then import the package's entry module in `main.rg`.
 
-```text
+```riffglass excerpt=examples/panel-consumer/main.rg
 use "@panel-kit"
 const Panel = panel(width = 2m)
 export Panel to "assets/panel.glb"

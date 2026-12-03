@@ -6,7 +6,7 @@ Route dialogue, music, and effects to named buses in film source. Every delivery
 
 In this example, `dialogueWav` and `musicWav` are pinned `Media` inputs returned by `riffglass ingest`. [Import and pin media](media.md)
 
-```riffglass
+```riffglass excerpt=examples/audio-mix.rg
 video Mix {
   let dialogue = audioBus("dialogue")
   let music = audioBus("music", gain = 0.3)
