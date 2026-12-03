@@ -23,9 +23,9 @@ const rallyShell = shell('./player.html');
 const authoredShell = shell('./authored-player.html');
 
 export function webPackage(plan) {
-  const { value, language, sounds, textures } = plan;
+  const { value, language, sounds, textures, meshes } = plan;
   const escape = string => string.replaceAll('<', '\\u003c');
-  const assets = escape(JSON.stringify([...textures]));
+  const assets = escape(JSON.stringify([...textures])) + ', ' + escape(JSON.stringify([...meshes]));
   const runtime = `(${createCore})(${createCollision3d})`;
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>

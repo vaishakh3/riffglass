@@ -27,6 +27,7 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `system Name(state: State, input: WorldInput) -> State { … }` | A fixed-tick transition that returns the next record and may emit typed events. Grid systems use `GridInput`. |
 | `input name = takeFile("takes/file.take")` | An immutable build input resolved by the host |
 | `input name: Media = mediaFile("media/objects/<sha256>.rgmedia")` | An immutable source materialized by `riffglass ingest` |
+| `input name: Mesh = meshFile("models/name.glb")` | Static triangle geometry read from a project GLB file |
 | `input name: Texture = textureFile("media/objects/<sha256>.rgmedia")` | A pinned opaque image for mesh materials |
 | `game Name = rally(…)` | A runnable time-trial target |
 | `game Name { … }` | A grid or 3D game with authored state, input rules and drawing |
@@ -88,6 +89,7 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
 - `point2(x, y)` makes a profile point. `extrude(profile, depth)` sweeps a closed outline in the XY plane along Z, centred on Z. `revolve(profile, sides = 24)` turns a closed outline with x ≥ 0 about the Y axis. Either winding is accepted; an outline that repeats a point, crosses itself, or encloses no area is `RG302` and names the edges. See [`lamp-post.rg`](examples/lamp-post.rg).
 - `mesh.rotate(x, y, z)` turns a mesh about its origin by angles applied in X, Y, Z order, and `mesh.scale(x, y, z)` scales it about its origin by factors from 0.001 to 1000. Both keep part keys, paint and textures. A collision proxy stays the axis-aligned box around each part.
+- `meshFile(path)` reads a project-relative `.glb` file into a `Mesh`, and is allowed only as the value of an `input name: Mesh` declaration. Any asset or game can then use that input like a generated mesh; see [`import.rg`](examples/import.rg). The file's digest is a build input, so editing the model rebuilds what depends on it. An unreadable or unsupported file is `RG443` at the call. [What is read and what is dropped](formats.md#imported-glb).
 - `mesh.material(metallic = 0, roughness = 0.8, emissive = "#000000")` sets the surface response written to the exported GLB material. Metallic and roughness run from 0 to 1. Riffglass's own game, stage and film renderers do not use these values yet; they show the paint colour only.
 - `mesh.smooth(crease = 40deg)` shares one normal between faces that meet at up to the crease angle, and keeps sharper edges hard. The exported GLB and the WebGL game and stage views use the smoothed normals; software-rendered film frames and sprite atlases stay flat-shaded.
 - `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1). [`scatter.rg`](examples/scatter.rg) uses it to place, turn and size a field of rocks from one seed.

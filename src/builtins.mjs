@@ -41,6 +41,7 @@ export const builtins = {
   ], result: 'Game' },
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
+  meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },
   subtitleFile: { params: [parameter('path', 'String')], result: 'SubtitleTrack', effect: 'input' },

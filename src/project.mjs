@@ -7,6 +7,7 @@ import { compile, reachable } from './compiler.mjs';
 import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
+import { glbLimit, importGlb } from './gltf-import.mjs';
 import { textureAsset, textureBudget, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
@@ -21,7 +22,7 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -102,7 +103,7 @@ export function parseJson(bytes, path, location) {
 }
 
 function validPolygons({ polygons, size }) {
-  return Array.isArray(polygons) && polygons.length >= 4 && polygons.length <= 4096 && polygons.every(polygon =>
+  return Array.isArray(polygons) && polygons.length >= 1 && polygons.length <= 4096 && polygons.every(polygon =>
     Array.isArray(polygon) && polygon.length >= 3 && polygon.length <= 256 && polygon.every(point =>
       Array.isArray(point) && point.length === 3 &&
       point.every((value, axis) => Number.isFinite(value) && Math.abs(value) <= size[axis] / 2 + 1e-6)));
@@ -311,6 +312,7 @@ export function loadProject(directory, sources = new Map(), {
     const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
     const media = new Map();
     const textures = new Map();
+    const meshes = new Map();
     const fonts = new Map();
     const subtitleTracks = new Map();
     let mediaBytes = 0;
@@ -372,6 +374,16 @@ export function loadProject(directory, sources = new Map(), {
         inputs.set(path, pin[1]);
         return font;
       },
+      readMesh(path, location) {
+        if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
+        if (meshes.has(path)) return meshes.get(path);
+        const bytes = get(path, glbLimit, location);
+        if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
+        const mesh = importGlb(bytes, location);
+        inputs.set(path, hash(bytes));
+        meshes.set(path, mesh);
+        return mesh;
+      },
       readTexture(path, location) {
         if (textures.has(path)) return textures.get(path);
         const texture = textureAsset(readMedia(path, location), location);
@@ -385,7 +397,7 @@ export function loadProject(directory, sources = new Map(), {
     });
     if (item.type === 'Game') {
       // Load every reachable texture, including those first used after a state change.
-      for (const [id, decl] of declarations) if (decl.kind === 'input' && decl.type === 'Texture') evaluator.evaluate(id);
+      for (const [id, decl] of declarations) if (decl.kind === 'input' && ['Texture', 'Mesh'].includes(decl.type)) evaluator.evaluate(id);
     }
     const value = evaluator.evaluate(item.id);
     if (item.type === 'Mesh') {
@@ -426,7 +438,7 @@ export function loadProject(directory, sources = new Map(), {
       const control = declaration.control;
       return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
     }) : undefined;
-    return { item, value, fps, evaluator, language, sounds, textures, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
+    return { item, value, fps, evaluator, language, sounds, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
   }
 
   function game(name) {
