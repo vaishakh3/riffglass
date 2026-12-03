@@ -1,7 +1,7 @@
 import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
-import { jointKeyLimit, jointTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
+import { clipLimit, jointKeyLimit, jointTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d) {
@@ -529,6 +529,8 @@ export function createCore(collisionFactory = createCollision3d) {
               owners.set(key, index);
             }
           }
+          const skins = new Set(a.flat().map(part => JSON.stringify(part.skin)));
+          if (skins.size > 1) fault('RG302', 'A merged mesh must share one skin: merge the pieces first, then call skinned() once.', loc);
           return a.flat();
         }
         case 'range':
@@ -845,7 +847,27 @@ export function createCore(collisionFactory = createCollision3d) {
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
+      if (['at', 'rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned'].includes(node.name) &&
+        Array.isArray(target) && target.some(part => part.skin)) {
+        fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
+      }
       switch (node.name) {
+        case 'skinned': {
+          if (!Number.isFinite(b) || b < 0 || b > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
+          const skin = { joints: a.joints, blend: b, clips: [] };
+          return transformed(target, point => point).map(part => ({ ...part, skin }));
+        }
+        case 'withClip': {
+          const skin = target[0].skin;
+          if (!skin || target.some(part => part.skin !== skin)) fault('RG302', 'withClip() needs a mesh made by skinned().', node.loc);
+          if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A clip name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
+          if (skin.clips.some(clip => clip.name === a)) fault('RG308', `This mesh already has a clip named ${a}.`, node.loc);
+          if (skin.clips.length >= clipLimit) fault('RG302', `A skinned mesh has up to ${clipLimit} clips.`, node.loc);
+          const stray = b.keys.find(key => !skin.joints.some(joint => joint.name === key.joint));
+          if (stray) fault('RG430', `The skeleton has no joint named ${stray.joint}.`, node.loc);
+          const next = { ...skin, clips: [...skin.clips, { name: a, ...b }] };
+          return target.map(part => ({ ...part, skin: next }));
+        }
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
           return target.map(part => ({ ...part, center: part.center.map((coordinate, index) => coordinate + [a, b, c][index]) }));

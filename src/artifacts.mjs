@@ -3,6 +3,7 @@ import { endianness } from 'node:os';
 import { createGraphics } from './graphics.mjs';
 import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
+import { rotationTracks, weights } from './skeleton.mjs';
 
 export const graphics = createGraphics(filmText);
 
@@ -45,6 +46,9 @@ export function meshBuffers(mesh) {
   const normals = [];
   const uvs = mesh.some(part => part.texture || part.uvs) ? [] : undefined;
   const defaultUv = [0, 0];
+  const skin = mesh[0]?.skin;
+  const joints = skin && [];
+  const weighting = skin && [];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
@@ -71,6 +75,11 @@ export function meshBuffers(mesh) {
           positions.push(...position);
           normals.push(...normal);
           uvs?.push(...uv);
+          if (skin) {
+            const [first, second = [0, 0]] = weights(skin.joints, point, skin.blend);
+            joints.push(first[0], second[0], 0, 0);
+            weighting.push(first[1], second[1], 0, 0);
+          }
         }
         return vertices.get(key);
       });
@@ -84,6 +93,7 @@ export function meshBuffers(mesh) {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     ...(uvs && { uvs: Float32Array.from(uvs) }),
+    ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
     min, max,
     groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
   };
@@ -96,7 +106,7 @@ export function linearColor(hex) {
   });
 }
 
-export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
+export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joints, weights: weighting }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
@@ -133,6 +143,42 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
     NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
   };
   const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
+  const nodes = [{ name, mesh: 0 }];
+  const roots = [0];
+  let skins;
+  let animations;
+  if (skin) {
+    attributes.JOINTS_0 = accessor(joints, 'VEC4', 4, 5121, 34962);
+    attributes.WEIGHTS_0 = accessor(weighting, 'VEC4', 4, 5126, 34962);
+    // Nodes: the mesh, a holder for the root joints, then one node per joint in declared order.
+    const at = new Map(skin.joints.map((joint, index) => [joint.name, index]));
+    const children = parent => skin.joints.flatMap((joint, index) => joint.parent === parent ? [index + 2] : []);
+    nodes.push({ name: `${name}-skeleton`, children: children(undefined) });
+    roots.push(1);
+    for (const joint of skin.joints) {
+      const from = joint.parent === undefined ? [0, 0, 0] : skin.joints[at.get(joint.parent)].at;
+      const below = children(joint.name);
+      nodes.push({ name: joint.name, translation: joint.at.map((value, axis) => Math.fround(value - from[axis])), ...(below.length && { children: below }) });
+    }
+    const bind = new Float32Array(skin.joints.length * 16);
+    skin.joints.forEach((joint, index) => {
+      bind.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -joint.at[0], -joint.at[1], -joint.at[2], 1], index * 16);
+    });
+    nodes[0].skin = 0;
+    skins = [{ name, skeleton: 1, joints: skin.joints.map((_, index) => index + 2), inverseBindMatrices: accessor(bind, 'MAT4', 16, 5126) }];
+    const clips = skin.clips.flatMap(clip => {
+      const tracks = rotationTracks(skin.joints, clip);
+      if (!tracks.length) return [];
+      const samplers = tracks.map(track => ({
+        input: accessor(Float32Array.from(track.times), 'SCALAR', 1, 5126, undefined, { min: [0], max: [Math.fround(track.times.at(-1))] }),
+        output: accessor(Float32Array.from(track.rotations.flat()), 'VEC4', 4, 5126),
+        interpolation: 'LINEAR',
+      }));
+      return [{ name: clip.name, samplers,
+        channels: tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: 'rotation' } })) }];
+    });
+    if (clips.length) animations = clips;
+  }
 
   for (const { color, indices, key, texture, material, unwrapped } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
@@ -159,7 +205,8 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
   }
   const document = Buffer.from(JSON.stringify({
     asset: { version: '2.0', generator: `Riffglass ${version}` },
-    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name, mesh: 0 }], meshes: [{ name, primitives }],
+    scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives }],
+    ...(skins && { skins }), ...(animations && { animations }),
     materials, accessors, bufferViews, buffers: [{ byteLength }],
     ...(images.length && { images, textures: images.map((_, source) => ({ source, sampler: 0 })),
       samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],

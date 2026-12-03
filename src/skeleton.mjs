@@ -1,6 +1,45 @@
 // Joints, keyed joint rotations and linear-blend skinning of triangle meshes. Angles are degrees, lengths metres, times seconds.
 export const jointLimit = 64;
 export const jointKeyLimit = 4096;
+export const clipLimit = 16;
+
+const quaternion = ([pitch, yaw, roll]) => {
+  const [sx, sy, sz] = [pitch, yaw, roll].map(angle => Math.sin(angle * Math.PI / 360));
+  const [cx, cy, cz] = [pitch, yaw, roll].map(angle => Math.cos(angle * Math.PI / 360));
+  // Z · Y · X, matching rotation() below; [x, y, z, w].
+  return [
+    cz * cy * sx - sz * sy * cx, cz * sy * cx + sz * cy * sx, sz * cy * cx - cz * sy * sx, cz * cy * cx + sz * sy * sx,
+  ];
+};
+
+// The rotation track of each keyed joint as [times, quaternions]. An interchange file turns between keys along the
+// shortest arc, whereas a motion runs each angle linearly, so a span is cut into steps of at most 4°.
+export function rotationTracks(joints, motion) {
+  const tracks = [];
+  joints.forEach(({ name }, joint) => {
+    const own = motion.keys.filter(key => key.joint === name);
+    if (!own.length) return;
+    const times = [];
+    const add = (time, angles) => {
+      if (times.at(-1)?.time !== time) times.push({ time, angles });
+    };
+    add(0, own[0].angles);
+    own.forEach((key, index) => {
+      const before = own[index - 1];
+      if (before) {
+        const steps = Math.ceil(Math.max(...key.angles.map((angle, axis) => Math.abs(angle - before.angles[axis]))) / 4);
+        for (let step = 1; step < steps; step++) {
+          const mix = step / steps;
+          add(before.time + (key.time - before.time) * mix, before.angles.map((angle, axis) => angle + (key.angles[axis] - angle) * mix));
+        }
+      }
+      add(key.time, key.angles);
+    });
+    add(motion.duration, own.at(-1).angles);
+    tracks.push({ joint, times: times.map(entry => entry.time), rotations: times.map(entry => quaternion(entry.angles)) });
+  });
+  return tracks;
+}
 
 // Reports the first problem with a joint list, or nothing when it is a tree declared parents-first.
 export function skeletonProblem(joints) {

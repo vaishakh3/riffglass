@@ -14,6 +14,7 @@ import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
+import { clipLimit, skeletonProblem } from './skeleton.mjs';
 
 export const version = '0.1.0';
 export const language = '0.1';
@@ -120,6 +121,15 @@ function validMaterial(material) {
     Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive);
 }
 
+function validSkin(skin) {
+  return Array.isArray(skin?.joints) && skin.joints.every(joint => typeof joint?.name === 'string' && Array.isArray(joint.at) && joint.at.length === 3) &&
+    !skeletonProblem(skin.joints) && Number.isFinite(skin.blend) && skin.blend >= 0 && skin.blend <= 1000 &&
+    Array.isArray(skin.clips) && skin.clips.length <= clipLimit && skin.clips.every(clip =>
+      typeof clip?.name === 'string' && Number.isFinite(clip.duration) && clip.duration > 0 && Array.isArray(clip.keys) &&
+      clip.keys.every(key => Number.isFinite(key?.time) && Array.isArray(key.angles) && key.angles.length === 3 && key.angles.every(Number.isFinite) &&
+        skin.joints.some(joint => joint.name === key.joint)));
+}
+
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
@@ -127,7 +137,7 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.uvs === undefined || part.kind === 'solid') &&
+    (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
