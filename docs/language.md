@@ -1,6 +1,6 @@
 # Riffglass 0.1 language and toolchain
 
-Riffglass compiles project source into a typed evaluation plan. The CLI and the standalone browser player share the expression evaluator, fixed-tick race runtime and software renderer. Syntax and data layouts are provisional in the 0.x series.
+Riffglass compiles project source into a typed evaluation plan. The CLI and the standalone browser player share the expression evaluator, fixed-tick race runtime and software renderer. Syntax and data layouts are provisional in the 0.x series. The [specification](specification.md) defines the grammar, scope, numbers, evaluation order, termination, and versioned formats.
 
 ## Projects and modules
 

@@ -193,3 +193,38 @@ test('checks a generic function once and infers its type arguments at each call'
   assert.throws(() => run('fn shadow<Int>(item: Int) -> Int { return item }\nconst Output = shadow(1)'), { code: 'RG203' });
   assert.throws(() => run('asset Part<T>(item: T) -> Mesh { return box(1m, 1m, 1m) }\nconst Output = 1'), { code: /RG1/ });
 });
+
+test('evaluates in the order the specification publishes', () => {
+  const fns = `
+    fn pair(a: Int, b: Int) -> Int { return a + b }
+    fn later(a: Int, b: Int = a * 2) -> Int { return b }
+  `;
+  const run = (body, name) => evaluate(`${fns}\n${body}`, name);
+  // Arguments run in written order, so the first written fault is the one reported.
+  assert.throws(() => run('const Output = pair(b = range(5000).length(), a = 5 % 0)'), { code: 'RG302' });
+  assert.throws(() => run('const Output = pair(b = 5 % 0, a = range(5000).length())'), { code: 'RG301' });
+  // Operands run left to right; && and || skip the right operand.
+  assert.throws(() => run('const Output = range(5000).length() + 5 % 0'), { code: 'RG302' });
+  assert.equal(run('const Output = false && 1 / 0 > 1.0'), false);
+  assert.equal(run('const Output = true || 1 / 0 > 1.0'), true);
+  // A default sees the parameters before it and runs only when its argument is absent.
+  assert.equal(run('const Output = later(4)'), 8);
+  assert.equal(run('const Output = later(4, 1)'), 1);
+  // A constant is evaluated on first use, once; an unused one never runs.
+  assert.equal(run('const Unused = 5 % 0\nconst Output = 1'), 1);
+  // Numbers.
+  assert.equal(run('const Output = 7 / 2'), 3.5);
+  assert.equal(run('const Output = 7 % 2'), 1);
+  assert.equal(run('const Output = 0 - 7 % 3'), -1);
+  assert.throws(() => run('const Output = 1 / 0'), { code: 'RG301' });
+  assert.throws(() => run('const Output = 9007199254740991 + 1'), { code: 'RG301' });
+  assert.equal(run('const Output = 100ms + 0.4s == 0.5s'), true);
+  // Totality: no recursion, and every loop spends the evaluation budget.
+  assert.throws(() => run('fn loop(n: Int) -> Int { return loop(n) }\nconst Output = loop(1)'), { code: 'RG201' });
+  assert.throws(() => run('fn spin() -> Int { var n = 0\n while true { n = n + 1 }\n return n }\nconst Output = spin()'), { code: 'RG303' });
+  // Scope: a local cannot repeat a visible local, and a branch's locals end with the branch.
+  assert.throws(() => run('fn f(a: Int) -> Int { let a = 2\n return a }\nconst Output = f(1)'), { code: 'RG202' });
+  assert.throws(() => run('fn f(a: Int) -> Int { if a > 0 { let b = 2 }\n return b }\nconst Output = f(1)'), { code: 'RG205' });
+  assert.throws(() => run('fn f(a: Int) -> Int { return 1\n let b = 2 }\nconst Output = f(1)'), { code: 'RG203' });
+  assert.throws(() => run('fn f(a: Int) -> Int { if a > 0 { return 1 } }\nconst Output = f(1)'), { code: 'RG203' });
+});
