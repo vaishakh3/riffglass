@@ -125,6 +125,7 @@ export const meshMethods = {
   rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
+  unwrap: { params: [], result: 'Mesh' },
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },

@@ -12,7 +12,7 @@ A `.glb` export is one node with one static mesh.
 | --- | --- |
 | Triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
 | Flat normals, or shared normals after `mesh.smooth()` | Tangents. A normal map cannot be attached. |
-| One UV set on textured primitives | A second UV set, UV packing and vertex colors |
+| One UV set on textured primitives and on meshes laid out with `unwrap()` | A second UV set and vertex colors |
 | Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
 | `mesh.material()` metallic, roughness and emissive factors | Metallic-roughness, normal, occlusion and emissive textures |
 | Base-color textures as embedded PNG, nearest filtering, edge clamp | Mipmaps, filtering choices and tiling |

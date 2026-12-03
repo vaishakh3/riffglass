@@ -353,3 +353,81 @@ test('builds the documented bracket with Boolean operations in a clean project',
   near(box.max.y - box.min.y, 0.4, 1e-6);
   near(box.max.z - box.min.z, 0.2, 1e-6);
 });
+
+// Reads each triangle with its positions and UVs back out of the exported buffers.
+function layout(parts) {
+  const { positions, uvs, groups } = meshBuffers(parts);
+  const triangles = [];
+  for (const { indices } of groups) for (let at = 0; at < indices.length; at += 3) {
+    const corners = [0, 1, 2].map(offset => indices[at + offset]);
+    const p = corners.map(index => [positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]]);
+    const t = corners.map(index => [uvs[index * 2], uvs[index * 2 + 1]]);
+    const [e, f] = [[1, 2].map(n => p[n].map((value, axis) => value - p[0][axis]))].flat();
+    const area = Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) / 2;
+    const signed = ((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0])) / 2;
+    triangles.push({ t, area, signed });
+  }
+  // Each texel centre may lie strictly inside one triangle at most.
+  const size = 1024;
+  const cover = new Uint8Array(size * size);
+  let overlaps = 0;
+  for (const { t, signed } of triangles) {
+    const edge = (a, b, x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    const span = axis => [Math.floor(Math.min(...t.map(c => c[axis])) * size), Math.ceil(Math.max(...t.map(c => c[axis])) * size)];
+    const [[x0, x1], [y0, y1]] = [span(0), span(1)];
+    for (let y = Math.max(y0, 0); y < Math.min(y1, size); y++) for (let x = Math.max(x0, 0); x < Math.min(x1, size); x++) {
+      const [u, v] = [(x + 0.5) / size, (y + 0.5) / size];
+      const inside = [[0, 1], [1, 2], [2, 0]].every(([a, b]) => edge(t[a], t[b], u, v) * Math.sign(signed) > 1e-7);
+      if (inside && cover[y * size + x]++) overlaps++;
+    }
+  }
+  const ratios = triangles.filter(({ area }) => area > 1e-6).map(({ area, signed }) => signed / area);
+  return {
+    overlaps, covered: cover.reduce((sum, value) => sum + (value ? 1 : 0), 0) / (size * size),
+    low: Math.min(...ratios), high: Math.max(...ratios),
+    inside: triangles.every(({ t }) => t.every(corner => corner.every(value => value >= 0 && value <= 1))),
+  };
+}
+
+test('unwraps meshes into one image without overlap, mirroring or uneven scale', async () => {
+  const shapes = {
+    box: 'box(2m, 1m, 3m).unwrap()',
+    drum: 'revolve([point2(0m, 0m), point2(1m, 0m), point2(0.6m, 2m), point2(0m, 2m)], 12).rotate(20deg, 30deg, 0deg).unwrap()',
+    cut: 'box(2m, 2m, 2m).subtract(wheel(0.6m, 3m, 16)).unwrap()',
+    pair: 'merge([box(1m, 1m, 1m).namedPart("a"), wheel(0.5m, 0.4m, 10).at(2m, 0m, 0m).namedPart("b")]).unwrap()',
+  };
+  for (const [name, source] of Object.entries(shapes)) {
+    const parts = mesh(source);
+    const { overlaps, low, high, inside, covered } = layout(parts);
+    assert.equal(overlaps, 0, name);
+    assert.ok(inside, name);
+    // V runs down the image, so an unmirrored face has negative signed area; one ratio means no stretch.
+    assert.ok(high < 0 && low / high < 1.001, `${name}: ${low}–${high}`);
+    assert.ok(covered > 0.2, `${name} uses ${covered} of the image`);
+    assert.deepEqual(mesh(source), parts);
+    assert.equal(measure(parts).open, 0, name);
+    const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(parts), name)));
+    assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
+    assert.ok(report.info.maxUVs === 1, name);
+  }
+  assert.equal(layout(mesh('box(1m, 1m, 1m).unwrap()')).covered > 0.6, true);
+});
+
+test('keeps an unwrapped layout through later moves and drops it when a Boolean rebuilds the faces', () => {
+  const base = mesh('box(2m, 1m, 3m).unwrap()');
+  const moved = mesh('box(2m, 1m, 3m).unwrap().rotate(0deg, 45deg, 0deg).at(1m, 2m, 3m).smooth(30deg)');
+  assert.deepEqual(moved[0].uvs, base[0].uvs);
+  assert.equal(mesh('box(2m, 1m, 3m).unwrap().subtract(box(1m, 1m, 1m))')[0].uvs, undefined);
+  // About 128 × 128 flat regions can each keep a margin in one image; 260 drums have 17,160.
+  const crowded = `asset drums(count: Int) -> Mesh {
+    var all: List<Mesh> = []
+    for index in range(count) {
+        all = all.append(revolve([point2(0m, 0m), point2(1m, 0m), point2(1m, 1m), point2(0m, 1m)], 64).at(index * 3m, 0m, 0m))
+    }
+    return merge(all).unwrap()
+}
+const Output = drums(260)`;
+  const { declarations } = compile('main.rg', () => crowded);
+  assert.throws(() => core.createEvaluator(JSON.parse(JSON.stringify([...declarations]))).evaluate('main.rg#Output'),
+    { code: 'RG302' });
+});

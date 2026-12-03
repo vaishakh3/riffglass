@@ -1,5 +1,6 @@
 import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
+import { unwrap } from './unwrap.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d) {
@@ -847,11 +848,11 @@ export function createCore(collisionFactory = createCollision3d) {
           if (node.name === 'union') {
             // The other mesh is fused into the first part; later parts lose what the fusion already covers.
             if (!target.length) return a;
-            const [{ sides: _, polygons: __, ...first }, ...rest] = target;
+            const [{ sides: _, polygons: __, uvs: ___, ...first }, ...rest] = target;
             let fused = cut(target[0]);
             const parts = [];
             for (const part of rest) {
-              const { sides: _s, polygons: _p, ...base } = part;
+              const { sides: _s, polygons: _p, uvs: _u, ...base } = part;
               const { triangles } = boolean('subtract', partPolygons(part), fused);
               if (triangles.length > 4096) fault('RG302', 'This union needs more than 4,096 faces in one part. Use simpler shapes.', node.loc);
               if (triangles.length) parts.push(solid(triangles, base));
@@ -859,12 +860,18 @@ export function createCore(collisionFactory = createCollision3d) {
             return [solid(fused, first), ...parts];
           }
           const parts = target.flatMap(part => {
-            const { sides: _, polygons: __, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, ...base } = part;
             const triangles = cut(part);
             return triangles.length ? [solid(triangles, base)] : [];
           });
           if (!parts.length) fault('RG302', `This ${node.name} leaves nothing of the mesh.`, node.loc);
           return parts;
+        }
+        case 'unwrap': {
+          const solids = transformed(target, point => point);
+          const layout = unwrap(solids.map(part => partPolygons(part)));
+          if (!layout) fault('RG302', 'This mesh has too many flat regions to unwrap into one image.', node.loc);
+          return solids.map((part, index) => ({ ...part, uvs: layout.uvs[index] }));
         }
         case 'smooth':
           if (!Number.isFinite(a) || a <= 0 || a > 180) fault('RG302', 'The crease angle must be above 0° and at most 180°.', node.loc);

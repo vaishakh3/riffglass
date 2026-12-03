@@ -140,6 +140,29 @@ test('writes UVs and a deduplicated PNG into GLB, then bakes the same texture in
   assert.throws(() => validateTake(take, recorded.output), { code: 'RG305', message: /texture bytes/ });
 });
 
+test('samples a texture through an unwrapped layout in the GLB and the software frame', async t => {
+  const { root } = fixture(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8')
+    .replace('const Panel = plain.namedPart("face").texturePart("face", swatch)', 'const Panel = plain.unwrap().withTexture(swatch)');
+  assert.notEqual(source, readFileSync(join(root, 'main.rg'), 'utf8'));
+  writeFileSync(join(root, 'main.rg'), source);
+  const project = loadProject(root);
+  const panel = project.target('Panel');
+  const [part] = project.plan(panel).value;
+  const front = graphics.faces(part).find(face => face.normal[2] > 0.5);
+  assert.deepEqual(front.uvs, part.uvs[graphics.faces(part).indexOf(front)]);
+  const middle = [0, 1].map(axis => front.uvs.reduce((sum, uv) => sum + uv[axis], 0) / front.uvs.length);
+  // The face owns part of the image, not all of it as the default box projection would.
+  assert.ok(Math.max(...front.uvs.map(uv => uv[0])) - Math.min(...front.uvs.map(uv => uv[0])) < 0.9);
+  const texel = Math.floor(middle[1] * 2) * 2 + Math.floor(middle[0] * 2);
+  const artifact = readFileSync(join(root, build(project, panel).output));
+  const validation = await validator.validateBytes(artifact);
+  assert.equal(validation.issues.numErrors + validation.issues.numWarnings, 0, JSON.stringify(validation.issues.messages));
+  const shot = core.timeline(project.plan(project.target('Painted')).value).sample(core.zero);
+  const { rows } = pngPixels(framePng(shot, 160, 120));
+  assert.deepEqual([...rows.subarray(60 * 641 + 80 * 4 + 1, 60 * 641 + 80 * 4 + 4)], expected[texel]);
+});
+
 test('rejects transparent texture inputs at the source call', t => {
   const { project } = fixture(t, false, true);
   assert.throws(() => project.plan(project.target('Panel')), error =>
