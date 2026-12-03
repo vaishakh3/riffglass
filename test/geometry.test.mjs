@@ -157,3 +157,21 @@ async function measureFile(bytes) {
   scene.traverse(object => { if (object.isMesh) triangles += object.geometry.index.count / 3; });
   return { triangles };
 }
+
+test('scatters the documented rock field identically for one seed and differently for another', () => {
+  const source = readFileSync(new URL('../docs/examples/scatter.rg', import.meta.url), 'utf8');
+  const field = seed => {
+    const { declarations } = compile('main.rg', () => source.replace('control(7,', `control(${seed},`));
+    return core.createEvaluator(JSON.parse(JSON.stringify([...declarations]))).evaluate('main.rg#RockField');
+  };
+  const bytes = seed => Buffer.from(encodeGlb(meshBuffers(field(seed)), 'rocks'));
+  assert.deepEqual(bytes(7), bytes(7));
+  assert.notDeepEqual(bytes(7), bytes(8));
+  const rocks = field(7);
+  assert.equal(rocks.length, 24);
+  assert.equal(measure(rocks).open, 0);
+  for (const { center, size } of rocks) {
+    assert.ok(Math.abs(center[0]) <= 10 && Math.abs(center[2]) <= 10);
+    assert.ok(size[1] >= 0.6 * 0.8 * 0.6 - 1e-9 && size[1] <= 1.4 * 0.8 * 0.6 + 1e-9);
+  }
+});
