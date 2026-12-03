@@ -81,18 +81,32 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
 
 test('works through editing, capture and event-frame preview in the browser', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
-  timeout: 30_000,
+  timeout: 60_000,
 }, async t => {
   const { root, url, data } = await workspace(t, { allowJobs: true, allowWrite: true });
   const { chromium } = await import('playwright');
+  const launching = performance.now();
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  const launched = Math.round(performance.now() - launching);
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } });
   page.setDefaultTimeout(8_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && !message.text().includes('status of 400')) errors.push(message.text()); });
-  await page.goto(url.href);
+  // The first load on a cold host has exceeded 8 s on Windows CI. It gets a longer limit,
+  // and any slow load prints where the time went so the cause can be found.
+  const loading = performance.now();
+  const finished = [];
+  const record = request => finished.push(`${Math.round(performance.now() - loading)} ms ${new URL(request.url()).pathname}`);
+  page.on('requestfinished', record);
+  try {
+    await page.goto(url.href, { timeout: 30_000 });
+  } finally {
+    page.off('requestfinished', record);
+    const loaded = Math.round(performance.now() - loading);
+    if (loaded > 8_000) t.diagnostic(`Slow Studio load: browser launch ${launched} ms, page load ${loaded} ms; ${finished.join(', ')}`);
+  }
   await page.getByAltText('KineticSignal, frame 0').waitFor();
   const monitor = page.getByRole('region', { name: 'Picture monitor' });
   const focus = page.getByRole('button', { name: 'Focus monitor' });
