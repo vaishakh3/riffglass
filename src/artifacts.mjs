@@ -189,6 +189,7 @@ export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   }
   return {
     units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,
+    triangles: mesh.reduce((sum, part) => sum + graphics.faces(part).reduce((count, face) => count + face.points.length - 2, 0), 0),
     parts: [...parts.values()].map(part => ({ ...part, colors: [...part.colors], ...(part.textures && { textures: [...part.textures] }) })),
     ...(textures.size && { textures: [...textures.values()] }),
   };

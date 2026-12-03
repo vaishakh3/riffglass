@@ -110,6 +110,8 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 
 ## Name mesh parts and override materials
 
+Set asset budgets in `riffglass.json` with `"budgets": { "triangles": 2000, "parts": 64, "textures": 4 }`. Each limit is optional. `check`, `build`, Studio and MCP stop at the export with `RG442` and list every limit a mesh exceeds. The asset manifest records the `triangles` and `pieces` counts.
+
 Assign a stable key to a piece or group with `.namedPart(key)`. The method takes an unnamed mesh and assigns one key to all its pieces. Keys use slash-separated identifiers, are case-sensitive, and can contain up to 128 characters. When instancing a keyed mesh, use `.namespaceParts(prefix)` to distinguish each instance. `merge` reports a duplicate key from separate inputs.
 
 ```riffglass excerpt=examples/parts.rg
