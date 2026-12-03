@@ -327,7 +327,7 @@ test('resumes a batch after its session is killed, reusing delivered variants, a
   const batch = join(root, 'build', '_batches', 'batch-recovery');
   const partial = await eventually(() => {
     if (!existsSync(batch)) return;
-    for (const name of readdirSync(batch).filter(name => name.startsWith('report-'))) {
+    for (const name of readdirSync(batch).filter(name => /^report-.*\.json$/.test(name))) {
       const report = JSON.parse(readFileSync(join(batch, name)));
       if (report.variants[0].status === 'succeeded' && report.variants[1].status === 'rendering') return report;
     }
