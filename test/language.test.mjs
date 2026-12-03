@@ -143,3 +143,53 @@ test('mutates only lexical var bindings and budgets enclosing loops', () => {
   assert.throws(() => evaluate('fn f() -> Int { let x = 0 x = 1 return x } const Output = f()'), { code: 'RG204' });
   assert.throws(() => evaluate('fn f() -> Int { while true {} return 1 } const Output = f()'), { code: 'RG303' });
 });
+
+test('checks a generic function once and infers its type arguments at each call', () => {
+  const library = `
+    record Lap(seconds: Int)
+    fn firstOr<T>(items: List<T>, fallback: T) -> T {
+        match items.at(0) {
+            None { return fallback }
+            Some(item) { return item }
+        }
+    }
+    fn lastOf<T>(items: List<T>) -> Option<T> {
+        return items.at(items.length() - 1)
+    }
+    fn orElse<T, E>(outcome: Result<T, E>, fallback: T) -> T {
+        match outcome {
+            Ok(value) { return value }
+            Err(_) { return fallback }
+        }
+    }
+    fn repeated<T>(item: T, count: Int) -> List<T> {
+        var items: List<T> = []
+        for index in range(count) { items = items.append(item) }
+        return items
+    }
+    fn pick<T>(items: List<T>, fallback: T) -> T {
+        return firstOr(items, firstOr(items, fallback))
+    }
+  `;
+  const run = (body, name) => evaluate(`${library}\n${body}`, name);
+  assert.equal(run('const Output = firstOr([3, 4], 9)'), 3);
+  assert.equal(run('const Empty: List<String> = []\nconst Output = firstOr(Empty, "none")'), 'none');
+  assert.deepEqual(run('const Output = pick([Lap(41), Lap(39)], Lap(0))'), { seconds: 41 });
+  assert.deepEqual(run('const Output = lastOf([1m, 2m])').variant, 'Some');
+  assert.equal(run('const Bad: Result<Int, String> = Result.Err("late")\nconst Output = orElse(Bad, 5)'), 5);
+  assert.equal(run('const Output = repeated("lap", 3).length()'), 3);
+  assert.equal(run('const Output = firstOr([1, 2], 2.5)'), 1);
+  assert.equal(run('const Output = firstOr(fallback = 4, items = [7])'), 7);
+
+  assert.throws(() => run('const Output = firstOr([1, 2], "three")'), { code: 'RG204', message: /Expected Int, found String/ });
+  assert.throws(() => run('const Output: String = firstOr([1], 2)'), { code: 'RG204' });
+  assert.throws(() => run('fn nothing<T>() -> Option<T> { return Option.None() }\nconst Output = nothing()'),
+    { code: 'RG203', message: /Cannot infer type T/ });
+  assert.throws(() => run('fn sum<T>(a: T, b: T) -> T { return a + b }\nconst Output = sum(1, 2)'), { code: 'RG207', message: /cannot combine T and T/ });
+  assert.throws(() => run('fn leak<T>(item: T) -> Int { return item }\nconst Output = leak(1)'),
+    { code: 'RG204', message: /Expected Int, found T/ });
+  assert.throws(() => run('fn twice<T, T>(item: T) -> T { return item }\nconst Output = twice(1)'), { code: 'RG203', message: /Type parameter T/ });
+  assert.throws(() => run('fn shadow<Lap>(item: Lap) -> Lap { return item }\nconst Output = shadow(1)'), { code: 'RG203' });
+  assert.throws(() => run('fn shadow<Int>(item: Int) -> Int { return item }\nconst Output = shadow(1)'), { code: 'RG203' });
+  assert.throws(() => run('asset Part<T>(item: T) -> Mesh { return box(1m, 1m, 1m) }\nconst Output = 1'), { code: /RG1/ });
+});

@@ -50,6 +50,24 @@ Records and enums use nominal identities. Two types with identical fields remain
 
 Arithmetic checks units. Compatible quantities can add or subtract. Multiply or divide a quantity by a scalar. Dividing matching quantities yields a scalar. Boolean `&&` and `||` short-circuit. Equality supports scalars, quantities, text, booleans, and IDs. Ordering supports scalars and matching quantities. Unsafe or non-finite arithmetic fails evaluation. The compiler diagnoses incompatible units with both operand locations.
 
+### Generic functions
+
+A function can name type parameters after its name. Each call infers them from its arguments, so a call never spells them out.
+
+```riffglass
+fn firstOr<T>(items: List<T>, fallback: T) -> T {
+    match items.at(0) {
+        None { return fallback }
+        Some(item) { return item }
+    }
+}
+
+const Fastest = firstOr([41, 39], 0)
+```
+
+The compiler checks the body once, with each type parameter as an opaque type. A value of type `T` can be stored, passed, returned, and placed in `List`, `Option`, and `Result`. It has no fields, operators, or equality, so `a + b` on two `T` values is `RG207`. Every type parameter must appear in a parameter type; a call that cannot infer one is `RG203`. Arguments that disagree, such as `firstOr([1, 2], "three")`, are `RG204`. An `Int` argument widens to `Float` when another argument for the same parameter is a `Float`. A type parameter cannot reuse the name of a built-in type or a visible declaration. Only `fn` accepts type parameters. Records, enums, assets, and systems do not.
+
+
 Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. Textures use a separate typed input that assets and scenes can share. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.
 
 ### Author inspector controls
