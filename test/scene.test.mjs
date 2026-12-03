@@ -317,3 +317,90 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     await offline.close();
   }
 });
+
+test('plays a skinned clip in a film: each frame shows the mesh bent at that time', t => {
+  const root = workspace(t);
+  const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+  writeFileSync(join(root, 'main.rg'), `${arm}
+const side = orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m)
+video Wave {
+  sequence [
+    sceneShot(scene3d([object3d("arm", Arm, point3(0m, 0m, 0m)).playing("wave")], side, background = "#000000"), 3s),
+    sceneShot(scene3d([object3d("arm", Arm, point3(0m, 0m, 0m)).playing("wave", from = 500ms)], side, background = "#000000"), 1s),
+    sceneShot(scene3d([object3d("arm", Arm, point3(0m, 0m, 0m))], side, background = "#000000"), 1s)
+  ]
+}
+const Bent = sleeve.posed(armBones, wave, 1s)
+const Half = sleeve.posed(armBones, wave, 500ms)
+export Wave to "wave.mp4" at 30fps
+export Bent to "bent.glb"
+export Half to "half.glb"
+`);
+  const project = loadProject(root);
+  const value = name => project.plan(project.target(name)).value;
+  const edit = core.timeline(value('Wave'));
+  const mesh = time => at(edit, time).objects[0].mesh;
+  const points = parts => parts.flatMap(part => part.polygons.map(polygon => polygon.map(point => point.map((coordinate, axis) => (coordinate + part.center[axis]).toFixed(6)).join(' ')).join(' / '))).sort();
+  assert.deepEqual(points(mesh(1)), points(value('Bent')));
+  assert.deepEqual(points(mesh(0.5)), points(value('Half')));
+  // The clip loops: 2.5 s shows the same pose as 0.5 s, from the same cached mesh.
+  assert.equal(mesh(2.5), mesh(0.5));
+  // The second shot starts the clip half a second late, so it holds the first pose and then trails.
+  assert.deepEqual(points(mesh(3.25)), points(mesh(0)));
+  assert.equal(mesh(3.75), mesh(0.25));
+  // Without playing(), the object stays at rest and still carries its skin.
+  assert.ok(mesh(4.5)[0].skin);
+  assert.equal(mesh(1)[0].skin, undefined);
+  function lit(time) {
+    const surface = graphics.raster(160, 160);
+    graphics.draw(surface, at(edit, time));
+    // Columns holding any non-background pixel.
+    const columns = new Set();
+    for (let index = 0; index < surface.pixels.length; index += 4) {
+      if (surface.pixels[index] + surface.pixels[index + 1] + surface.pixels[index + 2] > 0) columns.add(index / 4 % 160);
+    }
+    return [Math.min(...columns), Math.max(...columns)];
+  }
+  // At rest the sleeve is 0.4 m wide about the centre; bent 90° the forearm reaches 1 m to the left. 40 pixels per metre.
+  const [restLeft, restRight] = lit(0);
+  const [bentLeft, bentRight] = lit(1);
+  assert.ok(Math.abs(restLeft - 72) <= 1 && Math.abs(restRight - 87) <= 1, `${restLeft} ${restRight}`);
+  assert.ok(Math.abs(bentLeft - 40) <= 1 && Math.abs(bentRight - 87) <= 1, `${bentLeft} ${bentRight}`);
+});
+
+test('reports playing() on an unskinned mesh or an unknown clip', t => {
+  const root = workspace(t);
+  const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+  const failing = (node, code, message) => {
+    writeFileSync(join(root, 'main.rg'), `${arm}
+video Wave { sequence [sceneShot(scene3d([${node}], orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m)), 1s)] }
+export Wave to "wave.mp4" at 30fps
+`);
+    assert.throws(() => { const project = loadProject(root); project.plan(project.target('Wave')); }, error => {
+      assert.equal(error.code, code);
+      assert.match(error.message, message);
+      return true;
+    });
+  };
+  failing('object3d("arm", sleeve, point3(0m, 0m, 0m)).playing("wave")', 'RG308', /made by skinned\(\)/);
+  failing('object3d("arm", Arm, point3(0m, 0m, 0m)).playing("kick")', 'RG430', /no clip named kick/);
+});
+
+test('plays a skinned clip in a 3D game on game time and records each pose in the take', t => {
+  const root = workspace(t);
+  const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const cargo = 'object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)';
+  assert.ok(source.includes(cargo));
+  writeFileSync(join(root, 'main.rg'), `${source.replace(cargo, `${cargo},\n        object3d("crane", Arm, point3(-3m, 0m, -3m)).playing("wave")`)}\n${arm}`);
+  const project = loadProject(root);
+  const built = build(project, project.target('DockingBay'));
+  assert.match(readFileSync(join(root, built.output), 'utf8'), /startAuthoredPlayer/);
+  const recorded = capture(project, 'DockingBay', 'takes/crane.take', undefined, 'solve.json');
+  assert.equal(capture(project, 'DockingBay', 'takes/again.take', undefined, 'solve.json').content, recorded.content);
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  const crane = take.samples.map(([, , objects]) => objects.find(([id]) => id === 'crane')[1]);
+  // The crane shows a different mesh on successive ticks, and the take stores one per distinct pose.
+  assert.ok(new Set(crane).size > 4, `The crane used ${new Set(crane).size} meshes over ${crane.length} ticks.`);
+  assert.notEqual(crane[0], crane[1]);
+});

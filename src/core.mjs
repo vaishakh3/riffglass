@@ -214,6 +214,47 @@ export function createCore(collisionFactory = createCollision3d) {
     };
   }
 
+  // Bending leaves larger faces non-planar, so every face becomes triangles first.
+  function bent(mesh, joints, motion, seconds, blend, loc) {
+    const transforms = jointTransforms(joints, sampleMotion(joints, motion, seconds));
+    const bound = new Map();
+    const move = point => {
+      const id = point.join(',');
+      if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
+      return skinPoint(point, bound.get(id), transforms);
+    };
+    return mesh.map(({ sides, polygons, uvs, skin, ...part }) => {
+      const triangles = [];
+      const corners = [];
+      partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
+        for (let index = 1; index + 1 < polygon.length; index++) {
+          triangles.push([polygon[0], polygon[index], polygon[index + 1]].map(move));
+          if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
+        }
+      });
+      if (triangles.length > 4096) fault('RG302', 'A posed part can have up to 4,096 triangles.', loc);
+      return solid(triangles, { ...part, ...(uvs && { uvs: corners }) });
+    });
+  }
+
+  // A playing object shows its skinned mesh bent at the scene time; equal times share one mesh so renderers can reuse it.
+  const played = new WeakMap();
+  function playedMesh(mesh, { clip: name, from }, time) {
+    const { joints, blend, clips } = mesh[0].skin;
+    const clip = clips.find(entry => entry.name === name);
+    let seconds = asNumber(sub(time, from));
+    // Before its start the clip holds its first pose.
+    seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
+    if (!played.has(mesh)) played.set(mesh, new Map());
+    const poses = played.get(mesh);
+    const id = `${name}:${seconds}`;
+    if (!poses.has(id)) {
+      if (poses.size >= 256) poses.delete(poses.keys().next().value);
+      poses.set(id, bent(mesh, joints, clip, seconds, blend));
+    }
+    return poses.get(id);
+  }
+
   function sampleScene(scene, time) {
     const world = new Map();
     const objects = [];
@@ -235,7 +276,7 @@ export function createCore(collisionFactory = createCollision3d) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
       }
       world.set(node.id, pose);
-      if (node.mesh) objects.push({ id: node.id, mesh: node.mesh, ...pose, ...(node.rig && { rig: node.rig }) });
+      if (node.mesh) objects.push({ id: node.id, mesh: node.play ? playedMesh(node.mesh, node.play, time) : node.mesh, ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, objects };
   }
@@ -932,31 +973,10 @@ export function createCore(collisionFactory = createCollision3d) {
           return parts;
         }
         case 'posed': {
-          const { joints } = a;
-          const names = new Set(joints.map(joint => joint.name));
-          const stray = b.keys.find(key => !names.has(key.joint));
+          const stray = b.keys.find(key => !a.joints.some(joint => joint.name === key.joint));
           if (stray) fault('RG430', `The skeleton has no joint named ${stray.joint}.`, node.loc);
           if (!Number.isFinite(d) || d < 0 || d > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
-          const transforms = jointTransforms(joints, sampleMotion(joints, b, Number(c.n) / Number(c.d)));
-          const bound = new Map();
-          const move = point => {
-            const id = point.join(',');
-            if (!bound.has(id)) bound.set(id, weights(joints, point, d));
-            return skinPoint(point, bound.get(id), transforms);
-          };
-          // Bending leaves larger faces non-planar, so every face becomes triangles first.
-          return target.map(({ sides, polygons, uvs, ...part }) => {
-            const triangles = [];
-            const corners = [];
-            partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
-              for (let index = 1; index + 1 < polygon.length; index++) {
-                triangles.push([polygon[0], polygon[index], polygon[index + 1]].map(move));
-                if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
-              }
-            });
-            if (triangles.length > 4096) fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
-            return solid(triangles, { ...part, ...(uvs && { uvs: corners }) });
-          });
+          return bent(target, a.joints, b, Number(c.n) / Number(c.d), d, node.loc);
         }
         case 'unwrap': {
           const solids = transformed(target, point => point);
@@ -1019,6 +1039,12 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           if (!['linear', 'smooth'].includes(b)) fault('RG308', 'Motion easing must be "linear" or "smooth".', node.loc);
           return { ...target, keys: a, easing: b };
+        case 'playing': {
+          const clips = target.mesh?.[0]?.skin?.clips;
+          if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);
+          if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
+          return { ...target, play: { clip: a, from: b || zero } };
+        }
         case 'withRig':
           if (node.target.type === 'Node3D' && !target.mesh) {
             fault('RG308', 'Attach a rigid rig to a mesh object with object3d().', node.loc);

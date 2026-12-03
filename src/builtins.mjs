@@ -169,6 +169,7 @@ export const methods = {
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
+    playing: { params: [parameter('clip', 'String'), parameter('from', 'Time', 0)], result: 'Node3D' },
   },
   Game: {
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Game' },
