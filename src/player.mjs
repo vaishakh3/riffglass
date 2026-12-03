@@ -1,5 +1,6 @@
-export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls, textures) {
+export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls, textures, meshes) {
   const textureBank = new Map(textures);
+  const meshBank = new Map(meshes);
   const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([game.mesh, game.gameMesh, game.arch], [...textureBank.values()]);
   game = { ...game, mesh, gameMesh, arch };
   const get = id => document.getElementById(id);
@@ -55,7 +56,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     return;
   }
 
-  const evaluator = core.createEvaluator(plans, { readTexture: path => textureBank.get(path) });
+  const evaluator = core.createEvaluator(plans, { readTexture: path => textureBank.get(path), readMesh: path => meshBank.get(path) });
   const storageKey = `riffglass.best.v1:${game.id}:${game.version}`;
   let race = core.makeRace(game, evaluator);
   let phase = 'ready';

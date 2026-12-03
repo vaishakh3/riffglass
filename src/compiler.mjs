@@ -195,8 +195,8 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'sound') decl.type = 'Sound';
     if (decl.kind === 'input') {
       decl.type = decl.annotation ?? 'Take';
-      if (!['Take', 'Media', 'Texture', 'Font', 'SubtitleTrack'].includes(decl.type)) {
-        fail('RG203', 'An input must declare Take, Media, Texture, Font, or SubtitleTrack.', decl);
+      if (!['Take', 'Media', 'Texture', 'Mesh', 'Font', 'SubtitleTrack'].includes(decl.type)) {
+        fail('RG203', 'An input must declare Take, Media, Texture, Mesh, Font, or SubtitleTrack.', decl);
       }
     }
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
@@ -833,7 +833,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (seen.has(decl.id)) return;
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
-      if (rootDecl.kind === 'video' || decl.type === 'Texture') return;
+      if (rootDecl.kind === 'video' || decl.type === 'Texture' || decl.type === 'Mesh') return;
       fail('RG208', 'Only a video may read a declared take, media, font, or subtitle input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'sound' && decl !== rootDecl) {
@@ -844,7 +844,8 @@ export function compile(entry, read, semantic, resolvePackage) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     for (const [effect, call] of decl.effects) {
-      if (effect === 'input' && rootDecl.kind === 'input' && rootDecl.type !== 'Texture') continue;
+      if (effect === 'input' && rootDecl.kind === 'input' && !['Texture', 'Mesh'].includes(rootDecl.type)) continue;
+      if (effect === 'mesh-input' && rootDecl.kind === 'input' && rootDecl.type === 'Mesh') continue;
       if (effect === 'texture-input' && rootDecl.kind === 'input' && rootDecl.type === 'Texture') continue;
       if (effect === 'sound-input' && rootDecl.kind === 'sound') continue;
       fail('RG208', `${rootDecl.name} reaches a prohibited host operation.`, rootDecl, [

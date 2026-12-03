@@ -46,6 +46,23 @@ Import normalizes the source and the film then reads only the normalized copy.
 | JPEG | Decoded once; opaque. |
 | PNG | Kept as straight RGBA. A texture input must be opaque and at most 512 × 512 pixels. |
 
+### Imported GLB
+
+`meshFile` reads binary glTF 2.0 with its geometry embedded, up to 16 MiB, 65,536 triangles and 512 parts, within 500 m of the origin.
+
+| Read | Dropped or refused |
+| --- | --- |
+| Indexed and unindexed triangle lists with 32-bit float positions | Points, lines, strips and fans are refused. |
+| Node hierarchy, with each node's transform applied to its geometry | The hierarchy itself. The import is one flat mesh. |
+| Base-color, metallic, roughness and emissive factors | All textures and UVs. A textured model imports with its factor colors only. |
+| Part keys from `extras.riffglassPart`, else the node, mesh or material name when it is a valid key, else `part1`, `part2`, … | Names that are not valid keys |
+| | Normals. They are recomputed flat; call `.smooth()` to share them again. |
+| | Skins, skeletons, morph targets, animations, cameras and lights are ignored without a message. |
+| | Zero-area triangles are removed. |
+| | Files that require an extension (for example Draco compression), sparse accessors, external buffers and `.gltf` text files are refused. |
+
+Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
+
 ## Damaged inputs
 
 A file that is empty, cut short, filled with random bytes, or carrying a real header followed by random bytes is refused with one diagnostic and exit status 1. The command never reaches the unexpected-error code `RG499`.
@@ -61,6 +78,7 @@ A file that is empty, cut short, filled with random bytes, or carrying a real he
 | Take | `riffglass check <video>` | `RG403` when it is not JSON, `RG305` when a field is invalid |
 | Input replay | `riffglass replay` | `RG403` when it is not JSON, `RG405` or `RG406` when a field is invalid or the run diverges |
 | Save | `riffglass migrate-save` | `RG423` |
+| GLB model | `riffglass check <target>` | `RG443` |
 
 Two empty files are accepted because they are valid: an empty source module exports nothing, and an empty SRT file is a track with no cues.
 

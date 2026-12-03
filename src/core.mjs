@@ -601,6 +601,9 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'mediaFile':
           if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
           return host.readMedia(a, loc);
+        case 'meshFile':
+          if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
+          return host.readMesh(a, loc).map(({ polygons, ...part }) => solid(polygons, part));
         case 'textureFile':
           if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return host.readTexture(a, loc);
