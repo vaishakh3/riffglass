@@ -23,4 +23,8 @@ asset arm(at: Time) -> Mesh {
 
 const BentArm = arm(1s)
 
+// The same sleeve with its joints, weights and motion written into the file for other tools to play.
+const Arm = sleeve.skinned(armBones).withClip("wave", wave)
+
 export BentArm to "assets/bent-arm.glb"
+export Arm to "assets/arm.glb"

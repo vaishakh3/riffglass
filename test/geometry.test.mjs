@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { Box3 } from 'three';
+import { AnimationMixer, Box3, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { initializeProject } from '../src/templates.mjs';
 import validator from 'gltf-validator';
@@ -434,7 +434,7 @@ const Output = drums(260)`;
 
 const armSource = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8');
 const arm = (expression, extra = '') => {
-  const { declarations } = compile('main.rg', () => `${armSource.replace(/^export .*$/m, '')}\n${extra}\nconst Output = ${expression}`);
+  const { declarations } = compile('main.rg', () => `${armSource.replace(/^export .*$/gm, '')}\n${extra}\nconst Output = ${expression}`);
   return core.createEvaluator(JSON.parse(JSON.stringify([...declarations], (_, value) => typeof value === 'bigint' ? `${value}n` : value),
     (_, value) => typeof value === 'string' && /^-?\d+n$/.test(value) ? BigInt(value.slice(0, -1)) : value)).evaluate('main.rg#Output');
 };
@@ -494,4 +494,71 @@ test('reports skeleton and motion mistakes at the call', () => {
   failing('jointMotion(1s, [jointKey(2s, "elbow")])', 'RG308', /after the motion ends/);
   failing('jointMotion(1s, [jointKey(500ms, "elbow"), jointKey(500ms, "elbow")])', 'RG308', /increasing time order/);
   failing('sleeve.posed(armBones, jointMotion(1s, [jointKey(0s, "knee")]), 0s)', 'RG430', /no joint named knee/);
+});
+
+test('writes a skin and clip that Three.js plays to the same shape as posed()', async () => {
+  const skinned = arm('Arm');
+  const bytes = new Uint8Array(encodeGlb(meshBuffers(skinned), 'arm'));
+  const report = await validator.validateBytes(bytes);
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  assert.equal(report.info.animationCount, 1);
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  assert.deepEqual(animations.map(clip => [clip.name, clip.duration]), [['wave', 2]]);
+  let body;
+  scene.traverse(object => { if (object.isSkinnedMesh) body = object; });
+  assert.deepEqual(body.skeleton.bones.map(bone => bone.name), ['shoulder', 'elbow', 'wrist']);
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations[0]).play();
+  const shape = buffers => [...Array(buffers.positions.length / 3)].map((_, index) => [...buffers.positions.subarray(index * 3, index * 3 + 3)]);
+  let furthest = 0;
+  for (const time of [0, 0.25, 0.5, 1, 1.4, 1.75]) {
+    mixer.setTime(time);
+    scene.updateMatrixWorld(true);
+    const expected = shape(meshBuffers(arm(`sleeve.posed(armBones, wave, ${time * 1000}ms)`)));
+    const position = body.geometry.getAttribute('position');
+    for (let index = 0; index < position.count; index++) {
+      const point = body.getVertexPosition(index, new Vector3()).applyMatrix4(body.matrixWorld);
+      const gap = Math.min(...expected.map(([x, y, z]) => Math.hypot(point.x - x, point.y - y, point.z - z)));
+      furthest = Math.max(furthest, gap);
+    }
+  }
+  assert.ok(furthest < 1e-4, `A played vertex is ${furthest}m from every posed vertex.`);
+  // Built-in views show a skinned mesh at rest.
+  assert.deepEqual(shape(meshBuffers(skinned)).length, shape(meshBuffers(arm('sleeve'))).length);
+});
+
+test('plays multi-axis and long turns within a millimetre and refuses to move a skinned mesh', async () => {
+  const extra = `const spin = jointMotion(2s, [
+    jointKey(0s, "shoulder", yaw = 30deg), jointKey(2s, "shoulder", pitch = 80deg, yaw = -60deg, roll = 300deg),
+    jointKey(0s, "elbow"), jointKey(1s, "elbow", pitch = 120deg, roll = 45deg)
+  ], false)`;
+  const bytes = new Uint8Array(encodeGlb(meshBuffers(arm('sleeve.skinned(armBones, 0.4m).withClip("wave", wave).withClip("spin", spin)', extra)), 'arm'));
+  const report = await validator.validateBytes(bytes);
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  assert.deepEqual(animations.map(clip => clip.name), ['wave', 'spin']);
+  let body;
+  scene.traverse(object => { if (object.isSkinnedMesh) body = object; });
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations[1]).play();
+  let furthest = 0;
+  for (const time of [0.3, 0.77, 1.31, 1.9]) {
+    mixer.setTime(time);
+    scene.updateMatrixWorld(true);
+    const { positions } = meshBuffers(arm(`sleeve.posed(armBones, spin, ${Math.round(time * 1000)}ms, 0.4m)`, extra));
+    for (let index = 0; index < body.geometry.getAttribute('position').count; index++) {
+      const point = body.getVertexPosition(index, new Vector3()).applyMatrix4(body.matrixWorld);
+      let gap = Infinity;
+      for (let at = 0; at < positions.length; at += 3) gap = Math.min(gap, Math.hypot(point.x - positions[at], point.y - positions[at + 1], point.z - positions[at + 2]));
+      furthest = Math.max(furthest, gap);
+    }
+  }
+  assert.ok(furthest < 1e-3, `A played vertex is ${furthest}m from every posed vertex.`);
+  for (const call of ['at(1m, 0m, 0m)', 'rotate(0deg, 90deg, 0deg)', 'scale(2, 2, 2)', 'union(box(1m, 1m, 1m))', 'skinned(armBones)']) {
+    assert.throws(() => arm(`Arm.${call}`), { code: 'RG302', message: /apply it before skinned\(\)/ });
+  }
+  assert.throws(() => arm('merge([Arm, box(1m, 1m, 1m)])'), { code: 'RG302', message: /share one skin/ });
+  assert.throws(() => arm('sleeve.withClip("wave", wave)'), { code: 'RG302' });
+  assert.throws(() => arm('Arm.withClip("wave", wave)'), { code: 'RG308', message: /already has a clip named wave/ });
+  assert.throws(() => arm('sleeve.skinned(armBones).withClip("kick", jointMotion(1s, [jointKey(0s, "knee")]))'), { code: 'RG430' });
 });

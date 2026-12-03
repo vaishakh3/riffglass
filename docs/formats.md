@@ -17,7 +17,7 @@ A `.glb` export is one node with one static mesh.
 | `mesh.material()` metallic, roughness and emissive factors | Metallic-roughness, normal, occlusion and emissive textures |
 | Base-color textures as embedded PNG, nearest filtering, edge clamp | Mipmaps, filtering choices and tiling |
 | Part keys as `extras.riffglassPart` on primitives and materials | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
-| | Skeletons, skins, morph targets and animation clips. None are written. |
+| After `mesh.skinned()`: joint nodes, two weighted joints per point, inverse bind matrices, and one rotation animation per `withClip()` | Whether a clip loops; the original keys (a key is added for every 4° of turn); joint translation and scale tracks; morph targets |
 | | Collision shapes and sockets. Collision is a separate JSON file. |
 | | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
 
