@@ -377,7 +377,7 @@ test('resumes a batch after its session is killed, reusing delivered variants, a
 const hostVariables = ['APPDATA', 'HOMEDRIVE', 'HOMEPATH', 'LOCALAPPDATA', 'PATH', 'PROCESSOR_ARCHITECTURE', 'SYSTEMDRIVE', 'SYSTEMROOT',
   'TEMP', 'USERNAME', 'USERPROFILE', 'PROGRAMFILES', 'HOME', 'LOGNAME', 'SHELL', 'TERM', 'USER'];
 test('reads a process start time under the reduced environment of an MCP host', {
-  skip: processStart(process.pid) === undefined && 'This platform exposes no process start time.', timeout: 900_000,
+  skip: processStart(process.pid) === undefined && 'This platform exposes no process start time.', timeout: 60_000,
 }, t => {
   const lease = fileURLToPath(new URL('../src/mcp/lease.mjs', import.meta.url));
   const script = `const { processStart } = await import(${JSON.stringify(new URL('../src/mcp/lease.mjs', import.meta.url).href)});
@@ -390,14 +390,6 @@ test('reads a process start time under the reduced environment of an MCP host', 
   const full = run(process.env);
   const host = run(reduced);
   t.diagnostic(`Start lookup on ${process.platform}: full environment ${full.ms} ms, host environment ${host.ms} ms${host.answered ? '' : ' with no answer'}.`);
-  if (process.platform === 'win32' && (!host.answered || host.ms > 3000)) {
-    // Narrow down which missing variable slows the lookup.
-    for (const name of Object.keys(process.env).filter(name => !hostVariables.includes(name.toUpperCase()) &&
-        !/^(GITHUB|RUNNER|ACTIONS|JAVA|ANDROID|GO|npm_|NODE|CHROME|EDGE|GECKO|SELENIUM|PIPX|VCPKG|AGENT|AZURE|CONDA|DOTNET|GHCUP|Image|COBERTURA|M2|MAVEN|GRADLE|PG|PHP|RTOOLS|SBT|WIX|Chocolatey|CABAL|CI|RIFFGLASS|IE|STATS|POWERSHELL_DIST|ACCEPT|INIT_CWD|COLOR|EDITOR)/i.test(name))) {
-      const tried = run({ ...reduced, [name]: process.env[name] });
-      if (tried.answered && tried.ms < 3000) t.diagnostic(`Adding ${name} restores the lookup (${tried.ms} ms).`);
-    }
-  }
   assert.ok(host.answered, 'The lookup gave no answer.');
   assert.ok(host.ms < 3000, `The lookup took ${host.ms} ms.`);
 });

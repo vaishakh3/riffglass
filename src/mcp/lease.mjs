@@ -27,8 +27,9 @@ export function processStart(pid) {
   try {
     if (process.platform === 'linux') value = linuxStat(pid).start;
     else if (process.platform === 'win32') {
+      // The .NET call needs no module lookup; Get-Process takes over 8 s where a host passes no PSModulePath.
       const listed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-        `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`], { encoding: 'utf8', timeout: 8000, windowsHide: true });
+        `[System.Diagnostics.Process]::GetProcessById(${pid}).StartTime.ToFileTimeUtc()`], { encoding: 'utf8', timeout: 8000, windowsHide: true });
       if (listed.status === 0) value = listed.stdout.trim();
     } else {
       const listed = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000, env: { PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC' } });
