@@ -1,6 +1,7 @@
 import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
+import { jointKeyLimit, jointTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d) {
@@ -637,6 +638,28 @@ export function createCore(collisionFactory = createCollision3d) {
           if (!validSocket(socket)) fault('RG308', 'A socket needs a stable ID and local coordinates within 10,000m.', loc);
           return socket;
         }
+        case 'joint': return { name: a, at: [b.x, b.y, b.z], ...(c !== '' && { parent: c }) };
+        case 'skeleton': {
+          const problem = skeletonProblem(a);
+          if (problem) fault('RG308', problem, loc);
+          return { joints: a };
+        }
+        case 'jointKey':
+          if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
+          if ([c, d, e].some(angle => !Number.isFinite(angle) || Math.abs(angle) > 36000)) fault('RG308', 'Joint angles must stay within ±36,000°.', loc);
+          return { time: a, joint: b, angles: [c, d, e] };
+        case 'jointMotion': {
+          if (compare(a, zero) <= 0) fault('RG308', 'A joint motion needs a positive duration.', loc);
+          if (b.length > jointKeyLimit) fault('RG308', `A joint motion has up to ${jointKeyLimit} keys.`, loc);
+          const seconds = time => Number(time.n) / Number(time.d);
+          const last = new Map();
+          for (const key of b) {
+            if (compare(key.time, a) > 0) fault('RG308', `A key for joint "${key.joint}" lies after the motion ends.`, loc);
+            if (last.has(key.joint) && compare(last.get(key.joint), key.time) >= 0) fault('RG308', `Keys for joint "${key.joint}" must be in increasing time order.`, loc);
+            last.set(key.joint, key.time);
+          }
+          return { duration: seconds(a), loop: c, keys: b.map(key => ({ ...key, time: seconds(key.time) })) };
+        }
         case 'rigidRig': {
           const rig = { id: a, sockets: b.toSorted((left, right) => left.id < right.id ? -1 : Number(left.id > right.id)) };
           if (!validRigidRig(rig)) fault('RG308', 'A rigid rig needs a stable ID and up to 64 uniquely named sockets.', loc);
@@ -885,6 +908,33 @@ export function createCore(collisionFactory = createCollision3d) {
           });
           if (!parts.length) fault('RG302', `This ${node.name} leaves nothing of the mesh.`, node.loc);
           return parts;
+        }
+        case 'posed': {
+          const { joints } = a;
+          const names = new Set(joints.map(joint => joint.name));
+          const stray = b.keys.find(key => !names.has(key.joint));
+          if (stray) fault('RG430', `The skeleton has no joint named ${stray.joint}.`, node.loc);
+          if (!Number.isFinite(d) || d < 0 || d > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
+          const transforms = jointTransforms(joints, sampleMotion(joints, b, Number(c.n) / Number(c.d)));
+          const bound = new Map();
+          const move = point => {
+            const id = point.join(',');
+            if (!bound.has(id)) bound.set(id, weights(joints, point, d));
+            return skinPoint(point, bound.get(id), transforms);
+          };
+          // Bending leaves larger faces non-planar, so every face becomes triangles first.
+          return target.map(({ sides, polygons, uvs, ...part }) => {
+            const triangles = [];
+            const corners = [];
+            partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
+              for (let index = 1; index + 1 < polygon.length; index++) {
+                triangles.push([polygon[0], polygon[index], polygon[index + 1]].map(move));
+                if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
+              }
+            });
+            if (triangles.length > 4096) fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
+            return solid(triangles, { ...part, ...(uvs && { uvs: corners }) });
+          });
         }
         case 'unwrap': {
           const solids = transformed(target, point => point);
