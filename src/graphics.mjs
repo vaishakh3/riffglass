@@ -91,7 +91,7 @@ export function createGraphics(shapeFilmText) {
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
-        ...(part.texture && { uvs: faceUvs(kind, size, sides, index, normal, points) }),
+        ...(part.texture && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
     if (part.smooth) {

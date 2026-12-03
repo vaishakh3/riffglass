@@ -22,7 +22,7 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -109,6 +109,12 @@ function validPolygons({ polygons, size }) {
       point.every((value, axis) => Number.isFinite(value) && Math.abs(value) <= size[axis] / 2 + 1e-6)));
 }
 
+function validUvs({ uvs, polygons }) {
+  return uvs === undefined || Array.isArray(uvs) && uvs.length === polygons.length && uvs.every((corners, index) =>
+    Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
+      Array.isArray(corner) && corner.length === 2 && corner.every(value => Number.isFinite(value) && value >= 0 && value <= 1)));
+}
+
 function validMaterial(material) {
   return material === undefined || material && [material.metallic, material.roughness].every(value =>
     Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive);
@@ -121,7 +127,8 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) :
+    (part.uvs === undefined || part.kind === 'solid') &&
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 

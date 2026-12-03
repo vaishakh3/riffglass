@@ -43,20 +43,20 @@ export function meshBuffers(mesh) {
   const vertices = new Map();
   const positions = [];
   const normals = [];
-  const uvs = mesh.some(part => part.texture) ? [] : undefined;
+  const uvs = mesh.some(part => part.texture || part.uvs) ? [] : undefined;
   const defaultUv = [0, 0];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const part of mesh) {
     const base = part.key ? `${part.key}:${part.color}` : part.color;
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
-    const group = part.texture ? `${surface}:${part.texture.id}` : surface;
+    const group = part.texture ? `${surface}:${part.texture.id}` : part.uvs ? `${surface}:unwrapped` : surface;
     if (!groups.has(group)) groups.set(group, {
       color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
-      ...(part.material && { material: part.material }), indices: [],
+      ...(part.material && { material: part.material }), ...(part.uvs && { unwrapped: true }), indices: [],
     });
     const { indices } = groups.get(group);
-    for (const face of graphics.faces(part)) {
+    for (const [at, face] of graphics.faces(part).entries()) {
       const polygon = face.points.map((point, index) => {
         const normal = (face.normals?.[index] ?? face.normal).map(Math.fround);
         for (let axis = 0; axis < 3; axis++) {
@@ -64,7 +64,7 @@ export function meshBuffers(mesh) {
           max[axis] = Math.max(max[axis], point[axis]);
         }
         const position = point.map(Math.fround);
-        const uv = face.uvs?.[index] ?? defaultUv;
+        const uv = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
         const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '');
         if (!vertices.has(key)) {
           vertices.set(key, positions.length / 3);
@@ -134,7 +134,7 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
   };
   const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
 
-  for (const { color, indices, key, texture, material } of groups) {
+  for (const { color, indices, key, texture, material, unwrapped } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
     if (texture && !textureIds.has(texture.id)) {
       textureIds.set(texture.id, images.length);
@@ -151,7 +151,7 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max }, name) {
       ...extras,
     });
     primitives.push({
-      attributes: texture ? { ...attributes, TEXCOORD_0: texcoord } : attributes,
+      attributes: texture || unwrapped ? { ...attributes, TEXCOORD_0: texcoord } : attributes,
       indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
       ...extras,
