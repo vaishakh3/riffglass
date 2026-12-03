@@ -325,13 +325,20 @@ test('resumes a batch after its session is killed, reusing delivered variants, a
   const operation = { kind: 'render-batch', path: 'variants.json' };
   const running = await session(t, root, operation);
   const batch = join(root, 'build', '_batches', 'batch-recovery');
+  // When the wait fails, the states that were seen say whether the batch stalled, failed or finished unobserved.
+  const seen = [];
   const partial = await eventually(() => {
     if (!existsSync(batch)) return;
     for (const name of readdirSync(batch).filter(name => /^report-.*\.json$/.test(name))) {
       const report = JSON.parse(readFileSync(join(batch, name)));
+      const state = report.variants.map(variant => variant.status + (variant.error ? ` (${JSON.stringify(variant.error)})` : '')).join(', ');
+      if (seen.at(-1) !== state) seen.push(state);
       if (report.variants[0].status === 'succeeded' && report.variants[1].status === 'rendering') return report;
     }
-  }, 'The batch never reached its second variant.', 120_000);
+  }, 'The batch never reached its second variant.', 120_000).catch(error => {
+    error.message += ` Batch folder ${existsSync(batch) ? `held ${readdirSync(batch).join(', ') || 'nothing'}` : 'was never created'}; states seen: ${seen.join(' → ') || 'none'}.`;
+    throw error;
+  });
   const quick = join(root, partial.variants[0].delivery.output);
   const bytes = readFileSync(quick);
   const { mtimeMs } = statSync(quick);
