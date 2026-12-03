@@ -87,6 +87,10 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
 - `range(end)` yields integers from 0 up to `end`. `seeded(seed, index)` maps the low 32 bits of the inputs to a deterministic value in [0, 1).
+- `abs(value)`, `min(a, b)`, `max(a, b)`, `clamp(value, low, high)`, and `sqrt(value)` take and return scalars. `sqrt` of a negative value and a `clamp` with `low` above `high` are `RG302`.
+- `round(value)`, `roundDown(value)`, and `roundUp(value)` return `Int`. `round` sends halves away from zero, so `round(2.5)` is 3 and `round(-2.5)` is −3.
+- `sin(angle)` and `cos(angle)` take an `Angle`, such as `sin(30deg)`. A bare number is `RG204`.
+- `lerp(from, to, amount)` blends two scalars. `smoothstep(amount)`, `easeIn(amount)`, and `easeOut(amount)` clamp `amount` to 0–1 and return an eased 0–1 value.
 - `list.at(index)` returns `Option<T>`. `list.updated(index, value)` returns `Result<List<T>, String>`. Both use zero-based indices. `list.append(value)` adds one element, `list.concat(items)` joins lists of the same type, and `list.length()` returns the element count.
 - `track(gates, width, finish, seed = 0)` places ordered gates and seeded obstacles. `rally(rover, course, trigger, view = "chase", tickRate = 60, gameMesh, arch)` creates a game. The trigger receives `(EntityId, Int, Int)` for the racer, gate number, and next expected gate.
 - `take.entity(name)` resolves the captured binding. `take.events<Event>()` selects a typed channel. Use `.where(e => …)`, `.exactlyOne()`, or zero-based `.occurrence(index)`. Filtered results keep capture order. Event records expose their authored fields and a rational `.time`.

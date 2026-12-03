@@ -228,3 +228,28 @@ test('evaluates in the order the specification publishes', () => {
   assert.throws(() => run('fn f(a: Int) -> Int { return 1\n let b = 2 }\nconst Output = f(1)'), { code: 'RG203' });
   assert.throws(() => run('fn f(a: Int) -> Int { if a > 0 { return 1 } }\nconst Output = f(1)'), { code: 'RG203' });
 });
+
+test('provides checked math, rounding, trigonometry and easing', () => {
+  const run = body => evaluate(`const Output = ${body}`);
+  assert.equal(run('abs(0 - 3)'), 3);
+  assert.equal(run('min(2, 5) + max(2, 5)'), 7);
+  assert.equal(run('clamp(12, 0, 10)'), 10);
+  assert.equal(run('clamp(0 - 1, 0, 10)'), 0);
+  assert.throws(() => run('clamp(1, 10, 0)'), { code: 'RG302' });
+  assert.equal(run('sqrt(2.25)'), 1.5);
+  assert.throws(() => run('sqrt(0 - 1)'), { code: 'RG302' });
+  assert.deepEqual([run('round(2.5)'), run('round(0 - 2.5)'), run('round(2.4)'), run('round(0 - 0.2)')], [3, -3, 2, 0]);
+  assert.deepEqual([run('roundDown(0 - 2.5)'), run('roundUp(0 - 2.5)'), run('roundUp(2.1)')], [-3, -2, 3]);
+  assert.throws(() => run('round(1 / 0.0000000000000000000000000001 * 100000000000)'), { code: 'RG301' });
+  assert.equal(run('sin(90deg)'), 1);
+  assert.equal(run('cos(0deg)'), 1);
+  assert.ok(Math.abs(run('sin(30deg)') - 0.5) < 1e-12);
+  assert.equal(run('lerp(10, 20, 0.25)'), 12.5);
+  assert.deepEqual([run('smoothstep(0)'), run('smoothstep(0.5)'), run('smoothstep(3)')], [0, 0.5, 1]);
+  assert.deepEqual([run('easeIn(0.5)'), run('easeOut(0.5)'), run('easeIn(0 - 1)'), run('easeOut(2)')], [0.125, 0.875, 0, 1]);
+  // Units are checked: a bare number is not an angle, and a length is not a scalar.
+  assert.throws(() => run('sin(90)'), { code: 'RG204' });
+  assert.throws(() => run('abs(2m)'), { code: 'RG204' });
+  // round() yields Int, so it indexes a list without a conversion.
+  assert.equal(evaluate('const Items = [5, 6, 7]\nfn pick() -> Int { match Items.at(round(1.6)) { None { return 0 } Some(item) { return item } } }\nconst Output = pick()'), 7);
+});

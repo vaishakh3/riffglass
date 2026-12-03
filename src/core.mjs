@@ -439,6 +439,25 @@ export function createCore(collisionFactory = createCollision3d) {
           if (a < 0 || a > 4096) fault('RG302', 'range() accepts 0–4096 elements.');
           return Array.from({ length: a }, (_, index) => index);
         case 'seeded': return random(a, b);
+        case 'abs': return Math.abs(a);
+        case 'min': return Math.min(a, b);
+        case 'max': return Math.max(a, b);
+        case 'clamp':
+          if (b > c) fault('RG302', 'clamp() needs low at or below high.');
+          return Math.min(Math.max(a, b), c);
+        case 'sqrt':
+          if (a < 0) fault('RG302', 'sqrt() needs a value of zero or more.');
+          return Math.sqrt(a);
+        // Halves round away from zero, so round(-2.5) mirrors round(2.5).
+        case 'round': return Math.sign(a) * Math.round(Math.abs(a)) + 0;
+        case 'roundDown': return Math.floor(a);
+        case 'roundUp': return Math.ceil(a) + 0;
+        case 'sin': return Math.sin(a * Math.PI / 180);
+        case 'cos': return Math.cos(a * Math.PI / 180);
+        case 'lerp': return a + (b - a) * c;
+        case 'smoothstep': { const t = Math.min(Math.max(a, 0), 1); return t * t * (3 - 2 * t); }
+        case 'easeIn': { const t = Math.min(Math.max(a, 0), 1); return t * t * t; }
+        case 'easeOut': { const t = 1 - Math.min(Math.max(a, 0), 1); return 1 - t * t * t; }
         case 'track': return track(a, b, c, d);
         case 'rally':
           if (!['top', 'chase'].includes(d)) fault('RG302', 'Rally view must be "top" or "chase".');
