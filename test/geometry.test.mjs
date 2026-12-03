@@ -228,3 +228,128 @@ test('exports metallic, roughness and emissive surface values as glTF materials'
   assert.throws(() => mesh('box(1m, 1m, 1m).material(1.5, 0.2)'), { code: 'RG302' });
   assert.throws(() => mesh('box(1m, 1m, 1m).material(1, 0.2, "amber")'));
 });
+
+// Counts edges that are not matched by the same number of opposite edges, at 0.1 µm.
+function unpaired(parts) {
+  const { positions, groups } = meshBuffers(parts);
+  const id = index => [0, 1, 2].map(axis => positions[index * 3 + axis].toFixed(7)).join(',');
+  const edges = new Map();
+  for (const { indices } of groups) for (let at = 0; at < indices.length; at += 3) {
+    for (const [from, to] of [[0, 1], [1, 2], [2, 0]]) {
+      const key = `${id(indices[at + from])}>${id(indices[at + to])}`;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  return [...edges].filter(([key, count]) => count !== edges.get(key.split('>').reverse().join('>'))).length;
+}
+
+test('subtracts, intersects and unites solids into closed meshes of the right volume', async () => {
+  const cube = 'box(2m, 2m, 2m)';
+  const drill = 'revolve([point2(0m, -2m), point2(0.5m, -2m), point2(0.5m, 2m), point2(0m, 2m)], 32)';
+  const drilled = 8 - 2 * 16 * 0.25 * Math.sin(Math.PI / 16);
+  for (const [body, volume] of [
+    [`${cube}.subtract(${cube}.at(1m, 1m, 1m))`, 7],
+    [`${cube}.union(${cube}.at(1m, 1m, 1m))`, 15],
+    [`${cube}.intersect(${cube}.at(1m, 1m, 1m))`, 1],
+    // Shared faces, identical solids, an enclosed void and solids that do not touch.
+    [`${cube}.subtract(${cube}.at(1m, 0m, 0m))`, 4],
+    [`${cube}.union(${cube}.at(1m, 0m, 0m))`, 12],
+    [`${cube}.union(${cube})`, 8],
+    [`${cube}.subtract(box(1m, 1m, 1m))`, 7],
+    [`${cube}.subtract(box(1m, 1m, 1m).at(5m, 0m, 0m))`, 8],
+    [`${cube}.union(box(1m, 1m, 1m).at(5m, 0m, 0m))`, 9],
+    [`${cube}.subtract(${drill})`, drilled],
+    [`${cube}.subtract(${drill}).subtract(${drill}.rotate(90deg, 0deg, 0deg)).union(box(0.2m, 3m, 0.2m))`, undefined],
+  ]) {
+    const result = mesh(body);
+    if (volume !== undefined) near(measure(result).volume, volume, 1e-6);
+    assert.equal(unpaired(result), 0, body);
+    const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(result), 'cut')));
+    assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], body + JSON.stringify(report.issues.messages));
+  }
+  // The same source gives the same bytes.
+  const again = () => Buffer.from(encodeGlb(meshBuffers(mesh(`${cube}.subtract(${drill}.rotate(20deg, 30deg, 40deg))`)), 'cut'));
+  assert.deepEqual(again(), again());
+});
+
+test('keeps part keys, paint and surface values through Boolean operations', () => {
+  const pair = `merge([box(2m, 2m, 2m).paint("#ff0000").namedPart("left"), box(2m, 2m, 2m).at(3m, 0m, 0m).paint("#0000ff").material(1, 0.2).namedPart("right")])`;
+  const cut = mesh(`${pair}.subtract(box(6m, 1m, 1m).at(1m, 0m, 0m))`);
+  assert.deepEqual(cut.map(part => [part.key, part.color, part.material?.metallic]), [['left', '#ff0000', undefined], ['right', '#0000ff', 1]]);
+  near(measure(cut).volume, 16 - 4, 1e-6);
+  // A part that is cut away entirely is dropped; cutting everything away is an error.
+  assert.deepEqual(mesh(`${pair}.subtract(box(2.5m, 3m, 3m))`).map(part => part.key), ['right']);
+  assert.deepEqual(mesh(`${pair}.intersect(box(1m, 1m, 1m))`).map(part => part.key), ['left']);
+  assert.throws(() => mesh(`${pair}.subtract(box(9m, 9m, 9m))`), { code: 'RG302', message: /leaves nothing/ });
+  // A union fuses the other mesh into the first part, and no part overlaps another afterwards.
+  const united = mesh(`${pair}.union(box(4m, 1m, 1m).at(1.5m, 0m, 0m).paint("#00ff00"))`);
+  assert.deepEqual(united.map(part => [part.key, part.color]), [['left', '#ff0000'], ['right', '#0000ff']]);
+  near(measure(united).volume, 16 + 1, 1e-6);
+  assert.equal(unpaired(united), 0);
+  // The face limit of a part is reported at the call.
+  const dense = 'revolve([point2(0m, -1m), point2(0.3m, -1m), point2(0.9m, -0.6m), point2(1m, 0m), point2(0.9m, 0.6m), point2(0.3m, 1m), point2(0m, 1m)], 64)';
+  const turns = ['90deg, 20deg, 0deg', '30deg, 20deg, 60deg', '50deg, 70deg, 10deg', '10deg, 40deg, 80deg', '70deg, 10deg, 40deg', '20deg, 80deg, 30deg'];
+  const pile = dense + turns.map((turn, index) => `.union(${dense}.rotate(${turn}).at(${(0.3 - index * 0.1).toFixed(1)}m, 0.2m, ${(index * 0.1 - 0.2).toFixed(1)}m))`).join('');
+  assert.throws(() => mesh(pile), { code: 'RG302', message: /4,096 faces/ });
+});
+
+test('holds the volume identities and closed edges over 500 seeded Boolean pairs', () => {
+  let seed = 99;
+  const next = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  // Coarse steps make shared faces, touching edges and exact overlaps common.
+  const pick = (low, high, step) => (low + Math.floor(next() * ((high - low) / step + 1)) * step).toFixed(2);
+  const shapes = [
+    () => `box(${pick(0.5, 2, 0.5)}m, ${pick(0.5, 2, 0.5)}m, ${pick(0.5, 2, 0.5)}m)`,
+    () => `wheel(${pick(0.5, 1, 0.25)}m, ${pick(0.5, 2, 0.5)}m)`,
+    () => `revolve([point2(0m, -1m), point2(${pick(0.25, 1, 0.25)}m, -1m), point2(${pick(0.25, 1, 0.25)}m, 1m), point2(0m, 1m)], ${Math.floor(3 + next() * 14)})`,
+    () => `extrude(${L}, ${pick(0.5, 2, 0.5)}m)`,
+  ];
+  const shape = () => {
+    let body = shapes[Math.floor(next() * shapes.length)]();
+    if (next() < 0.5) body += `.rotate(${pick(0, 90, next() < 0.5 ? 45 : 7)}deg, ${pick(0, 90, next() < 0.5 ? 90 : 13)}deg, ${pick(0, 90, 30)}deg)`;
+    return `${body}.at(${pick(-1, 1, 0.5)}m, ${pick(-1, 1, 0.5)}m, ${pick(-1, 1, 0.5)}m)`;
+  };
+  const volume = body => {
+    try {
+      const result = mesh(body);
+      assert.equal(unpaired(result), 0, body);
+      return measure(result).volume;
+    } catch (error) {
+      if (/leaves nothing/.test(error.message)) return 0;
+      throw error;
+    }
+  };
+  let overlapping = 0;
+  for (let round = 0; round < 500; round++) {
+    const [a, b] = [shape(), shape()];
+    const common = volume(`${a}.intersect(${b})`);
+    if (common > 1e-6) overlapping++;
+    near(volume(`${a}.union(${b})`), volume(a) + volume(b) - common, 1e-5);
+    near(volume(`${a}.subtract(${b})`), volume(a) - common, 1e-5);
+  }
+  assert.ok(overlapping > 150, `${overlapping} pairs overlapped`);
+});
+
+test('builds the documented bracket with Boolean operations in a clean project', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-bracket-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  writeFileSync(join(root, 'main.rg'), readFileSync(fileURLToPath(new URL('../docs/examples/bracket.rg', import.meta.url))));
+  const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 'build', 'Bracket', '--project', root, '--json'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const bytes = readFileSync(join(root, JSON.parse(result.stdout)[0].output));
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  scene.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(scene);
+  near(box.max.x - box.min.x, 0.4, 1e-6);
+  near(box.max.y - box.min.y, 0.4, 1e-6);
+  near(box.max.z - box.min.z, 0.2, 1e-6);
+});
