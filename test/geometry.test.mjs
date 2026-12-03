@@ -431,3 +431,67 @@ const Output = drums(260)`;
   assert.throws(() => core.createEvaluator(JSON.parse(JSON.stringify([...declarations]))).evaluate('main.rg#Output'),
     { code: 'RG302' });
 });
+
+const armSource = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8');
+const arm = (expression, extra = '') => {
+  const { declarations } = compile('main.rg', () => `${armSource.replace(/^export .*$/m, '')}\n${extra}\nconst Output = ${expression}`);
+  return core.createEvaluator(JSON.parse(JSON.stringify([...declarations], (_, value) => typeof value === 'bigint' ? `${value}n` : value),
+    (_, value) => typeof value === 'string' && /^-?\d+n$/.test(value) ? BigInt(value.slice(0, -1)) : value)).evaluate('main.rg#Output');
+};
+
+test('bends a mesh about its joints, rigidly away from a joint and blended near it', async () => {
+  const rest = arm('sleeve');
+  const still = arm('arm(0s)');
+  const bent = arm('arm(1s)');
+  // At rest the pose only triangulates; the surface stays closed with the same volume.
+  assert.equal(measure(still).open, 0);
+  assert.ok(Math.abs(measure(still).volume - measure(rest).volume) < 1e-9);
+  assert.equal(measure(bent).open, 0);
+  assert.ok(measure(bent).volume > 0);
+  // Rolling the elbow 90° lays the forearm along −X: the tip ring moves from y = 2 to x = −1, y = 1.
+  const { min, max } = measure(bent);
+  assert.ok(Math.abs(min[0] + 1) < 1e-6 && Math.abs(max[1] - 1.17) < 1e-6, `${min} ${max}`);
+  assert.ok(Math.abs(min[1]) < 1e-9);
+  // Points below the blend band near the shoulder do not move at all.
+  const points = parts => new Set(parts.flatMap(part => meshBuffers([part]).positions.length ? [...Array(meshBuffers([part]).positions.length / 3)].map((_, index) =>
+    [...meshBuffers([part]).positions.subarray(index * 3, index * 3 + 3)].map(value => value.toFixed(5)).join(',')) : []));
+  const [before, after] = [points(still), points(bent)];
+  for (const point of before) if (Number(point.split(',')[1]) <= 0.5) assert.ok(after.has(point), point);
+  // Halfway through the key, the angle is halfway: the wrist sits at 45°.
+  const half = measure(arm('arm(500ms)'));
+  assert.ok(Math.abs(half.min[0] + Math.SQRT1_2 + 0.16 * Math.SQRT1_2) < 1e-6, String(half.min));
+  // The motion loops, and a zero blend makes every point follow one joint.
+  assert.deepEqual(arm('arm(3s)'), bent);
+  assert.deepEqual(arm('sleeve.posed(armBones, jointMotion(2s, [jointKey(1s, "elbow", roll = 90deg)], false), 9s)'), bent);
+  const rigid = measure(arm('sleeve.posed(armBones, wave, 1s, 0m)'));
+  assert.equal(rigid.open, 0);
+  assert.deepEqual(arm('arm(1s)'), bent);
+  const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(bent), 'arm')));
+  assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
+});
+
+test('carries a child joint with its parent and keeps keys, paint and an unwrapped layout', () => {
+  // Turning the shoulder swings the whole arm; the elbow then bends in the turned frame.
+  const swung = measure(arm('sleeve.posed(armBones, jointMotion(1s, [jointKey(0s, "shoulder", roll = 90deg), jointKey(0s, "elbow", roll = 90deg)]), 0s, 0m)'));
+  // Shoulder roll 90° takes +Y to −X; the forearm, rolled another 90°, points along −Y from x = −1.
+  assert.ok(Math.abs(swung.min[0] + 1.17) < 1e-6 && Math.abs(swung.min[1] + 1) < 1e-6, `${swung.min} ${swung.max}`);
+  const [part] = arm('sleeve.namedPart("sleeve").unwrap().posed(armBones, wave, 1s)');
+  assert.equal(part.key, 'sleeve');
+  assert.equal(part.color, '#58e5d0');
+  assert.equal(part.uvs.length, part.polygons.length);
+  assert.equal(layout([part]).overlaps, 0);
+});
+
+test('reports skeleton and motion mistakes at the call', () => {
+  const failing = (expression, code, message) => assert.throws(() => arm(expression), error => {
+    assert.equal(error.code, code);
+    assert.match(error.message, message);
+    return true;
+  });
+  failing('skeleton([joint("a", point3(0m, 0m, 0m), parent = "b")])', 'RG308', /parent "b", which is not declared before it/);
+  failing('skeleton([joint("a", point3(0m, 0m, 0m)), joint("a", point3(0m, 1m, 0m))])', 'RG308', /declared twice/);
+  failing('skeleton([joint("Bad Name", point3(0m, 0m, 0m))])', 'RG308', /lowercase/);
+  failing('jointMotion(1s, [jointKey(2s, "elbow")])', 'RG308', /after the motion ends/);
+  failing('jointMotion(1s, [jointKey(500ms, "elbow"), jointKey(500ms, "elbow")])', 'RG308', /increasing time order/);
+  failing('sleeve.posed(armBones, jointMotion(1s, [jointKey(0s, "knee")]), 0s)', 'RG430', /no joint named knee/);
+});

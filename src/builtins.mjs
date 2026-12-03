@@ -81,6 +81,13 @@ export const builtins = {
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
   socket3d: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'Socket3D' },
+  joint: { params: [parameter('name', 'String'), parameter('at', 'Point3'), parameter('parent', 'String', '')], result: 'Joint' },
+  skeleton: { params: [parameter('joints', 'List<Joint>')], result: 'Skeleton' },
+  jointKey: { params: [
+    parameter('time', 'Time'), parameter('joint', 'String'),
+    parameter('pitch', 'Angle', 0), parameter('yaw', 'Angle', 0), parameter('roll', 'Angle', 0),
+  ], result: 'JointKey' },
+  jointMotion: { params: [parameter('duration', 'Time'), parameter('keys', 'List<JointKey>'), parameter('loop', 'Bool', true)], result: 'JointMotion' },
   rigidRig: { params: [parameter('id', 'String'), parameter('sockets', 'List<Socket3D>')], result: 'RigidRig' },
   boxCollider: { params: [
     parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
@@ -126,6 +133,9 @@ export const meshMethods = {
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
   unwrap: { params: [], result: 'Mesh' },
+  posed: { params: [
+    parameter('skeleton', 'Skeleton'), parameter('motion', 'JointMotion'), parameter('time', 'Time'), parameter('blend', 'Length', 0.25),
+  ], result: 'Mesh' },
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
