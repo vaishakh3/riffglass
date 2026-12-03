@@ -7,6 +7,7 @@ import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { capture } from '../src/jobs.mjs';
+import { projectJobs } from '../src/mcp/jobs.mjs';
 import { mixWav } from '../src/artifacts.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from '../src/studio/timing.mjs';
 
@@ -82,7 +83,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
   timeout: 30_000,
 }, async t => {
-  const { root, url } = await workspace(t, { allowJobs: true, allowWrite: true });
+  const { root, url, data } = await workspace(t, { allowJobs: true, allowWrite: true });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
@@ -346,6 +347,19 @@ test('works through editing, capture and event-frame preview in the browser', {
   await feather.fill('0.1');
   await page.locator('.control-form').filter({ has: feather }).getByRole('button', { name: 'Preview change' }).click();
   await page.getByRole('dialog', { name: 'Scope feather' }).getByAltText('Proposed Signal Scope preview').evaluate(image => image.decode());
+  await page.keyboard.press('Escape');
+  const earlier = projectJobs(root);
+  earlier.start({ kind: 'render', target: 'SignalScope', pngOnly: true, size: '1280x720', temporal: 4 });
+  const queued = earlier.start({ kind: 'render', target: 'SignalScope', frame: 44, size: '128x72' });
+  assert.equal(queued.status, 'queued');
+  await earlier.close();
+  assert.equal((await data('job_status', { id: queued.id })).status, 'interrupted');
+  await page.getByRole('tab', { name: 'Jobs' }).click();
+  const resume = page.locator(`#jobs [data-job-action="resume:${queued.id}"]`);
+  await resume.click();
+  await page.locator('#jobs').getByText(/frame-000044\.png$/).waitFor();
+  const { jobs } = await data('job_list', { limit: 8 });
+  assert.equal(jobs.find(job => job.retryOf === queued.id).status, 'succeeded');
   assert.deepEqual(errors, []);
 });
 

@@ -1,4 +1,4 @@
-import { closeSync, lstatSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -252,9 +252,35 @@ function matchesOutput(project, path, entry) {
   }
 }
 
-function writeMixedAudio(project, path, timeline, first, last, bus) {
+// Staged outputs replace the previous delivery only after every new file has been produced,
+// so an interrupted job leaves the last validated delivery intact.
+function commit(staged) {
+  for (const { temporary, filename } of staged) renameSync(temporary, filename);
+  staged.length = 0;
+}
+
+function discard(staged) {
+  for (const { temporary } of staged) rmSync(temporary, { force: true });
+  staged.length = 0;
+}
+
+const stagedName = /\.[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.tmp(?:\.\w+)?$/;
+
+// A killed delivery cannot remove its own staging files. The next delivery to the folder does.
+function sweepStaged(filename) {
+  const folder = dirname(filename);
+  for (const name of readdirSync(folder)) {
+    if (!stagedName.test(name)) continue;
+    const path = join(folder, name);
+    try {
+      if (Date.now() - lstatSync(path).mtimeMs > 60_000) rmSync(path, { force: true });
+    } catch { /* Another delivery already removed it. */ }
+  }
+}
+
+function writeMixedAudio(project, path, timeline, first, last, bus, staged) {
   const filename = fileInside(project.root, path, { write: true });
-  const temporary = `${filename}.${randomUUID()}.tmp`;
+  const temporary = `${filename}.${randomUUID()}.tmp${staged ? '.wav' : ''}`;
   let size = 0;
   const digest = createHash('sha256');
   const meter = createAudioMeter();
@@ -267,9 +293,15 @@ function writeMixedAudio(project, path, timeline, first, last, bus) {
         size += block.length;
       }
     } finally { closeSync(descriptor); }
-    renameSync(temporary, filename);
-    return { filename, metadata: { size, sha256: digest.digest('hex') }, meter: describeAudioMeter(meter) };
-  } finally { rmSync(temporary, { force: true }); }
+    if (staged) staged.push({ temporary, filename });
+    else renameSync(temporary, filename);
+    return { filename: staged ? temporary : filename, metadata: { size, sha256: digest.digest('hex') }, meter: describeAudioMeter(meter) };
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  } finally {
+    if (!staged) rmSync(temporary, { force: true });
+  }
 }
 
 function audioProfile(base, cacheKey, timeline, first, last, includeStems) {
@@ -280,13 +312,13 @@ function audioProfile(base, cacheKey, timeline, first, last, includeStems) {
   return { mix, ...(stems && { stems }) };
 }
 
-function writeAudioMix(project, audio, timeline, first, last, stems) {
-  const master = writeMixedAudio(project, audio, timeline, first, last);
+function writeAudioMix(project, audio, timeline, first, last, stems, staged) {
+  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged);
   const outputs = [[audio.slice(6), master.metadata]];
   const meters = { master: master.meter };
   if (stems) {
     meters.stems = Object.fromEntries(Object.entries(stems).map(([name, path]) => {
-      const result = writeMixedAudio(project, path, timeline, first, last, name);
+      const result = writeMixedAudio(project, path, timeline, first, last, name, staged);
       outputs.push([path.slice(6), result.metadata]);
       return [name, result.meter];
     }));
@@ -384,11 +416,14 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), ...(subtitles && { subtitles }), manifest };
   const previous = verifiedDelivery(project, manifest, profile, paths);
   if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
-  const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, 0n, end, profile.stems);
-  if (!options.pngOnly) {
-    const filename = fileInside(project.root, output, { write: true });
-    const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
-    try {
+  const staged = [];
+  try {
+    sweepStaged(fileInside(project.root, audio, { write: true }));
+    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, 0n, end, profile.stems, staged);
+    if (!options.pngOnly) {
+      const filename = fileInside(project.root, output, { write: true });
+      const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
+      staged.push({ temporary, filename });
       const result = spawnSync('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
         '-framerate', core.show(fps), '-start_number', '0',
@@ -404,16 +439,16 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
       }
       const encoded = fileMetadata(temporary);
       if (!encoded) throw new Diagnostic('RG407', 'The encoded MP4 changed before it could be delivered.');
-      renameSync(temporary, filename);
       outputs.push([output.slice(6), encoded]);
-    } finally {
-      rmSync(temporary, { force: true });
     }
+    commit(staged);
+    if (subtitles) outputs.push(...writeSubtitles(project, subtitles, subtitleStreams));
+    else retireSubtitles(project, base, manifest);
+    project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
+    return { ...delivery, meters, reusedDelivery: false };
+  } finally {
+    discard(staged);
   }
-  if (subtitles) outputs.push(...writeSubtitles(project, subtitles, subtitleStreams));
-  else retireSubtitles(project, base, manifest);
-  project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
-  return { ...delivery, meters, reusedDelivery: false };
 }
 
 export function render(project, item, options = {}) {
@@ -425,12 +460,16 @@ export function renderPrepared(project, prepared, options = {}) {
   const { first, last, width, height, details: { quality }, timeline } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
   const sampled = quality.spatial > 1 || quality.temporal > 1;
+  let reusedFrames = 0;
   for (let index = first; index < last; index++) {
-    if (job.cached(index)) continue;
+    if (job.cached(index)) {
+      reusedFrames++;
+      continue;
+    }
     job.write(index, sampled ? sampledPng(timeline, job.exposure(index), width, height, quality) :
       framePng(job.sample(index), width, height));
   }
-  return job.finish();
+  return { ...job.finish(), reusedFrames };
 }
 
 export async function renderWebGL(project, item, options = {}) {

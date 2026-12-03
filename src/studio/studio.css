@@ -314,7 +314,7 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .job-row {display:flex; justify-content:space-between; gap:8px; align-items:start; font-size:12px}
 .job-state {color:var(--muted); font:10px/1.4 var(--mono)}
 .job-state[data-status="succeeded"] {color:var(--audio)}
-.job-state[data-status="failed"] {color:var(--warn)}
+.job-state:is([data-status="failed"], [data-status="interrupted"]) {color:var(--warn)}
 .job-file {display:block; margin-top:5px; color:var(--muted); font:10px/1.5 var(--mono); overflow-wrap:anywhere}
 .jobs button {min-height:26px; margin-top:5px; padding:3px 8px; font-size:11px}
 

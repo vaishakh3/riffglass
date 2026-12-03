@@ -1,14 +1,17 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Diagnostic } from '../diagnostic.mjs';
 import { hash } from '../project.mjs';
-import { batchSource } from '../workspace-input.mjs';
-import { artifactPath, compareJobs, historyLimit, jobHistory, readArtifact, terminal } from './history.mjs';
+import { batchSource, jobInput, validateJob } from '../workspace-input.mjs';
+import { artifactPath, compareJobs, historyLimit, interruption, jobHistory, readArtifact, terminal } from './history.mjs';
+import { projectLease } from './lease.mjs';
 
-const cli = fileURLToPath(new URL('../../bin/riffglass.mjs', import.meta.url));
+const worker = fileURLToPath(new URL('./job-worker.mjs', import.meta.url));
 const maxQueue = 8;
 const outputLimit = 1024 * 1024;
+const pollMs = 120;
 export const artifactLimit = 4 * 1024 * 1024;
 const childEnvironment = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'RIFFGLASS_MCP_TOKEN'));
 
@@ -85,54 +88,59 @@ function signalTree(child, signal) {
   }
 }
 
-export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
+export function projectJobs(directory, { chrome, allowGPU = false, timeoutMs = 30 * 60_000 } = {}) {
+  const root = realpathSync(directory);
   const jobs = new Map();
   const queue = [];
   const history = jobHistory(root);
+  const lease = projectLease(root);
   let active;
   let closed = false;
+  let polling;
 
-  const view = ({ id, kind, target, status, createdAt, startedAt, finishedAt, result, files, diagnostic, historyError }) => ({
+  const view = ({ id, kind, target, status, createdAt, startedAt, finishedAt, result, files, diagnostic, historyError, retryOf, resumable }) => ({
     id, kind, ...(target ? { target } : {}), status, createdAt,
     ...(startedAt ? { startedAt } : {}), ...(finishedAt ? { finishedAt } : {}),
     ...(result === undefined ? {} : { result, files }), ...(diagnostic ? { diagnostic } : {}),
     ...(historyError ? { historyError } : {}),
+    ...(retryOf ? { retryOf } : {}), ...(resumable ? { resumable } : {}),
   });
 
   function find(id) {
-    const job = jobs.get(id) ?? history.get(id);
-    if (!job) throw new Diagnostic('RG412', 'Job handle is unavailable in the active queue or project history.');
+    const job = jobs.get(id) ?? history.entry(id)?.job;
+    if (!job) throw new Diagnostic('RG412', 'Job handle is unavailable in this project.');
     return job;
   }
 
   function finish(job, status, extras = {}) {
-    Object.assign(job, extras, { status, finishedAt: new Date().toISOString() });
+    Object.assign(job, extras, { status, finishedAt: new Date().toISOString(), resumable: status !== 'succeeded' });
     try {
-      history.put(view(job));
+      history.put(view(job), job.request);
     } catch (error) {
       job.historyError = { code: 'RG415', message: error.message };
     }
-    for (const notify of job.waiters) notify(view(job));
-    job.waiters.clear();
+    job.complete();
     const finished = [...jobs.values()].filter(record => terminal.has(record.status));
     while (finished.length > historyLimit) jobs.delete(finished.shift().id);
   }
 
   function launch() {
     if (closed || active || !queue.length) return;
+    let slot;
+    try { slot = lease.acquire(); }
+    catch (error) {
+      finish(queue.shift(), 'failed', { diagnostic: { code: 'RG415', message: error.message, notes: [] } });
+      return;
+    }
+    if (!slot) return;
     const job = queue.shift();
     job.status = 'running';
     job.startedAt = new Date().toISOString();
     active = job;
-    const child = spawn(process.execPath, [cli, ...commandArguments(job.request, chrome), '--project', root, '--json'], {
-      cwd: root, stdio: [job.input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+    const child = spawn(process.execPath, [worker], {
+      cwd: root, stdio: [job.input ? 'pipe' : 'ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true, detached: process.platform !== 'win32', env: childEnvironment(),
     });
-    if (job.input) {
-      child.stdin.on('error', () => { /* The child can exit while its input is being sent. */ });
-      child.stdin.end(job.input);
-      job.input = undefined;
-    }
     job.child = child;
     let stdout = Buffer.alloc(0);
     let stderr = Buffer.alloc(0);
@@ -156,11 +164,13 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
     child.stdout.on('data', chunk => { stdout = collect(stdout, chunk); });
     child.stderr.on('data', chunk => { stderr = collect(stderr, chunk); });
     child.on('error', error => { reason ??= error.message; });
-    child.once('close', code => {
+    child.once('close', (code, signal) => {
       clearTimeout(timer);
       clearTimeout(forceTimeout);
       if (job.status === 'cancelling') {
         finish(job, 'cancelled');
+      } else if (job.suspending || signal && !reason) {
+        finish(job, 'interrupted', { diagnostic: interruption() });
       } else if (!reason && (code === 0 || (code === 1 && job.kind === 'render-batch' && stdout.length))) {
         try {
           const result = JSON.parse(stdout.toString('utf8'));
@@ -181,54 +191,140 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
         finish(job, 'failed', { diagnostic: diagnostic ?? { code: 'RG413', message: reason ?? `The toolchain exited with status ${code}.`, notes: [] } });
       }
       active = undefined;
-      launch();
+      try { slot.release(); }
+      catch (error) { job.historyError ??= { code: 'RG415', message: error.message }; }
+      pump();
     });
+    try {
+      if (!child.pid) return; // A spawn failure is reported by the child events.
+      slot.worker(child.pid);
+      history.put(view(job), job.request, process.pid, child.pid);
+      if (job.input) {
+        child.stdin.on('error', () => { /* The child can exit while its input is being sent. */ });
+        child.stdin.end(job.input);
+        job.input = undefined;
+      }
+      child.send({ args: commandArguments(job.request, chrome), id: job.id, operation: job.request, root },
+        error => { if (error) stop(error.message); });
+    } catch (error) { stop(error.message); }
   }
 
-  function start(request) {
+  function pump() {
+    if (!closed) {
+      for (const job of [...queue]) {
+        if (history.cancellation(job.id)) cancelLocal(job);
+      }
+      if (active?.status === 'running' && history.cancellation(active.id)) cancelLocal(active);
+      launch();
+    }
+    if (closed || (!queue.length && !active)) {
+      clearInterval(polling);
+      polling = undefined;
+    }
+  }
+
+  function enqueue(request, retryOf, pin) {
     if (closed || queue.length >= maxQueue) throw new Diagnostic('RG412', 'The job queue is full or closed.');
     const source = request.kind === 'render-batch' ? batchSource(request) : undefined;
-    const record = { id: randomUUID(), kind: request.kind, target: request.target, request,
-      input: Buffer.isBuffer(source) ? source : undefined, status: 'queued', createdAt: new Date().toISOString(), waiters: new Set() };
+    const record = { id: randomUUID(), kind: request.kind, target: request.target, request, retryOf,
+      input: Buffer.isBuffer(source) ? source : undefined, status: 'queued', createdAt: new Date().toISOString() };
+    record.done = new Promise(resolve => { record.complete = resolve; });
+    if (pin) history.putPlan(record.id, pin);
+    history.put(view(record), request, process.pid);
     jobs.set(record.id, record);
     queue.push(record);
-    launch();
+    polling ??= setInterval(pump, pollMs).unref();
+    pump();
     return view(record);
   }
 
-  function cancel(id) {
-    const job = find(id);
+  function checkedRequest(operation) {
+    const parsed = jobInput.safeParse(operation);
+    if (!parsed.success) throw new Diagnostic('RG412', 'The saved job has invalid operation parameters.');
+    validateJob(parsed.data, allowGPU);
+    return parsed.data;
+  }
+
+  const start = request => enqueue(checkedRequest(request));
+
+  function resume(id) {
+    const previous = history.entry(id);
+    if (!previous?.operation || !previous.job.resumable || !terminal.has(previous.job.status) || previous.job.status === 'succeeded') {
+      throw new Diagnostic('RG412', 'Resume requires an interrupted, failed or cancelled job with a saved operation.');
+    }
+    return enqueue(checkedRequest(previous.operation), id, history.plan(id));
+  }
+
+  function cancelLocal(job) {
     if (job.status === 'queued') {
       queue.splice(queue.indexOf(job), 1);
       finish(job, 'cancelled');
     } else if (job.status === 'running') {
       job.status = 'cancelling';
+      try { history.put(view(job), job.request, process.pid, job.child.pid); }
+      catch (error) { job.historyError = { code: 'RG415', message: error.message }; }
       job.stop('Job cancelled.');
     }
     return view(job);
   }
 
+  function cancel(id) {
+    const job = find(id);
+    if (terminal.has(job.status) || job.status === 'cancelling') return view(job);
+    history.requestCancel(id);
+    return jobs.has(id) ? cancelLocal(job) : view({ ...job, status: 'cancelling' });
+  }
+
   function wait(id, waitMs, signal) {
     const job = find(id);
     if (terminal.has(job.status) || !waitMs || signal.aborted) return Promise.resolve(view(job));
-    return new Promise(resolve => {
-      const notify = result => {
+    return new Promise((resolve, reject) => {
+      const end = Date.now() + waitMs;
+      let timer;
+      const cleanup = () => {
         clearTimeout(timer);
-        signal.removeEventListener('abort', settle);
-        job.waiters.delete(notify);
-        resolve(result);
+        signal.removeEventListener('abort', poll);
       };
-      const settle = () => notify(view(job));
-      const timer = setTimeout(settle, waitMs);
-      signal.addEventListener('abort', settle, { once: true });
-      job.waiters.add(notify);
+      function poll() {
+        try {
+          const current = find(id);
+          const remaining = end - Date.now();
+          if (terminal.has(current.status) || remaining <= 0 || signal.aborted) {
+            cleanup();
+            resolve(view(current));
+          } else timer = setTimeout(poll, Math.min(remaining, pollMs));
+        } catch (error) {
+          cleanup();
+          reject(error);
+        }
+      }
+      signal.addEventListener('abort', poll, { once: true });
+      poll();
     });
   }
 
   function close() {
+    if (closed) return active?.done;
     closed = true;
-    for (const job of [...queue]) cancel(job.id);
-    if (active) cancel(active.id);
+    clearInterval(polling);
+    for (const job of queue.splice(0)) {
+      if (history.cancellation(job.id)) finish(job, 'cancelled');
+      else finish(job, 'interrupted', { diagnostic: interruption() });
+    }
+    if (active?.status === 'running') {
+      if (history.cancellation(active.id)) cancelLocal(active);
+      else {
+        active.suspending = true;
+        active.stop('The session closed.');
+      }
+    }
+    return active?.done;
+  }
+
+  function write(action) {
+    const slot = !closed && !active && !queue.length && lease.acquire();
+    if (!slot) throw new Diagnostic('RG412', 'Wait for the active project work before saving source.');
+    try { return action(); } finally { slot.release(); }
   }
 
   function list(limit) {
@@ -237,5 +333,5 @@ export function projectJobs(root, { chrome, timeoutMs = 30 * 60_000 } = {}) {
     return [...records.values()].sort(compareJobs).slice(0, limit).map(({ files, result, ...summary }) => summary);
   }
 
-  return { start, cancel, wait, list, status: id => view(find(id)), busy: () => Boolean(active || queue.length), close };
+  return { start, resume, cancel, wait, list, status: id => view(find(id)), write, close };
 }

@@ -100,7 +100,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"replay","target":"TimeTrial3D","path":"takes/objects/<digest>.replay.json"}}
 ```
 
-Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to stop work in the active server. Each server process runs one job at a time. Use `riffglass_job_list` to discover work in the active queue and up to 64 completed, failed, or cancelled jobs saved in `build/_mcp-jobs`. A later MCP session with `--allow-jobs` can look up completed jobs by the same ID and retrieve artifacts by their verified links. The in-flight queue belongs to the server process. Restart an interrupted job to reuse verified frames or captures on disk.
+Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Waiting can emit MCP progress notifications. Use `riffglass_job_cancel` to cancel work by handle, including work started by another local Studio or MCP session. One local project writer at a time can apply edits or run jobs through these interfaces. Use `riffglass_job_list` to discover current work and up to 64 recent outcomes from `build/_mcp-jobs`. Reopened sessions can retrieve those handles and their artifact links.
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. An image-sequence clip reports its original numbering and exact playback rate during inspection. A direct preview of the clip reports the sampled filename number as `sourceImage`. [Media profile](media.md)
 
@@ -111,6 +111,18 @@ Check `CheckpointRefresh` after a Rover Rally capture to read the affected bindi
 Package jobs use the selected project's manifests. After installing a package, the project and target tools expose its version and archive digest. Use `riffglass_source_read` for imported modules listed with an `@package/` prefix. [Package authoring and offline builds](packages.md)
 
 Job results include project-relative output paths. Small artifacts can also be read via the returned `riffglass://job/…/artifact/…` resource links. A resource verifies the recorded SHA-256 before returning the bytes. The attachment limit is 4 MiB per file with a 16 MiB per-job hashing budget. Large outputs remain usable at their local paths.
+
+### Resume a job
+
+Studio and MCP persist each accepted request before launching it. Closing the session records its unfinished jobs as `interrupted`. After a crash, the status reflects the saved request and whether its owning processes have exited. A surviving worker holds the project write slot until it exits.
+
+Open **Jobs** in Studio and choose **Resume** for an interrupted attempt or **Retry** for a failed or cancelled one. In MCP, call `riffglass_job_resume` with `{"id":"<previous job id>"}` when `resumable` is true. The reply supplies a new handle with `retryOf` linking the previous attempt. Use the new handle to wait, cancel, or read its outputs. Each attempt requires the current session's job permissions, including GPU permission for a WebGL job.
+
+Render, batch, build, package, capture, replay, and subtitle export jobs record a fingerprint of their resolved plans at launch. If the saved fingerprint differs from the current one, the retry fails with `RG411`. Start a new job to render that revision. An attempt that stopped before resolving its inputs can resume after the missing inputs are supplied. Frame checkpoints and artifact manifests are verified by the normal renderer. The result’s `reusedFrames` count shows how many requested frames came from verified checkpoints.
+
+The conformance test kills an active delivery after it publishes a PNG checkpoint, reopens through a second MCP protocol version, resumes the job, and probes the resulting **13 video frames at 30000/1001 fps** and **19,680 stereo PCM sample frames**. It also checks that a retry against changed source leaves the delivered movie bytes intact. [Forced termination and recovery test](../test/mcp.test.mjs)
+
+A delivery stages its audio and movie beside the previous files and replaces them only after every new output exists, so a job that dies during frame generation, encoding, or a batch leaves the last validated delivery byte-for-byte intact. A worker stops its own process group when its session disappears. Job ownership is checked by process ID and start time, so a reused process ID is not mistaken for a live session. Damaged journal, plan, and lease files are ignored without hiding healthy jobs, and `riffglass.job/1` histories remain readable. [Recovery tests](../test/recovery.test.mjs)
 
 Inspect an authored game to discover its named sounds and sample counts. A capture with sound reports `sounds` and `audioCues`. Inspect a film made from that take to read each cue's sound ID, timeline bounds, source offset, speed, gain and pan. Films with sound also report the mix rate and sample count in `playbackAudio`.
 

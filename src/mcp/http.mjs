@@ -54,18 +54,18 @@ export async function serveAgentHttp(directory, { port = 0, token, ...permission
     await once(server, 'listening');
   } catch (error) {
     await handler.close();
-    agent.close();
+    await agent.close();
     throw error;
   }
   endpoint = new URL(`http://${loopback}:${server.address().port}/mcp`);
   let shutdown;
   function close() {
     shutdown ??= (async () => {
-      agent.close();
+      const jobs = agent.close();
       const closed = once(server, 'close');
       server.close();
       server.closeAllConnections();
-      await Promise.all([handler.close(), closed]);
+      await Promise.all([handler.close(), closed, jobs]);
     })();
     return shutdown;
   }

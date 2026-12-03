@@ -26,6 +26,8 @@ The JSON estimate gives the half-open frame range, output settings, scene evalua
 
 The exposure starts at frame index divided by fps. Its end is the earlier of the shutter close and the next visible edit boundary, including inset starts, stops, and cuts, and burned cue changes. Sample `j` of `N` is at `(2j + 1)/(2N)` of that half-open exposure. Each subframe uses the authored scene seeds and a fixed spatial grid and shutter phase. A single temporal sample uses the frame start. Verified PNG checkpoints distinguish dimensions and sampling settings. A preset or sampled delivery uses a distinct filename, and the manifest records its effective quality settings.
 
+Use **Resume** in Studio or `riffglass_job_resume` in MCP after an interrupted delivery. The new attempt checks the saved plan and reports the number of verified frames it reused. [Job recovery](mcp.md#resume-a-job)
+
 ![Kinetic Signal frame 44, with a single sample on the left and supersampling and shutter averaging on the right](media/kinetic-exposure.png)
 
 ```sh

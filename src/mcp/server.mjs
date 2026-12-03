@@ -13,7 +13,7 @@ import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
   audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
-  validateJob, waveformInput,
+  waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -65,7 +65,7 @@ function tool(server, name, description, inputSchema, annotations, handler) {
 
 export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
   const project = projectService(directory);
-  const jobs = projectJobs(project.root, { chrome });
+  const jobs = projectJobs(project.root, { chrome, allowGPU });
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const reference = new URL('../../docs/language.md', import.meta.url);
   function factory() {
@@ -124,21 +124,14 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
 
     if (allowWrite) {
       tool(server, 'riffglass_initialize', 'Scaffold a project in the selected directory without overwriting any existing project files.',
-        z.strictObject({ template: z.enum(templateNames).default('rover-rally') }), mutable, ({ template }) => {
-          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before initializing.');
+        z.strictObject({ template: z.enum(templateNames).default('rover-rally') }), mutable, ({ template }) => jobs.write(() => {
           const initialized = initializeProject(project.root, template);
           return result({ template: initialized.template, entry: 'main.rg' });
-        });
+        }));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
-        editInput, mutable, args => {
-          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a source edit.');
-          return result(project.edit({ ...args, apply: true }));
-        });
+        editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));
       tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',
-        controlInput, mutable, args => {
-          if (jobs.busy()) throw new Diagnostic('RG412', 'Wait for the current project jobs to finish before applying a control edit.');
-          return result(project.editControl({ ...args, apply: true }).details);
-        });
+        controlInput, mutable, args => jobs.write(() => result(project.editControl({ ...args, apply: true }).details)));
     }
 
     if (allowJobs) {
@@ -160,13 +153,10 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         })));
       };
       tool(server, 'riffglass_job_start', 'Queue a build, package operation, media, font or subtitle import, subtitle export, capture, replay, render, or batch delivery. Returns a handle for polling.',
-        z.strictObject({ operation: jobInput }), mutable, ({ operation: args }) => {
-          validateJob(args, allowGPU);
-          return result(jobs.start(args));
-        });
-      tool(server, 'riffglass_job_status', 'Read a queued, running, or completed toolchain job.',
+        z.strictObject({ operation: jobInput }), mutable, ({ operation }) => result(jobs.start(operation)));
+      tool(server, 'riffglass_job_status', 'Read the current status or saved outcome of a project job.',
         z.strictObject({ id: jobId }), readOnly, ({ id }) => withArtifacts(jobs.status(id)));
-      tool(server, 'riffglass_job_list', 'List the active queue and recent completed jobs from this project.',
+      tool(server, 'riffglass_job_list', 'List queued, running, interrupted, and recent completed jobs from this project.',
         listInput, readOnly,
         ({ limit }) => result({ jobs: jobs.list(limit) }));
       tool(server, 'riffglass_job_wait', 'Wait up to ten seconds for a job result. Cancelling this request stops waiting.',
@@ -184,6 +174,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         });
       tool(server, 'riffglass_job_cancel', 'Cancel a queued or running toolchain job by handle.',
         z.strictObject({ id: jobId }), { ...mutable, idempotentHint: true }, ({ id }) => result(jobs.cancel(id)));
+      tool(server, 'riffglass_job_resume', 'Start a new attempt from a saved interrupted, failed or cancelled job. Returns a new handle linked by retryOf.',
+        z.strictObject({ id: jobId }), mutable, ({ id }) => result(jobs.resume(id)));
     }
 
     server.registerPrompt('riffglass_edit_workflow', {

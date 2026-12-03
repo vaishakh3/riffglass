@@ -1,0 +1,45 @@
+{
+  "format": "riffglass.job/1",
+  "job": {
+    "id": "07638516-d16e-4b9b-8961-67bc645f15df",
+    "kind": "render",
+    "target": "Reel",
+    "status": "succeeded",
+    "createdAt": "2026-12-03T17:29:36.336Z",
+    "startedAt": "2026-12-03T17:29:36.336Z",
+    "finishedAt": "2026-12-03T17:29:36.493Z",
+    "result": {
+      "target": "Reel",
+      "frames": 360,
+      "rate": "30000/1001",
+      "duration": "12",
+      "width": 128,
+      "height": 72,
+      "quality": {
+        "spatial": 1,
+        "temporal": 1,
+        "shutterDegrees": 0,
+        "rasterSize": [
+          128,
+          72
+        ]
+      },
+      "renderer": {
+        "backend": "software"
+      },
+      "frame": 0,
+      "time": "0",
+      "sampleTimes": [
+        "0"
+      ],
+      "output": "build/_frames/f197b1f49d6aeec4c0ab45eb/frame-000000.png"
+    },
+    "files": [
+      {
+        "path": "build/_frames/f197b1f49d6aeec4c0ab45eb/frame-000000.png",
+        "bytes": 700,
+        "sha256": "8efe7f880e673f1fdd793cc3e4c1a803bcbc44a5f3feb6e47213f37e8a374631"
+      }
+    ]
+  }
+}

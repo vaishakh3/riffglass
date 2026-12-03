@@ -143,9 +143,17 @@ export function ingestSequence(root, pattern, { first = 0, count, rate: rateText
     const input = ['-protocol_whitelist', 'file,pipe', '-max_pixels', '16777216', '-err_detect', 'explode',
       '-f', 'image2', '-pattern_type', 'sequence', '-start_number', '0', '-start_number_range', '1',
       '-framerate', rate.text, '-i', 'image-%06d' + extension];
-    const report = JSON.parse(ff('ffprobe', [...input, '-select_streams', 'v:0', '-show_streams', '-show_frames',
-      '-show_entries', 'stream=codec_name:frame=width,height,sample_aspect_ratio:stream_side_data=rotation:frame_side_data=rotation',
+    const probe = sideData => JSON.parse(ff('ffprobe', [...input, '-select_streams', 'v:0', '-show_streams', '-show_frames',
+      '-show_entries', `stream=codec_name:frame=width,height,sample_aspect_ratio:${sideData}`,
       '-of', 'json'], 5 * 1024 * 1024, temporary));
+    let report;
+    try {
+      report = probe('stream_side_data=rotation:frame_side_data=rotation');
+    } catch (error) {
+      // FFmpeg 4 names these sections by their lists.
+      if (!error.notes?.some(note => note.includes('No match for section'))) throw error;
+      report = probe('stream_side_data_list:frame_side_data_list');
+    }
     const frames = report.frames ?? [];
     const picture = frames[0];
     if (report.streams?.length !== 1 || report.streams[0].codec_name !== formats[extension].codec || frames.length !== count) {
@@ -165,9 +173,17 @@ export function ingestSequence(root, pattern, { first = 0, count, rate: rateText
     if (width * height * 4 * count + 2048 > mediaLimit) {
       throw new Diagnostic('RG409', 'The decoded image sequence exceeds 128 MiB. Import a shorter range or use smaller frames.');
     }
-    const pixels = ff('ffmpeg', ['-nostdin', '-xerror', '-filter_threads', '1', '-threads', '1', '-noautorotate', ...input,
-      '-map', '0:v:0', '-an', '-sn', '-dn', '-fps_mode', 'passthrough', '-pix_fmt', 'rgba',
+    const decode = timing => ff('ffmpeg', ['-nostdin', '-xerror', '-filter_threads', '1', '-threads', '1', '-noautorotate', ...input,
+      '-map', '0:v:0', '-an', '-sn', '-dn', timing, 'passthrough', '-pix_fmt', 'rgba',
       '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'], mediaLimit, temporary);
+    let pixels;
+    try {
+      pixels = decode('-fps_mode');
+    } catch (error) {
+      // FFmpeg before 5.1 spells frame passthrough as -vsync.
+      if (!error.notes?.some(note => note.includes("Unrecognized option 'fps_mode'"))) throw error;
+      pixels = decode('-vsync');
+    }
     if (pixels.length !== width * height * count * 4) throw new Diagnostic('RG409', 'The decoded sequence does not contain the requested number of pictures.');
     return publish(root, { format: mediaFormat, kind: 'sequence', source: digest.digest('hex'), width, height,
       frames: count, samples: 0, first, rate: rate.text }, pixels);
