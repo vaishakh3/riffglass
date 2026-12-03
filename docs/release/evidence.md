@@ -15,7 +15,7 @@ Package version: `0.1.0`. Riffglass is a prototype. No gate below is closed.
 | Host | What runs | Workflow |
 | --- | --- | --- |
 | Ubuntu, Node 22 and 24, FFmpeg, Chromium (Node 24 only) | Whole suite with media, MCP HTTP, and Studio profiles | [Conformance](../../.github/workflows/ci.yml) |
-| macOS 15 arm64, Node 24, Chrome | Native desktop packaging, film presets, job recovery, MCP, Studio | [Desktop](../../.github/workflows/desktop.yml) |
+| macOS 15 arm64, Node 24, Chrome | Native desktop packaging and film presets, then the whole suite with media, MCP HTTP, and Studio profiles | [Desktop](../../.github/workflows/desktop.yml) |
 | Windows Server 2025 x64, Node 24, Chrome | Same as macOS | [Desktop](../../.github/workflows/desktop.yml) |
 
 Not covered on any host: a physical GPU, physical game controllers, screen readers, Linux native desktop packaging (no pinned runtime for Linux), and FFmpeg builds other than the ones the hosts install. Media import also runs on FFmpeg 4.4 on a local Ubuntu 22.04 machine.
@@ -111,6 +111,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | Accepted jobs are journaled; `riffglass.job/1` histories stay readable | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
 | Damaged journals, plans, and leases are ignored | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
 | A reused process ID is not treated as the owning session | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
+| Process start times are readable under the reduced environment an MCP host gives a server | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass from `4df25a7`; before it the lookup timed out after 8 s with no answer, so reused-ID protection was off under MCP hosts |
 | Concurrent submissions from separate sessions run one at a time | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
 | Cancellation from another session | [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
 | Session killed during frame generation; resume reuses verified frames; changed plan gives `RG411` | [recovery](../../test/recovery.test.mjs), [MCP](../../test/mcp.test.mjs) | Pass | Pass | Pass |
@@ -118,7 +119,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | Session killed during a batch; delivered variants are reused; edited spec is rejected | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
 | Studio Resume control starts a new attempt linked by `retryOf` | [Studio](../../test/studio.test.mjs) | Pass | Pass | Pass |
 
-Results are from the workflow runs for commit `89584c6`.
+Results are from the workflow runs for commit `4df25a7`. On Windows the Studio browser test has timed out on its first page load in some earlier runs and the batch case once; neither cause is established.
 
 ## Release metrics
 
