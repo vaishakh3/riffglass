@@ -1,0 +1,69 @@
+# Format losses and damaged inputs
+
+This page lists what each delivery format drops from the source, and how the toolchain answers a file it cannot read. Every statement here is checked by a test or follows from the encoder named beside it.
+
+## What a delivery does not carry
+
+### GLB
+
+A `.glb` export is one node with one static mesh.
+
+| Kept | Dropped or changed |
+| --- | --- |
+| Triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
+| Flat normals, or shared normals after `mesh.smooth()` | Tangents. A normal map cannot be attached. |
+| One UV set on textured primitives | A second UV set, UV packing and vertex colors |
+| Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
+| `mesh.material()` metallic, roughness and emissive factors | Metallic-roughness, normal, occlusion and emissive textures |
+| Base-color textures as embedded PNG, nearest filtering, edge clamp | Mipmaps, filtering choices and tiling |
+| Part keys as `extras.riffglassPart` on primitives and materials | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
+| | Skeletons, skins, morph targets and animation clips. None are written. |
+| | Collision shapes and sockets. Collision is a separate JSON file. |
+| | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
+
+Rebuilding the same source with the same toolchain writes the same bytes.
+
+### Collision JSON
+
+Per-part axis-aligned boxes and the mesh bounds. A rotated, extruded or revolved part is represented by the box around it, not by its shape.
+
+### PNG frames, WAV and MP4
+
+| Output | Loss |
+| --- | --- |
+| PNG frames | None relative to the renderer: straight-alpha RGBA, 8 bits per channel. |
+| WAV master and stems | Signed 16-bit stereo at 48 kHz. The mix is clamped to that range; stems report the peak before clamping. |
+| MP4 | H.264 in limited-range 4:2:0 and AAC-LC audio. Both are lossy. Alpha is dropped. The PNG frames and WAV are the lossless intermediates. Color management is not certified. |
+
+### Imported media
+
+Import normalizes the source and the film then reads only the normalized copy.
+
+| Source | Loss |
+| --- | --- |
+| MP4 | Pictures are resampled to 30 fps RGBA. HDR, non-square pixels and unbaked rotation are refused, not converted. |
+| WAV | Resampled to stereo 48 kHz signed 16-bit. Higher bit depths and extra channels are reduced. |
+| JPEG | Decoded once; opaque. |
+| PNG | Kept as straight RGBA. A texture input must be opaque and at most 512 × 512 pixels. |
+
+## Damaged inputs
+
+A file that is empty, cut short, filled with random bytes, or carrying a real header followed by random bytes is refused with one diagnostic and exit status 1. The command never reaches the unexpected-error code `RG499`.
+
+| Input | Command | Diagnostic |
+| --- | --- | --- |
+| PNG, JPEG, MP4, WAV | `riffglass ingest` | `RG409` |
+| TTF, OTF | `riffglass ingest-font` | `RG438` |
+| WebVTT, SRT | `riffglass ingest-subtitles` | `RG439` |
+| `riffglass.json`, `riffglass.lock.json` | `riffglass check` | `RG403` |
+| Batch specification | `riffglass render-batch --check` | `RG403` |
+| Source module | `riffglass check` | `RG100`–`RG199` |
+| Take | `riffglass check <video>` | `RG403` when it is not JSON, `RG305` when a field is invalid |
+| Input replay | `riffglass replay` | `RG403` when it is not JSON, `RG405` or `RG406` when a field is invalid or the run diverges |
+| Save | `riffglass migrate-save` | `RG423` |
+
+Two empty files are accepted because they are valid: an empty source module exports nothing, and an empty SRT file is a track with no cues.
+
+The take and replay rows are also tested by changing one field at a time (removing it, repeating it, or replacing it with a wrong type or an out-of-range value). Each change is either still a valid file or is refused with the code above.
+
+Not covered yet: package archives given to `riffglass deps`, job journals edited by hand beyond the cases in the recovery tests, and inputs larger than the documented size limits.
