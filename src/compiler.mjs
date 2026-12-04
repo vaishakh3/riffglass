@@ -577,7 +577,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         const member = (event ?? record)?.params.find(field => field.name === node.name);
         if (member) {
           result = record ? filled(target, 'Record')(member.annotation) : member.annotation;
-          semantic?.reference(member, node.loc);
+          semantic?.reference(member, node.loc, record?.typeParams?.length ? result : undefined);
         }
         if (event && node.name === 'time') result = 'Time';
         if (target === 'GridInput' || target === 'WorldInput') {

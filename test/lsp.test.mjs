@@ -190,3 +190,33 @@ test('opens definitions from locked package snapshots and rejects a consumer ren
   await assert.rejects(lsp.request('rename', uri, { position: lamp, newName: 'Beacon' }), /package authoring project/);
   await lsp.close();
 });
+
+test('hover shows generic declarations whole and a field with its type parameters filled in', { timeout: 10_000 }, async t => {
+  const directory = project(t);
+  const generic = `record Pair<A, B>(first: A, second: B)
+enum Slot<T> { Empty, Full(item: T) }
+fn swap<A, B>(pair: Pair<A, B>) -> Pair<B, A> {
+  return Pair(first = pair.second, second = pair.first)
+}
+const both = Pair(first = "a", second = 2m)
+const back = swap(both)
+const held: Slot<Pair<String, Length>> = Slot.Full(item = both)
+const width: Length = back.first
+`;
+  writeFileSync(join(directory, 'main.rg'), generic);
+  const main = pathToFileURL(join(directory, 'main.rg')).href;
+  const lsp = await connect(t, directory);
+  await lsp.open(main, generic);
+  const hover = async (needle, shift = 0) => (await lsp.request('hover', main, { position: position(generic, needle, shift) })).contents.value;
+  assert.equal(await hover('Pair<A, B>(first'), 'record Pair<A, B>(first: A, second: B)');
+  assert.equal(await hover('Slot<T>'), 'enum Slot<T> { Empty, Full(item: T) }');
+  assert.equal(await hover('swap<A'), 'fn swap<A, B>(pair: Pair<A,B>) -> Pair<B,A>');
+  assert.equal(await hover('both ='), 'const both: Pair<String,Length>');
+  assert.equal(await hover('back ='), 'const back: Pair<Length,String>');
+  assert.equal(await hover('held:'), 'const held: Slot<Pair<String,Length>>');
+  // Inside the generic function the field is still open; on a finished value it is the filled-in type.
+  assert.equal(await hover('pair.second', 5), 'field second: B');
+  assert.equal(await hover('back.first', 5), 'field first: Length');
+  const definition = await lsp.request('definition', main, { position: position(generic, 'back.first', 5) });
+  assert.deepEqual(definition.range.start, position(generic, 'first: A'));
+});
