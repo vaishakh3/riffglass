@@ -24,25 +24,46 @@ export function createGraphics(shapeFilmText) {
 
   const pixelCache = new WeakMap();
   // The red, green and blue of an image at (u, v) into `out`, as codes from 0 to 255. Plain reads the texel that
-  // holds the point; soft blends the four nearest texel centres and holds the edge texel beyond the border, as a
-  // GPU's linear filter with clamping does.
-  function readTexel(out, map, pixels, u, v, soft) {
+  // holds the point. Soft blends the four nearest texel centres and holds the edge texel beyond the border, and
+  // where the image is drawn smaller than its pixels (`lod` above 0, the base-2 log of texels per pixel) it blends
+  // the two nearest half-size copies: a GPU's trilinear filter with clamping.
+  const blended = [0, 0, 0];
+  function blendTexels(out, { width, height, pixels }, u, v) {
+    const [x, y] = [u * width - 0.5, v * height - 0.5];
+    const [left, top] = [Math.floor(x), Math.floor(y)];
+    const [fx, fy] = [x - left, y - top];
+    const x0 = Math.min(width - 1, Math.max(0, left)), x1 = Math.min(width - 1, Math.max(0, left + 1));
+    const y0 = Math.min(height - 1, Math.max(0, top)) * width, y1 = Math.min(height - 1, Math.max(0, top + 1)) * width;
+    const a = (y0 + x0) * 4, b = (y0 + x1) * 4, c = (y1 + x0) * 4, d = (y1 + x1) * 4;
+    for (let channel = 0; channel < 3; channel++) {
+      out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
+    }
+  }
+  function readTexel(out, map, pixels, u, v, soft, lod = 0) {
     const { width, height } = map;
     if (!soft) {
       const at = (Math.min(height - 1, Math.max(0, Math.floor(v * height))) * width + Math.min(width - 1, Math.max(0, Math.floor(u * width)))) * 4;
       out[0] = pixels[at]; out[1] = pixels[at + 1]; out[2] = pixels[at + 2];
       return out;
     }
-    const [x, y] = [u * width - 0.5, v * height - 0.5];
-    const [left, top] = [Math.floor(x), Math.floor(y)];
-    const [fx, fy] = [x - left, y - top];
-    const column = value => Math.min(width - 1, Math.max(0, value));
-    const row = value => Math.min(height - 1, Math.max(0, value)) * width;
-    const [a, b, c, d] = [row(top) + column(left), row(top) + column(left + 1), row(top + 1) + column(left), row(top + 1) + column(left + 1)].map(at => at * 4);
-    for (let channel = 0; channel < 3; channel++) {
-      out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
+    if (!(lod > 0)) {
+      blendTexels(out, { width, height, pixels }, u, v);
+      return out;
+    }
+    const levels = mipLevels(map);
+    const level = Math.min(levels.length - 1, lod);
+    const below = Math.floor(level);
+    blendTexels(out, levels[below], u, v);
+    if (level > below) {
+      blendTexels(blended, levels[below + 1], u, v);
+      for (let channel = 0; channel < 3; channel++) out[channel] += (blended[channel] - out[channel]) * (level - below);
     }
     return out;
+  }
+  // How many texels of an image one picture pixel spans, as a base-2 log, from how (u, v) change across and down.
+  function texelSpread(map, ux, vx, uy, vy) {
+    const span = Math.max((ux * map.width) ** 2 + (vx * map.height) ** 2, (uy * map.width) ** 2 + (vy * map.height) ** 2);
+    return span > 1 ? Math.log2(span) / 2 : 0;
   }
   const toLinear = code => code <= 0.04045 * 255 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4;
   const texel = [0, 0, 0];
@@ -57,6 +78,32 @@ export function createGraphics(shapeFilmText) {
     return pixelCache.get(texture);
   }
 
+  // An image and its half-size copies down to one texel, each texel the rounded mean of the (up to) four it covers.
+  const levelCache = new WeakMap();
+  function mipLevels(texture) {
+    if (!levelCache.has(texture)) {
+      const levels = [{ width: texture.width, height: texture.height, pixels: texturePixels(texture) }];
+      while (levels.at(-1).width > 1 || levels.at(-1).height > 1) {
+        const from = levels.at(-1);
+        const [width, height] = [Math.max(1, from.width >> 1), Math.max(1, from.height >> 1)];
+        const pixels = new Uint8Array(width * height * 4);
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const [x1, y1] = [Math.min(from.width - 1, x * 2 + 1), Math.min(from.height - 1, y * 2 + 1)];
+            const [x0, y0] = [Math.min(x * 2, x1), Math.min(y * 2, y1)];
+            for (let channel = 0; channel < 4; channel++) {
+              pixels[(y * width + x) * 4 + channel] = Math.round((from.pixels[(y0 * from.width + x0) * 4 + channel] + from.pixels[(y0 * from.width + x1) * 4 + channel]
+                + from.pixels[(y1 * from.width + x0) * 4 + channel] + from.pixels[(y1 * from.width + x1) * 4 + channel]) / 4);
+            }
+          }
+        }
+        levels.push({ width, height, pixels });
+      }
+      levelCache.set(texture, levels);
+    }
+    return levelCache.get(texture);
+  }
+
   const tintCache = new Map();
   function textureStyle(texture, tint, lighting, soft = false) {
     if (!tintCache.has(tint)) {
@@ -65,7 +112,7 @@ export function createGraphics(shapeFilmText) {
       tintCache.set(tint, Uint8Array.from({ length: 768 }, (_, index) =>
         Math.round(srgb(linear[index % 256] * linear[rgb[index >> 8]]))));
     }
-    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft };
+    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture };
   }
 
   function faceUvs(kind, size, sides, index, normal, points) {
@@ -390,6 +437,10 @@ export function createGraphics(shapeFilmText) {
       const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(width - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
       const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(height - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
       const value = color(hex);
+      // How the three weights change one pixel across and one pixel down: constant over the triangle.
+      const slope = material?.soft && [[b, c], [c, a], [a, b]].map(([start, end]) => [-(end[1] - start[1]) / area, (end[0] - start[0]) / area]);
+      const rate = (at, way) => slope[0][way] * a[at] + slope[1][way] * b[at] + slope[2][way] * c[at];
+      const rates = slope && [3, 4, 5].map(at => [rate(at, 0), rate(at, 1)]);
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
           const wa = edge(b, c, x + 0.5, y + 0.5) / area;
@@ -407,7 +458,9 @@ export function createGraphics(shapeFilmText) {
             const divisor = wa * a[5] + wb * b[5] + wc * c[5];
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
-            readTexel(texel, material, pixels, u, v, material.soft);
+            const lod = rates ? texelSpread(material, (rates[0][0] - u * rates[2][0]) / divisor, (rates[1][0] - v * rates[2][0]) / divisor,
+              (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor) : 0;
+            readTexel(texel, material.texture, pixels, u, v, material.soft, lod);
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
             const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
@@ -911,8 +964,8 @@ export function createGraphics(shapeFilmText) {
     }
     // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
     // its v (the image's up), blue out of the surface: the tangent space glTF uses.
-    function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v) {
-      readTexel(texel, map, pixels, u, v, soft);
+    function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod) {
+      readTexel(texel, map, pixels, u, v, soft, lod);
       const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
       // The two directions across the surface in which u and v grow fastest, square to the shading normal.
       let tangent = cross(alongV, normal);
@@ -1022,14 +1075,29 @@ export function createGraphics(shapeFilmText) {
         const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
         for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / distance;
       }
+      // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
+      let spread;
+      if (record.part.soft && (record.texture || record.relief || record.surfaceMap || record.glowMap)) {
+        const column = index % width;
+        const beside = column & 1 ? index - 1 : index + 1;
+        const under = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
+        spread = [0, 0, 0, 0];
+        if ((column & 1 || column + 1 < width) && under >= 0 && under < owner.length && owner[beside] === owner[index] && owner[under] === owner[index]) {
+          for (const [slot, other] of [[0, beside], [2, under]]) {
+            spread[slot] = varying[other * 5 + 3] - varying[index * 5 + 3];
+            spread[slot + 1] = varying[other * 5 + 4] - varying[index * 5 + 4];
+          }
+        }
+      }
+      const lod = map => spread ? texelSpread(map, ...spread) : 0;
       let albedo = record.albedo;
       if (record.texture) {
-        readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.texture));
         albedo = [0, 1, 2].map(channel => record.albedo[channel] * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
-      if (record.relief) bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4]);
+      if (record.relief) bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
       const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal)) : 1;
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;
@@ -1049,11 +1117,11 @@ export function createGraphics(shapeFilmText) {
       let { surface, glow } = record;
       // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
       if (record.surfaceMap) {
-        readTexel(texel, record.surfaceMap, record.surfacePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        readTexel(texel, record.surfaceMap, record.surfacePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.surfaceMap));
         surface = { ...surface, roughness: surface.roughness * texel[1] / 255, metallic: surface.metallic * texel[2] / 255 };
       }
       if (record.glowMap) {
-        readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.glowMap));
         glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point);
@@ -1431,6 +1499,6 @@ export function createGraphics(shapeFilmText) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
     requiresSoftwareRace, skyReflectance, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }
