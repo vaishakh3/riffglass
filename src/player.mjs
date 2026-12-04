@@ -90,6 +90,28 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     feedback.textContent = 'Local storage is unavailable. Best times last for this session.';
   }
 
+  // Volume and engine level, 0–100, kept in the browser for this game.
+  const settingsKey = `riffglass.settings.v1:${location.pathname}#${game.id}`;
+  let levels = {};
+  try { levels = JSON.parse(localStorage.getItem(settingsKey)) ?? {}; } catch { /* Storage is optional for play. */ }
+  const level = name => Number.isInteger(levels?.[name]) && levels[name] >= 0 && levels[name] <= 100 ? levels[name] : 100;
+  levels = { volume: level('volume'), engine: level('engine') };
+  let master;
+  let engine;
+  function applyLevels() {
+    if (!master) return;
+    master.gain.value = (levels.volume / 100) ** 2;
+    hum();
+  }
+  // The engine is one filtered sawtooth whose pitch and loudness follow the rover's speed. It is silent unless a run is under way.
+  function hum() {
+    if (!engine) return;
+    const moving = sound && phase === 'running' ? Math.min(1, Math.abs(race.snapshot().speed) / 6000) : 0;
+    const time = audio.currentTime;
+    engine.tone.frequency.setTargetAtTime(46 + 120 * moving, time, 0.08);
+    engine.filter.frequency.setTargetAtTime(260 + 1500 * moving, time, 0.08);
+    engine.gain.gain.setTargetAtTime(sound && phase === 'running' ? (0.025 + 0.06 * moving) * (levels.engine / 100) ** 2 : 0, time, 0.05);
+  }
   function beep() {
     if (!sound || audio?.state !== 'running') return;
     const tone = audio.createOscillator();
@@ -99,7 +121,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     tone.frequency.setValueAtTime(810, time + 0.075);
     gain.gain.setValueAtTime(0.09, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
-    tone.connect(gain).connect(audio.destination);
+    tone.connect(gain).connect(master);
     tone.start(time);
     tone.stop(time + 0.23);
   }
@@ -151,6 +173,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
         `${gap(race.snapshot().finishTick - compared.ticks)} against your best.`}` :
       next === 'paused' ? 'Resume driving or download the recording so far.' : 'Clear every checkpoint to finish the race.';
     start.textContent = playing ? 'Pause' : next === 'paused' ? 'Resume' : next === 'finished' ? 'Race again' : 'Start run';
+    hum();
     if (playing) {
       elapsed = 0;
       lastTime = performance.now();
@@ -200,6 +223,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
       }
     }
     if (elapsed >= interval) elapsed %= interval;
+    hum();
     paint();
     request = requestAnimationFrame(frame);
   }
@@ -226,6 +250,16 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     if (sound) {
       try {
         audio ??= new AudioContext();
+        if (!master) {
+          master = audio.createGain();
+          master.connect(audio.destination);
+          engine = { tone: audio.createOscillator(), filter: audio.createBiquadFilter(), gain: audio.createGain() };
+          engine.tone.type = 'sawtooth';
+          engine.filter.type = 'lowpass';
+          engine.gain.gain.value = 0;
+          engine.tone.connect(engine.filter).connect(engine.gain).connect(master);
+          engine.tone.start();
+        }
         await audio.resume();
       } catch {
         sound = false;
@@ -234,6 +268,38 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     }
     mute.setAttribute('aria-pressed', String(sound));
     mute.textContent = sound ? 'Sound on' : 'Sound off';
+    applyLevels();
+  });
+
+  const settings = get('settings-dialog');
+  for (const [id, name] of [['volume', 'volume'], ['engine-volume', 'engine']]) {
+    const slider = get(id);
+    slider.value = levels[name];
+    slider.setAttribute('aria-valuetext', levels[name] + '%');
+    slider.addEventListener('input', () => {
+      levels[name] = Number(slider.value);
+      slider.setAttribute('aria-valuetext', levels[name] + '%');
+      applyLevels();
+      try { localStorage.setItem(settingsKey, JSON.stringify(levels)); } catch { /* The level still applies to this visit. */ }
+    });
+  }
+  // Opening Settings pauses a run, so the rover never drives on behind the dialog.
+  get('settings').addEventListener('click', () => {
+    if (phase === 'running') phaseIs('paused');
+    settings.showModal();
+  });
+  get('settings-controls').addEventListener('click', () => {
+    settings.close();
+    get('input-settings').click();
+  });
+  const field = document.querySelector('.field');
+  const fullscreen = get('settings-fullscreen');
+  fullscreen.hidden = !field.requestFullscreen;
+  fullscreen.addEventListener('click', () => {
+    void (document.fullscreenElement ? document.exitFullscreen() : field.requestFullscreen()).catch(() => { fullscreen.hidden = true; });
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.setAttribute('aria-pressed', String(document.fullscreenElement === field));
   });
   mute.textContent = 'Sound off';
 
