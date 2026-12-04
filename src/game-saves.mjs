@@ -14,6 +14,15 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
   const migrations = new Map((game.saveMigrations ?? []).map(rule => [rule.from, rule]));
 
+  // Built-in value types a state may hold, stored field by field like an authored record.
+  const builtinRecords = {
+    Point3: { x: 'Length', y: 'Length', z: 'Length' },
+    Body: {
+      id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', carry: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
+      grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
+    },
+  };
+
   function describe(root, location) {
     const schema = new Map();
     function add(type) {
@@ -26,6 +35,7 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       const def = definitions.get(args);
       let shape;
       if (scalar.has(type)) shape = { kind };
+      else if (builtinRecords[type]) shape = { kind: 'Record', fields: Object.entries(builtinRecords[type]).sort().map(([name, field]) => [name, add(field)]) };
       else if (kind === 'Record' && def) {
         shape = { kind, fields: [...def.params].sort(byName).map(field => [field.name, add(field.annotation)]) };
       } else if (kind === 'Enum' && def) {

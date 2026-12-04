@@ -80,6 +80,10 @@ export const builtins = {
   shape: { params: [parameter('outline', 'Mask'), parameter('duration', 'Time'), parameter('fill', 'String', '#fff3d8')], result: 'Clip' },
   dissolve: { params: [parameter('first', 'Clip'), parameter('second', 'Clip'), parameter('overlap', 'Time')], result: 'Clip' },
   point3: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Point3' },
+  body: { params: [
+    parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
+    parameter('mass', 'Float', 1), parameter('bounce', 'Float', 0), parameter('friction', 'Float', 0.5),
+  ], result: 'Body' },
   socket3d: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'Socket3D' },
   joint: { params: [parameter('name', 'String'), parameter('at', 'Point3'), parameter('parent', 'String', '')], result: 'Joint' },
   skeleton: { params: [parameter('joints', 'List<Joint>')], result: 'Skeleton' },
@@ -174,6 +178,14 @@ export const methods = {
     raycast: { params: [
       parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
     ], result: 'Option<RayHit>' },
+    simulate: { params: [
+      parameter('bodies', 'List<Body>'), parameter('dt', 'Time'), parameter('gravity', 'Float', 9.81), parameter('mask', 'Int', 65535),
+    ], result: 'List<Body>' },
+  },
+  Body: {
+    withVelocity: { params: [parameter('velocity', 'Point3')], result: 'Body' },
+    push: { params: [parameter('impulse', 'Point3')], result: 'Body' },
+    movedTo: { params: [parameter('at', 'Point3')], result: 'Body' },
   },
   Scene3D: {
     lit: { params: [
@@ -236,6 +248,10 @@ export const collisionFields = {
   BoxMotion: {
     at: 'Point3', blockedX: 'Bool', blockedY: 'Bool', blockedZ: 'Bool', grounded: 'Bool',
     contacts: 'List<String>', triggers: 'List<String>',
+  },
+  Body: {
+    id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
+    grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
 };
