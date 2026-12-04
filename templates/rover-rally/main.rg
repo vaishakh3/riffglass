@@ -36,8 +36,8 @@ input race = takeFile("takes/final.take")
 video CheckpointShot {
     let racer = race.entity("Scout")
     let pass = race.events<CheckpointPassed>()
-                   .where(e => e.racer == racer.id && e.number == 3)
-                   .exactlyOne()
+        .where(e => e.racer == racer.id && e.number == 3)
+        .exactlyOne()
     let clip = race.window(pass.time - 1s, pass.time + 2s)
     sequence [clip.withCamera(follow(racer, distance = 4m, angle = -22deg))]
 }

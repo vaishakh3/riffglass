@@ -28,7 +28,7 @@ Run `riffglass lsp --project /absolute/path/to/project` over stdio and associate
 
 - Completion includes visible module declarations, language builtins and keywords. Hovers include typed declarations, fields, parameters, locals and number units.
 - Definitions, references and rename follow compiler bindings across files, including annotation types and named arguments. Rename proposes a workspace edit after recompiling it and checking for accidental rebinding. The client applies the edits.
-- Quick fixes propose nearby spellings for unresolved declaration names when the proposed replacement passes compilation. **Format Document** normalizes indentation and trailing whitespace in syntactically valid files, preserving tokens, comments, and line breaks within the file.
+- Quick fixes propose nearby spellings for unresolved declaration names when the proposed replacement passes compilation. **Format Document** normalizes indentation, spacing within a line and trailing whitespace in syntactically valid files, preserving tokens, comments, and line breaks within the file.
 
 ## Verification
 

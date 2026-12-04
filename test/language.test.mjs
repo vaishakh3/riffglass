@@ -320,6 +320,8 @@ test('records and enums take type parameters, inferred where they are built and 
   assert.equal(run('const Side: Either<Int, String> = Either.Right("late")\nfn read(side: Either<Int, String>) -> String {\n match side {\n Left(_) { return "early" }\n Right(value) { return value }\n }\n}\nconst Output = read(Side)'), 'late');
   assert.deepEqual(run('const Output = Stack([Pair(1, true)], Option.Some(Pair(2, false))).spare').variant, 'Some');
   assert.equal(run('const Nested: Pair<Pair<Int, Int>, List<Slot<String>>> = Pair(Pair(1, 2), [Slot.Full("x")])\nconst Output = Nested.first.second'), 2);
+  // A type closed right against an equals sign.
+  assert.equal(run('const Tight: List<Slot<Int>>=[]\nconst Output = Tight.length()'), 0);
   // Where a value is going fills in what its arguments leave open, and widens a whole number to a Float.
   assert.deepEqual(run('const Output: Pair<Int, Slot<Length>> = Pair(1, Slot.Empty())').second.variant, 'Empty');
   assert.equal(run('const Output: Pair<Float, List<String>> = Pair(1, [])').first, 1);

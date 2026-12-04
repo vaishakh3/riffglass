@@ -72,7 +72,14 @@ export function parse(file, source) {
     const { value: name, loc } = expect('name');
     names.push({ name, loc });
     if (!take('<')) return name;
-    return `${name}<${commaList('>', () => type(names)).join(',')}>`;
+    const args = [];
+    do args.push(type(names)); while (take(','));
+    // `List<Int>=[]` reads `>=` as one token; in a type it is a closing bracket and then an equals sign.
+    if (is('>=')) {
+      const { loc } = current();
+      tokens[index] = { kind: '=', value: '=', loc: { ...loc, column: loc.column + 1, length: 1 } };
+    } else expect('>');
+    return `${name}<${args.join(',')}>`;
   }
 
   function attachType(node, key) {
