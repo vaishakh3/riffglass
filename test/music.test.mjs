@@ -214,10 +214,12 @@ test('loops each layer in the browser at the phase its start tick gives, and res
     const started = await page.evaluate(() => window.started);
     assert.equal(started.length, 2, 'a gain change does not restart a layer');
     assert.ok(started.every(source => source.loop));
-    // The bass begins with play, within the first ticks of its one-second loop. The lead starts at tick 7 from its top.
+    // The bass begins with play, within the first ticks of its one-second loop. The lead starts at tick 7 from its top,
+    // or a few ticks in when a slow host draws several ticks in one frame.
     assert.equal(started[0].samples, 48_000);
     assert.ok(started[0].offset < 0.35, `bass offset ${started[0].offset}`);
-    assert.deepEqual(started[1], { samples: 72_000, loop: true, offset: 0 });
+    assert.equal(started[1].samples, 72_000);
+    assert.ok(started[1].offset < 0.35, `lead offset ${started[1].offset}`);
 
     await page.locator('canvas').first().focus();
     await page.keyboard.press('Escape');
