@@ -218,6 +218,17 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
+      // Frame gaps and long tasks, read back only when the run is slow.
+      window.frameGaps = [];
+      window.longTasks = [];
+      let before = performance.now();
+      const watch = now => { if (now - before > 100) window.frameGaps.push(`${Math.round(before)}+${Math.round(now - before)}`); before = now; requestAnimationFrame(watch); };
+      requestAnimationFrame(watch);
+      try {
+        new PerformanceObserver(list => { for (const entry of list.getEntries()) window.longTasks.push(`${Math.round(entry.startTime)}+${Math.round(entry.duration)}`); }).observe({ entryTypes: ['longtask'] });
+      } catch {}
+    });
+    await page.addInitScript(() => {
       const start = AudioBufferSourceNode.prototype.start;
       window.startedSounds = [];
       AudioBufferSourceNode.prototype.start = function (...args) {
@@ -312,6 +323,14 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     assert.equal(await page.evaluate(() => window.startedSounds.length), 0);
     assert.deepEqual(errors, []);
   } finally {
+    if (Date.now() - began > 12_000) {
+      const [page] = browser.contexts().flatMap(context => context.pages());
+      const seen = !page ? 'no page' : await Promise.race([
+        page.evaluate(() => ({ now: Math.round(performance.now()), gaps: window.frameGaps.slice(-40), tasks: window.longTasks.slice(-40), hidden: document.hidden })),
+        new Promise(resolve => setTimeout(() => resolve('the page did not answer within 5 s'), 5000)),
+      ]).catch(error => error.message);
+      t.diagnostic(`Slow 3D game page (start+length ms): ${JSON.stringify(seen)}`);
+    }
     await browser.close();
   }
 
