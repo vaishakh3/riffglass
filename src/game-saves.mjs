@@ -32,6 +32,21 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
     },
   };
 
+  function topLevel(text) {
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index < text.length; index++) {
+      if (text[index] === '<') depth++;
+      else if (text[index] === '>') depth--;
+      else if (text[index] === ',' && depth === 0) {
+        parts.push(text.slice(start, index));
+        start = index + 1;
+      }
+    }
+    return [...parts, text.slice(start)];
+  }
+
   function describe(root, location) {
     const schema = new Map();
     function add(type) {
@@ -41,15 +56,20 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       const angle = type.indexOf('<');
       const kind = angle < 0 ? type : type.slice(0, angle);
       const args = type.slice(angle + 1, -1);
-      const def = definitions.get(args);
+      const split = ['Record', 'Enum'].includes(kind) ? args.indexOf(';') : -1;
+      const def = definitions.get(split < 0 ? args : args.slice(0, split));
+      // A record or enum with type arguments stores each field as the type that argument gives it.
+      const given = split < 0 ? [] : topLevel(args.slice(split + 1));
+      const names = new Map((def?.typeParams ?? []).map(({ value }, index) => [value, given[index]]));
+      const fill = annotation => annotation.replace(/Var<(\w+)>/g, (variable, name) => names.get(name) ?? variable);
       let shape;
       if (scalar.has(type)) shape = { kind };
       else if (builtinRecords[type]) shape = { kind: 'Record', fields: Object.entries(builtinRecords[type]).sort().map(([name, field]) => [name, add(field)]) };
       else if (kind === 'Record' && def) {
-        shape = { kind, fields: [...def.params].sort(byName).map(field => [field.name, add(field.annotation)]) };
+        shape = { kind, fields: [...def.params].sort(byName).map(field => [field.name, add(fill(field.annotation))]) };
       } else if (kind === 'Enum' && def) {
         shape = { kind, variants: [...def.variants].sort(byName).map(variant =>
-          [variant.name, variant.params.map(param => add(param.annotation))]) };
+          [variant.name, variant.params.map(param => add(fill(param.annotation)))]) };
       } else if (type === 'Component') {
         // A stored part is one of the records the program uses as a component, named by its declaration.
         shape = { kind: 'Enum', variants: [...definitions].filter(([, decl]) => decl.kind === 'record' && decl.component)

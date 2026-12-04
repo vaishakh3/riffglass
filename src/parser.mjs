@@ -246,7 +246,7 @@ export function parse(file, source) {
       const { value: name, loc: nameLoc } = expect('name');
       const decl = { kind, name, nameLoc, pub, loc };
       if (['asset', 'fn', 'rule', 'on', 'event', 'record', 'system', 'message'].includes(kind)) {
-        if (kind === 'fn' && take('<')) decl.typeParams = commaList('>', () => expect('name'));
+        if (['fn', 'record'].includes(kind) && take('<')) decl.typeParams = commaList('>', () => expect('name'));
         expect('(');
         decl.params = commaList(')', parameter);
         if (['asset', 'fn', 'system'].includes(kind)) {
@@ -259,6 +259,7 @@ export function parse(file, source) {
           Object.assign(decl, { template: value, templateLoc: textLoc });
         } else if (!['event', 'record'].includes(kind)) decl.body = block();
       } else if (kind === 'enum') {
+        if (take('<')) decl.typeParams = commaList('>', () => expect('name'));
         expect('{');
         decl.variants = commaList('}', () => {
           const { value: name, loc } = expect('name');

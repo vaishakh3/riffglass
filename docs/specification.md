@@ -24,11 +24,13 @@ declaration = "use" text
             | ["pub"] ( "const" | "input" | "game" | "sound" ) name [ ":" type ] "=" expression
             | ["pub"] "game" name "{" { name "=" expression [";"] } "}"
             | ["pub"] "video" name block
-            | ["pub"] ( "record" | "event" ) name "(" parameters ")"
-            | ["pub"] "enum" name "{" variant { "," variant } "}"
-            | ["pub"] "fn" name [ "<" name { "," name } ">" ] "(" parameters ")" "->" type block
+            | ["pub"] "record" name [ generics ] "(" parameters ")"
+            | ["pub"] "event" name "(" parameters ")"
+            | ["pub"] "enum" name [ generics ] "{" variant { "," variant } "}"
+            | ["pub"] "fn" name [ generics ] "(" parameters ")" "->" type block
             | ["pub"] ( "asset" | "system" ) name "(" parameters ")" "->" type block
             | ["pub"] ( "rule" | "on" ) name "(" parameters ")" block ;
+generics    = "<" name { "," name } ">" ;
 variant     = name [ "(" parameters ")" ] ;
 parameters  = [ parameter { "," parameter } ] ;
 parameter   = name ":" type [ "=" expression ] ;
@@ -71,6 +73,7 @@ Every expression has one static type. The only implicit conversion is `Int` to `
 - Records, enums, and events are nominal: two declarations with the same fields are different types.
 - `List<T>`, `Option<T>`, and `Result<T, E>` are the built-in generic types. An empty list, `Option.None()`, and a `Result` variant take their type from the annotation or parameter they flow into; without one they are `RG203`.
 - A [generic function](language.md#generic-functions) is checked once and its type arguments are inferred at each call.
+- A [record or enum with type parameters](language.md#generic-records-and-enums) is one type per choice of type arguments. They are inferred where a value is built, from its fields or payload and then from the type it is going to, and written in full where the type is named.
 - `match` accepts an enum, `Option`, or `Result`, and must name every variant exactly once (`RG209` when one is missing).
 - A function, asset recipe, or system must return on every path, and no statement can follow a `return` (`RG203`).
 

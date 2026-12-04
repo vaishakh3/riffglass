@@ -290,3 +290,59 @@ test('maps and filters a list with a function of one element', () => {
   fails('return [1, 2].map(item => missing)', 'RG205', /missing/);
   assert.throws(() => evaluate('fn f() -> Int { var n = 0 while true { n = n + range(4096).map(i => i).length() } return n } const Output = f()'), { code: 'RG303' });
 });
+
+test('records and enums take type parameters, inferred where they are built and checked where they are named', () => {
+  const library = `
+    record Pair<A, B>(first: A, second: B)
+    record Stack<T>(items: List<T>, spare: Option<T>)
+    enum Slot<T> { Empty, Full(item: T) }
+    enum Either<L, R> { Left(value: L), Right(value: R) }
+    fn swap<A, B>(pair: Pair<A, B>) -> Pair<B, A> {
+        return Pair(pair.second, pair.first)
+    }
+    fn orElse<T>(slot: Slot<T>, fallback: T) -> T {
+        match slot {
+            Empty { return fallback }
+            Full(item) { return item }
+        }
+    }
+    fn lengths(pairs: List<Pair<String, Length>>) -> List<Length> {
+        return pairs.map(pair => pair.second)
+    }
+  `;
+  const run = (body, name) => evaluate(`${library}\n${body}`, name);
+  assert.deepEqual(run('const Output = swap(Pair("wide", 2m))'), { first: run('const Output = 2m'), second: 'wide' });
+  assert.equal(run('const Output: String = swap(Pair(2m, "wide")).first'), 'wide');
+  assert.equal(run('const Output = lengths([Pair("a", 1m), Pair("b", 3m)]).length()'), 2);
+  assert.equal(run('const Output = orElse(Slot.Full(4), 9)'), 4);
+  assert.equal(run('const Nothing: Slot<Int> = Slot.Empty()\nconst Output = orElse(Nothing, 9)'), 9);
+  assert.equal(run('const Output = orElse(Slot.Full(1), 2.5)'), 1);
+  assert.equal(run('const Side: Either<Int, String> = Either.Right("late")\nfn read(side: Either<Int, String>) -> String {\n match side {\n Left(_) { return "early" }\n Right(value) { return value }\n }\n}\nconst Output = read(Side)'), 'late');
+  assert.deepEqual(run('const Output = Stack([Pair(1, true)], Option.Some(Pair(2, false))).spare').variant, 'Some');
+  assert.equal(run('const Nested: Pair<Pair<Int, Int>, List<Slot<String>>> = Pair(Pair(1, 2), [Slot.Full("x")])\nconst Output = Nested.first.second'), 2);
+  // Where a value is going fills in what its arguments leave open, and widens a whole number to a Float.
+  assert.deepEqual(run('const Output: Pair<Int, Slot<Length>> = Pair(1, Slot.Empty())').second.variant, 'Empty');
+  assert.equal(run('const Output: Pair<Float, List<String>> = Pair(1, [])').first, 1);
+  assert.equal(run('fn none<T>() -> Slot<T> { return Slot.Empty() }\nconst Kept: Slot<Int> = none()\nconst Output = orElse(Kept, 6)'), 6);
+  // A function that names no type argument is generic over the record, not tied to one use of it.
+  assert.equal(run('fn firstOf<A, B>(pair: Pair<A, B>) -> A { return pair.first }\nconst Output = firstOf(Pair(7, "x")) + firstOf(Pair(1, 2m))'), 8);
+
+  const fails = (body, code, message) => assert.throws(() => run(body), error => {
+    assert.equal(error.code, code, error.message);
+    assert.match(error.message, message);
+    return true;
+  });
+  fails('const Output: Pair<Int, Int> = Pair(1, "two")', 'RG204', /Expected Pair<Int,\s?Int>, found Pair<Int,\s?String>/);
+  fails('const Output: Pair<Int> = Pair(1, 2)', 'RG203', /Pair needs 2 type argument\(s\), as in Pair<A, B>/);
+  fails('const Output: Pair = Pair(1, 2)', 'RG203', /Pair needs 2 type argument/);
+  fails('record Lap(seconds: Int)\nconst Output: Lap<Int> = Lap(1)', 'RG203', /Lap takes no type arguments/);
+  fails('const Output = Slot.Empty()', 'RG203', /Cannot infer type T/);
+  fails('const Output: Slot<Int> = Slot.Full("x")', 'RG204', /Expected Int, found String/);
+  fails('const Output: Slot<Int> = Slot.Gone()', 'RG205', /Slot has no variant Gone/);
+  fails('const Output: Length = Pair(1, "x").second', 'RG204', /Expected Length, found String/);
+  fails('const Output = orElse(Slot.Full("x"), 2)', 'RG204', /Expected String, found Int/);
+  fails('record Twice<T, T>(item: T)\nconst Output = 1', 'RG203', /Type parameter T/);
+  fails('record Named<Pair>(item: Pair)\nconst Output = 1', 'RG203', /Type parameter Pair/);
+  fails('record Loose<T>(item: U)\nconst Output = 1', 'RG203', /Unknown type U/);
+  fails('fn sum<T>(pair: Pair<T, T>) -> T { return pair.first + pair.second }\nconst Output = sum(Pair(1, 2))', 'RG207', /cannot combine T and T/);
+});
