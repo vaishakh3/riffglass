@@ -119,7 +119,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | Session killed during a batch; delivered variants are reused; edited spec is rejected | [recovery](../../test/recovery.test.mjs) | Pass | Pass | Pass |
 | Studio Resume control starts a new attempt linked by `retryOf` | [Studio](../../test/studio.test.mjs) | Pass | Pass | Pass |
 
-Results are from the workflow runs for commit `4df25a7`. On Windows the Studio browser test has timed out on its first page load in some earlier runs and the batch case once; neither cause is established.
+Results are from the workflow runs for commit `4df25a7`. On Windows the Studio browser test has timed out on its first page load in some earlier runs and the batch case once; neither cause is established. The packaged 3D game test timed out on Windows in several whole-suite runs: with a software GPU the page redrew an unchanged view every frame, which kept its main thread about three-quarters busy on Linux and left clicks waiting seconds on a loaded Windows runner. Grid and 3D players now skip a frame whose view and HUD are unchanged (`test/scene.test.mjs`); whether that ends the Windows timeouts is decided by later runs.
 
 ## Release metrics
 

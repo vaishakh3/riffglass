@@ -156,9 +156,27 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     canvas.setAttribute('aria-label', spoken.length ? `Game viewport. ${spoken.join('. ')}` : 'Game viewport');
   }
 
-  function paint({ tick, tiles, scene, events, hud }) {
-    paintHud(hud);
-    if (renderer) renderer.render(scene);
+  // What was last drawn, as text: a mesh stands for itself by identity, so a tick that changes nothing in view costs one comparison
+  // instead of a redraw. During play most ticks of a turn-based game are like that.
+  const meshNames = new WeakMap();
+  let meshCount = 0;
+  const pictured = (key, value) => {
+    if (key !== 'mesh' || value === null || typeof value !== 'object') return value;
+    if (!meshNames.has(value)) meshNames.set(value, ++meshCount);
+    return meshNames.get(value);
+  };
+  let drawnView;
+  let drawnHud;
+  function paint({ tick, tiles, scene, events, hud }, unchangedMaySkip = false) {
+    const hudNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${JSON.stringify(hud ?? null)}` : undefined;
+    if (hudNow === undefined || hudNow !== drawnHud) paintHud(hud);
+    drawnHud = hudNow;
+    const viewNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${JSON.stringify(scene ?? tiles, pictured)}` : undefined;
+    const same = viewNow !== undefined && viewNow === drawnView;
+    drawnView = viewNow;
+    if (same) {
+      // Nothing in view changed.
+    } else if (renderer) renderer.render(scene);
     else if (stage) {
       graphics.draw(surface, scene);
       context.putImageData(frameImage, 0, 0);
@@ -274,7 +292,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         elapsed -= duration;
       }
       if (elapsed >= duration) elapsed %= duration;
-      if (snapshot) paint({ ...snapshot, events });
+      if (snapshot) paint({ ...snapshot, events }, true);
       audio?.play(cues, game.tickRate);
       const heard = snapshot ?? world.snapshot();
       audio?.music(heard.music ?? [], heard.tick, game.tickRate);

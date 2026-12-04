@@ -737,3 +737,41 @@ test('draws lamps, spots and bloom in WebGL close to the software frame', { skip
     assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
   }
 });
+
+test('a running 3D game redraws only when something in view changes', { skip: !process.env.RIFFGLASS_CHROME, timeout: 60_000 }, async t => {
+  const root = workspace(t);
+  const project = loadProject(root);
+  const game = build(project, project.target('DockingBay'));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.clears = 0;
+    const clear = WebGL2RenderingContext.prototype.clear;
+    WebGL2RenderingContext.prototype.clear = function (...args) { window.clears++; return clear.apply(this, args); };
+  });
+  await page.goto(pathToFileURL(join(root, game.output)).href);
+  await page.waitForSelector('canvas[data-renderer="webgl2"]');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const tick = () => page.evaluate(() => Number(document.querySelector('#ticks').textContent.replace('Tick ', '')));
+  const after = async ticks => {
+    const from = await tick();
+    await page.waitForFunction(until => Number(document.querySelector('#ticks').textContent.replace('Tick ', '')) >= until, from + ticks);
+  };
+  await after(3);
+  const idle = await page.evaluate(() => window.clears);
+  await after(30);
+  assert.equal(await page.evaluate(() => window.clears), idle, 'thirty ticks with nothing moving draw nothing');
+  const still = await page.locator('canvas').screenshot();
+  await page.getByRole('button', { name: 'Right', exact: true }).click();
+  await page.waitForFunction(count => window.clears > count, idle);
+  await after(40);
+  const moved = await page.evaluate(() => window.clears);
+  await after(30);
+  assert.equal(await page.evaluate(() => window.clears), moved, 'and it settles again after the move');
+  assert.notDeepEqual(await page.locator('canvas').screenshot(), still, 'the move is shown');
+  assert.deepEqual(errors, []);
+});
