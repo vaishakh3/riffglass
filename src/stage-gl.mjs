@@ -107,6 +107,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform bool perspective;
     uniform vec3 eye;
     uniform vec3 forward;
+    uniform vec3 right;
+    uniform vec3 up;
     uniform vec3 toSun;
     uniform vec3 sunLight;
     uniform vec3 skyLight;
@@ -206,7 +208,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         }
       } else {
         float metallic = surfaceValues.x;
-        vec3 bend3 = max(abs(dFdx(n)), abs(dFdy(n)));
+        // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
+        mat3 toView = transpose(mat3(right, up, forward));
+        vec3 bend3 = max(abs(toView * dFdx(n)), abs(toView * dFdy(n)));
         float roughness = min(1.0, max(surfaceValues.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
         float view = max(1e-4, dot(n, toEye));
         vec3 base = mix(vec3(0.04), albedo, metallic);

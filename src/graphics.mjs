@@ -983,9 +983,9 @@ export function createGraphics(shapeFilmText) {
           if (to % width < from % width || from < 0 || to < 0 || from >= owner.length || to >= owner.length) continue;
           if (owner[from] < 0 || owner[to] < 0 || records[owner[from]].part !== record.part || records[owner[to]].part !== record.part) continue;
           const sizes = [from, to].map(at => Math.hypot(varying[at * 5], varying[at * 5 + 1], varying[at * 5 + 2]));
-          for (let axis = 0; axis < 3; axis++) {
-            curve = Math.max(curve, Math.abs(varying[to * 5 + axis] / sizes[1] - varying[from * 5 + axis] / sizes[0]));
-          }
+          const change = [0, 1, 2].map(axis => varying[to * 5 + axis] / sizes[1] - varying[from * 5 + axis] / sizes[0]);
+          // Measured along the camera's axes, as Three.js measures it.
+          for (const axis of [right, up, forward]) curve = Math.max(curve, Math.abs(dot(change, axis)));
         }
       }
       const exposed = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z, curve, point);
