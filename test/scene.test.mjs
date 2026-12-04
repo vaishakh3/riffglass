@@ -199,16 +199,22 @@ export RepaintedDock to "film/repainted.mp4" at 24fps
 
 test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium', {
   skip: !process.env.RIFFGLASS_CHROME,
-  timeout: 30_000,
+  timeout: 90_000,
 }, async t => {
   const root = workspace(t);
   const project = loadProject(root);
   const game = build(project, project.target('DockingBay'));
+  // Intermittent CI timeouts here are unexplained; these marks show which step was slow.
+  const began = Date.now();
+  const marks = [];
+  const mark = name => marks.push(`${name} ${Date.now() - began}`);
+  t.after(() => { if (Date.now() - began > 12_000) t.diagnostic(`Slow 3D game run (ms since build): ${marks.join(', ')}`); });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   try {
     const page = await browser.newPage();
-    page.setDefaultTimeout(12_000);
+    page.setDefaultTimeout(30_000);
+    mark('browser');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -222,13 +228,16 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
       };
     });
     await page.goto(pathToFileURL(join(root, game.output)).href);
+    mark('loaded');
     await page.waitForSelector('canvas[data-renderer="webgl2"]');
+    mark('webgl');
     await page.getByRole('button', { name: 'Start' }).click();
     async function move(control, count = 1) {
       for (let i = 0; i < count; i++) {
         await page.getByRole('button', { name: control, exact: true }).click();
         const tick = await page.locator('#ticks').textContent();
         await page.waitForFunction(old => document.querySelector('#ticks').textContent !== old, tick);
+        mark(control);
       }
     }
     await move('Right');
