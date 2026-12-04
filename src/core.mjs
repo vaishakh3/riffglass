@@ -483,9 +483,9 @@ export function createCore(collisionFactory = createCollision3d) {
       else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
-        const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions } = decl.grid;
+        const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions, hud } = decl.grid;
         result = {
-          kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw,
+          kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw, ...(hud && { hud }),
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
@@ -812,6 +812,25 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'sceneShot':
           if (compare(b, zero) <= 0) fault('RG308', 'A scene shot needs a positive duration.', loc);
           return { kind: 'scene3d', scene: a, duration: b };
+        case 'text':
+          if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
+          return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
+        case 'hudText': {
+          const [words, x, y, size, color, align] = values;
+          if (words.length > 120) fault('RG302', 'A HUD text holds up to 120 characters.', loc);
+          if (![x, y].every(value => value >= 0 && value <= 1) || !(size >= 8 && size <= 200)) fault('RG302', 'A HUD text sits at x and y from 0 to 1 with a size of 8px–200px.', loc);
+          if (!/^#[\da-f]{6}$/i.test(color)) fault('RG302', 'Use a six-digit HUD color such as "#ffffff".', loc);
+          if (!['left', 'center', 'right'].includes(align)) fault('RG308', 'HUD text aligns "left", "center" or "right".', loc);
+          return { kind: 'text', text: words, x, y, size, color: color.toLowerCase(), align };
+        }
+        case 'hudBar': {
+          const [fill, x, y, width, height, color, back] = values;
+          if (![fill, x, y, width, height].every(value => value >= 0 && value <= 1) || x + width > 1 + 1e-9 || y + height > 1 + 1e-9 || !(width > 0 && height > 0)) {
+            fault('RG302', 'A HUD bar needs a fill from 0 to 1 and a rectangle inside the view, as fractions of its width and height.', loc);
+          }
+          if (![color, back].every(value => /^#[\da-f]{6}$/i.test(value))) fault('RG302', 'Use six-digit HUD colors such as "#ffffff".', loc);
+          return { kind: 'bar', fill, x, y, width, height, color: color.toLowerCase(), back: back.toLowerCase() };
+        }
         case 'tile':
           if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
           return { x: a, y: b, color: c.toLowerCase() };
@@ -1310,14 +1329,20 @@ export function createCore(collisionFactory = createCollision3d) {
     let tick = saved?.tick ?? 0;
     let events = [];
     let cues = [];
+    function overlay(state) {
+      if (!game.hud) return {};
+      const hud = evaluator.layout(game.hud, state);
+      if (hud.length > 64) fault('RG302', 'A HUD holds up to 64 items.');
+      return { hud };
+    }
     function draw(state, time) {
       const layout = evaluator.layout(game.draw, state);
-      if (stage) return { scene: sampleScene(layout, time) };
+      if (stage) return { scene: sampleScene(layout, time), ...overlay(state) };
       const tiles = layout;
       if (tiles.length > 8_192 || tiles.some(({ x, y }) => x < 0 || x >= game.width || y < 0 || y >= game.height)) {
         fault('RG302', 'A grid frame must contain at most 8192 tiles inside the board.');
       }
-      return { tiles };
+      return { tiles, ...overlay(state) };
     }
     let layout = draw(state, tickTime(tick, game.tickRate));
     const snapshot = () => ({ state, tick, ...layout, events, ...(cues.length && { cues }) });

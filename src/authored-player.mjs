@@ -83,7 +83,50 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     });
   }
 
-  function paint({ tick, tiles, scene, events }) {
+  // The HUD is drawn on its own canvas above the view, at the view's pixel size.
+  let hudCanvas;
+  function paintHud(hud) {
+    if (!hud && !hudCanvas) return;
+    if (!hudCanvas) {
+      hudCanvas = document.createElement('canvas');
+      hudCanvas.id = 'hud';
+      hudCanvas.setAttribute('aria-hidden', 'true');
+      const frame = document.createElement('div');
+      frame.className = 'view';
+      canvas.replaceWith(frame);
+      frame.append(canvas, hudCanvas);
+    } else if (hudCanvas.previousElementSibling !== canvas) hudCanvas.before(canvas);
+    if (hudCanvas.width !== canvas.width || hudCanvas.height !== canvas.height) [hudCanvas.width, hudCanvas.height] = [canvas.width, canvas.height];
+    const pen = hudCanvas.getContext('2d');
+    const [width, height] = [hudCanvas.width, hudCanvas.height];
+    const scale = height / 360;
+    pen.clearRect(0, 0, width, height);
+    const spoken = [];
+    for (const item of hud ?? []) {
+      if (item.kind === 'bar') {
+        pen.fillStyle = item.back;
+        pen.fillRect(item.x * width, item.y * height, item.width * width, item.height * height);
+        pen.fillStyle = item.color;
+        pen.fillRect(item.x * width, item.y * height, item.width * width * item.fill, item.height * height);
+      } else {
+        pen.font = `600 ${item.size * scale}px system-ui, sans-serif`;
+        pen.textAlign = item.align;
+        pen.textBaseline = 'top';
+        pen.lineJoin = 'round';
+        pen.lineWidth = Math.max(2, item.size * scale / 6);
+        pen.strokeStyle = '#000000b0';
+        pen.strokeText(item.text, item.x * width, item.y * height);
+        pen.fillStyle = item.color;
+        pen.fillText(item.text, item.x * width, item.y * height);
+        spoken.push(item.text);
+      }
+    }
+    hudCanvas.dataset.text = spoken.join(' · ');
+    canvas.setAttribute('aria-label', spoken.length ? `Game viewport. ${spoken.join('. ')}` : 'Game viewport');
+  }
+
+  function paint({ tick, tiles, scene, events, hud }) {
+    paintHud(hud);
     if (renderer) renderer.render(scene);
     else if (stage) {
       graphics.draw(surface, scene);

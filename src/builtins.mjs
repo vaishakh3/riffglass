@@ -116,6 +116,15 @@ export const builtins = {
   ], result: 'Scene3D' },
   sceneShot: { params: [parameter('scene', 'Scene3D'), parameter('duration', 'Time')], result: 'Clip' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
+  text: { params: [parameter('value', 'Float'), parameter('digits', 'Int', 0)], result: 'String' },
+  hudText: { params: [
+    parameter('text', 'String'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('size', 'Pixels', 24),
+    parameter('color', 'String', '#ffffff'), parameter('align', 'String', 'left'),
+  ], result: 'HudItem' },
+  hudBar: { params: [
+    parameter('fill', 'Float'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('width', 'Float'), parameter('height', 'Float'),
+    parameter('color', 'String', '#ffffff'), parameter('back', 'String', '#202028'),
+  ], result: 'HudItem' },
   rate: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int')], result: 'Fps' },
   seconds: { params: [parameter('frames', 'Int'), parameter('fps', 'Fps')], result: 'Time' },
 };

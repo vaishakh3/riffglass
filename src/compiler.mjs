@@ -12,7 +12,7 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Point2', 'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -289,6 +289,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       return op === '/' || left === 'Float' || right === 'Float' ? 'Float' : 'Int';
     }
     if (['+', '-'].includes(op) && quantityLeft && left === right) return left;
+    if (op === '+' && left === 'String' && right === 'String') return 'String';
     if (op === '*' && quantityLeft && scaleRight) return left;
     if (op === '*' && scaleLeft && quantityRight) return right;
     if (op === '/' && quantityLeft && scaleRight) return left;
@@ -606,7 +607,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const required = ['initial', 'step', 'draw'];
     const fields = new Map();
     for (const field of decl.grid) {
-      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'saveMigrations', 'instructions'].includes(field.name)) {
+      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'saveMigrations', 'instructions', 'hud'].includes(field.name)) {
         fail('RG205', `Unknown game field ${field.name}.`, field);
       }
       if (fields.has(field.name)) fail('RG202', `Repeated game field ${field.name}.`, field);
@@ -633,6 +634,10 @@ export function compile(entry, read, semantic, resolvePackage) {
         !['List<Tile>', 'Scene3D'].includes(draw.result)) {
       fail('RG203', 'Game draw needs a function from State to List<Tile> or Scene3D.', fields.get('draw'));
     }
+    const hud = fields.has('hud') ? declarationFor('hud') : undefined;
+    if (hud && (hud.kind !== 'fn' || hud.params.length !== 1 || hud.params[0].annotation !== state || hud.result !== 'List<HudItem>')) {
+      fail('RG203', 'Game hud needs a function from State to List<HudItem>.', fields.get('hud'));
+    }
     for (const name of ['width', 'height']) {
       if (spatial && fields.has(name)) fail('RG203', `A 3D game uses the camera to size the view. Remove the ${name} field.`, fields.get(name));
       if (!spatial && !fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
@@ -652,7 +657,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       ...(spatial ? { spatial: true } : {}),
       width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
       saveVersion, saveMigrations,
-      initial, instructions, step: step.id, draw: draw.id,
+      initial, instructions, step: step.id, draw: draw.id, ...(hud && { hud: hud.id }),
     };
   }
 

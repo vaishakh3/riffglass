@@ -70,6 +70,18 @@ fn drawYard(state: Yard) -> List<Tile> {
                 .append(tile(state.x, state.y, "#caff69"))
 }
 
+fn yardHud(state: Yard) -> List<HudItem> {
+    var switches = 0
+    if state.north { switches = switches + 1 }
+    if state.south { switches = switches + 1 }
+    var items = [
+        hudText("Moves " + text(state.moves), 0.03, 0.03, size = 20px),
+        hudBar(switches / 2, 0.72, 0.04, 0.25, 0.03, color = "#b28af0")
+    ]
+    if state.done { items = items.append(hudText("Yard clear", 0.5, 0.44, size = 36px, color = "#ffd166", align = "center")) }
+    return items
+}
+
 game Switchyard {
     width = 11
     height = 9
@@ -79,6 +91,7 @@ game Switchyard {
     initial = Yard(2, 4)
     step = advance
     draw = drawYard
+    hud = yardHud
 }
 
 export Switchyard to "play/switchyard.html"

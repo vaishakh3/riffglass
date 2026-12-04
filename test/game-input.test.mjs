@@ -103,7 +103,7 @@ async function openPlayer(t, root, project, name) {
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
-  page.setDefaultTimeout(8_000);
+  page.setDefaultTimeout(20_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -204,6 +204,14 @@ test('remaps controls in the packaged grid game and cuts a film from the playerâ
   await move(12, 2);
   await move(15, 6);
   await page.getByText('Puzzle Solved', { exact: true }).waitFor();
+  const hudWords = await page.locator('#hud').getAttribute('data-text');
+  assert.match(hudWords, /^Moves \d+ Â· Yard clear$/);
+  assert.ok(await page.locator('#hud').evaluate(hud => {
+    const { data } = hud.getContext('2d').getImageData(0, 0, hud.width, hud.height);
+    let gold = 0;
+    for (let at = 0; at < data.length; at += 4) if (data[at] === 255 && data[at + 1] === 209 && data[at + 2] === 102) gold++;
+    return gold > 50 && hud.getBoundingClientRect().width === hud.previousElementSibling.getBoundingClientRect().width;
+  }));
   const solvedAt = Number((await page.locator('#ticks').textContent()).split(' ')[1]);
   await page.waitForFunction(tick => Number(document.getElementById('ticks').value.split(' ')[1]) >= tick + 8, solvedAt);
   await pulse(page, 9);

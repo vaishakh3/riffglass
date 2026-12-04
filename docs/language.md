@@ -161,6 +161,28 @@ The `draw` field names a deterministic function from the state record to `List<T
 
 Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
 
+### Heads-up display
+
+A grid or 3D game can name a `hud` function from its state record to `List<HudItem>`. The packaged player draws the items over the view after every tick, at the view's size.
+
+```riffglass excerpt=../templates/game/main.rg
+fn yardHud(state: Yard) -> List<HudItem> {
+    var switches = 0
+    if state.north { switches = switches + 1 }
+    if state.south { switches = switches + 1 }
+    var items = [
+        hudText("Moves " + text(state.moves), 0.03, 0.03, size = 20px),
+        hudBar(switches / 2, 0.72, 0.04, 0.25, 0.03, color = "#b28af0")
+    ]
+    if state.done { items = items.append(hudText("Yard clear", 0.5, 0.44, size = 36px, color = "#ffd166", align = "center")) }
+    return items
+}
+```
+
+`hudText(text, x, y, size = 24px, color = "#ffffff", align = "left")` places up to 120 characters with its top edge at `y`. `hudBar(fill, x, y, width, height, color, back)` draws a meter filled from the left. Positions and sizes are fractions of the view from 0 to 1, with the origin at the top left. Text size is in pixels of a 360-pixel-tall view and scales with it. A HUD holds up to 64 items. `text(value, digits = 0)` writes a number with a fixed count of decimal places, and `+` joins two strings.
+
+The HUD text is also appended to the viewport's accessible label. The HUD is not stored in takes, so films cut from a game do not show it. Rally games do not accept a `hud` field.
+
 ### Game controls and live recordings
 
 The packaged grid and 3D players expose **Up**, **Down**, **Left**, **Right**, and **Action**. Rally maps these controls to drive, reverse, steering, and boost. The default keys are arrows or WASD for directions, Space for Action, and either Shift for Rally boost. Hold or tap the on-screen movement buttons to play with a pointer. A short key, pointer, or controller button press carries through to the next simulation tick.
