@@ -67,7 +67,8 @@ export function decodeGameAudio(audio, endTick, invalid) {
   let perTick = 0;
   for (const cue of audio.cues) {
     if (!Number.isSafeInteger(cue?.tick) || cue.tick < tick || cue.tick > endTick || !sounds.has(cue.id) ||
-        !Number.isFinite(cue.gain) || cue.gain < 0 || cue.gain > 4 || !Number.isFinite(cue.pan) || Math.abs(cue.pan) > 1) {
+        !Number.isFinite(cue.gain) || cue.gain < 0 || cue.gain > 4 || !Number.isFinite(cue.pan) || Math.abs(cue.pan) > 1 ||
+        (cue.channel !== undefined && cue.channel !== 'music' && cue.channel !== 'voice')) {
       invalid('invalid game sound cue.');
     }
     if (cue.tick !== tick) perTick = 0;

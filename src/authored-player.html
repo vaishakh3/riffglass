@@ -19,6 +19,21 @@ canvas{display:block;width:100%;height:auto;background:#211932;image-rendering:p
 button,.file-button{background:#2a223c;color:inherit;border:1px solid #665271;font:650 .86rem system-ui,sans-serif;padding:10px 14px;min-height:44px;border-radius:3px;cursor:pointer}
 button:focus-visible,summary:focus-visible,.file-button:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 div.view{position:relative}
+div.view:fullscreen{background:#000}
+div.view:fullscreen canvas{width:100vw;height:100vh;object-fit:contain}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#151223c7}
+#menu[hidden]{display:none}
+#menu p{margin:0;text-align:center}
+#menu-title{color:#f7e9dd;font-weight:750;font-size:clamp(1.4rem,5vw,2.4rem);letter-spacing:-.03em;overflow-wrap:anywhere}
+#menu-state{min-height:1.5em;color:#f3d798}
+#menu button{width:min(220px,80%)}
+#menu-play{background:var(--accent);color:#1c172c;border-color:var(--accent)}
+#settings-dialog{width:min(420px,calc(100% - 24px));padding:18px;border:1px solid var(--border);background:#1c172c;color:inherit}
+#settings-dialog::backdrop{background:#0b0914b8}
+#settings-dialog h2{margin:0 0 12px;font-size:1.2rem}
+#settings-sound{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:center}
+#settings-sound[hidden]{display:none}
+#settings-sound input{width:100%;min-height:44px;accent-color:var(--accent)}
 #hud{position:absolute;inset:0;pointer-events:none;background:none;image-rendering:auto}
 canvas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 button:hover,.file-button:hover{border-color:var(--accent)}
@@ -44,7 +59,16 @@ kbd{font:inherit;color:#f3d798}
 <header>Riffglass</header>
 <h1 id="title">Game</h1>
 <section class="panel" aria-label="Game board">
+<div class="view" id="view">
 <canvas role="img" tabindex="0" aria-label="Game viewport">Canvas support is required to display the game.</canvas>
+<div id="menu" role="group" aria-label="Game menu">
+<p id="menu-title"></p>
+<p id="menu-state" role="status"></p>
+<button type="button" id="menu-play">Play</button>
+<button type="button" id="menu-restart" hidden>Restart</button>
+<button type="button" id="menu-settings">Settings</button>
+</div>
+</div>
 <div class="toolbar"><button type="button" id="toggle">Start</button><button type="button" id="reset">Reset</button><button type="button" id="mute" aria-pressed="false" hidden>Mute</button><button type="button" id="input-settings" disabled>Controls</button><output id="ticks" aria-label="Simulation tick">Tick 0</output></div>
 <div class="controls" aria-label="Movement controls">
 <button type="button" data-input="up">Up</button><button type="button" data-input="left">Left</button><button type="button" data-input="down">Down</button><button type="button" data-input="right">Right</button><button type="button" data-input="action">Action</button>
@@ -68,6 +92,22 @@ kbd{font:inherit;color:#f3d798}
 <p id="recording-status" role="status">Play from the start and pause to download the inputs for an editable take.</p>
 </details>
 </section>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+<form method="dialog">
+<h2 id="settings-title">Settings</h2>
+<div id="settings-sound" hidden>
+<label for="volume-master">Volume</label><input id="volume-master" type="range" min="0" max="100" step="5">
+<label for="volume-effects">Effects</label><input id="volume-effects" type="range" min="0" max="100" step="5">
+<label for="volume-music">Music</label><input id="volume-music" type="range" min="0" max="100" step="5">
+<label for="volume-voice">Voice</label><input id="volume-voice" type="range" min="0" max="100" step="5">
+</div>
+<div class="toolbar">
+<button type="button" id="settings-fullscreen" aria-pressed="false">Full screen</button>
+<button type="button" id="settings-controls">Controls</button>
+<button type="submit" id="settings-close">Done</button>
+</div>
+</form>
+</dialog>
 <!-- RIFFGLASS_INPUT_CONTROLS -->
 </main>
 <script>/* RIFFGLASS_BOOT */</script>

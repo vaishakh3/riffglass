@@ -1498,6 +1498,8 @@ export function createCore(collisionFactory = createCollision3d) {
       const nextLayout = draw(next, nextTime);
       const nextCues = requestedCues.map(({ id, values, sound, loc }) => {
         let [, gain, pan] = values;
+        const channel = values[sound === 'playSoundAt' ? 4 : 3];
+        if (!['effects', 'music', 'voice'].includes(channel)) fault('RG425', 'A sound plays on the effects, music or voice channel.', loc);
         if (sound === 'playSoundAt') {
           const [, { x, y, z }, radius, volume] = values;
           if (radius < 0.01 || radius > 20_000) fault('RG425', 'An audible radius must be between 0.01m and 20000m.', loc);
@@ -1515,7 +1517,7 @@ export function createCore(collisionFactory = createCollision3d) {
         if (!Number.isFinite(gain) || gain < 0 || gain > 4 || !Number.isFinite(pan) || pan < -1 || pan > 1) {
           fault('RG425', 'Sound gain must be between 0 and 4 and pan between -1 and 1.', loc);
         }
-        return { id, tick: controls.tick, gain, pan };
+        return { id, tick: controls.tick, gain, pan, ...(channel !== 'effects' && { channel }) };
       });
       state = next;
       layout = nextLayout;
