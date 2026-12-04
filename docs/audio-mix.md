@@ -42,6 +42,8 @@ Omit `--range` for the entire edit. Omit `--audio-only` for an MP4, PCM master, 
 
 `meters.master` and `meters.stems` report left and right `samplePeak` in linear amplitude, `peakDbfs` with `null` for silence, and `clippedSamples` before PCM saturation.
 
+`loudnessLufs` is the programme loudness of the written sound, measured as ITU-R BS.1770-4 describes (both channels weighed as hearing does, 0.4 s blocks, quiet stretches left out). It is `null` for silence or less than 0.4 s. Without `--json` the render prints it on its own line, for example `sound · -16.2 LUFS, peak -1.3 dBFS`. Streaming services commonly ask for about -14 LUFS and broadcast for -23; Riffglass measures and does not change the level.
+
 At 30000/1001 fps the conformance test trims and retimes a layered mix, renders ranges in reverse order, and compares their concatenated WAV payloads with the complete master and all four stems byte for byte. It also probes an AAC-LC delivery. The container's audio stream starts at zero and its initial packet carries encoder priming covered by FFmpeg's skip-samples metadata. The WAV and `mix.sampleRange` carry the authored samples directly. [Conformance test](../test/audio-bus.test.mjs) · [FFmpeg packet side data](https://www.ffmpeg.org/doxygen/trunk/group__lavc__packet__side__data.html)
 
 ## Read or render a mix over MCP
