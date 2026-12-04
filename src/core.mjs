@@ -1852,7 +1852,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
           if (target.detail) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
-          if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
+          if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}. ${clips.length ? `It has ${clips.map(clip => clip.name).join(', ')}.` : 'It has no clips.'}`, node.loc);
           return { ...target, play: { clip: a, from: b || zero } };
         }
         case 'withDetail': {
