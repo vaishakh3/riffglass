@@ -196,7 +196,7 @@ function paint(sample) {
 const told = error => {
   const at = error.location ?? error.loc;
   if (!error.code) console.error(error);
-  return { code: error.code, message: error.message, notes: error.notes ?? [], line: at?.line, column: at?.column };
+  return { code: error.code, message: error.message, notes: error.notes ?? [], file: at?.file, line: at?.line, column: at?.column };
 };
 
 function frame(time) {

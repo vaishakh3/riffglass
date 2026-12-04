@@ -19,6 +19,9 @@ textarea { flex: 1; min-height: 0; resize: none; border: 0; padding: 14px 16px; 
 .files ul { display: contents; list-style: none; }
 .files li { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); font-size: 12px; }
 .files li button { border: 0; background: none; color: inherit; padding: 2px 6px; }
+.files li button.open { padding: 2px 0; text-decoration: underline; }
+.files li button.open[aria-pressed="true"] { color: var(--text, inherit); font-weight: 600; text-decoration: none; }
+.files li:has(> .open:only-child) { padding-right: 10px; }
 .code.dropping { outline: 2px dashed var(--accent); outline-offset: -4px; }
 #problem { display: block; min-height: 44px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); color: var(--dim); white-space: pre-wrap; }
 #problem.bad { color: var(--bad); cursor: pointer; }
