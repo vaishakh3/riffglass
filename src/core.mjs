@@ -1048,6 +1048,24 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           return { ...target, light: { toSun: [a.x / length, a.y / length, a.z / length], sun: b, sunStrength: c, sky: d, skyStrength: e } };
         }
+        case 'withShadows':
+        case 'withFog':
+        case 'graded': {
+          if (!target.light) fault('RG308', `${node.name}() needs a lit scene: call lit() first.`, node.loc);
+          if (node.name === 'withShadows') {
+            if (!(a >= 0 && a <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
+            return { ...target, light: { ...target.light, shadows: a } };
+          }
+          if (node.name === 'withFog') {
+            const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));
+            if (!colorPattern.test(a)) fault('RG308', 'Fog needs a six-digit hex color.', node.loc);
+            if (!(start >= 0 && end > start && end <= 50_000)) fault('RG308', 'Fog needs 0m <= start < end <= 50000m.', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, start, end } } };
+          }
+          if (!(a > 0 && a <= 64)) fault('RG308', 'Exposure must be above 0 and at most 64.', node.loc);
+          if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);
+          return { ...target, light: { ...target.light, exposure: a, tone: b } };
+        }
         case 'playing': {
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);

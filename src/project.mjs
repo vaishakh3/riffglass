@@ -208,8 +208,13 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4) invalid('invalid stage frame.');
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
+      const optional = { shadows: value => value >= 0 && value <= 1, exposure: value => value > 0 && value <= 64,
+        tone: value => ['none', 'aces', 'neutral'].includes(value),
+        fog: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'color,end,start' &&
+          color(value.color) && value.start >= 0 && value.end > value.start && value.end <= 50_000 };
       if (frame.length === 4 && !(light && typeof light === 'object' && !Array.isArray(light) &&
-          Object.keys(light).sort().join() === 'sky,skyStrength,sun,sunStrength,toSun' &&
+          Object.keys(light).filter(key => !Object.hasOwn(optional, key)).sort().join() === 'sky,skyStrength,sun,sunStrength,toSun' &&
+          Object.keys(optional).every(key => !Object.hasOwn(light, key) || optional[key](light[key])) &&
           Array.isArray(light.toSun) && light.toSun.length === 3 && light.toSun.every(Number.isFinite) &&
           Math.abs(Math.hypot(...light.toSun) - 1) < 1e-6 &&
           color(light.sun) && color(light.sky) && strength(light.sunStrength) && strength(light.skyStrength))) {

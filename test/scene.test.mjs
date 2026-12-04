@@ -518,3 +518,132 @@ test('draws a lit scene in WebGL within one code value of the software frame', {
     }
   }
 });
+
+const lookSource = `
+const floor = box(6m, 0.2m, 6m).paint("#808080")
+const block = box(1m, 1m, 1m).paint("#ff8040")
+const ball = wheel(0.5m, 1m, sides = 48).paint("#c0c0c0").material(METAL, ROUGH, "EMIT").smooth(80deg)
+const view = VIEW
+const nodes = [
+  object3d("floor", floor, point3(0m, -0.1m, 0m)),
+  object3d("block", block, point3(0m, 0.5m, 0m)),
+  object3d("ball", ball, point3(1.8m, 0.5m, 0.5m), yaw = 30deg)
+]
+video Look { sequence [sceneShot(scene3d(nodes, view, background = "#000000").lit(point3(1m, 2m, 0m), skyStrength = 0.25)LOOK, 1s)] }
+export Look to "look.mp4" at 30fps
+`;
+const lookScene = (t, { look = '', view = 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)', metal = 1, rough = 0.4, emit = '#000000' } = {}) => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), lookSource.replace('LOOK', look).replace('VIEW', view)
+    .replace('METAL', metal).replace('ROUGH', rough).replace('EMIT', emit));
+  return at(timeline(root, 'Look'), 0);
+};
+const softwarePixels = (scene, size = 160) => {
+  const surface = graphics.raster(size, size);
+  graphics.draw(surface, scene);
+  return (x, y) => [...surface.pixels.subarray((y * size + x) * 4, (y * size + x) * 4 + 3)];
+};
+const code = value => Math.round(255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055));
+const light = value => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
+
+test('casts sun shadows, fades with fog and applies exposure and tone curves', t => {
+  const gray = light(128);
+  // The sun stands at (1, 2, 0): the block's shadow reaches x = -1 on the floor, and the floor faces it at 2/sqrt(5).
+  const sunlit = 0.25 + 2 / Math.sqrt(5);
+  const open = softwarePixels(lookScene(t));
+  assert.deepEqual(open(50, 80), Array(3).fill(code(Math.min(1, gray * sunlit))));
+  const shadowed = softwarePixels(lookScene(t, { look: '.withShadows()' }));
+  assert.deepEqual(shadowed(50, 80), Array(3).fill(code(gray * 0.25)));
+  assert.deepEqual(shadowed(20, 80), open(20, 80));
+  assert.deepEqual(shadowed(80, 52), open(80, 52), 'The top of the block shadows nothing on itself.');
+  const half = softwarePixels(lookScene(t, { look: '.withShadows(0.5)' }));
+  assert.deepEqual(half(50, 80), Array(3).fill(code(gray * (0.25 + 0.5 * 2 / Math.sqrt(5)))));
+  // The shadow edge is soft over a few pixels and lies where geometry puts it: x = -1 m is pixel column 40.
+  const row = Array.from({ length: 20 }, (_, index) => shadowed(30 + index, 80)[0]);
+  assert.ok(row.every((value, index) => !index || value <= row[index - 1]), `The shadow edge is not monotonic: ${row}`);
+  assert.equal(row[4], open(34, 80)[0]);
+  assert.equal(row[16], code(gray * 0.25));
+
+  // Fog is linear in view depth: the camera is 8.485 m from the origin plane it looks at.
+  const depth = Math.hypot(6, 6);
+  const foggy = softwarePixels(lookScene(t, { look: `.withFog("#ff0000", ${depth - 2}m, ${depth + 2}m)` }));
+  const mid = gray * sunlit / 2;
+  assert.deepEqual(foggy(20, 80), [code(mid + 0.5), code(mid), code(mid)]);
+
+  // Exposure scales linear light; the neutral curve subtracts its toe below the compression point.
+  const dim = softwarePixels(lookScene(t, { look: '.graded(0.5, "none")' }));
+  assert.deepEqual(dim(20, 80), Array(3).fill(code(gray * sunlit / 2)));
+  const neutral = softwarePixels(lookScene(t, { look: '.graded(1, "neutral")' }));
+  assert.deepEqual(neutral(50, 80), Array(3).fill(code(gray * sunlit - 0.04)));
+  // ACES (Hill's fit): a mid gray of 0.18 maps near 0.18 * 0.8 after the curve; check against the published curve values.
+  const aces = value => {
+    const fit = v => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+    const inner = fit(value * (0.59719 + 0.35458 + 0.04823) / 0.6);
+    return inner * (1.60475 - 0.53108 - 0.07367);
+  };
+  const filmic = softwarePixels(lookScene(t, { look: '.graded(1, "aces")' }));
+  const expected = code(aces(gray * sunlit));
+  assert.ok(Math.abs(filmic(50, 80)[0] - expected) <= 1 && filmic(50, 80)[0] === filmic(50, 80)[2]);
+
+  for (const [look, message] of [['.withShadows(2)', /Shadow strength/], ['.withFog("#ff0000", 5m, 5m)', /Fog needs/],
+    ['.graded(1, "film")', /Tone must be/], ['.graded(0)', /Exposure must be/]]) {
+    assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
+test('shades material() surfaces with metallic, roughness and emissive values', t => {
+  const peak = pixels => {
+    let best = [0, 0, 0];
+    for (let y = 40; y < 110; y++) for (let x = 135; x < 160; x++) if (pixels(x, y)[0] > best[0]) best = [pixels(x, y)[0], x, y];
+    return best;
+  };
+  // A view along the mirror direction of the sun over the ball's rim.
+  const view = 'orthographic(point3(-3m, 6m, 0.5m), point3(1.8m, 0.5m, 0.5m), 4m)';
+  const mirror = softwarePixels(lookScene(t, { view, rough: 0.2 }));
+  const satin = softwarePixels(lookScene(t, { view, rough: 0.6 }));
+  const plastic = softwarePixels(lookScene(t, { view, metal: 0, rough: 0.6 }));
+  const top = (pixels) => pixels(80, 80);
+  // The ball's flat top faces up. A rough metal shows less diffuse light than the same paint as plastic.
+  assert.ok(top(satin)[0] < top(plastic)[0], `metal ${top(satin)} plastic ${top(plastic)}`);
+  // A smoother surface concentrates the highlight: brighter at its peak.
+  assert.ok(peak(softwarePixels(lookScene(t, { rough: 0.2 })))[0] >= peak(softwarePixels(lookScene(t, { rough: 0.9 })))[0]);
+  assert.notDeepEqual(top(mirror), top(satin));
+  // Emissive light adds to the surface regardless of the sun.
+  const glowing = softwarePixels(lookScene(t, { view, metal: 0, rough: 0.6, emit: '#400000' }));
+  assert.ok(top(glowing)[0] > top(plastic)[0]);
+  assert.equal(top(glowing)[1], top(plastic)[1]);
+});
+
+test('draws shadows, materials, fog and tone curves in WebGL close to the software frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [
+    lookScene(t, { look: '.withShadows()' }),
+    lookScene(t, { look: '.withShadows(0.6).withFog("#6080a0", 6m, 12m).graded(1.4, "aces")', rough: 0.3 }),
+    lookScene(t, { look: '.withShadows().graded(2, "neutral")', metal: 0, rough: 0.5, emit: '#203040',
+      view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(Buffer.from(bytes));
+    const soft = softwarePixels(scenes[index]);
+    let worst = 0;
+    let far = 0;
+    let covered = 0;
+    for (let y = 0; y < 160; y++) {
+      for (let x = 0; x < 160; x++) {
+        const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+        covered++;
+        if (difference > 3) far++;
+        worst = Math.max(worst, difference);
+      }
+    }
+    // Edges differ by antialiasing and shadow-cell rounding; interiors must agree.
+    assert.ok(far / covered < 0.04, `Frame ${index}: ${far} of ${covered} pixels differ by more than 3 code values (worst ${worst}).`);
+    for (const [x, y] of [[50, 80], [20, 80], [80, 52]]) {
+      if (index === 2) continue;
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      assert.ok(difference <= 1, `Frame ${index} at ${x},${y}: WebGL ${gpu(x, y)}, software ${soft(x, y)}`);
+    }
+  }
+});

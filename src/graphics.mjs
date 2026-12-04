@@ -22,15 +22,6 @@ export function createGraphics(shapeFilmText) {
   const minus = (a, b) => a.map((value, axis) => value - b[axis]);
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
 
-  // Linear light reaching a surface: the sky from every side plus the sun by the cosine of its angle.
-  function irradiance({ toSun, sun, sunStrength, sky, skyStrength }, normal) {
-    const facing = Math.max(0, dot(normal, toSun)) * sunStrength;
-    const [sunColor, skyColor] = [rgba(sun), rgba(sky)];
-    return [0, 1, 2].map(channel => linear[skyColor[channel]] * skyStrength + linear[sunColor[channel]] * facing);
-  }
-  const litCode = (code, amount) => Math.max(0, Math.min(255, Math.round(srgb(linear[code] * amount))));
-  const lit = (hex, amounts) => `#${rgba(hex).slice(0, 3).map((code, channel) => litCode(code, amounts[channel]).toString(16).padStart(2, '0')).join('')}`;
-
   const pixelCache = new WeakMap();
   function texturePixels(texture) {
     if (!pixelCache.has(texture)) {
@@ -395,18 +386,9 @@ export function createGraphics(shapeFilmText) {
             const col = Math.min(width - 1, Math.max(0, Math.floor(u * width)));
             const row = Math.min(height - 1, Math.max(0, Math.floor(v * height)));
             const at = (row * width + col) * 4;
-            let red;
-            let green;
-            let blue;
-            if (typeof lighting === 'number') {
-              red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
-              green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
-              blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
-            } else {
-              red = litCode(tint[pixels[at]], lighting[0]);
-              green = litCode(tint[256 + pixels[at + 1]], lighting[1]);
-              blue = litCode(tint[512 + pixels[at + 2]], lighting[2]);
-            }
+            const red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
+            const green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
+            const blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
             packed[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
           } else {
             packed[index] = value;
@@ -801,7 +783,7 @@ export function createGraphics(shapeFilmText) {
     const indices = [];
     const ranges = [];
     const textured = mesh.some(part => part.texture);
-    const stride = textured ? 11 : 9;
+    const stride = textured ? 17 : 15;
     for (const part of mesh) {
       let range = ranges.at(-1);
       if (!range || range.texture?.id !== part.texture?.id) {
@@ -811,8 +793,11 @@ export function createGraphics(shapeFilmText) {
       for (const face of faces(part)) {
         const start = vertices.length / stride;
         const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
+        // A part without material() is matte: metallic -1 marks it.
+        const surface = part.material ? [part.material.metallic, part.material.roughness, 0] : [-1, 1, 0];
+        const glow = part.material ? rgba(part.material.emissive).slice(0, 3).map(code => linear[code]) : [0, 0, 0];
         for (const [index, point] of face.points.entries()) {
-          vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint);
+          vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint, ...surface, ...glow);
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
         }
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
@@ -859,6 +844,39 @@ export function createGraphics(shapeFilmText) {
 
     surface.rect(0, 0, width, height, scene.background);
     surface.clearDepth();
+    const lit = scene.light;
+    const records = [];
+    let nearest;
+    let owner;
+    let varying;
+    if (lit) {
+      nearest = new Float64Array(width * height).fill(-Infinity);
+      owner = new Int32Array(width * height).fill(-1);
+      varying = new Float32Array(width * height * 5);
+    }
+    // Keeps, for each pixel, the nearest face with its interpolated normal and texture position.
+    function plot(a, b, c, record) {
+      const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
+      const area = edge(a, b, c[0], c[1]);
+      if (Math.abs(area) < 1e-10) return;
+      const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(width - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
+      const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(height - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const wa = edge(b, c, x + 0.5, y + 0.5) / area;
+          const wb = edge(c, a, x + 0.5, y + 0.5) / area;
+          const wc = 1 - wa - wb;
+          if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+          const index = y * width + x;
+          const z = wa * a[2] + wb * b[2] + wc * c[2];
+          if (z <= nearest[index]) continue;
+          nearest[index] = z;
+          owner[index] = record;
+          const weight = wa * a[3] + wb * b[3] + wc * c[3];
+          for (let slot = 0; slot < 5; slot++) varying[index * 5 + slot] = (wa * a[4 + slot] + wb * b[4 + slot] + wc * c[4 + slot]) / weight;
+        }
+      }
+    }
     for (const object of scene.objects) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
@@ -870,7 +888,8 @@ export function createGraphics(shapeFilmText) {
         const view = world.map((point, index) => {
           const offset = minus(point, eye);
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
-          if (face.uvs) cameraPoint.push(...face.uvs[index]);
+          if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
+          else if (face.uvs) cameraPoint.push(...face.uvs[index]);
           return cameraPoint;
         });
         const clipped = clipPlane(clipPlane(view, near, true), far, false);
@@ -885,14 +904,212 @@ export function createGraphics(shapeFilmText) {
           }
           return point;
         });
-        const light = scene.light ? irradiance(scene.light, normal) : 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
-        const color = scene.light ? lit(face.color, light) : shade(face.color, light);
+        if (lit) {
+          const record = records.length;
+          records.push({
+            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal,
+            surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
+            texture: part.texture, pixels: part.texture && texturePixels(part.texture),
+          });
+          const corners = clipped.map(point => {
+            const [x, y, z] = point;
+            const factor = perspective ? focal / z : focal;
+            const weight = perspective ? 1 / z : 1;
+            return [width / 2 + x * factor, height / 2 - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
+          });
+          for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
+          continue;
+        }
+        const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
+        const color = shade(face.color, light);
         const material = part.texture && textureStyle(part.texture, face.color, light);
         for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
       }
     }
+    if (!lit) return;
+    const shadow = lit.shadows > 0 && shadowMap(scene);
+    const shader = surfaceShader(lit);
+    const out = surface.pixels;
+    const point = [0, 0, 0];
+    const toEye = forward.map(value => -value);
+    for (let index = 0; index < owner.length; index++) {
+      if (owner[index] < 0) continue;
+      const record = records[owner[index]];
+      const z = perspective ? 1 / nearest[index] : -nearest[index];
+      const factor = perspective ? focal / z : focal;
+      const across = (index % width + 0.5 - width / 2) / factor;
+      const along = (height / 2 - Math.floor(index / width) - 0.5) / factor;
+      for (let axis = 0; axis < 3; axis++) point[axis] = eye[axis] + right[axis] * across + up[axis] * along + forward[axis] * z;
+      if (perspective) {
+        const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
+        for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / distance;
+      }
+      let albedo = record.albedo;
+      if (record.texture) {
+        const { width: columns, height: rows } = record.texture;
+        const col = Math.min(columns - 1, Math.max(0, Math.floor(varying[index * 5 + 3] * columns)));
+        const row = Math.min(rows - 1, Math.max(0, Math.floor(varying[index * 5 + 4] * rows)));
+        const at = (row * columns + col) * 4;
+        albedo = [0, 1, 2].map(channel => record.albedo[channel] * linear[record.pixels[at + channel]]);
+      }
+      const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
+      const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
+      const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal)) : 1;
+      const color = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z);
+      for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
+      out[index * 4 + 3] = 255;
+    }
+  }
+
+  // The square region, seen from the sun, that holds every object of a scene.
+  const extents = new WeakMap();
+  function shadowFrame(scene) {
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (const { mesh, position, scale } of scene.objects) {
+      if (!extents.has(mesh)) {
+        let reach = 0;
+        for (const part of mesh) for (const face of faces(part)) for (const corner of face.points) reach = Math.max(reach, Math.hypot(...corner));
+        extents.set(mesh, reach);
+      }
+      const reach = extents.get(mesh) * scale;
+      for (let axis = 0; axis < 3; axis++) {
+        low[axis] = Math.min(low[axis], position[axis] - reach);
+        high[axis] = Math.max(high[axis], position[axis] + reach);
+      }
+    }
+    const center = low.map((value, axis) => (value + high[axis]) / 2);
+    const radius = Math.max(1e-3, Math.hypot(...high.map((value, axis) => value - low[axis])) / 2);
+    const toSun = scene.light.toSun;
+    const side = cross(Math.abs(toSun[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], toSun);
+    const scale = Math.hypot(...side);
+    const right = side.map(value => value / scale);
+    return { center, radius, right, up: cross(toSun, right), toSun, size: 2048 };
+  }
+
+  // Depth of the nearest surface to the sun in each cell of the shadow frame.
+  function shadowMap(scene) {
+    const frame = shadowFrame(scene);
+    const { center, radius, right, up, toSun, size } = frame;
+    const depths = new Float32Array(size * size).fill(1);
+    const place = corner => {
+      const offset = minus(corner, center);
+      return [(dot(offset, right) / radius * 0.5 + 0.5) * size, (dot(offset, up) / radius * 0.5 + 0.5) * size, 0.5 - dot(offset, toSun) / radius * 0.5];
+    };
+    const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
+    for (const object of scene.objects) {
+      const sine = Math.sin(object.yaw * Math.PI / 180);
+      const cosine = Math.cos(object.yaw * Math.PI / 180);
+      for (const part of object.mesh) for (const face of faces(part)) {
+        const corners = face.points.map(([x, y, z]) => place([
+          (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
+          (z * cosine - x * sine) * object.scale + object.position[2]]));
+        for (let i = 1; i < corners.length - 1; i++) {
+          const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
+          const area = edge(a, b, c[0], c[1]);
+          if (Math.abs(area) < 1e-10) continue;
+          const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
+          const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
+          for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+              const wa = edge(b, c, x + 0.5, y + 0.5) / area;
+              const wb = edge(c, a, x + 0.5, y + 0.5) / area;
+              const wc = 1 - wa - wb;
+              if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+              const depth = wa * a[2] + wb * b[2] + wc * c[2];
+              if (depth < depths[y * size + x]) depths[y * size + x] = depth;
+            }
+          }
+        }
+      }
+    }
+    // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid self-shadowing.
+    function lit(point, normal) {
+      const offset = radius / size * 4;
+      const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+      const [column, row] = [Math.floor(x), Math.floor(y)];
+      let open = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const [u, v] = [column + dx, row + dy];
+          if (u < 0 || v < 0 || u >= size || v >= size || depth - 1 / size <= depths[v * size + u]) open++;
+        }
+      }
+      return open / 9;
+    }
+    return { ...frame, depths, lit };
+  }
+
+  // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
+  function surfaceShader(light) {
+    const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
+    const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
+    const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
+    const exposure = light.exposure ?? 1;
+    const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
+    function tone(color) {
+      const [r, g, b] = color.map(value => value * exposure);
+      if (light.tone === 'aces') {
+        const input = [
+          0.59719 * r + 0.35458 * g + 0.04823 * b, 0.07600 * r + 0.90834 * g + 0.01566 * b, 0.02840 * r + 0.13383 * g + 0.83777 * b,
+        ].map(value => fit(value / 0.6));
+        return [
+          1.60475 * input[0] - 0.53108 * input[1] - 0.07367 * input[2], -0.10208 * input[0] + 1.10813 * input[1] - 0.00605 * input[2],
+          -0.00327 * input[0] - 0.07276 * input[1] + 1.07602 * input[2],
+        ].map(value => Math.max(0, Math.min(1, value)));
+      }
+      if (light.tone === 'neutral') {
+        const low = Math.min(r, g, b);
+        const shift = low < 0.08 ? low - 6.25 * low * low : 0.04;
+        const moved = [r - shift, g - shift, b - shift];
+        const peak = Math.max(...moved);
+        if (peak < 0.76) return moved;
+        const reduced = 1 - 0.24 * 0.24 / (peak + 0.24 - 0.76);
+        const gray = 1 - 1 / (0.15 * (peak - reduced) + 1);
+        return moved.map(value => value * reduced / peak * (1 - gray) + reduced * gray);
+      }
+      return [r, g, b];
+    }
+    return (albedo, normal, toEye, surface, glow, sunlit, depth) => {
+      const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
+      let color;
+      if (!surface) color = albedo.map((value, channel) => value * (sky[channel] + sun[channel] * facing));
+      else {
+        const { metallic, roughness } = surface;
+        const view = Math.max(1e-4, dot(normal, toEye));
+        const base = albedo.map(value => 0.04 + (value - 0.04) * metallic);
+        // Reflection of an even sky (Karis's analytic fit).
+        const bend = [-roughness + 1, -0.0275 * roughness + 0.0425, -0.572 * roughness + 1.04, 0.022 * roughness - 0.04];
+        const mix = Math.min(bend[0] * bend[0], 2 ** (-9.28 * view)) * bend[0] + bend[1];
+        const [gain, lift] = [-1.04 * mix + bend[2], 1.04 * mix + bend[3]];
+        let lobe = 0;
+        let fresnel = 0;
+        if (facing > 0) {
+          const half = [0, 1, 2].map(axis => toEye[axis] + light.toSun[axis]);
+          const size = Math.hypot(...half);
+          const cosine = dot(normal, light.toSun);
+          const alpha = Math.max(roughness, 0.0525) ** 2;
+          const alpha2 = alpha * alpha;
+          const peak = Math.max(0, dot(normal, half) / size);
+          const spread = peak * peak * (alpha2 - 1) + 1;
+          const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
+          lobe = alpha2 / (spread * spread) * visible;
+          fresnel = (1 - Math.max(0, dot(toEye, half) / size)) ** 5;
+        }
+        color = albedo.map((value, channel) => {
+          const matte = value * (1 - metallic);
+          const shine = base[channel] + (1 - base[channel]) * fresnel;
+          return (matte + lobe * shine) * sun[channel] * facing + (matte + base[channel] * gain + lift) * sky[channel] + glow[channel];
+        });
+      }
+      if (haze) {
+        const amount = Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
+        color = color.map((value, channel) => value + (haze[channel] - value) * amount);
+      }
+      return tone(color);
+    };
   }
 
   function draw(surface, scene, omitCaption = false) {
@@ -936,6 +1153,6 @@ export function createGraphics(shapeFilmText) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, stageGeometry, stageInstances, topMetrics, texturePixels,
+  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels,
     requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }
