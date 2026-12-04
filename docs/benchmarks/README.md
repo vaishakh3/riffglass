@@ -88,9 +88,18 @@ On the T4 a Riffglass frame took about 13% less time at the median with 144 prop
 
 An earlier version of the stage shader was 18 to 32% slower than Three.js in software. Two changes closed that: the shadow lookup now uses the hardware depth-comparison sampler instead of nine fetched texels compared in branches, and switches that hold for a whole frame (lit, projection, tone curve, lamp count, shadows, fog) are compiled into the shader as constants, one linked program per combination met.
 
-These are one card, one driver and one scene. No integrated or mobile graphics has been measured, and neither has a scene heavy enough to be limited by the T4. The reports also hold timer-query samples; on this driver they arrive in steps of about 2, 5 and 16 ms for both engines and are not used. Draw calls and triangles are reported as each engine counts them and are not comparable: Three.js includes its shadow pass.
+**Heavier: 4,096 props at 3840×2160 on the T4** (`--gpu --view lit --instances 4096 --size 3840x2160`), where drawing is a larger share of the frame:
 
-[T4, 144 props](lit-scene-t4.json) · [T4, 1,024 props](lit-scene-1024-t4.json) · [Software, 144 props](lit-scene-software.json) · [Software, 1,024 props](lit-scene-1024-software.json) · [Frame](lit-scene-t4.png)
+| Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
+| --- | --- | --- |
+| Riffglass | 1.09 / 1.44 ms | 2.45 / 2.67 ms |
+| Three.js r187 | 1.39 / 1.75 ms | 2.97 / 3.21 ms |
+
+A Riffglass frame took about 18% less time; a second run gave the same medians within 0.03 ms. The mean RGB difference was 1.5 of 255. This yard is wider than the 60 m floor, so the outer props stand over the background, and the shadow map covers 90 m at the same 2048 pixels. The camera takes 37 steps round the circle instead of 150 so the fixture stays loadable; 16,384 props did not load in the harness and are not measured. Even here both engines stay far under a 16.7 ms frame, so this is still not a scene the T4 struggles with.
+
+These are one card, one driver and one scene family. No integrated or mobile graphics has been measured. The reports also hold timer-query samples; on this driver they arrive in steps of about 2, 5 and 16 ms for both engines and are not used. Draw calls and triangles are reported as each engine counts them and are not comparable: Three.js includes its shadow pass.
+
+[T4, 144 props](lit-scene-t4.json) · [T4, 1,024 props](lit-scene-1024-t4.json) · [Software, 144 props](lit-scene-software.json) · [Software, 1,024 props](lit-scene-1024-software.json) · [T4, 4,096 props at 4K](lit-scene-4096-4k-t4.json) · [Frame](lit-scene-t4.png)
 
 ## Static GLB export
 
