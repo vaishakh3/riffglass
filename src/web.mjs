@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { core } from './project.mjs';
-import { createCore } from './core.mjs';
+import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
 import { createChaseEngine } from './chase.mjs';
@@ -16,6 +16,9 @@ import { mountGameControls } from './game-controls.mjs';
 import { rallyWords } from './messages.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+// The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
+const tools = `({${Object.entries(coreTools).map(([file, names]) =>
+  `...(() => {\n${read(`./${file}`).replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()`).join(', ')}})`;
 const controlStyle = read('./game-controls.css');
 const controlMarkup = read('./game-controls.html');
 const shell = path => read(path).replace('/* RIFFGLASS_INPUT_STYLE */', () => controlStyle)
@@ -27,7 +30,7 @@ export function webPackage(plan) {
   const { value, language, sounds, textures, meshes, locales = [] } = plan;
   const escape = string => string.replaceAll('<', '\\u003c');
   const assets = escape(JSON.stringify([...textures])) + ', ' + escape(JSON.stringify([...meshes]));
-  const runtime = `(${createCore})(${createCollision3d})`;
+  const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
       `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);

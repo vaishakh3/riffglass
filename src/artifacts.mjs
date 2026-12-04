@@ -4,7 +4,6 @@ import { createGraphics } from './graphics.mjs';
 import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
-import { shapeAmount, shapeSlope } from './shapes.mjs';
 
 export const graphics = createGraphics(filmText);
 
@@ -294,9 +293,9 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
       const cubic = times.length > 1 && clip.tracks.some(track => track.easing === 'smooth');
       const row = (time, read) => tracks.map(track => track ? read(track, time) : 0);
       const values = times.flatMap(time => [
-        ...(cubic ? row(time, (track, at) => shapeSlope(track, at, false)) : []),
-        ...row(time, shapeAmount),
-        ...(cubic ? row(time, (track, at) => shapeSlope(track, at, true)) : []),
+        ...(cubic ? row(time, (track, at) => core.shapeSlope(track, at, false)) : []),
+        ...row(time, core.shapeAmount),
+        ...(cubic ? row(time, (track, at) => core.shapeSlope(track, at, true)) : []),
       ]);
       return { name: clip.name,
         samplers: [{
