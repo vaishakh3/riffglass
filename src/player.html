@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Rover Rally · Riffglass</title>
+<title>Rally · Riffglass</title>
 <style>
   :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #f4e9e1; background: #12101d; --line: #42364d; --muted: #bbadbd; --lime: #caff69; }
   * { box-sizing: border-box; }
@@ -75,8 +75,8 @@
 </head>
 <body>
 <main>
-  <header><span class="brand"><span class="mark" aria-hidden="true">◈</span>Riffglass</span><span>Rover Rally / Time Trial</span></header>
-  <div class="title"><h1>Rover Rally</h1><p class="subtitle"><span id="view-name">Rally</span><br>Scout &middot; Sunset circuit</p></div>
+  <header><span class="brand"><span class="mark" aria-hidden="true">◈</span>Riffglass</span><span id="game-kind">Rally / Time trial</span></header>
+  <div class="title"><h1 id="game-name">Rally</h1><p class="subtitle"><span id="view-name">Rally</span><br><span id="course-facts"></span></p></div>
   <section class="game" aria-label="Rover Rally game">
     <div class="readout">
       <div><span>Gate</span> <output id="gate">0 / 0</output></div>

@@ -99,7 +99,11 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   let lastSteer = 0;
   let lastThrottle = 0;
   let request;
+  const gameName = game.id.slice(game.id.lastIndexOf('#') + 1);
+  document.title = `${gameName} · Riffglass`;
+  get('game-name').textContent = gameName;
   get('view-name').textContent = game.view === 'top' ? 'Top-down view' : 'Chase view';
+  get('course-facts').textContent = `${Math.round(game.course.finish / 1000)} m · ${game.course.gates.length} ${game.course.gates.length === 1 ? 'gate' : 'gates'}`;
   const controls = mountGameControls(input, { id: game.id, rally: true, toggle: start, pause: () => phaseIs('paused') });
 
   try {

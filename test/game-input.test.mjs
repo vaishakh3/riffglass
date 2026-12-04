@@ -239,6 +239,10 @@ test('times each Rally gate against the best finished run and keeps that run acr
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial2D');
+  // The page names the declared game and its course, not the template it was first written for.
+  assert.equal(await page.title(), 'TimeTrial2D · Riffglass');
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'TimeTrial2D');
+  assert.equal(await page.locator('#course-facts').textContent(), '4 m · 3 gates');
   const run = async (button, throttle) => {
     await page.getByRole('button', { name: button }).click();
     await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
