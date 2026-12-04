@@ -15,5 +15,9 @@ const nodes = [
 ]
 video Look { sequence [
   sceneShot(scene3d(nodes, view, background = "#a8c4e0").lit(point3(-2m, 3m, 1.5m), sun = "#fff2dc", sunStrength = 2.2, sky = "#a8c4e0", skyStrength = 0.5).withShadows().withFog("#a8c4e0", 8m, 30m).graded(1, "aces"), 1s),
+  sceneShot(scene3d(nodes, view, background = "#0a1020").lit(point3(-2m, 3m, 1.5m), sun = "#8090c0", sunStrength = 0.15, sky = "#203050", skyStrength = 0.2)
+    .withLamp(point3(2.6m, 0.6m, -0.8m), "#ffd080", 4, 6m)
+    .withSpot(point3(-0.3m, 4m, 3m), point3(-0.3m, 0.5m, 1.6m), "#ffffff", 30, 10m, 22deg, 0.5)
+    .withBloom(0.6, 1).graded(1.2, "aces"), 1s),
   sceneShot(scene3d(nodes, view, background = "#a8c4e0"), 1s)] }
 export Look to "lit-yard.mp4" at 30fps

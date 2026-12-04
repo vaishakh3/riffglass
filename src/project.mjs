@@ -210,6 +210,13 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
       const optional = { shadows: value => value >= 0 && value <= 1, exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
+        lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
+          Object.keys(lamp).sort().join() === (lamp.toward ? 'angle,at,color,reach,soft,strength,toward' : 'at,color,reach,strength') &&
+          point(lamp.at) && color(lamp.color) && lamp.strength >= 0 && lamp.strength <= 4096 && lamp.reach > 0 && lamp.reach <= 50_000 &&
+          (!lamp.toward || (Array.isArray(lamp.toward) && lamp.toward.length === 3 && lamp.toward.every(Number.isFinite) &&
+            Math.abs(Math.hypot(...lamp.toward) - 1) < 1e-6 && lamp.angle > 0 && lamp.angle < 90 && lamp.soft >= 0 && lamp.soft <= 1))),
+        bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
+          value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
         fog: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'color,end,start' &&
           color(value.color) && value.start >= 0 && value.end > value.start && value.end <= 50_000 };
       if (frame.length === 4 && !(light && typeof light === 'object' && !Array.isArray(light) &&

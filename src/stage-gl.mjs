@@ -58,6 +58,38 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       }
     }
   `;
+  const conversions = `
+    vec3 toLinear(vec3 s) {
+      return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), greaterThan(s, vec3(0.04045)));
+    }
+    vec3 toSRGB(vec3 s) {
+      return mix(s * 12.92, 1.055 * pow(s, vec3(1.0 / 2.4)) - 0.055, greaterThan(s, vec3(0.0031308)));
+    }
+  `;
+  // The tone curve for light already scaled by the exposure.
+  const toneCurve = `
+    uniform int tone;
+    vec3 fit(vec3 v) {
+      return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+    }
+    vec3 toneMap(vec3 c) {
+      if (tone == 1) {
+        // Rows of the ACES input and output matrices (Hill's fit, as in Three.js).
+        vec3 v = fit(vec3(dot(vec3(0.59719, 0.35458, 0.04823), c), dot(vec3(0.07600, 0.90834, 0.01566), c), dot(vec3(0.02840, 0.13383, 0.83777), c)) / 0.6);
+        return clamp(vec3(dot(vec3(1.60475, -0.53108, -0.07367), v), dot(vec3(-0.10208, 1.10813, -0.00605), v), dot(vec3(-0.00327, -0.07276, 1.07602), v)), 0.0, 1.0);
+      }
+      if (tone == 2) {
+        float low = min(c.r, min(c.g, c.b));
+        c -= low < 0.08 ? low - 6.25 * low * low : 0.04;
+        float peak = max(c.r, max(c.g, c.b));
+        if (peak < 0.76) return c;
+        float reduced = 1.0 - 0.24 * 0.24 / (peak + 0.24 - 0.76);
+        float gray = 1.0 - 1.0 / (0.15 * (peak - reduced) + 1.0);
+        return mix(c * reduced / peak, vec3(reduced), gray);
+      }
+      return c;
+    }
+  `;
   // Mirrors surfaceShader() and shadowMap() in graphics.mjs.
   const fragment = `#version 300 es
     precision highp float;
@@ -85,20 +117,19 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec3 shadowUp;
     uniform float shadowRadius;
     uniform float shadowSize;
+    uniform int lampCount;
+    uniform vec3 lampAt[8];
+    uniform vec3 lampLight[8];
+    uniform vec3 lampToward[8];
+    uniform vec4 lampShape[8];
     uniform vec4 fog;
     uniform vec2 fogRange;
     uniform float exposure;
-    uniform int tone;
+    uniform bool raw;
     uniform bool textured;
     uniform sampler2D materialMap;
     out vec4 color;
-    vec3 toLinear(vec3 s) {
-      return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), greaterThan(s, vec3(0.04045)));
-    }
-    vec3 toSRGB(vec3 s) {
-      return mix(s * 12.92, 1.055 * pow(s, vec3(1.0 / 2.4)) - 0.055, greaterThan(s, vec3(0.0031308)));
-    }
-    float sunShare(vec3 point, vec3 normal) {
+${conversions}    float sunShare(vec3 point, vec3 normal) {
       vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
       vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
       float depth = 0.5 - dot(offset, toSun) / shadowRadius * 0.5;
@@ -113,26 +144,29 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       }
       return open / 9.0;
     }
-    vec3 fit(vec3 v) {
-      return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone cosine, inner cosine, 1 for a spot.
+    float lampShare(int i, vec3 toLamp, float distance) {
+      vec4 shape = lampShape[i];
+      if (distance >= shape.x) return 0.0;
+      float edge = max(0.0, 1.0 - pow(distance / shape.x, 4.0));
+      float share = edge * edge / max(distance * distance, 0.01);
+      if (shape.w > 0.0) {
+        float t = clamp((-dot(toLamp, lampToward[i]) - shape.y) / max(1e-6, shape.z - shape.y), 0.0, 1.0);
+        share *= t * t * (3.0 - 2.0 * t);
+      }
+      return share;
     }
-    vec3 toneMap(vec3 c) {
-      c *= exposure;
-      if (tone == 1) {
-        // Rows of the ACES input and output matrices (Hill's fit, as in Three.js).
-        vec3 v = fit(vec3(dot(vec3(0.59719, 0.35458, 0.04823), c), dot(vec3(0.07600, 0.90834, 0.01566), c), dot(vec3(0.02840, 0.13383, 0.83777), c)) / 0.6);
-        return clamp(vec3(dot(vec3(1.60475, -0.53108, -0.07367), v), dot(vec3(-0.10208, 1.10813, -0.00605), v), dot(vec3(-0.00327, -0.07276, 1.07602), v)), 0.0, 1.0);
-      }
-      if (tone == 2) {
-        float low = min(c.r, min(c.g, c.b));
-        c -= low < 0.08 ? low - 6.25 * low * low : 0.04;
-        float peak = max(c.r, max(c.g, c.b));
-        if (peak < 0.76) return c;
-        float reduced = 1.0 - 0.24 * 0.24 / (peak + 0.24 - 0.76);
-        float gray = 1.0 - 1.0 / (0.15 * (peak - reduced) + 1.0);
-        return mix(c * reduced / peak, vec3(reduced), gray);
-      }
-      return c;
+    vec3 direct(vec3 n, vec3 toEye, vec3 from, float cosine, float view, float roughness, vec3 matte, vec3 base, vec3 regain) {
+      vec3 h = normalize(toEye + from);
+      float alpha = roughness * roughness;
+      float alpha2 = alpha * alpha;
+      float peak = max(0.0, dot(n, h));
+      float spread = peak * peak * (alpha2 - 1.0) + 1.0;
+      float visible = 0.5 / max(1e-6, cosine * sqrt(alpha2 + (1.0 - alpha2) * view * view) + view * sqrt(alpha2 + (1.0 - alpha2) * cosine * cosine));
+      float lobe = alpha2 / (spread * spread) * visible;
+      float turn = max(0.0, dot(toEye, h));
+      vec3 shine = base + (1.0 - base) * exp2((-5.55473 * turn - 6.98316) * turn);
+      return matte * (1.0 - shine) + lobe * shine * regain;
     }
     void main() {
       if (!lit) {
@@ -148,8 +182,15 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       float sunlit = shadows > 0.0 && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(worldPoint, faceNormal)) : 1.0;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
-      if (surfaceValues.x < 0.0) result = albedo * (skyLight + sunLight * facing);
-      else {
+      if (surfaceValues.x < 0.0) {
+        result = albedo * (skyLight + sunLight * facing);
+        for (int i = 0; i < lampCount; i++) {
+          vec3 toLamp = lampAt[i] - worldPoint;
+          float distance = length(toLamp);
+          toLamp /= distance;
+          result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
+        }
+      } else {
         float metallic = surfaceValues.x;
         vec3 bend3 = max(abs(dFdx(n)), abs(dFdy(n)));
         float roughness = min(1.0, max(surfaceValues.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
@@ -158,26 +199,23 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         vec4 bend = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
         float blend = min(bend.x * bend.x, exp2(-9.28 * view)) * bend.x + bend.y;
         vec2 fitted = vec2(-1.04, 1.04) * blend + bend.zw;
-        float lobe = 0.0;
-        float fresnel = 0.0;
-        if (facing > 0.0) {
-          vec3 h = normalize(toEye + toSun);
-          float alpha = roughness * roughness;
-          float alpha2 = alpha * alpha;
-          float peak = max(0.0, dot(n, h));
-          float spread = peak * peak * (alpha2 - 1.0) + 1.0;
-          float visible = 0.5 / max(1e-6, cosine * sqrt(alpha2 + (1.0 - alpha2) * view * view) + view * sqrt(alpha2 + (1.0 - alpha2) * cosine * cosine));
-          lobe = alpha2 / (spread * spread) * visible;
-          float turn = max(0.0, dot(toEye, h));
-          fresnel = exp2((-5.55473 * turn - 6.98316) * turn);
-        }
         vec3 matte = albedo * (1.0 - metallic);
-        vec3 shine = base + (1.0 - base) * fresnel;
         vec3 regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
-        result = (matte * (1.0 - shine) + lobe * shine * regain) * sunLight * facing + (matte + base * fitted.x + fitted.y) * skyLight + glowLight;
+        result = (matte + base * fitted.x + fitted.y) * skyLight + glowLight;
+        if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, matte, base, regain) * sunLight * facing;
+        for (int i = 0; i < lampCount; i++) {
+          vec3 toLamp = lampAt[i] - worldPoint;
+          float distance = length(toLamp);
+          toLamp /= distance;
+          float reaching = lampShare(i, toLamp, distance);
+          float lampCosine = dot(n, toLamp);
+          if (reaching > 0.0 && lampCosine > 0.0) {
+            result += direct(n, toEye, toLamp, lampCosine, view, roughness, matte, base, regain) * lampLight[i] * reaching * lampCosine;
+          }
+        }
       }
       if (fog.a > 0.0) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
-      color = vec4(toSRGB(toneMap(result)), 1.0);
+      color = raw ? vec4(result * exposure, 1.0) : vec4(toSRGB(toneMap(result * exposure)), 1.0);
     }
   `;
   const shadowVertex = `#version 300 es
@@ -229,10 +267,130 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     }
     return [linked, Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)]))];
   }
+  // Bloom passes; each mirrors a step of bloom() in graphics.mjs.
+  const screenVertex = `#version 300 es
+    void main() {
+      gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+    }
+  `;
+  const halveFragment = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    uniform sampler2D source;
+    uniform float threshold;
+    out vec4 color;
+    vec3 kept(ivec2 at) {
+      vec4 texel = texelFetch(source, at, 0);
+      if (threshold < 0.0) return texel.rgb;
+      float bright = dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722));
+      return bright > threshold ? texel.rgb * (bright - threshold) / bright : vec3(0.0);
+    }
+    void main() {
+      ivec2 last = textureSize(source, 0) - 1;
+      ivec2 at = ivec2(gl_FragCoord.xy) * 2;
+      color = vec4((kept(min(at, last)) + kept(min(at + ivec2(1, 0), last)) + kept(min(at + ivec2(0, 1), last)) + kept(min(at + 1, last))) / 4.0, 1.0);
+    }
+  `;
+  const spreadFragment = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    uniform sampler2D source;
+    uniform ivec2 direction;
+    out vec4 color;
+    void main() {
+      float weights[9] = float[9](1.0, 8.0, 28.0, 56.0, 70.0, 56.0, 28.0, 8.0, 1.0);
+      ivec2 last = textureSize(source, 0) - 1;
+      vec3 sum = vec3(0.0);
+      for (int tap = -4; tap <= 4; tap++) sum += texelFetch(source, clamp(ivec2(gl_FragCoord.xy) + direction * tap, ivec2(0), last), 0).rgb * weights[tap + 4];
+      color = vec4(sum / 256.0, 1.0);
+    }
+  `;
+  const joinFragment = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    uniform sampler2D scene;
+    uniform sampler2D levels[5];
+    uniform float strength;
+    uniform vec3 backdrop;
+    out vec4 color;
+    ${conversions}
+    ${toneCurve}
+    vec3 spill(sampler2D level, float size) {
+      vec2 last = vec2(textureSize(level, 0) - 1);
+      vec2 at = clamp(gl_FragCoord.xy / size - 0.5, vec2(0.0), last);
+      vec2 corner = max(vec2(0.0), min(last - 1.0, floor(at)));
+      vec2 part = at - corner;
+      ivec2 a = ivec2(corner);
+      ivec2 b = min(a + 1, ivec2(last));
+      return mix(mix(texelFetch(level, a, 0).rgb, texelFetch(level, ivec2(b.x, a.y), 0).rgb, part.x),
+        mix(texelFetch(level, ivec2(a.x, b.y), 0).rgb, texelFetch(level, b, 0).rgb, part.x), part.y);
+    }
+    void main() {
+      vec3 added = (spill(levels[0], 2.0) + spill(levels[1], 4.0) + spill(levels[2], 8.0) + spill(levels[3], 16.0) + spill(levels[4], 32.0)) / 5.0 * strength;
+      vec4 lit = texelFetch(scene, ivec2(gl_FragCoord.xy), 0);
+      vec3 covered = lit.a > 0.0 ? toneMap(lit.rgb / lit.a + added) : vec3(0.0);
+      color = vec4(toSRGB(clamp(mix(backdrop + toneMap(added), covered, lit.a), 0.0, 1.0)), 1.0);
+    }
+  `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
   const [program, uniforms] = link(vertex, fragment, ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit',
-    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'materialMap', ...frameNames]);
+    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames]);
   const [shadowProgram, shadowUniforms] = link(shadowVertex, shadowFragment, frameNames);
+  const floats = Boolean(gl.getExtension('EXT_color_buffer_float'));
+  const [halve, halveUniforms] = link(screenVertex, halveFragment, ['source', 'threshold']);
+  const [spread, spreadUniforms] = link(screenVertex, spreadFragment, ['source', 'direction']);
+  const [join, joinUniforms] = link(screenVertex, joinFragment, ['scene', 'levels', 'strength', 'backdrop', 'tone']);
+  let glare;
+  function floatTarget(width, height) {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, width, height);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    const frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    return { texture, frame, width, height };
+  }
+  function discardGlare() {
+    if (!glare) return;
+    for (const { texture, frame } of [glare.resolved, ...glare.levels.flat()]) {
+      gl.deleteTexture(texture);
+      gl.deleteFramebuffer(frame);
+    }
+    gl.deleteFramebuffer(glare.frame);
+    gl.deleteRenderbuffer(glare.colors);
+    gl.deleteRenderbuffer(glare.depths);
+    glare = undefined;
+  }
+  // A multisampled floating-point scene target, its resolved copy and three targets for each halving.
+  function glareBuffers(width, height) {
+    if (glare?.width === width && glare.height === height) return glare;
+    discardGlare();
+    const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+    const frame = gl.createFramebuffer();
+    const [colors, depths] = [gl.createRenderbuffer(), gl.createRenderbuffer()];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    for (const [buffer, format, attachment] of [[colors, gl.RGBA16F, gl.COLOR_ATTACHMENT0], [depths, gl.DEPTH_COMPONENT32F, gl.DEPTH_ATTACHMENT]]) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer);
+    }
+    const resolved = floatTarget(width, height);
+    const levels = [];
+    let [wide, tall] = [width, height];
+    for (let step = 0; step < 5; step++) {
+      [wide, tall] = [Math.ceil(wide / 2), Math.ceil(tall / 2)];
+      levels.push([floatTarget(wide, tall), floatTarget(wide, tall), floatTarget(wide, tall)]);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    glare = { width, height, frame, colors, depths, resolved, levels };
+    return glare;
+  }
+  gl.useProgram(join);
+  gl.uniform1i(joinUniforms.scene, 0);
+  gl.uniform1iv(joinUniforms.levels, [2, 3, 4, 5, 6]);
   gl.useProgram(program);
   gl.uniform1i(uniforms.materialMap, 0);
   gl.uniform1i(uniforms.shadowDepths, 1);
@@ -348,9 +506,15 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     const { forward, right, up } = graphics.cameraBasis(view);
     const perspective = view.mode === 'perspective';
     const focal = perspective ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
+    const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    const glow = light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
+    const sceneFrame = glow?.frame ?? null;
+    gl.useProgram(program);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(...rgb(background), 1);
+    gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1i(uniforms.raw, Number(Boolean(glow)));
     gl.uniform3fv(uniforms.eye, view.eye);
     gl.uniform3fv(uniforms.forward, forward);
     gl.uniform3fv(uniforms.right, right);
@@ -359,7 +523,6 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     gl.uniform1i(uniforms.perspective, Number(perspective));
     gl.uniform1i(uniforms.lit, Number(Boolean(light)));
     if (light) {
-      const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
       gl.uniform3fv(uniforms.toSun, light.toSun);
       gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
       gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength));
@@ -367,6 +530,16 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
       gl.uniform2f(uniforms.fogRange, light.fog?.start ?? 0, light.fog?.end ?? 1);
       gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
+      const lamps = light.lamps ?? [];
+      gl.uniform1i(uniforms.lampCount, lamps.length);
+      if (lamps.length) {
+        const radians = Math.PI / 180;
+        gl.uniform3fv(uniforms.lampAt, lamps.flatMap(lamp => lamp.at));
+        gl.uniform3fv(uniforms.lampLight, lamps.flatMap(lamp => rgb(lamp.color).map(value => toLinear(value) * lamp.strength)));
+        gl.uniform3fv(uniforms.lampToward, lamps.flatMap(lamp => lamp.toward ?? [0, -1, 0]));
+        gl.uniform4fv(uniforms.lampShape, lamps.flatMap(lamp => lamp.toward
+          ? [lamp.reach, Math.cos(lamp.angle * radians), Math.cos(lamp.angle * (1 - lamp.soft) * radians), 1] : [lamp.reach, 0, 0, 0]));
+      }
       gl.uniform1i(uniforms.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
     }
     const groups = Map.groupBy(objects, object => object.mesh);
@@ -411,7 +584,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         calls++;
       }
       gl.enable(gl.CULL_FACE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program);
       gl.activeTexture(gl.TEXTURE1);
@@ -428,6 +601,45 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         calls++;
       }
     }
+    if (glow) {
+      const { width, height } = canvas;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, glow.frame);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, glow.resolved.frame);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindVertexArray(null);
+      gl.disable(gl.DEPTH_TEST);
+      const pass = (target, source) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target?.frame ?? null);
+        gl.viewport(0, 0, target?.width ?? width, target?.height ?? height);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        calls++;
+      };
+      let source = glow.resolved;
+      glow.levels.forEach(([half, across, spreadOut], step) => {
+        gl.useProgram(halve);
+        gl.uniform1f(halveUniforms.threshold, step ? -1 : light.bloom.threshold);
+        pass(half, source);
+        gl.useProgram(spread);
+        gl.uniform2i(spreadUniforms.direction, 1, 0);
+        pass(across, half);
+        gl.uniform2i(spreadUniforms.direction, 0, 1);
+        pass(spreadOut, across);
+        source = spreadOut;
+      });
+      gl.useProgram(join);
+      glow.levels.forEach(([, , spreadOut], step) => {
+        gl.activeTexture(gl.TEXTURE2 + step);
+        gl.bindTexture(gl.TEXTURE_2D, spreadOut.texture);
+      });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(joinUniforms.strength, light.bloom.strength);
+      gl.uniform3fv(joinUniforms.backdrop, rgb(background).map(toLinear));
+      gl.uniform1i(joinUniforms.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
+      pass(null, glow.resolved);
+      gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(program);
+    }
     metrics = { calls, triangles, instances: objects.length };
   }
 
@@ -439,6 +651,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     gl.deleteTexture(white);
     gl.deleteProgram(program);
     gl.deleteProgram(shadowProgram);
+    for (const linked of [halve, spread, join]) gl.deleteProgram(linked);
+    discardGlare();
     if (shadowTarget) {
       gl.deleteTexture(shadowTarget.depths);
       gl.deleteFramebuffer(shadowTarget.frame);
