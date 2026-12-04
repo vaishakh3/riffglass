@@ -278,7 +278,7 @@ export function createCore(collisionFactory = createCollision3d) {
       world.set(node.id, pose);
       if (node.mesh) objects.push({ id: node.id, mesh: node.play ? playedMesh(node.mesh, node.play, time) : node.mesh, ...pose, ...(node.rig && { rig: node.rig }) });
     }
-    return { kind: 'scene3d', view: scene.view, background: scene.background, objects };
+    return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
   function part(kind, size, sides) {
     if (size.some(value => !Number.isFinite(value) || value < 0.001 || value > 1000)) {
@@ -1039,6 +1039,15 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           if (!['linear', 'smooth'].includes(b)) fault('RG308', 'Motion easing must be "linear" or "smooth".', node.loc);
           return { ...target, keys: a, easing: b };
+        case 'lit': {
+          const length = Math.hypot(a.x, a.y, a.z);
+          if (!(length > 1e-6) || !Number.isFinite(length)) fault('RG308', 'The sun needs a direction: a point away from the origin.', node.loc);
+          if (!colorPattern.test(b) || !colorPattern.test(d)) fault('RG308', 'Sun and sky colors need six-digit hex colors.', node.loc);
+          if (![c, e].every(strength => Number.isFinite(strength) && strength >= 0 && strength <= 16)) {
+            fault('RG308', 'Sun and sky strengths must be between 0 and 16.', node.loc);
+          }
+          return { ...target, light: { toSun: [a.x / length, a.y / length, a.z / length], sun: b, sunStrength: c, sky: d, skyStrength: e } };
+        }
         case 'playing': {
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);
@@ -1595,8 +1604,8 @@ export function createCore(collisionFactory = createCollision3d) {
         return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
       }
       if (take.format === 'riffglass.stage-take/1') {
-        const [view, background, objects] = take.samples[index];
-        return { kind: 'scene3d', view: clip.view ?? view, background, caption: clip.caption,
+        const [view, background, objects, light] = take.samples[index];
+        return { kind: 'scene3d', view: clip.view ?? view, background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? take.scene.assets[mesh], position: [x, y, z], yaw, scale,
           })) };

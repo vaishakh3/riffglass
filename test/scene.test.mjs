@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { inflateSync } from 'node:zlib';
 import { framePng, graphics, mixWav } from '../src/artifacts.mjs';
-import { core, loadProject } from '../src/project.mjs';
+import { core, loadProject, validateTake } from '../src/project.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
@@ -403,4 +404,117 @@ test('plays a skinned clip in a 3D game on game time and records each pose in th
   // The crane shows a different mesh on successive ticks, and the take stores one per distinct pose.
   assert.ok(new Set(crane).size > 4, `The crane used ${new Set(crane).size} meshes over ${crane.length} ticks.`);
   assert.notEqual(crane[0], crane[1]);
+});
+
+test('records the authored light of a 3D game in its take and rejects a damaged one', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  assert.ok(source.includes(plain));
+  writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sun = "#ffe0b0", skyStrength = 0.2)`));
+  const project = loadProject(root);
+  const recorded = capture(project, 'DockingBay', 'takes/lit.take', undefined, 'solve.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2 };
+  for (const sample of take.samples) assert.deepEqual(sample[3], light);
+  for (const damage of [{ sunStrength: 17 }, { toSun: [0, 0, 0] }, { sky: 'red' }, { extra: 1 }]) {
+    const damaged = structuredClone(take);
+    Object.assign(damaged.samples[0][3], damage);
+    validateTake(take, 'takes/lit.take');
+    assert.throws(() => validateTake(damaged, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
+  }
+});
+
+const litSource = `
+const floor = box(6m, 0.2m, 6m).paint("#808080")
+const block = box(1m, 1m, 1m).paint("#ff8040")
+const view = orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)
+const nodes = [object3d("floor", floor, point3(0m, -0.1m, 0m)), object3d("block", block, point3(0m, 0.5m, 0m))]
+video Lit {
+  sequence [
+    sceneShot(scene3d(nodes, view, background = "#000000").lit(point3(0m, 1m, 0m), sunStrength = 0.5, sky = "#8080ff", skyStrength = 0.25), 1s),
+    sceneShot(scene3d(nodes, view, background = "#000000").lit(point3(0m, 0m, 1m), sun = "#ff0000", skyStrength = 0), 1s),
+    sceneShot(scene3d(nodes, view, background = "#000000"), 1s)
+  ]
+}
+export Lit to "lit.mp4" at 30fps
+`;
+
+function pngPixels(bytes) {
+  const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  assert.equal(bytes[24], 8);
+  const size = { 2: 3, 6: 4 }[bytes[25]];
+  const data = [];
+  for (let at = 8; at < bytes.length;) {
+    const length = bytes.readUInt32BE(at);
+    if (bytes.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(bytes.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  const rows = inflateSync(Buffer.concat(data));
+  const stride = width * size;
+  const raw = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = rows[(stride + 1) * y];
+    for (let x = 0; x < stride; x++) {
+      const left = x >= size ? raw[y * stride + x - size] : 0;
+      const above = y ? raw[(y - 1) * stride + x] : 0;
+      const corner = x >= size && y ? raw[(y - 1) * stride + x - size] : 0;
+      const guess = left + above - corner;
+      const [dl, da, dc] = [Math.abs(guess - left), Math.abs(guess - above), Math.abs(guess - corner)];
+      const predicted = [0, left, above, (left + above) >> 1, dl <= da && dl <= dc ? left : da <= dc ? above : corner][filter];
+      raw[y * stride + x] = rows[(stride + 1) * y + 1 + x] + predicted;
+    }
+  }
+  // Returns the three color channels of a pixel.
+  return (x, y) => [...raw.subarray((y * width + x) * size, (y * width + x) * size + 3)];
+}
+
+test('lights a scene from an authored sun and sky in linear light', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), litSource);
+  const edit = timeline(root, 'Lit');
+  const frame = time => {
+    const surface = graphics.raster(160, 160);
+    graphics.draw(surface, at(edit, time));
+    return (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  const toLinear = code => (code / 255 <= 0.04045 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4);
+  const toCode = value => Math.round(255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055));
+  const expected = (paint, light) => paint.map((code, channel) => Math.min(255, toCode(toLinear(code) * light[channel])));
+  // Overhead sun at half strength plus a blue-tinted sky: the top faces receive sky + sun, in linear light.
+  const sky = [128, 128, 255].map(code => toLinear(code) * 0.25);
+  const noon = frame(0);
+  assert.deepEqual(noon(80, 52), expected([255, 128, 64], sky.map(value => value + 0.5)));
+  assert.deepEqual(noon(20, 80), expected([128, 128, 128], sky.map(value => value + 0.5)));
+  // The block's front face turns away from an overhead sun and gets the sky alone.
+  assert.deepEqual(noon(80, 80), expected([255, 128, 64], sky));
+  // A red sun on the horizon with no sky: tops are black, the front face keeps only its red.
+  const dusk = frame(1);
+  assert.deepEqual(dusk(80, 52), [0, 0, 0]);
+  assert.deepEqual(dusk(80, 80), [255, 0, 0]);
+  // A scene without lit() keeps the earlier fixed shading.
+  assert.deepEqual(frame(2)(80, 52), [255, 128, 64].map(code => Math.round(code * (0.48 + 0.48 * 0.78))));
+  assert.throws(() => { writeFileSync(join(root, 'main.rg'), litSource.replace('point3(0m, 1m, 0m)', 'point3(0m, 0m, 0m)')); timeline(root, 'Lit'); },
+    { code: 'RG308', message: /sun needs a direction/ });
+});
+
+test('draws a lit scene in WebGL within one code value of the software frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), litSource);
+  const edit = timeline(root, 'Lit');
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const frames = await offline.render([at(edit, 0), at(edit, 1)]);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(Buffer.from(bytes));
+    const surface = graphics.raster(160, 160);
+    graphics.draw(surface, at(edit, index));
+    // Compare face interiors; edges differ by antialiasing.
+    for (const [x, y] of [[80, 52], [20, 80], [80, 80], [140, 30]]) {
+      for (let channel = 0; channel < 3; channel++) {
+        const [hard, soft] = [gpu(x, y)[channel], surface.pixels[(y * 160 + x) * 4 + channel]];
+        assert.ok(Math.abs(hard - soft) <= 1, `Frame ${index} at ${x},${y} channel ${channel}: WebGL ${hard}, software ${soft}`);
+      }
+    }
+  }
 });
