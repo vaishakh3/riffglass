@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import test from 'node:test';
+import { build } from '../src/jobs.mjs';
+import { loadProject } from '../src/project.mjs';
+import { initializeProject } from '../src/templates.mjs';
+
+const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+const ball = 'sphere(0.6m).paint("#ff00ff").withShape("tall", sphere(0.6m).scale(1, 3, 1))';
+const at = 'point3(-3m, 0.6m, -3m)';
+
+// Each case adds one object to the stage template; its mesh is made by code the page must carry itself.
+const cases = {
+  'skeletal clip': [`object3d("extra", Arm, ${at}).playing("wave")`, arm],
+  'boolean cut': [`object3d("extra", Cut, ${at})`, 'const Cut = box(1m, 1m, 1m).subtract(sphere(0.6m))'],
+  'unwrap': [`object3d("extra", Flat, ${at})`, 'const Flat = box(1m, 1m, 1m).unwrap()'],
+  'simplify': [`object3d("extra", Light, ${at})`, 'const Light = sphere(0.6m, sides = 32).simplify(0.2, 0.05m)'],
+  'shape clip': [`object3d("extra", Ball, ${at}).playing("grow")`, `const Ball = ${ball}.withShapeClip("grow", "tall", [shapeKey(0s, 0), shapeKey(2s, 1)])`],
+  'shape at rest': [`object3d("extra", Ball, ${at}).shaping("tall", [shapeKey(0s, 0)])`, `const Ball = ${ball}`],
+  'shape in full': [`object3d("extra", Ball, ${at}).shaping("tall", [shapeKey(0s, 1)])`, `const Ball = ${ball}`],
+};
+
+test('a packaged 3D game runs every mesh operation in the page', { skip: !process.env.RIFFGLASS_CHROME, timeout: 180_000 }, async t => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const marked = {};
+  for (const [name, [node, declarations]] of Object.entries(cases)) {
+    const root = mkdtempSync(join(tmpdir(), 'riffglass-stage-browser-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initializeProject(root, 'stage');
+    const source = readFileSync(join(root, 'main.rg'), 'utf8');
+    const cargo = 'object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)';
+    assert.ok(source.includes(cargo));
+    writeFileSync(join(root, 'main.rg'), `${source.replace(cargo, `${cargo},\n        ${node}`)}\n${declarations}\n`);
+    const project = loadProject(root);
+    const page = await browser.newPage({ viewport: { width: 900, height: 800 } });
+    page.setDefaultTimeout(20_000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(pathToFileURL(join(root, build(project, project.target('DockingBay')).output)).href);
+    await page.click('#menu-play');
+    await page.waitForFunction(() => Number(document.querySelector('#ticks')?.textContent.replace(/\D/g, '')) >= 3)
+      .catch(() => assert.fail(`${name}: the game never advanced. ${errors.join(' ')}`));
+    const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
+    const count = await page.evaluate(async shot => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 120 && data[i + 1] < 80 && data[i + 2] > 120) count++;
+      return count;
+    }, shot);
+    marked[name] = count;
+    assert.deepEqual(errors, [], name);
+    await page.close();
+  }
+  // The magenta ball stretched to three times its height covers well over twice the pixels.
+  assert.ok(marked['shape at rest'] > 200, JSON.stringify(marked));
+  assert.ok(marked['shape in full'] > 2 * marked['shape at rest'], JSON.stringify(marked));
+});

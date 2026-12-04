@@ -1,13 +1,16 @@
 import { createCollision3d } from './collision3d.mjs';
-import { boolean } from './csg.mjs';
-import { unwrap } from './unwrap.mjs';
-import { simplify } from './simplify.mjs';
-import { shapeAmount } from './shapes.mjs';
-import { clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
-const shapeLimit = 8;
+import * as csg from './csg.mjs';
+import * as unwrapping from './unwrap.mjs';
+import * as simplifying from './simplify.mjs';
+import * as skeleton from './skeleton.mjs';
+
+// The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
+export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton }) {
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -284,6 +287,36 @@ export function createCore(collisionFactory = createCollision3d) {
       poses.set(id, bent(mesh, joints, clip, seconds, blend, undefined, mesh[0].skin.rig && mesh[0].skin));
     }
     return poses.get(id);
+  }
+
+  const shapeLimit = 8;
+
+  // Keyed shape amounts: a track is { shape, keys: [{ time (seconds), amount }], easing }, held before its first key and after its last.
+  const stretch = ({ keys }, seconds, later) => {
+    let next = keys.findIndex(key => later ? key.time > seconds : key.time >= seconds);
+    if (next < 0) next = keys.length;
+    return next === 0 || next === keys.length ? undefined : [keys[next - 1], keys[next]];
+  };
+
+  function shapeAmount(track, seconds) {
+    const { keys, easing } = track;
+    if (seconds <= keys[0].time) return keys[0].amount;
+    if (seconds >= keys.at(-1).time) return keys.at(-1).amount;
+    const [before, after] = stretch(track, seconds, true);
+    let phase = (seconds - before.time) / (after.time - before.time);
+    if (easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
+    return before.amount + (after.amount - before.amount) * phase;
+  }
+
+  // The rate of change per second just before (`later` false) or just after a time.
+  function shapeSlope(track, seconds, later) {
+    const between = stretch(track, seconds, later);
+    if (!between) return 0;
+    const [before, after] = between;
+    const rate = (after.amount - before.amount) / (after.time - before.time);
+    if (track.easing !== 'smooth') return rate;
+    const phase = (seconds - before.time) / (after.time - before.time);
+    return rate * 6 * phase * (1 - phase);
   }
 
   function shapeTrack(mesh, shape, keys, easing, loc) {
@@ -2486,6 +2519,6 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, maxSubtitleCues, subtitleCue, subtitleTrack,
+    packTextureMeshes, hydrateTextureMeshes, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
