@@ -1,6 +1,7 @@
 import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
+import { simplify } from './simplify.mjs';
 import { clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
@@ -1366,7 +1367,7 @@ export function createCore(collisionFactory = createCollision3d) {
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
-      if (['at', 'rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned'].includes(node.name) &&
+      if (['at', 'rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
@@ -1462,6 +1463,17 @@ export function createCore(collisionFactory = createCollision3d) {
           const layout = unwrap(solids.map(part => partPolygons(part)));
           if (!layout) fault('RG302', 'This mesh has too many flat regions to unwrap into one image.', node.loc);
           return solids.map((part, index) => ({ ...part, uvs: layout.uvs[index] }));
+        }
+        case 'simplify': {
+          if (!Number.isFinite(a) || a <= 0 || a > 1) fault('RG302', 'The share of faces to keep must be above 0 and at most 1.', node.loc);
+          if (!Number.isFinite(b) || b <= 0 || b > 1000) fault('RG302', 'The tolerance must be above 0m and at most 1000m.', node.loc);
+          return target.map(part => {
+            const { sides: _, polygons: __, uvs: ___, ...base } = part;
+            const polygons = partPolygons(part);
+            const count = polygons.reduce((sum, polygon) => sum + polygon.length - 2, 0);
+            if (count > 4096) fault('RG302', 'simplify() takes parts of up to 4,096 triangles.', node.loc);
+            return solid(simplify(polygons, Math.max(4, Math.ceil(count * a)), b), base);
+          });
         }
         case 'smooth':
           if (!Number.isFinite(a) || a <= 0 || a > 180) fault('RG302', 'The crease angle must be above 0° and at most 180°.', node.loc);
