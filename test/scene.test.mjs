@@ -770,6 +770,30 @@ test('one spot can cast shadows, as strong as asked', t => {
   }
 });
 
+test('a faceted metal drum under a lamp has no bright lines along its facet edges', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+const drum = cylinder(0.5m, 1.4m).paint("#3c7ab0").material(1, 0.4)
+const view = perspective(point3(2.5m, 1.6m, 3m), point3(0m, 0.6m, 0m), 30deg)
+video Drum { sequence [sceneShot(scene3d([object3d("drum", drum, point3(0m, 0.7m, 0m))], view, background = "#000000")
+  .lit(point3(-1m, 3m, 2m), sunStrength = 0.1, skyStrength = 0.2)
+  .withSpot(point3(-3m, 4m, 3m), point3(0m, 0.5m, 0m), "#ffffff", 50, 14m, 26deg, 0.3).graded(1, "none"), 1s)] }
+export Drum to "drum.mp4" at 30fps
+`);
+  const pixels = softwarePixels(at(timeline(root, 'Drum'), 0), 240);
+  // A facet's shade changes in steps across the drum; a line one pixel wide and brighter than both sides is a fault.
+  let [drawn, lines] = [0, 0];
+  for (let y = 60; y < 180; y++) {
+    for (let x = 1; x < 239; x++) {
+      const [before, here, after] = [x - 1, x, x + 1].map(column => pixels(column, y)[2]);
+      if (here > 0) drawn++;
+      if (before > 0 && after > 0 && here > Math.max(before, after) + 10) lines++;
+    }
+  }
+  assert.ok(drawn > 2000, `${drawn} drum pixels`);
+  assert.equal(lines, 0);
+});
+
 test('draws lamps, spots and bloom in WebGL close to the software frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());

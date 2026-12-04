@@ -65,6 +65,33 @@ video Yard {
 export Yard to "yard.mp4" at 30fps
 export Rock to "rock.glb"
 `],
+  ['Night lights', `// A spot that casts shadows, a lamp, and glow around what shines.
+const post = merge([
+    cylinder(0.08m, 2.4m).at(0m, 1.2m, 0m).paint("#4a5060"),
+    sphere(0.2m).at(0m, 2.5m, 0m).paint("#ffffff").material(0, 0.5, "#ffd9a0")
+])
+const crate = box(0.8m, 0.8m, 0.8m).paint("#b06a3c")
+const drum = cylinder(0.35m, 1m).paint("#3c7ab0").material(1, 0.4)
+const camera = perspective(point3(4.5m, 3m, 5.5m), point3(0m, 0.6m, 0m), 38deg)
+
+video Night {
+    sequence [
+        sceneShot(scene3d([
+            object3d("ground", box(12m, 0.1m, 12m).paint("#6a7078"), point3(0m, -0.05m, 0m)),
+            object3d("post", post, point3(-2.2m, 0m, -1.6m)),
+            object3d("crate", crate, point3(-0.6m, 0.4m, 0.2m), yaw = 25deg),
+            object3d("drum", drum, point3(0.9m, 0.5m, -0.5m))
+        ], camera, background = "#070a12")
+            .lit(point3(-1m, 3m, 2m), sun = "#8090c0", sunStrength = 0.1, sky = "#203050", skyStrength = 0.25)
+            .withLamp(point3(-2.2m, 2.5m, -1.6m), "#ffd9a0", 3, 7m)
+            .withSpot(point3(-3.5m, 4.5m, 3.5m), point3(0m, 0.3m, -0.2m), "#ffffff", 50, 14m, 26deg, 0.3, shadows = 1)
+            .withBloom(0.6, 1)
+            .graded(1.2, "aces"), 2s)
+    ]
+}
+
+export Night to "night.mp4" at 30fps
+`],
   ['A shape that moves', `// A named shape is the same mesh with its points moved; a scene keys it over time.
 const Ball = sphere(0.6m).smooth().paint("#d9507a")
     .withShape("tall", sphere(0.6m).scale(0.7, 1.8, 0.7))
