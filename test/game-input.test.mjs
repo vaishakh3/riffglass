@@ -369,12 +369,18 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
   await page.getByRole('button', { name: 'Start run' }).click();
   await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
   await page.evaluate(() => { window.pad.axes = [0, -1]; });
-  const driving = await atFullSpeed();
+  // Settings opens in the page task that sees full speed: on a slow host the run could end against a crate before a
+  // click sent from here arrived, and the button would read "Race again".
+  const driving = await (await page.waitForFunction(() => {
+    if (document.getElementById('speed').value !== '3.0 m/s') return false;
+    const seen = window.sample();
+    document.getElementById('settings').click();
+    return seen;
+  })).jsonValue();
   assert.ok(driving.engine.at(-1) > 0.05, `engine level at full speed ${driving.engine.at(-1)}`);
   // 46 Hz at rest rising 120 Hz over the 6 m/s range: 106 Hz at 3 m/s.
   assert.ok(driving.pitch.some(value => Math.abs(value - 106) < 0.01), `pitches ${driving.pitch.slice(-4)}`);
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.waitFor();
   assert.equal(await page.locator('#start').textContent(), 'Resume');
