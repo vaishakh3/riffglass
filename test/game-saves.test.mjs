@@ -223,3 +223,25 @@ test('previews and writes a new portable Docking Bay save without changing publi
   assert.match(overwrite.stderr, /already exists/);
   assert.deepEqual(readFileSync(join(root, 'v1.rgsave')), original);
 });
+
+test('saves state built from records and enums with type parameters, and tells their uses apart', t => {
+  const { game } = setup(t);
+  const generic = source
+    .replace('enum Mode', 'record Pair<A, B>(first: A, second: B)\nenum Slot<T> { Empty, Full(item: T) }\nenum Mode')
+    .replace('inventory: Option<Result<List<Item>, String>>)', 'inventory: Option<Result<List<Item>, String>>, best: Pair<Int, Slot<Time>>, names: Slot<Pair<String, Int>>)')
+    .replace('state.mode, state.inventory)', 'state.mode, state.inventory, Pair(state.best.first + 1, Slot.Full(state.elapsed)), state.names)')
+    .replace('Option.Some(Result.Ok([])))', 'Option.Some(Result.Ok([])), Pair(0, Slot.Empty()), Slot.Full(Pair("ace", 3)))');
+  const { value, evaluator, codec } = game(generic);
+  const world = core.makeAuthoredGame(value, evaluator);
+  world.step({});
+  const before = world.step({});
+  assert.equal(before.state.best.first, 2);
+  assert.equal(core.show(before.state.best.second.values[0]), '13/500');
+  const text = codec.encode(before);
+  assert.deepEqual(codec.decode(text), { tick: before.tick, state: before.state });
+  const restored = core.makeAuthoredGame(value, evaluator, codec.decode(text));
+  assert.deepEqual(restored.step({}), world.step({}));
+  // Changing one use's type argument is a different save, even though the record's declaration is the same.
+  const other = generic.replace('best: Pair<Int, Slot<Time>>', 'best: Pair<Float, Slot<Time>>');
+  assert.throws(() => game(other).codec.decode(text), /incompatible/);
+});

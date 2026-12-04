@@ -66,7 +66,30 @@ fn firstOr<T>(items: List<T>, fallback: T) -> T {
 const Fastest = firstOr([41, 39], 0)
 ```
 
-The compiler checks the body once, with each type parameter as an opaque type. A value of type `T` can be stored, passed, returned, and placed in `List`, `Option`, and `Result`. It has no fields, operators, or equality, so `a + b` on two `T` values is `RG207`. Every type parameter must appear in a parameter type; a call that cannot infer one is `RG203`. Arguments that disagree, such as `firstOr([1, 2], "three")`, are `RG204`. An `Int` argument widens to `Float` when another argument for the same parameter is a `Float`. A type parameter cannot reuse the name of a built-in type or a visible declaration. Only `fn` accepts type parameters. Records, enums, assets, and systems do not.
+The compiler checks the body once, with each type parameter as an opaque type. A value of type `T` can be stored, passed, returned, and placed in `List`, `Option`, and `Result`. It has no fields, operators, or equality, so `a + b` on two `T` values is `RG207`. A call whose arguments leave a type parameter open takes it from where the value is going, such as a `const` or parameter with a written type; a call that still cannot infer one is `RG203`. Arguments that disagree, such as `firstOr([1, 2], "three")`, are `RG204`. An `Int` argument widens to `Float` when another argument for the same parameter is a `Float`. A type parameter cannot reuse the name of a built-in type or a visible declaration. Only `fn` accepts type parameters. Records, enums, assets, and systems do not.
+
+### Generic records and enums
+
+A record or an enum can name type parameters the same way. Building one infers them from the fields or the payload. A written type names them: `Pair<String, Length>`, `Slot<Int>`.
+
+```riffglass
+record Pair<A, B>(first: A, second: B)
+enum Slot<T> { Empty, Full(item: T) }
+
+fn orElse<T>(slot: Slot<T>, fallback: T) -> T {
+    match slot {
+        Empty { return fallback }
+        Full(item) { return item }
+    }
+}
+
+const Size = Pair("wide", 2m)
+const Spare: Slot<Length> = Slot.Empty()
+const Width = orElse(Spare, Size.second)
+```
+
+`Size.second` is a `Length`. A variant with no payload, such as `Slot.Empty()`, says nothing about `T`, so it needs a written type where it is going; without one it is `RG203`. A written type must give every type parameter: `Pair<Int>` and a bare `Pair` are `RG203`. `Pair<Int, Int>` and `Pair<Int, String>` are different types, in game saves too. A whole number fits a `Float` parameter, as elsewhere. Recipes, systems, events and messages take no type parameters.
+
 
 
 Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. Textures use a separate typed input that assets and scenes can share. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.

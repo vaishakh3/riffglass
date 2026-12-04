@@ -17,8 +17,11 @@ const types = new Set([
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
-export const displayType = type => type.replace(/Var<(\w+)>/g, '$1').replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
-  (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
+// A record or enum type is Record<declaration> or, with type arguments, Record<declaration;Int,List<Float>>.
+const nominalId = (type, outer) => inside(type, outer)?.split(';', 1)[0];
+export const displayType = type => type.replace(/Var<(\w+)>/g, '$1').replace(/(?:Record|Enum)<[^#<>;]+#(\w+);/g, '$1<')
+  .replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
+    (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
 const display = displayType;
 const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
@@ -127,6 +130,17 @@ export function compile(entry, read, semantic, resolvePackage) {
     }
   }
 
+  const nominal = (decl, args) => `${decl.kind === 'record' ? 'Record' : 'Enum'}<${decl.id}${args.length ? `;${args.join(',')}` : ''}>`;
+  const ownType = decl => nominal(decl, (decl.typeParams ?? []).map(({ value }) => `Var<${value}>`));
+  // What a field or payload annotation of a record or enum means in one use of it: its type parameters filled in.
+  const filled = (type, outer) => {
+    const decl = declarations.get(nominalId(type, outer));
+    const content = inside(type, outer);
+    const args = content.includes(';') ? genericArguments(content.slice(content.indexOf(';') + 1)) : [];
+    const values = new Map((decl?.typeParams ?? []).map(({ value }, index) => [value, args[index]]));
+    return annotation => values.size ? annotation.replace(/Var<(\w+)>/g, (variable, name) => values.get(name) ?? variable) : annotation;
+  };
+
   function annotation(type, node, names, declaring) {
     const token = names?.next().value ?? node;
     if (declaring.typeParams?.some(parameter => parameter.value === type)) {
@@ -147,11 +161,18 @@ export function compile(entry, read, semantic, resolvePackage) {
       }
       return `${generic}<${params.map(parameter => annotation(parameter, node, names, declaring)).join(',')}>`;
     }
-    const decl = lookup(type, owner(node), token);
+    const decl = lookup(generic, owner(node), token);
     if (decl?.kind === 'record' || decl?.kind === 'enum') {
       semantic?.reference(decl, token.loc);
       declaring.typeRefs.add(decl.id);
-      return `${decl.kind === 'record' ? 'Record' : 'Enum'}<${decl.id}>`;
+      const content = inside(type, generic);
+      const given = content ? genericArguments(content) : [];
+      const wanted = decl.typeParams?.length ?? 0;
+      if (given.length !== wanted) {
+        fail('RG203', wanted ? `${generic} needs ${wanted} type argument(s), as in ${generic}<${decl.typeParams.map(({ value }) => value).join(', ')}>.`
+          : `${generic} takes no type arguments.`, node);
+      }
+      return nominal(decl, given.map(parameter => annotation(parameter, node, names, declaring)));
     }
     fail('RG203', `Unknown type ${type}.`, token);
   }
@@ -198,7 +219,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (['enum', 'record'].includes(decl.kind) && (types.has(decl.name) || genericArity.has(decl.name))) {
       fail('RG203', `${decl.name} is a built-in type name.`, decl);
     }
-    if (decl.kind === 'record') decl.result = `Record<${decl.id}>`;
+    if (decl.kind === 'record') decl.result = ownType(decl);
     if (decl.kind === 'message') {
       decl.result = 'Text';
       for (const parameter of decl.params) {
@@ -236,7 +257,7 @@ export function compile(entry, read, semantic, resolvePackage) {
 
   function requireType(actual, expected, node) {
     // Any record can be a component. The evaluator tags the value with its record so a store can find it by type.
-    const record = expected === 'Component' && declarations.get(inside(actual, 'Record'));
+    const record = expected === 'Component' && declarations.get(nominalId(actual, 'Record'));
     if (record) {
       record.component = true;
       node.component = record.id;
@@ -265,25 +286,36 @@ export function compile(entry, read, semantic, resolvePackage) {
     return decl;
   }
 
-  function bind(node, signature, ctx) {
+  function bind(node, signature, ctx, expected) {
     const used = new Set();
     let named = false;
     // A generic function is checked once against opaque type variables; each call infers them from its arguments.
     const variables = signature.typeParams?.length ? new Set(signature.typeParams.map(parameter => parameter.value)) : undefined;
-    const inferred = new Map();
+    const found = new Map();
+    const inferred = found;
     const substitute = type => type.replace(/Var<(\w+)>/g, (variable, name) => inferred.get(name) ?? variable);
     const open = type => [...type.matchAll(/Var<(\w+)>/g)].some(([, name]) => variables.has(name) && !inferred.has(name));
-    const unify = (pattern, actual) => {
+    const unify = (pattern, actual, inferred = found) => {
       const name = inside(pattern, 'Var');
       if (name && variables.has(name)) {
         if (!inferred.has(name) || (inferred.get(name) === 'Int' && actual === 'Float')) inferred.set(name, actual);
         return;
       }
       const outer = pattern.split('<', 1)[0];
+      if (['Record', 'Enum'].includes(outer) && pattern.includes(';') && nominalId(actual, outer) === nominalId(pattern, outer)) {
+        const parts = type => genericArguments(inside(type, outer).slice(inside(type, outer).indexOf(';') + 1));
+        const actuals = parts(actual);
+        for (const [index, part] of parts(pattern).entries()) unify(part, actuals[index], inferred);
+        return;
+      }
       if (!genericArity.has(outer) || !inside(actual, outer)) return;
       const actuals = genericArguments(inside(actual, outer));
-      for (const [index, part] of genericArguments(inside(pattern, outer)).entries()) unify(part, actuals[index]);
+      for (const [index, part] of genericArguments(inside(pattern, outer)).entries()) unify(part, actuals[index], inferred);
     };
+    // Where the call's value is going says what a type parameter is only when no argument does: an empty list, a variant without a payload.
+    const hints = new Map();
+    if (variables && expected && !expected.includes('Var<')) unify(signature.result, expected, hints);
+    const hinted = type => type.replace(/Var<(\w+)>/g, (variable, name) => inferred.get(name) ?? hints.get(name) ?? variable);
     // Argument errors say what the call takes, so the fix does not need the reference.
     const takes = [`Takes (${signature.params.map(parameter =>
       `${parameter.name}: ${display(parameter.annotation)}${parameter.fallback ? ' = …' : ''}`).join(', ')}).`];
@@ -299,7 +331,8 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (!variables) {
         requireType(expression(value, ctx, parameter.annotation), parameter.annotation, value);
       } else {
-        const actual = expression(value, ctx, open(parameter.annotation) ? undefined : substitute(parameter.annotation));
+        const wanted = open(parameter.annotation) ? hinted(parameter.annotation) : substitute(parameter.annotation);
+        const actual = expression(value, ctx, wanted.includes('Var<') ? undefined : wanted);
         unify(parameter.annotation, actual);
         requireType(actual, substitute(parameter.annotation), value);
       }
@@ -311,6 +344,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (parameter.fallback.kind === 'literal') node.bound.push({ index, value: parameter.fallback });
     }
     if (!variables) return signature.result;
+    for (const [name, type] of hints) if (!inferred.has(name) || (inferred.get(name) === 'Int' && type === 'Float')) inferred.set(name, type);
     const unknown = signature.typeParams.find(parameter => !inferred.has(parameter.value));
     if (unknown) fail('RG203', `Cannot infer type ${unknown.value} from these arguments.`, node);
     return substitute(signature.result);
@@ -350,15 +384,36 @@ export function compile(entry, read, semantic, resolvePackage) {
       const [success, failure] = genericArguments(result);
       return [{ name: 'Ok', params: [param('value', success)] }, { name: 'Err', params: [param('error', failure)] }];
     }
-    return declarations.get(inside(type, 'Enum'))?.variants;
+    const decl = declarations.get(nominalId(type, 'Enum'));
+    if (!decl?.typeParams?.length) return decl?.variants;
+    const fill = filled(type, 'Enum');
+    return decl.variants.map(variant => ({ ...variant, declared: variant, params: variant.params.map(parameter => ({ ...parameter, annotation: fill(parameter.annotation) })) }));
   }
+
+  const filledVariant = (type, variant) => {
+    const fill = filled(type, 'Enum');
+    return variant.params.map(parameter => ({ ...parameter, annotation: fill(parameter.annotation) }));
+  };
 
   function method(node, ctx, expected) {
     if (node.target.kind === 'name' && !ctx.locals.has(node.target.name)) {
       const name = node.target.name;
       const receiver = lookup(name, ctx.module, node);
       if (receiver?.kind === 'enum' || ['Option', 'Result'].includes(name) && !receiver) {
-        const type = receiver ? `Enum<${receiver.id}>` : expected;
+        const open = receiver?.typeParams?.length && !(expected && nominalId(expected, 'Enum') === receiver.id && !expected.includes('Var<'));
+        if (open) {
+          // No type to go by: the payload has to say what the enum's type parameters are.
+          const variant = receiver.variants.find(variant => variant.name === node.name);
+          if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node);
+          ctx.decl.refs.add(receiver.id);
+          semantic?.reference(receiver, node.target.loc);
+          semantic?.reference(variant, node.loc);
+          node.variant = variant.name;
+          const generic = expected && nominalId(expected, 'Enum') === receiver.id;
+          if (generic) return bind(node, { params: filledVariant(expected, variant), result: expected }, ctx);
+          return bind(node, { params: variant.params, typeParams: receiver.typeParams, result: ownType(receiver) }, ctx, expected);
+        }
+        const type = receiver ? receiver.typeParams?.length ? expected : `Enum<${receiver.id}>` : expected;
         if (!type || !receiver && !inside(type, name)) {
           if (name === 'Option' && node.name === 'Some' && node.args.length === 1 &&
               (!node.args[0].name || node.args[0].name === 'value')) {
@@ -374,7 +429,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (receiver) {
           ctx.decl.refs.add(receiver.id);
           semantic?.reference(receiver, node.target.loc);
-          semantic?.reference(variant, node.loc);
+          semantic?.reference(variant.declared ?? variant, node.loc);
         }
         node.variant = variant.name;
         return bind(node, { params: variant.params, result: type }, ctx);
@@ -510,7 +565,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           const decl = reference(name, ctx, node);
           if (!decl.result || decl.kind === 'system') fail('RG203', `${name} is not callable here.`, node);
           node.binding = decl.id;
-          result = bind(node, decl, ctx);
+          result = bind(node, decl, ctx, expected);
         }
         break;
       }
@@ -518,10 +573,10 @@ export function compile(entry, read, semantic, resolvePackage) {
       case 'field': {
         const target = expression(node.target, ctx);
         const event = declarations.get(inside(target, 'Event'));
-        const record = declarations.get(inside(target, 'Record'));
+        const record = declarations.get(nominalId(target, 'Record'));
         const member = (event ?? record)?.params.find(field => field.name === node.name);
         if (member) {
-          result = member.annotation;
+          result = record ? filled(target, 'Record')(member.annotation) : member.annotation;
           semantic?.reference(member, node.loc);
         }
         if (event && node.name === 'time') result = 'Time';
@@ -612,7 +667,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           const type = expression(statement.value, scope);
           const variants = enumVariants(type);
           if (!variants) fail('RG203', 'Match expects an enum, Option, or Result.', statement);
-          const enumId = inside(type, 'Enum');
+          const enumId = nominalId(type, 'Enum');
           if (enumId) scope.decl.refs.add(enumId);
           const seen = new Set();
           let complete = true;
@@ -624,7 +679,7 @@ export function compile(entry, read, semantic, resolvePackage) {
               fail('RG206', `${arm.name} needs ${variant.params.length} payload binding(s).`, arm);
             }
             seen.add(arm.name);
-            semantic?.reference(variant, arm.loc);
+            semantic?.reference(variant.declared ?? variant, arm.loc);
             const bindings = new Map(locals);
             const symbols = semantic && new Map(localSymbols);
             arm.bindings.forEach((name, index) => {
