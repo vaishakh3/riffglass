@@ -283,8 +283,8 @@ export function createCore(collisionFactory = createCollision3d) {
     return poses.get(id);
   }
 
-  function sampleScene(scene, time) {
-    const world = new Map();
+  // `world`, when given, receives every node's world pose, including groups that draw nothing.
+  function sampleScene(scene, time, world = new Map()) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);

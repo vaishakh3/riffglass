@@ -29,6 +29,8 @@ Open **Quick open** with **⌘ K** or **Ctrl K**, then search by output name, ki
 
 Open **Library** in the top bar to see every output with its picture: a model on its turntable, a game at its first tick, and a film at its middle frame. Filter by kind, then choose a card to open that output. A film whose take is missing shows the reason in place of a picture. Pictures are drawn one at a time and kept until the project changes; a large project fills in slowly. The Library lists exported outputs only, not unexported assets, imported files, or the parts inside a scene.
 
+
+For a film showing a 3D scene, the Inspector’s **Scene** section is a tree of the scene’s objects and groups under the playhead. Each row gives the world position, turn and scale at the shown frame, the number of keys, and any clip it plays; the numbers follow the playhead. Fold a group with a click or **←** and **→**, and move with **↑** and **↓**. The tree is read-only: it does not select an object in the picture, jump to its source, or edit it. Scenes inside layered tracks and 3D games are not shown.
 Click **Focus monitor** to hide the project and inspector panes while keeping the timeline and playback controls. With the picture monitor focused, **F** toggles that view, **Space** plays or pauses, and **←** and **→** step one frame. Hold **Shift** to step ten. Use **[** and **]** to jump to the previous or next cut with focus in the monitor or on a timeline button. Both tab bars support arrow-key navigation. **Mute** affects the monitor while delivery uses the authored mix. The software preview shows stereo mix peaks for the first 30 seconds of an edit.
 
 ### Work in Split

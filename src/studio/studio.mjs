@@ -509,6 +509,119 @@ function masksAt(layers, time) {
   return names;
 }
 
+// The scene of the clip under the playhead as a tree. Parents come from the inspected target; each row's world position,
+// turn and scale are asked for at the shown frame and filled in when they arrive.
+const collapsedNodes = new Set();
+let hierarchyRequest = 0;
+let placeScene = () => {};
+function sceneTree(nodes) {
+  const section = detailsHeading('Scene');
+  const tree = make('ul', undefined, 'scene-tree');
+  tree.setAttribute('role', 'tree');
+  tree.setAttribute('aria-label', 'Scene objects');
+  const children = new Map();
+  for (const node of nodes) children.set(node.parent, [...(children.get(node.parent) ?? []), node]);
+  const rows = new Map();
+  const scope = selected.name + '#';
+  function branch(node, depth, list) {
+    const inner = children.get(node.id);
+    const item = make('li');
+    item.setAttribute('role', 'treeitem');
+    item.setAttribute('aria-level', String(depth + 1));
+    item.dataset.node = node.id;
+    item.tabIndex = -1;
+    const row = make('div', undefined, 'scene-row');
+    row.style.paddingInlineStart = Math.min(depth, 8) * 14 + 'px';
+    const toggle = make('span', inner ? '▾' : '', 'scene-toggle');
+    toggle.setAttribute('aria-hidden', 'true');
+    const where = make('span', '', 'scene-where');
+    rows.set(node.id, { item, where });
+    row.append(toggle, make('span', node.id, 'scene-name'), where);
+    item.append(row);
+    list.append(item);
+    if (!inner) return;
+    const group = make('ul');
+    group.setAttribute('role', 'group');
+    item.append(group);
+    const fold = folded => {
+      item.setAttribute('aria-expanded', String(!folded));
+      group.hidden = folded;
+      toggle.textContent = folded ? '▸' : '▾';
+      collapsedNodes[folded ? 'add' : 'delete'](scope + node.id);
+    };
+    item.fold = fold;
+    fold(collapsedNodes.has(scope + node.id));
+    row.addEventListener('click', () => { fold(!group.hidden); item.focus(); });
+    for (const child of inner) branch(child, depth + 1, group);
+  }
+  for (const node of children.get(null) ?? []) branch(node, 0, tree);
+  const first = tree.querySelector('[role="treeitem"]');
+  if (first) first.tabIndex = 0;
+  tree.addEventListener('keydown', event => {
+    const shown = [...tree.querySelectorAll('[role="treeitem"]')].filter(item => !item.closest('ul[hidden]'));
+    const at = shown.indexOf(document.activeElement);
+    if (at < 0) return;
+    const item = shown[at];
+    const open = item.getAttribute('aria-expanded');
+    let next;
+    if (event.key === 'ArrowDown') next = shown[at + 1];
+    else if (event.key === 'ArrowUp') next = shown[at - 1];
+    else if (event.key === 'Home') next = shown[0];
+    else if (event.key === 'End') next = shown.at(-1);
+    else if (event.key === 'ArrowRight') { if (open === 'false') item.fold(false); else if (open === 'true') next = shown[at + 1]; }
+    else if (event.key === 'ArrowLeft') { if (open === 'true') item.fold(true); else next = item.parentElement.closest('[role="treeitem"]'); }
+    else if (event.key === 'Enter' || event.key === ' ') { if (open) item.fold(open === 'true'); }
+    else return;
+    event.preventDefault();
+    if (next) {
+      for (const other of shown) other.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
+    }
+  });
+  const lights = make('p', '', 'scene-lights muted');
+  section.append(tree, lights);
+  const target = selected.name;
+  const built = ++hierarchyRequest;
+  let asking = false;
+  let wanted;
+  // One request at a time; while one is out, only the latest frame asked for is kept.
+  placeScene = index => {
+    if (built !== hierarchyRequest) return;
+    wanted = index;
+    if (asking) return;
+    asking = true;
+    const asked = wanted;
+    api('hierarchy', { target, frame: asked, fingerprint: targetInfo?.fingerprint }).then(place, () => {}).finally(() => {
+      asking = false;
+      if (built === hierarchyRequest && wanted !== asked) placeScene(wanted);
+    });
+  };
+  const place = ({ nodes: placed, lights: lit, frame: shown }) => {
+    if (built !== hierarchyRequest || selected?.name !== target) return;
+    tree.dataset.frame = String(shown);
+    const short = value => String(Number(value.toFixed(2)));
+    for (const node of placed) {
+      const row = rows.get(node.id);
+      if (!row) continue;
+      const facts = [node.position.map(short).join(', ') + ' m'];
+      if (node.yaw) facts.push(short(node.yaw) + '°');
+      if (node.scale !== 1) facts.push('×' + short(node.scale));
+      if (node.keys) facts.push(node.keys + ' keys');
+      if (node.clip) facts.push('plays ' + node.clip);
+      row.where.textContent = facts.join(' · ');
+      row.item.setAttribute('aria-label', `${node.kind === 'group' ? 'Group' : 'Object'} ${node.id}, at ${facts.join(', ')}`);
+    }
+    if (lit?.length) {
+      const count = kind => lit.filter(light => light.kind === kind).length;
+      lights.textContent = ['Sun' + (lit[0].shadows ? ' with shadows' : ''), count('lamp') && `${count('lamp')} lamps`, count('spot') && `${count('spot')} spots`]
+        .filter(Boolean).join(' · ');
+    }
+  };
+  placeScene(Number(frame.value));
+  return section;
+}
+
 function showInspector() {
   const panel = get('target-inspector');
   get('target-kind').textContent = selected?.type ?? '';
@@ -551,21 +664,8 @@ function showInspector() {
       summary.append(propertyList(properties));
       panel.append(summary);
     }
-    if (segment?.nodes?.length) {
-      const hierarchy = detailsHeading('Scene nodes');
-      const list = make('ul', undefined, 'inspect-list');
-      const depths = new Map();
-      for (const node of segment.nodes) {
-        const depth = node.parent ? (depths.get(node.parent) ?? 0) + 1 : 0;
-        depths.set(node.id, depth);
-        const li = make('li', node.id + (node.keys ? ` · ${node.keys} keys` : ''), 'scene-node');
-        li.dataset.group = String(segment.nodes.some(other => other.parent === node.id));
-        li.style.paddingInlineStart = Math.min(depth, 8) * 13 + 'px';
-        list.append(li);
-      }
-      hierarchy.append(list);
-      panel.append(hierarchy);
-    }
+    if (segment?.nodes?.length) panel.append(sceneTree(segment.nodes));
+    else { hierarchyRequest++; placeScene = () => {}; }
   }
   if (inputs && Object.keys(inputs).length) {
     const linked = detailsHeading('Pinned inputs');
@@ -1110,7 +1210,7 @@ async function showFrame(requested) {
     if (detailsFrameKey !== frameKey) {
       detailsFrameKey = frameKey;
       showInspector();
-    }
+    } else placeScene(Number(frame.value));
   } catch (problem) {
     if (problem.name !== 'AbortError') stop();
     error(problem);

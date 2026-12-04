@@ -555,7 +555,7 @@ test('the Library shows every output with its picture, filters by kind and opens
     await page.waitForFunction(() => document.querySelector('[data-nav][aria-current="true"]')?.getAttribute('aria-label') === 'GLB LatticeModel');
     // Reopening marks the open output and draws nothing again.
     let asked = 0;
-    page.on('request', request => { if (request.postData()?.includes('"picture"') || request.postData()?.includes('"preview"')) asked++; });
+    page.on('request', request => { if (request.postData()?.includes('"width":320')) asked++; });
     await page.getByRole('button', { name: 'Library' }).click();
     await page.waitForFunction(() => document.querySelector('#library-items img')?.naturalWidth === 320);
     assert.equal(await page.locator('#library-items button[aria-current="true"]').getAttribute('aria-label'), 'GLB LatticeModel');
@@ -564,5 +564,68 @@ test('the Library shows every output with its picture, filters by kind and opens
     await page.waitForFunction(() => !document.querySelector('#library').open);
     await page.close();
   }
+  assert.deepEqual(errors, []);
+});
+
+test('reports the scene tree with world positions at a frame and shows it in the inspector', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+  timeout: 60_000,
+}, async t => {
+  const { url, request, data } = await workspace(t);
+  const at = frame => data('hierarchy', { target: 'KineticSignal', frame });
+  const start = await at(0);
+  assert.deepEqual(start.nodes.map(node => [node.id, node.parent, node.kind]), [
+    ['grid', null, 'object'], ['pedestal', null, 'object'], ['pivot', null, 'group'], ['rotor', 'pivot', 'object'], ['counter', 'pivot', 'object'],
+  ]);
+  const node = (tree, id) => tree.nodes.find(node => node.id === id);
+  // The pivot starts at 2.28 m turned 330°; a child at the pivot's origin sits where it is, and adds its own turn and scale.
+  assert.deepEqual(node(start, 'pivot').position, [0, 2.28, 0]);
+  assert.equal(node(start, 'pivot').yaw, 330);
+  assert.equal(node(start, 'pivot').keys, 4);
+  assert.deepEqual(node(start, 'rotor').position, [0, 2.28, 0]);
+  assert.equal(node(start, 'counter').yaw, 60);
+  assert.equal(node(start, 'counter').scale, 0.76);
+  assert.ok(node(start, 'rotor').pieces > 0);
+  // One second in (frame 30 at 30 fps) the second key holds exactly.
+  const later = await at(30);
+  assert.deepEqual(node(later, 'pivot').position, [0, 2.67, 0]);
+  assert.equal(node(later, 'pivot').yaw, 65);
+  assert.equal(node(later, 'counter').scale, 0.8664);
+  assert.equal((await request('hierarchy', { target: 'KineticSignal', frame: 100000 })).status, 400);
+  assert.equal((await request('hierarchy', { target: 'DockingBay', frame: 0 })).status, 400);
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  const tree = page.getByRole('tree', { name: 'Scene objects' });
+  await page.waitForFunction(() => document.querySelector('.scene-tree')?.dataset.frame === '0');
+  assert.deepEqual(await tree.getByRole('treeitem').evaluateAll(items => items.map(item => [item.dataset.node, item.getAttribute('aria-level')])),
+    [['grid', '1'], ['pedestal', '1'], ['pivot', '1'], ['rotor', '2'], ['counter', '2']]);
+  const pivot = tree.locator('[data-node="pivot"]');
+  assert.equal(await pivot.locator(':scope > .scene-row .scene-where').textContent(), '0, 2.28, 0 m · 330° · 4 keys');
+  assert.equal(await tree.locator('[data-node="counter"] .scene-where').textContent(), '0, 2.28, 0 m · 60° · ×0.76');
+  // Moving the playhead inside the same clip moves the numbers.
+  await page.locator('#frame').fill('30');
+  await page.locator('#frame').press('Enter');
+  await page.waitForFunction(() => document.querySelector('.scene-tree')?.dataset.frame === '30');
+  assert.equal(await pivot.locator(':scope > .scene-row .scene-where').textContent(), '0, 2.67, 0 m · 65° · ×1.14 · 4 keys');
+  // The keyboard walks the tree and folds a group; the fold survives a later frame.
+  await tree.locator('[data-node="grid"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.node), 'pivot');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await pivot.getAttribute('aria-expanded'), 'false');
+  assert.equal(await tree.locator('[data-node="rotor"]').isVisible(), false);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.node), 'pivot', 'a folded group is the last row');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.node), 'rotor');
   assert.deepEqual(errors, []);
 });
