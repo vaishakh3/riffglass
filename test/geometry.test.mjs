@@ -596,3 +596,52 @@ test('exports an asset recipe that needs no arguments by its own name and explai
   assert.throws(() => program('asset Post(height: Length) -> Mesh {\n    return box(0.2m, height, 0.2m)\n}\nexport Post to "models/post.glb"'),
     error => error.code === 'RG203' && /Post needs arguments/.test(error.notes[0]));
 });
+
+test('simplifies a mesh to fewer faces that stay closed, in place and within the tolerance', () => {
+  // Every vertex of the result is measured against the exact sphere the dense mesh was built on.
+  const reach = parts => {
+    const { positions } = meshBuffers(parts);
+    let [low, high] = [Infinity, 0];
+    for (let at = 0; at < positions.length; at += 3) {
+      const radius = Math.hypot(positions[at], positions[at + 1], positions[at + 2]);
+      [low, high] = [Math.min(low, radius), Math.max(high, radius)];
+    }
+    return [low, high];
+  };
+  const dense = measure(mesh('sphere(1m, sides = 64)'));
+  let last = dense.triangles;
+  for (const tolerance of [0.001, 0.005, 0.02]) {
+    const parts = mesh(`sphere(1m, sides = 64).simplify(0.01, ${tolerance}m)`);
+    const { triangles, open, volume } = measure(parts);
+    const [low, high] = reach(parts);
+    assert.equal(open, 0, `closed at ${tolerance}`);
+    assert.ok(triangles < last * 0.75, `${triangles} faces at ${tolerance} against ${last}`);
+    assert.ok(low > 1 - 1e-6 && high < 1 + 2 * tolerance, `radii ${low} to ${high} at ${tolerance}`);
+    assert.ok(Math.abs(volume - dense.volume) < dense.volume * 3 * tolerance, `volume ${volume} at ${tolerance}`);
+    last = triangles;
+  }
+  // The share of faces is a floor: a loose tolerance stops at it.
+  assert.equal(measure(mesh('sphere(1m, sides = 64).simplify(0.25, 1m)')).triangles, dense.triangles / 4);
+  assert.equal(measure(mesh('sphere(1m, sides = 64).simplify(1, 1m)')).triangles, dense.triangles);
+  // Flat regions lose their extra triangles and nothing else: the volume is unchanged and corners stay.
+  const drilled = 'box(2m, 2m, 2m).subtract(cylinder(0.5m, 3m, sides = 32))';
+  const [before, after] = [measure(mesh(drilled)), measure(mesh(`${drilled}.simplify(0.01, 0.0001m)`))];
+  assert.equal(after.open, 0);
+  assert.ok(after.triangles < before.triangles * 0.6, `${after.triangles} of ${before.triangles}`);
+  near(after.volume, before.volume, 1e-6);
+  assert.deepEqual([after.min, after.max], [before.min, before.max]);
+  // A box has nothing to give at a centimetre.
+  const box = measure(mesh('box(1m, 1m, 1m).simplify(0.01, 0.01m)'));
+  assert.deepEqual([box.triangles, box.open], [12, 0]);
+  near(box.volume, 1, 1e-9);
+  // Parts are simplified separately and keep their keys, paint and surface values; an unwrapped layout is dropped.
+  const pair = mesh('merge([sphere(1m, sides = 32).paint("#ff0000").namedPart("ball"), torus(1m, 0.25m, sides = 32).at(3m, 0m, 0m).paint("#0000ff").material(1, 0.2).namedPart("ring")]).simplify(0.3, 0.05m)');
+  assert.deepEqual(pair.map(part => [part.key, part.color, part.material?.metallic]), [['ball', '#ff0000', undefined], ['ring', '#0000ff', 1]]);
+  assert.equal(measure(pair).open, 0);
+  assert.equal(mesh('box(2m, 1m, 3m).unwrap().simplify(0.5, 0.01m)')[0].uvs, undefined);
+  // The same source gives the same triangles.
+  assert.deepEqual(mesh('torus(1m, 0.25m, sides = 32).simplify(0.2, 0.01m)'), mesh('torus(1m, 0.25m, sides = 32).simplify(0.2, 0.01m)'));
+  assert.throws(() => mesh('box(1m, 1m, 1m).simplify(0, 0.01m)'), { code: 'RG302', message: /share of faces/ });
+  assert.throws(() => mesh('box(1m, 1m, 1m).simplify(1.5, 0.01m)'), { code: 'RG302' });
+  assert.throws(() => mesh('box(1m, 1m, 1m).simplify(0.5, 0m)'), { code: 'RG302', message: /tolerance/ });
+});

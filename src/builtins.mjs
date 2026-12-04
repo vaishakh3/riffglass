@@ -180,6 +180,7 @@ export const meshMethods = {
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
   unwrap: { params: [], result: 'Mesh' },
+  simplify: { params: [parameter('keep', 'Float'), parameter('tolerance', 'Length')], result: 'Mesh' },
   skinned: { params: [parameter('skeleton', 'Skeleton'), parameter('blend', 'Length', 0.25)], result: 'Mesh' },
   withClip: { params: [parameter('name', 'String'), parameter('motion', 'JointMotion')], result: 'Mesh' },
   posed: { params: [
