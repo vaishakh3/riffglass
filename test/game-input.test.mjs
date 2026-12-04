@@ -472,3 +472,32 @@ for (const [target, renderer] of [['TimeTrial3D', 'webgl2'], ['TimeTrial2D', 'we
     assert.deepEqual(errors, []);
   });
 }
+
+test('a passed Rally arch thins out near the chase camera instead of covering the picture', {
+  skip: skipBrowser, timeout: 40_000,
+}, async t => {
+  const { root, project } = fixture(t, 'rover-rally', text => text);
+  const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
+  assert.equal(await page.locator('canvas').first().getAttribute('data-renderer'), 'webgl2');
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+  await page.evaluate(() => { window.pad.axes = [0, -1]; });
+  // The eye rides 2 cm above the beam of the template's arch. Watch the first three gates go by.
+  let most = 0;
+  for (let frame = 0; frame < 30; frame++) {
+    const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
+    most = Math.max(most, await page.evaluate(async shot => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      let mint = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] < 120 && data[i + 1] > 130 && data[i + 2] > 110 && data[i + 1] > data[i] + 50) mint++;
+      return mint / (data.length / 4);
+    }, shot));
+    await page.waitForTimeout(100);
+  }
+  assert.match(await page.locator('#split').textContent(), /^Gate [2-5] /);
+  assert.ok(most > 0.005 && most < 0.08, `Passed-arch mint covered up to ${(most * 100).toFixed(1)}% of the picture.`);
+  assert.deepEqual(errors, []);
+});
