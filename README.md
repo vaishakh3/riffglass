@@ -302,6 +302,10 @@ Open a Riffglass project with the repository's VS Code extension for syntax high
 
 Publish typed Riffglass modules to a local archive with `riffglass bundle`. Install and pin them with `riffglass deps`, then import them with `use "@package-name"`. The compiler verifies the archive bytes and builds from the pin offline. [Package walkthrough and provenance](docs/packages.md)
 
+## Try it in a browser
+
+`npm run playground` builds a static page that compiles and draws Riffglass code as you type: models you can turn, films you can scrub, problems with their line, and a link that carries the code. It is not hosted anywhere yet. [What it shows and what it leaves out](docs/playground.md)
+
 ## Open Studio
 
 Run `riffglass studio --allow-write --allow-jobs` inside a project and open the printed local link. Scrub the full-width filmstrip or jump between cuts with **[** and **]** while the monitor or timeline has focus. Switch to **Split** to edit code beside the picture. **Apply** checks the edit and refreshes the frame you were on. Use **⌘ K / Ctrl K** to open an output or source file. Play from any frame to hear the stereo delivery mix. [Walkthrough and browser checks](docs/studio.md)

@@ -3,3 +3,4 @@ build/
 takes/
 *.tgz
 .DS_Store
+dist/

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riffglass playground</title>
+<link rel="stylesheet" href="./playground.css">
+<script type="importmap">{ "imports": { "node:path": "./node-path.mjs" } }</script>
+</head>
+<body>
+<header>
+  <h1>Riffglass <span>playground</span></h1>
+  <label>Example <select id="example"></select></label>
+  <label>Show <select id="target"></select></label>
+  <button id="share" type="button">Copy link</button>
+  <a href="https://github.com/vaishakh3/riffglass">Source and install</a>
+</header>
+<main>
+  <section class="code">
+    <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Riffglass source"></textarea>
+    <output id="problem" role="status" aria-live="polite"></output>
+  </section>
+  <section class="view">
+    <div class="picture">
+      <canvas id="stage" width="960" height="540" aria-label="Preview"></canvas>
+      <canvas id="flat" width="960" height="540" hidden aria-label="Preview"></canvas>
+    </div>
+    <div class="transport">
+      <button id="play" type="button" aria-pressed="false">Play</button>
+      <input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Time">
+      <span id="clock"></span>
+    </div>
+    <p id="note"></p>
+  </section>
+</main>
+<script type="module" src="./main.mjs"></script>
+</body>
+</html>
