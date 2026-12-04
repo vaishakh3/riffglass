@@ -151,7 +151,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       if (surfaceValues.x < 0.0) result = albedo * (skyLight + sunLight * facing);
       else {
         float metallic = surfaceValues.x;
-        float roughness = surfaceValues.y;
+        vec3 bend3 = max(abs(dFdx(n)), abs(dFdy(n)));
+        float roughness = min(1.0, max(surfaceValues.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
         float view = max(1e-4, dot(n, toEye));
         vec3 base = mix(vec3(0.04), albedo, metallic);
         vec4 bend = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -161,16 +162,19 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         float fresnel = 0.0;
         if (facing > 0.0) {
           vec3 h = normalize(toEye + toSun);
-          float alpha = pow(max(roughness, 0.0525), 2.0);
+          float alpha = roughness * roughness;
           float alpha2 = alpha * alpha;
           float peak = max(0.0, dot(n, h));
           float spread = peak * peak * (alpha2 - 1.0) + 1.0;
           float visible = 0.5 / max(1e-6, cosine * sqrt(alpha2 + (1.0 - alpha2) * view * view) + view * sqrt(alpha2 + (1.0 - alpha2) * cosine * cosine));
           lobe = alpha2 / (spread * spread) * visible;
-          fresnel = pow(1.0 - max(0.0, dot(toEye, h)), 5.0);
+          float turn = max(0.0, dot(toEye, h));
+          fresnel = exp2((-5.55473 * turn - 6.98316) * turn);
         }
         vec3 matte = albedo * (1.0 - metallic);
-        result = (matte + lobe * (base + (1.0 - base) * fresnel)) * sunLight * facing + (matte + base * fitted.x + fitted.y) * skyLight + glowLight;
+        vec3 shine = base + (1.0 - base) * fresnel;
+        vec3 regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
+        result = (matte * (1.0 - shine) + lobe * shine * regain) * sunLight * facing + (matte + base * fitted.x + fitted.y) * skyLight + glowLight;
       }
       if (fog.a > 0.0) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
       color = vec4(toSRGB(toneMap(result)), 1.0);
