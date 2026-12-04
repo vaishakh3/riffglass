@@ -2,6 +2,8 @@ import { closeSync, lstatSync, openSync, readdirSync, renameSync, rmSync, writeF
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
+import { MessageChannel, Worker, isMainThread, receiveMessageOnPort } from 'node:worker_threads';
 import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
@@ -176,7 +178,7 @@ export function prepareRender(project, item, options = {}) {
     ...(options.preset && { preset: options.preset }), quality };
   const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
     encodeSubtitleSidecars(timeline.subtitles) : undefined;
-  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }) };
+  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
 }
 
 export function estimateRender(prepared, options = {}) {
@@ -482,19 +484,85 @@ export function render(project, item, options = {}) {
 
 export function renderPrepared(project, prepared, options = {}) {
   if (options.audioOnly) return deliverAudioRange(project, prepared, options);
-  const { first, last, width, height, details: { quality }, timeline } = prepared;
+  const { first, last } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
-  const sampled = quality.spatial > 1 || quality.temporal > 1;
-  let reusedFrames = 0;
-  for (let index = first; index < last; index++) {
-    if (job.cached(index)) {
-      reusedFrames++;
-      continue;
+  const missing = [];
+  for (let index = first; index < last; index++) if (!job.cached(index)) missing.push(index);
+  // The first frame is drawn here and timed: a render that will take seconds is shared among processor cores.
+  let drawn = new Set();
+  if (missing.length) {
+    const began = performance.now();
+    job.write(missing[0], softwareFrame(prepared, job.exposure, missing[0]));
+    drawn.add(missing[0]);
+    if ((performance.now() - began) * (missing.length - 1) > 3000 || Number(process.env.RIFFGLASS_RENDER_WORKERS) >= 2) {
+      drawn = drawTogether(project, prepared, missing.slice(1), (index, bytes) => job.write(index, bytes)).add(missing[0]);
     }
-    job.write(index, sampled ? sampledPng(timeline, job.exposure(index), width, height, quality) :
-      framePng(job.sample(index), width, height));
   }
-  return { ...job.finish(), reusedFrames };
+  for (const index of missing) {
+    if (!drawn.has(index)) job.write(index, softwareFrame(prepared, job.exposure, index));
+  }
+  return { ...job.finish(), reusedFrames: last - first - missing.length };
+}
+
+// One frame of the film renderer as PNG bytes.
+export function softwareFrame(prepared, exposure, index) {
+  const { width, height, fps, timeline, details: { quality } } = prepared;
+  return quality.spatial > 1 || quality.temporal > 1 ? sampledPng(timeline, exposure(index), width, height, quality) :
+    framePng(timeline.sample(core.frameTime(index, fps)), width, height);
+}
+
+// What must agree between two loads of a project for their frames to be the same pictures.
+export const renderIdentity = ({ plan, first, last, width, height, details }) =>
+  JSON.stringify([plan.fingerprint, first, last, width, height, details.quality]);
+
+// Draws frames on several processor cores at once and hands each to `write` on this thread, in any order.
+// Each worker loads the project from disk; if what it loads is not this render (the project is held in memory
+// with unsaved edits, say) or a worker fails, the frames not yet written are left for the caller.
+// RIFFGLASS_RENDER_WORKERS sets the number of workers, and 2 or more shares even a short render; 1 or less turns this off.
+function drawTogether(project, prepared, missing, write) {
+  const done = new Set();
+  const asked = process.env.RIFFGLASS_RENDER_WORKERS;
+  const count = Math.min(missing.length >> 1, asked === undefined ? Math.min(8, availableParallelism() - 1) : Number(asked) || 0);
+  if (count < 2 || !isMainThread) return done;
+  // [0] counts messages sent, [1] is the next position in `missing` to take, [2] is set to stop the workers.
+  const shared = new Int32Array(new SharedArrayBuffer(12));
+  const workers = [];
+  const ports = [];
+  for (let slot = 0; slot < count; slot++) {
+    const { port1, port2 } = new MessageChannel();
+    ports.push(port1);
+    workers.push(new Worker(new URL('./render-worker.mjs', import.meta.url), {
+      workerData: { root: project.root, target: prepared.details.target, options: prepared.options, identity: renderIdentity(prepared),
+        missing, shared, port: port2 },
+      transferList: [port2],
+    }));
+  }
+  let seen = 0;
+  let open = count;
+  let heard = performance.now();
+  try {
+    // Ten minutes without a frame from any worker is taken as a worker lost without a word.
+    while (open > 0 && done.size < missing.length && performance.now() - heard < 600_000) {
+      Atomics.wait(shared, 0, seen, 1000);
+      if (Atomics.load(shared, 0) !== seen) heard = performance.now();
+      seen = Atomics.load(shared, 0);
+      for (const port of ports) {
+        for (let message = receiveMessageOnPort(port); message; message = receiveMessageOnPort(port)) {
+          const { index, bytes, stopped } = message.message;
+          if (stopped) open--;
+          else if (!done.has(index)) {
+            write(index, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+            done.add(index);
+          }
+        }
+      }
+    }
+  } finally {
+    Atomics.store(shared, 2, 1);
+    for (const worker of workers) worker.terminate();
+    for (const port of ports) port.close();
+  }
+  return done;
 }
 
 export async function renderWebGL(project, item, options = {}) {

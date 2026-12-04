@@ -131,3 +131,23 @@ test('independently decodes proxy, portrait HD and 4K delivery and verifies qual
   const limitedLuma = Math.round(16 + 219 * (1.099 * linear ** 0.45 - 0.099));
   assert.ok(Math.abs(decoded[0] - limitedLuma) <= 2, `Decoded luma ${decoded[0]} should be near ${limitedLuma}.`);
 });
+
+test('a render shared among processor cores writes the same frames, and falls back when the project on disk has changed', async t => {
+  const { loadProject } = await import('../src/project.mjs');
+  const { render } = await import('../src/jobs.mjs');
+  const frames = (workers, change) => {
+    const { root } = fixture(t);
+    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('"film/shutter.mp4" at 10fps', '"film/shutter.mp4" at 50fps'));
+    const project = loadProject(root);
+    // A worker loads the project from disk; after this edit it loads a different film and must not answer for this one.
+    if (change) writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('"#ff0000"', '"#00ff00"'));
+    process.env.RIFFGLASS_RENDER_WORKERS = workers;
+    t.after(() => delete process.env.RIFFGLASS_RENDER_WORKERS);
+    const result = render(project, project.target('Shutter'), { range: '0:9', size: '160x90' });
+    return Array.from({ length: 9 }, (_, index) => readFileSync(join(root, result.sequence, `frame-${String(index).padStart(6, '0')}.png`)).toString('base64'));
+  };
+  const alone = frames('1');
+  assert.equal(new Set(alone).size > 2, true);
+  assert.deepEqual(frames('3'), alone);
+  assert.deepEqual(frames('3', true), alone);
+});
