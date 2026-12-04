@@ -58,6 +58,11 @@ function fail(error) {
   problem.dataset.line = error.line ?? '';
   problem.dataset.file = elsewhere;
   problem.dataset.column = error.column ?? '';
+  // With no picture yet there is nothing to play or download, and the dark box needs a word.
+  if (!shown) {
+    transport.hidden = $('download').hidden = true;
+    note.textContent = fileNote ?? 'Nothing is drawn yet: the code has a problem, shown under it.';
+  }
 }
 
 const frame = () => { if (shown?.kind === 'mesh' || shown?.kind === 'film') ask({ time: Number(time.value), orbit }); };
@@ -318,6 +323,21 @@ async function addFiles(list) {
   run();
 }
 $('add').addEventListener('click', () => $('picked').click());
+$('new').addEventListener('click', () => {
+  if (files.size === fileLimit) return void (note.textContent = fileNote = `The playground holds up to ${fileLimit} files.`);
+  const asked = prompt('Name of the new source file, ending in .rg', 'parts.rg')?.trim();
+  if (!asked) return;
+  const name = /\.rg$/i.test(asked) ? asked : `${asked}.rg`;
+  if (!/^[A-Za-z0-9_-]+\.rg$/.test(name) || name === 'main.rg' || files.has(name)) {
+    return void (note.textContent = fileNote = `${name}: a new file needs a name of letters, digits, - and _ that is not taken.`);
+  }
+  files.set(name, { text: '' });
+  note.textContent = fileNote = undefined;
+  unlink();
+  keep(`file:${name}`, files.get(name));
+  openFile(name);
+  source.focus();
+});
 $('picked').addEventListener('change', () => {
   addFiles([...$('picked').files]);
   $('picked').value = '';
