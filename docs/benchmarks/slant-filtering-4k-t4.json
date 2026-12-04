@@ -1,0 +1,26 @@
+{
+  "scene": "One 60 m floor to the horizon with color, normal, surface, glow and shade images of 512 pixels, lit by a sun and a sky, no shadows",
+  "width": 3840,
+  "height": 2160,
+  "device": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "batches": 50,
+  "framesPerBatch": 50,
+  "note": "Milliseconds per frame, each batch closed by reading a pixel back. 8 reads is the shipped shader; 1 is the shader before slanted filtering; 64 is a control.",
+  "frameMs": {
+    "reads1": {
+      "p5": 0.76,
+      "p50": 0.78,
+      "p95": 0.814
+    },
+    "reads8": {
+      "p5": 0.868,
+      "p50": 0.898,
+      "p95": 0.934
+    },
+    "reads64": {
+      "p5": 1.21,
+      "p50": 1.244,
+      "p95": 1.276
+    }
+  }
+}
