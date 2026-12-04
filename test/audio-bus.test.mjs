@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { createAudioMeter, describeAudioMeter, hearLoudness } from '../src/artifacts.mjs';
 import { core, hash, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -98,6 +99,7 @@ test('routes audio and automation through a retimed trim and rejoins every stem 
   }
   assert.deepEqual(whole.meters.stems.effects.peakDbfs, [Number((20 * Math.log10(6000 / 32767)).toFixed(6)), null]);
   assert.deepEqual(whole.meters.master.clippedSamples, [0, 0]);
+  assert.equal(typeof whole.meters.master.loudnessLufs, 'number');
   const manifest = JSON.parse(wav(whole.manifest));
   assert.deepEqual(manifest.profile.meters, whole.meters);
   const warm = run(...args);
@@ -152,4 +154,36 @@ test('delivers PCM stems with an MP4 while keeping AAC priming outside the timel
   const batch = JSON.parse(job.stdout);
   assert.deepEqual(batch.variants.map(({ status }) => status), ['succeeded', 'invalid']);
   assert.ok(existsSync(join(root, batch.variants[0].delivery.stems.dialogue)));
+});
+
+test('measures programme loudness as BS.1770 gates it, however the sound arrives in blocks', () => {
+  const rate = 48_000;
+  const tone = (seconds, hertz, decibels) => Float64Array.from({ length: Math.round(rate * seconds) },
+    (_, index) => 10 ** (decibels / 20) * Math.sin(2 * Math.PI * hertz * index / rate));
+  const joined = (...parts) => {
+    const whole = new Float64Array(parts.reduce((sum, part) => sum + part.length, 0));
+    parts.reduce((at, part) => (whole.set(part, at), at + part.length), 0);
+    return whole;
+  };
+  const measure = (left, right = left, block = left.length) => {
+    const meter = createAudioMeter();
+    for (let at = 0; at < left.length; at += block) hearLoudness(meter, rate, left.subarray(at, at + block), right.subarray(at, at + block));
+    return describeAudioMeter(meter).loudnessLufs;
+  };
+  const near = (value, expected, message) => assert.ok(Math.abs(value - expected) <= 0.1, `${message}: ${value} vs ${expected}`);
+  // EBU Tech 3341: a 1 kHz tone at -23 dBFS in both channels reads -23 LUFS; in one channel alone it is 3 LU less.
+  const reference = tone(20, 1000, -23);
+  near(measure(reference), -23, 'a stereo tone');
+  near(measure(reference, new Float64Array(reference.length)), -26.01, 'one channel');
+  assert.equal(measure(reference, reference, 7001), measure(reference), 'uneven blocks change nothing');
+  // Tech 3341 case 3: quieter stretches before and after fall under the relative gate.
+  near(measure(joined(tone(10, 1000, -36), tone(60, 1000, -23), tone(10, 1000, -36))), -23, 'the relative gate');
+  // Silence between two tones is left out, so the pause does not lower the reading.
+  near(measure(joined(reference, new Float64Array(rate * 20), reference)), -23, 'the absolute gate');
+  // Low notes count for less than their level, as BS.1770 weighs them.
+  assert.ok(measure(tone(10, 40, -23)) < -28, 'a 40 Hz tone reads well under its level');
+  // Samples beyond full scale are measured as written.
+  near(measure(tone(10, 1000, 20)), measure(Float64Array.from(tone(10, 1000, 20), value => Math.max(-1, Math.min(1, value)))), 'clipping');
+  assert.equal(measure(tone(0.3, 1000, -23)), null);
+  assert.equal(measure(new Float64Array(rate)), null);
 });

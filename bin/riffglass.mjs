@@ -341,7 +341,11 @@ try {
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
             result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` :
             result.shot !== undefined ? `shot ${result.shot} · frames ${result.range[0]}–${result.range[1] - 1} at ${result.rate} fps` : `${result.frames} timeline frames at ${result.rate} fps`;
-          report(result, [`${result.output ?? result.sequence} · ${info}`,
+          const heard = result.meters?.master;
+          const peak = heard && Math.max(...heard.peakDbfs.filter(value => value !== null));
+          const sound = heard?.loudnessLufs == null ? [] : [`sound · ${heard.loudnessLufs.toFixed(1)} LUFS, peak ${peak.toFixed(1)} dBFS`
+            + (heard.clippedSamples.some(Boolean) ? `, ${Math.max(...heard.clippedSamples)} samples clipped` : '')];
+          report(result, [`${result.output ?? result.sequence} · ${info}`, ...sound,
             ...Object.values(result.subtitles ?? {}), ...Object.values(result.stems ?? {})].join('\n'));
           break;
         }

@@ -115,13 +115,70 @@ function levelsAt(index, { fades, curves }, levels) {
   levels[1] = right;
 }
 
-export const createAudioMeter = () => ({ samplePeak: [0, 0], clippedSamples: [0, 0] });
+export const createAudioMeter = () => ({ samplePeak: [0, 0], clippedSamples: [0, 0], loudness: null });
 
-export function describeAudioMeter({ samplePeak, clippedSamples }) {
+// The two filters of ITU-R BS.1770 that weigh sound as hearing does: a high shelf, then a high-pass.
+function hearingFilters(sampleRate) {
+  const stage = (frequency, quality, gain) => {
+    const k = Math.tan(Math.PI * frequency / sampleRate);
+    const high = 10 ** (gain / 20);
+    const band = high ** 0.4996667741545416;
+    const a0 = 1 + k / quality + k * k;
+    const b = gain ? [(high + band * k / quality + k * k) / a0, 2 * (k * k - high) / a0, (high - band * k / quality + k * k) / a0] : [1, -2, 1];
+    return [...b, 2 * (k * k - 1) / a0, (1 - k / quality + k * k) / a0];
+  };
+  return [stage(1681.974450955533, 0.7071752369554196, 3.999843853973347), stage(38.13547087602444, 0.5003270373238773, 0)];
+}
+
+// Adds mixed samples to the meter's loudness: weighted energy summed over both channels in tenths of a second.
+export function hearLoudness(meter, sampleRate, left, right, count = left.length) {
+  meter.loudness ??= { filters: hearingFilters(sampleRate), memory: new Float64Array(8), tenth: Math.round(sampleRate / 10), filled: 0, energy: 0, tenths: [] };
+  const { filters, memory, tenth, tenths } = meter.loudness;
+  let { filled, energy } = meter.loudness;
+  for (let i = 0; i < count; i++) {
+    for (let channel = 0; channel < 2; channel++) {
+      // What is heard is what is written: samples beyond full scale are held there.
+      let value = Math.max(-1, Math.min(1, channel ? right[i] : left[i]));
+      for (let stage = 0; stage < 2; stage++) {
+        const [b0, b1, b2, a1, a2] = filters[stage];
+        const at = channel * 4 + stage * 2;
+        const out = b0 * value + memory[at];
+        memory[at] = b1 * value - a1 * out + memory[at + 1];
+        memory[at + 1] = b2 * value - a2 * out;
+        value = out;
+      }
+      energy += value * value;
+    }
+    if (++filled === tenth) {
+      tenths.push(energy / tenth);
+      filled = 0;
+      energy = 0;
+    }
+  }
+  meter.loudness.filled = filled;
+  meter.loudness.energy = energy;
+}
+
+// Programme loudness in LUFS as ITU-R BS.1770-4 gates it: 0.4 s blocks every 0.1 s, without those under -70 LUFS,
+// then without those more than 10 LU under the mean of the rest. Null when nothing is left, or under 0.4 s was heard.
+function programmeLoudness(tenths) {
+  const blocks = [];
+  for (let at = 0; at + 4 <= tenths.length; at++) blocks.push((tenths[at] + tenths[at + 1] + tenths[at + 2] + tenths[at + 3]) / 4);
+  const lufs = energy => -0.691 + 10 * Math.log10(energy);
+  const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length;
+  const heard = blocks.filter(energy => energy > 0 && lufs(energy) > -70);
+  if (!heard.length) return null;
+  const floor = lufs(mean(heard)) - 10;
+  return lufs(mean(heard.filter(energy => lufs(energy) > floor)));
+}
+
+export function describeAudioMeter({ samplePeak, clippedSamples, loudness }) {
+  const programme = loudness ? programmeLoudness(loudness.tenths) : null;
   return {
     samplePeak: samplePeak.map(value => Number(value.toFixed(9))),
     peakDbfs: samplePeak.map(value => value > 0 ? Number((20 * Math.log10(value)).toFixed(6)) : null),
     clippedSamples,
+    loudnessLufs: programme === null ? null : Number(programme.toFixed(2)),
   };
 }
 
@@ -206,6 +263,10 @@ function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter } = {}
     }
   }
   const pcm = Buffer.alloc(count * 4);
+  if (meter) {
+    const silence = left ? null : new Float64Array(count);
+    hearLoudness(meter, sampleRate, left ?? silence, right ?? silence, count);
+  }
   if (!left) return pcm;
   for (let i = 0; i < count; i++) {
     if (meter) {
