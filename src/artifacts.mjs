@@ -199,7 +199,7 @@ function wavHeader(count, sampleRate) {
   return header;
 }
 
-function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter } = {}) {
+function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter, gain = 1 } = {}) {
   const count = Number(last - first);
   let left;
   let right;
@@ -260,6 +260,12 @@ function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter } = {}
       levelsAt(firstIndex + i, windows, levels);
       left[i] += levels[0] * leftGain * (leftSample + (media.audio(sample + 1, 0) - leftSample) * interpolation);
       right[i] += levels[1] * rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
+    }
+  }
+  if (left && gain !== 1) {
+    for (let i = 0; i < count; i++) {
+      left[i] *= gain;
+      right[i] *= gain;
     }
   }
   const pcm = Buffer.alloc(count * 4);

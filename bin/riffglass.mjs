@@ -62,6 +62,7 @@ Options:
   --png-only             Save PNGs and WAV without encoding MP4
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
   --stems                Include one sample-aligned WAV for each audio bus
+  --loudness <LUFS>      Bring the film's sound to a programme loudness, -40 to -5 (for example -14)
   --profile <profile>    Package a release (default) or debug desktop game
   --runtime <zip>        Use a local copy of the pinned Electron desktop runtime
   --offline              Package with a verified runtime already on disk
@@ -101,7 +102,12 @@ async function standardInput(limit) {
 }
 
 try {
+  // A loudness is a negative number, which the option parser would take for another option.
+  const words = process.argv.slice(2);
+  const level = words.indexOf('--loudness');
+  if (level >= 0 && /^-\d/.test(words[level + 1] ?? '')) words.splice(level, 2, `--loudness=${words[level + 1]}`);
   const { values, positionals } = parseArgs({
+    args: words,
     allowPositionals: true,
     options: {
       project: { type: 'string', short: 'p' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
@@ -109,7 +115,7 @@ try {
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
-      'audio-only': { type: 'boolean' }, stems: { type: 'boolean' },
+      'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
@@ -135,7 +141,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
         command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
@@ -173,6 +179,12 @@ try {
       if (values[option] === undefined) continue;
       if (!/^\d{1,3}$/.test(values[option])) throw new Diagnostic('RG000', `--${option} takes an integer.`);
       settings[option] = Number(values[option]);
+    }
+    if (values.loudness !== undefined) {
+      if (!/^-\d{1,2}(\.\d)?$/.test(values.loudness) || Number(values.loudness) < -40 || Number(values.loudness) > -5) {
+        throw new Diagnostic('RG000', '--loudness takes a level from -40 to -5 LUFS, such as -14 or -23.');
+      }
+      settings.loudness = Number(values.loudness);
     }
     if (values['audio-only'] && (values.portrait || values['png-only'] ||
         ['size', 'preset', 'spatial', 'temporal', 'shutter', 'renderer', 'chrome'].some(option => values[option] !== undefined))) {
@@ -343,7 +355,10 @@ try {
             result.shot !== undefined ? `shot ${result.shot} · frames ${result.range[0]}–${result.range[1] - 1} at ${result.rate} fps` : `${result.frames} timeline frames at ${result.rate} fps`;
           const heard = result.meters?.master;
           const peak = heard && Math.max(...heard.peakDbfs.filter(value => value !== null));
-          const sound = heard?.loudnessLufs == null ? [] : [`sound · ${heard.loudnessLufs.toFixed(1)} LUFS, peak ${peak.toFixed(1)} dBFS`
+          const set = result.meters?.loudness;
+          const change = !set || set.measuredLufs === null ? '' : ` (${set.gainDb >= 0 ? 'raised' : 'lowered'} ${Math.abs(set.gainDb).toFixed(1)} dB`
+            + `${set.limited ? `, short of ${set.targetLufs} LUFS to keep peaks under -1 dBFS` : ''})`;
+          const sound = heard?.loudnessLufs == null ? [] : [`sound · ${heard.loudnessLufs.toFixed(1)} LUFS, peak ${peak.toFixed(1)} dBFS${change}`
             + (heard.clippedSamples.some(Boolean) ? `, ${Math.max(...heard.clippedSamples)} samples clipped` : '')];
           report(result, [`${result.output ?? result.sequence} · ${info}`, ...sound,
             ...Object.values(result.subtitles ?? {}), ...Object.values(result.stems ?? {})].join('\n'));

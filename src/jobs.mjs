@@ -240,7 +240,8 @@ function renderJob(project, prepared, options, renderer) {
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
     const part = prepared.shot ? [prepared.shot, first, last] : [];
-    const cacheKey = options.stems || prepared.shot ? hash(JSON.stringify([key, ...(options.stems ? ['stems'] : []), ...part])) : key;
+    const level = options.loudness === undefined ? [] : ['loudness', options.loudness];
+    const cacheKey = options.stems || prepared.shot || level.length ? hash(JSON.stringify([key, ...(options.stems ? ['stems'] : []), ...part, ...level])) : key;
     return deliver(project, timeline, plan, fps,
       { ...info, ...(prepared.shot && { shot: prepared.shot, range: [first, last] }), layout, sampleRate: audioRate, sequence: folder, cacheKey },
       prepared.shot ? `${base}.${prepared.shot}` : base, framePath(0), options, prepared.subtitleStreams,
@@ -302,7 +303,7 @@ function sweepStaged(filename) {
   }
 }
 
-function writeMixedAudio(project, path, timeline, first, last, bus, staged) {
+function writeMixedAudio(project, path, timeline, first, last, bus, staged, gain = 1) {
   const filename = fileInside(project.root, path, { write: true });
   const temporary = `${filename}.${randomUUID()}.tmp${staged ? '.wav' : ''}`;
   let size = 0;
@@ -311,7 +312,7 @@ function writeMixedAudio(project, path, timeline, first, last, bus, staged) {
   try {
     const descriptor = openSync(temporary, 'wx');
     try {
-      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter })) {
+      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter, gain })) {
         writeFileSync(descriptor, block);
         digest.update(block);
         size += block.length;
@@ -328,21 +329,39 @@ function writeMixedAudio(project, path, timeline, first, last, bus, staged) {
   }
 }
 
-function audioProfile(base, cacheKey, timeline, first, last, includeStems) {
+function audioProfile(base, cacheKey, timeline, first, last, includeStems, loudness) {
   const mix = { kind: 'wave-pcm-s16le', sampleRate: audioRate, channels: 2, sampleRange: [Number(first), Number(last)],
-    panLaw: 'linear-stereo-balance', automation: 'linear', clipping: 'hard', buses: timeline.audioBuses };
+    panLaw: 'linear-stereo-balance', automation: 'linear', clipping: 'hard', buses: timeline.audioBuses,
+    ...(loudness !== undefined && { loudnessTarget: loudness }) };
   const stems = includeStems && mix.buses.length ? Object.fromEntries(mix.buses.map(({ name }) =>
     [name, `${base}.stems/${cacheKey.slice(0, 24)}/${name}.wav`])) : undefined;
   return { mix, ...(stems && { stems }) };
 }
 
-function writeAudioMix(project, audio, timeline, first, last, stems, staged) {
-  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged);
+// The one gain that brings the whole film to a loudness target. It is measured over the whole film, so a range or a
+// shot delivered alone sounds as it does in the film, and it stops short of letting a peak pass -1 dBFS.
+function loudnessGain(timeline, target) {
+  const meter = createAudioMeter();
+  for (const _ of wavBlocks(timeline, audioRate, 0n, sampleBoundary(timeline.duration, audioRate), { meter })) {
+    // The mixer fills the meter as it goes.
+  }
+  const { loudnessLufs, samplePeak } = describeAudioMeter(meter);
+  if (loudnessLufs === null) return { measuredLufs: null, gainDb: 0, limited: false };
+  const wanted = 10 ** ((target - loudnessLufs) / 20);
+  const ceiling = 10 ** (-1 / 20) / Math.max(...samplePeak);
+  const gain = Math.min(wanted, ceiling);
+  return { measuredLufs: loudnessLufs, gainDb: Number((20 * Math.log10(gain)).toFixed(2)), limited: gain < wanted };
+}
+
+function writeAudioMix(project, audio, timeline, first, last, stems, staged, target) {
+  const loudness = target === undefined ? undefined : { targetLufs: target, ...loudnessGain(timeline, target) };
+  const gain = loudness ? 10 ** (loudness.gainDb / 20) : 1;
+  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged, gain);
   const outputs = [[audio.slice(6), master.metadata]];
-  const meters = { master: master.meter };
+  const meters = { master: master.meter, ...(loudness && { loudness }) };
   if (stems) {
     meters.stems = Object.fromEntries(Object.entries(stems).map(([name, path]) => {
-      const result = writeMixedAudio(project, path, timeline, first, last, name, staged);
+      const result = writeMixedAudio(project, path, timeline, first, last, name, staged, gain);
       outputs.push([path.slice(6), result.metadata]);
       return [name, result.meter];
     }));
@@ -360,16 +379,17 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
   const profile = {
     kind: 'wave-pcm-s16le', rate: details.rate, sampleRate: audioRate, channels: 2, range: [first, last],
     sampleRange: [Number(begin), Number(end)],
-    cacheKey: hash(JSON.stringify([plan.fingerprint, first, last, audioRate, 'wave-pcm-s16le', Boolean(options.stems)])),
+    cacheKey: hash(JSON.stringify([plan.fingerprint, first, last, audioRate, 'wave-pcm-s16le', Boolean(options.stems),
+      ...(options.loudness === undefined ? [] : ['loudness', options.loudness])])),
   };
-  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems));
+  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems, options.loudness));
   const delivery = {
     target: details.target, frames: details.frames, rate: details.rate, duration: details.duration,
     ...profile, sampleFrames: Number(end - begin), output, audio: output, manifest,
   };
   const previous = verifiedDelivery(project, manifest, profile, [output, ...Object.values(profile.stems ?? {})]);
   if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
-  const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems);
+  const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems, undefined, options.loudness);
   project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
   return { ...delivery, meters, reusedDelivery: false };
 }
@@ -429,7 +449,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const paths = options.pngOnly ? [audio] : [audio, output];
   const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
   const end = sampleBoundary(last === profile.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
-  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems));
+  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems, options.loudness));
   if (!options.pngOnly) {
     profile.mix.videoAudioCodec = 'aac-lc';
     profile.video = { codec: 'h264', pixelFormat: 'yuv420p', primaries: 'bt709', transfer: 'bt709', matrix: 'bt709',
@@ -444,7 +464,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const staged = [];
   try {
     sweepStaged(fileInside(project.root, audio, { write: true }));
-    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, begin, end, profile.stems, staged);
+    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, begin, end, profile.stems, staged, options.loudness);
     if (!options.pngOnly) {
       const filename = fileInside(project.root, output, { write: true });
       const temporary = `${filename}.${randomUUID()}.tmp.mp4`;

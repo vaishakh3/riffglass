@@ -49,6 +49,7 @@ const renderInput = targetInput.extend({
   renderer: z.enum(['software', 'webgl']).optional(),
   frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
   pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(), stems: z.boolean().optional(),
+  loudness: z.number().min(-40).max(-5).multipleOf(0.1).optional(),
 });
 export const estimateInput = renderInput.extend({ fingerprint: digest.optional() });
 const capturePath = pathName.regex(/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/);
