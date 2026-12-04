@@ -185,7 +185,7 @@ export function serveLanguage(directory) {
   connection.onHover(params => context(params, (file, _, { index }) => {
     const item = index?.at(file, params.position);
     if (!item) return null;
-    return { contents: { language: 'riffglass', value: item.symbol ? describe(item.symbol) : item.detail }, range: range(item.loc) };
+    return { contents: { language: 'riffglass', value: item.symbol ? describe(item.type ? { ...item.symbol, type: item.type } : item.symbol) : item.detail }, range: range(item.loc) };
   }));
   connection.onCompletion(params => context(params, (file, _, { index, partialIndex }) => [
     ...(index?.modules.get(file) ?? partialIndex?.modules.get(file) ?? lastIndex?.modules.get(file) ?? []).map(symbol => ({

@@ -14,6 +14,10 @@ export function signature(kind, name, node) {
   if (kind === 'variant' && node.params.length) {
     return `${name}(${node.params.map(parameter => `${parameter.name}: ${displayType(parameter.annotation)}`).join(', ')})`;
   }
+  if (kind === 'enum' && node.variants) {
+    const generic = node.typeParams?.length ? `<${node.typeParams.map(parameter => parameter.value).join(', ')}>` : '';
+    return `enum ${name}${generic} { ${node.variants.map(variant => variant.params.length ? signature('variant', variant.name, variant) : variant.name).join(', ')} }`;
+  }
   return `${kind} ${name}${type ? `: ${displayType(type)}` : ''}`;
 }
 
@@ -34,11 +38,12 @@ export class SymbolIndex {
     this.#add(definition, { symbol });
   }
 
-  reference(node, loc) {
+  // `type` is what the symbol means at this use, when a generic declaration's parameters are filled in there.
+  reference(node, loc, type) {
     const symbol = this.#nodes.get(node);
     if (!symbol || this.#files.get(loc.file)?.get(tokenKey(loc))?.symbol === symbol) return;
     symbol.references.push(loc);
-    this.#add(loc, { symbol });
+    this.#add(loc, { symbol, type });
   }
 
   detail(loc, type, unit) {
