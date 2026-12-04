@@ -415,7 +415,10 @@ test('functions call themselves and each other, within the evaluation budget and
   assert.throws(() => run('const Output = fib(40)'), { code: 'RG303', message: 'Evaluation budget exhausted.' });
   // Only functions may form a circle.
   assert.throws(() => run('const A: Int = pick()\nfn pick() -> Int { return A }\nconst Output = A'), { code: 'RG201' });
-  assert.throws(() => run('asset Twig(levels: Int) -> Mesh { return Twig(levels - 1) }\nconst Output = 1'), { code: 'RG201' });
+  // A recipe is a function that returns a mesh, so it may call itself too, to the same depth.
+  const twig = 'asset Twig(levels: Int) -> Mesh {\n if levels == 0 { return box(1m, 1m, 1m) }\n return merge([box(1m, 1m, 1m), Twig(levels - 1).at(0m, 1m, 0m)])\n}';
+  assert.equal(run(`${twig}\nconst Output = Twig(3)`).length, 4);
+  assert.throws(() => run(`${twig}\nconst Output = Twig(64)`), { code: 'RG303', message: /nested more than 64 deep in Twig/ });
   // A recursive call is still checked against the written types.
   assert.throws(() => run('fn bad(n: Int) -> Int { return bad("one") }\nconst Output = bad(1)'), { code: 'RG204' });
 });

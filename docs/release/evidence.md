@@ -37,7 +37,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 
 | ID | Status | Evidence | Open |
 | --- | --- | --- | --- |
-| L01 | Partial | [language tests](../../test/language.test.mjs), [conformance](../../test/conformance.test.mjs) | Recursion is for `fn` only and 64 calls deep. Type parameters cannot be limited to types with fields or operators; recipes and systems take none |
+| L01 | Partial | [language tests](../../test/language.test.mjs), [conformance](../../test/conformance.test.mjs) | Recursion is for `fn` and `asset` only and 64 calls deep. Type parameters cannot be limited to types with fields or operators; recipes and systems take none |
 | L02 | Partial | Unit and control diagnostics in [conformance](../../test/conformance.test.mjs) and [controls](../../test/controls.test.mjs) | Typed transforms and pixel-to-world conversions are not specified as a whole |
 | L03 | Partial | [controls](../../test/controls.test.mjs), [Studio](../../test/studio.test.mjs) | Scene templates with composable modules |
 | L04 | Partial | Indirect host call and tick-context tests in [conformance](../../test/conformance.test.mjs) and [language](../../test/language.test.mjs) | Extension interfaces do not exist |

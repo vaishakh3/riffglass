@@ -96,7 +96,7 @@ Recipes, timing and game rules evaluate with declared inputs. The compiler trace
 
 ### Functions that call themselves
 
-A `fn` may call itself, or two functions may call each other. This is how a value shaped like a tree is built or walked:
+A `fn` or an `asset` recipe may call itself, or two of them may call each other. This is how a value shaped like a tree is built or walked:
 
 ```riffglass
 enum Tree { Leaf(weight: Int), Branch(left: Tree, right: Tree) }
@@ -109,7 +109,7 @@ fn total(tree: Tree) -> Int {
 }
 ```
 
-At most 64 calls can be running inside one another; one more is `RG303`. That is deep enough for any tree that fits in the evaluation budget, and not for stepping through a long list one call per item: use `for` for that. Every call still spends the evaluation budget, so a recursion that never stops ends with `RG303` as a loop would. Only functions may do this. A recipe (`asset`), a constant or a system that depends on itself is `RG201`.
+At most 64 calls can be running inside one another; one more is `RG303`. That is deep enough for any tree that fits in the evaluation budget, and not for stepping through a long list one call per item: use `for` for that. Every call still spends the evaluation budget, so a recursion that never stops ends with `RG303` as a loop would. A recipe (`asset`) may call itself the same way, and a function and a recipe may call each other. A constant, a video, a game or a system that depends on itself is `RG201`.
 
 ### Author inspector controls
 

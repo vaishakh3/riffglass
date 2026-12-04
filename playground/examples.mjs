@@ -58,6 +58,51 @@ fn tree(levels: Int, length: Length) -> Mesh {
 const Tree = tree(4, 1.2m)
 export Tree to "tree.glb"
 `],
+  ['A camera that moves', `// The camera flies a curved path past three keys and keeps looking at the cart, a little behind it.
+const Cart = merge([
+    box(0.9m, 0.3m, 0.5m).at(0m, 0.3m, 0m).paint("#e0503a"),
+    box(0.4m, 0.25m, 0.45m).at(-0.1m, 0.55m, 0m).paint("#f3ead8"),
+    cylinder(0.14m, 0.56m).rotate(90deg, 0deg, 0deg).at(0.28m, 0.14m, 0m).paint("#20242a"),
+    cylinder(0.14m, 0.56m).rotate(90deg, 0deg, 0deg).at(-0.28m, 0.14m, 0m).paint("#20242a")
+])
+const Post = cylinder(0.12m, 1.6m).at(0m, 0.8m, 0m).paint("#c9a45c")
+
+const cart = object3d("cart", Cart, point3(-4m, 0m, 0m)).motion([
+    poseKey(0s, at = point3(-4m, 0m, 0m)),
+    poseKey(1s, at = point3(-4m, 0m, 0m)),
+    poseKey(3s, at = point3(4m, 0m, 0m)),
+    poseKey(4s, at = point3(4m, 0m, 0m))
+], "smooth")
+
+fn from(x: Length, y: Length, z: Length) -> View3D {
+    return perspective(point3(x, y, z), point3(0m, 0.4m, 0m), 38deg)
+}
+
+const world = scene3d([
+    object3d("ground", box(14m, 0.1m, 8m).paint("#31403a"), point3(0m, -0.05m, 0m)),
+    object3d("post-a", Post, point3(-2m, 0m, -1.2m)),
+    object3d("post-b", Post, point3(0m, 0m, 1.2m)),
+    object3d("post-c", Post, point3(2m, 0m, -1.2m)),
+    cart
+], from(-6m, 1.2m, 4m), background = "#9fc0e4")
+    .lit(point3(-2m, 3m, 1.5m), sun = "#fff2dc", sunStrength = 2.4, sky = "#9fc0e4", skyStrength = 0.6)
+    .withShadows()
+
+// Try "straight" instead of "curved", or a lag of 0s.
+video Flyby {
+    sequence [
+        sceneShot(world, 4s)
+            .withViews([
+                viewKey(0s, from(-6m, 1.2m, 4m)),
+                viewKey(2s, from(0m, 3.5m, 6.5m), "inOut"),
+                viewKey(4s, from(6.5m, 1m, 3m), "inOut")
+            ], "curved")
+            .aimedAt("cart", 0.3m, 250ms)
+    ]
+}
+
+export Flyby to "flyby.mp4" at 30fps
+`],
   ['Images from code', `// Pattern images are made by code, so a textured scene needs no files.
 input wall: Texture = bricks(128, 8)
 input wallBumps: Texture = relief(wall, -3)
