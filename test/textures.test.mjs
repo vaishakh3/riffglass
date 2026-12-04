@@ -695,5 +695,66 @@ export Soft to "soft.glb"
   assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
   const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
   assert.deepEqual(document.textures, [{ source: 0, sampler: 1 }]);
-  assert.deepEqual(document.samplers[1], { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 });
+  assert.deepEqual(document.samplers[1], { magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 });
+});
+
+test('a smoothed image drawn smaller than its pixels is read from its half-size copies, in the film renderer and WebGL', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  // A slow wave across the image with a one-texel checker on top: the checker averages out of every half-size copy.
+  const wave = x => 128 + 60 * Math.sin(2 * Math.PI * (x + 0.5) / 256);
+  const weave = new Uint8Array(256 * 256 * 4);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) weave.set([Math.round(wave(x) + ((x + y) & 1 ? 40 : -40)), (x + y) & 1 ? 255 : 0, 128, 255], (y * 256 + x) * 4);
+  }
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(weave), width: 256, height: 256, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), weave]);
+  const file = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(file, bytes);
+  writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8') + `
+input weave: Texture = textureFile("${file}")
+const Woven = plain.withTexture(weave).smoothTextures()
+fn facing(mesh: Mesh, turn: Angle) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m), yaw = turn)], camera, background = "#000000")
+        .lit(point3(0m, 0m, 1m), sun = "#ffffff", sunStrength = 1, sky = "#ffffff", skyStrength = 0)
+}
+video Far { sequence [sceneShot(facing(Woven, 0deg), 1s), sceneShot(scene3d([object3d("panel", Woven, point3(0m, 0m, 0m))], camera), 1s), sceneShot(facing(Woven, 50deg), 1s)] }
+export Far to "far.mp4" at 30fps
+`);
+  const project = loadProject(root);
+  const levels = graphics.mipLevels({ width: 256, height: 256, rgba: Buffer.from(weave).toString('base64') });
+  assert.deepEqual(levels.map(level => level.width), [256, 128, 64, 32, 16, 8, 4, 2, 1]);
+  assert.ok(levels[1].pixels.every((value, at) => at % 4 !== 1 || value === 128), 'The checker averages to mid-grey in the first copy.');
+
+  const edit = core.timeline(project.plan(project.target('Far')).value);
+  const film = time => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(time)));
+    return (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  // The panel spans 80 pixels, so a pixel covers 3.2 texels: between the second and third copies, where the checker
+  // is gone from green and red follows the wave. Read without the copies, green would be a blend of 0 and 255.
+  const spots = [[50, 30], [61, 47], [80, 60], [97, 74], [110, 90]];
+  for (const time of [0.5, 1.5]) {
+    const shown = film(time);
+    for (const [x, y] of spots) {
+      const [red, green, blue] = shown(x, y);
+      // The unlit shot shades the face, so there the checks are relative to blue, which is 128 across the image.
+      const shade = time < 1 ? 1 : blue / 128;
+      assert.ok(Math.abs(green - 128 * shade) <= 1 && Math.abs(blue - 128 * shade) <= 1, `Film at ${time}s, ${x},${y}: green ${green}, blue ${blue}`);
+      assert.ok(Math.abs(red - wave((x + 0.5 - 40) / 80 * 256 - 0.5) * shade) <= 3, `Film at ${time}s, ${x},${y}: red ${red}`);
+    }
+  }
+
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const times = [0.5, 1.5, 2.5];
+  const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
+  for (const [index, picture] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(picture));
+    const soft = film(times[index]);
+    for (const [x, y] of index === 2 ? [[66, 40], [74, 52], [80, 60], [86, 68], [92, 80]] : spots) {
+      const [hard, wanted] = [[0, 1, 2].map(channel => raw[y * stride + x * size + channel]), soft(x, y)];
+      assert.ok(hard.every((value, channel) => Math.abs(value - wanted[channel]) <= 3), `Shot ${index} at ${x},${y}: WebGL ${hard}, film ${wanted}`);
+    }
+  }
 });

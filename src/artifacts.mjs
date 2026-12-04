@@ -295,7 +295,7 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
     materials, accessors, bufferViews, buffers: [{ byteLength }],
     ...(images.length && { images, textures,
       samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 },
-        ...(textures.some(texture => texture.sampler) ? [{ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 }] : [])],
+        ...(textures.some(texture => texture.sampler) ? [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }] : [])],
     }),
   }));
   const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
