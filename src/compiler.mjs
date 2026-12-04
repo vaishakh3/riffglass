@@ -212,6 +212,9 @@ export function compile(entry, read, semantic, resolvePackage) {
           lookup(name, owner(decl), parameter)) {
         fail('RG203', `Type parameter ${name} repeats an existing type or declaration name.`, parameter);
       }
+      if (parameter.bound && parameter.bound.value !== 'Equal') {
+        fail('RG203', `A type parameter can be limited to Equal, as in ${name}: Equal. ${parameter.bound.value} is not a limit.`, parameter.bound);
+      }
     }
     if (decl.result) decl.result = checkAnnotation(decl, 'result');
     if (decl.annotation) decl.annotation = checkAnnotation(decl, 'annotation');
@@ -347,21 +350,28 @@ export function compile(entry, read, semantic, resolvePackage) {
     for (const [name, type] of hints) if (!inferred.has(name) || (inferred.get(name) === 'Int' && type === 'Float')) inferred.set(name, type);
     const unknown = signature.typeParams.find(parameter => !inferred.has(parameter.value));
     if (unknown) fail('RG203', `Cannot infer type ${unknown.value} from these arguments.`, node);
+    for (const parameter of signature.typeParams) {
+      if (parameter.bound && !comparable(inferred.get(parameter.value), ctx.decl)) {
+        fail('RG207', `${parameter.value} must be a type that == can compare, and ${display(inferred.get(parameter.value))} is not.`, node);
+      }
+    }
     return substitute(signature.result);
   }
 
   // Types whose values == and != can tell apart: plain values, and lists, options, results, records and enums of them.
-  function comparable(type, seen = new Set()) {
+  function comparable(type, within, seen = new Set()) {
     if ([...scalars, ...quantities, 'String', 'Bool', 'EntityId', 'Entity', 'Fps'].includes(type)) return true;
+    // A type parameter can be compared inside a function that asks for one that can.
+    if (inside(type, 'Var')) return Boolean(within?.typeParams?.find(parameter => parameter.value === inside(type, 'Var'))?.bound);
     if (seen.has(type)) return true;
     seen.add(type);
     for (const outer of ['List', 'Option', 'Result']) {
-      if (inside(type, outer) !== undefined) return genericArguments(inside(type, outer)).every(part => comparable(part, seen));
+      if (inside(type, outer) !== undefined) return genericArguments(inside(type, outer)).every(part => comparable(part, within, seen));
     }
     const record = declarations.get(nominalId(type, 'Record'));
-    if (record?.kind === 'record') return record.params.every(field => comparable(filled(type, 'Record')(field.annotation), seen));
+    if (record?.kind === 'record') return record.params.every(field => comparable(filled(type, 'Record')(field.annotation), within, seen));
     if (declarations.get(nominalId(type, 'Enum'))?.kind === 'enum') {
-      return enumVariants(type).every(variant => variant.params.every(field => comparable(field.annotation, seen)));
+      return enumVariants(type).every(variant => variant.params.every(field => comparable(field.annotation, within, seen)));
     }
     return false;
   }
@@ -369,9 +379,9 @@ export function compile(entry, read, semantic, resolvePackage) {
   function binary(node, ctx) {
     const { op } = node;
     const left = expression(node.left, ctx);
-    const whole = ['==', '!='].includes(op) && /^(List|Option|Result|Record|Enum)</.test(left) && !left.includes('Var<');
+    const whole = ['==', '!='].includes(op) && /^(List|Option|Result|Record|Enum|Var)</.test(left);
     const right = expression(node.right, ctx, whole ? left : undefined);
-    if (whole && left === right && comparable(left)) {
+    if (whole && left === right && comparable(left, ctx.decl)) {
       node.whole = true;
       return 'Bool';
     }

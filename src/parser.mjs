@@ -253,7 +253,13 @@ export function parse(file, source) {
       const { value: name, loc: nameLoc } = expect('name');
       const decl = { kind, name, nameLoc, pub, loc };
       if (['asset', 'fn', 'rule', 'on', 'event', 'record', 'system', 'message'].includes(kind)) {
-        if (['fn', 'record'].includes(kind) && take('<')) decl.typeParams = commaList('>', () => expect('name'));
+        if (['fn', 'record'].includes(kind) && take('<')) {
+          decl.typeParams = commaList('>', () => {
+            const parameter = expect('name');
+            // fn same<T: Equal>(…) asks for a type that == can compare.
+            return kind === 'fn' && take(':') ? { ...parameter, bound: expect('name') } : parameter;
+          });
+        }
         expect('(');
         decl.params = commaList(')', parameter);
         if (['asset', 'fn', 'system'].includes(kind)) {
