@@ -4,6 +4,7 @@ import { createGraphics } from './graphics.mjs';
 import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
+import { shapeAmount, shapeSlope } from './shapes.mjs';
 
 export const graphics = createGraphics(filmText);
 
@@ -122,6 +123,7 @@ export function meshBuffers(mesh) {
     normals: Float32Array.from(normals),
     ...(uvs && { uvs: Float32Array.from(uvs) }),
     ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
+    ...(shapes.length && mesh.some(part => part.shapeClips) && { shapeClips: mesh.find(part => part.shapeClips).shapeClips }),
     ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
     min, max,
     groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
@@ -178,7 +180,7 @@ export function linearColor(hex) {
   });
 }
 
-export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes }, name) {
+export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
@@ -281,6 +283,29 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
         channels: tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: 'rotation' } })) }];
     });
     if (clips.length) animations = clips;
+  }
+
+  if (shapeClips) {
+    // One weights channel per clip, keyed at every time any of its shapes is keyed. A shape the clip does not key stays at 0.
+    // With a smooth track the keys carry their slopes, so the cubic between two keys is the eased curve exactly.
+    animations = [...animations ?? [], ...shapeClips.map(clip => {
+      const times = [...new Set(clip.tracks.flatMap(track => track.keys.map(key => key.time)))].sort((a, b) => a - b);
+      const tracks = shapes.map(shape => clip.tracks.find(track => track.shape === shape.name));
+      const cubic = times.length > 1 && clip.tracks.some(track => track.easing === 'smooth');
+      const row = (time, read) => tracks.map(track => track ? read(track, time) : 0);
+      const values = times.flatMap(time => [
+        ...(cubic ? row(time, (track, at) => shapeSlope(track, at, false)) : []),
+        ...row(time, shapeAmount),
+        ...(cubic ? row(time, (track, at) => shapeSlope(track, at, true)) : []),
+      ]);
+      return { name: clip.name,
+        samplers: [{
+          input: accessor(Float32Array.from(times), 'SCALAR', 1, 5126, undefined, { min: [Math.fround(times[0])], max: [Math.fround(times.at(-1))] }),
+          output: accessor(Float32Array.from(values), 'SCALAR', 1, 5126),
+          interpolation: cubic ? 'CUBICSPLINE' : 'LINEAR',
+        }],
+        channels: [{ sampler: 0, target: { node: 0, path: 'weights' } }] };
+    })];
   }
 
   for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, soft, material, unwrapped } of groups) {

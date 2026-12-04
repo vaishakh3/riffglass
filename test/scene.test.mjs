@@ -934,3 +934,50 @@ export Shapes to "shapes.mp4" at 30fps
   refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 2.5)])', 'RG302', /from -1 to 2/);
   refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).withDetail(5m, Head)', 'RG308', /levels of detail/);
 });
+
+test('a 3D game shows keyed shapes on game time and its take records each shown mesh without the shape records', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const cargo = 'object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)';
+  assert.ok(source.includes(cargo));
+  writeFileSync(join(root, 'main.rg'), `${source.replace(cargo, `${cargo},\n        object3d("buoy", Buoy, point3(-3m, 0m, -3m)).shaping("tall", [shapeKey(0s, 0), shapeKey(1s, 1)])`)}\nconst Buoy = sphere(0.5m).withShape("tall", sphere(0.5m).scale(1, 3, 1))\n`);
+  const project = loadProject(root);
+  const built = build(project, project.target('DockingBay'));
+  assert.match(readFileSync(join(root, built.output), 'utf8'), /startAuthoredPlayer/);
+  const recorded = capture(project, 'DockingBay', 'takes/buoy.take', undefined, 'solve.json');
+  assert.equal(capture(project, 'DockingBay', 'takes/again.take', undefined, 'solve.json').content, recorded.content);
+  const text = readFileSync(join(root, recorded.output), 'utf8');
+  assert.ok(!text.includes('"shapes"'));
+  const take = JSON.parse(text);
+  assert.equal(take.tickRate, 12);
+  // The half-metre ball reaches 0.5m × (1 + 2 × amount) in y, and the amount is the game time in seconds up to 1.
+  for (const [tick, [, , objects]] of take.samples.entries()) {
+    const mesh = take.scene.assets[objects.find(([id]) => id === 'buoy')[1]];
+    const top = Math.max(...mesh.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point[1] + part.center[1]))));
+    const wanted = 0.5 * (1 + 2 * Math.min(1, (take.startTick + tick) / 12));
+    assert.ok(Math.abs(top - wanted) < 1e-9, `Tick ${tick}: top at ${top}m against ${wanted}m.`);
+  }
+});
+
+test('playing() shows a shape clip of the mesh from its start time and holds its ends', t => {
+  const root = workspace(t);
+  const write = node => writeFileSync(join(root, 'main.rg'), `
+const Head = sphere(1m).withShape("tall", sphere(1m).scale(1, 2, 1)).withShapeClip("grow", "tall", [shapeKey(0s, 0), shapeKey(2s, 1)])
+const node = ${node}
+const view = perspective(point3(0m, 0m, 9m), point3(0m, 0m, 0m), 30deg)
+video Shapes { sequence [sceneShot(scene3d([node], view), 4s)] }
+export Shapes to "shapes.mp4" at 30fps
+`);
+  write('object3d("head", Head, point3(0m, 0m, 0m)).playing("grow", from = 1s)');
+  const edit = timeline(root, 'Shapes');
+  for (const [seconds, amount] of [[0, 0], [1, 0], [1.5, 0.25], [2, 0.5], [3, 1], [3.9, 1]]) {
+    const { mesh } = at(edit, seconds).objects[0];
+    const top = Math.max(...mesh.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point[1] + part.center[1]))));
+    assert.ok(Math.abs(top - (1 + amount)) < 1e-9, `At ${seconds}s the top is at ${top}m against ${1 + amount}m.`);
+    assert.equal(mesh[0].shapeClips, undefined);
+  }
+  const refused = (node, code, message) => assert.throws(() => { write(node); timeline(root, 'Shapes'); }, { code, message });
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).playing("shrink")', 'RG308', /skinned\(\) or has a clip from withShapeClip/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).playing("grow").withDetail(5m, Head)', 'RG308', /levels of detail/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).playing("grow")', 'RG308', /already keys/);
+});

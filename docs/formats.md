@@ -11,13 +11,14 @@ A `.glb` export is one node with one static mesh.
 | Kept | Dropped or changed |
 | --- | --- |
 | Triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
-| Flat normals, or shared normals after `mesh.smooth()` | Tangents. A normal map cannot be attached. |
+| Flat normals, or shared normals after `mesh.smooth()`; tangents on a mesh with a normal map | |
 | One UV set on textured primitives and on meshes laid out with `unwrap()` | A second UV set and vertex colors |
 | Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
-| `mesh.material()` metallic, roughness and emissive factors | Metallic-roughness, normal, occlusion and emissive textures |
-| Base-color textures as embedded PNG, nearest filtering, edge clamp | Mipmaps, filtering choices and tiling |
+| `mesh.material()` metallic, roughness and emissive factors; normal, surface (metallic-roughness) and glow (emissive) maps as textures | Occlusion textures |
+| Textures as embedded PNG with edge clamp; nearest filtering, or trilinear after `smoothTextures()` | The mipmap images themselves (a reader makes its own) and tiling |
 | Part keys as `extras.riffglassPart` on primitives and materials | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
-| After `mesh.skinned()`: joint nodes, two weighted joints per point, inverse bind matrices, and one rotation animation per `withClip()` | Whether a clip loops; the original keys (a key is added for every 4° of turn); joint translation and scale tracks; morph targets |
+| After `mesh.skinned()`: joint nodes, two weighted joints per point, inverse bind matrices, and one rotation animation per `withClip()` | Whether a clip loops; the original keys (a key is added for every 4° of turn); joint translation and scale tracks |
+| After `mesh.withShape()`: named morph targets with positions and normals, and one weights animation per `withShapeClip()` clip | Keys given to a scene object with `shaping()` |
 | | Collision shapes and sockets. Collision is a separate JSON file. |
 | | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
 

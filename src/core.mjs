@@ -2,8 +2,9 @@ import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
 import { simplify } from './simplify.mjs';
-const shapeLimit = 8;
+import { shapeAmount } from './shapes.mjs';
 import { clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
+const shapeLimit = 8;
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d) {
@@ -285,6 +286,17 @@ export function createCore(collisionFactory = createCollision3d) {
     return poses.get(id);
   }
 
+  function shapeTrack(mesh, shape, keys, easing, loc) {
+    if (!mesh.some(part => part.shapes?.some(entry => entry.name === shape))) {
+      const names = [...new Set(mesh.flatMap(part => part.shapes?.map(entry => entry.name) ?? []))];
+      fault('RG430', `This mesh has no shape named ${shape}.`, loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
+    }
+    if (!['linear', 'smooth'].includes(easing)) fault('RG308', 'Shape easing must be "linear" or "smooth".', loc);
+    if (keys.length < 1 || keys.length > 256) fault('RG308', 'A shape needs 1 to 256 keys.', loc);
+    if (keys.some((key, index) => index && compare(key.time, keys[index - 1].time) <= 0)) fault('RG308', 'Shape keys must be in order of time, each later than the one before.', loc);
+    return { shape, keys: keys.map(key => ({ time: asNumber(key.time), amount: key.amount })), easing };
+  }
+
   function shapedBy(mesh, name, amount) {
     return mesh.map(({ sides, polygons, ...part }) => {
       const moves = part.shapes?.find(shape => shape.name === name)?.moves;
@@ -296,21 +308,14 @@ export function createCore(collisionFactory = createCollision3d) {
 
   // An object with keyed shapes shows its mesh at the amounts of the scene time; equal amounts share one mesh.
   const reshaped = new WeakMap();
-  function shapedMesh(mesh, tracks, time) {
-    const amounts = tracks.map(({ keys, easing }) => {
-      const next = firstAfter(keys, key => compare(key.time, time) <= 0);
-      if (next === 0 || next === keys.length) return keys[Math.max(0, next - 1)].amount;
-      const [before, after] = [keys[next - 1], keys[next]];
-      let phase = asNumber(div(sub(time, before.time), sub(after.time, before.time)));
-      if (easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
-      return before.amount + (after.amount - before.amount) * phase;
-    });
+  function shapedMesh(mesh, tracks, seconds) {
+    const amounts = tracks.map(track => shapeAmount(track, seconds));
     if (!reshaped.has(mesh)) reshaped.set(mesh, new Map());
     const made = reshaped.get(mesh);
     const id = tracks.map((track, index) => `${track.shape}:${amounts[index]}`).join(' ');
     if (!made.has(id)) {
       if (made.size >= 256) made.delete(made.keys().next().value);
-      made.set(id, tracks.reduce((next, track, index) => amounts[index] ? shapedBy(next, track.shape, amounts[index]) : next, mesh));
+      made.set(id, tracks.reduce((next, track, index) => amounts[index] ? shapedBy(next, track.shape, amounts[index]) : next, mesh).map(({ shapes: _, shapeClips: __, ...part }) => part));
     }
     return made.get(id);
   }
@@ -338,7 +343,7 @@ export function createCore(collisionFactory = createCollision3d) {
       }
       world.set(node.id, pose);
       if (!node.mesh) continue;
-      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.shaping ? shapedMesh(node.mesh, node.shaping, time) : node.mesh;
+      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.shaping ? shapedMesh(node.mesh, node.shaping, asNumber(sub(time, node.shapingFrom ?? zero))) : node.mesh;
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
@@ -1476,6 +1481,16 @@ export function createCore(collisionFactory = createCollision3d) {
           const skin = { joints: a.joints, blend: b, clips: [] };
           return transformed(target, point => point).map(part => ({ ...part, skin }));
         }
+        case 'withShapeClip': {
+          if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A clip name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
+          const clips = target.find(part => part.shapeClips)?.shapeClips ?? [];
+          const clip = clips.find(entry => entry.name === a);
+          if (clip?.tracks.some(track => track.shape === b)) fault('RG308', `The clip ${a} already keys the shape ${b}.`, node.loc);
+          if (!clip && clips.length >= clipLimit) fault('RG302', `A mesh has up to ${clipLimit} shape clips.`, node.loc);
+          const track = shapeTrack(target, b, c, d, node.loc);
+          const next = clip ? clips.map(entry => entry === clip ? { ...clip, tracks: [...clip.tracks, track] } : entry) : [...clips, { name: a, tracks: [track] }];
+          return target.map(part => ({ ...part, shapeClips: next }));
+        }
         case 'withClip': {
           const skin = target[0].skin;
           if (!skin || target.some(part => part.skin !== skin)) fault('RG302', 'withClip() needs a mesh made by skinned().', node.loc);
@@ -1723,20 +1738,20 @@ export function createCore(collisionFactory = createCollision3d) {
           return { ...target, light: { ...target.light, exposure: a, tone: b } };
         }
         case 'shaping': {
-          if (!target.mesh?.some(part => part.shapes?.some(shape => shape.name === a))) {
-            const names = [...new Set((target.mesh ?? []).flatMap(part => part.shapes?.map(shape => shape.name) ?? []))];
-            fault('RG430', `This object's mesh has no shape named ${a}.`, node.loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
-          }
           if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          if (target.shapingFrom) fault('RG308', 'This object already plays a shape clip.', node.loc);
           if (target.shaping?.some(track => track.shape === a)) fault('RG308', `This object already keys the shape ${a}.`, node.loc);
-          if (!['linear', 'smooth'].includes(c)) fault('RG308', 'Shape easing must be "linear" or "smooth".', node.loc);
-          if (b.length < 1 || b.length > 256) fault('RG308', 'A shape needs 1 to 256 keys.', node.loc);
-          if (b.some((key, index) => index && compare(key.time, b[index - 1].time) <= 0)) fault('RG308', 'Shape keys must be in order of time, each later than the one before.', node.loc);
-          return { ...target, shaping: [...target.shaping ?? [], { shape: a, keys: b, easing: c }] };
+          return { ...target, shaping: [...target.shaping ?? [], shapeTrack(target.mesh ?? [], a, b, c, node.loc)] };
         }
         case 'playing': {
+          const moving = target.mesh?.find(part => part.shapeClips)?.shapeClips.find(clip => clip.name === a);
+          if (moving) {
+            if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+            if (target.shaping) fault('RG308', 'This object already keys its shapes.', node.loc);
+            return { ...target, shaping: moving.tracks, shapingFrom: b || zero };
+          }
           const clips = target.mesh?.[0]?.skin?.clips;
-          if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);
+          if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
           if (target.detail) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
           return { ...target, play: { clip: a, from: b || zero } };

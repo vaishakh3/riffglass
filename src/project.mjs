@@ -142,8 +142,20 @@ function validBind({ bind, skin, polygons }) {
         Number.isInteger(pair[0]) && pair[0] >= 0 && pair[0] < skin.joints.length && Number.isFinite(pair[1]) && pair[1] >= 0 && pair[1] <= 1)));
 }
 
-function validShapes({ shapes, polygons, kind }) {
-  if (shapes === undefined) return true;
+function validShapeClips({ shapes, shapeClips }) {
+  if (shapeClips === undefined) return true;
+  return Array.isArray(shapes) && Array.isArray(shapeClips) && shapeClips.length >= 1 && shapeClips.length <= 16 &&
+    new Set(shapeClips.map(clip => clip?.name)).size === shapeClips.length && shapeClips.every(clip =>
+      /^[a-z][a-z0-9_-]{0,63}$/.test(clip.name) && Array.isArray(clip.tracks) && clip.tracks.length >= 1 &&
+      new Set(clip.tracks.map(track => track?.shape)).size === clip.tracks.length && clip.tracks.every(track =>
+        shapes.some(shape => shape?.name === track.shape) && ['linear', 'smooth'].includes(track.easing) &&
+        Array.isArray(track.keys) && track.keys.length >= 1 && track.keys.length <= 256 && track.keys.every((key, index) =>
+          Number.isFinite(key?.time) && key.time >= 0 && key.time > (track.keys[index - 1]?.time ?? -1) &&
+          Number.isFinite(key.amount) && key.amount >= -1 && key.amount <= 2)));
+}
+
+function validShapes({ shapes, polygons, kind, shapeClips }) {
+  if (shapes === undefined) return shapeClips === undefined;
   return kind === 'solid' && Array.isArray(shapes) && shapes.length >= 1 && shapes.length <= 8 &&
     new Set(shapes.map(shape => shape?.name)).size === shapes.length && shapes.every(shape =>
       /^[a-z][a-z0-9_-]{0,63}$/.test(shape.name) && Array.isArray(shape.moves) && shape.moves.length === polygons.length &&
@@ -161,7 +173,7 @@ function validParts(parts, textures) {
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) && validShapes(part) :
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 
