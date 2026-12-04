@@ -267,8 +267,6 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .inspect-section {border-top:1px solid var(--edge); margin-top:15px; padding-top:13px}
 .inspect-section h3 {margin-bottom:8px}
 .inspect-list li {color:var(--muted); font:11px/1.85 var(--mono); overflow-wrap:anywhere}
-.inspect-list .scene-node::before {content:""; display:inline-block; width:6px; height:6px; margin-right:8px; border:1px solid var(--accent); vertical-align:1px}
-.inspect-list .scene-node[data-group="true"]::before {background:var(--accent)}
 .source-list {display:grid; gap:3px; margin-top:8px}
 .inspect-link {display:flex; width:100%; align-items:flex-start; justify-content:space-between; gap:7px; text-align:left; color:var(--ink); padding:6px 7px; overflow-wrap:anywhere; font:12px/1.35 var(--mono)}
 .inspect-link-label {color:var(--muted); font-size:10px; white-space:nowrap}
@@ -445,3 +443,12 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
   .track button[aria-current="true"],.cut-nav button:focus-visible,#switcher-results li[aria-selected="true"] {border-color:Highlight}
   .tabs button[aria-selected="true"]::after,.playhead,.playhead::before {forced-color-adjust:none; background:Highlight}
 }
+.scene-tree,.scene-tree ul {margin:0; padding:0; list-style:none}
+.scene-tree [role="treeitem"] {outline:none}
+.scene-row {display:flex; gap:6px; align-items:baseline; min-height:28px; padding-block:4px; border-radius:3px}
+.scene-tree [role="treeitem"][aria-expanded]>.scene-row {cursor:pointer}
+.scene-tree [role="treeitem"]:focus-visible>.scene-row {outline:2px solid var(--signal); outline-offset:-2px}
+.scene-toggle {flex:0 0 12px; color:var(--muted)}
+.scene-name {overflow-wrap:anywhere}
+.scene-where {margin-inline-start:auto; color:var(--muted); font-size:.75rem; text-align:end; font-variant-numeric:tabular-nums}
+.scene-lights {margin:6px 0 0; font-size:.75rem}

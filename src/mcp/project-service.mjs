@@ -200,6 +200,38 @@ export function projectService(directory) {
       cues: subtitles.slice(offset, offset + limit).map(subtitleView) };
   }
 
+  // The scene at one film frame as a tree: every object and group with its parent and its world position at that frame.
+  function hierarchy(target, index, fingerprint) {
+    const { item, plan } = findTarget(target, fingerprint);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    const time = core.frameTime(index, plan.fps);
+    if (core.compare(time, timeline.duration) >= 0) throw new Diagnostic('RG405', `Frame ${index} is past the end of ${item.name}.`);
+    const segment = timeline.segments.find(segment => core.compare(time, segment.end) < 0);
+    const output = { target: item.name, frame: index, time: core.show(time), clip: timeline.segments.indexOf(segment), kind: segment.clip.kind, nodes: [] };
+    if (segment.clip.kind !== 'scene3d') return output;
+    const { clip } = segment;
+    const sceneTime = core.add(clip.start, core.mul(core.sub(time, segment.start), clip.speed));
+    const world = new Map();
+    core.sampleScene(clip.scene, sceneTime, world);
+    const round = value => Number(value.toFixed(4));
+    const light = clip.scene.light;
+    return { ...output, sceneTime: core.show(sceneTime),
+      nodes: clip.scene.nodes.map(node => {
+        const { position, yaw, scale } = world.get(node.id);
+        return { id: node.id, parent: node.parent || null, kind: node.mesh ? 'object' : 'group',
+          position: position.map(round), yaw: round(yaw), scale: round(scale), keys: node.keys?.length ?? 0,
+          ...(node.mesh && { pieces: node.mesh.length, colors: [...new Set(node.mesh.map(piece => piece.color))].slice(0, 6) }),
+          ...(node.play && { clip: node.play.clip }),
+        };
+      }),
+      ...(light && { lights: [
+        { kind: 'sun', color: light.sun, shadows: Boolean(light.shadows) },
+        ...(light.lamps ?? []).map(lamp => ({ kind: lamp.toward ? 'spot' : 'lamp', color: lamp.color, position: lamp.at.map(round) })),
+      ] }),
+    };
+  }
+
   function renderFrame({ item, plan }, index, width, height, timeline) {
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
     timeline ??= core.timeline(plan.value);
@@ -347,7 +379,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, inspect, hierarchy, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
