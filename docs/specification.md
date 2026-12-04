@@ -88,6 +88,7 @@ Every expression has one static type. The only implicit conversion is `Int` to `
 - `Int / Int` yields `Float`: `7 / 2` is `3.5`. `%` keeps the sign of its left operand.
 - Division or remainder by zero is `RG301`.
 - Because `Time` is exact, `100ms + 0.4s == 0.5s` is true, and frame times never drift.
+- `==` and `!=` take two values of one type made only of scalars, quantities, `String`, `Bool`, `Entity`, and lists, options, results, records and enums of those. They compare structurally: fields, variant and payload, and list items in order. Comparing a list costs one unit of evaluation budget per item.
 - Quantities of the same unit add, subtract, and compare. A quantity scales by a scalar. Dividing two quantities of the same unit yields a scalar. Any other combination is `RG207`.
 
 ## Evaluation

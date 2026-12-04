@@ -350,10 +350,31 @@ export function compile(entry, read, semantic, resolvePackage) {
     return substitute(signature.result);
   }
 
+  // Types whose values == and != can tell apart: plain values, and lists, options, results, records and enums of them.
+  function comparable(type, seen = new Set()) {
+    if ([...scalars, ...quantities, 'String', 'Bool', 'EntityId', 'Entity', 'Fps'].includes(type)) return true;
+    if (seen.has(type)) return true;
+    seen.add(type);
+    for (const outer of ['List', 'Option', 'Result']) {
+      if (inside(type, outer) !== undefined) return genericArguments(inside(type, outer)).every(part => comparable(part, seen));
+    }
+    const record = declarations.get(nominalId(type, 'Record'));
+    if (record?.kind === 'record') return record.params.every(field => comparable(filled(type, 'Record')(field.annotation), seen));
+    if (declarations.get(nominalId(type, 'Enum'))?.kind === 'enum') {
+      return enumVariants(type).every(variant => variant.params.every(field => comparable(field.annotation, seen)));
+    }
+    return false;
+  }
+
   function binary(node, ctx) {
-    const left = expression(node.left, ctx);
-    const right = expression(node.right, ctx);
     const { op } = node;
+    const left = expression(node.left, ctx);
+    const whole = ['==', '!='].includes(op) && /^(List|Option|Result|Record|Enum)</.test(left) && !left.includes('Var<');
+    const right = expression(node.right, ctx, whole ? left : undefined);
+    if (whole && left === right && comparable(left)) {
+      node.whole = true;
+      return 'Bool';
+    }
     const scaleLeft = scalars.includes(left);
     const scaleRight = scalars.includes(right);
     const quantityLeft = quantities.includes(left);

@@ -185,6 +185,9 @@ test('a game step may call a function that calls itself, within the depth and th
   const still = play('', '0');
   assert.deepEqual(play(down, 'down(40) - 40'), still);
   assert.throws(() => play(down, 'down(64) - 64'), { code: 'RG303', message: /nested more than 64 deep in down/ });
+  // A step may compare whole records and lists.
+  const whole = 'record Spot(x: Length, tags: List<String>)\nfn alike() -> Int { if Spot(1m, ["a"]) == Spot(1m, ["a"]) && Spot(1m, ["a"]) != Spot(1m, ["b"]) { return 0 } return 1 }';
+  assert.deepEqual(play(whole, 'alike()'), still);
   // A tick has a smaller budget than a constant: fib(25) fits in neither, fib(12) fits in a tick.
   const fib = 'fn fib(n: Int) -> Int { if n < 2 { return n } return fib(n - 1) + fib(n - 2) }';
   assert.deepEqual(play(fib, 'fib(12) - 144'), still);
