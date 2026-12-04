@@ -274,6 +274,33 @@ test('uses the software chase renderer for a textured Rally take and records tha
   assert.deepEqual(readFileSync(join(rallyRoot, result.output)), expected);
 });
 
+test('a repeated image on the rover reaches a Rally take and its chase-view film', t => {
+  const shots = ['', '.repeatTextures(3)'].map(repeat => {
+    const root = mkdtempSync(join(tmpdir(), 'riffglass-rally-repeat-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initializeProject(root, 'rover-rally');
+    const source = join(root, 'main.rg');
+    writeFileSync(source, readFileSync(source, 'utf8').replace('const Scout = scout(radius = wheelRadius)',
+      `input paint: Texture = checker(16, 2, "#ff0000", "#00ff00")\nconst Scout = scout(radius = wheelRadius).withTexture(paint)${repeat}`));
+    const rally = loadProject(root);
+    const take = JSON.parse(readFileSync(join(root, capture(rally, 'TimeTrial3D', 'takes/final.take').output)));
+    assert.deepEqual(take.scene.mesh[0].repeat, repeat ? [3, 3] : undefined);
+    const surface = graphics.raster(320, 180);
+    graphics.draw(surface, core.timeline(rally.plan(rally.target('CheckpointShot')).value).sample(core.one));
+    return surface.pixels;
+  });
+  // Red and green cells change places more often along a row when the image repeats.
+  const turns = pixels => {
+    let count = 0;
+    for (let at = 4; at < pixels.length; at += 4) {
+      const [before, here] = [pixels[at - 4] - pixels[at - 3], pixels[at] - pixels[at + 1]];
+      if (Math.abs(before) > 100 && Math.abs(here) > 100 && before * here < 0) count++;
+    }
+    return count;
+  };
+  assert.ok(turns(shots[0]) > 20 && turns(shots[1]) > turns(shots[0]) * 2, `Cells change ${turns(shots[0])} times once and ${turns(shots[1])} times repeated.`);
+});
+
 // Four normals in a 2 by 2 map: leaning right, leaning left, leaning up the image, and straight out.
 const leans = Uint8Array.of(204, 128, 230, 255, 51, 128, 230, 255, 128, 204, 230, 255, 128, 128, 255, 255);
 
