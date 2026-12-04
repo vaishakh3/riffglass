@@ -46,10 +46,28 @@ Each step adds gravity, then moves the bodies one at a time in list order. A bod
 
 Bodies are axis-aligned boxes and do not rotate. There are no spheres, joints or sleeping, and the order of the list affects the result. A step moves up to 64 bodies and lasts at most 250 ms. Speeds are limited to 1000 m/s per axis. A body that starts inside a solid box or another body raises `RG428`. A game with `saveVersion` can keep `Body` and `Point3` values in its state.
 
+## Walkers
+
+A `Walker` is a character moved by intent instead of forces. `world.walk(walker, x, z, jump, dt, gravity = 9.81, bodies = [], mask = 65535)` advances it one step. Keep it in the game state and call it once per tick. [`ridge.rg`](examples/ridge.rg) is a complete game in which a walker climbs a ramp, jumps a gap and touches a beacon.
+
+| API | Behavior |
+| --- | --- |
+| `walker(at, half, speed = 4m, jump = 1.2m, step = 0.3m)` | Makes a walker box. `speed` is meters per second, `jump` is the height of a held jump, and `step` is the tallest rise it climbs without jumping. |
+| `x`, `z` | The direction to walk, each from −1 to 1. A diagonal is no faster than a straight line. |
+| `jump` | Whether the jump control is held this tick. Pass `input.action`. |
+| `bodies` | Bodies that block the walker and that it can stand on. |
+| `walker.movedTo(at)` | Places the walker at rest. |
+| `walker.at`, `.velocity`, `.grounded`, `.contacts`, `.triggers` | The result of the latest step. `contacts` includes the ground it stands on. |
+| `rampColliders(id, at, half, toward = "x+", steps = 8, layer = 1)` | Fills a box below its diagonal with a staircase that rises toward `"x+"`, `"x-"`, `"z+"` or `"z-"`. Boxes are named `id_0` upward. |
+
+A walker changes direction at once, on the ground and in the air. It climbs any rise up to `step` and stays on the ground when it walks down one. A jump still happens when the control is pressed up to 100 ms after walking off an edge or up to 120 ms before landing. Releasing the control while rising halves the remaining upward speed, so a tap gives a short jump. Holding the control does not jump again on landing.
+
+There are no sloped colliders. A ramp is a staircase, so a walker rises along it in small jumps of `height / steps`; choose enough steps that each rise is under the walker's `step`. Bodies treat a ramp as stairs and do not slide down it. A walker does not push bodies and is not carried by one it stands on; steer a `Body` when the player must push things. `simulate` does not see walkers, so a body can move into one. That body is ignored by the walker until they separate. A game with `saveVersion` can keep a `Walker` in its state.
+
 ## Docking Bay
 
 Docking Bay derives its barricade and gate collision boxes from the visible meshes. Board edges use authored boxes. Switch and dock sensors use layer 4. The authored system opens the gate by choosing the open collision world and emits the same typed docking events used by the film.
 
 An integration test widens the gate from 0.49 m to 0.71 m. It records the stopped cargo position changing from −0.615 m to −0.725 m. The first take and its rendered frame stay byte-identical. Docking Bay converts version 1 saves from grid coordinates to lengths and resumes at the saved tick. Baked takes from the previous build can still be used in the new project. Recorded input replays require their matching build. [Save upgrades](language.md#upgrade-a-save) · [Physics and take test](../test/scene.test.mjs)
 
-The current profile models static axis-aligned colliders, authored kinematic motion, and box bodies that do not rotate. Rotating bodies, other shapes, and joints remain release work. [Release gates](engineering.md)
+The current profile models static axis-aligned colliders, authored kinematic motion, walkers, and box bodies that do not rotate. Rotating bodies, sloped and other shapes, and joints remain release work. [Release gates](engineering.md)

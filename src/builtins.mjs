@@ -84,6 +84,14 @@ export const builtins = {
     parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
     parameter('mass', 'Float', 1), parameter('bounce', 'Float', 0), parameter('friction', 'Float', 0.5),
   ], result: 'Body' },
+  walker: { params: [
+    parameter('at', 'Point3'), parameter('half', 'Point3'),
+    parameter('speed', 'Length', 4), parameter('jump', 'Length', 1.2), parameter('step', 'Length', 0.3),
+  ], result: 'Walker' },
+  rampColliders: { params: [
+    parameter('id', 'String'), parameter('at', 'Point3'), parameter('half', 'Point3'),
+    parameter('toward', 'String', 'x+'), parameter('steps', 'Int', 8), parameter('layer', 'Int', 1),
+  ], result: 'List<BoxCollider>' },
   socket3d: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'Socket3D' },
   joint: { params: [parameter('name', 'String'), parameter('at', 'Point3'), parameter('parent', 'String', '')], result: 'Joint' },
   skeleton: { params: [parameter('joints', 'List<Joint>')], result: 'Skeleton' },
@@ -181,6 +189,13 @@ export const methods = {
     simulate: { params: [
       parameter('bodies', 'List<Body>'), parameter('dt', 'Time'), parameter('gravity', 'Float', 9.81), parameter('mask', 'Int', 65535),
     ], result: 'List<Body>' },
+    walk: { params: [
+      parameter('walker', 'Walker'), parameter('x', 'Float'), parameter('z', 'Float'), parameter('jump', 'Bool'), parameter('dt', 'Time'),
+      parameter('gravity', 'Float', 9.81), parameter('bodies', 'List<Body>', []), parameter('mask', 'Int', 65535),
+    ], result: 'Walker' },
+  },
+  Walker: {
+    movedTo: { params: [parameter('at', 'Point3')], result: 'Walker' },
   },
   Body: {
     withVelocity: { params: [parameter('velocity', 'Point3')], result: 'Body' },
@@ -251,6 +266,10 @@ export const collisionFields = {
   },
   Body: {
     id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
+    grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
+  },
+  Walker: {
+    at: 'Point3', half: 'Point3', velocity: 'Point3', speed: 'Length', jump: 'Length', step: 'Length',
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
