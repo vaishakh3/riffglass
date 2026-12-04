@@ -142,6 +142,15 @@ function validBind({ bind, skin, polygons }) {
         Number.isInteger(pair[0]) && pair[0] >= 0 && pair[0] < skin.joints.length && Number.isFinite(pair[1]) && pair[1] >= 0 && pair[1] <= 1)));
 }
 
+function validShapes({ shapes, polygons, kind }) {
+  if (shapes === undefined) return true;
+  return kind === 'solid' && Array.isArray(shapes) && shapes.length >= 1 && shapes.length <= 8 &&
+    new Set(shapes.map(shape => shape?.name)).size === shapes.length && shapes.every(shape =>
+      /^[a-z][a-z0-9_-]{0,63}$/.test(shape.name) && Array.isArray(shape.moves) && shape.moves.length === polygons.length &&
+      shape.moves.every((corners, index) => Array.isArray(corners) && corners.length === polygons[index].length && corners.every(move =>
+        Array.isArray(move) && move.length === 3 && move.every(value => Number.isFinite(value) && Math.abs(value) <= 2000))));
+}
+
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
@@ -151,8 +160,8 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) :
+    (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) && validShapes(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 

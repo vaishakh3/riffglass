@@ -51,7 +51,16 @@ export function meshBuffers(mesh) {
   const weighting = skin && [];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
+  // A shape is carried as how far each point and its normal move when the shape is fully on.
+  const shapes = [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
   for (const part of mesh) {
+    const turned = shapes.map(({ name }) => {
+      const moves = part.shapes?.find(shape => shape.name === name)?.moves;
+      if (!moves) return undefined;
+      const { sides: _, polygons, shapes: __, ...rest } = part;
+      const moved = polygons.map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => value + moves[face][corner][axis])));
+      return { moves, faces: graphics.faces({ ...rest, polygons: moved }) };
+    });
     const base = part.key ? `${part.key}:${part.color}` : part.color;
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
     const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
@@ -74,12 +83,22 @@ export function meshBuffers(mesh) {
         const position = point.map(Math.fround);
         const uv = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
         const bound = skin?.rig && part.bind[at][index];
-        const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '');
+        const shifts = turned.map(shape => {
+          if (!shape) return [[0, 0, 0], [0, 0, 0]];
+          const after = shape.faces[at].normals?.[index] ?? shape.faces[at].normal;
+          return [shape.moves[at][index].map(Math.fround), after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0)];
+        });
+        const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '')
+          + (shifts.length ? '/' + shifts.join(',') : '');
         if (!vertices.has(key)) {
           vertices.set(key, positions.length / 3);
           positions.push(...position);
           normals.push(...normal);
           uvs?.push(...uv);
+          for (const [slot, [move, turn]] of shifts.entries()) {
+            shapes[slot].positions.push(...move);
+            shapes[slot].normals.push(...turn);
+          }
           if (skin) {
             const pairs = bound ?? weights(skin.joints, point, skin.blend);
             for (let slot = 0; slot < 4; slot++) {
@@ -102,6 +121,7 @@ export function meshBuffers(mesh) {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     ...(uvs && { uvs: Float32Array.from(uvs) }),
+    ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
     ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
     min, max,
     groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
@@ -158,7 +178,7 @@ export function linearColor(hex) {
   });
 }
 
-export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting }, name) {
+export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
@@ -196,6 +216,14 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
     POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
     NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
   };
+  const targets = shapes?.map(shape => {
+    const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    for (const [at, value] of shape.positions.entries()) {
+      low[at % 3] = Math.min(low[at % 3], value);
+      high[at % 3] = Math.max(high[at % 3], value);
+    }
+    return { POSITION: accessor(shape.positions, 'VEC3', 3, 5126, 34962, { min: low, max: high }), NORMAL: accessor(shape.normals, 'VEC3', 3, 5126, 34962) };
+  });
   const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
   const tangent = tangents && accessor(tangents, 'VEC4', 4, 5126, 34962);
   const nodes = [{ name, mesh: 0 }];
@@ -285,12 +313,13 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
       attributes: texture || normalMap || surfaceMap || glowMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,
       indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
+      ...(targets && { targets }),
       ...extras,
     });
   }
   const document = Buffer.from(JSON.stringify({
     asset: { version: '2.0', generator: `Riffglass ${version}` },
-    scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives }],
+    scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) }],
     ...(skins && { skins }), ...(animations && { animations }),
     materials, accessors, bufferViews, buffers: [{ byteLength }],
     ...(images.length && { images, textures,
