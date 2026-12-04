@@ -907,7 +907,7 @@ export function createGraphics(shapeFilmText) {
         if (lit) {
           const record = records.length;
           records.push({
-            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal,
+            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part,
             surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture),
           });
@@ -957,7 +957,22 @@ export function createGraphics(shapeFilmText) {
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
       const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal)) : 1;
-      const color = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z);
+      // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
+      let curve = 0;
+      if (record.surface) {
+        const column = index % width;
+        const pair = [index - (column & 1), index - (column & 1) + 1, index - ((height - 1 - (index - column) / width) & 1 ? -width : 0)];
+        pair.push(pair[2] - width);
+        for (const [from, to] of [[pair[0], pair[1]], [pair[2], pair[3]]]) {
+          if (to % width < from % width || from < 0 || to < 0 || from >= owner.length || to >= owner.length) continue;
+          if (owner[from] < 0 || owner[to] < 0 || records[owner[from]].part !== record.part || records[owner[to]].part !== record.part) continue;
+          const sizes = [from, to].map(at => Math.hypot(varying[at * 5], varying[at * 5 + 1], varying[at * 5 + 2]));
+          for (let axis = 0; axis < 3; axis++) {
+            curve = Math.max(curve, Math.abs(varying[to * 5 + axis] / sizes[1] - varying[from * 5 + axis] / sizes[0]));
+          }
+        }
+      }
+      const color = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z, curve);
       for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
       out[index * 4 + 3] = 255;
     }
@@ -1072,12 +1087,13 @@ export function createGraphics(shapeFilmText) {
       }
       return [r, g, b];
     }
-    return (albedo, normal, toEye, surface, glow, sunlit, depth) => {
+    return (albedo, normal, toEye, surface, glow, sunlit, depth, curve) => {
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
       if (!surface) color = albedo.map((value, channel) => value * (sky[channel] + sun[channel] * facing));
       else {
-        const { metallic, roughness } = surface;
+        const { metallic } = surface;
+        const roughness = Math.min(1, Math.max(surface.roughness, 0.045) + curve);
         const view = Math.max(1e-4, dot(normal, toEye));
         const base = albedo.map(value => 0.04 + (value - 0.04) * metallic);
         // Reflection of an even sky (Karis's analytic fit).
@@ -1090,18 +1106,21 @@ export function createGraphics(shapeFilmText) {
           const half = [0, 1, 2].map(axis => toEye[axis] + light.toSun[axis]);
           const size = Math.hypot(...half);
           const cosine = dot(normal, light.toSun);
-          const alpha = Math.max(roughness, 0.0525) ** 2;
+          const alpha = roughness ** 2;
           const alpha2 = alpha * alpha;
           const peak = Math.max(0, dot(normal, half) / size);
           const spread = peak * peak * (alpha2 - 1) + 1;
           const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
           lobe = alpha2 / (spread * spread) * visible;
-          fresnel = (1 - Math.max(0, dot(toEye, half) / size)) ** 5;
+          const turn = Math.max(0, dot(toEye, half) / size);
+          fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
         }
         color = albedo.map((value, channel) => {
           const matte = value * (1 - metallic);
           const shine = base[channel] + (1 - base[channel]) * fresnel;
-          return (matte + lobe * shine) * sun[channel] * facing + (matte + base[channel] * gain + lift) * sky[channel] + glow[channel];
+          // Light reflected at the surface does not reach the paint below; rough surfaces regain light lost between facets.
+          const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
+          return (matte * (1 - shine) + lobe * shine * regain) * sun[channel] * facing + (matte + base[channel] * gain + lift) * sky[channel] + glow[channel];
         });
       }
       if (haze) {
