@@ -123,12 +123,15 @@ export function createCollision3d(fault) {
   }
 
   function sweep(target, at, half, delta, mask, loc) {
-    let center = vector(at);
-    const extent = positiveHalf(half, loc);
-    let remaining = vector(delta);
+    const { center, blocked, grounded, contacts, triggers } =
+      travel(selected(target, mask, loc), vector(at), positiveHalf(half, loc), vector(delta), loc);
+    return { at: point(center), blockedX: blocked[0], blockedY: blocked[1], blockedZ: blocked[2], grounded, contacts, triggers };
+  }
+
+  function travel(colliders, center, extent, remaining, loc) {
     const destination = plus(center, remaining);
     if (destination.some(value => Math.abs(value) > area)) fail('The requested move must end inside ±10,000m.', loc);
-    const nearby = selected(target, mask, loc).map(collider => {
+    const nearby = colliders.map(collider => {
       const [low, high] = expanded(collider, extent);
       return { id: collider.id, sensor: collider.sensor, low, high };
     });
@@ -139,6 +142,7 @@ export function createCollision3d(fault) {
     const blocked = [false, false, false];
     const contacts = new Set();
     const triggers = new Set();
+    const struck = [];
 
     function sense(travel) {
       for (const { id, low, high } of sensors) {
@@ -168,14 +172,94 @@ export function createCollision3d(fault) {
           if (!normal[axis]) continue;
           blocked[axis] = true;
           remaining[axis] = 0;
+          struck.push({ id, axis });
         }
       }
     }
     sense([0, 0, 0]);
     const grounded = solids.some(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1);
-    return { at: point(center), blockedX: blocked[0], blockedY: blocked[1], blockedZ: blocked[2], grounded,
-      contacts: [...contacts], triggers: [...triggers],
-    };
+    const support = solids.filter(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1).map(({ id }) => id);
+    return { center, blocked, grounded: support.length > 0, contacts: [...contacts], triggers: [...triggers], struck, support };
+  }
+
+  const bodyLimit = 64;
+  const speedLimit = 1_000_000;
+
+  function body(id, at, half, velocity, mass, bounce, friction, loc) {
+    const shape = box(id, at, half, 1, false, loc);
+    const speed = coordinates(velocity).map(value => value * scale || 0);
+    if (!speed.every(value => Math.abs(value) <= speedLimit)) fail('A body moves at up to 1000 m/s per axis.', loc);
+    if (!(mass >= 0.001 && mass <= 1_000_000)) fail('A body has a mass from 0.001 to 1000000.', loc);
+    if (!(bounce >= 0 && bounce <= 1) || !(friction >= 0 && friction <= 1)) fail('Body bounce and friction run from 0 to 1.', loc);
+    const center = shape.low.map((low, axis) => (low + shape.high[axis]) / 2);
+    return { id, at: point(center), half: point(minus(shape.high, center)), velocity: point(speed), mass, bounce, friction, grounded: false, contacts: [], triggers: [], carry: point([0, 0, 0]) };
+  }
+
+  // Bodies move one at a time in list order, each swept against the world and the other bodies,
+  // so no two boxes ever overlap. A struck body takes momentum along the struck axis.
+  function simulate(target, bodies, seconds, gravity, mask, loc) {
+    if (bodies.length > bodyLimit) fail(`A simulation step moves up to ${bodyLimit} bodies.`, loc);
+    if (!(seconds > 0 && seconds <= 0.25)) fail('A simulation step lasts more than 0s and at most 250ms.', loc);
+    if (!(Math.abs(gravity) <= 1000)) fail('Gravity is between −1000 and 1000 m/s².', loc);
+    const fixed = selected(target, mask, loc).filter(collider => !collider.sensor);
+    const sensors = selected(target, mask, loc).filter(collider => collider.sensor);
+    const names = new Set(target.colliders.map(({ id }) => id));
+    const state = bodies.map(item => {
+      if (names.has(item.id)) fail(`Body ${item.id} repeats the ID of a collider or another body.`, loc);
+      names.add(item.id);
+      return { ...item, center: vector(item.at), extent: vector(item.half), speed: coordinates(item.velocity).map(value => value * scale), part: coordinates(item.carry).map(value => value * scale), supported: item.grounded, contacts: new Set(), triggers: new Set() };
+    });
+    const index = new Map(state.map((item, at) => [item.id, at]));
+    const fall = gravity * seconds * scale;
+    const clampSpeed = value => Math.max(-speedLimit, Math.min(speedLimit, value)) || 0;
+    for (const item of state) item.speed[1] = clampSpeed(item.speed[1] - fall);
+    for (const item of state) {
+      const others = state.filter(other => other !== item).map(other =>
+        ({ id: other.id, sensor: false, low: minus(other.center, other.extent), high: plus(other.center, other.extent) }));
+      // Whole millimeters move now. The fraction is carried to the next step so speed is not rounded away.
+      const wanted = item.speed.map((value, axis) => value * seconds + item.part[axis]);
+      const step = wanted.map(value => Math.round(value) || 0);
+      item.part = wanted.map((value, axis) => value - step[axis] || 0);
+      const moved = travel([...fixed, ...sensors, ...others], item.center, item.extent, step, loc);
+      item.center = moved.center;
+      for (const id of moved.contacts) item.contacts.add(id);
+      for (const id of moved.triggers) item.triggers.add(id);
+      for (const axis of axes) {
+        if (!moved.blocked[axis]) continue;
+        item.part[axis] = 0;
+        const hits = moved.struck.filter(hit => hit.axis === axis);
+        const partner = hits.every(hit => index.has(hit.id)) ? state[index.get(hits[0].id)] : undefined;
+        const before = item.speed[axis];
+        // A body that rests on something acts as part of the ground for whatever lands on it.
+        if (partner && !(axis === 1 && before < 0 && partner.supported)) {
+          const spring = Math.max(item.bounce, partner.bounce);
+          const total = item.mass + partner.mass;
+          const closing = before - partner.speed[axis];
+          const shared = (item.mass * before + partner.mass * partner.speed[axis]) / total;
+          item.speed[axis] = clampSpeed(shared - partner.mass * spring * closing / total);
+          partner.speed[axis] = clampSpeed(shared + item.mass * spring * closing / total);
+          partner.contacts.add(item.id);
+        } else {
+          const spring = partner ? Math.max(item.bounce, partner.bounce) : item.bounce;
+          const lively = Math.abs(before) > 4 * Math.abs(fall) + 50;
+          item.speed[axis] = lively ? clampSpeed(-before * spring) : 0;
+        }
+      }
+      item.supported = moved.grounded && gravity >= 0;
+      if (item.supported && item.speed[1] <= 0) {
+        const carrier = moved.support.map(id => state[index.get(id)]).find(Boolean);
+        const grip = item.friction * Math.abs(fall);
+        for (const axis of [0, 2]) {
+          const base = moved.support.length === 1 && carrier ? carrier.speed[axis] : 0;
+          const slip = item.speed[axis] - base;
+          item.speed[axis] = clampSpeed(base + Math.sign(slip) * Math.max(0, Math.abs(slip) - grip));
+        }
+      }
+    }
+    return state.map(({ id, center, half, speed, part, mass, bounce, friction, supported, contacts, triggers }) => ({
+      id, at: point(center), half, velocity: point(speed), mass, bounce, friction, grounded: supported,
+      contacts: [...contacts].sort(), triggers: [...triggers].sort(), carry: point(part),
+    }));
   }
 
   function rayIndex(colliders) {
@@ -247,5 +331,5 @@ export function createCollision3d(fault) {
     }] };
   }
 
-  return { box, fromMesh, world, overlap, sweep, ray };
+  return { box, fromMesh, world, overlap, sweep, ray, body, simulate };
 }

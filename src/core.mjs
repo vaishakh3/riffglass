@@ -795,6 +795,7 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           return { x: a, y: b, z: c };
         case 'boxCollider': return collision.box(a, b, c, d, e, loc);
+        case 'body': return collision.body(a, b, c, { x: 0, y: 0, z: 0 }, d, e, f, loc);
         case 'meshColliders':
           charge(b.length, loc);
           return collision.fromMesh(a, b, c, d, e, loc);
@@ -886,9 +887,21 @@ export function createCore(collisionFactory = createCollision3d) {
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
+        if (node.name === 'simulate') {
+          charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
+          return collision.simulate(target, a, asNumber(b), c, d, node.loc);
+        }
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
+      }
+      if (node.target.type === 'Body') {
+        const { x, y, z } = a;
+        const { id, at, half, velocity, mass, bounce, friction } = target;
+        const speed = node.name === 'push' ? { x: velocity.x + x / mass, y: velocity.y + y / mass, z: velocity.z + z / mass } :
+          node.name === 'withVelocity' ? a : velocity;
+        const moved = collision.body(id, node.name === 'movedTo' ? a : at, half, speed, mass, bounce, friction, node.loc);
+        return node.name === 'movedTo' ? moved : { ...moved, grounded: target.grounded, contacts: target.contacts, triggers: target.triggers, carry: target.carry };
       }
       if (node.target.type.startsWith('List<')) {
         switch (node.name) {

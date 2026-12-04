@@ -76,7 +76,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | V05 | Verified (Linux) | [batch](../../test/batch.test.mjs) | — |
 | V06 | Verified (Linux, macOS, Windows) | [render quality](../../test/render-quality.test.mjs) | — |
 | G01 | Partial | Action input, sensors, typed rules | Components, queries, scene loading, state machines |
-| G02 | Partial | Grid game, 3D swept boxes, raycasts | Tilemaps, rigid bodies, skeletal animation, navigation |
+| G02 | Partial | Grid game, 3D swept boxes, raycasts, non-rotating box bodies with gravity, bounce, friction and momentum exchange (`test/bodies.test.mjs`), clip playback in 3D games | Tilemaps, rotating bodies and other shapes, joints, navigation |
 | G03 | Partial | Saves, remapping, positional sound, authored HUD text and meters in grid and 3D games (`test/grid.test.mjs`, browser check in `test/game-input.test.mjs`) | Menus, settings, localization, HUD in takes and Rally |
 | G04 | Partial | Web packages; native on macOS and Windows in [desktop](../../test/desktop.test.mjs) | Profiling output; Linux native |
 | G05 | Partial | Captures and take pinning | Capture permissions and inspector |
