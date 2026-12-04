@@ -310,7 +310,7 @@ export const methods = {
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
-    withViews: { params: [parameter('keys', 'List<ViewKey>')], result: 'Clip' },
+    withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     aimedAt: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0)], result: 'Clip' },
     travelingWith: { params: [parameter('object', 'String')], result: 'Clip' },
     withCameras: { params: [parameter('keys', 'List<CameraKey>')], result: 'Clip' },
