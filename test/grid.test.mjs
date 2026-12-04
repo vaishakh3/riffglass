@@ -33,6 +33,10 @@ test('runs an authored puzzle with two switches, a blocking gate, and typed comp
   push('down', 2);
   const open = push('action');
   assert.equal(open.events[0].id, 'main.rg#GateOpened');
+  assert.deepEqual(open.hud, [
+    { kind: 'text', text: `Moves ${open.state.moves}`, x: 0.03, y: 0.03, size: 20, color: '#ffffff', align: 'left' },
+    { kind: 'bar', fill: 1, x: 0.72, y: 0.04, width: 0.25, height: 0.03, color: '#b28af0', back: '#202028' },
+  ]);
   assert.equal(open.state.south, true);
   push('up', 2);
   const solved = push('right', 6);
@@ -69,4 +73,21 @@ test('records, verifies, and seeks a grid take without rerunning the game', t =>
   assert.throws(() => replay(project, 'Switchyard', 'takes/drift.replay.json'), {
     code: 'RG406', message: 'Replay first diverges at checkpoint tick 8.',
   });
+});
+
+test('refuses a HUD outside the view, a mistyped hud function, and formats numbers', t => {
+  const { root } = fixture(t);
+  const path = join(root, 'main.rg');
+  const source = readFileSync(path, 'utf8');
+  const hudOf = edited => {
+    writeFileSync(path, edited);
+    const { value, evaluator } = loadProject(root).game('Switchyard');
+    return core.makeAuthoredGame(value, evaluator).snapshot().hud;
+  };
+  const numbered = hudOf(source.replace('"Moves " + text(state.moves)', 'text(-0.004, digits = 2) + "|" + text(2.5) + "|" + text(1.005m / 1m, digits = 1)'));
+  assert.equal(numbered[0].text, '0.00|3|1.0');
+  assert.throws(() => hudOf(source.replace('0.72, 0.04, 0.25', '0.82, 0.04, 0.25')), { code: 'RG302' });
+  assert.throws(() => hudOf(source.replace('align = "center"', 'align = "middle"').replace('if state.done { items', 'if !state.done { items')), { code: 'RG308' });
+  assert.throws(() => hudOf(source.replace('fn yardHud(state: Yard) -> List<HudItem>', 'fn yardHud(state: Yard, extra: Int = 0) -> List<HudItem>')), { code: 'RG203' });
+  assert.throws(() => hudOf(source.replace('"Moves " + text(state.moves)', '"Moves " + state.moves')), { code: 'RG207' });
 });
