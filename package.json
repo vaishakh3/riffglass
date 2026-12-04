@@ -17,6 +17,7 @@
     "benchmark:assets": "node benchmarks/asset-export.mjs",
     "benchmark:delivery": "node benchmarks/delivery-cache.mjs",
     "benchmark:slant": "node benchmarks/slant.mjs",
+    "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
     "benchmark:studio-controls": "node benchmarks/studio-controls.mjs"
   },
