@@ -1097,7 +1097,7 @@ export function createGraphics(shapeFilmText) {
     }
     if (!lit) return;
     const shadow = lit.shadows > 0 && shadowMap(scene);
-    const shader = surfaceShader(lit);
+    const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && spotShadowMap(scene, lamp)));
     const glare = lit.bloom && new Float32Array(width * height * 3);
     const out = surface.pixels;
     const point = [0, 0, 0];
@@ -1170,7 +1170,7 @@ export function createGraphics(shapeFilmText) {
         readTexel(texel, record.shadeMap, record.shadePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.shadeMap));
         open = texel[0] / 255;
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open);
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
       if (glare) {
         glare.set(exposed, index * 3);
         continue;
@@ -1341,6 +1341,85 @@ export function createGraphics(shapeFilmText) {
     return { ...frame, depths, lit };
   }
 
+  // The view from a spot down its aim, as wide as its cone, that its shadows are measured in.
+  function spotFrame(lamp) {
+    const side = cross(Math.abs(lamp.toward[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], lamp.toward);
+    const scale = Math.hypot(...side);
+    const right = side.map(value => value / scale);
+    return { at: lamp.at, toward: lamp.toward, right, up: cross(lamp.toward, right), spread: Math.tan(lamp.angle * Math.PI / 180), reach: lamp.reach,
+      near: lamp.reach / 1000, size: 1024 };
+  }
+
+  // Distance along a spot's aim to the nearest surface in each cell of its view, as a share of its reach.
+  function spotShadowMap(scene, lamp) {
+    const frame = spotFrame(lamp);
+    const { at, toward, right, up, spread, reach, near, size } = frame;
+    const depths = new Float32Array(size * size).fill(1);
+    const seen = corner => {
+      const offset = minus(corner, at);
+      return [dot(offset, right), dot(offset, up), dot(offset, toward)];
+    };
+    const cell = ([x, y, along]) => [(x / (along * spread) * 0.5 + 0.5) * size, (y / (along * spread) * 0.5 + 0.5) * size, 1 / along];
+    const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
+    for (const object of scene.objects) {
+      const sine = Math.sin(object.yaw * Math.PI / 180);
+      const cosine = Math.cos(object.yaw * Math.PI / 180);
+      for (const part of object.mesh) for (const face of faces(part)) {
+        const points = face.points.map(([x, y, z]) => seen([
+          (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
+          (z * cosine - x * sine) * object.scale + object.position[2]]));
+        // Keeps the part of the face in front of the spot.
+        const kept = [];
+        for (let i = 0; i < points.length; i++) {
+          const [from, to] = [points[i], points[(i + 1) % points.length]];
+          if (from[2] >= near) kept.push(from);
+          if ((from[2] >= near) !== (to[2] >= near)) {
+            const share = (near - from[2]) / (to[2] - from[2]);
+            kept.push([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share, near]);
+          }
+        }
+        const corners = kept.map(cell);
+        for (let i = 1; i < corners.length - 1; i++) {
+          const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
+          const area = edge(a, b, c[0], c[1]);
+          if (Math.abs(area) < 1e-10) continue;
+          const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
+          const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
+          for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+              const wa = edge(b, c, x + 0.5, y + 0.5) / area;
+              const wb = edge(c, a, x + 0.5, y + 0.5) / area;
+              const wc = 1 - wa - wb;
+              if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+              // 1 / distance is what runs evenly across the view.
+              const depth = Math.min(1, 1 / (wa * a[2] + wb * b[2] + wc * c[2]) / reach);
+              if (depth < depths[y * size + x]) depths[y * size + x] = depth;
+            }
+          }
+        }
+      }
+    }
+    // The share of nine neighbouring cells that see the spot from a point, moved off its surface by two cells' width there.
+    function lit(point, normal) {
+      const first = dot(minus(point, at), toward);
+      if (first <= near) return 1;
+      const offset = first * spread / size * 4;
+      const [x, y, along] = seen([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+      if (along <= near) return 1;
+      const [column, row] = [Math.floor((x / (along * spread) * 0.5 + 0.5) * size), Math.floor((y / (along * spread) * 0.5 + 0.5) * size)];
+      const reference = along / reach * (1 - 1 / size);
+      let open = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const [u, v] = [column + dx, row + dy];
+          if (u < 0 || v < 0 || u >= size || v >= size || reference <= depths[v * size + u]) open++;
+        }
+      }
+      return open / 9;
+    }
+    return { ...frame, depths, lit };
+  }
+
   // How much of an even white sky a surface reflects in its shine, as [scale on the base reflectance, added amount],
   // on a 16 by 16 grid of roughness by cosine to the eye. Each cell integrates the same lobe direct() uses, so sky
   // and lamp light agree; an analytic fit used before this read up to a fifth low.
@@ -1393,7 +1472,7 @@ export function createGraphics(shapeFilmText) {
   }
 
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
-  function surfaceShader(light) {
+  function surfaceShader(light, covers = []) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
     const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
@@ -1423,8 +1502,9 @@ export function createGraphics(shapeFilmText) {
       }
       return [r, g, b];
     }
-    const lamps = (light.lamps ?? []).map(lamp => ({
+    const lamps = (light.lamps ?? []).map((lamp, index) => ({
       ...lamp,
+      cover: covers[index],
       light: rgba(lamp.color).slice(0, 3).map(code => linear[code] * lamp.strength),
       cone: lamp.toward && Math.cos(lamp.angle * Math.PI / 180),
       inner: lamp.toward && Math.cos(lamp.angle * (1 - lamp.soft) * Math.PI / 180),
@@ -1441,10 +1521,13 @@ export function createGraphics(shapeFilmText) {
       if (lamp.toward) {
         const step = Math.max(0, Math.min(1, (-dot(toLamp, lamp.toward) - lamp.cone) / Math.max(1e-6, lamp.inner - lamp.cone)));
         share *= step * step * (3 - 2 * step);
+        if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet));
       }
       return share;
     }
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1) => {
+    let facet;
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal) => {
+      facet = flat;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
       if (!surface) {
@@ -1545,6 +1628,6 @@ export function createGraphics(shapeFilmText) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, spotFrame, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
     requiresSoftwareRace, skyReflectance, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }

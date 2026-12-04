@@ -741,13 +741,40 @@ test('adds lamps, spots and bloom to a lit scene', t => {
   }
 });
 
+const shadowSpot = (shadows, more = '') => `.withSpot(point3(2m, 4m, 0m), point3(-0.5m, 0m, 0m), "#ffffff", 20, 12m, 35deg, 0.3, ${shadows})${more}.graded(1, "none")`;
+
+test('one spot can cast shadows, as strong as asked', t => {
+  const [none, open, half, full] = ['.graded(1, "none")', shadowSpot(0), shadowSpot(0.5), shadowSpot(1)].map(look => softwarePixels(lookScene(t, { look, metal: 0, rough: 1 })));
+  // Behind the block, seen from the spot, the floor loses the spot's light: all of it, or the asked share.
+  const [dark, lit, between, shaded] = [none, open, half, full].map(pixels => light(pixels(50, 80)[0]));
+  assert.ok(lit > dark * 1.5, `The spot adds too little to test: ${dark} to ${lit}`);
+  assert.ok(Math.abs(shaded - dark) < 0.004, `Full shadow ${shaded}, no spot ${dark}`);
+  assert.ok(Math.abs(between - (dark + lit) / 2) < 0.006, `Half shadow ${between}, between ${dark} and ${lit}`);
+  // Floor the spot sees, and the block's lit top, are unchanged.
+  let [same, darker] = [0, 0];
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 160; x++) {
+      assert.ok(full(x, y)[0] <= open(x, y)[0] && full(x, y)[0] >= none(x, y)[0], `at ${x},${y}`);
+      if (full(x, y)[0] === open(x, y)[0]) same++;
+      else darker++;
+    }
+  }
+  assert.ok(darker > 300 && same > 160 * 160 * 0.8, `${darker} pixels darker, ${same} the same`);
+  assert.deepEqual(full(80, 52), open(80, 52));
+  for (const [look, message] of [[shadowSpot(2), /shadow strength/], [shadowSpot(1, shadowSpot(1)), /One spot/],
+    ['.withSpot(point3(0m, 3m, 0m), point3(0m, 0m, 0m), angle = 80deg, shadows = 1)', /75deg/]]) {
+    assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
 test('draws lamps, spots and bloom in WebGL close to the software frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());
   const scenes = [
     lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffb060", 2, 5m).withSpot(point3(2m, 3m, 2m), point3(1.8m, 0m, 0.5m), "#80a0ff", 8, 9m, 25deg, 0.5)', rough: 0.4 }),
     lookScene(t, { look: '.withBloom(1, 0.2)' }),
-    lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffffff", 3, 5m).withShadows().withBloom(0.8, 0.5).graded(1.2, "aces")', emit: '#ff8020', metal: 0, rough: 0.5 }),
+    lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffffff", 3, 5m).withShadows().withBloom(0.8, 0.5).graded(1.2, "aces")', emit: '#ff8020', metal: 0, rough: 0.5 }),    lookScene(t, { look: shadowSpot(1), metal: 0, rough: 1 }),
+    lookScene(t, { look: `.withShadows()${shadowSpot(0.7)}`, rough: 0.4, view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
   ];
   const frames = await offline.render(scenes);
   for (const [index, bytes] of frames.entries()) {

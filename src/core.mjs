@@ -1805,7 +1805,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           if (node.name === 'withLamp' || node.name === 'withSpot') {
             const spot = node.name === 'withSpot';
-            const [color, strength, reachValue, angleValue, soft] = spot ? [c, d, e, f, g] : [b, c, d];
+            const [color, strength, reachValue, angleValue, soft, shadows] = spot ? [c, d, e, f, g, h] : [b, c, d];
             const number = value => typeof value === 'number' ? value : asNumber(value);
             const reach = number(reachValue);
             const lamps = target.light.lamps ?? [];
@@ -1822,6 +1822,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               if (!(angle > 0 && angle < 90)) fault('RG308', 'A spot angle must be above 0deg and below 90deg.', node.loc);
               if (!(soft >= 0 && soft <= 1)) fault('RG308', 'Spot softness must be between 0 and 1.', node.loc);
               Object.assign(lamp, { toward: aim.map(value => value / length), angle, soft });
+              if (!(shadows >= 0 && shadows <= 1)) fault('RG308', 'Spot shadow strength must be between 0 and 1.', node.loc);
+              if (shadows > 0) {
+                if (angle > 75) fault('RG308', 'A spot that casts shadows needs an angle of 75deg or less.', node.loc);
+                if (lamps.some(other => other.shadows)) fault('RG308', 'One spot in a scene can cast shadows.', node.loc);
+                lamp.shadows = shadows;
+              }
             }
             return { ...target, light: { ...target.light, lamps: [...lamps, lamp] } };
           }
