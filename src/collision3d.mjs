@@ -262,6 +262,131 @@ export function createCollision3d(fault) {
     }));
   }
 
+  const directions = { 'x+': [0, 1], 'x-': [0, -1], 'z+': [2, 1], 'z-': [2, -1] };
+
+  // A ramp is a staircase of solid boxes; a walker climbs it when each rise fits its step.
+  function ramp(id, at, half, toward, steps, layer, loc) {
+    const whole = box(id, at, half, layer, false, loc);
+    if (!Object.hasOwn(directions, toward)) fail('A ramp rises toward "x+", "x-", "z+" or "z-".', loc);
+    if (!Number.isSafeInteger(steps) || steps < 2 || steps > 64) fail('A ramp has from 2 to 64 steps.', loc);
+    const [axis, sign] = directions[toward];
+    const run = whole.high[axis] - whole.low[axis];
+    const rise = whole.high[1] - whole.low[1];
+    if (run < steps || rise < steps) fail('Each ramp step must be at least 1mm long and 1mm high.', loc);
+    return Array.from({ length: steps }, (_, index) => {
+      const near = Math.round(run * index / steps);
+      const far = Math.round(run * (index + 1) / steps);
+      const low = [...whole.low];
+      const high = [...whole.high];
+      low[axis] = sign > 0 ? whole.low[axis] + near : whole.high[axis] - far;
+      high[axis] = sign > 0 ? whole.low[axis] + far : whole.high[axis] - near;
+      high[1] = whole.low[1] + Math.round(rise * (index + 1) / steps);
+      return collider(`${id}_${index}`, low, high, layer, false, loc);
+    });
+  }
+
+  const coyote = 0.1;
+  const buffer = 0.12;
+
+  function walker(at, half, speed, jump, step, loc) {
+    const shape = box('walker', at, half, 1, false, loc);
+    if (!(speed >= 0 && speed <= 100)) fail('A walker moves at 0 to 100 m/s.', loc);
+    if (!(jump >= 0 && jump <= 100)) fail('A walker jumps 0m to 100m high.', loc);
+    if (!(step >= 0 && step <= 10)) fail('A walker steps up 0m to 10m.', loc);
+    const center = shape.low.map((low, axis) => (low + shape.high[axis]) / 2);
+    return {
+      at: point(center), half: point(minus(shape.high, center)), velocity: point([0, 0, 0]), speed, jump, step: mm(step) / scale,
+      grounded: false, contacts: [], triggers: [], air: 1, wish: 0, held: false, carry: point([0, 0, 0]),
+    };
+  }
+
+  // A walker is moved by intent, not by forces: it goes where it is steered, climbs steps, stays on
+  // the ground when walking down them, and jumps slightly early or late without missing.
+  function walk(target, mover, x, z, jump, seconds, gravity, bodies, mask, loc) {
+    if (!(seconds > 0 && seconds <= 0.25)) fail('A walk step lasts more than 0s and at most 250ms.', loc);
+    if (!(gravity >= 0 && gravity <= 1000)) fail('A walker needs gravity from 0 to 1000 m/s².', loc);
+    if (!(Math.abs(x) <= 1 && Math.abs(z) <= 1)) fail('Walk directions run from −1 to 1 on each axis.', loc);
+    if (bodies.length > bodyLimit) fail(`A walker meets up to ${bodyLimit} bodies.`, loc);
+    const center = vector(mover.at);
+    const extent = vector(mover.half);
+    const names = new Set(target.colliders.map(({ id }) => id));
+    const boxes = bodies.map(item => {
+      if (names.has(item.id)) fail(`Body ${item.id} repeats the ID of a collider or another body.`, loc);
+      names.add(item.id);
+      const at = vector(item.at);
+      const half = vector(item.half);
+      return { id: item.id, sensor: false, low: minus(at, half), high: plus(at, half) };
+    // Bodies do not see the walker, so one may have moved into it. It is ignored until they part.
+    }).filter(item => !inside(center, ...expanded(item, extent)));
+    const colliders = [...selected(target, mask, loc), ...boxes];
+    const contacts = new Set();
+    const triggers = new Set();
+    const note = moved => {
+      for (const id of moved.contacts) contacts.add(id);
+      for (const id of moved.triggers) triggers.add(id);
+    };
+    const length = Math.hypot(x, z);
+    const shrink = length > 1 ? 1 / length : 1;
+    const part = coordinates(mover.carry).map(value => value * scale);
+    let rising = mover.velocity.y * scale;
+    let wish = jump && !mover.held ? buffer : Math.max(0, mover.wish - seconds);
+    let jumped = false;
+    if (wish > 0 && mover.jump > 0 && gravity > 0 && (mover.grounded || mover.air <= coyote)) {
+      rising = Math.sqrt(2 * gravity * mover.jump) * scale;
+      wish = 0;
+      jumped = true;
+    } else if (mover.held && !jump && rising > 0) {
+      rising /= 2; // Letting go early makes a shorter jump.
+    }
+    rising = Math.max(-speedLimit, rising - gravity * seconds * scale);
+    const wanted = [x * shrink * mover.speed * scale * seconds + part[0], rising * seconds + part[1], z * shrink * mover.speed * scale * seconds + part[2]];
+    const whole = wanted.map(value => Math.round(value) || 0);
+    const rest = wanted.map((value, axis) => value - whole[axis] || 0);
+    const flat = [whole[0], 0, whole[2]];
+    const reach = at => (at[0] - center[0]) ** 2 + (at[2] - center[2]) ** 2;
+    let moved = travel(colliders, center, extent, flat, loc);
+    const height = mm(mover.step);
+    let stepped = false;
+    if ((moved.blocked[0] || moved.blocked[2]) && mover.grounded && !jumped && height > 0) {
+      const up = travel(colliders, center, extent, [0, height, 0], loc);
+      const lift = up.center[1] - center[1];
+      const over = lift > 0 ? travel(colliders, up.center, extent, flat, loc) : undefined;
+      const down = over ? travel(colliders, over.center, extent, [0, -lift, 0], loc) : undefined;
+      if (down?.grounded && reach(down.center) > reach(moved.center)) {
+        for (const id of [...up.triggers, ...over.triggers, ...down.triggers]) triggers.add(id);
+        for (const id of over.contacts) contacts.add(id);
+        moved = { ...down, blocked: over.blocked };
+        stepped = true;
+      }
+    }
+    if (!stepped) note(moved);
+    const blockedFlat = [moved.blocked[0], moved.blocked[2]];
+    let fall = travel(colliders, moved.center, extent, [0, whole[1], 0], loc);
+    note(fall);
+    if (fall.blocked[1]) {
+      rising = 0;
+      rest[1] = 0;
+    }
+    if (mover.grounded && !jumped && !fall.grounded && height > 0) {
+      const snap = travel(colliders, fall.center, extent, [0, -height, 0], loc);
+      if (snap.grounded) {
+        note(snap);
+        fall = snap;
+        rising = 0;
+        rest[1] = 0;
+      }
+    }
+    if (blockedFlat[0]) rest[0] = 0;
+    if (blockedFlat[1]) rest[2] = 0;
+    const grounded = fall.grounded && rising <= 0;
+    return {
+      ...mover, at: point(fall.center),
+      velocity: point([blockedFlat[0] ? 0 : x * shrink * mover.speed * scale, rising, blockedFlat[1] ? 0 : z * shrink * mover.speed * scale]),
+      grounded, contacts: [...contacts].sort(), triggers: [...triggers].sort(),
+      air: grounded ? 0 : jumped ? 1 : Math.min(1, mover.air + seconds), wish, held: jump, carry: point(rest),
+    };
+  }
+
   function rayIndex(colliders) {
     const low = [area, area, area];
     const high = [-area, -area, -area];
@@ -331,5 +456,5 @@ export function createCollision3d(fault) {
     }] };
   }
 
-  return { box, fromMesh, world, overlap, sweep, ray, body, simulate };
+  return { box, fromMesh, world, overlap, sweep, ray, body, simulate, ramp, walker, walk };
 }

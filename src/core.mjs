@@ -796,6 +796,8 @@ export function createCore(collisionFactory = createCollision3d) {
           return { x: a, y: b, z: c };
         case 'boxCollider': return collision.box(a, b, c, d, e, loc);
         case 'body': return collision.body(a, b, c, { x: 0, y: 0, z: 0 }, d, e, f, loc);
+        case 'walker': return collision.walker(a, b, c, d, e, loc);
+        case 'rampColliders': return collision.ramp(a, b, c, d, e, f, loc);
         case 'meshColliders':
           charge(b.length, loc);
           return collision.fromMesh(a, b, c, d, e, loc);
@@ -891,10 +893,15 @@ export function createCore(collisionFactory = createCollision3d) {
           charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
           return collision.simulate(target, a, asNumber(b), c, d, node.loc);
         }
+        if (node.name === 'walk') {
+          charge((target.colliders.length + g.length) * 48, node.loc);
+          return collision.walk(target, a, b, c, d, asNumber(e), f, g, h, node.loc);
+        }
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
       }
+      if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
       if (node.target.type === 'Body') {
         const { x, y, z } = a;
         const { id, at, half, velocity, mass, bounce, friction } = target;
