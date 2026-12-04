@@ -18,6 +18,9 @@ function controller(index, x, y, ...pressed) {
   };
 }
 
+// Hosted Windows and macOS runners draw these games several times slower than a desk machine.
+const patience = process.env.CI ? 3 : 1;
+
 test('samples remappable physical keys, independent pointers and short button edges once per tick', () => {
   const input = createGameInput(false);
   input.key('KeyW', true);
@@ -103,7 +106,7 @@ async function openPlayer(t, root, project, name) {
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -143,7 +146,7 @@ async function download(page, name, path) {
 
 const skipBrowser = !process.env.RIFFGLASS_CHROME;
 test('remaps controls in the packaged grid game and cuts a film from the playerâ€™s recorded actions', {
-  skip: skipBrowser, timeout: 35_000,
+  skip: skipBrowser, timeout: 35_000 * patience,
 }, async t => {
   const { root, project } = fixture(t, 'game');
   const { page, errors } = await openPlayer(t, root, project, 'Switchyard');
@@ -235,7 +238,7 @@ test('remaps controls in the packaged grid game and cuts a film from the playerâ
 });
 
 test('times each Rally gate against the best finished run and keeps that run across a reload', {
-  skip: skipBrowser, timeout: 40_000,
+  skip: skipBrowser, timeout: 40_000 * patience,
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial2D');
@@ -294,7 +297,7 @@ test('times each Rally gate against the best finished run and keeps that run acr
 });
 
 test('downloads a verifiable Rally replay with analog throttle and pauses on lost focus', {
-  skip: skipBrowser, timeout: 25_000,
+  skip: skipBrowser, timeout: 25_000 * patience,
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
@@ -331,7 +334,7 @@ test('downloads a verifiable Rally replay with analog throttle and pauses on los
 });
 
 test('Rally settings pause the run, keep the volume across a reload, and the engine note follows speed', {
-  skip: skipBrowser, timeout: 40_000,
+  skip: skipBrowser, timeout: 40_000 * patience,
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally');
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
@@ -414,7 +417,7 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
 
 for (const [target, renderer] of [['TimeTrial3D', 'webgl2'], ['TimeTrial2D', 'webgl2'], ['TimeTrial3D', 'software'], ['TimeTrial2D', 'software']]) {
   test(`${target} marks the best run's place on the road in the ${renderer} view, and ignores saved inputs that do not replay`, {
-    skip: skipBrowser, timeout: 60_000,
+    skip: skipBrowser, timeout: 60_000 * patience,
   }, async t => {
     const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
     const { page, errors } = await openPlayer(t, root, project, target);
@@ -480,7 +483,7 @@ for (const [target, renderer] of [['TimeTrial3D', 'webgl2'], ['TimeTrial2D', 'we
 }
 
 for (const renderer of ['webgl2', 'software']) test(`a passed Rally arch leaves the ${renderer} chase view as it nears instead of covering the picture`, {
-  skip: skipBrowser, timeout: 40_000,
+  skip: skipBrowser, timeout: 40_000 * patience,
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally', text => text);
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
