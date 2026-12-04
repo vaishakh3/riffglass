@@ -302,9 +302,12 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
           count++; largest = Math.max(largest, change);
           left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
         }
+        // A software GPU on Windows has drawn the same restored view with 19 of 303,142 pixels one code value apart.
+        // That much rounding is accepted; a wrong restore moves whole objects and changes far more.
+        if (largest <= 1 && count <= first.width * first.height / 1000) return undefined;
         return `${count} of ${first.width}x${first.height} pixels differ by up to ${largest}, within x ${left}-${right}, y ${top}-${bottom}`;
       }, [actual.toString('base64'), expected.toString('base64')]);
-      assert.fail(`${label}: ${report}`);
+      if (report) assert.fail(`${label}: ${report}`);
     };
     await page.reload();
     await page.getByText('Save progress', { exact: true }).click();
