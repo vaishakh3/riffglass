@@ -29,6 +29,12 @@ const ask = message => {
   }
   busy = true;
   compiling = message.text !== undefined;
+  // A copy of the picture shows during a compile: the worker may be stopped, taking the WebGL canvas with it,
+  // and Firefox blanks that canvas while its worker is busy.
+  if (compiling && handed && !stageCanvas.hidden) {
+    flat.drawImage(stageCanvas, 0, 0, flatCanvas.width, flatCanvas.height);
+    [flatCanvas.hidden, stageCanvas.hidden] = [false, true];
+  }
   began = performance.now();
   if (message.text !== undefined) working = setTimeout(() => {
     problem.className = '';
@@ -57,6 +63,8 @@ const frame = () => { if (shown?.kind === 'mesh' || shown?.kind === 'film') ask(
 let latest = 0;
 const stale = () => { document.body.dataset.compiling = ++latest; };
 const run = () => {
+  // A compile started any other way takes the place of one still waiting on typing.
+  clearTimeout(waiting);
   if (!latest) stale();
   ask({ id: latest, text: source.value, wanted: target.value, time: Number(time.value), orbit });
 };
@@ -99,16 +107,12 @@ function show(result) {
 const answered = ({ data }) => {
   if (data.loaded) {
     if (handed) {
-      // The stopped worker took its canvas with it. Its last picture moves to the flat canvas until a new one is drawn.
+      // The stopped worker took its canvas with it.
       const fresh = stageCanvas.cloneNode();
-      if (!stageCanvas.hidden) {
-        flat.drawImage(stageCanvas, 0, 0, flatCanvas.width, flatCanvas.height);
-        flatCanvas.hidden = false;
-      }
       fresh.hidden = true;
       stageCanvas.replaceWith(fresh);
       stageCanvas = fresh;
-      wire();
+      wire(stageCanvas);
     }
     handed = true;
     const offscreen = stageCanvas.transferControlToOffscreen();
@@ -151,11 +155,13 @@ function start() {
 }
 
 let waiting;
+// Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
+const unlink = () => { if (location.hash) history.replaceState(null, '', location.pathname); };
 source.addEventListener('input', () => {
   clearTimeout(waiting);
   stale();
   waiting = setTimeout(run, 250);
-  history.replaceState(null, '', location.pathname);
+  unlink();
 });
 // Tab indents instead of leaving the editor; Escape then Tab leaves it.
 let leaving = false;
@@ -179,21 +185,22 @@ target.addEventListener('change', () => { time.value = 0; stale(); run(); });
 play.addEventListener('click', () => setPlaying(!playing));
 time.addEventListener('input', () => { setPlaying(false); frame(); });
 
-function wire() {
-  stageCanvas.addEventListener('pointerdown', event => {
+// Both canvases turn a model: the flat one shows software pictures and the copy kept during a compile.
+function wire(canvas) {
+  canvas.addEventListener('pointerdown', event => {
     if (shown?.kind !== 'mesh') return;
-    stageCanvas.setPointerCapture(event.pointerId);
+    canvas.setPointerCapture(event.pointerId);
     let [x, y] = [event.clientX, event.clientY];
     const move = moved => {
       orbit = { turn: orbit.turn - (moved.clientX - x) * 0.01, lift: Math.min(1.5, Math.max(-1.5, orbit.lift + (moved.clientY - y) * 0.01)) };
       [x, y] = [moved.clientX, moved.clientY];
       frame();
     };
-    stageCanvas.addEventListener('pointermove', move);
-    stageCanvas.addEventListener('pointerup', () => stageCanvas.removeEventListener('pointermove', move), { once: true });
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', () => canvas.removeEventListener('pointermove', move), { once: true });
   });
-  stageCanvas.tabIndex = 0;
-  stageCanvas.addEventListener('keydown', event => {
+  canvas.tabIndex = 0;
+  canvas.addEventListener('keydown', event => {
     const step = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[event.key];
     if (!step || shown?.kind !== 'mesh') return;
     event.preventDefault();
@@ -201,7 +208,8 @@ function wire() {
     frame();
   });
 }
-wire();
+wire(stageCanvas);
+wire(flatCanvas);
 start();
 
 // A link carries the source, deflated, after the #.
@@ -227,7 +235,7 @@ $('share').addEventListener('click', async () => {
 example.replaceChildren(...examples.map(([name], index) => Object.assign(document.createElement('option'), { textContent: name, value: index })));
 example.addEventListener('change', () => {
   source.value = examples[example.value][1];
-  history.replaceState(null, '', location.pathname);
+  unlink();
   time.value = 0;
   target.replaceChildren();
   stale();
