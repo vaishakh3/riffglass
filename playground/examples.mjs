@@ -43,7 +43,7 @@ export Bracket to "bracket.glb"
 input wall: Texture = bricks(128, 8)
 input wallBumps: Texture = relief(wall, -3)
 input tiles: Texture = checker(64, 2, "#e8e0d0", "#3a5a78")
-input stone: Texture = noise(128, 8, 3, "#5a4632", "#c8a878")
+input stone: Texture = noise(128, 4, 3, "#5a4632", "#c8a878", 4)
 input stoneBumps: Texture = relief(stone, 6)
 
 const Wall = box(2m, 2m, 0.2m).paint("#ffffff").withTexture(wall).withNormalMap(wallBumps).smoothTextures()

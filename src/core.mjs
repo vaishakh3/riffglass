@@ -1186,7 +1186,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         }
         case 'checker': case 'stripes': case 'bricks': case 'noise': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
-          const [count, seed, first, second] = name === 'noise' ? [b, c, d, e] : [b, 0, c, d];
+          const [count, seed, first, second, layers] = name === 'noise' ? [b, c, d, e, f] : [b, 0, c, d, 1];
           if (![16, 32, 64, 128, 256, 512].includes(a)) fault('RG302', `A ${name} image is 16, 32, 64, 128, 256 or 512 pixels square.`, loc);
           if (!Number.isInteger(count) || count < 1 || count > a / 2 || a % count) {
             fault('RG302', `${name}() needs a count that divides its ${a} pixels evenly and leaves 2 pixels or more each.`, loc);
@@ -1194,8 +1194,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (name === 'bricks' && count & 1) fault('RG302', 'bricks() needs an even number of rows, so the image repeats.', loc);
           if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) fault('RG302', 'A noise seed is a whole number from 0 up.', loc);
           const colors = [first, second].map(hex => meshColor(hex, loc)).map(hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)));
-          const key = `baked/${name}-${a}-${count}-${seed}-${meshColor(first, loc).slice(1)}-${meshColor(second, loc).slice(1)}`;
-          const texture = host.bakeTexture(key, a, () => bakePattern(name, a, count, ...colors, seed), loc);
+          if (!Number.isInteger(layers) || layers < 1 || layers > 6 || count * 2 ** (layers - 1) > a / 2) {
+            fault('RG302', `noise() takes 1 to 6 layers, and its finest layer (${count * 2 ** (layers - 1)} cells here) needs 2 pixels or more per cell.`, loc);
+          }
+          const key = `baked/${name}-${a}-${count}-${seed}-${meshColor(first, loc).slice(1)}-${meshColor(second, loc).slice(1)}${layers > 1 ? `-${layers}` : ''}`;
+          const texture = host.bakeTexture(key, a, () => bakePattern(name, a, count, ...colors, seed, layers), loc);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
         }
