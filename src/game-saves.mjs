@@ -21,6 +21,9 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', carry: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
       grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
     },
+    Cell: { x: 'Int', y: 'Int' },
+    TileKind: { symbol: 'String', color: 'String', solid: 'Bool' },
+    Tilemap: { width: 'Int', height: 'Int', rows: 'List<String>', kinds: 'List<TileKind>' },
     Walker: {
       at: 'Point3', half: 'Point3', velocity: 'Point3', carry: 'Point3', speed: 'Length', jump: 'Length', step: 'Length',
       grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>', air: 'Float', wish: 'Float', held: 'Bool',

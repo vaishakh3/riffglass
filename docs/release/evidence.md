@@ -76,7 +76,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | V05 | Verified (Linux) | [batch](../../test/batch.test.mjs) | — |
 | V06 | Verified (Linux, macOS, Windows) | [render quality](../../test/render-quality.test.mjs) | — |
 | G01 | Partial | Action input, sensors, typed rules | Components, queries, scene loading, state machines |
-| G02 | Partial | Grid game, 3D swept boxes, raycasts, non-rotating box bodies with gravity, bounce, friction and momentum exchange (`test/bodies.test.mjs`), walkers with steps, staircase ramps, and early and late jumps (`test/walker.test.mjs`), clip playback in 3D games | Tilemaps, rotating bodies, sloped and other shapes, joints, navigation, a walker that pushes or rides bodies |
+| G02 | Partial | Grid game, 3D swept boxes, raycasts, non-rotating box bodies with gravity, bounce, friction and momentum exchange (`test/bodies.test.mjs`), walkers with steps, staircase ramps, and early and late jumps (`test/walker.test.mjs`), clip playback in 3D games, tilemaps with shortest-route queries and 3D colliders (`test/tilemap.test.mjs`) | Rotating bodies, sloped and other shapes, joints, a walker that pushes or rides bodies, tile images, navigation off the tile grid |
 | G03 | Partial | Saves, remapping, positional sound, authored HUD text and meters in grid and 3D games (`test/grid.test.mjs`, browser check in `test/game-input.test.mjs`) | Menus, settings, localization, HUD in takes and Rally |
 | G04 | Partial | Web packages; native on macOS and Windows in [desktop](../../test/desktop.test.mjs) | Profiling output; Linux native |
 | G05 | Partial | Captures and take pinning | Capture permissions and inspector |

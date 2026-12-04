@@ -161,6 +161,45 @@ The `draw` field names a deterministic function from the state record to `List<T
 
 Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
 
+### Tilemaps
+
+A `Tilemap` is an immutable grid of one-character symbols with a legend. Write it as rows of text, keep it in the game state, and replace cells as play changes them. [`vault.rg`](examples/vault.rg) is a complete game with coins that leave the map, a door that opens, and a guard that follows the player.
+
+```riffglass excerpt=examples/vault.rg
+const level = tilemap([
+    "#############",
+    "#..o#.....o.#",
+    "#.#.#.###.#.#",
+    "#.#...#...#.#",
+    "#.###.#.###.#",
+    "#...#...#...#",
+    "#.#.#####.#.#",
+    "#o#.......#D#",
+    "###########E#"
+], [
+    tileKind("#", "#72507a", solid = true),
+    tileKind(".", "#2d2845"),
+    tileKind("o", "#ffd166"),
+    tileKind("D", "#f576aa", solid = true),
+    tileKind("E", "#d8ff89")
+])
+```
+
+| API | Behavior |
+| --- | --- |
+| `tileKind(symbol, color, solid = false)` | Names one character. A color of `""` leaves the cell undrawn. |
+| `tilemap(rows, kinds)` | Up to 128 by 128 cells and 64 kinds. Rows must be the same length and use only symbols in the legend. |
+| `map.width`, `map.height` | The size in cells. |
+| `map.at(x, y)` | The symbol at a cell, or `""` outside the map. Cell 0, 0 is the first character of the first row. |
+| `map.solid(x, y)` | Whether the cell's kind is solid. Cells outside the map are solid. |
+| `map.find(symbol)`, `map.count(symbol)` | The cells holding a symbol, in reading order, as `Cell` values with `x` and `y`; and how many there are. |
+| `map.withTile(x, y, symbol)` | A copy of the map with one cell replaced. |
+| `map.tiles(x = 0, y = 0)` | The drawn cells as `List<Tile>` for a grid game, offset by `x`, `y`. The map can be at most 64 by 64. |
+| `map.path(fromX, fromY, toX, toY)` | The cells of a shortest route through open cells, moving up, down, left or right. It leaves out the starting cell and ends on the target. It is empty when there is no route, when either end is solid, or when both ends are the same cell. |
+| `map.colliders(id, cell = 1m, height = 1m, layer = 1)` | Solid cells as boxes for a 3D `collisionWorld`. Cell 0, 0 has a corner at the origin, columns run along +X and rows along +Z. Each run of solid cells in a row becomes one box named `id_x_y`. |
+
+Among routes of equal length, `path` always returns the same one. It finds a route for one cell-sized mover and knows nothing about other movers. A game with `saveVersion` can keep a `Tilemap` in its state. Tiles are flat colors; a tilemap does not draw images.
+
 ### Heads-up display
 
 A grid or 3D game can name a `hud` function from its state record to `List<HudItem>`. The packaged player draws the items over the view after every tick, at the view's size.

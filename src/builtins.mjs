@@ -127,6 +127,8 @@ export const builtins = {
     parameter('nodes', 'List<Node3D>'), parameter('view', 'View3D'), parameter('background', 'String', '#101020'),
   ], result: 'Scene3D' },
   sceneShot: { params: [parameter('scene', 'Scene3D'), parameter('duration', 'Time')], result: 'Clip' },
+  tileKind: { params: [parameter('symbol', 'String'), parameter('color', 'String'), parameter('solid', 'Bool', false)], result: 'TileKind' },
+  tilemap: { params: [parameter('rows', 'List<String>'), parameter('kinds', 'List<TileKind>')], result: 'Tilemap' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   text: { params: [parameter('value', 'Float'), parameter('digits', 'Int', 0)], result: 'String' },
   hudText: { params: [
@@ -193,6 +195,18 @@ export const methods = {
       parameter('walker', 'Walker'), parameter('x', 'Float'), parameter('z', 'Float'), parameter('jump', 'Bool'), parameter('dt', 'Time'),
       parameter('gravity', 'Float', 9.81), parameter('bodies', 'List<Body>', []), parameter('mask', 'Int', 65535),
     ], result: 'Walker' },
+  },
+  Tilemap: {
+    at: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'String' },
+    solid: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'Bool' },
+    find: { params: [parameter('symbol', 'String')], result: 'List<Cell>' },
+    count: { params: [parameter('symbol', 'String')], result: 'Int' },
+    withTile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('symbol', 'String')], result: 'Tilemap' },
+    tiles: { params: [parameter('x', 'Int', 0), parameter('y', 'Int', 0)], result: 'List<Tile>' },
+    path: { params: [parameter('fromX', 'Int'), parameter('fromY', 'Int'), parameter('toX', 'Int'), parameter('toY', 'Int')], result: 'List<Cell>' },
+    colliders: { params: [
+      parameter('id', 'String'), parameter('cell', 'Length', 1), parameter('height', 'Length', 1), parameter('layer', 'Int', 1),
+    ], result: 'List<BoxCollider>' },
   },
   Walker: {
     movedTo: { params: [parameter('at', 'Point3')], result: 'Walker' },
@@ -272,5 +286,7 @@ export const collisionFields = {
     at: 'Point3', half: 'Point3', velocity: 'Point3', speed: 'Length', jump: 'Length', step: 'Length',
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
+  Tilemap: { width: 'Int', height: 'Int' },
+  Cell: { x: 'Int', y: 'Int' },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
 };
