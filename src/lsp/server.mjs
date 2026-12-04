@@ -12,6 +12,7 @@ import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
 import { format } from '../format.mjs';
+import { nearby } from '../quick-fixes.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'message', 'on', 'pub', 'record', 'rule',
@@ -38,16 +39,6 @@ function range(loc, document) {
 const begin = { line: 0, character: 0 };
 const locationRange = (loc, document) => loc ? range(loc, document) : { start: begin, end: begin };
 const textEdit = (loc, newText) => ({ range: range(loc), newText });
-
-function nearby(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
-  if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
-  return a.slice(i + 1) === b.slice(i + 1) ||
-    a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
-}
 
 export function serveLanguage(directory) {
   const launchPath = resolve(directory);

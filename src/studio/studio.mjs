@@ -126,6 +126,44 @@ function announce(message, problem) {
   status.textContent = problem?.code ? `${problem.code} · ${message}` : message;
   status.classList.toggle('error', Boolean(problem));
   get('jump-diagnostic').hidden = !problem?.location;
+  void offerFixes(problem);
+}
+
+// For an unknown name, the status bar offers the names one edit away that compile. Choosing one edits the draft in the
+// editor and checks it; nothing is written until the draft is applied.
+let fixRequest = 0;
+async function offerFixes(problem) {
+  const request = ++fixRequest;
+  const holder = get('quick-fixes');
+  holder.hidden = true;
+  holder.replaceChildren();
+  if (problem?.code !== 'RG205' || !problem.location) return;
+  try {
+    const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
+    const { fixes } = await api('fixes', draft ? { draft } : {});
+    if (request !== fixRequest || !fixes.length) return;
+    holder.replaceChildren(...fixes.slice(0, 3).map(fix => {
+      const button = make('button', fix.title, 'plain-button');
+      button.type = 'button';
+      if (fix.remaining) button.title = `Then: ${fix.remaining.message}`;
+      button.addEventListener('click', () => void useFix(fix));
+      return button;
+    }));
+    holder.hidden = false;
+  } catch {
+    // No fixes to offer.
+  }
+}
+async function useFix(fix) {
+  if (currentFile?.path !== fix.path) await openSource(fix.path, fix);
+  if (currentFile?.path !== fix.path || currentFile.readOnly) return;
+  const lines = editor.value.split('\n');
+  const offset = lines.slice(0, fix.line - 1).reduce((sum, line) => sum + line.length + 1, 0) + fix.column - 1;
+  if (activeTab === 'view') useTab('source');
+  editor.focus();
+  editor.setRangeText(fix.replacement, offset, offset + fix.length, 'end');
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  await applySource(false);
 }
 
 function error(problem) {
