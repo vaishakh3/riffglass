@@ -59,7 +59,7 @@
     .title { align-items: flex-start; flex-direction: column; padding-top: 24px; }
     .subtitle { text-align: left; }
     .readout, .toolbar { padding: 9px; }
-    .readout { gap: 6px; font-size: .63rem; }
+    .readout { gap: 6px 12px; font-size: .63rem; flex-wrap: wrap; justify-content: flex-start; }
     .title h1 { font-size: clamp(2.5rem, 12vw, 4.6rem); }
     .touch { padding: 0 9px 9px; }
     .touch button { font-size: .68rem; }
@@ -74,6 +74,7 @@
   <section class="game" aria-label="Rover Rally game">
     <div class="readout">
       <div><span>Gate</span> <output id="gate">0 / 0</output></div>
+      <div><span>Speed</span> <output id="speed" aria-live="off">0.0 m/s</output></div>
       <div><span>Time</span> <output id="timer" aria-live="off">0.00 s</output></div>
       <div><span>Best</span> <output id="best">—</output></div>
       <div><span>Split</span> <output id="split" aria-live="polite">—</output></div>

@@ -341,7 +341,7 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     assert.deepEqual(progress.slice(1), progress.length > 1 ? [1] : []);
     const timeline = await success('check', { target: 'CheckpointShot' });
     assert.equal(timeline.frames, 90);
-    assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '2', takeEnd: '5', speed: '1' }]);
+    assert.deepEqual(timeline.segments, [{ kind: 'take', start: '0', end: '3', takeStart: '9/4', takeEnd: '21/4', speed: '1' }]);
     const refreshed = await success('check', { target: 'CheckpointRefresh' });
     assert.deepEqual(refreshed.inputs, timeline.inputs);
     assert.deepEqual(refreshed.segments[0].appearance, [

@@ -130,6 +130,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     const state = race.snapshot();
     drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle }, (state.tick - lastGate) / game.tickRate);
     get('gate').value = `${state.next - 1} / ${game.course.gates.length}`;
+    get('speed').value = `${(state.speed / 1000).toFixed(1)} m/s`;
     get('timer').value = seconds(state.finishTick ?? state.tick);
     get('best').value = best ? seconds(best) : '—';
     get('recording').value = phase === 'running' ? 'REC' : state.tick > 0 ? 'Saved in memory' : 'Ready';
