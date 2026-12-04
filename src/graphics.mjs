@@ -516,6 +516,11 @@ export function createGraphics(shapeFilmText) {
     return { x, z, distance, angle, eye };
   }
 
+  // The best run's place on the road: a hollow rectangle the size of the rover, as [left, near, right, far] strips in metres.
+  const ghostOutline = [
+    [-0.5, -0.7, 0.5, -0.58], [-0.5, 0.58, 0.5, 0.7], [-0.5, -0.58, -0.38, 0.58], [0.38, -0.58, 0.5, 0.58],
+  ];
+
   const obstacles = [
     { kind: 'box', center: [0, 0.24, 0], size: [0.55, 0.48, 0.55], color: pink },
     { kind: 'box', center: [0, 0.495, 0], size: [0.36, 0.03, 0.36], color: white },
@@ -564,6 +569,11 @@ export function createGraphics(shapeFilmText) {
     for (const [ox, oz] of course.obstacles) {
       if (oz / 1000 < behind || oz / 1000 > far) continue;
       meshLayer(items, obstacles, [ox / 1000, 0, oz / 1000], project, 0, eye);
+    }
+    if (state.ghost && state.ghost[1] / 1000 > eye[2] + 0.5) {
+      for (const [left, near, right, far] of ghostOutline) {
+        plane(state.ghost[0] / 1000 + left, state.ghost[1] / 1000 + near, state.ghost[0] / 1000 + right, state.ghost[1] / 1000 + far, lime);
+      }
     }
     const [shadowX, shadowY] = project.point([x, 0, z]);
     surface.ellipse(shadowX, shadowY, h * 0.14, h * 0.035, '#121226');
@@ -642,6 +652,11 @@ export function createGraphics(shapeFilmText) {
       const y = lineY(oz);
       surface.rect(x - scale * 0.28, y - scale * 0.28, scale * 0.56, scale * 0.56, pink);
       surface.rect(x - scale * 0.14, y - scale * 0.14, scale * 0.28, scale * 0.28, white);
+    }
+    if (state.ghost) {
+      for (const [left, near, right, far] of ghostOutline) {
+        surface.rect(w / 2 + (state.ghost[0] / 1000 + left) * scale, lineY(state.ghost[1] + far * 1000), (right - left) * scale, (far - near) * scale, lime);
+      }
     }
     const x = w / 2 + state.x * scale / 1000;
     surface.ellipse(x, roverY + 3, scale * 0.72, scale * 0.82, '#151427');
@@ -1291,6 +1306,6 @@ export function createGraphics(shapeFilmText) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels,
     requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }
