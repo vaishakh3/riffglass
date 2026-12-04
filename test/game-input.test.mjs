@@ -387,7 +387,10 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
   await dialog.waitFor({ state: 'hidden' });
   await page.evaluate(() => { window.pad.axes = [0, 0]; });
   await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
-  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  // From the start line again: on a slow host the first drive may already have ended against a crate or the finish.
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
   await page.evaluate(() => { window.pad.axes = [0, -1]; });
   const quieter = (await atFullSpeed()).engine.at(-1);
   assert.ok(Math.abs(quieter - driving.engine.at(-1) / 4) < 1e-6, `engine at half level ${quieter} against ${driving.engine.at(-1)}`);
