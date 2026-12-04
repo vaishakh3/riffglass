@@ -466,13 +466,16 @@ test('records the authored light of a 3D game in its take and rejects a damaged 
   const source = readFileSync(join(root, 'main.rg'), 'utf8');
   const plain = 'return scene3d(nodes, bayView, background = "#171121")';
   assert.ok(source.includes(plain));
-  writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sun = "#ffe0b0", skyStrength = 0.2)`));
+  writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sun = "#ffe0b0", skyStrength = 0.2)
+      .withSpot(point3(0m, 4m, 0m), point3(0m, 0m, 0m), shadows = 0.8)`));
   const project = loadProject(root);
   const recorded = capture(project, 'DockingBay', 'takes/lit.take', undefined, 'solve.json');
   const take = JSON.parse(readFileSync(join(root, recorded.output)));
-  const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2 };
+  const spot = { at: [0, 4, 0], color: '#ffffff', strength: 1, reach: 10, toward: [0, -1, 0], angle: 30, soft: 0.2, shadows: 0.8 };
+  const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2, lamps: [spot] };
   for (const sample of take.samples) assert.deepEqual(sample[3], light);
-  for (const damage of [{ sunStrength: 17 }, { toSun: [0, 0, 0] }, { sky: 'red' }, { extra: 1 }]) {
+  for (const damage of [{ sunStrength: 17 }, { toSun: [0, 0, 0] }, { sky: 'red' }, { extra: 1 }, { lamps: [{ ...spot, shadows: 2 }] },
+    { lamps: [{ ...spot, shadows: 0 }] }, { lamps: [{ ...spot, angle: 80 }] }, { lamps: [spot, spot] }]) {
     const damaged = structuredClone(take);
     Object.assign(damaged.samples[0][3], damage);
     validateTake(take, 'takes/lit.take');
