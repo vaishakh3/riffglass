@@ -12,7 +12,7 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Point2', 'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -607,7 +607,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const required = ['initial', 'step', 'draw'];
     const fields = new Map();
     for (const field of decl.grid) {
-      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'saveMigrations', 'instructions', 'hud'].includes(field.name)) {
+      if (!required.includes(field.name) && !['width', 'height', 'tickRate', 'saveVersion', 'saveMigrations', 'instructions', 'hud', 'music'].includes(field.name)) {
         fail('RG205', `Unknown game field ${field.name}.`, field);
       }
       if (fields.has(field.name)) fail('RG202', `Repeated game field ${field.name}.`, field);
@@ -638,6 +638,10 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (hud && (hud.kind !== 'fn' || hud.params.length !== 1 || hud.params[0].annotation !== state || hud.result !== 'List<HudItem>')) {
       fail('RG203', 'Game hud needs a function from State to List<HudItem>.', fields.get('hud'));
     }
+    const music = fields.has('music') ? declarationFor('music') : undefined;
+    if (music && (music.kind !== 'fn' || music.params.length !== 1 || music.params[0].annotation !== state || music.result !== 'List<MusicLayer>')) {
+      fail('RG203', 'Game music needs a function from State to List<MusicLayer>.', fields.get('music'));
+    }
     for (const name of ['width', 'height']) {
       if (spatial && fields.has(name)) fail('RG203', `A 3D game uses the camera to size the view. Remove the ${name} field.`, fields.get(name));
       if (!spatial && !fields.has(name)) fail('RG206', `Missing grid game field ${name}.`, decl);
@@ -657,7 +661,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       ...(spatial ? { spatial: true } : {}),
       width: fields.get('width'), height: fields.get('height'), tickRate: fields.get('tickRate'),
       saveVersion, saveMigrations,
-      initial, instructions, step: step.id, draw: draw.id, ...(hud && { hud: hud.id }),
+      initial, instructions, step: step.id, draw: draw.id, ...(hud && { hud: hud.id }), ...(music && { music: music.id }),
     };
   }
 

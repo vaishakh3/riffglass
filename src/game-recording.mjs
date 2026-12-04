@@ -39,6 +39,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
   const samples = [];
   const events = [];
   const cues = [];
+  const music = [];
+  let playing = '[]';
   const checkpoints = [];
   const assets = [];
   const contents = new Map();
@@ -97,6 +99,12 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       }
       cues.push(...snapshot.cues);
     }
+    const layers = JSON.stringify(snapshot.music ?? []);
+    if (layers !== playing) {
+      if (music.length >= maxRecordedCues) throw new Diagnostic('RG425', `A take can store up to ${maxRecordedCues} music changes.`);
+      music.push({ tick: snapshot.tick, layers: snapshot.music ?? [] });
+      playing = layers;
+    }
     if (snapshot.tick && (snapshot.tick % game.tickRate === 0 || snapshot.tick === endTick)) {
       checkpoints.push([snapshot.tick, stateDigest(snapshot)]);
     }
@@ -115,7 +123,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       scene: stage ? { assets: meshes } : { width: game.width, height: game.height }, samples, events, schemas: evaluator.schemas,
       ...(textures && { textures }),
       ...(rigs.length && { rigs }),
-      ...(sounds.length && { audio: capturedGameAudio(sounds, cues) }),
+      ...(sounds.length && { audio: capturedGameAudio(sounds, cues, music) }),
     },
     replay: {
       format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,
