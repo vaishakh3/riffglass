@@ -98,6 +98,10 @@ test('previews checked edits without writes and rejects stale or invalid replace
     const current = await success('source_read', { path: 'main.rg' });
     const proposed = { path: current.path, expectedSha256: current.sha256,
       text: current.text.replace('wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,') };
+    assert.deepEqual(await success('fixes', {}), { fixes: [] });
+    const misspelled = await success('fixes', { draft: { path: 'main.rg', text: current.text.replace('const Scout = scout(radius = wheelRadius)', 'const Scout = scout(radius = wheelRadus)') } });
+    assert.equal(misspelled.diagnostic.code, 'RG205');
+    assert.deepEqual(misspelled.fixes.map(fix => [fix.title, fix.path, fix.line, fix.remaining]), [['Replace wheelRadus with wheelRadius', 'main.rg', 6, undefined]]);
     const preview = await success('edit_preview', proposed);
     assert.equal(preview.applied, false);
     assert.equal(preview.reachable, true);
