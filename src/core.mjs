@@ -285,6 +285,36 @@ export function createCore(collisionFactory = createCollision3d) {
     return poses.get(id);
   }
 
+  function shapedBy(mesh, name, amount) {
+    return mesh.map(({ sides, polygons, ...part }) => {
+      const moves = part.shapes?.find(shape => shape.name === name)?.moves;
+      if (!moves) return { ...part, sides, polygons };
+      return solid(partPolygons({ ...part, polygons }).map((polygon, face) =>
+        polygon.map((point, corner) => point.map((value, axis) => value + moves[face][corner][axis] * amount))), part);
+    });
+  }
+
+  // An object with keyed shapes shows its mesh at the amounts of the scene time; equal amounts share one mesh.
+  const reshaped = new WeakMap();
+  function shapedMesh(mesh, tracks, time) {
+    const amounts = tracks.map(({ keys, easing }) => {
+      const next = firstAfter(keys, key => compare(key.time, time) <= 0);
+      if (next === 0 || next === keys.length) return keys[Math.max(0, next - 1)].amount;
+      const [before, after] = [keys[next - 1], keys[next]];
+      let phase = asNumber(div(sub(time, before.time), sub(after.time, before.time)));
+      if (easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
+      return before.amount + (after.amount - before.amount) * phase;
+    });
+    if (!reshaped.has(mesh)) reshaped.set(mesh, new Map());
+    const made = reshaped.get(mesh);
+    const id = tracks.map((track, index) => `${track.shape}:${amounts[index]}`).join(' ');
+    if (!made.has(id)) {
+      if (made.size >= 256) made.delete(made.keys().next().value);
+      made.set(id, tracks.reduce((next, track, index) => amounts[index] ? shapedBy(next, track.shape, amounts[index]) : next, mesh));
+    }
+    return made.get(id);
+  }
+
   // `world`, when given, receives every node's world pose, including groups that draw nothing.
   // Levels of detail are chosen against `view`, the camera the picture is drawn from.
   function sampleScene(scene, time, world = new Map(), view = scene.view) {
@@ -308,14 +338,14 @@ export function createCore(collisionFactory = createCollision3d) {
       }
       world.set(node.id, pose);
       if (!node.mesh) continue;
-      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.mesh;
+      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.shaping ? shapedMesh(node.mesh, node.shaping, time) : node.mesh;
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && { full: node.mesh }), ...pose, ...(node.rig && { rig: node.rig }) });
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -1266,6 +1296,10 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
+        case 'shapeKey':
+          if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
+          if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', loc);
+          return { time: a, amount: b };
         case 'viewKey':
         case 'cameraKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
@@ -1435,12 +1469,7 @@ export function createCore(collisionFactory = createCollision3d) {
             fault('RG430', `This mesh has no shape named ${a}.`, node.loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
           }
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', node.loc);
-          return target.map(({ sides, polygons, ...part }) => {
-            const moves = part.shapes?.find(shape => shape.name === a)?.moves;
-            if (!moves) return { ...part, sides, polygons };
-            return solid(partPolygons({ ...part, polygons }).map((polygon, face) =>
-              polygon.map((point, corner) => point.map((value, axis) => value + moves[face][corner][axis] * b))), part);
-          });
+          return shapedBy(target, a, b);
         }
         case 'skinned': {
           if (!Number.isFinite(b) || b < 0 || b > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
@@ -1693,6 +1722,18 @@ export function createCore(collisionFactory = createCollision3d) {
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);
           return { ...target, light: { ...target.light, exposure: a, tone: b } };
         }
+        case 'shaping': {
+          if (!target.mesh?.some(part => part.shapes?.some(shape => shape.name === a))) {
+            const names = [...new Set((target.mesh ?? []).flatMap(part => part.shapes?.map(shape => shape.name) ?? []))];
+            fault('RG430', `This object's mesh has no shape named ${a}.`, node.loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
+          }
+          if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          if (target.shaping?.some(track => track.shape === a)) fault('RG308', `This object already keys the shape ${a}.`, node.loc);
+          if (!['linear', 'smooth'].includes(c)) fault('RG308', 'Shape easing must be "linear" or "smooth".', node.loc);
+          if (b.length < 1 || b.length > 256) fault('RG308', 'A shape needs 1 to 256 keys.', node.loc);
+          if (b.some((key, index) => index && compare(key.time, b[index - 1].time) <= 0)) fault('RG308', 'Shape keys must be in order of time, each later than the one before.', node.loc);
+          return { ...target, shaping: [...target.shaping ?? [], { shape: a, keys: b, easing: c }] };
+        }
         case 'playing': {
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);
@@ -1703,6 +1744,7 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'withDetail': {
           if (!target.mesh) fault('RG308', 'withDetail() needs an object with a mesh, made by object3d().', node.loc);
           if (target.mesh[0]?.skin || b[0]?.skin) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
+          if (target.shaping) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
           if (!Number.isFinite(a) || a <= 0 || a > 50_000) fault('RG308', 'A level of detail starts at a distance above 0m and at most 50,000m.', node.loc);
           const detail = [...target.detail ?? [], { beyond: a, mesh: b }];
           if (detail.length > 4) fault('RG308', 'An object has up to 4 levels of detail.', node.loc);
