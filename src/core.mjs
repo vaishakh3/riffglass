@@ -483,9 +483,9 @@ export function createCore(collisionFactory = createCollision3d) {
       else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
-        const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions, hud } = decl.grid;
+        const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions, hud, music } = decl.grid;
         result = {
-          kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw, ...(hud && { hud }),
+          kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw, ...(hud && { hud }), ...(music && { music }),
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
@@ -494,6 +494,8 @@ export function createCore(collisionFactory = createCollision3d) {
         };
       }
       else result = expr(decl.value, empty());
+      // A sound carries its declaration so a music layer can name it in a take.
+      if (decl.kind === 'sound') result = { ...result, id };
       cache.set(id, result);
       return result;
     }
@@ -916,6 +918,30 @@ export function createCore(collisionFactory = createCollision3d) {
           }
           return { kind: 'pcm', samples: media.samples, pcm: media.pcm16() };
         }
+        case 'note': {
+          const pitch = /^([A-G])([#b]?)(\d)$/.exec(a);
+          if (!pitch || !(b >= 0.0625 && b <= 64) || !(c >= 0 && c <= 1)) {
+            fault('RG425', 'A note needs a pitch such as "C4" or "F#3", 1/16 to 64 beats, and a gain from 0 to 1.', loc);
+          }
+          const semitone = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch[1]] + (pitch[2] === '#' ? 1 : pitch[2] === 'b' ? -1 : 0);
+          return { hz: 440 * 2 ** ((semitone + 12 * (Number(pitch[3]) + 1) - 69) / 12), beats: b, gain: c };
+        }
+        case 'rest':
+          if (!(a >= 0.0625 && a <= 64)) fault('RG425', 'A rest lasts 1/16 to 64 beats.', loc);
+          return { hz: 0, beats: a, gain: 0 };
+        case 'tune': {
+          const beats = b.reduce((sum, item) => sum + item.beats, 0);
+          const samples = Math.round(beats * 60 / a * 48_000);
+          if (!(a >= 20 && a <= 400) || !b.length || b.length > 512 || samples < 12_000 || samples > 16 * 48_000 ||
+              !['sine', 'triangle', 'square', 'saw'].includes(c)) {
+            fault('RG425', 'A tune needs a tempo of 20–400 beats a minute, 1–512 notes lasting 0.25 to 16 seconds in all, and a sine, triangle, square or saw wave.', loc);
+          }
+          return { kind: 'tune', tempo: a, notes: b, wave: c, samples };
+        }
+        case 'musicLayer':
+          if (!a.id) fault('RG425', 'A music layer plays a named sound declaration.', loc);
+          if (!(b >= 0 && b <= 4) || c < 0) fault('RG425', 'A music layer needs a gain from 0 to 4 and a start tick of 0 or later.', loc);
+          return { id: a.id, gain: b, start: c, samples: a.samples ?? Number(ceil(mul(a.duration, fraction(48_000n)))) };
         case 'tone':
           if (a < 20 || a > 8000 || (c !== 0 && (c < 20 || c > 8000)) ||
               compare(b, fraction(1n, 200n)) < 0 || compare(b, fraction(5n)) > 0) {
@@ -1620,7 +1646,21 @@ export function createCore(collisionFactory = createCollision3d) {
       }
       return { tiles, ...overlay(state) };
     }
-    let layout = draw(state, tickTime(tick, game.tickRate));
+    // Music is a function of the state alone, and each layer loops on a clock counted from its start tick, so a
+    // restored save or a replay resumes every layer in the phase it had.
+    function score(state, at) {
+      if (!game.music) return {};
+      const music = evaluator.layout(game.music, state);
+      if (music.length > 4 || new Set(music.map(layer => layer.id)).size !== music.length) {
+        fault('RG425', 'Game music holds up to 4 layers, each a different sound.');
+      }
+      for (const layer of music) {
+        if (layer.samples < 12_000) fault('RG425', 'A music layer loops a sound of at least 0.25 seconds.');
+        if (layer.start > at) fault('RG425', 'A music layer cannot start after the current tick.');
+      }
+      return { music: music.map(({ id, gain, start }) => ({ id, gain, start })) };
+    }
+    let layout = { ...draw(state, tickTime(tick, game.tickRate)), ...score(state, tick) };
     const snapshot = () => ({ state, tick, ...layout, events, ...(cues.length && { cues }) });
     function step(input) {
       if (tick === Number.MAX_SAFE_INTEGER) fault('RG302', 'The game has reached its last supported tick.');
@@ -1642,7 +1682,7 @@ export function createCore(collisionFactory = createCollision3d) {
         nextEvents.push({ id, tick: controls.tick, sequence: nextEvents.length, fields });
       });
       // Commit the tick only after the authored layout also succeeds.
-      const nextLayout = draw(next, nextTime);
+      const nextLayout = { ...draw(next, nextTime), ...score(next, controls.tick) };
       const nextCues = requestedCues.map(({ id, values, sound, loc }) => {
         let [, gain, pan] = values;
         const channel = values[sound === 'playSoundAt' ? 4 : 3];
@@ -1796,12 +1836,12 @@ export function createCore(collisionFactory = createCollision3d) {
       }
     }
 
-    function addAudio(output, media, at, from, until, speed, mix, gain = 1, pan = 0) {
+    function addAudio(output, media, at, from, until, speed, mix, gain = 1, pan = 0, origin = from) {
       if (!output.audible || !media.samples || !gain) return;
       const first = maximum(from, at);
       const last = minimum(until, add(at, tickTime(media.samples, media.sampleRate)));
       if (compare(first, last) >= 0) return;
-      const start = add(playhead(output), div(sub(first, from), speed));
+      const start = add(playhead(output), div(sub(first, origin), speed));
       if (audio.length >= 16_384) fault('RG307', 'The composition exceeds its audio segment budget.');
       registerBus(mix.bus, mix.location);
       audio.push({
@@ -1904,7 +1944,22 @@ export function createCore(collisionFactory = createCollision3d) {
           leaf.raceScene = raceScenes.get(clip.take);
         }
         if (output.audible && clip.take.audio) {
-          const { cues, sounds, longest } = clip.take.audio;
+          const { cues, sounds, longest, music } = clip.take.audio;
+          music.forEach(({ tick, layers }, index) => {
+            const from = maximum(leaf.start, tickTime(tick, clip.take.tickRate));
+            const until = index + 1 < music.length ? minimum(leaf.end, tickTime(music[index + 1].tick, clip.take.tickRate)) : leaf.end;
+            if (compare(from, until) >= 0) return;
+            for (const layer of layers) {
+              const sound = sounds.get(layer.id);
+              const length = tickTime(sound.samples, 48_000);
+              const origin = tickTime(layer.start, clip.take.tickRate);
+              // Whole loops since the layer started; the first one heard begins at or before this stretch.
+              const { n, d } = div(sub(from, origin), length);
+              for (let at = add(origin, mul(fraction(n / d), length)); compare(at, until) < 0; at = add(at, length)) {
+                addAudio(output, sound, at, from, until, effectiveSpeed, mix, layer.gain, 0, leaf.start);
+              }
+            }
+          });
           const tickRate = clip.take.tickRate;
           const cutoff = sub(leaf.start, tickTime(longest, 48_000));
           const first = firstAfter(cues, cue => compare(tickTime(cue.tick, tickRate), cutoff) <= 0);

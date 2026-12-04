@@ -230,6 +230,8 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       if (elapsed >= duration) elapsed %= duration;
       if (snapshot) paint({ ...snapshot, events });
       audio?.play(cues, game.tickRate);
+      const heard = snapshot ?? world.snapshot();
+      audio?.music(heard.music ?? [], heard.tick, game.tickRate);
       request = requestAnimationFrame(frame);
     } catch (error) {
       pause();

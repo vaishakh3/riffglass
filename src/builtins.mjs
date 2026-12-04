@@ -46,6 +46,10 @@ export const builtins = {
   fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },
   subtitleFile: { params: [parameter('path', 'String')], result: 'SubtitleTrack', effect: 'input' },
   soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },
+  note: { params: [parameter('pitch', 'String'), parameter('beats', 'Float', 1), parameter('gain', 'Float', 1)], result: 'Note' },
+  rest: { params: [parameter('beats', 'Float', 1)], result: 'Note' },
+  tune: { params: [parameter('tempo', 'Float'), parameter('notes', 'List<Note>'), parameter('wave', 'String', 'triangle')], result: 'Sound' },
+  musicLayer: { params: [parameter('sound', 'Sound'), parameter('gain', 'Float', 1), parameter('start', 'Int', 0)], result: 'MusicLayer' },
   tone: { params: [parameter('hz', 'Float'), parameter('duration', 'Time'), parameter('endHz', 'Float', 0)], result: 'Sound' },
   wallClock: { params: [], result: 'Time', effect: 'clock' },
   follow: { params: [

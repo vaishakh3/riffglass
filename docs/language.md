@@ -304,6 +304,34 @@ Declare a `sound` and call it from a gameplay system. `tone(hz, duration, endHz)
 
 A channel is `"effects"`, `"music"` or `"voice"`. It decides which volume setting of the player applies to the sound. Takes record the channel of each cue; a film mixes all three alike.
 
+#### Music
+
+A game plays looping music by naming a `music` function from its state to the layers that should be heard. [`burrow.rg`](examples/burrow.rg) keeps a drone playing and adds a melody once a floor's gems are taken.
+
+```riffglass excerpt=examples/burrow.rg
+sound Drone = tune(96, [note("A1", 2), note("E2", 2), note("G1", 2), note("D2", 2)])
+
+fn score(state: Burrow) -> List<MusicLayer> {
+    var layers = [musicLayer(Drone, gain = 0.6)]
+    if state.map.count("o") == 0 { layers = layers.append(musicLayer(Sparkle, gain = 0.35)) }
+    return layers
+}
+
+// Inside the game declaration
+music = score
+```
+
+| API | Behavior |
+| --- | --- |
+| `note(pitch, beats = 1, gain = 1)` | A pitch from `"C0"` to `"B9"`, with `#` or `b` after the letter, such as `"F#3"` or `"Bb4"`. A4 is 440 Hz. |
+| `rest(beats = 1)` | Silence for a number of beats. |
+| `tune(tempo, notes, wave = "triangle")` | A sound that plays the notes one after another at `tempo` beats a minute. The wave is `"sine"`, `"triangle"`, `"square"` or `"saw"`. A tune lasts 0.25 to 16 seconds and holds up to 512 notes. |
+| `musicLayer(sound, gain = 1, start = 0)` | One looping layer of a named `sound` declaration at least 0.25 seconds long. |
+
+Each layer loops on a clock counted from its `start` tick, so layers of equal length that share a start stay in step however late one joins, and a restored save or a resumed game continues every layer where its clock says. Keep a tick in the state and pass it as `start` to begin a layer from its top at that moment. Changing a layer's gain does not restart it. A game holds up to four layers at a time, each a different sound, and they play on the music channel.
+
+A take records each change of layers, and a film cut from it mixes every layer at the recorded phase and gain. In a film a gain change or a stopped layer takes effect at the tick, without a fade; the browser player fades over a few hundredths of a second. A tune has one voice: play two tunes as two layers for harmony. All sounds of a game together hold 4 MiB of stereo PCM, about 21 seconds, which bounds how much music a game can carry. Rally games do not play music.
+
 A grid or 3D player covers its view with a menu whenever play is stopped: **Play** or **Continue**, **Restart** once play has begun, and **Settings**. Settings holds an overall volume and one per channel, **Full screen**, and the control bindings. Volumes are kept in the browser for that game. The menu wording is fixed and in English, and a game cannot add entries to it. Rally games do not have this menu.
 
 The standalone player unlocks audio on **Start** or **Play** and exposes a keyboard-accessible **Mute** button. Pausing or restoring a save stops active sounds. Captures store committed cue ticks, gain, pan and the sounds themselves as 48 kHz, signed 16-bit stereo PCM. A clip starts or ends its mix at its exact source window. A sound already playing when a cut starts carries its remaining tail, and retiming changes picture and audio speed together. Captured sound remains available after a source file is moved or replaced.

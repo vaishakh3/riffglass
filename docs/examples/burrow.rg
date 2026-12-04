@@ -6,6 +6,11 @@ event FloorCleared(floor: Int, moves: Int)
 
 sound Gem = tone(880, 90ms, endHz = 1320)
 sound Stairs = tone(330, 220ms, endHz = 660)
+sound Drone = tune(96, [note("A1", 2), note("E2", 2), note("G1", 2), note("D2", 2)])
+sound Sparkle = tune(192, [
+    note("A4"), note("C5"), note("E5"), rest(), note("G4"), note("B4"), note("D5"), rest(),
+    note("E4"), note("G4"), note("B4"), rest(), note("D5"), note("C5"), note("A4"), rest()
+], wave = "sine")
 
 record Burrow(map: Tilemap, x: Int, y: Int, floor: Int, attempt: Int, gems: Int, moves: Int)
 
@@ -98,6 +103,13 @@ fn hud(state: Burrow) -> List<HudItem> {
     ]
 }
 
+// The drone always plays. The melody joins, in step with it, once every gem on the floor is taken.
+fn score(state: Burrow) -> List<MusicLayer> {
+    var layers = [musicLayer(Drone, gain = 0.6)]
+    if state.map.count("o") == 0 { layers = layers.append(musicLayer(Sparkle, gain = 0.35)) }
+    return layers
+}
+
 game BurrowRun {
     width = 21
     height = 13
@@ -108,6 +120,7 @@ game BurrowRun {
     step = dig
     draw = draw
     hud = hud
+    music = score
 }
 
 export BurrowRun to "play/burrow-run.html"
