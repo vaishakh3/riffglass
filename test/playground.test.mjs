@@ -265,6 +265,19 @@ export Bend to "bend.mp4" at 30fps`;
   await settled();
   const flat = (await picture()).drawn;
   assert.ok(flat > 0.01 && flat < whole * 0.8, `The edited slab covers ${flat}, the first ${whole}.`);
+  // A new source file is made in the page, named by the person, and opens empty in the editor.
+  page.once('dialog', dialog => dialog.accept('extra'));
+  await page.click('#new');
+  assert.equal(await page.inputValue('#source'), '');
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'shapes.rg×', 'extra.rg×']);
+  await page.fill('#source', 'pub fn post() -> Mesh {\n    return box(0.2m, 3m, 0.2m)\n}\n');
+  await page.click('#files .open:text-is("main.rg")');
+  await page.fill('#source', 'use "extra.rg"\nconst Post = post().paint("#ff0000")\nexport Post to "post.glb"');
+  await settled();
+  assert.ok((await picture()).drawn > 0.005);
+  await page.click('[aria-label="Remove extra.rg"]');
+  await page.fill('#source', 'use "shapes.rg"\nconst Block = slab().paint("#ff0000")\nexport Block to "block.glb"');
+  await settled();
   // A reload brings the code and the files back as they were left.
   await page.reload();
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
@@ -323,5 +336,12 @@ export Bend to "bend.mp4" at 30fps`;
   await settled();
   assert.equal(await page.inputValue('#source'), pair + '\n// mine');
   assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×', 'red.png (4×4)×']);
+  // A page whose first code has a problem has no picture: the film controls and Download stay away and a note says why.
+  const { deflateRawSync } = await import('node:zlib');
+  await theirs.goto(`${home}#code=${deflateRawSync('const A = box(1m)\nexport A to "a.glb"').toString('base64url')}`);
+  await theirs.reload();
+  await theirs.waitForFunction(() => document.querySelector('#problem').className === 'bad');
+  assert.deepEqual([await theirs.isHidden('.transport'), await theirs.isHidden('#download')], [true, true]);
+  assert.match(await theirs.textContent('#note'), /^Nothing is drawn yet/);
   assert.deepEqual(errors, []);
 });
