@@ -189,6 +189,13 @@ ${conversions}    float sunShare(vec3 point, vec3 normal) {
       vec2 base = floor((vec2(dot(offset, spotRight), dot(offset, spotUp)) / (along * spotShape.x) * 0.5 + 0.5) * size);
       float reference = along / spotShape.y * (1.0 - 1.0 / size);
       float open = 0.0;
+      if (base.x >= 1.0 && base.y >= 1.0 && base.x < size - 1.0 && base.y < size - 1.0) {
+        vec2 middle = (base + 0.5) / size;
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) open += texture(spotDepths, vec3(middle + vec2(dx, dy) / size, reference));
+        }
+        return 1.0 - spotShape.w * (1.0 - open / 9.0);
+      }
       for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
           vec2 at = base + vec2(dx, dy);
@@ -275,7 +282,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           vec3 toLamp = lampAt[i] - worldPoint;
           float distance = length(toLamp);
           toLamp /= distance;
-          result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * spotOpen(i, worldPoint, faceNormal) * max(0.0, dot(n, toLamp));
+          float reaching = lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
+          if (reaching > 0.0) result += albedo * lampLight[i] * reaching * spotOpen(i, worldPoint, faceNormal);
         }
       } else {
         vec2 scaled = mapped.x > 0 ? read(surfaceMap, sx, sy).bg : vec2(1.0);
@@ -300,8 +308,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           vec3 toLamp = lampAt[i] - worldPoint;
           float distance = length(toLamp);
           toLamp /= distance;
-          float reaching = lampShare(i, toLamp, distance) * spotOpen(i, worldPoint, faceNormal);
           float lampCosine = dot(n, toLamp);
+          float reaching = lampShare(i, toLamp, distance);
+          if (reaching > 0.0 && lampCosine > 0.0) reaching *= spotOpen(i, worldPoint, faceNormal);
           if (reaching > 0.0 && lampCosine > 0.0) {
             result += direct(n, toEye, toLamp, lampCosine, view, roughness, matte, base, regain) * lampLight[i] * reaching * lampCosine;
           }

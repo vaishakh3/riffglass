@@ -1,0 +1,31 @@
+{
+  "scene": "A 12 m floor with 36 crates, metal drums and balls, lit by a sun, a sky and one spot, ACES tone curve",
+  "width": 3840,
+  "height": 2160,
+  "device": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "batches": 50,
+  "framesPerBatch": 50,
+  "note": "Milliseconds per frame, each batch closed by reading a pixel back.",
+  "frameMs": {
+    "none": {
+      "p5": 0.648,
+      "p50": 0.668,
+      "p95": 0.704
+    },
+    "spot": {
+      "p5": 0.888,
+      "p50": 0.928,
+      "p95": 0.978
+    },
+    "sun": {
+      "p5": 0.856,
+      "p50": 0.878,
+      "p95": 0.942
+    },
+    "both": {
+      "p5": 1.108,
+      "p50": 1.138,
+      "p95": 1.202
+    }
+  }
+}
