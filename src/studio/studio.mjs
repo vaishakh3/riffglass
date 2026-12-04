@@ -512,6 +512,7 @@ function masksAt(layers, time) {
 // The scene of the clip under the playhead as a tree. Parents come from the inspected target; each row's world position,
 // turn and scale are asked for at the shown frame and filled in when they arrive.
 const collapsedNodes = new Set();
+const chosenNodes = new Map();
 let hierarchyRequest = 0;
 let placeScene = () => {};
 function sceneTree(nodes) {
@@ -530,6 +531,8 @@ function sceneTree(nodes) {
     item.setAttribute('aria-level', String(depth + 1));
     item.dataset.node = node.id;
     item.tabIndex = -1;
+    item.setAttribute('aria-selected', 'false');
+    item.addEventListener('focus', () => chooseNode(node));
     const row = make('div', undefined, 'scene-row');
     row.style.paddingInlineStart = Math.min(depth, 8) * 14 + 'px';
     const toggle = make('span', inner ? '▾' : '', 'scene-toggle');
@@ -539,7 +542,10 @@ function sceneTree(nodes) {
     row.append(toggle, make('span', node.id, 'scene-name'), where);
     item.append(row);
     list.append(item);
-    if (!inner) return;
+    if (!inner) {
+      row.addEventListener('click', () => item.focus());
+      return;
+    }
     const group = make('ul');
     group.setAttribute('role', 'group');
     item.append(group);
@@ -551,7 +557,7 @@ function sceneTree(nodes) {
     };
     item.fold = fold;
     fold(collapsedNodes.has(scope + node.id));
-    row.addEventListener('click', () => { fold(!group.hidden); item.focus(); });
+    row.addEventListener('click', event => { if (event.target === toggle) fold(!group.hidden); item.focus(); });
     for (const child of inner) branch(child, depth + 1, group);
   }
   for (const node of children.get(null) ?? []) branch(node, 0, tree);
@@ -580,7 +586,100 @@ function sceneTree(nodes) {
     }
   });
   const lights = make('p', '', 'scene-lights muted');
-  section.append(tree, lights);
+  // The chosen row's own motion: one line per value that changes over the clip, a mark at each key, and the playhead.
+  const graph = make('div', undefined, 'motion');
+  graph.hidden = true;
+  let chosen;
+  let drawnMotion;
+  let motionRequest = 0;
+  const channels = [['X', 'm', pose => pose.position[0]], ['Y', 'm', pose => pose.position[1]], ['Z', 'm', pose => pose.position[2]],
+    ['Turn', '°', pose => pose.yaw], ['Scale', '×', pose => pose.scale]];
+  const hues = ['#ff9db0', '#def878', '#7bdcc1', '#c3b5fa', '#8ab4ff'];
+  const playhead = () => {
+    const line = graph.querySelector('.motion-playhead');
+    if (!line || !drawnMotion) return;
+    const { firstFrame, lastFrame, samples } = drawnMotion;
+    const at = Number(frame.value);
+    line.style.insetInlineStart = (lastFrame === firstFrame ? 0 : Math.min(1, Math.max(0, (at - firstFrame) / (lastFrame - firstFrame))) * 100) + '%';
+    const near = samples.reduce((best, sample) => Math.abs(sample.frame - at) < Math.abs(best.frame - at) ? sample : best);
+    for (const value of graph.querySelectorAll('[data-channel]')) {
+      const [, unit, read] = channels[Number(value.dataset.channel)];
+      value.textContent = Number(read(near).toFixed(2)) + (unit === '×' ? '' : ' ' + unit);
+    }
+  };
+  function chooseNode(node) {
+    for (const [id, { item }] of rows) item.setAttribute('aria-selected', String(id === node.id));
+    if (chosen === node.id) return;
+    chosen = node.id;
+    chosenNodes.set(target, node.id);
+    drawnMotion = undefined;
+    graph.hidden = false;
+    if (!node.keys) {
+      graph.replaceChildren(make('p', `${node.id} has no keys: it stays where it is placed.`, 'muted'));
+      return;
+    }
+    graph.replaceChildren(make('p', 'Reading motion…', 'muted'));
+    const request = ++motionRequest;
+    api('motion', { target, frame: Number(frame.value), node: node.id, fingerprint: targetInfo?.fingerprint }).then(info => {
+      if (request !== motionRequest || built !== hierarchyRequest) return;
+      drawnMotion = info;
+      const { firstFrame, lastFrame, samples, keys } = info;
+      const across = value => lastFrame === firstFrame ? 0 : (value - firstFrame) / (lastFrame - firstFrame) * 100;
+      const heading = make('h4', `${node.id} motion`);
+      const legend = make('ul', undefined, 'motion-legend');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('role', 'img');
+      const moving = [];
+      channels.forEach(([name, unit, read], index) => {
+        const values = samples.map(read);
+        const low = Math.min(...values);
+        const high = Math.max(...values);
+        if (high - low < 1e-9) return;
+        moving.push(`${name} ${Number(low.toFixed(2))} to ${Number(high.toFixed(2))}${unit === '×' ? '' : ' ' + unit}`);
+        // A turn that passes 360° is drawn as two pieces, not as a line across the graph.
+        let path = '';
+        values.forEach((value, step) => {
+          const jump = name === 'Turn' && step > 0 && Math.abs(value - values[step - 1]) > 180;
+          path += `${step === 0 || jump ? 'M' : 'L'}${across(samples[step].frame).toFixed(2)} ${(96 - (value - low) / (high - low) * 92).toFixed(2)}`;
+        });
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('d', path);
+        line.setAttribute('stroke', hues[index]);
+        svg.append(line);
+        const entry = make('li');
+        const swatch = make('span', '', 'motion-swatch');
+        swatch.style.background = hues[index];
+        const now = make('span', '', 'motion-now');
+        now.dataset.channel = String(index);
+        entry.append(swatch, make('span', `${name} ${Number(low.toFixed(2))} – ${Number(high.toFixed(2))}`), now);
+        legend.append(entry);
+      });
+      svg.setAttribute('aria-label', moving.length ? `${node.id} over this clip: ${moving.join('; ')}` : `${node.id} does not move in this clip`);
+      const plot = make('div', undefined, 'motion-plot');
+      plot.append(svg, make('div', undefined, 'motion-playhead'));
+      const marks = make('div', undefined, 'motion-keys');
+      keys.forEach((key, index) => {
+        if (key.frame === undefined) return;
+        const mark = make('button', String(index + 1));
+        mark.type = 'button';
+        mark.style.insetInlineStart = across(key.frame) + '%';
+        mark.setAttribute('aria-label', `Go to key ${index + 1} of ${node.id}, frame ${key.frame}`);
+        mark.title = `Key ${index + 1} · frame ${key.frame}`;
+        mark.addEventListener('click', () => { stop(); void showFrame(key.frame); });
+        marks.append(mark);
+      });
+      const hiddenKeys = keys.filter(key => key.frame === undefined).length;
+      graph.replaceChildren(heading, plot, marks, legend,
+        ...(moving.length ? [] : [make('p', 'Nothing changes within this clip.', 'muted')]),
+        ...(hiddenKeys ? [make('p', `${hiddenKeys} of ${keys.length} keys fall outside this clip.`, 'muted')] : []));
+      playhead();
+    }, problem => {
+      if (request === motionRequest) graph.replaceChildren(make('p', problem.message, 'muted'));
+    });
+  }
+  section.append(tree, lights, graph);
   const target = selected.name;
   const built = ++hierarchyRequest;
   let asking = false;
@@ -600,6 +699,7 @@ function sceneTree(nodes) {
   const place = ({ nodes: placed, lights: lit, frame: shown }) => {
     if (built !== hierarchyRequest || selected?.name !== target) return;
     tree.dataset.frame = String(shown);
+    playhead();
     const short = value => String(Number(value.toFixed(2)));
     for (const node of placed) {
       const row = rows.get(node.id);
@@ -619,6 +719,8 @@ function sceneTree(nodes) {
     }
   };
   placeScene(Number(frame.value));
+  const again = nodes.find(node => node.id === chosenNodes.get(target));
+  if (again) chooseNode(again);
   return section;
 }
 

@@ -448,7 +448,22 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .scene-row {display:flex; gap:6px; align-items:baseline; min-height:28px; padding-block:4px; border-radius:3px}
 .scene-tree [role="treeitem"][aria-expanded]>.scene-row {cursor:pointer}
 .scene-tree [role="treeitem"]:focus-visible>.scene-row {outline:2px solid var(--signal); outline-offset:-2px}
-.scene-toggle {flex:0 0 12px; color:var(--muted)}
+.scene-toggle {flex:0 0 18px; color:var(--muted); text-align:center}
 .scene-name {overflow-wrap:anywhere}
 .scene-where {margin-inline-start:auto; color:var(--muted); font-size:.75rem; text-align:end; font-variant-numeric:tabular-nums}
 .scene-lights {margin:6px 0 0; font-size:.75rem}
+.scene-tree [role="treeitem"][aria-selected="true"]>.scene-row {background:var(--raised)}
+.scene-row {cursor:pointer; padding-inline-end:6px}
+.motion {margin-top:10px; padding-inline:12px}
+.motion h4 {margin:0 0 6px; font-size:.8rem; font-weight:600}
+.motion-plot {position:relative; height:110px; border:1px solid var(--hair); border-radius:3px; background:var(--base)}
+.motion-plot svg {display:block; width:100%; height:100%}
+.motion-plot path {fill:none; stroke-width:1.5; vector-effect:non-scaling-stroke}
+.motion-playhead {position:absolute; inset-block:0; width:1px; background:var(--ink); pointer-events:none}
+.motion-keys {position:relative; height:28px; margin-top:4px}
+.motion-keys button {position:absolute; top:0; min-width:24px; height:24px; padding:0; transform:translateX(-50%); border-radius:12px; font-size:.7rem}
+[dir="rtl"] .motion-keys button {transform:translateX(50%)}
+.motion-legend {display:grid; gap:2px; margin:4px 0 0; padding:0; list-style:none; font-size:.75rem; color:var(--muted)}
+.motion-legend li {display:flex; gap:6px; align-items:center}
+.motion-swatch {width:10px; height:3px; border-radius:1px}
+.motion-now {margin-inline-start:auto; color:var(--ink); font-variant-numeric:tabular-nums}

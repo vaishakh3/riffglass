@@ -232,6 +232,34 @@ export function projectService(directory) {
     };
   }
 
+  // One scene node's own keyed motion across the clip under a frame: its pose at up to 120 film frames, and where each key falls.
+  function motion(target, index, id, fingerprint) {
+    const { item, plan } = findTarget(target, fingerprint);
+    if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+    const timeline = core.timeline(plan.value);
+    const time = core.frameTime(index, plan.fps);
+    const segment = timeline.segments.find(segment => core.compare(time, segment.end) < 0);
+    const node = segment?.clip.kind === 'scene3d' && segment.clip.scene.nodes.find(node => node.id === id);
+    if (!node) throw new Diagnostic('RG404', `Frame ${index} of ${item.name} shows no scene object named ${id}.`);
+    const { clip } = segment;
+    const first = Number(core.ceil(core.mul(segment.start, plan.fps)));
+    const last = Number(core.ceil(core.mul(segment.end, plan.fps))) - 1;
+    const round = value => Number(value.toFixed(4));
+    const shown = ({ position, yaw, scale }) => ({ position: position.map(round), yaw: round(yaw), scale: round(scale) });
+    const count = Math.min(120, last - first + 1);
+    const samples = Array.from({ length: count }, (_, step) => {
+      const frame = count === 1 ? first : first + Math.round(step * (last - first) / (count - 1));
+      const sceneTime = core.add(clip.start, core.mul(core.sub(core.frameTime(frame, plan.fps), segment.start), clip.speed));
+      return { frame, ...shown(core.samplePose(node, sceneTime)) };
+    });
+    const keys = (node.keys ?? []).map(key => {
+      const film = core.add(segment.start, core.div(core.sub(key.time, clip.start), clip.speed));
+      const frame = Math.round(core.asNumber(core.mul(film, plan.fps)));
+      return { time: core.show(key.time), ...(frame >= first && frame <= last && { frame }), ...shown(key.pose) };
+    });
+    return { target: item.name, node: id, firstFrame: first, lastFrame: last, easing: node.easing ?? 'linear', samples, keys };
+  }
+
   function renderFrame({ item, plan }, index, width, height, timeline) {
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
     timeline ??= core.timeline(plan.value);
@@ -379,7 +407,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, hierarchy, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
