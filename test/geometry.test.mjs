@@ -734,3 +734,41 @@ test('a shape moves the points of a mesh by an amount, adds to other shapes, and
     assert.ok(furthest < 1e-5, `Normals differ by ${furthest}.`);
   }
 });
+
+test('a shape clip exports as a glTF weights animation that Three.js plays to the keyed amounts, eased or linear', async () => {
+  const head = 'sphere(1m).withShape("tall", sphere(1m).scale(1, 1.5, 1)).withShape("wide", sphere(1m).scale(2, 1, 1)).withShape("deep", sphere(1m).scale(1, 1, 2))'
+    + '.withShapeClip("talk", "tall", [shapeKey(0s, 0), shapeKey(1s, 1), shapeKey(2s, 0.5)], "smooth")'
+    + '.withShapeClip("talk", "deep", [shapeKey(500ms, 1), shapeKey(1500ms, -0.5)])'
+    + '.withShapeClip("nod", "wide", [shapeKey(0s, 0), shapeKey(1s, 2)])';
+  const bytes = Buffer.from(encodeGlb(meshBuffers(mesh(head)), 'head'));
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const length = bytes.readUInt32LE(12);
+  const { animations: written } = JSON.parse(bytes.subarray(20, 20 + length));
+  assert.deepEqual(written.map(clip => [clip.name, clip.samplers[0].interpolation, clip.channels[0].target.path]), [['talk', 'CUBICSPLINE', 'weights'], ['nod', 'LINEAR', 'weights']]);
+
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  let model;
+  scene.traverse(object => { if (object.isMesh) model = object; });
+  assert.deepEqual(model.morphTargetDictionary, { tall: 0, wide: 1, deep: 2 });
+  const smooth = phase => phase * phase * (3 - 2 * phase);
+  const talk = seconds => [
+    seconds < 1 ? smooth(seconds) : 1 - 0.5 * smooth(seconds - 1),
+    0,
+    1 - 1.5 * Math.min(1, Math.max(0, seconds - 0.5)),
+  ];
+  for (const [index, wanted, times] of [[0, talk, [0, 0.2, 0.5, 0.8, 1, 1.3, 1.5, 1.9]], [1, seconds => [0, 2 * seconds, 0], [0, 0.25, 0.9]]]) {
+    const mixer = new AnimationMixer(scene);
+    mixer.clipAction(animations[index]).play();
+    for (const time of times) {
+      mixer.setTime(time);
+      wanted(time).forEach((amount, shape) => near(model.morphTargetInfluences[shape], amount, 1e-6));
+    }
+    mixer.stopAllAction();
+  }
+
+  assert.throws(() => mesh(`${head}.withShapeClip("talk", "tall", [shapeKey(0s, 1)])`), { code: 'RG308', message: /already keys the shape tall/ });
+  assert.throws(() => mesh(`${head}.withShapeClip("talk", "round", [shapeKey(0s, 1)])`), { code: 'RG430', notes: ['Available shapes: tall, wide, deep.'] });
+  assert.throws(() => mesh('sphere(1m).withShapeClip("talk", "tall", [shapeKey(0s, 1)])'), { code: 'RG430' });
+  assert.throws(() => mesh(`${head}.withShapeClip("Talk", "wide", [shapeKey(0s, 1)])`), { code: 'RG308' });
+});
