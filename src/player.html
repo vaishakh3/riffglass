@@ -46,6 +46,12 @@
   button:disabled { opacity: .48; cursor: default; }
   .primary { background: var(--lime); border-color: var(--lime); color: #191526; font-weight: 800; }
   .secondary { background: transparent; }
+  #settings-dialog { width: min(420px, calc(100% - 24px)); padding: 18px; border: 1px solid var(--line); background: #1c172c; color: inherit; }
+  #settings-dialog::backdrop { background: #0b0914b8; }
+  #settings-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  #settings-sound { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; margin-bottom: 14px; font-size: .8rem; }
+  #settings-sound input { width: 100%; min-height: 44px; accent-color: var(--lime); }
+  #settings-dialog .game-controls { justify-content: flex-start; flex-wrap: wrap; }
   kbd { color: #fce7b2; font: inherit; }
   .notes, #feedback { color: var(--muted); font-size: .8rem; line-height: 1.65; }
   .notes { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 1px; }
@@ -92,6 +98,7 @@
         <button class="primary" id="start" type="button">Start run</button>
         <button class="secondary" id="reset" type="button">Reset</button>
         <button class="secondary" id="mute" type="button" aria-pressed="false">Sound</button>
+        <button class="secondary" id="settings" type="button">Settings</button>
         <button class="secondary" id="input-settings" type="button" disabled>Controls</button>
       </div>
       <div class="game-controls">
@@ -111,6 +118,20 @@
   <p id="feedback" role="status"></p>
   <!-- RIFFGLASS_INPUT_CONTROLS -->
 </main>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <div id="settings-sound">
+      <label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" step="5">
+      <label for="engine-volume">Engine</label><input id="engine-volume" type="range" min="0" max="100" step="5">
+    </div>
+    <div class="game-controls">
+      <button class="secondary" type="button" id="settings-fullscreen" aria-pressed="false">Full screen</button>
+      <button class="secondary" type="button" id="settings-controls">Controls</button>
+      <button class="primary" type="submit" id="settings-close">Done</button>
+    </div>
+  </form>
+</dialog>
 <script>/* RIFFGLASS_BOOT */</script>
 </body>
 </html>

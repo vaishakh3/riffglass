@@ -325,3 +325,74 @@ test('downloads a verifiable Rally replay with analog throttle and pauses on los
   assert.equal(await dialog.getByRole('combobox', { name: 'Boost controller button' }).inputValue(), '1');
   assert.deepEqual(errors, []);
 });
+
+test('Rally settings pause the run, keep the volume across a reload, and the engine note follows speed', {
+  skip: skipBrowser, timeout: 40_000,
+}, async t => {
+  const { root, project } = fixture(t, 'rover-rally');
+  const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
+  // Record what the page asks of Web Audio: each smoothed parameter change, by the kind of node it belongs to.
+  await page.evaluate(() => {
+    window.targets = [];
+    const original = AudioParam.prototype.setTargetAtTime;
+    AudioParam.prototype.setTargetAtTime = function (value, ...rest) {
+      window.targets.push([value, this]);
+      return original.call(this, value, ...rest);
+    };
+    const create = AudioContext.prototype.createGain;
+    window.gains = [];
+    AudioContext.prototype.createGain = function () {
+      const node = create.call(this);
+      window.gains.push(node);
+      return node;
+    };
+  });
+  await page.getByRole('button', { name: 'Sound off' }).click();
+  await page.getByRole('button', { name: 'Sound on' }).waitFor();
+  // The first gain node made is the overall volume, the second the engine's.
+  const read = () => page.evaluate(() => ({
+    master: window.gains[0].gain.value,
+    engine: window.targets.filter(([, param]) => param === window.gains[1].gain).map(([value]) => value),
+    pitch: window.targets.filter(([, param]) => param !== window.gains[1].gain && param.maxValue > 20_000 && param.minValue < 0).map(([value]) => value),
+  }));
+  assert.equal((await read()).master, 1);
+  assert.ok((await read()).engine.every(value => value === 0), 'the engine is silent before a run');
+
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+  await page.evaluate(() => { window.pad.axes = [0, -1]; });
+  await page.waitForFunction(() => document.getElementById('speed').value === '3.0 m/s');
+  const driving = await read();
+  assert.ok(driving.engine.at(-1) > 0.05, `engine level at full speed ${driving.engine.at(-1)}`);
+  // 46 Hz at rest rising 120 Hz over the 6 m/s range: 106 Hz at 3 m/s.
+  assert.ok(driving.pitch.some(value => Math.abs(value - 106) < 0.01), `pitches ${driving.pitch.slice(-4)}`);
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.waitFor();
+  assert.equal(await page.locator('#start').textContent(), 'Resume');
+  assert.equal((await read()).engine.at(-1), 0, 'the engine stops when the run pauses');
+  await dialog.getByLabel('Volume').fill('40');
+  await dialog.getByLabel('Engine').fill('50');
+  assert.ok(Math.abs((await read()).master - 0.16) < 1e-6);
+  assert.equal(await dialog.getByLabel('Volume').getAttribute('aria-valuetext'), '40%');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.evaluate(() => { window.pad.axes = [0, 0]; });
+  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.evaluate(() => { window.pad.axes = [0, -1]; });
+  await page.waitForFunction(() => document.getElementById('speed').value === '3.0 m/s');
+  const quieter = (await read()).engine.at(-1);
+  assert.ok(Math.abs(quieter - driving.engine.at(-1) / 4) < 1e-6, `engine at half level ${quieter} against ${driving.engine.at(-1)}`);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  assert.equal(await page.getByLabel('Volume').inputValue(), '40');
+  assert.equal(await page.getByLabel('Engine').inputValue(), '50');
+  await page.getByRole('button', { name: 'Controls', exact: true }).last().click();
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 320, height: 690 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.deepEqual(errors, []);
+});
