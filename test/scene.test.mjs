@@ -282,11 +282,35 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     const savePath = join(root, 'docked.rgsave');
     await savedFile.saveAs(savePath);
 
+    // Where two captures differ, so that a mismatch on a host nobody can watch says what changed on screen.
+    const sameImage = async (actual, expected, label) => {
+      if (actual.equals(expected)) return;
+      const report = await page.evaluate(async ([a, b]) => {
+        const pixels = async data => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const surface = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+          surface.drawImage(bitmap, 0, 0);
+          return surface.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const [first, second] = [await pixels(a), await pixels(b)];
+        if (first.width !== second.width || first.height !== second.height) return `sizes ${first.width}x${first.height} and ${second.width}x${second.height}`;
+        let count = 0, largest = 0, left = Infinity, top = Infinity, right = -1, bottom = -1;
+        for (let index = 0; index < first.data.length; index += 4) {
+          const change = Math.max(...[0, 1, 2].map(channel => Math.abs(first.data[index + channel] - second.data[index + channel])));
+          if (!change) continue;
+          const x = index / 4 % first.width, y = Math.floor(index / 4 / first.width);
+          count++; largest = Math.max(largest, change);
+          left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+        }
+        return `${count} of ${first.width}x${first.height} pixels differ by up to ${largest}, within x ${left}-${right}, y ${top}-${bottom}`;
+      }, [actual.toString('base64'), expected.toString('base64')]);
+      assert.fail(`${label}: ${report}`);
+    };
     await page.reload();
     await page.getByText('Save progress', { exact: true }).click();
     await page.getByRole('button', { name: 'Restore from browser' }).click();
     assert.equal(await page.locator('#ticks').textContent(), finalTick);
-    assert.deepEqual(await page.locator('canvas').screenshot(), finalImage);
+    await sameImage(await page.locator('canvas').screenshot(), finalImage, 'the restored view');
     await page.evaluate(() => {
       const active = Object.keys(localStorage).find(key => key.startsWith('riffglass.save:') && !key.endsWith('.previous'));
       localStorage.setItem(active, '{');
@@ -294,14 +318,14 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
     await page.getByRole('button', { name: 'Restore from browser' }).click();
     assert.match(await page.locator('#save-status').textContent(), /Recovered previous save/);
     assert.equal(await page.locator('#ticks').textContent(), firstTick);
-    assert.deepEqual(await page.locator('canvas').screenshot(), firstImage);
+    await sameImage(await page.locator('canvas').screenshot(), firstImage, 'the view of the previous save');
     const file = page.getByLabel('Open save file');
     await file.setInputFiles({ name: 'invalid.rgsave', mimeType: 'application/json', buffer: Buffer.from('[]') });
     await page.waitForFunction(() => document.querySelector('#save-status').textContent.includes('supported Riffglass save'));
     assert.equal(await page.locator('#ticks').textContent(), firstTick);
     await file.setInputFiles(savePath);
     await page.waitForFunction(expected => document.querySelector('#ticks').textContent === expected, finalTick);
-    assert.deepEqual(await page.locator('canvas').screenshot(), finalImage);
+    await sameImage(await page.locator('canvas').screenshot(), finalImage, 'the restored view');
     await file.setInputFiles(fileURLToPath(new URL('./fixtures/docking-bay-v1.rgsave', import.meta.url)));
     await page.locator('#save-status').getByText(/Restored progress at tick 3\. Upgraded save v1 to v2/).waitFor();
     assert.equal(await page.locator('#ticks').textContent(), 'Tick 3');
