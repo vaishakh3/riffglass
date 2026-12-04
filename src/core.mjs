@@ -636,7 +636,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (decl.kind === 'record') return Object.fromEntries(decl.params.map(({ name }) => [name, locals[name]]));
       // A message value names its declaration and values; the words are chosen where it is shown.
       if (decl.kind === 'message') return { message: id, values: decl.params.map(({ name }) => locals[name]) };
-      if (decl.kind !== 'fn') return statements(decl.body, locals, emit)?.value;
+      if (decl.kind !== 'fn' && decl.kind !== 'asset') return statements(decl.body, locals, emit)?.value;
       // Every host has room for 64 calls inside one another; a loop is the way to go through something longer.
       if (++depth > 64) fault('RG303', `Calls are nested more than 64 deep in ${decl.name}.`, decl.loc);
       try {
