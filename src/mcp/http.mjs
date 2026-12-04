@@ -45,6 +45,14 @@ export async function serveAgentHttp(directory, { port = 0, token, ...permission
       reject(response, 401, 'A valid Riffglass bearer token is required.', { 'WWW-Authenticate': 'Bearer realm="Riffglass"' });
       return;
     }
+    // Answering before an oversized body has arrived can reset the connection under the client, which then never sees
+    // the 413. Bodies up to a fixed bound are read and discarded first; larger ones are left to the immediate refusal.
+    const length = Number(request.headers['content-length']);
+    if (length > maxRequestBodySize && length <= 16 * maxRequestBodySize) {
+      request.on('end', () => reject(response, 413, 'The request body is larger than this endpoint accepts.', { Connection: 'close' }));
+      request.resume();
+      return;
+    }
     void handle(request, response);
   });
   server.maxConnections = 32;
