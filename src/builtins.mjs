@@ -171,6 +171,9 @@ export const methods = {
       parameter('sunFrom', 'Point3'), parameter('sun', 'String', '#ffffff'), parameter('sunStrength', 'Float', 1),
       parameter('sky', 'String', '#ffffff'), parameter('skyStrength', 'Float', 0.3),
     ], result: 'Scene3D' },
+    withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
+    withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length')], result: 'Scene3D' },
+    graded: { params: [parameter('exposure', 'Float', 1), parameter('tone', 'String', 'aces')], result: 'Scene3D' },
   },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },

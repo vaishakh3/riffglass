@@ -12,18 +12,23 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     layout(location=4) in vec2 rotation;
     layout(location=5) in float scale;
     layout(location=6) in vec2 uv;
+    layout(location=7) in vec3 surface;
+    layout(location=8) in vec3 glow;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
     uniform vec3 up;
     uniform vec2 projection;
     uniform bool perspective;
-    flat out vec3 baseTint;
     uniform bool lit;
-    uniform vec3 toSun;
-    uniform vec3 sunLight;
-    uniform vec3 skyLight;
-    flat out vec3 lighting;
+    flat out vec3 baseTint;
+    flat out float lighting;
+    flat out vec3 surfaceValues;
+    flat out vec3 glowLight;
+    flat out vec3 faceNormal;
+    out vec3 worldNormal;
+    out vec3 worldPoint;
+    out float viewDepth;
     out vec2 texcoord;
 
     void main() {
@@ -33,11 +38,17 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec2 rotated = yaw * normal.xz;
       vec3 n = vec3(rotated.x, normal.y, rotated.y);
       baseTint = tint;
-      lighting = lit ? skyLight + sunLight * max(0.0, dot(n, toSun)) : vec3(0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49))));
+      lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
+      surfaceValues = surface;
+      glowLight = glow;
+      worldNormal = n;
+      faceNormal = n;
+      worldPoint = world;
       texcoord = uv;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
       float depth = dot(forward, delta);
+      viewDepth = depth;
       float near = 0.05;
       float far = 50000.0;
       if (perspective) {
@@ -47,12 +58,37 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       }
     }
   `;
+  // Mirrors surfaceShader() and shadowMap() in graphics.mjs.
   const fragment = `#version 300 es
     precision highp float;
+    precision highp sampler2D;
     flat in vec3 baseTint;
-    flat in vec3 lighting;
-    uniform bool lit;
+    flat in float lighting;
+    flat in vec3 surfaceValues;
+    flat in vec3 glowLight;
+    flat in vec3 faceNormal;
+    in vec3 worldNormal;
+    in vec3 worldPoint;
+    in float viewDepth;
     in vec2 texcoord;
+    uniform bool lit;
+    uniform bool perspective;
+    uniform vec3 eye;
+    uniform vec3 forward;
+    uniform vec3 toSun;
+    uniform vec3 sunLight;
+    uniform vec3 skyLight;
+    uniform float shadows;
+    uniform sampler2D shadowDepths;
+    uniform vec3 shadowCenter;
+    uniform vec3 shadowRight;
+    uniform vec3 shadowUp;
+    uniform float shadowRadius;
+    uniform float shadowSize;
+    uniform vec4 fog;
+    uniform vec2 fogRange;
+    uniform float exposure;
+    uniform int tone;
     uniform bool textured;
     uniform sampler2D materialMap;
     out vec4 color;
@@ -62,10 +98,104 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     vec3 toSRGB(vec3 s) {
       return mix(s * 12.92, 1.055 * pow(s, vec3(1.0 / 2.4)) - 0.055, greaterThan(s, vec3(0.0031308)));
     }
-    void main() {
-      vec3 tint = textured ? toSRGB(toLinear(texture(materialMap, texcoord).rgb) * toLinear(baseTint)) : baseTint;
-      color = vec4(lit ? toSRGB(toLinear(tint) * lighting) : tint * lighting, 1.0);
+    float sunShare(vec3 point, vec3 normal) {
+      vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
+      vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
+      float depth = 0.5 - dot(offset, toSun) / shadowRadius * 0.5;
+      ivec2 base = ivec2(floor(cell));
+      int limit = int(shadowSize);
+      float open = 0.0;
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          ivec2 at = base + ivec2(dx, dy);
+          if (at.x < 0 || at.y < 0 || at.x >= limit || at.y >= limit || depth - 1.0 / shadowSize <= texelFetch(shadowDepths, at, 0).r) open += 1.0;
+        }
+      }
+      return open / 9.0;
     }
+    vec3 fit(vec3 v) {
+      return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+    }
+    vec3 toneMap(vec3 c) {
+      c *= exposure;
+      if (tone == 1) {
+        // Rows of the ACES input and output matrices (Hill's fit, as in Three.js).
+        vec3 v = fit(vec3(dot(vec3(0.59719, 0.35458, 0.04823), c), dot(vec3(0.07600, 0.90834, 0.01566), c), dot(vec3(0.02840, 0.13383, 0.83777), c)) / 0.6);
+        return clamp(vec3(dot(vec3(1.60475, -0.53108, -0.07367), v), dot(vec3(-0.10208, 1.10813, -0.00605), v), dot(vec3(-0.00327, -0.07276, 1.07602), v)), 0.0, 1.0);
+      }
+      if (tone == 2) {
+        float low = min(c.r, min(c.g, c.b));
+        c -= low < 0.08 ? low - 6.25 * low * low : 0.04;
+        float peak = max(c.r, max(c.g, c.b));
+        if (peak < 0.76) return c;
+        float reduced = 1.0 - 0.24 * 0.24 / (peak + 0.24 - 0.76);
+        float gray = 1.0 - 1.0 / (0.15 * (peak - reduced) + 1.0);
+        return mix(c * reduced / peak, vec3(reduced), gray);
+      }
+      return c;
+    }
+    void main() {
+      if (!lit) {
+        vec3 tint = textured ? toSRGB(toLinear(texture(materialMap, texcoord).rgb) * toLinear(baseTint)) : baseTint;
+        color = vec4(tint * lighting, 1.0);
+        return;
+      }
+      vec3 albedo = toLinear(baseTint);
+      if (textured) albedo *= toLinear(texture(materialMap, texcoord).rgb);
+      vec3 n = normalize(worldNormal);
+      vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
+      float cosine = dot(n, toSun);
+      float sunlit = shadows > 0.0 && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(worldPoint, faceNormal)) : 1.0;
+      float facing = max(0.0, cosine) * sunlit;
+      vec3 result;
+      if (surfaceValues.x < 0.0) result = albedo * (skyLight + sunLight * facing);
+      else {
+        float metallic = surfaceValues.x;
+        float roughness = surfaceValues.y;
+        float view = max(1e-4, dot(n, toEye));
+        vec3 base = mix(vec3(0.04), albedo, metallic);
+        vec4 bend = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+        float blend = min(bend.x * bend.x, exp2(-9.28 * view)) * bend.x + bend.y;
+        vec2 fitted = vec2(-1.04, 1.04) * blend + bend.zw;
+        float lobe = 0.0;
+        float fresnel = 0.0;
+        if (facing > 0.0) {
+          vec3 h = normalize(toEye + toSun);
+          float alpha = pow(max(roughness, 0.0525), 2.0);
+          float alpha2 = alpha * alpha;
+          float peak = max(0.0, dot(n, h));
+          float spread = peak * peak * (alpha2 - 1.0) + 1.0;
+          float visible = 0.5 / max(1e-6, cosine * sqrt(alpha2 + (1.0 - alpha2) * view * view) + view * sqrt(alpha2 + (1.0 - alpha2) * cosine * cosine));
+          lobe = alpha2 / (spread * spread) * visible;
+          fresnel = pow(1.0 - max(0.0, dot(toEye, h)), 5.0);
+        }
+        vec3 matte = albedo * (1.0 - metallic);
+        result = (matte + lobe * (base + (1.0 - base) * fresnel)) * sunLight * facing + (matte + base * fitted.x + fitted.y) * skyLight + glowLight;
+      }
+      if (fog.a > 0.0) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
+      color = vec4(toSRGB(toneMap(result)), 1.0);
+    }
+  `;
+  const shadowVertex = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 position;
+    layout(location=3) in vec3 origin;
+    layout(location=4) in vec2 rotation;
+    layout(location=5) in float scale;
+    uniform vec3 toSun;
+    uniform vec3 shadowCenter;
+    uniform vec3 shadowRight;
+    uniform vec3 shadowUp;
+    uniform float shadowRadius;
+    void main() {
+      mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
+      vec2 rotated = yaw * position.xz;
+      vec3 offset = vec3(rotated.x, position.y, rotated.y) * scale + origin - shadowCenter;
+      gl_Position = vec4(dot(offset, shadowRight) / shadowRadius, dot(offset, shadowUp) / shadowRadius, -dot(offset, toSun) / shadowRadius, 1.0);
+    }
+  `;
+  const shadowFragment = `#version 300 es
+    void main() {}
   `;
 
   function compile(kind, source) {
@@ -80,22 +210,47 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     return shader;
   }
 
-  const program = gl.createProgram();
-  for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-    const shader = compile(kind, source);
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader);
+  function link(vertexSource, fragmentSource, names) {
+    const linked = gl.createProgram();
+    for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
+      const shader = compile(kind, source);
+      gl.attachShader(linked, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(linked);
+    if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
+      const reason = gl.getProgramInfoLog(linked);
+      gl.deleteProgram(linked);
+      throw new Error(reason);
+    }
+    return [linked, Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)]))];
   }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const reason = gl.getProgramInfoLog(program);
-    gl.deleteProgram(program);
-    throw new Error(reason);
-  }
+  const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
+  const [program, uniforms] = link(vertex, fragment, ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit',
+    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'materialMap', ...frameNames]);
+  const [shadowProgram, shadowUniforms] = link(shadowVertex, shadowFragment, frameNames);
   gl.useProgram(program);
-  const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit', 'toSun', 'sunLight', 'skyLight'].map(
-    name => [name, gl.getUniformLocation(program, name)],
-  ));
+  gl.uniform1i(uniforms.materialMap, 0);
+  gl.uniform1i(uniforms.shadowDepths, 1);
+  let shadowTarget;
+  function shadowBuffer(size) {
+    if (shadowTarget?.size === size) return shadowTarget;
+    const depths = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, depths);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, size, size);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    gl.activeTexture(gl.TEXTURE0);
+    const frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depths, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    shadowTarget = { size, depths, frame };
+    return shadowTarget;
+  }
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
   gl.depthFunc(gl.LESS);
@@ -162,9 +317,13 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, stride * 4, attribute * 12);
     }
+    for (const [attribute, offset] of [[7, 36], [8, 48]]) {
+      gl.enableVertexAttribArray(attribute);
+      gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, stride * 4, offset);
+    }
     if (textured) {
       gl.enableVertexAttribArray(6);
-      gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, 36);
+      gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, 60);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
@@ -200,15 +359,17 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       gl.uniform3fv(uniforms.toSun, light.toSun);
       gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
       gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength));
+      gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
+      gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
+      gl.uniform2f(uniforms.fogRange, light.fog?.start ?? 0, light.fog?.end ?? 1);
+      gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
+      gl.uniform1i(uniforms.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
     }
     const groups = Map.groupBy(objects, object => object.mesh);
-    let triangles = 0;
-    let calls = 0;
+    const batches = [];
     for (const [mesh, poses] of groups) {
       const batch = geometry(mesh);
-      const { vao, instances, ranges } = batch;
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
       const components = poses.length * 6;
       if (batch.transforms.length < components) {
         batch.transforms = new Float32Array(components);
@@ -216,11 +377,50 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       }
       graphics.stageInstances(poses, batch.transforms);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
-      for (const { offset, count, texture } of ranges) {
+      batches.push([batch, poses.length]);
+    }
+    let triangles = 0;
+    let calls = 0;
+    if (light?.shadows > 0) {
+      const frame = graphics.shadowFrame(scene);
+      const target = shadowBuffer(frame.size);
+      const place = (set, names) => {
+        gl.uniform3fv(names.toSun, frame.toSun);
+        gl.uniform3fv(names.shadowCenter, frame.center);
+        gl.uniform3fv(names.shadowRight, frame.right);
+        gl.uniform3fv(names.shadowUp, frame.up);
+        gl.uniform1f(names.shadowRadius, frame.radius);
+      };
+      place(program, uniforms);
+      gl.uniform1f(uniforms.shadowSize, frame.size);
+      gl.useProgram(shadowProgram);
+      place(shadowProgram, shadowUniforms);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+      gl.viewport(0, 0, frame.size, frame.size);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.CULL_FACE);
+      for (const [{ vao, ranges }, count] of batches) {
+        gl.bindVertexArray(vao);
+        const last = ranges.at(-1);
+        gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
+        calls++;
+      }
+      gl.enable(gl.CULL_FACE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(program);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    for (const [{ vao, ranges }, count] of batches) {
+      gl.bindVertexArray(vao);
+      for (const { offset, count: indices, texture } of ranges) {
         gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
         if (texture) bindMap(texture);
-        gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset * 4, poses.length);
-        triangles += count / 3 * poses.length;
+        gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_INT, offset * 4, count);
+        triangles += indices / 3 * count;
         calls++;
       }
     }
@@ -234,6 +434,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     maps.clear();
     gl.deleteTexture(white);
     gl.deleteProgram(program);
+    gl.deleteProgram(shadowProgram);
+    if (shadowTarget) {
+      gl.deleteTexture(shadowTarget.depths);
+      gl.deleteFramebuffer(shadowTarget.frame);
+    }
   }
 
   return { gl, canvas, render, dispose, stats: () => metrics };
