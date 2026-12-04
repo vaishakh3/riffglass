@@ -298,9 +298,27 @@ fn scene(mesh: Mesh, turn: Angle) -> Scene3D {
 }
 video Dented { sequence [sceneShot(scene(Panel, 0deg), 1s), sceneShot(scene(Half, 0deg), 1s), sceneShot(scene(plain, 0deg), 1s),
   sceneShot(scene(Panel, 30deg), 1s), sceneShot(scene(Shiny, 20deg), 1s)] }
+record Pad(active: Bool)
+system step(state: Pad, input: WorldInput) -> Pad {
+    return Pad(state.active || input.action)
+}
+fn display(state: Pad) -> Scene3D {
+    if state.active { return scene(Panel, 0deg) }
+    return scene(plain, 0deg)
+}
+game Gallery {
+    initial = Pad(false)
+    step = step
+    draw = display
+    tickRate = 12
+}
+input recorded = takeFile("takes/final.take")
+video Recorded { sequence [recorded.window(0s, 250ms)] }
 export Dented to "dented.mp4" at 30fps
 export Panel to "panel.glb"
 export Half to "half.glb"
+export Gallery to "gallery.html"
+export Recorded to "recorded.mp4" at 30fps
 `);
   return root;
 }
@@ -413,5 +431,100 @@ test('WebGL bends light by a normal map as the film renderer does', { skip: !pro
       }
     }
     if (index === 0) assert.ok(raw[points[0][1] * stride + points[0][0] * size] > raw[points[1][1] * stride + points[1][0] * size] + 100);
+  }
+});
+
+test('a normal map survives a take, a missing key is named, and it counts toward the texture budget', t => {
+  const root = reliefFixture(t);
+  writeFileSync(join(root, 'solve.json'), '{"commands":[{"ticks":4,"keys":["action"]}]}');
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Dented')).value);
+  const expected = framePng(edit.sample(core.decimal(0.5)), 160, 120);
+  const recorded = capture(project, 'Gallery', 'takes/final.take', undefined, 'solve.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  assert.equal(take.textures.length, 1);
+  const part = take.scene.assets.at(-1)[0];
+  assert.deepEqual([part.normalMap, part.normalScale, part.texture], [take.textures[0].id, 1, undefined]);
+  // The film cut from the take shows the dented panel exactly as the scene shot does.
+  const film = loadProject(root);
+  const cut = core.timeline(film.plan(film.target('Recorded')).value);
+  assert.deepEqual(framePng(cut.sample(core.fraction(2n, 12n)), 160, 120), expected);
+
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const fails = (text, expectation) => {
+    writeFileSync(join(root, 'main.rg'), text);
+    const changed = loadProject(root);
+    assert.throws(() => changed.plan(changed.target('Half')), expectation);
+  };
+  fails(source.replace('normalPart("face", dents, 0.5)', 'normalPart("back", dents, 0.5)'),
+    error => error.code === 'RG430' && /missing mesh part back/.test(error.message) && /face/.test(error.notes.join(' ')));
+  // A color texture and a different normal map are two textures; a budget of one refuses the mesh.
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(tiles), width: 2, height: 2, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), tiles]);
+  const swatch = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(swatch, bytes);
+  const both = source.replace('const Half =', `input swatch: Texture = textureFile("${swatch}")\nconst Half =`)
+    .replace('normalPart("face", dents, 0.5)', 'withTexture(swatch).normalPart("face", dents, 0.5)');
+  writeFileSync(join(root, 'main.rg'), both);
+  const settings = JSON.parse(readFileSync(join(root, 'riffglass.json'), 'utf8'));
+  const budgeted = textures => {
+    writeFileSync(join(root, 'riffglass.json'), JSON.stringify({ ...settings, budgets: { textures } }));
+    const tight = loadProject(root);
+    return () => tight.plan(tight.target('Half'));
+  };
+  assert.doesNotThrow(budgeted(2));
+  assert.throws(budgeted(1), error => error.code === 'RG442' && /2 textures/.test(error.message + error.notes.join(' ')));
+});
+
+test('Three.js lights the exported normal map the way Riffglass does', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1', timeout: 40_000,
+}, async t => {
+  const root = reliefFixture(t);
+  const project = loadProject(root);
+  const glb = readFileSync(join(root, build(project, project.target('Panel')).output));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const three = new URL('../node_modules/three/', import.meta.url);
+  await page.route('http://riffglass.fixture/**', route => {
+    const name = new URL(route.request().url()).pathname;
+    if (name === '/') return route.fulfill({ contentType: 'text/html', body:
+      '<!doctype html><script type="importmap">{"imports":{"three":"/build/three.module.js"}}</script>' });
+    if (name === '/panel.glb') return route.fulfill({ contentType: 'model/gltf-binary', body: glb });
+    if (/^\/(?:build|examples\/jsm\/(?:loaders|utils))\/[A-Za-z0-9.]+\.js$/.test(name)) {
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(new URL(name.slice(1), three)) });
+    }
+    return route.abort();
+  });
+  await page.goto('http://riffglass.fixture/');
+  const seen = await page.evaluate(async points => {
+    const THREE = await import('/build/three.module.js');
+    const { GLTFLoader } = await import('/examples/jsm/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync('/panel.glb');
+    const mesh = gltf.scene.getObjectByProperty('isMesh', true);
+    const { normalMap, normalScale } = mesh.material;
+    // A matte material keeps the comparison to the diffuse term both engines define the same way.
+    mesh.material = new THREE.MeshLambertMaterial({ color: mesh.material.color, normalMap, normalScale });
+    const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
+    sun.position.set(1, 0, 1);
+    gltf.scene.add(sun);
+    const camera = new THREE.OrthographicCamera(-2, 2, 1.5, -1.5, 0.05, 20);
+    camera.position.z = 4;
+    const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.setSize(160, 120);
+    renderer.render(gltf.scene, camera);
+    const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+    const context = canvas.getContext('2d');
+    context.drawImage(renderer.domElement, 0, 0);
+    const colors = points.map(([x, y]) => context.getImageData(x, y, 1, 1).data[0]);
+    return { colors, tangents: Boolean(mesh.geometry.attributes.tangent), scale: normalScale.toArray() };
+  }, points);
+  assert.equal(seen.tangents, true);
+  const film = graphics.raster(160, 120);
+  graphics.draw(film, core.timeline(project.plan(project.target('Dented')).value).sample(core.decimal(0.5)));
+  const ours = points.map(([x, y]) => film.pixels[(y * 160 + x) * 4]);
+  for (const [index, value] of seen.colors.entries()) {
+    assert.ok(Math.abs(value - ours[index]) <= 2, `Cell ${index}: Three.js ${seen.colors}, Riffglass ${ours}`);
   }
 });
