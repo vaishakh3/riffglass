@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import test from 'node:test';
+import validator from 'gltf-validator';
 import { compile } from '../src/compiler.mjs';
 import { examples } from '../playground/examples.mjs';
 import { graphics, png } from '../src/artifacts.mjs';
@@ -192,6 +193,13 @@ test('the built playground compiles, draws, reports problems and shares links in
     return [...copy.getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data];
   });
   assert.ok(middle[0] > 120 && middle[1] < 40 && middle[2] < 40, `The block's middle is ${middle}.`);
+  // The textured block downloads as a GLB that the Khronos validator accepts, with the image inside.
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  assert.equal(saved.suggestedFilename(), 'Block.glb');
+  const model = readFileSync(await saved.path());
+  const report = await validator.validateBytes(new Uint8Array(model));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  assert.deepEqual([report.info.totalTriangleCount, report.info.resources.map(resource => resource.mimeType)], [12, ['application/gltf-buffer', 'image/png']]);
   await page.click('#files li:nth-child(2) button');
   await page.waitForFunction(() => /red\.png/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG401 line 2: "red\.png" is not among/);

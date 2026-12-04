@@ -13,9 +13,9 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 ## What it does not do
 
 - **Add files** (or dropping files on the code) puts up to 16 files beside the code: `.rg` files for `use "name.rg"`, and PNG, JPEG or WebP images for `textureFile("name.png")`. An image larger than 512 pixels a side is scaled down to fit and loses any transparency. An installed project reads images through `riffglass ingest` instead, so the `textureFile` path differs there. The files stay in the page only: they are gone on reload and a copied link does not carry them.
+- **Download GLB** saves the model on screen as the GLB the installed command would write, except that its images are stored unpacked, so a textured file is larger. **Download picture** saves the film frame on screen as a PNG. It does not write MP4, takes or game packages.
 - `meshFile`, takes, media, fonts and subtitles report an error. Packages are not available. Images made by code (`checker`, `stripes`, `bricks`, `noise`, `relief`, `occlusion`) work without any file.
 - A game's take and replay downloads, and loading a replay, have not been tried here. Filming a take needs the installed command.
-- It does not write a GLB or an MP4. Use `riffglass build` for the files.
 - Text in films is not shaped, because the page does not load the typography engine.
 - It compiles and draws in a worker, so typing stays live during a heavy recipe (a large Boolean cut, a traced `occlusion`); the status reads "Working…" until it finishes. An edit made while a recipe is running stops it and starts on the new code; the last picture stays until the new one is drawn. This needs a browser with module workers and `OffscreenCanvas`.
 - It needs a browser with import maps and compression streams. Its browser test runs in Chrome, Firefox and Playwright's WebKit build on Linux, where WebKit has no WebGL2 and draws in software. Safari itself, and any phone browser, have not been tried.
