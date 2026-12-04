@@ -7,11 +7,11 @@ import * as baking from './bake.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion } = tools;
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1180,6 +1180,34 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               high[axis] = Math.max(high[axis], point[axis]);
             }
             return bakeOcclusion(parts, b, Math.hypot(...high.map((value, axis) => value - low[axis])));
+          }, loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
+        case 'checker': case 'stripes': case 'bricks': case 'noise': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          const [count, seed, first, second] = name === 'noise' ? [b, c, d, e] : [b, 0, c, d];
+          if (![16, 32, 64, 128, 256, 512].includes(a)) fault('RG302', `A ${name} image is 16, 32, 64, 128, 256 or 512 pixels square.`, loc);
+          if (!Number.isInteger(count) || count < 1 || count > a / 2 || a % count) {
+            fault('RG302', `${name}() needs a count that divides its ${a} pixels evenly and leaves 2 pixels or more each.`, loc);
+          }
+          if (name === 'bricks' && count & 1) fault('RG302', 'bricks() needs an even number of rows, so the image repeats.', loc);
+          if (!Number.isInteger(seed) || seed < 0 || seed > 0x7fffffff) fault('RG302', 'A noise seed is a whole number from 0 up.', loc);
+          const colors = [first, second].map(hex => meshColor(hex, loc)).map(hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)));
+          const key = `baked/${name}-${a}-${count}-${seed}-${meshColor(first, loc).slice(1)}-${meshColor(second, loc).slice(1)}`;
+          const texture = host.bakeTexture(key, a, () => bakePattern(name, a, count, ...colors, seed), loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
+        case 'relief': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          if (a.width !== a.height) fault('RG302', 'relief() needs a square image.', loc);
+          if (!(Math.abs(b) > 0 && Math.abs(b) <= 64)) fault('RG302', 'A relief depth is from -64 to 64 texels and not 0.', loc);
+          const texture = host.bakeTexture(`baked/relief-${Math.round(b * 1000)}-${a.id}`, a.width, () => {
+            const text = atob(a.rgba);
+            const source = new Uint8Array(text.length);
+            for (let at = 0; at < text.length; at++) source[at] = text.charCodeAt(at);
+            return bakeRelief(source, a.width, a.height, b);
           }, loc);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
