@@ -1670,6 +1670,11 @@ export function createCore(collisionFactory = createCollision3d) {
           fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
           break;
         case 'withCaption': return { ...target, caption: a };
+        case 'shot':
+          if (!/^[a-z][a-z0-9-]{0,31}$/.test(a)) {
+            fault('RG308', 'A shot name starts with a lowercase letter and uses up to 32 lowercase letters, digits and hyphens.', node.loc);
+          }
+          return { kind: 'shot', clip: target, name: a, duration: target.duration, typography: target.typography, loc: node.loc };
         case 'withTypography': return { ...target, typography: a };
         case 'withSubtitles':
           return { kind: 'subtitled', clip: target, cues: a, at: b || zero, burn: c, duration: target.duration, typography: target.typography, loc: node.loc };
@@ -1982,6 +1987,7 @@ export function createCore(collisionFactory = createCollision3d) {
     const audio = [];
     const cueSegments = [];
     const subtitleSegments = [];
+    const shots = [];
     const buses = new Map();
     let nodes = 0;
     let layers = 0;
@@ -2043,6 +2049,17 @@ export function createCore(collisionFactory = createCollision3d) {
           }
         }
         flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
+        return;
+      }
+      if (clip.kind === 'shot') {
+        const start = playhead(output);
+        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
+        // Only the part that survives outer trims is the shot. A name on a layer above the picture marks the time it covers.
+        if (output.visible && compare(start, playhead(output)) < 0) {
+          if (shots.some(({ name }) => name === clip.name)) fault('RG308', `The film has more than one shot named ${clip.name}.`, clip.loc);
+          if (shots.length === 256) fault('RG308', 'A film names at most 256 shots.', clip.loc);
+          shots.push({ name: clip.name, start, end: playhead(output) });
+        }
         return;
       }
       if (clip.kind === 'trim') {
@@ -2238,6 +2255,7 @@ export function createCore(collisionFactory = createCollision3d) {
     }
     return {
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
+      shots: shots.sort((a, b) => compare(a.start, b.start)),
       audioBuses: [...buses.keys()].sort().map(name => buses.get(name)),
       sample(time) {
         const scene = sampleTrack(output, time, { active: 0 });

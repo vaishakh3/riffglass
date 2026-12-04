@@ -122,6 +122,9 @@ export function replay(project, name, path) {
 
 export function prepareRender(project, item, options = {}) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.shot !== undefined && (options.frame !== undefined || options.range !== undefined)) {
+    throw new Diagnostic('RG405', 'Choose one of a shot, a single frame or a frame range.');
+  }
   if (options.stems && !options.audioOnly && (options.frame !== undefined || options.range !== undefined)) {
     throw new Diagnostic('RG405', 'Stems need a full film or an audio-only delivery.');
   }
@@ -157,11 +160,23 @@ export function prepareRender(project, item, options = {}) {
       throw new Diagnostic('RG405', `Frame range must be a non-empty half-open START:END within 0:${count}.`);
     }
   }
+  let shot;
+  if (options.shot !== undefined) {
+    shot = timeline.shots.find(({ name }) => name === options.shot);
+    if (!shot) {
+      throw new Diagnostic('RG405', `${item.name} has no shot named ${options.shot}.`, undefined,
+        [timeline.shots.length ? `Named shots: ${timeline.shots.map(({ name }) => name).join(', ')}.` : 'Name one with clip.shot("name").']);
+    }
+    // A frame belongs to the shot when its time does, so neighbouring shots never share or drop a frame.
+    first = Number(core.ceil(core.mul(shot.start, fps)));
+    last = Math.min(count, Number(core.ceil(core.mul(shot.end, fps))));
+    if (first >= last) throw new Diagnostic('RG405', `Shot ${shot.name} is shorter than one frame at this rate.`);
+  }
   const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height,
     ...(options.preset && { preset: options.preset }), quality };
-  const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !options.audioOnly ?
+  const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
     encodeSubtitleSidecars(timeline.subtitles) : undefined;
-  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams };
+  return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }) };
 }
 
 export function estimateRender(prepared, options = {}) {
@@ -222,9 +237,12 @@ function renderJob(project, prepared, options, renderer) {
         sampleTimes: exposure(first).map(core.show), output: framePath(first) };
     }
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
-    const cacheKey = options.stems ? hash(JSON.stringify([key, 'stems'])) : key;
-    return deliver(project, timeline, plan, fps, { ...info, layout, sampleRate: audioRate, sequence: folder, cacheKey },
-      base, framePath(0), options, prepared.subtitleStreams);
+    const part = prepared.shot ? [prepared.shot, first, last] : [];
+    const cacheKey = options.stems || prepared.shot ? hash(JSON.stringify([key, ...(options.stems ? ['stems'] : []), ...part])) : key;
+    return deliver(project, timeline, plan, fps,
+      { ...info, ...(prepared.shot && { shot: prepared.shot, range: [first, last] }), layout, sampleRate: audioRate, sequence: folder, cacheKey },
+      prepared.shot ? `${base}.${prepared.shot}` : base, framePath(0), options, prepared.subtitleStreams,
+      prepared.shot ? [first, last] : [0, details.frames]);
   }
 
   const exposure = frameExposure(timeline, fps, details.quality);
@@ -402,13 +420,14 @@ export function exportSubtitles(project, item) {
   return { ...result, reusedDelivery: false };
 }
 
-function deliver(project, timeline, plan, fps, profile, base, firstFrame, options, subtitleStreams) {
+function deliver(project, timeline, plan, fps, profile, base, firstFrame, options, subtitleStreams, [first, last]) {
   const audio = `${base}.wav`;
   const output = `${base}.mp4`;
   const manifest = `${base}.video.manifest.json`;
   const paths = options.pngOnly ? [audio] : [audio, output];
-  const end = sampleBoundary(timeline.duration, audioRate);
-  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, 0n, end, options.stems));
+  const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
+  const end = sampleBoundary(last === profile.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
+  Object.assign(profile, audioProfile(base, profile.cacheKey, timeline, begin, end, options.stems));
   if (!options.pngOnly) {
     profile.mix.videoAudioCodec = 'aac-lc';
     profile.video = { codec: 'h264', pixelFormat: 'yuv420p', primaries: 'bt709', transfer: 'bt709', matrix: 'bt709',
@@ -423,14 +442,16 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const staged = [];
   try {
     sweepStaged(fileInside(project.root, audio, { write: true }));
-    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, 0n, end, profile.stems, staged);
+    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, begin, end, profile.stems, staged);
     if (!options.pngOnly) {
       const filename = fileInside(project.root, output, { write: true });
       const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
       staged.push({ temporary, filename });
       const result = spawnSync('ffmpeg', [
         '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-        '-framerate', core.show(fps), '-start_number', '0',
+        '-framerate', core.show(fps), '-start_number', String(first),
+        // Stop reading pictures a quarter frame into the first one that belongs to the next shot; FFmpeg keeps a picture that ends by then.
+        ...(last - first === profile.frames ? [] : ['-t', ((last - first + 0.25) / core.asNumber(fps)).toFixed(6)]),
         '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
         '-i', audioFile, '-vf', encodeColorFilter(timeline),
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
