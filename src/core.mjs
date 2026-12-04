@@ -308,14 +308,13 @@ export function createCore(collisionFactory = createCollision3d) {
 
   // An object with keyed shapes shows its mesh at the amounts of the scene time; equal amounts share one mesh.
   const reshaped = new WeakMap();
-  function shapedMesh(mesh, tracks, seconds) {
-    const amounts = tracks.map(track => shapeAmount(track, seconds));
+  function shapedMesh(mesh, amounts) {
     if (!reshaped.has(mesh)) reshaped.set(mesh, new Map());
     const made = reshaped.get(mesh);
-    const id = tracks.map((track, index) => `${track.shape}:${amounts[index]}`).join(' ');
+    const id = amounts.map(([shape, amount]) => `${shape}:${amount}`).join(' ');
     if (!made.has(id)) {
       if (made.size >= 256) made.delete(made.keys().next().value);
-      made.set(id, tracks.reduce((next, track, index) => amounts[index] ? shapedBy(next, track.shape, amounts[index]) : next, mesh).map(({ shapes: _, shapeClips: __, ...part }) => part));
+      made.set(id, amounts.reduce((next, [shape, amount]) => amount ? shapedBy(next, shape, amount) : next, mesh).map(({ shapes: _, shapeClips: __, ...part }) => part));
     }
     return made.get(id);
   }
@@ -343,14 +342,15 @@ export function createCore(collisionFactory = createCollision3d) {
       }
       world.set(node.id, pose);
       if (!node.mesh) continue;
-      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.shaping ? shapedMesh(node.mesh, node.shaping, asNumber(sub(time, node.shapingFrom ?? zero))) : node.mesh;
+      const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
+      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...pose, ...(node.rig && { rig: node.rig }) });
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -2426,8 +2426,8 @@ export function createCore(collisionFactory = createCollision3d) {
         const [view, background, objects, light] = take.samples[index];
         const moved = clip.viewKeys && sampleKeys(clip.viewKeys, sub(takeTime, clip.viewOrigin), 'view', blendView);
         return { kind: 'scene3d', view: moved || (clip.view ?? view), background, ...(light && { light }), caption: clip.caption,
-          objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({
-            id, mesh: clip.bindings?.get(id)?.mesh ?? take.scene.assets[mesh], position: [x, y, z], yaw, scale,
+          objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
+            id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);

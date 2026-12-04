@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -935,7 +935,7 @@ export Shapes to "shapes.mp4" at 30fps
   refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).withDetail(5m, Head)', 'RG308', /levels of detail/);
 });
 
-test('a 3D game shows keyed shapes on game time and its take records each shown mesh without the shape records', t => {
+test('a 3D game shows keyed shapes on game time, and its take holds the rest mesh once with the amounts of each tick', t => {
   const root = workspace(t);
   const source = readFileSync(join(root, 'main.rg'), 'utf8');
   const cargo = 'object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)';
@@ -944,19 +944,35 @@ test('a 3D game shows keyed shapes on game time and its take records each shown 
   const project = loadProject(root);
   const built = build(project, project.target('DockingBay'));
   assert.match(readFileSync(join(root, built.output), 'utf8'), /startAuthoredPlayer/);
-  const recorded = capture(project, 'DockingBay', 'takes/buoy.take', undefined, 'solve.json');
+  const other = workspace(t);
+  const plain = statSync(join(other, capture(loadProject(other), 'DockingBay', 'takes/final.take', undefined, 'solve.json').output)).size;
+  const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
   assert.equal(capture(project, 'DockingBay', 'takes/again.take', undefined, 'solve.json').content, recorded.content);
   const text = readFileSync(join(root, recorded.output), 'utf8');
-  assert.ok(!text.includes('"shapes"'));
   const take = JSON.parse(text);
   assert.equal(take.tickRate, 12);
-  // The half-metre ball reaches 0.5m × (1 + 2 × amount) in y, and the amount is the game time in seconds up to 1.
-  for (const [tick, [, , objects]] of take.samples.entries()) {
-    const mesh = take.scene.assets[objects.find(([id]) => id === 'buoy')[1]];
+  const rows = take.samples.map(([, , objects]) => objects.find(([id]) => id === 'buoy'));
+  assert.equal(new Set(rows.map(row => row[1])).size, 1, 'One stored mesh serves every tick.');
+  for (const [tick, row] of rows.entries()) assert.deepEqual(row[7], [['tall', Math.min(1, (take.startTick + tick) / 12)]]);
+  // 24 ticks of a moving shape cost one rest mesh with its shape.
+  assert.ok(text.length - plain < 500_000, `The buoy added ${text.length - plain} bytes.`);
+  t.diagnostic(`The buoy added ${text.length - plain} bytes to a ${plain}-byte take.`);
+
+  // A film cut from the take opens at tick 5, and each film time shows the tick it falls in.
+  // The half-metre ball reaches 0.5m × (1 + 2 × amount) in y.
+  const edit = timeline(root, 'DockReview');
+  for (const [seconds, tick] of [[0, 5], [0.25, 8], [0.5, 11], [1, 17]]) {
+    const { mesh } = at(edit, seconds).objects.find(object => object.id === 'buoy');
+    assert.equal(mesh[0].shapes, undefined);
     const top = Math.max(...mesh.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point[1] + part.center[1]))));
-    const wanted = 0.5 * (1 + 2 * Math.min(1, (take.startTick + tick) / 12));
-    assert.ok(Math.abs(top - wanted) < 1e-9, `Tick ${tick}: top at ${top}m against ${wanted}m.`);
+    const wanted = 0.5 * (1 + 2 * Math.min(1, tick / 12));
+    assert.ok(Math.abs(top - wanted) < 1e-9, `At ${seconds}s the top is at ${top}m against ${wanted}m.`);
   }
+
+  const spoiled = structuredClone(take);
+  spoiled.samples[0][2].find(([id]) => id === 'buoy')[7] = [['wide', 1]];
+  validateTake(take, 'takes/final.take');
+  assert.throws(() => validateTake(spoiled, 'takes/damaged.take'), { code: 'RG305', message: /invalid captured shape amounts/ });
 });
 
 test('playing() shows a shape clip of the mesh from its start time and holds its ends', t => {

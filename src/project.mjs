@@ -25,7 +25,7 @@ export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'shapes.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -271,12 +271,19 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const ids = new Set();
       let parts = 0;
       for (const row of objects) {
-        if (!Array.isArray(row) || row.length !== 7 || typeof row[0] !== 'string' ||
+        if (!Array.isArray(row) || row.length < 7 || row.length > 8 || typeof row[0] !== 'string' ||
             !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
             !integer(row[1], 0, scene.assets.length - 1) || !row.slice(2, 5).every(axis => coordinate(axis, 1e7)) ||
             !Number.isFinite(row[5]) || row[5] < 0 || row[5] >= 360 ||
             !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6 ||
             (parts += scene.assets[row[1]].length) > 1024) invalid('invalid captured object transform.');
+        if (row.length === 8) {
+          const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));
+          if (!Array.isArray(row[7]) || row[7].length < 1 || row[7].length > 8 || new Set(row[7].map(pair => pair?.[0])).size !== row[7].length ||
+              !row[7].every(pair => Array.isArray(pair) && pair.length === 2 && names.has(pair[0]) && Number.isFinite(pair[1]) && pair[1] >= -1 && pair[1] <= 2)) {
+            invalid('invalid captured shape amounts.');
+          }
+        }
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
       }
