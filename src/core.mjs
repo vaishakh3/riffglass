@@ -973,6 +973,28 @@ export function createCore(collisionFactory = createCollision3d) {
           ];
           return [solid(polygons, { color: defaultColor })];
         }
+        // Round solids are profiles spun about the Y axis, centered on the origin like box().
+        case 'sphere': case 'cylinder': case 'cone': case 'torus': {
+          const sides = name === 'sphere' ? b : c;
+          if (!(a > 0) || (name !== 'sphere' && !(b > 0))) fault('RG302', `${name}() sizes must be above zero.`);
+          if (sides < 6 || sides > 64) fault('RG302', `${name}() sides must be between 6 and 64.`);
+          const arc = (count, from, sweep, radius, x) => Array.from({ length: count + 1 }, (_, index) => {
+            const angle = from + sweep * index / count;
+            return { x: Math.max(0, x + radius * Math.cos(angle)), y: radius * Math.sin(angle) };
+          });
+          let profile;
+          if (name === 'sphere') {
+            profile = arc(Math.max(3, sides >> 1), -Math.PI / 2, Math.PI, a, 0);
+            profile[0].x = 0;
+            profile.at(-1).x = 0;
+          } else if (name === 'cylinder') profile = [{ x: 0, y: -b / 2 }, { x: a, y: -b / 2 }, { x: a, y: b / 2 }, { x: 0, y: b / 2 }];
+          else if (name === 'cone') profile = [{ x: 0, y: -b / 2 }, { x: a, y: -b / 2 }, { x: 0, y: b / 2 }];
+          else {
+            if (b >= a) fault('RG302', 'torus() tube must be thinner than its radius.');
+            profile = arc(Math.max(6, sides >> 1), 0, 2 * Math.PI, b, a).slice(0, -1);
+          }
+          return builtin('revolve', [profile, sides], loc);
+        }
         case 'revolve': {
           if (b < 3 || b > 64) fault('RG302', 'revolve() sides must be between 3 and 64.');
           if (a.some(point => point.x < 0)) fault('RG302', 'revolve() profile must stay at or right of the Y axis (x ≥ 0).');

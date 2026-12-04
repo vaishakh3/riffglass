@@ -95,6 +95,15 @@ export function compile(entry, read, semantic, resolvePackage) {
         semantic?.define(node, node.kind);
       }
     }
+    // `export Recipe to "..."` on an asset recipe that needs no arguments exports the mesh it makes.
+    for (const item of module.exports) {
+      const recipe = module.declarations.get(item.name);
+      if (recipe?.kind !== 'asset' || recipe.params.some(parameter => !parameter.fallback)) continue;
+      const made = { kind: 'const', name: item.name, loc: item.loc, id: `${file}#@made:${item.name}`, refs: new Set(), typeRefs: new Set(), effects: new Map(),
+        value: { kind: 'call', callee: { kind: 'name', name: item.name, loc: item.nameLoc ?? item.loc }, args: [], loc: item.loc } };
+      declarations.set(made.id, made);
+      item.made = made;
+    }
     visiting.delete(file);
     modules.set(file, module);
     return module;
@@ -275,12 +284,15 @@ export function compile(entry, read, semantic, resolvePackage) {
       const actuals = genericArguments(inside(actual, outer));
       for (const [index, part] of genericArguments(inside(pattern, outer)).entries()) unify(part, actuals[index]);
     };
+    // Argument errors say what the call takes, so the fix does not need the reference.
+    const takes = [`Takes (${signature.params.map(parameter =>
+      `${parameter.name}: ${display(parameter.annotation)}${parameter.fallback ? ' = …' : ''}`).join(', ')}).`];
     node.bound = node.args.map(({ name, nameLoc, value }, position) => {
       if (name) named = true;
       else if (named) fail('RG206', 'Positional arguments must precede named arguments.', value);
       const index = name ? signature.params.findIndex(parameter => parameter.name === name) : position;
       const parameter = signature.params[index];
-      if (!parameter) fail('RG206', name ? `Unknown argument ${name}.` : 'Too many arguments.', value);
+      if (!parameter) fail('RG206', name ? `Unknown argument ${name}.` : 'Too many arguments.', value, takes);
       if (used.has(index)) fail('RG206', `Repeated argument ${parameter.name}.`, value);
       used.add(index);
       if (nameLoc) semantic?.reference(parameter, nameLoc);
@@ -295,7 +307,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     });
     for (const [index, parameter] of signature.params.entries()) {
       if (used.has(index)) continue;
-      if (!parameter.fallback) fail('RG206', `Missing argument ${parameter.name}.`, node);
+      if (!parameter.fallback) fail('RG206', `Missing argument ${parameter.name}.`, node, takes);
       if (parameter.fallback.kind === 'literal') node.bound.push({ index, value: parameter.fallback });
     }
     if (!variables) return signature.result;
@@ -415,7 +427,10 @@ export function compile(entry, read, semantic, resolvePackage) {
     }
     if (node.generics) fail('RG203', `${display(target)}.${node.name} does not take record names.`, node);
     const signature = own(own(methods, target) ?? {}, node.name);
-    if (!signature) fail('RG205', `${display(target)} has no method ${node.name}.`, node);
+    if (!signature) {
+      const known = Object.keys(own(methods, target) ?? {}).sort();
+      fail('RG205', `${display(target)} has no method ${node.name}.`, node, known.length ? [`${display(target)} has: ${known.join(', ')}.`] : undefined);
+    }
     return bind(node, signature, ctx);
   }
 
@@ -439,7 +454,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           if (item) requireType(actual, item, value);
           else item = actual;
         }
-        if (!item) fail('RG203', 'Give this empty list an explicit element type.', node);
+        if (!item) fail('RG203', 'Give this empty list an explicit element type.', node, ['For example: var pieces: List<Mesh> = []']);
         result = `List<${item}>`;
         break;
       }
@@ -852,9 +867,12 @@ export function compile(entry, read, semantic, resolvePackage) {
   const exports = new Map();
   const paths = new Set();
   for (const item of root.exports) {
-    const decl = resolve(item.name, root, item);
-    semantic?.reference(decl, item.nameLoc);
-    if (!['Mesh', 'Video', 'Game'].includes(decl.type)) fail('RG203', `${decl.name} is not an exportable asset, game or video.`, item);
+    const decl = item.made ?? resolve(item.name, root, item);
+    semantic?.reference(item.made ? resolve(item.name, root, item) : decl, item.nameLoc);
+    if (!['Mesh', 'Video', 'Game'].includes(decl.type)) {
+      fail('RG203', `${decl.name} is not an exportable asset, game or video.`, item, decl.kind === 'asset' || decl.kind === 'fn'
+        ? [`${decl.name} needs arguments. Export a value made by calling it: const ${decl.name}Model = ${decl.name}(...) and then export ${decl.name}Model to "${item.path}".`] : undefined);
+    }
     if (exports.has(item.name) || paths.has(item.path)) fail('RG202', 'Duplicate export name or path.', item);
     if (item.path.split('/').some(part => !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) || part.endsWith('.'))) {
       fail('RG203', 'Export paths must be relative and use portable filenames.', item);

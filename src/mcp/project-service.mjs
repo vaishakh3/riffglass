@@ -372,7 +372,8 @@ export function projectService(directory) {
     }
     if ((previous?.sha256 ?? null) !== expected) {
       throw new Diagnostic('RG411', 'The source revision changed. Read the source again before proposing an edit.', undefined,
-        [`Current SHA-256: ${previous?.sha256 ?? 'file missing'}.`]);
+        [`Current SHA-256: ${previous?.sha256 ?? 'file missing'}.`,
+          'expectedSha256 is the revision of the file as it is now, not of the replacement text. Pass the current value above, or null for a file that does not exist yet.']);
     }
   }
 
