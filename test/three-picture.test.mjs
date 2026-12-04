@@ -135,10 +135,10 @@ const cases = [
   ['matte paint under sun and sky, orthographic', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '' }, { over2: 0.005, over8: 0.005 }],
   ['matte paint, perspective, ACES at 1.3 exposure', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0.4', LOOK: '.graded(1.3, "aces")' }, { over2: 0.005, over8: 0.005 }],
   ['neutral tone curve', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '3', SKY: '0.4', LOOK: '.graded(1, "neutral")' }, { over2: 0.005, over8: 0.005 }],
-  ['metal highlight from the sun alone', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0', LOOK: '' }, { over2: 0.05, over8: 0.015 }],
+  ['metal highlight from the sun alone', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0', LOOK: '' }, { over2: 0.03, over8: 0.006 }],
   ['glowing plastic from the sun alone, ACES', { SURFACE: '.material(0, 0.5, "#102040")', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0', LOOK: '.graded(1, "aces")' }, { over2: 0.005, over8: 0.005 }],
   ['a lamp and a spot on matte paint', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withLamp(point3(0.4m, 1.5m, 1.5m), "#ffb060", 3, 6m).withSpot(point3(-2m, 3m, 1m), point3(-0.6m, 0m, 0m), "#80a0ff", 12, 12m, 25deg, 0.4)' }, { over2: 0.005, over8: 0.005 }],
-  ['a lamp and a spot on metal', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '0', LOOK: '.withLamp(point3(2.5m, 1.5m, 2.5m), "#ffb060", 6, 8m).withSpot(point3(1.2m, 4m, 0.6m), point3(1.2m, 0m, 0.6m), "#ffffff", 20, 12m, 30deg, 0.2)' }, { over2: 0.05, over8: 0.015 }],
+  ['a lamp and a spot on metal', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '0', LOOK: '.withLamp(point3(2.5m, 1.5m, 2.5m), "#ffb060", 6, 8m).withSpot(point3(1.2m, 4m, 0.6m), point3(1.2m, 0m, 0.6m), "#ffffff", 20, 12m, 30deg, 0.2)' }, { over2: 0.03, over8: 0.006 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 

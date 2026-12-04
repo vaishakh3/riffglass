@@ -1159,6 +1159,57 @@ export function createGraphics(shapeFilmText) {
     return { ...frame, depths, lit };
   }
 
+  // How much of an even white sky a surface reflects in its shine, as [scale on the base reflectance, added amount],
+  // on a 16 by 16 grid of roughness by cosine to the eye. Each cell integrates the same lobe direct() uses, so sky
+  // and lamp light agree; an analytic fit used before this read up to a fifth low.
+  let reflected;
+  function skyReflectance() {
+    if (reflected) return reflected;
+    const side = 16;
+    const samples = 1024;
+    reflected = new Float32Array(side * side * 2);
+    for (let row = 0; row < side; row++) {
+      const view = (row + 0.5) / side;
+      const lean = Math.sqrt(1 - view * view);
+      for (let column = 0; column < side; column++) {
+        const alpha = ((column + 0.5) / side) ** 2;
+        const alpha2 = alpha * alpha;
+        let scale = 0;
+        let added = 0;
+        for (let index = 0; index < samples; index++) {
+          const u = (index + 0.5) / samples;
+          let v = 0;
+          for (let bits = index, part = 0.5; bits; bits >>= 1, part /= 2) if (bits & 1) v += part;
+          const peak = Math.sqrt((1 - u) / (1 + (alpha2 - 1) * u));
+          const across = Math.sqrt(1 - peak * peak) * Math.cos(2 * Math.PI * v);
+          const turn = lean * across + view * peak;
+          const cosine = 2 * turn * peak - view;
+          if (cosine <= 0 || turn <= 0) continue;
+          const visible = 0.5 / (cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
+          const weight = 4 * visible * turn * cosine / peak;
+          const fresnel = (1 - turn) ** 5;
+          scale += (1 - fresnel) * weight;
+          added += fresnel * weight;
+        }
+        reflected[(row * side + column) * 2] = scale / samples;
+        reflected[(row * side + column) * 2 + 1] = added / samples;
+      }
+    }
+    return reflected;
+  }
+  // The table read between cells, as a linear-filtered texture reads it.
+  function skyReflection(roughness, view) {
+    const table = skyReflectance();
+    const x = Math.min(15, Math.max(0, roughness * 16 - 0.5));
+    const y = Math.min(15, Math.max(0, view * 16 - 0.5));
+    const [x0, y0] = [Math.floor(x), Math.floor(y)];
+    const [x1, y1] = [Math.min(15, x0 + 1), Math.min(15, y0 + 1)];
+    const [fx, fy] = [x - x0, y - y0];
+    const read = part => (table[(y0 * 16 + x0) * 2 + part] * (1 - fx) + table[(y0 * 16 + x1) * 2 + part] * fx) * (1 - fy)
+      + (table[(y1 * 16 + x0) * 2 + part] * (1 - fx) + table[(y1 * 16 + x1) * 2 + part] * fx) * fy;
+    return [read(0), read(1)];
+  }
+
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
   function surfaceShader(light) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
@@ -1225,11 +1276,17 @@ export function createGraphics(shapeFilmText) {
         const roughness = Math.min(1, Math.max(surface.roughness, 0.045) + curve);
         const view = Math.max(1e-4, dot(normal, toEye));
         const base = albedo.map(value => 0.04 + (value - 0.04) * metallic);
-        // Reflection of an even sky (Karis's analytic fit).
-        const bend = [-roughness + 1, -0.0275 * roughness + 0.0425, -0.572 * roughness + 1.04, 0.022 * roughness - 0.04];
-        const mix = Math.min(bend[0] * bend[0], 2 ** (-9.28 * view)) * bend[0] + bend[1];
-        const [gain, lift] = [-1.04 * mix + bend[2], 1.04 * mix + bend[3]];
-        color = albedo.map((value, channel) => (value * (1 - metallic) + base[channel] * gain + lift) * sky[channel] + glow[channel]);
+        const [gain, lift] = skyReflection(roughness, view);
+        // Shine from an even sky, counting light that bounces between facets more than once (Fdez-Agüera 2019),
+        // worked for bare paint and for bare metal and blended. Paint below receives what bare paint does not reflect.
+        const lost = 1 - gain - lift;
+        const bounced = start => {
+          const once = start * gain + lift;
+          const mean = start + (1 - start) / 21;
+          return once + once * mean / (1 - lost * mean) * lost;
+        };
+        const paint = bounced(0.04);
+        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) + paint + (bounced(value) - paint) * metallic) * sky[channel] + glow[channel]);
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);
@@ -1307,5 +1364,5 @@ export function createGraphics(shapeFilmText) {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, stageGeometry, stageInstances, topMetrics, texturePixels,
-    requiresSoftwareRace, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
+    requiresSoftwareRace, skyReflectance, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }
