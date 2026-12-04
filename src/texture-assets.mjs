@@ -23,6 +23,13 @@ export function textureAsset(media, location) {
   return { id: textureId(width, height, pixels), width, height, rgba: pixels.toString('base64') };
 }
 
+// A texture from decoded RGBA pixels; transparency is discarded.
+export function textureFromPixels(width, height, pixels) {
+  const solid = Buffer.from(pixels);
+  for (let at = 3; at < solid.length; at += 4) solid[at] = 255;
+  return { id: textureId(width, height, solid), width, height, rgba: solid.toString('base64') };
+}
+
 export function validateTextureAssets(list, invalid) {
   const assets = new Set();
   if (list === undefined) return assets;
