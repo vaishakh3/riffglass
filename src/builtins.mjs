@@ -148,7 +148,7 @@ export const builtins = {
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   text: { params: [parameter('value', 'Float'), parameter('digits', 'Int', 0)], result: 'String' },
   hudText: { params: [
-    parameter('text', 'String'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('size', 'Pixels', 24),
+    parameter('text', 'Text'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('size', 'Pixels', 24),
     parameter('color', 'String', '#ffffff'), parameter('align', 'String', 'left'),
   ], result: 'HudItem' },
   hudBar: { params: [

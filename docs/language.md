@@ -240,6 +240,51 @@ fn yardHud(state: Yard) -> List<HudItem> {
 
 The HUD text is also appended to the viewport's accessible label. The HUD is not stored in takes, so films cut from a game do not show it. Rally games do not accept a `hud` field.
 
+### Messages and languages
+
+A `message` declares wording a player reads, with typed values. Calling it gives a `Text`, which `hudText` and a game's `instructions` accept. A `String` is also accepted wherever a `Text` is, and is never translated.
+
+```riffglass
+message Guide() = "Arrow keys move. Collect every gem."
+message Gems(count: Int) = "{count, plural, =0 {No gems} one {# gem} other {# gems}}"
+message Best(who: String, seconds: Float) = "{who}: {seconds:1} s"
+
+fn hud(found: Int) -> List<HudItem> {
+    return [hudText(Gems(found), 0.02, 0.02), hudText(Best("Ada", 41.25), 0.98, 0.02, align = "right")]
+}
+```
+
+| In a template | Meaning |
+| --- | --- |
+| `{name}` | The value. Numbers use the digit grouping and decimal mark of the language shown. |
+| `{name:2}` | A number with exactly that many decimals, 0 to 9. |
+| `{count, plural, one {…} other {…}}` | Wording chosen by the plural rule of the language shown. The choices are `zero`, `one`, `two`, `few`, `many`, `other` and exact counts such as `=0`; `other` is required. `#` inside a choice is the count. |
+| `{{` and `}}` | Literal braces, outside a plural choice. |
+
+Values are `Int`, `Float` or `String`. A template that names a value the message does not declare stops `check` with `RG203`. A `Text` cannot be joined with `+` or stored where a `String` is expected, so translated wording cannot leak into game state, events or saves.
+
+To add a language, put `locales/<tag>.json` beside `riffglass.json`, named after a language tag such as `pl` or `pt-BR`:
+
+```json
+{
+  "name": "polski",
+  "messages": {
+    "Guide": "Strzałki poruszają. Zbierz wszystkie klejnoty.",
+    "Gems": "{count, plural, =0 {Brak klejnotów} one {# klejnot} few {# klejnoty} many {# klejnotów} other {# klejnotu}}"
+  },
+  "ui": { "play": "Graj", "continue": "Dalej", "settings": "Ustawienia", "paused": "Pauza" }
+}
+```
+
+- `messages` is keyed by message name; a message from another module uses its full id, such as `"levels.rg#Title"`. Each translation is checked against the source message: an unknown message, an unknown value or a malformed template stops the build with `RG444`.
+- `ui` translates the player's own words: `play`, `continue`, `restart`, `settings`, `paused`, `volume`, `effects`, `music`, `voice`, `fullScreen`, `controls`, `done` and `language`.
+- `name` is what the language picker shows. Without it the picker uses the language's own name for itself.
+- A message or word a file leaves out is shown in its source wording, and `riffglass build` lists the missing messages for each language under `locales`.
+
+A built grid or 3D game carries every language. It starts in the first of the visitor's browser languages that the project has, and Settings offers a **Language** picker whose choice is kept in the browser per game. Arabic, Hebrew, Persian and Urdu set the page to right-to-left.
+
+Translations do not change the game version, so takes, replays and saves stay valid when wording changes. The source wording is treated as English. The toolbar, the controls dialog, recording and save notices, HUD text drawn in films, and Rally games are not translated.
+
 ### Game controls and live recordings
 
 The packaged grid and 3D players expose **Up**, **Down**, **Left**, **Right**, and **Action**. Rally maps these controls to drive, reverse, steering, and boost. The default keys are arrows or WASD for directions, Space for Action, and either Shift for Rally boost. Hold or tap the on-screen movement buttons to play with a pointer. A short key, pointer, or controller button press carries through to the next simulation tick.

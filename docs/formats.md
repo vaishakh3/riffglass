@@ -83,6 +83,7 @@ A file that is empty, cut short, filled with random bytes, or carrying a real he
 | Input replay | `riffglass replay` | `RG403` when it is not JSON, `RG405` or `RG406` when a field is invalid or the run diverges |
 | Save | `riffglass migrate-save` | `RG423` |
 | GLB model | `riffglass check <target>` | `RG443` |
+| Locale file | `riffglass check <game>` | `RG444` |
 
 Two empty files are accepted because they are valid: an empty source module exports nothing, and an empty SRT file is a track with no cues.
 

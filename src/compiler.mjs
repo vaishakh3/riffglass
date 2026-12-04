@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 import { parse } from './parser.mjs';
+import { parseMessage } from './messages.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { builtins, collisionFields, methods, soundStatements } from './builtins.mjs';
 
@@ -12,9 +13,9 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Point2', 'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text',
 ]);
-const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float');
+const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
 export const displayType = type => type.replace(/Var<(\w+)>/g, '$1').replace(/((?:Record|Enum|Event|Events|Predicate)<)[^#<>]+#([^<>]+)>/g,
   (_, prefix, name) => ['Record<', 'Enum<'].includes(prefix) ? name : `${prefix}${name}>`);
@@ -157,7 +158,7 @@ export function compile(entry, read, semantic, resolvePackage) {
       }
       if (names.has(parameter.name)) fail('RG202', `Duplicate parameter ${parameter.name}.`, parameter);
       names.add(parameter.name);
-      if (parameter.fallback && ['event', 'rule', 'on', 'enum', 'system'].includes(kind)) {
+      if (parameter.fallback && ['event', 'rule', 'on', 'enum', 'system', 'message'].includes(kind)) {
         fail('RG203', `Defaults are unavailable for ${kind} parameters.`, parameter);
       }
     }
@@ -178,6 +179,17 @@ export function compile(entry, read, semantic, resolvePackage) {
       fail('RG203', `${decl.name} is a built-in type name.`, decl);
     }
     if (decl.kind === 'record') decl.result = `Record<${decl.id}>`;
+    if (decl.kind === 'message') {
+      decl.result = 'Text';
+      for (const parameter of decl.params) {
+        if (!['Int', 'Float', 'String'].includes(parameter.annotation)) fail('RG203', 'A message takes Int, Float and String values.', parameter);
+      }
+      try {
+        decl.parts = parseMessage(decl.template, new Map(decl.params.map(({ name, annotation }) => [name, annotation])));
+      } catch (error) {
+        fail('RG203', error.message, { loc: decl.templateLoc });
+      }
+    }
     if (decl.kind === 'enum') {
       if (!decl.variants.length) fail('RG203', 'An enum needs at least one variant.', decl);
       const names = new Set();
@@ -653,7 +665,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const initial = fields.get('initial');
     requireType(expression(initial, ctx, state), state, initial);
     const instructions = fields.get('instructions');
-    if (instructions) requireType(expression(instructions, ctx, 'String'), 'String', instructions);
+    if (instructions) requireType(expression(instructions, ctx, 'Text'), 'Text', instructions);
     const saveVersion = fields.get('saveVersion');
     const saveMigrations = fields.has('saveMigrations') ?
       checkSaveMigrations(fields.get('saveMigrations'), saveVersion, state, ctx) : undefined;

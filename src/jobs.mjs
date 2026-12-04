@@ -21,10 +21,14 @@ export function build(project, item) {
   const base = path.slice(0, path.lastIndexOf('.'));
   const manifest = `build/${base}.${game ? 'web' : 'mesh'}.manifest.json`;
   const paths = game ? [path] : [path, `${base}.collision.json`, `${base}.atlas.png`, `${base}.atlas.json`];
-  const result = { target: item.name, output: `build/${path}`, manifest, fingerprint: plan.fingerprint };
+  const result = {
+    target: item.name, output: `build/${path}`, manifest, fingerprint: plan.fingerprint,
+    // Messages a locale file leaves out are shown in their source wording, so a build names them.
+    ...(plan.locales?.length && { locales: plan.locales.map(({ locale, missing }) => ({ locale, missing })) }),
+  };
   try {
     const previous = parseJson(project.read(manifest, game ? 64_000 : 2 * 1024 * 1024), manifest);
-    if (previous?.fingerprint === plan.fingerprint && paths.every(name => {
+    if (previous?.fingerprint === plan.fingerprint && previous.locales === plan.localeDigest && paths.every(name => {
       const expected = previous.outputs?.[name];
       if (!expected || !/^[\da-f]{64}$/.test(expected.sha256)) return false;
       const bytes = project.read(`build/${name}`, 64 * 1024 * 1024);
