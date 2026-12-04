@@ -286,7 +286,7 @@ export const methods = {
     ], result: 'Scene3D' },
     withSpot: { params: [
       parameter('at', 'Point3'), parameter('toward', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1),
-      parameter('reach', 'Length', 10), parameter('angle', 'Angle', 30), parameter('soft', 'Float', 0.2),
+      parameter('reach', 'Length', 10), parameter('angle', 'Angle', 30), parameter('soft', 'Float', 0.2), parameter('shadows', 'Float', 0),
     ], result: 'Scene3D' },
     withBloom: { params: [parameter('strength', 'Float', 0.5), parameter('threshold', 'Float', 1)], result: 'Scene3D' },
     graded: { params: [parameter('exposure', 'Float', 1), parameter('tone', 'String', 'aces')], result: 'Scene3D' },

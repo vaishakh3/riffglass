@@ -122,6 +122,14 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float shadowSize;
     uniform int lampCount;
     uniform bool shadowed;
+    uniform int spotCaster;
+    uniform highp sampler2DShadow spotDepths;
+    uniform vec3 spotAt;
+    uniform vec3 spotToward;
+    uniform vec3 spotRight;
+    uniform vec3 spotUp;
+    // spread, reach, size, strength
+    uniform vec4 spotShape;
     uniform bool foggy;
     uniform vec3 lampAt[8];
     uniform vec3 lampLight[8];
@@ -167,6 +175,28 @@ ${conversions}    float sunShare(vec3 point, vec3 normal) {
         }
       }
       return open / 9.0;
+    }
+    // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
+    float spotOpen(int i, vec3 point, vec3 normal) {
+      if (i != spotCaster) return 1.0;
+      float size = spotShape.z;
+      float near = spotShape.y / 1000.0;
+      float first = dot(point - spotAt, spotToward);
+      if (first <= near) return 1.0;
+      vec3 offset = point + normal * (first * spotShape.x / size * 4.0) - spotAt;
+      float along = dot(offset, spotToward);
+      if (along <= near) return 1.0;
+      vec2 base = floor((vec2(dot(offset, spotRight), dot(offset, spotUp)) / (along * spotShape.x) * 0.5 + 0.5) * size);
+      float reference = along / spotShape.y * (1.0 - 1.0 / size);
+      float open = 0.0;
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          vec2 at = base + vec2(dx, dy);
+          if (at.x < 0.0 || at.y < 0.0 || at.x >= size || at.y >= size) open += 1.0;
+          else open += texture(spotDepths, vec3((at + 0.5) / size, reference));
+        }
+      }
+      return 1.0 - spotShape.w * (1.0 - open / 9.0);
     }
 ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone cosine, inner cosine, 1 for a spot.
     float lampShare(int i, vec3 toLamp, float distance) {
@@ -245,7 +275,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           vec3 toLamp = lampAt[i] - worldPoint;
           float distance = length(toLamp);
           toLamp /= distance;
-          result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
+          result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * spotOpen(i, worldPoint, faceNormal) * max(0.0, dot(n, toLamp));
         }
       } else {
         vec2 scaled = mapped.x > 0 ? read(surfaceMap, sx, sy).bg : vec2(1.0);
@@ -270,7 +300,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           vec3 toLamp = lampAt[i] - worldPoint;
           float distance = length(toLamp);
           toLamp /= distance;
-          float reaching = lampShare(i, toLamp, distance);
+          float reaching = lampShare(i, toLamp, distance) * spotOpen(i, worldPoint, faceNormal);
           float lampCosine = dot(n, toLamp);
           if (reaching > 0.0 && lampCosine > 0.0) {
             result += direct(n, toEye, toLamp, lampCosine, view, roughness, matte, base, regain) * lampLight[i] * reaching * lampCosine;
@@ -301,6 +331,35 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const shadowFragment = `#version 300 es
     void main() {}
+  `;
+  // A spot's view down its aim. The stored depth is distance along the aim as a share of reach, written per pixel.
+  const spotVertex = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 position;
+    layout(location=3) in vec3 origin;
+    layout(location=4) in vec2 rotation;
+    layout(location=5) in float scale;
+    uniform vec3 spotAt;
+    uniform vec3 spotToward;
+    uniform vec3 spotRight;
+    uniform vec3 spotUp;
+    uniform vec4 spotShape;
+    out float along;
+    void main() {
+      mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
+      vec2 rotated = yaw * position.xz;
+      vec3 offset = vec3(rotated.x, position.y, rotated.y) * scale + origin - spotAt;
+      along = dot(offset, spotToward);
+      float near = spotShape.y / 1000.0;
+      float far = spotShape.y * 1000.0;
+      gl_Position = vec4(dot(offset, spotRight) / spotShape.x, dot(offset, spotUp) / spotShape.x, (far + near) / (far - near) * along - 2.0 * far * near / (far - near), along);
+    }
+  `;
+  const spotFragment = `#version 300 es
+    precision highp float;
+    uniform vec4 spotShape;
+    in float along;
+    void main() { gl_FragDepth = min(1.0, along / spotShape.y); }
   `;
 
   function compile(kind, source) {
@@ -396,15 +455,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
+  const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames];
+    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -413,11 +473,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int tone;', `const int tone = ${tone};`)
         .replace('uniform int lampCount;', `const int lampCount = ${lamps};`)
         .replace('uniform bool shadowed;', `const bool shadowed = ${shadowed};`)
+        .replace('uniform int spotCaster;', `const int spotCaster = ${spot};`)
         .replace('uniform bool foggy;', `const bool foggy = ${foggy};`);
       variant = link(fixed(vertex), fixed(fragment), names);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
+      gl.uniform1i(variant[1].spotDepths, 11);
       gl.uniform1i(variant[1].skyShine, 7);
       gl.uniform1i(variant[1].normalMap, 6);
       gl.uniform1i(variant[1].surfaceMap, 8);
@@ -429,6 +491,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.useProgram(program);
   }
   const [shadowProgram, shadowUniforms] = link(shadowVertex, shadowFragment, frameNames);
+  const [spotProgram, spotUniforms] = link(spotVertex, spotFragment, spotNames);
   const floats = Boolean(gl.getExtension('EXT_color_buffer_float'));
   const [halve, halveUniforms] = link(screenVertex, halveFragment, ['source', 'threshold']);
   const [spread, spreadUniforms] = link(screenVertex, spreadFragment, ['source', 'direction']);
@@ -484,11 +547,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   gl.useProgram(join);
   gl.uniform1i(joinUniforms.scene, 0);
   gl.uniform1iv(joinUniforms.levels, [2, 3, 4, 5, 6]);
-  let shadowTarget;
-  function shadowBuffer(size) {
-    if (shadowTarget?.size === size) return shadowTarget;
+  const shadowTargets = new Map();
+  function shadowBuffer(size, unit = gl.TEXTURE1) {
+    if (shadowTargets.has(unit)) return shadowTargets.get(unit);
     const depths = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE1);
+    gl.activeTexture(unit);
     gl.bindTexture(gl.TEXTURE_2D, depths);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, size, size);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
@@ -501,8 +564,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    shadowTarget = { size, depths, frame };
-    return shadowTarget;
+    shadowTargets.set(unit, { size, depths, frame });
+    return shadowTargets.get(unit);
   }
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
@@ -615,7 +678,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const glow = light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
     const sceneFrame = glow?.frame ?? null;
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog));
+      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -689,6 +752,37 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program);
       gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    const caster = light?.lamps?.find(lamp => lamp.shadows > 0);
+    if (caster) {
+      const frame = graphics.spotFrame(caster);
+      const target = shadowBuffer(frame.size, gl.TEXTURE11);
+      for (const [set, names] of [[program, uniforms], [spotProgram, spotUniforms]]) {
+        gl.useProgram(set);
+        gl.uniform3fv(names.spotAt, frame.at);
+        gl.uniform3fv(names.spotToward, frame.toward);
+        gl.uniform3fv(names.spotRight, frame.right);
+        gl.uniform3fv(names.spotUp, frame.up);
+        gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, caster.shadows);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+      gl.viewport(0, 0, frame.size, frame.size);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.CULL_FACE);
+      for (const [{ vao, ranges }, count] of batches) {
+        gl.bindVertexArray(vao);
+        const last = ranges.at(-1);
+        gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
+        calls++;
+      }
+      gl.enable(gl.CULL_FACE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(program);
+      gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_2D, target.depths);
       gl.activeTexture(gl.TEXTURE0);
     }
@@ -769,11 +863,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.deleteTexture(shine);
     for (const [linked] of variants.values()) gl.deleteProgram(linked);
     gl.deleteProgram(shadowProgram);
+    gl.deleteProgram(spotProgram);
     for (const linked of [halve, spread, join]) gl.deleteProgram(linked);
     discardGlare();
-    if (shadowTarget) {
-      gl.deleteTexture(shadowTarget.depths);
-      gl.deleteFramebuffer(shadowTarget.frame);
+    for (const target of shadowTargets.values()) {
+      gl.deleteTexture(target.depths);
+      gl.deleteFramebuffer(target.frame);
     }
   }
 
