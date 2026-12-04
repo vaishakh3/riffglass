@@ -1,0 +1,27 @@
+# Playground
+
+The playground is a web page that compiles and draws Riffglass code as you type, with nothing to install. It runs the same compiler, evaluator and renderers as the `riffglass` command, in the browser.
+
+## What it shows
+
+- **A model** (`export Thing to "thing.glb"`): lit from a fixed sun and sky; drag the picture, or focus it and use the arrow keys, to look around.
+- **A film** (`export Film to "film.mp4" at 30fps`): play, pause and scrub its timeline. 3D scene shots are drawn with WebGL2; anything else is drawn by the software film renderer at half size.
+- **Problems**: the first compile or evaluation error, with its code and line. Select the message to move the cursor there. The last good picture stays up.
+- **Copy link** puts the whole source, compressed, after the `#` of the address, so a link opens with the same code. Nothing is sent to a server.
+
+## What it does not do
+
+- It has no project files: `import`, `meshFile`, `textureFile`, takes, media, fonts and subtitles report an error. Packages are not available.
+- Games are named but not run. Build and play them with the installed command.
+- It does not write a GLB or an MP4. Use `riffglass build` for the files.
+- Text in films is not shaped, because the page does not load the typography engine.
+- It compiles on the page's main thread, so a heavy recipe (a large Boolean cut, a traced `occlusion`) freezes typing while it runs.
+- It needs a browser with import maps and compression streams; it is tested in Chrome only.
+
+## Build and host it
+
+`npm run playground` writes the site to `dist/playground`: static files, with no server code. Serve that folder from any web host. Opening `index.html` straight from disk does not work, because browsers do not load modules from `file:` addresses.
+
+The [Playground workflow](../.github/workflows/pages.yml) publishes the folder to GitHub Pages when run by hand.
+
+[Browser test](../test/playground.test.mjs)

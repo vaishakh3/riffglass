@@ -12,6 +12,7 @@
   "scripts": {
     "test": "node --test",
     "demo": "node bin/riffglass.mjs demo",
+    "playground": "node scripts/build-playground.mjs",
     "benchmark": "node benchmarks/run.mjs",
     "benchmark:assets": "node benchmarks/asset-export.mjs",
     "benchmark:delivery": "node benchmarks/delivery-cache.mjs",

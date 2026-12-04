@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import test from 'node:test';
+import { compile } from '../src/compiler.mjs';
+import { examples } from '../playground/examples.mjs';
+import { buildPlayground } from '../scripts/build-playground.mjs';
+
+test('every playground example compiles and exports something to show', () => {
+  assert.ok(examples.length >= 3);
+  for (const [name, text] of examples) {
+    const program = compile('main.rg', () => text);
+    assert.ok([...program.exports.values()].some(item => ['Mesh', 'Video'].includes(item.type)), name);
+  }
+});
+
+test('the built playground compiles, draws, reports problems and shares links in a browser', { skip: !process.env.RIFFGLASS_CHROME, timeout: 120_000 }, async t => {
+  const out = buildPlayground(join(mkdtempSync(join(tmpdir(), 'riffglass-playground-')), 'site'));
+  t.after(() => rmSync(join(out, '..'), { recursive: true, force: true }));
+  const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css' };
+  const server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    try {
+      const body = readFileSync(join(out, path === '/' ? 'index.html' : path));
+      response.writeHead(200, { 'content-type': types[extname(path)] ?? 'text/html' });
+      response.end(body);
+    } catch {
+      response.writeHead(404);
+      response.end();
+    }
+  }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const home = `http://127.0.0.1:${server.address().port}/`;
+  await page.goto(home);
+  await page.waitForFunction(() => window.riffglassPlayground?.ready);
+  const settled = () => page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
+  // The share of the visible canvas that is not its corner color, and a digest of it to tell two pictures apart.
+  const picture = async () => {
+    const shot = (await page.locator('canvas:not([hidden])').screenshot()).toString('base64');
+    return page.evaluate(async shot => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      pen.drawImage(image, 0, 0);
+      const { data } = pen.getImageData(0, 0, image.width, image.height);
+      let [drawn, sum] = [0, 0];
+      // Sample inside the rounded corners.
+      const corner = (12 * image.width + 12) * 4;
+      for (let at = 0; at < data.length; at += 4) {
+        if (Math.abs(data[at] - data[corner]) + Math.abs(data[at + 1] - data[corner + 1]) + Math.abs(data[at + 2] - data[corner + 2]) > 24) drawn++;
+        sum = (sum * 31 + data[at] + data[at + 1] * 3 + data[at + 2] * 7) % 1_000_000_007;
+      }
+      return { drawn: drawn / (data.length / 4), sum };
+    }, shot);
+  };
+
+  for (const [index, [name, text]] of examples.entries()) {
+    await page.selectOption('#example', String(index));
+    await settled();
+    assert.equal(await page.inputValue('#source'), text);
+    const { drawn } = await picture();
+    assert.ok(drawn > 0.01, `${name} drew on ${(drawn * 100).toFixed(2)}% of the picture.`);
+  }
+
+  // A film has a clock that the slider sets; a model has none and turns under the pointer.
+  await page.selectOption('#example', '0');
+  await settled();
+  await page.click('#play');
+  await page.fill('#time', '0.5');
+  assert.match(await page.textContent('#clock'), /^1\.50 \/ 3\.00 s$/);
+  await page.selectOption('#target', 'Beacon');
+  await settled();
+  assert.ok(await page.isHidden('.transport'));
+  const before = await picture();
+  const box = await page.locator('#stage').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 30, { steps: 4 });
+  await page.mouse.up();
+  const after = await picture();
+  assert.ok(after.drawn > 0.01 && after.sum !== before.sum, 'Dragging turned the model.');
+
+  // A mistake is reported with its code and line, and the last good picture stays.
+  await page.fill('#source', 'const A = box(1m, 1m, 1m)\nconst B = A.paint(4)\nexport B to "b.glb"');
+  await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
+  assert.match(await page.textContent('#problem'), /^RG\d{3} line 2: /);
+  assert.ok((await picture()).drawn > 0.01);
+  // A target the playground cannot show says so instead of failing.
+  await page.fill('#source', 'const A = box(1m, 1m, 1m)\nexport A to "a.glb"');
+  await settled();
+  await page.fill('#source', 'input model: Mesh = meshFile("m.glb")\nexport model to "a.glb"');
+  await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
+  assert.match(await page.textContent('#problem'), /no project files/);
+
+  // A copied link opens with the same source.
+  const mine = 'const Mine = cone(0.5m, 1m).paint("#33cc88")\nexport Mine to "mine.glb"';
+  await page.fill('#source', mine);
+  await settled();
+  await page.click('#share');
+  await page.waitForFunction(() => location.hash.startsWith('#code='));
+  const other = await context.newPage();
+  other.on('pageerror', error => errors.push(error.message));
+  await other.goto(page.url());
+  await other.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
+  assert.equal(await other.inputValue('#source'), mine);
+  assert.deepEqual(errors, []);
+});
