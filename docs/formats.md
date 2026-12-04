@@ -59,7 +59,9 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Embedded PNG or JPEG base-color images, up to 32 per file. An image larger than 512 pixels a side is scaled down to fit. Needs `ffmpeg` on PATH. | Transparency in the image, texture transforms and samplers. Metallic-roughness, normal, occlusion and emissive images. Images stored outside the file or in another format are left out and the part keeps its factor color. |
 | Part keys from `extras.riffglassPart`, else the node, mesh or material name when it is a valid key, else `part1`, `part2`, … | Names that are not valid keys |
 | | Normals. They are recomputed flat; call `.smooth()` to share them again. |
-| | Skins, skeletons, morph targets, animations, cameras and lights are ignored without a message. |
+| One skin: up to 256 joints with their rest pose and inverse bind matrices, and up to four weighted joints per vertex. A mesh node without a skin follows the nearest joint above it. | A file that uses more than one skin is refused. |
+| Up to 16 animations of joint translation, rotation and scale as clips for `.playing(name)`, with linear and step keys. Names are lowercased, with other characters replaced by `-`; an unnamed one is `clip-1`, `clip-2`, … Every imported clip loops. | Animations after the sixteenth. Animation of nodes that are not joints of the skin. Spline keys keep their values and are joined by straight lines. |
+| | Morph targets, cameras and lights are ignored without a message. |
 | | Zero-area triangles are removed. |
 | | Files that require an extension (for example Draco compression), sparse accessors, external buffers and `.gltf` text files are refused. |
 

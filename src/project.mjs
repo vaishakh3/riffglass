@@ -15,7 +15,7 @@ import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
-import { clipLimit, skeletonProblem } from './skeleton.mjs';
+import { clipLimit, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
 export const version = '0.1.0';
 export const language = '0.1';
@@ -124,11 +124,21 @@ function validMaterial(material) {
 
 function validSkin(skin) {
   return Array.isArray(skin?.joints) && skin.joints.every(joint => typeof joint?.name === 'string' && Array.isArray(joint.at) && joint.at.length === 3) &&
-    !skeletonProblem(skin.joints) && Number.isFinite(skin.blend) && skin.blend >= 0 && skin.blend <= 1000 &&
+    !skeletonProblem(skin.joints, skin.rig ? rigJointLimit : undefined) && Number.isFinite(skin.blend) && skin.blend >= 0 && skin.blend <= 1000 &&
     Array.isArray(skin.clips) && skin.clips.length <= clipLimit && skin.clips.every(clip =>
-      typeof clip?.name === 'string' && Number.isFinite(clip.duration) && clip.duration > 0 && Array.isArray(clip.keys) &&
+      typeof clip?.name === 'string' && Number.isFinite(clip.duration) && clip.duration > 0) &&
+    (skin.rig ? !rigProblem(skin) : skin.clips.every(clip => Array.isArray(clip.keys) &&
       clip.keys.every(key => Number.isFinite(key?.time) && Array.isArray(key.angles) && key.angles.length === 3 && key.angles.every(Number.isFinite) &&
-        skin.joints.some(joint => joint.name === key.joint)));
+        skin.joints.some(joint => joint.name === key.joint))));
+}
+
+// An imported rig binds every corner to up to four of its joints.
+function validBind({ bind, skin, polygons }) {
+  if (!skin?.rig) return bind === undefined;
+  return Array.isArray(bind) && bind.length === polygons.length && bind.every((corners, index) =>
+    Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
+      Array.isArray(corner) && corner.length >= 1 && corner.length <= 4 && corner.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        Number.isInteger(pair[0]) && pair[0] >= 0 && pair[0] < skin.joints.length && Number.isFinite(pair[1]) && pair[1] >= 0 && pair[1] <= 1)));
 }
 
 function validParts(parts, textures) {
@@ -139,7 +149,7 @@ function validParts(parts, textures) {
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) :
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }
 

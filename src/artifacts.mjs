@@ -69,16 +69,19 @@ export function meshBuffers(mesh) {
         }
         const position = point.map(Math.fround);
         const uv = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
-        const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '');
+        const bound = skin?.rig && part.bind[at][index];
+        const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '');
         if (!vertices.has(key)) {
           vertices.set(key, positions.length / 3);
           positions.push(...position);
           normals.push(...normal);
           uvs?.push(...uv);
           if (skin) {
-            const [first, second = [0, 0]] = weights(skin.joints, point, skin.blend);
-            joints.push(first[0], second[0], 0, 0);
-            weighting.push(first[1], second[1], 0, 0);
+            const pairs = bound ?? weights(skin.joints, point, skin.blend);
+            for (let slot = 0; slot < 4; slot++) {
+              joints.push(pairs[slot]?.[0] ?? 0);
+              weighting.push(pairs[slot]?.[1] ?? 0);
+            }
           }
         }
         return vertices.get(key);
@@ -155,18 +158,38 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joi
     const children = parent => skin.joints.flatMap((joint, index) => joint.parent === parent ? [index + 2] : []);
     nodes.push({ name: `${name}-skeleton`, children: children(undefined) });
     roots.push(1);
-    for (const joint of skin.joints) {
+    const { rig } = skin;
+    const columns = m => [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1].map(Math.fround);
+    skin.joints.forEach((joint, index) => {
       const from = joint.parent === undefined ? [0, 0, 0] : skin.joints[at.get(joint.parent)].at;
       const below = children(joint.name);
-      nodes.push({ name: joint.name, translation: joint.at.map((value, axis) => Math.fround(value - from[axis])), ...(below.length && { children: below }) });
-    }
+      const rest = rig?.rest[index].map(Math.fround);
+      nodes.push({ name: joint.name, ...(rig ? { translation: rest.slice(0, 3), rotation: rest.slice(3, 7), scale: rest.slice(7) } :
+        { translation: joint.at.map((value, axis) => Math.fround(value - from[axis])) }), ...(below.length && { children: below }) });
+    });
+    // A fixed transform ahead of an imported joint becomes a node between the joint and its parent.
+    rig?.before.forEach((matrix, index) => {
+      if (!matrix) return;
+      const owner = skin.joints[index].parent === undefined ? nodes[1] : nodes[at.get(skin.joints[index].parent) + 2];
+      owner.children[owner.children.indexOf(index + 2)] = nodes.length;
+      nodes.push({ name: `${skin.joints[index].name}-holder`, matrix: columns(matrix), children: [index + 2] });
+    });
     const bind = new Float32Array(skin.joints.length * 16);
     skin.joints.forEach((joint, index) => {
-      bind.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -joint.at[0], -joint.at[1], -joint.at[2], 1], index * 16);
+      bind.set(rig ? columns(rig.inverse[index]) : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -joint.at[0], -joint.at[1], -joint.at[2], 1], index * 16);
     });
     nodes[0].skin = 0;
     skins = [{ name, skeleton: 1, joints: skin.joints.map((_, index) => index + 2), inverseBindMatrices: accessor(bind, 'MAT4', 16, 5126) }];
     const clips = skin.clips.flatMap(clip => {
+      if (rig) {
+        return [{ name: clip.name,
+          samplers: clip.tracks.map(track => ({
+            input: accessor(Float32Array.from(track.times), 'SCALAR', 1, 5126, undefined, { min: [Math.fround(track.times[0])], max: [Math.fround(track.times.at(-1))] }),
+            output: accessor(Float32Array.from(track.values), track.path === 'rotation' ? 'VEC4' : 'VEC3', track.path === 'rotation' ? 4 : 3, 5126),
+            interpolation: track.step ? 'STEP' : 'LINEAR',
+          })),
+          channels: clip.tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: track.path } })) }];
+      }
       const tracks = rotationTracks(skin.joints, clip);
       if (!tracks.length) return [];
       const samplers = tracks.map(track => ({

@@ -2,6 +2,8 @@
 export const jointLimit = 64;
 export const jointKeyLimit = 4096;
 export const clipLimit = 16;
+export const rigJointLimit = 256;
+export const rigValueLimit = 1_000_000;
 
 const quaternion = ([pitch, yaw, roll]) => {
   const [sx, sy, sz] = [pitch, yaw, roll].map(angle => Math.sin(angle * Math.PI / 360));
@@ -42,8 +44,8 @@ export function rotationTracks(joints, motion) {
 }
 
 // Reports the first problem with a joint list, or nothing when it is a tree declared parents-first.
-export function skeletonProblem(joints) {
-  if (!joints.length || joints.length > jointLimit) return `A skeleton has 1–${jointLimit} joints.`;
+export function skeletonProblem(joints, limit = jointLimit) {
+  if (!joints.length || joints.length > limit) return `A skeleton has 1–${limit} joints.`;
   const seen = new Set();
   for (const { name, parent, at } of joints) {
     if (!/^[a-z][a-z0-9_-]{0,63}$/.test(name)) return `Joint name "${name}" must be lowercase letters, digits, - or _, starting with a letter.`;
@@ -145,4 +147,109 @@ export function skinPoint(point, influence, transforms) {
     }
   }
   return out;
+}
+
+// An imported rig keeps what a model file says instead of the authored joint angles: per joint a rest
+// [translation ×3, quaternion ×4, scale ×3], a fixed transform `before` it (ancestors that are not joints) and an
+// inverse bind transform, the last two as row-major 3 × 4. Its clips hold tracks of translation, rotation or scale keys.
+const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+const trackWidth = { translation: 3, rotation: 4, scale: 3 };
+const trackOffset = { translation: 0, rotation: 3, scale: 7 };
+
+export function compose(a, b) {
+  const out = new Array(12);
+  for (let row = 0; row < 3; row++) {
+    for (let column = 0; column < 4; column++) {
+      out[row * 4 + column] = a[row * 4] * b[column] + a[row * 4 + 1] * b[4 + column] + a[row * 4 + 2] * b[8 + column] + (column === 3 ? a[row * 4 + 3] : 0);
+    }
+  }
+  return out;
+}
+
+export function invert(m) {
+  const [a, b, c, , d, e, f, , g, h, i] = m;
+  const determinant = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  if (!(Math.abs(determinant) > 1e-30)) return undefined;
+  const r = [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d]
+    .map(value => value / determinant);
+  return [0, 1, 2].flatMap(row => [r[row * 3], r[row * 3 + 1], r[row * 3 + 2], -(r[row * 3] * m[3] + r[row * 3 + 1] * m[7] + r[row * 3 + 2] * m[11])]);
+}
+
+function fromRest([tx, ty, tz, x, y, z, w, sx, sy, sz]) {
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y - z * w) * sy, 2 * (x * z + y * w) * sz, tx,
+    2 * (x * y + z * w) * sx, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z - x * w) * sz, ty,
+    2 * (x * z - y * w) * sx, 2 * (y * z + x * w) * sy, (1 - 2 * (x * x + y * y)) * sz, tz,
+  ];
+}
+
+function sampleTrack({ path, step, times, values }, time) {
+  const width = trackWidth[path];
+  const key = index => values.slice(index * width, index * width + width);
+  if (time <= times[0]) return key(0);
+  if (time >= times.at(-1)) return key(times.length - 1);
+  let low = 0;
+  let high = times.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (times[middle] <= time) low = middle; else high = middle;
+  }
+  const before = key(low);
+  if (step || times[high] === times[low]) return before;
+  const after = key(high);
+  const mix = (time - times[low]) / (times[high] - times[low]);
+  if (path !== 'rotation') return before.map((value, axis) => value + (after[axis] - value) * mix);
+  // Shortest-arc spherical interpolation, as interchange consumers do.
+  let cosine = before[0] * after[0] + before[1] * after[1] + before[2] * after[2] + before[3] * after[3];
+  const sign = cosine < 0 ? -1 : 1;
+  cosine *= sign;
+  let [from, to] = [1 - mix, mix];
+  if (cosine < 0.9995) {
+    const angle = Math.acos(cosine);
+    from = Math.sin((1 - mix) * angle) / Math.sin(angle);
+    to = Math.sin(mix * angle) / Math.sin(angle);
+  }
+  const out = before.map((value, axis) => value * from + after[axis] * sign * to);
+  const length = Math.hypot(...out) || 1;
+  return out.map(value => value / length);
+}
+
+// The [3 × 3 rotation, translation] of every rig joint at a time in a clip; without a clip, the rest pose.
+export function rigTransforms({ joints, rig }, clip, time) {
+  const local = rig.rest.map(rest => rest.slice());
+  for (const track of clip?.tracks ?? []) {
+    const value = sampleTrack(track, time);
+    for (let part = 0; part < value.length; part++) local[track.joint][trackOffset[track.path] + part] = value[part];
+  }
+  const index = new Map(joints.map((joint, at) => [joint.name, at]));
+  const world = [];
+  joints.forEach((joint, at) => {
+    let matrix = compose(rig.before[at] ?? identity, fromRest(local[at]));
+    if (joint.parent !== undefined) matrix = compose(world[index.get(joint.parent)], matrix);
+    world.push(matrix);
+  });
+  return world.map((matrix, at) => {
+    const m = compose(matrix, rig.inverse[at]);
+    return [[m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]], [m[3], m[7], m[11]]];
+  });
+}
+
+// Reports the first problem with an imported rig and its clips, or nothing.
+export function rigProblem({ joints, rig, clips }) {
+  const finite = (list, length) => Array.isArray(list) && list.length === length && list.every(Number.isFinite);
+  const count = joints.length;
+  if (!rig || ![rig.rest, rig.before, rig.inverse].every(list => Array.isArray(list) && list.length === count)) return 'The rig does not match its joints.';
+  if (!rig.rest.every(rest => finite(rest, 10)) || !rig.inverse.every(matrix => finite(matrix, 12)) ||
+      !rig.before.every(matrix => matrix === null || finite(matrix, 12))) return 'The rig has an invalid transform.';
+  let total = 0;
+  for (const clip of clips) {
+    if (!Array.isArray(clip.tracks) || clip.tracks.length > count * 3) return 'A clip has invalid tracks.';
+    for (const track of clip.tracks) {
+      const width = trackWidth[track?.path];
+      if (!width || !Number.isInteger(track.joint) || track.joint < 0 || track.joint >= count || typeof track.step !== 'boolean' ||
+          !Array.isArray(track.times) || !track.times.length || !finite(track.values, track.times.length * width) ||
+          !track.times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= track.times[at - 1]))) return 'A clip has an invalid track.';
+      if ((total += track.values.length) > rigValueLimit) return `The clips of a rig hold up to ${rigValueLimit} key values.`;
+    }
+  }
 }
