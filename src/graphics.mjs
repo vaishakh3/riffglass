@@ -23,6 +23,30 @@ export function createGraphics(shapeFilmText) {
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
 
   const pixelCache = new WeakMap();
+  // The red, green and blue of an image at (u, v) into `out`, as codes from 0 to 255. Plain reads the texel that
+  // holds the point; soft blends the four nearest texel centres and holds the edge texel beyond the border, as a
+  // GPU's linear filter with clamping does.
+  function readTexel(out, map, pixels, u, v, soft) {
+    const { width, height } = map;
+    if (!soft) {
+      const at = (Math.min(height - 1, Math.max(0, Math.floor(v * height))) * width + Math.min(width - 1, Math.max(0, Math.floor(u * width)))) * 4;
+      out[0] = pixels[at]; out[1] = pixels[at + 1]; out[2] = pixels[at + 2];
+      return out;
+    }
+    const [x, y] = [u * width - 0.5, v * height - 0.5];
+    const [left, top] = [Math.floor(x), Math.floor(y)];
+    const [fx, fy] = [x - left, y - top];
+    const column = value => Math.min(width - 1, Math.max(0, value));
+    const row = value => Math.min(height - 1, Math.max(0, value)) * width;
+    const [a, b, c, d] = [row(top) + column(left), row(top) + column(left + 1), row(top + 1) + column(left), row(top + 1) + column(left + 1)].map(at => at * 4);
+    for (let channel = 0; channel < 3; channel++) {
+      out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
+    }
+    return out;
+  }
+  const toLinear = code => code <= 0.04045 * 255 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4;
+  const texel = [0, 0, 0];
+
   function texturePixels(texture) {
     if (!pixelCache.has(texture)) {
       const raw = atob(texture.rgba);
@@ -34,14 +58,14 @@ export function createGraphics(shapeFilmText) {
   }
 
   const tintCache = new Map();
-  function textureStyle(texture, tint, lighting) {
+  function textureStyle(texture, tint, lighting, soft = false) {
     if (!tintCache.has(tint)) {
       if (tintCache.size === 256) tintCache.delete(tintCache.keys().next().value);
       const rgb = rgba(tint);
       tintCache.set(tint, Uint8Array.from({ length: 768 }, (_, index) =>
         Math.round(srgb(linear[index % 256] * linear[rgb[index >> 8]]))));
     }
-    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting };
+    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft };
   }
 
   function faceUvs(kind, size, sides, index, normal, points) {
@@ -383,12 +407,10 @@ export function createGraphics(shapeFilmText) {
             const divisor = wa * a[5] + wb * b[5] + wc * c[5];
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
-            const col = Math.min(width - 1, Math.max(0, Math.floor(u * width)));
-            const row = Math.min(height - 1, Math.max(0, Math.floor(v * height)));
-            const at = (row * width + col) * 4;
-            const red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
-            const green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
-            const blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
+            readTexel(texel, material, pixels, u, v, material.soft);
+            const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
+            const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
+            const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
             packed[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
           } else {
             packed[index] = value;
@@ -468,7 +490,7 @@ export function createGraphics(shapeFilmText) {
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
         items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length,
-          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting),
+          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft),
         });
       }
     }
@@ -803,8 +825,8 @@ export function createGraphics(shapeFilmText) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap };
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.soft !== Boolean(part.soft)) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, soft: Boolean(part.soft) };
         ranges.push(range);
       }
       for (const face of faces(part)) {
@@ -873,8 +895,6 @@ export function createGraphics(shapeFilmText) {
     }
     // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
     // spans an area both on the surface and in the texture.
-    const texelAt = (map, u, v) => (Math.min(map.height - 1, Math.max(0, Math.floor(v * map.height))) * map.width
-      + Math.min(map.width - 1, Math.max(0, Math.floor(u * map.width)))) * 4;
     function reliefFrame(points, uvs, part) {
       for (let index = 1; index < points.length - 1; index++) {
         const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
@@ -884,18 +904,16 @@ export function createGraphics(shapeFilmText) {
         return {
           alongU: e1.map((value, axis) => (value * v2 - e2[axis] * v1) / area),
           alongV: e1.map((value, axis) => (e2[axis] * u1 - value * u2) / area),
-          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale,
+          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft,
         };
       }
       return undefined;
     }
     // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
     // its v (the image's up), blue out of the surface: the tangent space glTF uses.
-    function bend(normal, { alongU, alongV, map, pixels, strength }, u, v) {
-      const col = Math.min(map.width - 1, Math.max(0, Math.floor(u * map.width)));
-      const row = Math.min(map.height - 1, Math.max(0, Math.floor(v * map.height)));
-      const at = (row * map.width + col) * 4;
-      const [x, y, z] = [(pixels[at] / 255 * 2 - 1) * strength, (pixels[at + 1] / 255 * 2 - 1) * strength, pixels[at + 2] / 255 * 2 - 1];
+    function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v) {
+      readTexel(texel, map, pixels, u, v, soft);
+      const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
       // The two directions across the surface in which u and v grow fastest, square to the shading normal.
       let tangent = cross(alongV, normal);
       let other = cross(normal, alongU);
@@ -979,7 +997,7 @@ export function createGraphics(shapeFilmText) {
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
-        const material = part.texture && textureStyle(part.texture, face.color, light);
+        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft);
         for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
@@ -1006,11 +1024,8 @@ export function createGraphics(shapeFilmText) {
       }
       let albedo = record.albedo;
       if (record.texture) {
-        const { width: columns, height: rows } = record.texture;
-        const col = Math.min(columns - 1, Math.max(0, Math.floor(varying[index * 5 + 3] * columns)));
-        const row = Math.min(rows - 1, Math.max(0, Math.floor(varying[index * 5 + 4] * rows)));
-        const at = (row * columns + col) * 4;
-        albedo = [0, 1, 2].map(channel => record.albedo[channel] * linear[record.pixels[at + channel]]);
+        readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        albedo = [0, 1, 2].map(channel => record.albedo[channel] * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
@@ -1034,12 +1049,12 @@ export function createGraphics(shapeFilmText) {
       let { surface, glow } = record;
       // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
       if (record.surfaceMap) {
-        const at = texelAt(record.surfaceMap, varying[index * 5 + 3], varying[index * 5 + 4]);
-        surface = { ...surface, roughness: surface.roughness * record.surfacePixels[at + 1] / 255, metallic: surface.metallic * record.surfacePixels[at + 2] / 255 };
+        readTexel(texel, record.surfaceMap, record.surfacePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        surface = { ...surface, roughness: surface.roughness * texel[1] / 255, metallic: surface.metallic * texel[2] / 255 };
       }
       if (record.glowMap) {
-        const at = texelAt(record.glowMap, varying[index * 5 + 3], varying[index * 5 + 4]);
-        glow = glow.map((value, channel) => value * linear[record.glowPixels[at + channel]]);
+        readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft);
+        glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point);
       if (glare) {

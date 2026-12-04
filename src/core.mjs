@@ -1543,6 +1543,7 @@ export function createCore(collisionFactory = createCollision3d) {
             return { ...part, key };
           });
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
+        case 'smoothTextures': return target.map(part => ({ ...part, soft: true }));
         case 'withSurfaceMap':
         case 'surfacePart':
         case 'withGlowMap':

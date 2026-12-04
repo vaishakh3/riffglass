@@ -510,10 +510,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.deleteBuffer(instances);
   }
 
-  function bindMap(map) {
-    let texture = maps.get(map.id);
+  function bindMap(map, soft) {
+    const id = soft ? `${map.id}:soft` : map.id;
+    let texture = maps.get(id);
     if (texture) {
-      maps.delete(map.id);
+      maps.delete(id);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     } else {
       if (maps.size >= 32) {
@@ -523,13 +524,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, map.width, map.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, graphics.texturePixels(map));
     }
-    maps.set(map.id, texture);
+    maps.set(id, texture);
   }
 
   function geometry(mesh) {
@@ -666,20 +667,20 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
-      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap } of ranges) {
+      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap, soft } of ranges) {
         gl.uniform2i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)));
         for (const [unit, map] of [[8, surfaceMap], [9, glowMap]]) {
           if (!light || !map) continue;
           gl.activeTexture(gl.TEXTURE0 + unit);
-          bindMap(map);
+          bindMap(map, soft);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
-        if (texture) bindMap(texture);
+        if (texture) bindMap(texture, soft);
         gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
         if (light && normalMap && normalScale > 0) {
           gl.activeTexture(gl.TEXTURE6);
-          bindMap(normalMap);
+          bindMap(normalMap, soft);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_INT, offset * 4, count);
