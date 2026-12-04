@@ -277,6 +277,34 @@ test('uses the software chase renderer for a textured Rally take and records tha
 // Four normals in a 2 by 2 map: leaning right, leaning left, leaning up the image, and straight out.
 const leans = Uint8Array.of(204, 128, 230, 255, 51, 128, 230, 255, 128, 204, 230, 255, 128, 128, 255, 255);
 
+// Decodes an 8-bit RGB or RGBA PNG with any row filters, as the browser writes them.
+function decoded(picture) {
+  const data = [];
+  for (let at = 8; at < picture.length;) {
+    const length = picture.readUInt32BE(at);
+    if (picture.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(picture.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  const size = { 2: 3, 6: 4 }[picture[25]];
+  const rows = inflateSync(Buffer.concat(data));
+  const stride = 160 * size;
+  const raw = new Uint8Array(stride * 120);
+  for (let y = 0; y < 120; y++) {
+    const filter = rows[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const value = rows[y * (stride + 1) + 1 + x];
+      const left = x >= size ? raw[y * stride + x - size] : 0;
+      const above = y ? raw[(y - 1) * stride + x] : 0;
+      const corner = y && x >= size ? raw[(y - 1) * stride + x - size] : 0;
+      const guess = left + above - corner;
+      const paeth = Math.abs(guess - left) <= Math.abs(guess - above) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left
+        : Math.abs(guess - above) <= Math.abs(guess - corner) ? above : corner;
+      raw[y * stride + x] = (value + [0, left, above, (left + above) >> 1, paeth][filter]) & 255;
+    }
+  }
+  return { raw, stride, size };
+}
+
 function reliefFixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-normal-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -397,31 +425,7 @@ test('WebGL bends light by a normal map as the film renderer does', { skip: !pro
   const times = [0.5, 1.5, 3.5, 4.5];
   const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
   for (const [index, bytes] of frames.entries()) {
-    const picture = Buffer.from(bytes);
-    // Decode the PNG: 8-bit rows with filter bytes.
-    const data = [];
-    for (let at = 8; at < picture.length;) {
-      const length = picture.readUInt32BE(at);
-      if (picture.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(picture.subarray(at + 8, at + 8 + length));
-      at += length + 12;
-    }
-    const size = { 2: 3, 6: 4 }[picture[25]];
-    const rows = inflateSync(Buffer.concat(data));
-    const stride = 160 * size;
-    const raw = new Uint8Array(stride * 120);
-    for (let y = 0; y < 120; y++) {
-      const filter = rows[y * (stride + 1)];
-      for (let x = 0; x < stride; x++) {
-        const value = rows[y * (stride + 1) + 1 + x];
-        const left = x >= size ? raw[y * stride + x - size] : 0;
-        const above = y ? raw[(y - 1) * stride + x] : 0;
-        const corner = y && x >= size ? raw[(y - 1) * stride + x - size] : 0;
-        const guess = left + above - corner;
-        const paeth = Math.abs(guess - left) <= Math.abs(guess - above) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left
-          : Math.abs(guess - above) <= Math.abs(guess - corner) ? above : corner;
-        raw[y * stride + x] = (value + [0, left, above, (left + above) >> 1, paeth][filter]) & 255;
-      }
-    }
+    const { raw, stride, size } = decoded(Buffer.from(bytes));
     const surface = graphics.raster(160, 120);
     graphics.draw(surface, edit.sample(core.decimal(times[index])));
     for (const [x, y] of points) {
@@ -526,5 +530,109 @@ test('Three.js lights the exported normal map the way Riffglass does', {
   const ours = points.map(([x, y]) => film.pixels[(y * 160 + x) * 4]);
   for (const [index, value] of seen.colors.entries()) {
     assert.ok(Math.abs(value - ours[index]) <= 2, `Cell ${index}: Three.js ${seen.colors}, Riffglass ${ours}`);
+  }
+});
+
+// Surface map cells (green scales roughness, blue scales metallic) and glow map cells, left to right, top to bottom.
+const finishes = Uint8Array.of(0, 102, 255, 255, 0, 204, 255, 255, 0, 102, 0, 255, 0, 204, 0, 255);
+const embers = Uint8Array.of(128, 0, 0, 255, 0, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255);
+// What each cell should look like: the same panel with material() set to that cell's values over the whole face.
+const uniform = [
+  ['material(1, 0.4)', 'material(1, 0.8)', 'material(0, 0.4)', 'material(0, 0.8)'],
+  ['material(0, 0.8, "#800000")', 'material(0, 0.8)', 'material(0, 0.8, "#404040")', 'material(0, 0.8, "#808080")'],
+  ['material(0.5, 0.2)', 'material(0.5, 0.4)', 'material(0, 0.2)', 'material(0, 0.4)'],
+];
+
+function surfaceFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-surface-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  const store = pixels => {
+    const head = { format: 'riffglass.media/1', kind: 'image', source: hash(pixels), width: 2, height: 2, frames: 1, samples: 0 };
+    const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), pixels]);
+    const path = `media/objects/${hash(bytes)}.rgmedia`;
+    loadProject(root).write(path, bytes);
+    return path;
+  };
+  const meshes = ['plain.withSurfaceMap(finish)', 'plain.glowPart("face", ember)', 'plain.material(0.5, 0.5).surfacePart("face", finish)'];
+  writeFileSync(join(root, 'main.rg'), `
+input finish: Texture = textureFile("${store(finishes)}")
+input ember: Texture = textureFile("${store(embers)}")
+const plain = box(2m, 2m, 0.2m).paint("#604020").namedPart("face")
+const Finished = ${meshes[0]}
+const Lit = ${meshes[1]}
+const Both = plain.withSurfaceMap(finish).withGlowMap(ember)
+const camera = orthographic(point3(0m, 0m, 4m), point3(0m, 0m, 0m), 3m)
+fn scene(mesh: Mesh) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m), yaw = 25deg)], camera, background = "#000000")
+        .lit(point3(1m, 0.4m, 1m), sun = "#ffffff", sunStrength = 0.8, sky = "#8090ff", skyStrength = 0.4)
+}
+video Surfaces { sequence [${[...meshes, ...uniform.flat().map(call => `plain.${call}`)].map(mesh => `sceneShot(scene(${mesh}), 1s)`).join(', ')}] }
+export Surfaces to "surfaces.mp4" at 30fps
+export Finished to "finished.glb"
+export Lit to "lit.glb"
+export Both to "both.glb"
+`);
+  return root;
+}
+
+// The panel is turned, so sample the middle of each cell a little in from the color test's points.
+const cells = [[64, 44], [96, 44], [64, 76], [96, 76]];
+
+test('a surface map and a glow map give each cell the look of material() with that cell\'s values', async t => {
+  const root = surfaceFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Surfaces')).value);
+  const frame = shot => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(shot + 0.5)));
+    return ([x, y]) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  for (const [mesh, calls] of uniform.entries()) {
+    const mapped = frame(mesh);
+    const seen = cells.map(mapped);
+    for (const [cell, call] of calls.entries()) {
+      assert.deepEqual(seen[cell], frame(3 + mesh * 4 + cell)(cells[cell]), `Mesh ${mesh}, cell ${cell} against ${call}`);
+    }
+    // The cells do differ from one another, so the comparison above is not vacuous.
+    assert.equal(new Set(seen.map(String)).size, 4, JSON.stringify(seen));
+  }
+
+  for (const [name, expected] of [
+    ['Finished', { metallicFactor: 1, roughnessFactor: 1, metallicRoughnessTexture: { index: 0 } }],
+    ['Lit', { metallicFactor: 0, roughnessFactor: 0.8 }],
+    ['Both', { metallicFactor: 1, roughnessFactor: 1, metallicRoughnessTexture: { index: 0 } }],
+  ]) {
+    const artifact = readFileSync(join(root, build(project, project.target(name)).output));
+    const validation = await validator.validateBytes(artifact);
+    assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
+    const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
+    const [material] = document.materials;
+    const { baseColorFactor, ...surface } = material.pbrMetallicRoughness;
+    assert.deepEqual(surface, expected);
+    assert.deepEqual([material.emissiveFactor, material.emissiveTexture], name === 'Finished' ? [undefined, undefined]
+      : [[1, 1, 1], { index: name === 'Both' ? 1 : 0 }]);
+    assert.equal(document.images.length, name === 'Both' ? 2 : 1);
+    assert.notEqual(document.meshes[0].primitives[0].attributes.TEXCOORD_0, undefined);
+  }
+});
+
+test('WebGL draws surface and glow maps as the film renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = surfaceFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Surfaces')).value);
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const frames = await offline.render([0, 1, 2].map(shot => edit.sample(core.decimal(shot + 0.5))));
+  for (const [shot, bytes] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(bytes));
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(shot + 0.5)));
+    for (const [x, y] of cells) {
+      for (let channel = 0; channel < 3; channel++) {
+        const [hard, soft] = [raw[y * stride + x * size + channel], surface.pixels[(y * 160 + x) * 4 + channel]];
+        assert.ok(Math.abs(hard - soft) <= 2, `Shot ${shot} at ${x},${y} channel ${channel}: WebGL ${hard}, film ${soft}`);
+      }
+    }
   }
 });

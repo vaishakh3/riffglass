@@ -134,6 +134,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform sampler2D materialMap;
     uniform sampler2D normalMap;
     uniform float normalScale;
+    uniform sampler2D surfaceMap;
+    uniform sampler2D glowMap;
+    uniform ivec2 mapped;
     uniform sampler2D skyShine;
     out vec4 color;
 ${conversions}    float sunShare(vec3 point, vec3 normal) {
@@ -224,11 +227,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
         }
       } else {
-        float metallic = surfaceValues.x;
+        vec2 scaled = mapped.x > 0 ? texture(surfaceMap, texcoord).bg : vec2(1.0);
+        float metallic = surfaceValues.x * scaled.x;
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
         vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
-        float roughness = min(1.0, max(surfaceValues.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
+        float roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
         float view = max(1e-4, dot(n, toEye));
         vec3 base = mix(vec3(0.04), albedo, metallic);
         vec2 fitted = texture(skyShine, vec2(roughness, view)).rg;
@@ -239,7 +243,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        result = (matte * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * skyLight + glowLight;
+        result = (matte * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * skyLight + (mapped.y > 0 ? glowLight * toLinear(texture(glowMap, texcoord).rgb) : glowLight);
         if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, matte, base, regain) * sunLight * facing;
         for (int i = 0; i < lampCount; i++) {
           vec3 toLamp = lampAt[i] - worldPoint;
@@ -372,7 +376,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
   const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit',
-    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames];
+    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
@@ -395,6 +399,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].shadowDepths, 1);
       gl.uniform1i(variant[1].skyShine, 7);
       gl.uniform1i(variant[1].normalMap, 6);
+      gl.uniform1i(variant[1].surfaceMap, 8);
+      gl.uniform1i(variant[1].glowMap, 9);
       variants.set(key, variant);
     }
     [program, uniforms] = variant;
@@ -660,7 +666,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
-      for (const { offset, count: indices, texture, normalMap, normalScale } of ranges) {
+      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap } of ranges) {
+        gl.uniform2i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)));
+        for (const [unit, map] of [[8, surfaceMap], [9, glowMap]]) {
+          if (!light || !map) continue;
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          bindMap(map);
+          gl.activeTexture(gl.TEXTURE0);
+        }
         gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
         if (texture) bindMap(texture);
         gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);

@@ -423,14 +423,17 @@ export function createCore(collisionFactory = createCollision3d) {
     return hex.toLowerCase();
   }
 
+  // The fields of a mesh part that hold an image.
+  const mapNames = ['texture', 'normalMap', 'surfaceMap', 'glowMap'];
   function packTextureMeshes(meshes) {
     const assets = new Map();
     const packed = meshes.map(mesh => {
-      if (!mesh.some(part => part.texture || part.normalMap)) return mesh;
+      if (!mesh.some(part => mapNames.some(name => part[name]))) return mesh;
       return mesh.map(part => {
-        if (!part.texture && !part.normalMap) return part;
-        for (const map of [part.texture, part.normalMap]) if (map) assets.set(map.id, map);
-        return { ...part, ...(part.texture && { texture: part.texture.id }), ...(part.normalMap && { normalMap: part.normalMap.id }) };
+        if (!mapNames.some(name => part[name])) return part;
+        const packed = { ...part };
+        for (const name of mapNames) if (part[name]) { assets.set(part[name].id, part[name]); packed[name] = part[name].id; }
+        return packed;
       });
     });
     return { meshes: packed, ...(assets.size && { textures: [...assets.values()] }) };
@@ -439,9 +442,8 @@ export function createCore(collisionFactory = createCollision3d) {
   function hydrateTextureMeshes(meshes, textures = []) {
     if (!textures.length) return meshes;
     const assets = new Map(textures.map(texture => [texture.id, texture]));
-    return meshes.map(mesh => mesh.map(part => part.texture || part.normalMap ? {
-      ...part, ...(part.texture && { texture: assets.get(part.texture) }), ...(part.normalMap && { normalMap: assets.get(part.normalMap) }),
-    } : part));
+    return meshes.map(mesh => mesh.map(part => mapNames.some(name => part[name])
+      ? { ...part, ...Object.fromEntries(mapNames.filter(name => part[name]).map(name => [name, assets.get(part[name])])) } : part));
   }
 
   function track(gates, width, finish, seed) {
@@ -1518,6 +1520,28 @@ export function createCore(collisionFactory = createCollision3d) {
             return { ...part, key };
           });
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
+        case 'withSurfaceMap':
+        case 'surfacePart':
+        case 'withGlowMap':
+        case 'glowPart': {
+          const whole = node.name.startsWith('with');
+          const map = whole ? a : b;
+          if (!whole) {
+            if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
+            if (!target.some(part => part.key === a)) {
+              const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
+              fault('RG430', `Material override refers to missing mesh part ${a}.`, node.loc,
+                [`Available keys: ${keys.slice(0, 16).join(', ') || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
+            }
+          }
+          // A map scales what material() set. Without material() the map decides alone: a surface map starts from
+          // fully metallic and fully rough, a glow map from white.
+          const mapped = /urface/.test(node.name)
+            ? part => ({ ...part, surfaceMap: map, material: part.material ?? { metallic: 1, roughness: 1, emissive: '#000000' } })
+            : part => ({ ...part, glowMap: map, material: !part.material ? { metallic: 0, roughness: 0.8, emissive: '#ffffff' }
+              : part.material.emissive === '#000000' ? { ...part.material, emissive: '#ffffff' } : part.material });
+          return target.map(part => whole || part.key === a ? mapped(part) : part);
+        }
         case 'withNormalMap':
         case 'normalPart': {
           const [map, strength] = node.name === 'withNormalMap' ? [a, b] : [b, c];

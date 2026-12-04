@@ -91,7 +91,7 @@ export function createGraphics(shapeFilmText) {
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
-        ...((part.texture || part.normalMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
+        ...((part.texture || part.normalMap || part.surfaceMap || part.glowMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
     if (part.smooth) {
@@ -797,13 +797,14 @@ export function createGraphics(shapeFilmText) {
     const vertices = [];
     const indices = [];
     const ranges = [];
-    const textured = mesh.some(part => part.texture || part.normalMap);
+    const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap);
     const stride = textured ? 17 : 15;
     for (const part of mesh) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength };
+      if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap };
         ranges.push(range);
       }
       for (const face of faces(part)) {
@@ -872,6 +873,8 @@ export function createGraphics(shapeFilmText) {
     }
     // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
     // spans an area both on the surface and in the texture.
+    const texelAt = (map, u, v) => (Math.min(map.height - 1, Math.max(0, Math.floor(v * map.height))) * map.width
+      + Math.min(map.width - 1, Math.max(0, Math.floor(u * map.width)))) * 4;
     function reliefFrame(points, uvs, part) {
       for (let index = 1; index < points.length - 1; index++) {
         const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
@@ -961,6 +964,8 @@ export function createGraphics(shapeFilmText) {
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part,
             surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture),
+            ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
+            ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
             ...(part.normalMap && part.normalScale > 0 && face.uvs && { relief: reliefFrame(world, face.uvs, part) }),
           });
           const corners = clipped.map(point => {
@@ -1026,7 +1031,17 @@ export function createGraphics(shapeFilmText) {
           for (const axis of [right, up, forward]) curve = Math.max(curve, Math.abs(dot(change, axis)));
         }
       }
-      const exposed = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z, curve, point);
+      let { surface, glow } = record;
+      // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
+      if (record.surfaceMap) {
+        const at = texelAt(record.surfaceMap, varying[index * 5 + 3], varying[index * 5 + 4]);
+        surface = { ...surface, roughness: surface.roughness * record.surfacePixels[at + 1] / 255, metallic: surface.metallic * record.surfacePixels[at + 2] / 255 };
+      }
+      if (record.glowMap) {
+        const at = texelAt(record.glowMap, varying[index * 5 + 3], varying[index * 5 + 4]);
+        glow = glow.map((value, channel) => value * linear[record.glowPixels[at + channel]]);
+      }
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point);
       if (glare) {
         glare.set(exposed, index * 3);
         continue;
