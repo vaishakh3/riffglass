@@ -19,8 +19,8 @@ export function createGraphics(shapeFilmText) {
   });
   const srgb = value => 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const minus = (a, b) => a.map((value, axis) => value - b[axis]);
-  const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
+  const minus = (a, b) => (a.length === 3 ? [a[0] - b[0], a[1] - b[1], a[2] - b[2]] : a.map((value, axis) => value - b[axis]));
+  const dot = (a, b) => (a.length === 3 ? 0 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2] : a.reduce((sum, value, axis) => sum + value * b[axis], 0));
 
   const pixelCache = new WeakMap();
   // The red, green and blue of an image at (u, v) into `out`, as codes from 0 to 255. Plain reads the texel that
@@ -1190,8 +1190,13 @@ export function createGraphics(shapeFilmText) {
     for (let index = 0; index < owner.length; index++) {
       for (let channel = 0; channel < 3; channel++) added[channel] = spill[index * 3 + channel] * lit.bloom.strength;
       let color;
-      if (owner[index] < 0) color = shader.tone(added).map((value, channel) => value + linear[out[index * 4 + channel]]);
-      else color = shader.tone(added.map((value, channel) => value + glare[index * 3 + channel]));
+      if (owner[index] < 0) {
+        color = shader.tone(added);
+        for (let channel = 0; channel < 3; channel++) color[channel] += linear[out[index * 4 + channel]];
+      } else {
+        for (let channel = 0; channel < 3; channel++) added[channel] += glare[index * 3 + channel];
+        color = shader.tone(added);
+      }
       for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
       out[index * 4 + 3] = 255;
     }
@@ -1203,7 +1208,9 @@ export function createGraphics(shapeFilmText) {
   function bloom(light, width, height, threshold) {
     let level = new Float32Array(width * height * 3);
     for (let index = 0; index < width * height; index++) {
-      const [r, g, b] = [light[index * 3], light[index * 3 + 1], light[index * 3 + 2]];
+      const r = light[index * 3];
+      const g = light[index * 3 + 1];
+      const b = light[index * 3 + 2];
       const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const keep = bright > threshold ? (bright - threshold) / bright : 0;
       level[index * 3] = r * keep;
@@ -1216,47 +1223,56 @@ export function createGraphics(shapeFilmText) {
       const [wide, tall] = [Math.ceil(columns / 2), Math.ceil(rows / 2)];
       const half = new Float32Array(wide * tall * 3);
       for (let y = 0; y < tall; y++) {
+        const [upper, lower] = [y * 2 * columns, Math.min(rows - 1, y * 2 + 1) * columns];
         for (let x = 0; x < wide; x++) {
+          const [left, next] = [x * 2 * 3, Math.min(columns - 1, x * 2 + 1) * 3];
           for (let channel = 0; channel < 3; channel++) {
-            let sum = 0;
-            for (const dy of [0, 1]) for (const dx of [0, 1]) {
-              sum += level[(Math.min(rows - 1, y * 2 + dy) * columns + Math.min(columns - 1, x * 2 + dx)) * 3 + channel];
-            }
-            half[(y * wide + x) * 3 + channel] = sum / 4;
+            half[(y * wide + x) * 3 + channel] = (level[upper * 3 + left + channel] + level[upper * 3 + next + channel]
+              + level[lower * 3 + left + channel] + level[lower * 3 + next + channel]) / 4;
           }
         }
       }
       const across = new Float32Array(half.length);
       const spread = new Float32Array(half.length);
-      for (const [from, to, stepX, stepY] of [[half, across, 1, 0], [across, spread, 0, 1]]) {
-        for (let y = 0; y < tall; y++) {
-          for (let x = 0; x < wide; x++) {
+      const [w0, w1, w2, w3, w4] = bloomWeights;
+      // Nine weighted neighbours along a row, then along a column; a neighbour past an edge is the edge's.
+      for (const [from, to, count, lines, stride, line] of [[half, across, wide, tall, 3, wide * 3], [across, spread, tall, wide, wide * 3, 3]]) {
+        for (let other = 0; other < lines; other++) {
+          for (let at = 0; at < count; at++) {
+            const start = other * line;
+            const read = tap => start + Math.min(count - 1, Math.max(0, at + tap)) * stride;
+            const [a, b, c, d, e, f, g, h, i] = [read(-4), read(-3), read(-2), read(-1), read(0), read(1), read(2), read(3), read(4)];
             for (let channel = 0; channel < 3; channel++) {
-              let sum = 0;
-              for (let tap = -4; tap <= 4; tap++) {
-                const column = Math.min(wide - 1, Math.max(0, x + tap * stepX));
-                const row = Math.min(tall - 1, Math.max(0, y + tap * stepY));
-                sum += from[(row * wide + column) * 3 + channel] * bloomWeights[tap + 4];
-              }
-              to[(y * wide + x) * 3 + channel] = sum;
+              to[e + channel] = 0 + from[a + channel] * w0 + from[b + channel] * w1 + from[c + channel] * w2 + from[d + channel] * w3
+                + from[e + channel] * w4 + from[f + channel] * w3 + from[g + channel] * w2 + from[h + channel] * w1 + from[i + channel] * w0;
             }
           }
         }
       }
       const size = 2 ** step;
+      // Where each column of the frame reads this level: two cells and the share of the second.
+      const reads = new Int32Array(width * 2);
+      const shares = new Float64Array(width);
+      for (let x = 0; x < width; x++) {
+        const u = Math.max(0, Math.min(wide - 1, (x + 0.5) / size - 0.5));
+        const column = Math.min(wide - 2, Math.floor(u));
+        shares[x] = wide > 1 ? u - column : 0;
+        reads[x * 2] = Math.max(0, column) * 3;
+        reads[x * 2 + 1] = Math.min(wide - 1, Math.max(0, column) + 1) * 3;
+      }
       for (let y = 0; y < height; y++) {
         const v = Math.max(0, Math.min(tall - 1, (y + 0.5) / size - 0.5));
         const row = Math.min(tall - 2, Math.floor(v));
         const down = tall > 1 ? v - row : 0;
+        const top = Math.max(0, row) * wide * 3;
+        const below = Math.min(tall - 1, Math.max(0, row) + 1) * wide * 3;
         for (let x = 0; x < width; x++) {
-          const u = Math.max(0, Math.min(wide - 1, (x + 0.5) / size - 0.5));
-          const column = Math.min(wide - 2, Math.floor(u));
-          const along = wide > 1 ? u - column : 0;
-          const [left, top] = [Math.max(0, column), Math.max(0, row)];
-          const [next, below] = [Math.min(wide - 1, left + 1), Math.min(tall - 1, top + 1)];
+          const left = reads[x * 2];
+          const next = reads[x * 2 + 1];
+          const along = shares[x];
           for (let channel = 0; channel < 3; channel++) {
-            const upper = spread[(top * wide + left) * 3 + channel] * (1 - along) + spread[(top * wide + next) * 3 + channel] * along;
-            const lower = spread[(below * wide + left) * 3 + channel] * (1 - along) + spread[(below * wide + next) * 3 + channel] * along;
+            const upper = spread[top + left + channel] * (1 - along) + spread[top + next + channel] * along;
+            const lower = spread[below + left + channel] * (1 - along) + spread[below + next + channel] * along;
             result[(y * width + x) * 3 + channel] += (upper * (1 - down) + lower * down) / 5;
           }
         }
@@ -1293,6 +1309,34 @@ export function createGraphics(shapeFilmText) {
     return { center, radius, right, up: cross(toSun, right), toSun, size: 2048 };
   }
 
+  // Lowers each cell of a square depth grid that a triangle covers to the triangle's depth there. Corners are
+  // [column, row, depth], or [column, row, 1 / distance] with a reach, for depths stored as distance / reach.
+  function nearest(depths, size, a, b, c, reach = 0) {
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.abs(area) < 1e-10) return;
+    const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5));
+    const x1 = Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5));
+    const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5));
+    const y1 = Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5));
+    // Each corner's weight changes by a fixed step from one cell to the next.
+    const [stepA, stepB] = [-(c[1] - b[1]) / area, -(a[1] - c[1]) / area];
+    const [a2, b2, c2] = [a[2], b[2], c[2]];
+    for (let y = y0; y <= y1; y++) {
+      const startA = ((c[0] - b[0]) * (y + 0.5 - b[1]) - (c[1] - b[1]) * (0.5 - b[0])) / area;
+      const startB = ((a[0] - c[0]) * (y + 0.5 - c[1]) - (a[1] - c[1]) * (0.5 - c[0])) / area;
+      const row = y * size;
+      for (let x = x0; x <= x1; x++) {
+        const wa = startA + stepA * x;
+        const wb = startB + stepB * x;
+        const wc = 1 - wa - wb;
+        if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
+        const along = wa * a2 + wb * b2 + wc * c2;
+        const depth = reach ? Math.min(1, 1 / along / reach) : along;
+        if (depth < depths[row + x]) depths[row + x] = depth;
+      }
+    }
+  }
+
   // Depth of the nearest surface to the sun in each cell of the shadow frame.
   function shadowMap(scene) {
     const frame = shadowFrame(scene);
@@ -1312,20 +1356,7 @@ export function createGraphics(shapeFilmText) {
           (z * cosine - x * sine) * object.scale + object.position[2]]));
         for (let i = 1; i < corners.length - 1; i++) {
           const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
-          const area = edge(a, b, c[0], c[1]);
-          if (Math.abs(area) < 1e-10) continue;
-          const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
-          const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
-          for (let y = y0; y <= y1; y++) {
-            for (let x = x0; x <= x1; x++) {
-              const wa = edge(b, c, x + 0.5, y + 0.5) / area;
-              const wb = edge(c, a, x + 0.5, y + 0.5) / area;
-              const wc = 1 - wa - wb;
-              if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
-              const depth = wa * a[2] + wb * b[2] + wc * c[2];
-              if (depth < depths[y * size + x]) depths[y * size + x] = depth;
-            }
-          }
+          nearest(depths, size, a, b, c);
         }
       }
     }
@@ -1386,21 +1417,8 @@ export function createGraphics(shapeFilmText) {
         const corners = kept.map(cell);
         for (let i = 1; i < corners.length - 1; i++) {
           const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
-          const area = edge(a, b, c[0], c[1]);
-          if (Math.abs(area) < 1e-10) continue;
-          const [x0, x1] = [Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5))];
-          const [y0, y1] = [Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), Math.min(size - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5))];
-          for (let y = y0; y <= y1; y++) {
-            for (let x = x0; x <= x1; x++) {
-              const wa = edge(b, c, x + 0.5, y + 0.5) / area;
-              const wb = edge(c, a, x + 0.5, y + 0.5) / area;
-              const wc = 1 - wa - wb;
-              if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
-              // 1 / distance is what runs evenly across the view.
-              const depth = Math.min(1, 1 / (wa * a[2] + wb * b[2] + wc * c[2]) / reach);
-              if (depth < depths[y * size + x]) depths[y * size + x] = depth;
-            }
-          }
+          // 1 / distance is what runs evenly across the view.
+          nearest(depths, size, a, b, c, reach);
         }
       }
     }
@@ -1487,13 +1505,12 @@ export function createGraphics(shapeFilmText) {
     function tone(color) {
       const [r, g, b] = color;
       if (light.tone === 'aces') {
-        const input = [
-          0.59719 * r + 0.35458 * g + 0.04823 * b, 0.07600 * r + 0.90834 * g + 0.01566 * b, 0.02840 * r + 0.13383 * g + 0.83777 * b,
-        ].map(value => fit(value / 0.6));
+        const [x, y, z] = [fit((0.59719 * r + 0.35458 * g + 0.04823 * b) / 0.6), fit((0.07600 * r + 0.90834 * g + 0.01566 * b) / 0.6),
+          fit((0.02840 * r + 0.13383 * g + 0.83777 * b) / 0.6)];
         return [
-          1.60475 * input[0] - 0.53108 * input[1] - 0.07367 * input[2], -0.10208 * input[0] + 1.10813 * input[1] - 0.00605 * input[2],
-          -0.00327 * input[0] - 0.07276 * input[1] + 1.07602 * input[2],
-        ].map(value => Math.max(0, Math.min(1, value)));
+          Math.max(0, Math.min(1, 1.60475 * x - 0.53108 * y - 0.07367 * z)), Math.max(0, Math.min(1, -0.10208 * x + 1.10813 * y - 0.00605 * z)),
+          Math.max(0, Math.min(1, -0.00327 * x - 0.07276 * y + 1.07602 * z)),
+        ];
       }
       if (light.tone === 'neutral') {
         const low = Math.min(r, g, b);
