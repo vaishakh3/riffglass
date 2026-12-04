@@ -125,6 +125,8 @@ export const builtins = {
   poseKey: { params: [
     parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
   ], result: 'PoseKey' },
+  viewKey: { params: [parameter('time', 'Time'), parameter('view', 'View3D'), parameter('easing', 'String', 'inOut')], result: 'ViewKey' },
+  cameraKey: { params: [parameter('time', 'Time'), parameter('camera', 'Camera'), parameter('easing', 'String', 'inOut')], result: 'CameraKey' },
   perspective: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('fov', 'Angle', 45)], result: 'View3D' },
   orthographic: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('height', 'Length')], result: 'View3D' },
   scene3d: { params: [
@@ -281,6 +283,8 @@ export const methods = {
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
+    withViews: { params: [parameter('keys', 'List<ViewKey>')], result: 'Clip' },
+    withCameras: { params: [parameter('keys', 'List<CameraKey>')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
     withTypography: { params: [parameter('style', 'Typography')], result: 'Clip' },
     withSubtitles: { params: [parameter('track', 'SubtitleTrack'), parameter('at', 'Time', 0), parameter('burn', 'Bool', false)], result: 'Clip' },

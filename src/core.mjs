@@ -198,6 +198,32 @@ export function createCore(collisionFactory = createCollision3d) {
     return { mode, eye: [eye.x, eye.y, eye.z], target: [target.x, target.y, target.z], size };
   }
 
+  const easings = {
+    linear: t => t,
+    in: t => t * t * t,
+    out: t => 1 - (1 - t) ** 3,
+    inOut: t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2,
+  };
+
+  // The value of a camera track at a time: the first key before it, the last key after it,
+  // and between two keys a blend eased by the later key.
+  function sampleKeys(keys, time, field, blend) {
+    const next = firstAfter(keys, key => compare(key.time, time) <= 0);
+    if (next === 0 || next === keys.length) return keys[Math.max(0, next - 1)][field];
+    const before = keys[next - 1];
+    const after = keys[next];
+    const phase = easings[after.easing](asNumber(div(sub(time, before.time), sub(after.time, before.time))));
+    return blend(before[field], after[field], (a, b) => a + (b - a) * phase);
+  }
+  const blendView = (a, b, mix) => ({ mode: a.mode, eye: a.eye.map((value, axis) => mix(value, b.eye[axis])),
+    target: a.target.map((value, axis) => mix(value, b.target[axis])), size: mix(a.size, b.size) });
+  const blendCamera = (a, b, mix) => ({ ...a, distance: mix(a.distance, b.distance), angle: mix(a.angle, b.angle) });
+  function cameraKeys(keys, loc) {
+    if (!keys.length || keys.length > 64 || keys.some((key, index) => index > 0 && compare(keys[index - 1].time, key.time) >= 0)) {
+      fault('RG308', 'A camera track needs 1–64 keys with increasing times.', loc);
+    }
+  }
+
   function samplePose(node, time) {
     if (!node.keys) return node.pose;
     const next = firstAfter(node.keys, key => compare(key.time, time) <= 0);
@@ -1180,6 +1206,11 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
+        case 'viewKey':
+        case 'cameraKey':
+          if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
+          if (!(c in easings)) fault('RG308', 'Camera easing must be "linear", "in", "out" or "inOut".', loc);
+          return { time: a, [name === 'viewKey' ? 'view' : 'camera']: b, easing: c };
         case 'perspective':
         case 'orthographic': return view3d(name, a, b, c, loc);
         case 'scene3d': return sceneGraph(a, b, c, loc);
@@ -1592,12 +1623,49 @@ export function createCore(collisionFactory = createCollision3d) {
             const socket = rig?.sockets.find(({ id }) => id === a.socket);
             if (!socket) fault('RG305', `The recorded rig has no camera socket named ${a.socket}.`, node.loc,
               [`Available sockets: ${rig?.sockets.map(({ id }) => id).join(', ') || 'none'}.`]);
-            return { ...target, camera: { ...a, socketOffset: socket.position } };
+            return { ...target, camera: { ...a, socketOffset: socket.position }, cameraKeys: undefined };
           }
-          return { ...target, camera: a };
+          return { ...target, camera: a, cameraKeys: undefined };
+        case 'withViews': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
+          cameraKeys(a, node.loc);
+          if (a.some(({ view }) => view.mode !== a[0].view.mode)) {
+            fault('RG308', 'Every key of a view track needs the same projection: all perspective() or all orthographic().', node.loc);
+          }
+          for (let index = 1; index < a.length; index++) {
+            // Eyes and targets move in straight lines, so a move must not carry the eye through its target.
+            for (let step = 1; step < 16; step++) {
+              const { eye, target: aim } = blendView(a[index - 1].view, a[index].view, (from, to) => from + (to - from) * step / 16);
+              if (Math.hypot(eye[0] - aim[0], eye[1] - aim[1], eye[2] - aim[2]) < 0.001) {
+                fault('RG308', `The move into view key ${index + 1} passes the camera through its target. Add a key between them.`, node.loc);
+              }
+            }
+          }
+          return { ...target, viewKeys: a, viewOrigin: stage ? target.start : zero };
+        }
+        case 'withCameras': {
+          cameraKeys(a, node.loc);
+          if (target.kind !== 'take' || a.some(({ camera }) => camera.binding !== target.take.binding.id)) {
+            fault('RG305', 'Camera binding does not belong to this take clip.');
+          }
+          if (target.take.format !== 'riffglass.take/1') fault('RG305', 'Follow cameras require a Rover Rally take.');
+          if (a.some(({ camera }) => camera.socket !== a[0].camera.socket)) {
+            fault('RG305', 'Every key of a follow camera track needs the same socket.', node.loc);
+          }
+          let socketOffset;
+          if (a[0].camera.socket) {
+            const rig = target.take.rigs?.find(({ name }) => name === target.take.binding.name)?.rig;
+            const socket = rig?.sockets.find(({ id }) => id === a[0].camera.socket);
+            if (!socket) fault('RG305', `The recorded rig has no camera socket named ${a[0].camera.socket}.`, node.loc,
+              [`Available sockets: ${rig?.sockets.map(({ id }) => id).join(', ') || 'none'}.`]);
+            socketOffset = socket.position;
+          }
+          return { ...target, cameraKeys: a.map(key => ({ ...key, camera: { ...key.camera, ...(socketOffset && { socketOffset }) } })), cameraOrigin: target.start };
+        }
         case 'withView':
           if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
-            return { ...target, view: a };
+            return { ...target, view: a, viewKeys: undefined };
           }
           fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
           break;
@@ -2095,8 +2163,9 @@ export function createCore(collisionFactory = createCollision3d) {
     function sampleLeaf({ clip, start }, time) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
-        return { ...sampleScene(clip.scene, add(clip.start, mul(local, clip.speed))),
-          view: clip.view ?? clip.scene.view, caption: clip.caption };
+        const sceneTime = add(clip.start, mul(local, clip.speed));
+        return { ...sampleScene(clip.scene, sceneTime),
+          view: clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view, caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -2118,7 +2187,8 @@ export function createCore(collisionFactory = createCollision3d) {
       }
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = take.samples[index];
-        return { kind: 'scene3d', view: clip.view ?? view, background, ...(light && { light }), caption: clip.caption,
+        const moved = clip.viewKeys && sampleKeys(clip.viewKeys, sub(takeTime, clip.viewOrigin), 'view', blendView);
+        return { kind: 'scene3d', view: moved || (clip.view ?? view), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? take.scene.assets[mesh], position: [x, y, z], yaw, scale,
           })) };
@@ -2132,7 +2202,7 @@ export function createCore(collisionFactory = createCollision3d) {
       const next = take.scene.course.gates.filter(gate => z >= gate).length + 1;
       return {
         kind: 'race', game: clip.raceScene, state: { x, z, steer, next, tick },
-        camera: clip.camera, caption: clip.caption,
+        camera: clip.cameraKeys ? sampleKeys(clip.cameraKeys, sub(takeTime, clip.cameraOrigin), 'camera', blendCamera) : clip.camera, caption: clip.caption,
         eventAge: latest ? (asNumber(exact) - latest.tick) / (take.tickRate * asNumber(speed)) : Infinity,
       };
     }

@@ -59,10 +59,10 @@ video Trailer {
     sequence [
         card("Rover Rally", "SCOUT / SUNSET CIRCUIT", 3s),
         showcase(Scout, 5s).withCaption("SCOUT / CINEMATIC MESH"),
-        runUp.withCamera(follow(racer, distance = 5m, angle = 12deg)),
+        runUp.withCameras([cameraKey(0s, follow(racer, distance = 8m, angle = 38deg)), cameraKey(2s, follow(racer, distance = 4.2m, angle = 8deg), "out")]),
         turn.withCamera(follow(racer, distance = 3.7m, angle = -30deg)).withCaption("CHECKPOINT THREE / CLEAR"),
         wide.withCamera(follow(racer, distance = 6m, angle = 25deg)),
-        turn.withCamera(follow(racer, distance = 5.2m, angle = 0deg)),
+        turn.withCameras([cameraKey(0s, follow(racer, distance = 3.4m, angle = -28deg)), cameraKey(4s, follow(racer, distance = 9m, angle = 24deg))]),
         showcase(ScoutGame, 5s).withCaption("SCOUT / GAME MESH"),
         card("One more run?", "RIFFGLASS", 4s)
     ]
