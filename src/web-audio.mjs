@@ -6,6 +6,8 @@ export function createGameAudio(sounds, reportUnavailable) {
   let context;
   let anchor;
   let muted = false;
+  let levels = { master: 1, effects: 1, music: 1, voice: 1 };
+  let faders;
   let failed = !Context;
   if (failed) reportUnavailable();
 
@@ -29,6 +31,11 @@ export function createGameAudio(sounds, reportUnavailable) {
         if (context.state !== 'running') void context.resume().catch(unavailable);
       } catch { unavailable(); }
     },
+    setLevels(value) {
+      levels = { ...levels, ...value };
+      if (!faders) return;
+      for (const [name, node] of Object.entries(faders)) node.gain.value = levels[name];
+    },
     setMuted(value) {
       muted = value;
       if (value) stop();
@@ -41,6 +48,13 @@ export function createGameAudio(sounds, reportUnavailable) {
       const when = Math.max(earliest, anchor ? anchor.when + (tick - anchor.tick) / rate : 0);
       anchor = { tick, when };
       try {
+        if (!faders) {
+          faders = Object.fromEntries(Object.keys(levels).map(name => [name, context.createGain()]));
+          for (const [name, node] of Object.entries(faders)) {
+            node.gain.value = levels[name];
+            node.connect(name === 'master' ? context.destination : faders.master);
+          }
+        }
         for (const cue of cues) {
           if (!cue.gain) continue;
           if (!buffers.has(cue.id)) {
@@ -72,7 +86,7 @@ export function createGameAudio(sounds, reportUnavailable) {
           split.connect(right, 1);
           left.connect(output, 0, 0);
           right.connect(output, 0, 1);
-          output.connect(context.destination);
+          output.connect(faders[cue.channel ?? 'effects']);
           node.onended = () => {
             active.delete(node);
             for (const part of [node, split, left, right, output]) part.disconnect();

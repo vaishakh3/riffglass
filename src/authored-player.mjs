@@ -66,7 +66,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   const recording = get('download-inputs');
   const recordingStatus = get('recording-status');
   const initialRecordingStatus = recordingStatus.textContent;
-  const controls = mountGameControls(input, { id, toggle, pause });
+  const controls = mountGameControls(input, { id, toggle, pause, resume: get('menu-play') });
   get('recordings').hidden = false;
   let audio;
   if (soundBank.size) {
@@ -91,11 +91,8 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       hudCanvas = document.createElement('canvas');
       hudCanvas.id = 'hud';
       hudCanvas.setAttribute('aria-hidden', 'true');
-      const frame = document.createElement('div');
-      frame.className = 'view';
-      canvas.replaceWith(frame);
-      frame.append(canvas, hudCanvas);
-    } else if (hudCanvas.previousElementSibling !== canvas) hudCanvas.before(canvas);
+      canvas.after(hudCanvas);
+    }
     if (hudCanvas.width !== canvas.width || hudCanvas.height !== canvas.height) [hudCanvas.width, hudCanvas.height] = [canvas.width, canvas.height];
     const pen = hudCanvas.getContext('2d');
     const [width, height] = [hudCanvas.width, hudCanvas.height];
@@ -152,7 +149,61 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     recording.disabled = !commands?.length;
     audio?.stop();
     toggle.textContent = 'Resume';
+    showMenu(world.snapshot().tick ? 'Paused' : '');
   }
+
+  // The menu covers the view whenever play is stopped, so a player never needs the page around it.
+  const menu = get('menu');
+  const menuPlay = get('menu-play');
+  get('menu-title').textContent = game.name;
+  function showMenu(state) {
+    const started = world.snapshot().tick > 0;
+    menu.hidden = false;
+    get('menu-state').textContent = state;
+    menuPlay.textContent = started ? 'Continue' : 'Play';
+    get('menu-restart').hidden = !started;
+  }
+  menuPlay.addEventListener('click', () => toggle.click());
+  get('menu-restart').addEventListener('click', () => {
+    get('reset').click();
+    toggle.click();
+  });
+
+  const settings = get('settings-dialog');
+  const settingsKey = `riffglass.settings.v1:${location.pathname}#${id}`;
+  const channels = ['master', 'effects', 'music', 'voice'];
+  let levels = {};
+  try { levels = JSON.parse(localStorage.getItem(settingsKey)) ?? {}; } catch { /* Storage is optional for play. */ }
+  const level = name => Number.isInteger(levels?.[name]) && levels[name] >= 0 && levels[name] <= 100 ? levels[name] : 100;
+  levels = Object.fromEntries(channels.map(name => [name, level(name)]));
+  const applyLevels = () => audio?.setLevels(Object.fromEntries(channels.map(name => [name, (levels[name] / 100) ** 2])));
+  applyLevels();
+  get('settings-sound').hidden = !audio;
+  for (const name of channels) {
+    const slider = get('volume-' + name);
+    slider.value = levels[name];
+    slider.setAttribute('aria-valuetext', levels[name] + '%');
+    slider.addEventListener('input', () => {
+      levels[name] = Number(slider.value);
+      slider.setAttribute('aria-valuetext', levels[name] + '%');
+      applyLevels();
+      try { localStorage.setItem(settingsKey, JSON.stringify(levels)); } catch { /* The level still applies to this visit. */ }
+    });
+  }
+  get('menu-settings').addEventListener('click', () => settings.showModal());
+  get('settings-controls').addEventListener('click', () => {
+    settings.close();
+    get('input-settings').click();
+  });
+  const view = get('view');
+  const fullscreen = get('settings-fullscreen');
+  fullscreen.hidden = !view.requestFullscreen;
+  fullscreen.addEventListener('click', () => {
+    void (document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen()).catch(() => { fullscreen.hidden = true; });
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.setAttribute('aria-pressed', String(document.fullscreenElement === view));
+  });
 
   function frame(now) {
     if (!running) return;
@@ -198,6 +249,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     elapsed = 0;
     last = performance.now();
     toggle.textContent = 'Pause';
+    menu.hidden = true;
     canvas.focus({ preventScroll: true });
     request = requestAnimationFrame(frame);
   });
@@ -208,6 +260,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     status.textContent = '';
     recordingStatus.textContent = initialRecordingStatus;
     toggle.textContent = 'Start';
+    showMenu('');
     paint(world.snapshot());
   });
 
@@ -236,6 +289,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       commands = undefined;
       pause();
       world = restored;
+      showMenu('Paused');
       status.textContent = '';
       recordingStatus.textContent = 'Reset to record a new session from the beginning.';
       paint(world.snapshot());

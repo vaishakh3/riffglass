@@ -281,10 +281,14 @@ The default is a dry run. The report includes the input hash, versions, tick, wh
 
 Declare a `sound` and call it from a gameplay system. `tone(hz, duration, endHz)` generates a swept sine with a short attack and a decay. Omit `endHz` for a fixed pitch. Use `riffglass ingest effect.wav` followed by `sound Chime = soundFile("media/objects/<sha256>.rgmedia")` for a recorded effect. WAV assets are materialized before play and embedded in the standalone build.
 
-- `playSound(Chime, gain = 1, pan = 0)` plays a sound in a grid or 3D system. Gain runs from 0 to 4. A pan of −1 keeps the left channel, and a pan of 1 keeps the right channel.
-- `playSoundAt(Chime, position, radius = 20m, gain = 1)` plays a sound from a `Point3` in a 3D system. The camera for that tick sets the listener and stereo orientation. Gain falls linearly to zero at the radius. A film can change the picture camera while keeping the captured mix.
+- `playSound(Chime, gain = 1, pan = 0, channel = "effects")` plays a sound in a grid or 3D system. Gain runs from 0 to 4. A pan of −1 keeps the left channel, and a pan of 1 keeps the right channel.
+- `playSoundAt(Chime, position, radius = 20m, gain = 1, channel = "effects")` plays a sound from a `Point3` in a 3D system. The camera for that tick sets the listener and stereo orientation. Gain falls linearly to zero at the radius. A film can change the picture camera while keeping the captured mix.
 
-The standalone player unlocks audio on **Start** and exposes a keyboard-accessible **Mute** button. Pausing or restoring a save stops active sounds. Captures store committed cue ticks, gain, pan and the sounds themselves as 48 kHz, signed 16-bit stereo PCM. A clip starts or ends its mix at its exact source window. A sound already playing when a cut starts carries its remaining tail, and retiming changes picture and audio speed together. Captured sound remains available after a source file is moved or replaced.
+A channel is `"effects"`, `"music"` or `"voice"`. It decides which volume setting of the player applies to the sound. Takes record the channel of each cue; a film mixes all three alike.
+
+A grid or 3D player covers its view with a menu whenever play is stopped: **Play** or **Continue**, **Restart** once play has begun, and **Settings**. Settings holds an overall volume and one per channel, **Full screen**, and the control bindings. Volumes are kept in the browser for that game. The menu wording is fixed and in English, and a game cannot add entries to it. Rally games do not have this menu.
+
+The standalone player unlocks audio on **Start** or **Play** and exposes a keyboard-accessible **Mute** button. Pausing or restoring a save stops active sounds. Captures store committed cue ticks, gain, pan and the sounds themselves as 48 kHz, signed 16-bit stereo PCM. A clip starts or ends its mix at its exact source window. A sound already playing when a cut starts carries its remaining tail, and retiming changes picture and audio speed together. Captured sound remains available after a source file is moved or replaced.
 
 Each sound lasts at most 5 seconds. Games can package up to 64 sounds and 4 MiB of decoded PCM. Playback supports 32 simultaneous sounds and drops the oldest when a new cue needs space. Each take stores up to 4,096 cues.
 

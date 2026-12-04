@@ -1,5 +1,5 @@
 // Shared browser input host for the standalone web and desktop players.
-export function mountGameControls(model, { id, rally, toggle, pause }) {
+export function mountGameControls(model, { id, rally, toggle, pause, resume = toggle }) {
   const get = name => document.getElementById('input-' + name);
   const dialog = get('dialog');
   const opener = get('settings');
@@ -171,7 +171,7 @@ export function mountGameControls(model, { id, rally, toggle, pause }) {
     if (event.code === 'Escape') {
       event.preventDefault();
       pause();
-      toggle.focus({ preventScroll: true });
+      resume.focus({ preventScroll: true });
       return;
     }
     const control = event.target instanceof Element && event.target.closest('button, a, summary');
