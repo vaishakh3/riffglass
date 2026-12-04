@@ -6,6 +6,7 @@ import { extname, join } from 'node:path';
 import test from 'node:test';
 import { compile } from '../src/compiler.mjs';
 import { examples } from '../playground/examples.mjs';
+import { graphics, png } from '../src/artifacts.mjs';
 import { buildPlayground } from '../scripts/build-playground.mjs';
 
 test('every playground example compiles and exports something to show', () => {
@@ -166,7 +167,34 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   await page.fill('#source', 'input model: Mesh = meshFile("m.glb")\nexport model to "a.glb"');
   await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
-  assert.match(await page.textContent('#problem'), /no project files/);
+  assert.match(await page.textContent('#problem'), /cannot read a model file/);
+
+  // Files added beside the code: an image for textureFile() and a source file for `use`.
+  const tile = graphics.raster(4, 4);
+  for (let at = 0; at < 16; at++) tile.pixels.set([255, 0, 0, 255], at * 4);
+  const usesFiles = 'use "shapes.rg"\ninput skin: Texture = textureFile("red.png")\nconst Block = slab().paint("#ffffff").withTexture(skin)\nexport Block to "block.glb"';
+  await page.fill('#source', usesFiles);
+  await page.waitForFunction(() => /shapes/.test(document.querySelector('#problem').textContent));
+  assert.match(await page.textContent('#problem'), /"shapes\.rg" is not among the playground's files/);
+  await page.setInputFiles('#picked', [
+    { name: 'shapes.rg', mimeType: 'text/plain', buffer: Buffer.from('pub fn slab() -> Mesh {\n    return box(2m, 2m, 2m)\n}\n') },
+    { name: 'red.png', mimeType: 'image/png', buffer: png(tile) },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') },
+  ]);
+  await settled();
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['shapes.rg×', 'red.png (4×4)×']);
+  assert.match(await page.textContent('#note'), /notes\.txt: not a \.rg file or an image/);
+  // The block fills the middle of the picture and is the image's red, lit.
+  const middle = await page.evaluate(async () => {
+    const shot = document.querySelector('canvas:not([hidden])');
+    const copy = new OffscreenCanvas(shot.width, shot.height).getContext('2d');
+    copy.drawImage(shot, 0, 0);
+    return [...copy.getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data];
+  });
+  assert.ok(middle[0] > 120 && middle[1] < 40 && middle[2] < 40, `The block's middle is ${middle}.`);
+  await page.click('#files li:nth-child(2) button');
+  await page.waitForFunction(() => /red\.png/.test(document.querySelector('#problem').textContent));
+  assert.match(await page.textContent('#problem'), /RG401 line 2: "red\.png" is not among/);
 
   // A copied link opens with the same source.
   const mine = 'const Mine = cone(0.5m, 1m).paint("#33cc88")\nexport Mine to "mine.glb"';

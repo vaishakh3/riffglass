@@ -36,13 +36,26 @@ let shown;
 let orbit = { turn: 0.6, lift: 0.35 };
 
 const nothing = what => (path, location) => {
-  throw Object.assign(new Error(`The playground has no project files, so it cannot read ${what}. Install Riffglass to use ${path ? JSON.stringify(path) : 'it'}.`), { code: 'RG401', location });
+  throw Object.assign(new Error(`The playground cannot read ${what}. Install Riffglass to use ${path ? JSON.stringify(path) : 'it'}.`), { code: 'RG401', location });
 };
 
-function evaluate(text, wanted) {
-  const program = compile('main.rg', file => {
-    if (file !== 'main.rg') nothing('another source file')(file);
-    return text;
+const missing = (path, what, location) => {
+  throw Object.assign(new Error(`${JSON.stringify(path)} is not among the playground's files. Add ${what} with "Add files" and use the name it is listed under.`), { code: 'RG401', location });
+};
+
+// An id for an added image: the same pixels under the same name give the same id.
+function imageId(name, { width, height, pixels }) {
+  let mixed = 0x811c9dc5;
+  for (let at = 0; at < pixels.length; at++) mixed = Math.imul(mixed ^ pixels[at], 0x01000193);
+  return `file/${name}/${width}x${height}/${(mixed >>> 0).toString(16)}`;
+}
+
+// `files` are what the visitor added beside the code: other source files as text, images as pixels.
+function evaluate(text, wanted, files = new Map()) {
+  const program = compile('main.rg', (file, via) => {
+    if (file === 'main.rg') return text;
+    if (files.get(file)?.text === undefined) missing(file, 'the source file', via?.loc);
+    return files.get(file).text;
   });
   const names = [...program.exports.keys()];
   if (!names.length) return { names, note: 'Add a line such as  export Thing to "thing.glb"  to see something.' };
@@ -51,7 +64,17 @@ function evaluate(text, wanted) {
   const baked = new Map();
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
-    readMesh: nothing('a model file'), readTexture: nothing('an image'),
+    readMesh: nothing('a model file'),
+    readTexture(path, location) {
+      const image = files.get(path);
+      if (!image?.pixels) missing(path, 'the image', location);
+      if (!baked.has(path)) {
+        let rgba = '';
+        for (let at = 0; at < image.pixels.length; at += 0x8000) rgba += String.fromCharCode(...image.pixels.subarray(at, at + 0x8000));
+        baked.set(path, { id: imageId(path, image), width: image.width, height: image.height, rgba: btoa(rgba) });
+      }
+      return baked.get(path);
+    },
     bakeTexture(key, size, make) {
       if (!baked.has(key)) {
         const pixels = Uint8Array.from(make());
@@ -136,7 +159,7 @@ self.onmessage = ({ data }) => {
   try {
     let result;
     if (data.text !== undefined) {
-      const { mesh, edit, ...rest } = evaluate(data.text, data.wanted);
+      const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files);
       shown = { mesh, edit, duration: rest.duration };
       result = { ...rest, kind: mesh ? 'mesh' : edit ? 'film' : rest.page ? 'game' : 'note' };
     }
