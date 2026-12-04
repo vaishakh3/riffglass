@@ -8,6 +8,7 @@ import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb } from './gltf-import.mjs';
+import { decodeStill } from './ingest.mjs';
 import { textureAsset, textureBudget, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
@@ -416,7 +417,7 @@ export function loadProject(directory, sources = new Map(), {
         if (meshes.has(path)) return meshes.get(path);
         const bytes = get(path, glbLimit, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
-        const mesh = importGlb(bytes, location);
+        const mesh = importGlb(bytes, location, image => decodeStill(image, 512));
         inputs.set(path, hash(bytes));
         meshes.set(path, mesh);
         return mesh;

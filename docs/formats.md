@@ -54,7 +54,9 @@ Import normalizes the source and the film then reads only the normalized copy.
 | --- | --- |
 | Indexed and unindexed triangle lists with 32-bit float positions | Points, lines, strips and fans are refused. |
 | Node hierarchy, with each node's transform applied to its geometry | The hierarchy itself. The import is one flat mesh. |
-| Base-color, metallic, roughness and emissive factors | All textures and UVs. A textured model imports with its factor colors only. |
+| Base-color, metallic, roughness and emissive factors | |
+| The first UV set (float, or normalized 8- or 16-bit) | A second UV set and vertex colors. Coordinates outside 0–1 are clamped when drawn, so a repeating texture does not repeat. |
+| Embedded PNG or JPEG base-color images, up to 32 per file. An image larger than 512 pixels a side is scaled down to fit. Needs `ffmpeg` on PATH. | Transparency in the image, texture transforms and samplers. Metallic-roughness, normal, occlusion and emissive images. Images stored outside the file or in another format are left out and the part keeps its factor color. |
 | Part keys from `extras.riffglassPart`, else the node, mesh or material name when it is a valid key, else `part1`, `part2`, … | Names that are not valid keys |
 | | Normals. They are recomputed flat; call `.smooth()` to share them again. |
 | | Skins, skeletons, morph targets, animations, cameras and lights are ignored without a message. |

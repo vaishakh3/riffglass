@@ -223,3 +223,39 @@ test('cuts a closed imported mesh and refuses one with a missing face in a Boole
   assert.throws(() => imported(holed, 'box(1m, 1m, 4m).union(model)'),
     { code: 'RG302', message: 'The mesh given to union is not a closed solid: 3 of its edges have no matching face on the other side.' });
 });
+
+test('re-imports UV layouts and base-color textures, and scales a large image down', async () => {
+  const { png } = await import('../src/artifacts.mjs');
+  const { decodeStill } = await import('../src/ingest.mjs');
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const checker = textureFromPixels(2, 2, Buffer.from([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255]));
+  const body = `merge([
+    box(1m, 1m, 1m).unwrap().withTexture(skin).namedPart("crate"),
+    box(1m, 2m, 1m).at(3m, 0m, 0m).paint("#808080").unwrap().namedPart("plain")
+  ])`;
+  const { declarations } = compile('main.rg', () => `input skin: Texture = textureFile("skin.png")\nconst Output = ${body}`);
+  const before = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readTexture: () => checker }).evaluate('main.rg#Output');
+  const bytes = Buffer.from(encodeGlb(meshBuffers(before), 'model'));
+  const decode = image => decodeStill(image, 512);
+  const after = importGlb(bytes, undefined, decode);
+  assert.deepEqual(after.map(part => [part.key, part.texture?.id, part.uvs.length]), [['crate', checker.id, 12], ['plain', undefined, 12]]);
+  assert.deepEqual(after[0].texture, checker);
+  // Every imported corner keeps the coordinate the exporter wrote for it.
+  const corners = parts => {
+    const { positions, uvs } = meshBuffers(parts);
+    return Array.from({ length: positions.length / 3 }, (_, at) => [...positions.slice(at * 3, at * 3 + 3), ...uvs.slice(at * 2, at * 2 + 2)].map(value => value.toFixed(5)).join()).sort();
+  };
+  const solids = imported(bytes, 'model');
+  assert.deepEqual(solids.map(part => [part.texture, part.uvs.length]), [[undefined, 12], [undefined, 12]], 'without a decoder the texture is left out');
+  const { declarations: again } = compile('main.rg', () => 'input model: Mesh = meshFile("m.glb")\nconst Output = model');
+  const reread = core.createEvaluator(JSON.parse(JSON.stringify([...again])), { readMesh: () => importGlb(bytes, undefined, decode) }).evaluate('main.rg#Output');
+  assert.deepEqual(corners(reread), corners(before));
+  const second = Buffer.from(encodeGlb(meshBuffers(reread), 'model'));
+  const report = await validator.validateBytes(new Uint8Array(second));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+
+  const wide = { width: 600, height: 300, pixels: Buffer.alloc(600 * 300 * 4, 200) };
+  const small = decodeStill(Buffer.from(png(wide)), 512);
+  assert.deepEqual([small.width, small.height, small.pixels.length], [512, 256, 512 * 256 * 4]);
+  assert.equal(decodeStill(Buffer.from('not an image at all, just text'), 512), undefined);
+});
