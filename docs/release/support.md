@@ -1,0 +1,51 @@
+# Support matrix
+
+What Riffglass 0.1.0 is tested on, and where. "CI" means every push to `main` runs it; "by hand" means it was run once and is not repeated automatically. Anything not listed has not been tried.
+
+## Toolchain
+
+| Host | Node.js | Checked | How |
+| --- | --- | --- | --- |
+| Linux x64 (Ubuntu, GitHub runner) | 22 and 24 | Whole suite; browser, film, Studio and MCP HTTP profiles on Node 24 | CI |
+| macOS 15 arm64 | 24 | Desktop packaging, film, recovery, MCP, Studio, damaged inputs | CI |
+| Windows Server 2025 x64 | 24 | Desktop packaging, film, recovery, MCP, Studio, damaged inputs | CI |
+| Linux arm64, macOS x64, Windows arm64 | — | Not tested | — |
+
+Node.js 22 is the minimum. Desktop packaging needs 22.12 or later. Films and media import need `ffmpeg` and `ffprobe` on `PATH`; CI uses the runner's FFmpeg and no minimum version has been established.
+
+## Built games and Studio in browsers
+
+| Browser | Checked | How |
+| --- | --- | --- |
+| Chromium (the Playwright build) on Linux, macOS and Windows | Grid, 3D and Rally games, Studio | CI, drawing in software |
+| Chrome 156 on Linux with an NVIDIA T4 | Whole suite | By hand |
+| Firefox, Safari, any phone or tablet browser | Not tested | — |
+
+Games need WebGL 2. Touch controls and 320-pixel layouts are checked in Chromium at phone viewport sizes, not on a phone.
+
+## Graphics hardware
+
+| Hardware | Checked |
+| --- | --- |
+| Software rasterizer (SwiftShader) | CI; [timings](../benchmarks/README.md) |
+| NVIDIA Tesla T4, driver 580, ANGLE Vulkan | By hand; [timings](../benchmarks/README.md) |
+| Integrated, mobile, AMD, Intel and Apple graphics | Not tested |
+
+## Desktop game packages
+
+| Target | Built and launched in CI | Status |
+| --- | --- | --- |
+| macOS arm64 (macOS 13 or later) | macOS 15 | Ad-hoc signed, not notarized |
+| Windows x64 | Windows Server 2025 | Unsigned |
+| Linux | — | Not offered |
+
+## Reproducible output
+
+[Thirty clean builds](clean-builds/linux-x64.json) of every template on Linux x64, including captured takes and rendered films, produced identical bytes for every file. Run it with `node scripts/clean-builds.mjs --films`. It has not been run on macOS or Windows, and output has not been compared between hosts or FFmpeg versions.
+
+## What is not offered yet
+
+- An npm release. Install from a checkout or a packed archive.
+- Installers for the toolchain.
+- A license. Until one is chosen, the code is published without a grant of rights to use it.
+- Maintained older versions or a promised response time; see [security](../../SECURITY.md).
