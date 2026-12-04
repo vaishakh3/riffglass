@@ -115,6 +115,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       ({ target, frame, width, height, fingerprint }) => project.frame(target, frame, width, height, fingerprint)]],
     ['hierarchy', [previewInput.pick({ target: true, frame: true }).extend({ fingerprint: revision.optional() }),
       ({ target, frame, fingerprint }) => project.hierarchy(target, frame, fingerprint)]],
+    ['motion', [previewInput.pick({ target: true, frame: true }).extend({ node: z.string().min(1).max(64), fingerprint: revision.optional() }),
+      ({ target, frame, node, fingerprint }) => project.motion(target, frame, node, fingerprint)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
     ['render_estimate', [estimateInput, options => project.renderEstimate(options)]],
     ['waveform', [waveformInput.extend({ fingerprint: revision.optional() }),

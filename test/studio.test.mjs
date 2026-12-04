@@ -629,3 +629,53 @@ test('reports the scene tree with world positions at a frame and shows it in the
   assert.equal(await page.evaluate(() => document.activeElement.dataset.node), 'rotor');
   assert.deepEqual(errors, []);
 });
+
+test('graphs a scene object’s keyed motion over the clip and jumps the playhead to a key', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+  timeout: 60_000,
+}, async t => {
+  const { url, request, data } = await workspace(t);
+  const first = await data('motion', { target: 'KineticSignal', frame: 0, node: 'pivot' });
+  assert.deepEqual([first.firstFrame, first.lastFrame, first.easing, first.samples.length], [0, 89, 'smooth', 90]);
+  assert.deepEqual(first.keys.map(key => [key.time, key.frame, key.position[1], key.yaw]),
+    [['0', 0, 2.28, 330], ['1', 30, 2.67, 65], ['2', 60, 2.38, 170], ['3', undefined, 2.28, 270]]);
+  // Halfway between the first two keys the smooth easing is at one half: 2.28 + 0.39 / 2, and 330° + 95° / 2 wrapped.
+  assert.deepEqual(first.samples[15], { frame: 15, position: [0, 2.475, 0], yaw: 17.5, scale: 1.07 });
+  assert.deepEqual(first.samples[30], { frame: 30, position: [0, 2.67, 0], yaw: 65, scale: 1.14 });
+  // The second clip shows scene time 0.75 s to 2.75 s from film frame 90: keys at 1 s and 2 s land on frames 97.5 and 127.5, rounded.
+  const second = await data('motion', { target: 'KineticSignal', frame: 100, node: 'pivot' });
+  assert.deepEqual([second.firstFrame, second.lastFrame], [90, 149]);
+  assert.deepEqual(second.keys.map(key => key.frame), [undefined, 98, 128, undefined]);
+  assert.equal((await request('motion', { target: 'KineticSignal', frame: 0, node: 'nobody' })).status, 400);
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  const tree = page.getByRole('tree', { name: 'Scene objects' });
+  await tree.locator('[data-node="grid"] > .scene-row').click();
+  assert.equal(await page.locator('.motion').textContent(), 'grid has no keys: it stays where it is placed.');
+  await tree.locator('[data-node="pivot"] > .scene-row').click();
+  const graph = page.getByRole('img', { name: /^pivot over this clip/ });
+  // The turn passes 360° between frames 11 and 12: 330° + 95° × smooth(11/30) = 358.95°, and smooth(12/30) gives 363.44° = 3.44°.
+  assert.equal(await graph.getAttribute('aria-label'), 'pivot over this clip: Y 2.28 to 2.67 m; Turn 3.44 to 358.95 °; Scale 1 to 1.14');
+  assert.equal(await graph.locator('path').count(), 3);
+  assert.equal(await page.locator('.motion').getByText('1 of 4 keys fall outside this clip.').count(), 1);
+  assert.equal(await page.locator('.motion-now').first().textContent(), '2.28 m');
+  await page.getByRole('button', { name: 'Go to key 2 of pivot, frame 30' }).click();
+  await page.waitForFunction(() => document.querySelector('.scene-tree')?.dataset.frame === '30');
+  assert.equal(await page.locator('#frame').inputValue(), '30');
+  assert.equal(await page.locator('.motion-now').first().textContent(), '2.67 m');
+  const left = await page.evaluate(() => parseFloat(document.querySelector('.motion-playhead').style.insetInlineStart));
+  assert.ok(Math.abs(left - 30 / 89 * 100) < 0.01, `playhead at ${left}%`);
+  // The next clip keeps the chosen object and draws its motion there.
+  await page.locator('#frame').fill('100');
+  await page.locator('#frame').press('Enter');
+  await page.getByRole('button', { name: 'Go to key 2 of pivot, frame 98' }).waitFor();
+  assert.equal(await tree.locator('[data-node="pivot"]').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(errors, []);
+});
