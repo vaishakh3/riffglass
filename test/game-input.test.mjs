@@ -234,6 +234,61 @@ test('remaps controls in the packaged grid game and cuts a film from the player�
   assert.deepEqual(errors, []);
 });
 
+test('times each Rally gate against the best finished run and keeps that run across a reload', {
+  skip: skipBrowser, timeout: 40_000,
+}, async t => {
+  const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
+  const { page, errors } = await openPlayer(t, root, project, 'TimeTrial2D');
+  const run = async (button, throttle) => {
+    await page.getByRole('button', { name: button }).click();
+    await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+    await page.evaluate(axis => { window.pad.axes = [0, axis]; }, throttle);
+    await page.getByRole('heading', { name: 'Race complete' }).waitFor();
+    await page.evaluate(() => { window.pad.axes = [0, 0]; });
+    return {
+      copy: await page.locator('#overlay-copy').textContent(),
+      split: await page.locator('#split').textContent(),
+      rows: await page.locator('#splits tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.textContent + (cell.className && `/${cell.className}`)))),
+    };
+  };
+  const number = text => Number(text.replace('−', '-').replace(/ s.*$/, ''));
+
+  const slow = await run('Start run', -0.5);
+  assert.match(slow.copy, /^Finish time \d+\.\d\d s\. First finished run\.$/);
+  assert.match(slow.split, /^Gate 3 \d+\.\d\d s$/);
+  assert.deepEqual(slow.rows.map(row => row[0]), ['1', '2', '3', 'Finish']);
+  assert.ok(slow.rows.every(row => row[2] === '—'));
+  const slowTimes = slow.rows.map(row => number(row[1]));
+  assert.deepEqual(slowTimes, [...slowTimes].sort((a, b) => a - b));
+  assert.equal(await page.locator('#best').textContent(), slow.rows[3][1]);
+
+  const fast = await run('Race again', -1);
+  assert.match(fast.copy, /New best, −\d+\.\d\d s\.$/);
+  assert.match(fast.split, /^Gate 3 −\d+\.\d\d s$/);
+  for (const [index, row] of fast.rows.entries()) {
+    assert.ok(row[2].endsWith('/ahead'), row[2]);
+    // The gap shown is the difference of the two times shown, to the rounding of each.
+    assert.ok(Math.abs(number(row[2]) - (number(row[1]) - slowTimes[index])) < 0.011, row.join(' '));
+  }
+  assert.equal(await page.locator('#best').textContent(), fast.rows[3][1]);
+
+  await page.reload();
+  assert.equal(await page.locator('#best').textContent(), fast.rows[3][1]);
+  assert.equal(await page.locator('#splits').isHidden(), true);
+  const third = await run('Start run', -0.5);
+  assert.match(third.copy, /\+\d+\.\d\d s against your best\.$/);
+  assert.match(third.split, /^Gate 3 \+\d+\.\d\d s$/);
+  assert.ok(third.rows.every(row => row[2].endsWith('/behind')));
+  assert.equal(await page.locator('#best').textContent(), fast.rows[3][1], 'a slower run does not replace the best');
+
+  await page.getByRole('button', { name: 'Reset' }).click();
+  assert.equal(await page.locator('#split').textContent(), '—');
+  assert.equal(await page.locator('#splits').isHidden(), true);
+  await page.setViewportSize({ width: 320, height: 690 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  assert.deepEqual(errors, []);
+});
+
 test('downloads a verifiable Rally replay with analog throttle and pauses on lost focus', {
   skip: skipBrowser, timeout: 25_000,
 }, async t => {

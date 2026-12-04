@@ -30,6 +30,14 @@
   .overlay div { padding: clamp(14px, 4vw, 34px); border: 1px solid #806385; background: #191429; box-shadow: 8px 8px 0 #110d20; }
   h2 { font: 900 clamp(1.45rem, 5vw, 3.3rem)/.95 Arial, sans-serif; text-transform: uppercase; letter-spacing: -.055em; margin: 0 0 .3em; }
   .overlay p { font-size: .78rem; color: #d7c7d8; line-height: 1.5; margin: 0; }
+  #splits { margin: 12px auto 0; border-collapse: collapse; font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; }
+  #splits[hidden] { display: none; }
+  #splits caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #splits th, #splits td { padding: 2px 10px; }
+  #splits th { color: var(--muted); font-weight: 400; text-transform: uppercase; }
+  #splits .ahead { color: var(--lime); }
+  #splits .behind { color: #ff9d8a; }
+  .overlay div { max-height: 100%; overflow: auto; }
   .toolbar { padding: 14px; flex-wrap: wrap; }
   .game-controls { justify-content: flex-start; flex-wrap: wrap; }
   button { border: 1px solid #62516b; background: #231b31; color: inherit; border-radius: 2px; padding: 9px 12px; min-height: 42px; font-family: inherit; font-size: .75rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
@@ -68,12 +76,14 @@
       <div><span>Gate</span> <output id="gate">0 / 0</output></div>
       <div><span>Time</span> <output id="timer" aria-live="off">0.00 s</output></div>
       <div><span>Best</span> <output id="best">—</output></div>
+      <div><span>Split</span> <output id="split" aria-live="polite">—</output></div>
       <div><span>Take</span> <output id="recording" aria-live="off">Ready</output></div>
     </div>
     <div class="field">
       <canvas width="640" height="360" tabindex="0" aria-label="Time-trial course with the Scout rover">A Canvas 2D browser is required to draw the course.</canvas>
       <div class="overlay" id="overlay">
-        <div><h2 id="overlay-title">Start your run</h2><p id="overlay-copy">Clear every checkpoint to finish the race.</p></div>
+        <div><h2 id="overlay-title">Start your run</h2><p id="overlay-copy">Clear every checkpoint to finish the race.</p>
+          <table id="splits" hidden><caption>Gate times</caption><thead><tr><th scope="col">Gate</th><th scope="col">Time</th><th scope="col">Against best</th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
     <div class="toolbar">

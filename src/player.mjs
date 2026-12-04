@@ -61,6 +61,11 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   let race = core.makeRace(game, evaluator);
   let phase = 'ready';
   let best = null;
+  // Tick at which each gate was cleared, for this run and for the best finished run.
+  let bestGates = [];
+  let gateTicks = [];
+  let compared = [];
+  let record = false;
   let audio;
   let sound = false;
   let lastTime = 0;
@@ -75,7 +80,12 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   try {
     const saved = localStorage.getItem(storageKey);
     const parsed = JSON.parse(saved);
-    if (Number.isSafeInteger(parsed?.ticks) && parsed.ticks > 0 && parsed.ticks <= 72_000) best = parsed.ticks;
+    if (Number.isSafeInteger(parsed?.ticks) && parsed.ticks > 0 && parsed.ticks <= 72_000) {
+      best = parsed.ticks;
+      const gates = parsed.gates;
+      if (Array.isArray(gates) && gates.length === game.course.gates.length &&
+        gates.every((tick, index) => Number.isSafeInteger(tick) && tick > (gates[index - 1] ?? 0) && tick <= best)) bestGates = gates;
+    }
   } catch {
     feedback.textContent = 'Local storage is unavailable. Best times last for this session.';
   }
@@ -95,6 +105,27 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   }
 
   const seconds = tick => `${(tick / game.tickRate).toFixed(2)} s`;
+  const gap = ticks => `${ticks < 0 ? '−' : '+'}${(Math.abs(ticks) / game.tickRate).toFixed(2)} s`;
+  function showSplits(show) {
+    const table = get('splits');
+    table.hidden = !show;
+    if (!show) return;
+    const rows = [...gateTicks.map((tick, index) => [String(index + 1), tick, compared.gates[index]]),
+      ['Finish', race.snapshot().finishTick, compared.ticks]];
+    table.tBodies[0].replaceChildren(...rows.map(([name, tick, old]) => {
+      const row = document.createElement('tr');
+      const head = document.createElement('th');
+      head.scope = 'row';
+      head.textContent = name;
+      const time = document.createElement('td');
+      time.textContent = seconds(tick);
+      const against = document.createElement('td');
+      against.textContent = old ? gap(tick - old) : '—';
+      if (old && tick !== old) against.className = tick < old ? 'ahead' : 'behind';
+      row.append(head, time, against);
+      return row;
+    }));
+  }
   function paint() {
     const state = race.snapshot();
     drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle }, (state.tick - lastGate) / game.tickRate);
@@ -113,7 +144,10 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     get('overlay').hidden = playing;
     get('overlay-title').textContent = next === 'paused' ? 'Run paused' :
       next === 'finished' ? 'Race complete' : 'Start your run';
-    get('overlay-copy').textContent = next === 'finished' ? `Finish time ${seconds(race.snapshot().finishTick)}.` :
+    showSplits(next === 'finished');
+    get('overlay-copy').textContent = next === 'finished' ? `Finish time ${seconds(race.snapshot().finishTick)}. ${
+      !compared.ticks ? 'First finished run.' : record ? `New best, ${gap(race.snapshot().finishTick - compared.ticks)}.` :
+        `${gap(race.snapshot().finishTick - compared.ticks)} against your best.`}` :
       next === 'paused' ? 'Resume driving or download the recording so far.' : 'Clear every checkpoint to finish the race.';
     start.textContent = playing ? 'Pause' : next === 'paused' ? 'Resume' : next === 'finished' ? 'Race again' : 'Start run';
     if (playing) {
@@ -137,13 +171,19 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
       lastThrottle = input[0];
       if (state.next !== previous) {
         lastGate = state.tick;
+        gateTicks.push(state.tick);
+        const old = bestGates[gateTicks.length - 1];
+        get('split').value = `Gate ${gateTicks.length} ${old ? gap(state.tick - old) : seconds(state.tick)}`;
         beep();
       }
       if (state.finishTick !== null) {
-        if (!best || state.finishTick < best) {
+        compared = { ticks: best, gates: bestGates };
+        record = !best || state.finishTick < best;
+        if (record) {
           best = state.finishTick;
+          bestGates = [...gateTicks];
           try {
-            localStorage.setItem(storageKey, JSON.stringify({ ticks: best }));
+            localStorage.setItem(storageKey, JSON.stringify({ ticks: best, gates: bestGates }));
           } catch {
             feedback.textContent = 'New best time saved for this session.';
           }
@@ -166,6 +206,8 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   function reset() {
     race = core.makeRace(game, evaluator);
     lastGate = -Infinity;
+    gateTicks = [];
+    get('split').value = '—';
     lastSteer = 0;
     lastThrottle = 0;
     start.disabled = false;
