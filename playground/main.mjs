@@ -66,7 +66,7 @@ const run = () => {
   // A compile started any other way takes the place of one still waiting on typing.
   clearTimeout(waiting);
   if (!latest) stale();
-  ask({ id: latest, text: source.value, wanted: target.value, time: Number(time.value), orbit });
+  ask({ id: latest, text: source.value, wanted: target.value, files, time: Number(time.value), orbit });
 };
 
 function tick(now) {
@@ -95,7 +95,7 @@ function show(result) {
     gameFrame.srcdoc = result.page;
   } else if (gameFrame.srcdoc) gameFrame.removeAttribute('srcdoc');
   stageCanvas.classList.toggle('orbit', result.kind === 'mesh');
-  note.textContent = result.note ?? (result.kind === 'mesh' ? 'Drag the picture to look around the model.' :
+  note.textContent = fileNote ?? result.note ?? (result.kind === 'mesh' ? 'Drag the picture to look around the model.' :
     result.kind === 'game' ? 'Select the game, then play with the keys it names. Editing the code starts it again.' :
     webgl ? '' : 'WebGL2 is not available here, so pictures are drawn in software and are slower.');
   problem.className = '';
@@ -153,6 +153,75 @@ function start() {
   engine.onmessage = answered;
   engine.onerror = event => fail({ message: `The playground could not start its engine: ${event.message ?? 'the worker failed to load'}.`, notes: [] });
 }
+
+// Files beside the code: other source files for `use`, and images for textureFile(). They live in this page only.
+const files = new Map();
+// Why a file was not taken; shown until the next file is added.
+let fileNote;
+const [fileLimit, sourceLimit, imageSide] = [16, 200_000, 512];
+function listFiles() {
+  $('files').replaceChildren(...[...files].map(([name, file]) => {
+    const item = document.createElement('li');
+    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: `Remove ${name}` });
+    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.addEventListener('click', () => {
+      files.delete(name);
+      listFiles();
+      stale();
+      run();
+    });
+    item.append(file.pixels ? `${name} (${file.width}×${file.height})` : name, remove);
+    return item;
+  }));
+}
+async function addFiles(list) {
+  const refused = [];
+  for (const file of list) {
+    const name = file.name;
+    if (!files.has(name) && files.size === fileLimit) refused.push(`${name}: the playground holds up to ${fileLimit} files.`);
+    else if (/\.rg$/i.test(name)) {
+      if (name === 'main.rg') refused.push('main.rg is the code in the editor; give the file another name.');
+      else if (file.size > sourceLimit) refused.push(`${name}: a source file is up to ${sourceLimit / 1000} kB here.`);
+      else files.set(name, { text: await file.text() });
+    } else {
+      try {
+        // An image larger than a texture may be is scaled down to fit; transparency is dropped, as textures are opaque.
+        const image = await createImageBitmap(file);
+        const scale = Math.min(1, imageSide / Math.max(image.width, image.height));
+        const [width, height] = [Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale))];
+        const pen = new OffscreenCanvas(width, height).getContext('2d');
+        pen.fillStyle = '#000';
+        pen.fillRect(0, 0, width, height);
+        pen.drawImage(image, 0, 0, width, height);
+        files.set(name, { width, height, pixels: new Uint8Array(pen.getImageData(0, 0, width, height).data.buffer) });
+      } catch {
+        refused.push(`${name}: not a .rg file or an image this browser can read.`);
+      }
+    }
+  }
+  listFiles();
+  note.textContent = fileNote = refused.length ? refused.join(' ') : undefined;
+  stale();
+  run();
+}
+$('add').addEventListener('click', () => $('picked').click());
+$('picked').addEventListener('change', () => {
+  addFiles([...$('picked').files]);
+  $('picked').value = '';
+});
+const codePane = document.querySelector('.code');
+codePane.addEventListener('dragover', event => {
+  if (![...event.dataTransfer.types].includes('Files')) return;
+  event.preventDefault();
+  codePane.classList.add('dropping');
+});
+codePane.addEventListener('dragleave', () => codePane.classList.remove('dropping'));
+codePane.addEventListener('drop', event => {
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault();
+  codePane.classList.remove('dropping');
+  addFiles([...event.dataTransfer.files]);
+});
 
 let waiting;
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
