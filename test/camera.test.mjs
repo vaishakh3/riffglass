@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -253,4 +253,48 @@ test('delivers one named shot whose frames and sound equal that stretch of the w
   assert.equal(probe(whole.output).find(stream => stream.codec_type === 'video').nb_read_frames, '900');
   assert.throws(() => render(project, target, { shot: 'finale' }), { code: 'RG405', message: /no shot named finale/ });
   assert.throws(() => render(project, target, { shot: 'run-up', frame: '3' }), { code: 'RG405' });
+});
+
+test('keeps the camera aimed at a moving object in a scene shot and a captured 3D game clip', t => {
+  const root = workspace(t, 'stage', `
+const aimBall = sphere(0.3m).paint("#ffffff")
+const aimWide = perspective(point3(0m, 2m, 10m), point3(0m, 0m, 0m), fov = 40deg)
+const aimClose = perspective(point3(4m, 2m, 10m), point3(0m, 0m, 0m), fov = 30deg)
+const aimCarrier = object3d("carrier", box(1m, 0.2m, 1m).paint("#808080"), at = point3(0m, 1m, 0m), yaw = 90deg).motion([
+    poseKey(0s, at = point3(-4m, 1m, 0m), yaw = 90deg), poseKey(2s, at = point3(4m, 1m, 0m), yaw = 90deg)])
+const aimRider = object3d("rider", aimBall, at = point3(0m, 0.5m, 1m), parent = "carrier")
+fn aimScene() -> Clip { return sceneShot(scene3d([aimCarrier, aimRider], aimWide), duration = 2s) }
+video AimCarrier { sequence [aimScene().aimedAt("carrier")] }
+video AimRider { sequence [aimScene().withViews([viewKey(0s, aimWide, "linear"), viewKey(2s, aimClose, "linear")]).aimedAt("rider", lift = 0.25m).trim(1s, 2s)] }
+video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
+`);
+  const project = loadProject(root);
+  capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const carrier = timeline(root, 'AimCarrier');
+  near(at(carrier, 0).view.target, [-4, 1, 0], 'start');
+  near(at(carrier, 0.5).view.target, [-2, 1, 0], 'half a second in');
+  near(at(carrier, 0.5).view.eye, [0, 2, 10], 'the eye stays');
+  // The rider sits 1 m along its carrier's turned Z, which a 90° yaw points along world X; output 0.5s is 1.5s into the shot.
+  const rider = at(timeline(root, 'AimRider'), 0.5);
+  near(rider.view.target, [3, 1.75, 0], 'a child, lifted');
+  near(rider.view.eye, [3, 2, 10], 'the eye follows its keys');
+  assert.equal(rider.view.size, 32.5);
+  const dock = timeline(root, 'AimDock');
+  for (const seconds of [0, 0.5]) {
+    const sample = at(dock, seconds);
+    const [x, y, z] = sample.objects.find(({ id }) => id === 'cargo').position;
+    near(sample.view.target, [x, y + 1, z], `take clip at ${seconds}s`);
+  }
+  const bad = (clip, code, message) => {
+    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace(/video AimDock \{.*\}/, `video AimDock { sequence [${clip}] }`));
+    assert.throws(() => timeline(root, 'AimDock'), error => {
+      assert.equal(error.code, code);
+      assert.match([error.message, ...error.notes ?? []].join(' '), message);
+      return true;
+    });
+  };
+  bad('docking.window(250ms, 1250ms).aimedAt("crate")', 'RG305', /no object named crate\. It has .*cargo/);
+  bad('aimScene().aimedAt("ball")', 'RG305', /no object named ball\. It has carrier, rider\./);
+  bad('aimScene().aimedAt("rider", 2000m)', 'RG308', /lift/);
+  bad('card("A", "B", 1s).aimedAt("rider")', 'RG305', /scene shot or a captured 3D game clip/);
 });
