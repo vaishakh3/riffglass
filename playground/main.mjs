@@ -176,7 +176,37 @@ function start() {
 const files = new Map();
 // Why a file was not taken; shown until the next file is added.
 let fileNote;
-const [fileLimit, sourceLimit, imageSide] = [16, 200_000, 512];
+const [fileLimit, sourceLimit, imageSide, modelLimit] = [16, 200_000, 512, 4_000_000];
+// An image as pixels. One larger than a texture may be is scaled down to fit; transparency is dropped, as textures are opaque.
+async function pixelsOf(blob) {
+  const image = await createImageBitmap(blob);
+  const scale = Math.min(1, imageSide / Math.max(image.width, image.height));
+  const [width, height] = [Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale))];
+  const pen = new OffscreenCanvas(width, height).getContext('2d');
+  pen.fillStyle = '#000';
+  pen.fillRect(0, 0, width, height);
+  pen.drawImage(image, 0, 0, width, height);
+  return { width, height, pixels: new Uint8Array(pen.getImageData(0, 0, width, height).data.buffer) };
+}
+// The images stored inside a GLB, decoded here because the engine cannot wait for a browser decoder. Keyed by where each sits in the file.
+// A file this cannot make sense of gets no pictures; the engine then says what is wrong with it.
+async function picturesIn(glb) {
+  const pictures = new Map();
+  try {
+    const view = new DataView(glb);
+    const jsonLength = view.getUint32(12, true);
+    const document = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, jsonLength)));
+    for (const image of document.images ?? []) {
+      const at = document.bufferViews?.[image.bufferView];
+      if (!at || pictures.size === 32) continue;
+      const start = 20 + jsonLength + 8 + (at.byteOffset ?? 0);
+      try {
+        pictures.set(`${start}:${at.byteLength}`, await pixelsOf(new Blob([new Uint8Array(glb, start, at.byteLength)], { type: image.mimeType })));
+      } catch {}
+    }
+  } catch {}
+  return pictures;
+}
 function listFiles() {
   $('files').replaceChildren(...[...files].map(([name, file]) => {
     const item = document.createElement('li');
@@ -201,19 +231,17 @@ async function addFiles(list) {
       if (name === 'main.rg') refused.push('main.rg is the code in the editor; give the file another name.');
       else if (file.size > sourceLimit) refused.push(`${name}: a source file is up to ${sourceLimit / 1000} kB here.`);
       else files.set(name, { text: await file.text() });
+    } else if (/\.glb$/i.test(name)) {
+      if (file.size > modelLimit) refused.push(`${name}: a model file is up to ${modelLimit / 1_000_000} MB here.`);
+      else {
+        const glb = await file.arrayBuffer();
+        files.set(name, { glb, pictures: await picturesIn(glb) });
+      }
     } else {
       try {
-        // An image larger than a texture may be is scaled down to fit; transparency is dropped, as textures are opaque.
-        const image = await createImageBitmap(file);
-        const scale = Math.min(1, imageSide / Math.max(image.width, image.height));
-        const [width, height] = [Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale))];
-        const pen = new OffscreenCanvas(width, height).getContext('2d');
-        pen.fillStyle = '#000';
-        pen.fillRect(0, 0, width, height);
-        pen.drawImage(image, 0, 0, width, height);
-        files.set(name, { width, height, pixels: new Uint8Array(pen.getImageData(0, 0, width, height).data.buffer) });
+        files.set(name, await pixelsOf(file));
       } catch {
-        refused.push(`${name}: not a .rg file or an image this browser can read.`);
+        refused.push(`${name}: not a .rg file, a .glb model or an image this browser can read.`);
       }
     }
   }

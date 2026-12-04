@@ -168,7 +168,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   await page.fill('#source', 'input model: Mesh = meshFile("m.glb")\nexport model to "a.glb"');
   await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
-  assert.match(await page.textContent('#problem'), /cannot read a model file/);
+  assert.match(await page.textContent('#problem'), /"m\.glb" is not among the playground's files/);
 
   // Files added beside the code: an image for textureFile() and a source file for `use`.
   const tile = graphics.raster(4, 4);
@@ -184,7 +184,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   ]);
   await settled();
   assert.deepEqual(await page.locator('#files li').allTextContents(), ['shapes.rg×', 'red.png (4×4)×']);
-  assert.match(await page.textContent('#note'), /notes\.txt: not a \.rg file or an image/);
+  assert.match(await page.textContent('#note'), /notes\.txt: not a \.rg file, a \.glb model or an image/);
   // The block fills the middle of the picture and is the image's red, lit.
   const middle = await page.evaluate(async () => {
     const shot = document.querySelector('canvas:not([hidden])');
@@ -203,6 +203,25 @@ test('the built playground compiles, draws, reports problems and shares links in
   await page.click('#files li:nth-child(2) button');
   await page.waitForFunction(() => /red\.png/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG401 line 2: "red\.png" is not among/);
+  // The downloaded GLB, added back as a file, is read by meshFile() with its image: the same red block, with no image file beside it.
+  await page.setInputFiles('#picked', [
+    { name: 'block.glb', mimeType: 'model/gltf-binary', buffer: model },
+    { name: 'broken.glb', mimeType: 'model/gltf-binary', buffer: model.subarray(0, 200) },
+  ]);
+  await page.fill('#source', 'input block: Mesh = meshFile("block.glb")\nexport block to "again.glb"');
+  await settled();
+  const again = await page.evaluate(async () => {
+    const shot = document.querySelector('canvas:not([hidden])');
+    const copy = new OffscreenCanvas(shot.width, shot.height).getContext('2d');
+    copy.drawImage(shot, 0, 0);
+    return [...copy.getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data];
+  });
+  assert.deepEqual(again, middle);
+  await page.fill('#source', 'input block: Mesh = meshFile("broken.glb")\nexport block to "again.glb"');
+  await page.waitForFunction(() => /RG443/.test(document.querySelector('#problem').textContent));
+  assert.match(await page.textContent('#problem'), /RG443 line 1: The GLB length does not match its header/);
+  await page.click('#files li:nth-child(3) button');
+  await page.click('#files li:nth-child(2) button');
 
   // A copied link opens with the same source.
   const mine = 'const Mine = cone(0.5m, 1m).paint("#33cc88")\nexport Mine to "mine.glb"';

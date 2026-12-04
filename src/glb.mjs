@@ -326,7 +326,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
         ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
         ...(shadeMap && { occlusionTexture: { index: slot(shadeMap) } }),
-        ...extras,
+        // A part with no material() is drawn plainly by Riffglass. The file must still name factors, so this says they were not authored.
+        ...((key || !material) && { extras: { ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }) } }),
       });
       primitives.push({
         attributes: texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,

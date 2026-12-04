@@ -1,5 +1,4 @@
 import { Diagnostic } from './diagnostic.mjs';
-import { textureFromPixels } from './texture-assets.mjs';
 import { clipLimit, invert, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
 export const glbLimit = 16 * 1024 * 1024;
@@ -40,7 +39,8 @@ function hex(linear) {
 // Reads the static triangle geometry of a binary glTF 2.0 file as mesh parts. `decodeImage` turns embedded PNG or
 // JPEG bytes into { width, height, pixels }; without it base-color textures are left out.
 // docs/formats.md lists what is read and what is dropped.
-export function importGlb(bytes, location, decodeImage) {
+// `decodeImage` turns an embedded image's bytes into pixels and `toTexture` turns pixels into a texture; without both, images are left out.
+export function importGlb(bytes, location, decodeImage, toTexture) {
   const fail = message => { throw new Diagnostic('RG443', message, location); };
   const list = value => value === undefined ? [] : Array.isArray(value) ? value : fail('The GLB document has an invalid table.');
   const index = (value, table, what) => Number.isInteger(value) && value >= 0 && value < table.length ? table[value] : fail(`The GLB refers to a missing ${what}.`);
@@ -61,7 +61,7 @@ export function importGlb(bytes, location, decodeImage) {
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
   const required = list(document.extensionsRequired);
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
-  let binary = Buffer.alloc(0);
+  let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
   if (chunk < bytes.length) {
     if (chunk + 8 > bytes.length || bytes.readUInt32LE(chunk + 4) !== 0x004e4942 || chunk + 8 + bytes.readUInt32LE(chunk) > bytes.length) {
@@ -102,7 +102,7 @@ export function importGlb(bytes, location, decodeImage) {
   // The base-color image of a material as a texture, decoded once per image.
   const decoded = new Map();
   function baseTexture(reference) {
-    if (reference === undefined || !decodeImage) return undefined;
+    if (reference === undefined || !decodeImage || !toTexture) return undefined;
     if (!reference || typeof reference !== 'object' || (reference.texCoord ?? 0) !== 0) return undefined;
     const source = index(reference.index, textures, 'texture')?.source;
     if (source === undefined) return undefined;
@@ -115,7 +115,7 @@ export function importGlb(bytes, location, decodeImage) {
       if (!view || view.buffer !== 0 || !Number.isInteger(start) || start < 0 || !Number.isInteger(view.byteLength) || view.byteLength < 0 ||
           start + view.byteLength > binary.length) fail('A GLB image points outside its binary data.');
       const picture = decodeImage(binary.subarray(start, start + view.byteLength));
-      if (picture) texture = textureFromPixels(picture.width, picture.height, picture.pixels);
+      if (picture) texture = toTexture(picture.width, picture.height, picture.pixels);
     }
     if (decoded.size >= 32) fail('An imported mesh can use up to 32 texture images.');
     decoded.set(source, texture);
@@ -414,11 +414,11 @@ export function importGlb(bytes, location, decodeImage) {
         const same = names.get(key);
         // Primitives that differ in surface cannot share a key; later ones get a numbered key.
         const texture = uvs && baseTexture(pbr.baseColorTexture);
-        const signature = JSON.stringify([hex(base), surface, texture?.id]);
+        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
-          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, material: surface,
+          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });

@@ -237,9 +237,11 @@ test('re-imports UV layouts and base-color textures, and scales a large image do
   const before = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readTexture: () => checker }).evaluate('main.rg#Output');
   const bytes = Buffer.from(encodeGlb(meshBuffers(before), 'model'));
   const decode = image => decodeStill(image, 512);
-  const after = importGlb(bytes, undefined, decode);
+  const after = importGlb(bytes, undefined, decode, textureFromPixels);
   assert.deepEqual(after.map(part => [part.key, part.texture?.id, part.uvs.length]), [['crate', checker.id, 12], ['plain', undefined, 12]]);
   assert.deepEqual(after[0].texture, checker);
+  // A part authored without material() comes back without one, so it is drawn as plainly as before the round trip.
+  assert.deepEqual(after.map(part => part.material), before.map(part => part.material));
   // Every imported corner keeps the coordinate the exporter wrote for it.
   const corners = parts => {
     const { positions, uvs } = meshBuffers(parts);
@@ -248,7 +250,7 @@ test('re-imports UV layouts and base-color textures, and scales a large image do
   const solids = imported(bytes, 'model');
   assert.deepEqual(solids.map(part => [part.texture, part.uvs.length]), [[undefined, 12], [undefined, 12]], 'without a decoder the texture is left out');
   const { declarations: again } = compile('main.rg', () => 'input model: Mesh = meshFile("m.glb")\nconst Output = model');
-  const reread = core.createEvaluator(JSON.parse(JSON.stringify([...again])), { readMesh: () => importGlb(bytes, undefined, decode) }).evaluate('main.rg#Output');
+  const reread = core.createEvaluator(JSON.parse(JSON.stringify([...again])), { readMesh: () => importGlb(bytes, undefined, decode, textureFromPixels) }).evaluate('main.rg#Output');
   assert.deepEqual(corners(reread), corners(before));
   const second = Buffer.from(encodeGlb(meshBuffers(reread), 'model'));
   const report = await validator.validateBytes(new Uint8Array(second));

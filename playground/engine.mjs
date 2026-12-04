@@ -2,6 +2,7 @@ import { compile, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createGlb } from '../src/glb.mjs';
+import { importGlb } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
@@ -29,6 +30,7 @@ class Bytes extends Uint8Array {
   }
   get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
   write(text, at = 0) { for (let index = 0; index < text.length; index++) this[at + index] = text.charCodeAt(index); }
+  readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
   writeUInt32BE(value, at = 0) { this.view.setUint32(at, value); }
   writeUInt32LE(value, at = 0) { this.view.setUint32(at, value, true); }
   writeInt16LE(value, at = 0) { this.view.setInt16(at, value, true); }
@@ -104,9 +106,25 @@ function evaluate(text, wanted, files = new Map()) {
   const item = program.exports.get(names.includes(wanted) ? wanted : names[0]);
   const declarations = [...reachable(program, item.id, item.settings)];
   const baked = new Map();
+  const models = new Map();
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
-    readMesh: nothing('a model file'),
+    readMesh(path, location) {
+      const model = files.get(path);
+      if (!model?.glb) missing(path, 'the model (.glb)', location);
+      if (!models.has(path)) {
+        const bytes = Bytes.from(model.glb);
+        // The page decoded the images inside the file when it was added; each is found again by where it sits in the file.
+        models.set(path, importGlb(bytes, location, image => model.pictures.get(`${image.byteOffset - bytes.byteOffset}:${image.length}`), (width, height, pixels) => {
+          const solid = Uint8Array.from(pixels);
+          for (let at = 3; at < solid.length; at += 4) solid[at] = 255;
+          let rgba = '';
+          for (let at = 0; at < solid.length; at += 0x8000) rgba += String.fromCharCode(...solid.subarray(at, at + 0x8000));
+          return { id: imageId(path, { width, height, pixels: solid }), width, height, rgba: btoa(rgba) };
+        }));
+      }
+      return models.get(path);
+    },
     readTexture(path, location) {
       const image = files.get(path);
       if (!image?.pixels) missing(path, 'the image', location);
