@@ -62,7 +62,8 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
         }, { once: true });
       }
     }
-  } catch {
+  } catch (error) {
+    console.warn(error);
     feedback.textContent = 'WebGL preview unavailable. Using the software preview.';
   }
   if (!drawFrame) useSoftware();

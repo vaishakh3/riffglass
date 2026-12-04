@@ -107,6 +107,8 @@ export function createChaseEngine(graphics) {
         float mist = smoothstep(18.0, 115.0, vDepth);
         vec3 tint = vTint;
         if (vKind > 0.0) {
+          // The eye rides at beam height, so an arch thins out as it nears instead of covering the picture.
+          if (vWorld.y > 0.1 && vDepth < 2.4 + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
           int gate = int(vKind);
           tint = gate == uGate ? vec3(.73, 1.0, .32) : gate < uGate ? vec3(.26, .81, .71) : vec3(.66, .46, .76);
         }
