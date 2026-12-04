@@ -129,6 +129,7 @@ export const builtins = {
   poseKey: { params: [
     parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
   ], result: 'PoseKey' },
+  shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float')], result: 'ShapeKey' },
   viewKey: { params: [parameter('time', 'Time'), parameter('view', 'View3D'), parameter('easing', 'String', 'inOut')], result: 'ViewKey' },
   cameraKey: { params: [parameter('time', 'Time'), parameter('camera', 'Camera'), parameter('easing', 'String', 'inOut')], result: 'CameraKey' },
   perspective: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('fov', 'Angle', 45)], result: 'View3D' },
@@ -284,6 +285,7 @@ export const methods = {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
     playing: { params: [parameter('clip', 'String'), parameter('from', 'Time', 0)], result: 'Node3D' },
+    shaping: { params: [parameter('shape', 'String'), parameter('keys', 'List<ShapeKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withDetail: { params: [parameter('beyond', 'Length'), parameter('mesh', 'Mesh')], result: 'Node3D' },
   },
   Game: {

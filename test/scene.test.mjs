@@ -899,3 +899,38 @@ test('a 3D game draws the lighter mesh and its take records the full one', t => 
   assert.ok(faces(moon.mesh) < 32 * 16 / 2, `the game draws ${faces(moon.mesh)} faces`);
   assert.equal(faces(moon.full), 32 * 16);
 });
+
+test('an object with keyed shapes shows its mesh at the amounts of the scene time, through a trim and a retime', t => {
+  const root = workspace(t);
+  const write = node => writeFileSync(join(root, 'main.rg'), `
+const Head = sphere(1m).withShape("tall", sphere(1m).scale(1, 2, 1)).withShape("wide", sphere(1m).scale(3, 1, 1))
+const node = ${node}
+const view = perspective(point3(0m, 0m, 9m), point3(0m, 0m, 0m), 30deg)
+const shot = sceneShot(scene3d([node], view), 4s)
+video Shapes { sequence [shot, shot.trim(1s, 3s).retime(2)] }
+export Shapes to "shapes.mp4" at 30fps
+`);
+  write('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(1s, 0), shapeKey(3s, 1)]).shaping("wide", [shapeKey(0s, 1), shapeKey(4s, 0)], "smooth")');
+  const edit = timeline(root, 'Shapes');
+  // A unit sphere stretched by a shape reaches 1 + amount in y (tall) and 1 + 2 × amount in x (wide).
+  const reach = seconds => {
+    const { mesh } = at(edit, seconds).objects[0];
+    const points = mesh.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point.map((value, axis) => value + part.center[axis]))));
+    return [0, 1].map(axis => Math.max(...points.map(point => point[axis])));
+  };
+  const smooth = phase => phase * phase * (3 - 2 * phase);
+  const expected = seconds => [1 + 2 * (1 - smooth(seconds / 4)), 1 + Math.min(1, Math.max(0, (seconds - 1) / 2))];
+  const close = (seen, wanted, label) => seen.forEach((value, axis) => assert.ok(Math.abs(value - wanted[axis]) < 1e-9, `${label}: ${seen} against ${wanted}`));
+  for (const seconds of [0, 0.5, 1, 2, 2.5, 3.5]) close(reach(seconds), expected(seconds), `at ${seconds}s`);
+  // The second clip shows scene seconds 1 to 3 at twice the speed.
+  for (const [film, scene] of [[4.25, 1.5], [4.5, 2], [4.75, 2.5]]) close(reach(film), expected(scene), `film ${film}s`);
+  assert.equal(at(edit, 2).objects[0].mesh, at(edit, 4.5).objects[0].mesh, 'Equal amounts share one mesh.');
+  assert.equal(at(edit, 2).objects[0].full, undefined);
+
+  const refused = (node, code, message) => assert.throws(() => { write(node); timeline(root, 'Shapes'); }, { code, message });
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("round", [shapeKey(0s, 1)])', 'RG430', /no shape named round/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(1s, 1), shapeKey(1s, 0)])', 'RG308', /in order of time/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).shaping("tall", [shapeKey(0s, 0)])', 'RG308', /already keys/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 2.5)])', 'RG302', /from -1 to 2/);
+  refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).withDetail(5m, Head)', 'RG308', /levels of detail/);
+});
