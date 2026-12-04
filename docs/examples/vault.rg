@@ -17,11 +17,11 @@ const level = tilemap([
     "#o#.......#D#",
     "###########E#"
 ], [
-    tileKind("#", "#72507a", solid = true),
-    tileKind(".", "#2d2845"),
-    tileKind("o", "#ffd166"),
-    tileKind("D", "#f576aa", solid = true),
-    tileKind("E", "#d8ff89")
+        tileKind("#", "#72507a", solid = true),
+        tileKind(".", "#2d2845"),
+        tileKind("o", "#ffd166"),
+        tileKind("D", "#f576aa", solid = true),
+        tileKind("E", "#d8ff89")
 ])
 
 system sneak(state: Vault, input: GridInput) -> Vault {

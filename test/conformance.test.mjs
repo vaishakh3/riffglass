@@ -510,3 +510,55 @@ test('a Rally rover gathers speed, coasts to a stop, and is stopped by crates an
   const twice = [run(toCrate).race.hashState(), run(toCrate).race.hashState()];
   assert.equal(twice[0], twice[1]);
 });
+
+test('formats spacing and bracket indentation the same way twice, and keeps every token', async () => {
+  const { format } = await import('../src/format.mjs');
+  const { tokenize } = await import('../src/parser.mjs');
+  const messy = [
+    'record   Pair<A,B>(first:A,second :B)',
+    'enum Slot<T>{Empty,Full( item:T )}',
+    'fn pick(a:Int,b:Int=2)->Int{',
+    'if a<b&&b>=0{return a*b+1}',
+    '      return a- -b   // kept   as written',
+    '}',
+    'const Parts=merge([',
+    'box(1m,1m,1m),',
+    'sphere(0.5m) . at(0m,1m,0m)',
+    '],2).paint( "#ff0000" )',
+    'const Empty:List<Int> =[ ]',
+    'const Text = "a  ,b:c"',
+    '',
+  ].join('\n');
+  const tidy = [
+    'record Pair<A, B>(first: A, second: B)',
+    'enum Slot<T> { Empty, Full(item: T) }',
+    'fn pick(a: Int, b: Int = 2) -> Int {',
+    '    if a<b && b>=0 { return a * b + 1 }',
+    '    return a- -b   // kept   as written',
+    '}',
+    'const Parts = merge([',
+    '    box(1m, 1m, 1m),',
+    '    sphere(0.5m).at(0m, 1m, 0m)',
+    '], 2).paint("#ff0000")',
+    'const Empty: List<Int> = []',
+    'const Text = "a  ,b:c"',
+    '',
+  ].join('\n');
+  assert.equal(format('main.rg', messy), tidy);
+  assert.equal(format('main.rg', tidy), tidy);
+  const tokens = text => tokenize('main.rg', text, true).map(({ kind, value }) => [kind, value]);
+  assert.deepEqual(tokens(tidy), tokens(messy));
+});
+
+test('every template and documentation example is already formatted', async () => {
+  const { format } = await import('../src/format.mjs');
+  const { readdirSync } = await import('node:fs');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const files = ['docs/examples', ...readdirSync(join(root, 'templates')).map(name => `templates/${name}`)]
+    .flatMap(directory => readdirSync(join(root, directory)).filter(name => name.endsWith('.rg')).map(name => `${directory}/${name}`));
+  assert.equal(files.length > 20, true);
+  for (const file of files) {
+    const text = readFileSync(join(root, file), 'utf8');
+    assert.equal(format(file, text), text, `${file} needs riffglass fmt`);
+  }
+});

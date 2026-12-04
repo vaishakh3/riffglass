@@ -64,10 +64,10 @@ fn drawYard(state: Yard) -> List<Tile> {
     if state.north && state.south { gateColor = "#62e2cb" }
     if state.done { exitColor = "#d8ff89" }
     return tiles.append(tile(2, 2, northColor))
-                .append(tile(2, 6, southColor))
-                .append(tile(5, 4, gateColor))
-                .append(tile(8, 4, exitColor))
-                .append(tile(state.x, state.y, "#caff69"))
+        .append(tile(2, 6, southColor))
+        .append(tile(5, 4, gateColor))
+        .append(tile(8, 4, exitColor))
+        .append(tile(state.x, state.y, "#caff69"))
 }
 
 fn yardHud(state: Yard) -> List<HudItem> {
