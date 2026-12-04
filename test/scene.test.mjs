@@ -802,3 +802,100 @@ test('a running 3D game redraws only when something in view changes', { skip: !p
   assert.notDeepEqual(await page.locator('canvas').screenshot(), still, 'the move is shown');
   assert.deepEqual(errors, []);
 });
+
+test('shows a lighter mesh beyond each authored distance, by the camera the picture is drawn from', t => {
+  const root = workspace(t);
+  const scene = (view, node = 'ball') => `scene3d([${node}], ${view}, background = "#000000")`;
+  writeFileSync(join(root, 'main.rg'), `
+const Ball = sphere(1m, sides = 48).paint("#ffffff")
+const Mid = Ball.simplify(0.01, 0.01m)
+const Low = Ball.simplify(0.01, 0.05m)
+const ball = object3d("ball", Ball, point3(0m, 0m, 0m)).withDetail(20m, Mid).withDetail(60m, Low)
+const plain = object3d("ball", Ball, point3(0m, 0m, 0m))
+const big = object3d("ball", Ball, point3(0m, 0m, 0m), scale = 2).withDetail(20m, Mid).withDetail(60m, Low)
+const near = perspective(point3(0m, 0m, 19.99m), point3(0m, 0m, 0m), 12deg)
+const edge = perspective(point3(0m, 0m, 20m), point3(0m, 0m, 0m), 12deg)
+const far = perspective(point3(0m, 0m, 60m), point3(0m, 0m, 0m), 12deg)
+const flat = orthographic(point3(0m, 0m, 90m), point3(0m, 0m, 0m), 4m)
+video Detail {
+  sequence [
+    sceneShot(${scene('near')}, 1s),
+    sceneShot(${scene('edge')}, 1s),
+    sceneShot(${scene('far')}, 1s),
+    sceneShot(${scene('flat')}, 1s),
+    sceneShot(${scene('near')}, 1s).withView(far),
+    sceneShot(${scene('near')}, 1s).withViews([viewKey(0s, near), viewKey(1s, far, "linear")]),
+    sceneShot(${scene('edge', 'big')}, 1s),
+    sceneShot(${scene('edge', 'plain')}, 1s)
+  ]
+}
+export Detail to "detail.mp4" at 30fps
+export Ball to "ball.glb"
+export Mid to "mid.glb"
+export Low to "low.glb"
+`);
+  const project = loadProject(root);
+  const value = name => project.plan(project.target(name)).value;
+  const edit = core.timeline(value('Detail'));
+  const [full, mid, low] = ['Ball', 'Mid', 'Low'].map(value);
+  const faces = mesh => mesh.reduce((sum, part) => sum + part.polygons.length, 0);
+  assert.ok(faces(low) < faces(mid) && faces(mid) < faces(full) / 2, `${faces(full)} ${faces(mid)} ${faces(low)}`);
+  const shown = time => faces(at(edit, time).objects[0].mesh);
+  assert.equal(shown(0.5), faces(full), 'closer than the first distance');
+  assert.equal(shown(1.5), faces(mid), 'at the first distance');
+  assert.equal(shown(2.5), faces(low), 'at the second distance');
+  assert.equal(shown(3.5), faces(full), 'an orthographic view keeps the full mesh');
+  assert.equal(shown(4.5), faces(low), 'a replaced view decides, not the scene’s own');
+  // A moving view crosses 20 m a moment after its start and 60 m at its end.
+  assert.deepEqual([5, 5.5, 5.999].map(shown), [faces(full), faces(mid), faces(mid)]);
+  assert.equal(shown(6.5), faces(full), 'an object at twice the size counts as half as far');
+  // At its distance the lighter mesh draws nearly the same picture as the full one.
+  const picture = time => {
+    const surface = graphics.raster(320, 320);
+    graphics.draw(surface, at(edit, time));
+    return surface.pixels;
+  };
+  const [light, whole] = [picture(1.5), picture(7.5)];
+  let [total, lit, changed] = [0, 0, 0];
+  for (let index = 0; index < whole.length; index += 4) {
+    const difference = Math.abs(light[index] - whole[index]);
+    total += difference;
+    if (whole[index]) lit++;
+    if (difference > 16) changed++;
+  }
+  assert.ok(lit > 2000, `the ball covers ${lit} pixels`);
+  assert.ok(total / lit < 8 && changed < lit * 0.05, `mean difference ${total / lit} over the ball, ${changed} of ${lit} pixels changed`);
+
+  const refused = (node, message) => assert.throws(() => {
+    writeFileSync(join(root, 'main.rg'), `const Ball = sphere(1m)\nconst node = ${node}\nconst view = perspective(point3(0m, 0m, 9m), point3(0m, 0m, 0m), 30deg)\nvideo Detail { sequence [sceneShot(scene3d([node], view), 1s)] }\nexport Detail to "detail.mp4" at 30fps\n`);
+    timeline(root, 'Detail');
+  }, { code: 'RG308', message });
+  refused('object3d("a", Ball, point3(0m, 0m, 0m)).withDetail(20m, Ball).withDetail(20m, Ball)', /further away/);
+  refused('object3d("a", Ball, point3(0m, 0m, 0m)).withDetail(0m, Ball)', /above 0m/);
+  refused('group3d("a", at = point3(0m, 0m, 0m)).withDetail(5m, Ball)', /needs an object with a mesh/);
+  refused('object3d("a", Ball, point3(0m, 0m, 0m)).withDetail(1m, Ball).withDetail(2m, Ball).withDetail(3m, Ball).withDetail(4m, Ball).withDetail(5m, Ball)', /up to 4/);
+});
+
+test('a 3D game draws the lighter mesh and its take records the full one', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const cargo = 'object3d("cargo", moduleMesh, point3(state.x, 0.02m, state.z)).withRig(ModuleRig)';
+  assert.ok(source.includes(cargo));
+  const flat = 'const bayView = orthographic(point3(9m, 10m, 12m), point3(0m, 0m, 0m), height = 11.6m)';
+  assert.ok(source.includes(flat));
+  // Levels of detail apply to perspective views only.
+  writeFileSync(join(root, 'main.rg'), `${source.replace(flat, 'const bayView = perspective(point3(9m, 10m, 12m), point3(0m, 0m, 0m), fov = 50deg)').replace(cargo, `${cargo},\n        object3d("moon", Moon, point3(0m, 30m, -400m)).withDetail(50m, Moon.simplify(0.01, 0.2m))`)}\nconst Moon = sphere(4m, sides = 32)\n`);
+  const project = loadProject(root);
+  const recorded = capture(project, 'DockingBay', 'takes/moon.take', undefined, 'solve.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  const indices = new Set(take.samples.map(([, , objects]) => objects.find(([id]) => id === 'moon')[1]));
+  assert.equal(indices.size, 1);
+  const faces = mesh => mesh.reduce((sum, part) => sum + part.polygons.length, 0);
+  // A 32-sided sphere has 32 × 16 faces; the take holds that one, not the simplified copy the game showed.
+  assert.equal(faces(take.scene.assets[[...indices][0]]), 32 * 16);
+  const { value, evaluator } = project.game('DockingBay');
+  const game = core.makeAuthoredGame(value, evaluator);
+  const moon = game.snapshot().scene.objects.find(object => object.id === 'moon');
+  assert.ok(faces(moon.mesh) < 32 * 16 / 2, `the game draws ${faces(moon.mesh)} faces`);
+  assert.equal(faces(moon.full), 32 * 16);
+});
