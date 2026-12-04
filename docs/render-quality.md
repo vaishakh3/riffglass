@@ -35,6 +35,10 @@ riffglass render KineticSignal --preset proxy --frame 44 --json
 riffglass render KineticSignal --preset proxy --frame 44 --spatial 2 --temporal 8 --shutter 360 --json
 ```
 
+## Rendering on several processor cores
+
+The software film renderer draws its first missing frame, and when the rest would take more than about three seconds it shares them among worker threads: one fewer than the machine's cores, up to 8. Each worker loads the project from disk and draws frames; the command itself writes every file, so the frames, cache and manifests are the same bytes as a render on one core. Set `RIFFGLASS_RENDER_WORKERS` to choose the number of workers; `1` turns sharing off. A project held in memory with unsaved edits (Studio or an MCP session with an overlay) is drawn on one core, because a worker would load different code. On an 8-core Linux machine, 60 lit 1920×1080 frames with a shadow-casting spot and bloom took 136 s on one core and 29 s shared, one run each.
+
 ## Verify delivery and use it from an agent
 
 The test fixture places a 120 ms hard cut in a 10 fps edit. For frame 1, the four 180° shutter samples land at **102.5, 107.5, 112.5, and 117.5 ms**. The moving marker softens while the black background stays black. The following frame shows the red background. Rendering out of order and repairing a damaged frame gives back the same PNG bytes. [Fixture and decode checks](../test/render-quality.test.mjs)
