@@ -162,7 +162,7 @@ export function createGraphics(shapeFilmText) {
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
-        ...((part.texture || part.normalMap || part.surfaceMap || part.glowMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
+        ...((part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
     if (part.smooth) {
@@ -872,14 +872,14 @@ export function createGraphics(shapeFilmText) {
     const vertices = [];
     const indices = [];
     const ranges = [];
-    const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap);
+    const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
     const stride = textured ? 17 : 15;
     for (const part of mesh) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.soft !== Boolean(part.soft)) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, soft: Boolean(part.soft) };
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft)) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft) };
         ranges.push(range);
       }
       for (const face of faces(part)) {
@@ -1037,6 +1037,7 @@ export function createGraphics(shapeFilmText) {
             texture: part.texture, pixels: part.texture && texturePixels(part.texture),
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
             ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
+            ...(face.uvs && part.shadeMap && { shadeMap: part.shadeMap, shadePixels: texturePixels(part.shadeMap) }),
             ...(part.normalMap && part.normalScale > 0 && face.uvs && { relief: reliefFrame(world, face.uvs, part) }),
           });
           const corners = clipped.map(point => {
@@ -1077,7 +1078,7 @@ export function createGraphics(shapeFilmText) {
       }
       // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
       let spread;
-      if (record.part.soft && (record.texture || record.relief || record.surfaceMap || record.glowMap)) {
+      if (record.part.soft && (record.texture || record.relief || record.surfaceMap || record.glowMap || record.shadeMap)) {
         const column = index % width;
         const beside = column & 1 ? index - 1 : index + 1;
         const under = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
@@ -1124,7 +1125,13 @@ export function createGraphics(shapeFilmText) {
         readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.glowMap));
         glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point);
+      // A shade map's red says how much of the sky a point sees; it dims sky light only, as glTF's occlusion does.
+      let open = 1;
+      if (record.shadeMap) {
+        readTexel(texel, record.shadeMap, record.shadePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.shadeMap));
+        open = texel[0] / 255;
+      }
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open);
       if (glare) {
         glare.set(exposed, index * 3);
         continue;
@@ -1398,11 +1405,11 @@ export function createGraphics(shapeFilmText) {
       }
       return share;
     }
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point) => {
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1) => {
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
       if (!surface) {
-        color = albedo.map((value, channel) => value * (sky[channel] + sun[channel] * facing));
+        color = albedo.map((value, channel) => value * (sky[channel] * open + sun[channel] * facing));
         for (const lamp of lamps) {
           const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
           if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
@@ -1422,7 +1429,7 @@ export function createGraphics(shapeFilmText) {
           return once + once * mean / (1 - lost * mean) * lost;
         };
         const paint = bounced(0.04);
-        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) + paint + (bounced(value) - paint) * metallic) * sky[channel] + glow[channel]);
+        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) + paint + (bounced(value) - paint) * metallic) * sky[channel] * open + glow[channel]);
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);

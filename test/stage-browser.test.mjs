@@ -18,6 +18,7 @@ const cases = {
   'boolean cut': [`object3d("extra", Cut, ${at})`, 'const Cut = box(1m, 1m, 1m).subtract(sphere(0.6m))'],
   'unwrap': [`object3d("extra", Flat, ${at})`, 'const Flat = box(1m, 1m, 1m).unwrap()'],
   'simplify': [`object3d("extra", Light, ${at})`, 'const Light = sphere(0.6m, sides = 32).simplify(0.2, 0.05m)'],
+  'traced occlusion': [`object3d("extra", Shaded, ${at})`, 'const bare = merge([box(1m, 0.2m, 1m), box(0.4m, 0.6m, 0.4m).at(0m, 0.4m, 0m)]).unwrap()\ninput traced: Texture = occlusion(bare, 64)\nconst Shaded = bare.withShadeMap(traced)'],
   'shape clip': [`object3d("extra", Ball, ${at}).playing("grow")`, `const Ball = ${ball}.withShapeClip("grow", "tall", [shapeKey(0s, 0), shapeKey(2s, 1)])`],
   'shape at rest': [`object3d("extra", Ball, ${at}).shaping("tall", [shapeKey(0s, 0)])`, `const Ball = ${ball}`],
   'shape in full': [`object3d("extra", Ball, ${at}).shaping("tall", [shapeKey(0s, 1)])`, `const Ball = ${ball}`],

@@ -1,0 +1,157 @@
+// Bakes how much of the surroundings each point of a mesh can see into an image laid out by the mesh's own UVs.
+export const bakeFaceLimit = 20_000;
+const rays = 64;
+
+// A fixed set of directions around +z, denser near it, so a clear point averages to exactly 1.
+const directions = Array.from({ length: rays }, (_, index) => {
+  let reversed = 0;
+  for (let bits = index, share = 0.5; bits; bits >>= 1, share /= 2) if (bits & 1) reversed += share;
+  const radius = Math.sqrt((index + 0.5) / rays);
+  const angle = 2 * Math.PI * reversed;
+  return [radius * Math.cos(angle), radius * Math.sin(angle), Math.sqrt(1 - radius * radius)];
+});
+
+function tree(triangles) {
+  const order = triangles.map((_, index) => index);
+  const middle = triangles.map(([a, b, c]) => [0, 1, 2].map(axis => (a[axis] + b[axis] + c[axis]) / 3));
+  const build = (from, to) => {
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    for (let at = from; at < to; at++) for (const point of triangles[order[at]]) for (let axis = 0; axis < 3; axis++) {
+      low[axis] = Math.min(low[axis], point[axis]);
+      high[axis] = Math.max(high[axis], point[axis]);
+    }
+    if (to - from <= 4) return { low, high, from, to };
+    const axis = [0, 1, 2].reduce((best, next) => high[next] - low[next] > high[best] - low[best] ? next : best);
+    const part = order.slice(from, to).sort((a, b) => middle[a][axis] - middle[b][axis] || a - b);
+    for (let at = from; at < to; at++) order[at] = part[at - from];
+    const half = (from + to) >> 1;
+    return { low, high, near: build(from, half), far: build(half, to) };
+  };
+  return { root: build(0, triangles.length), order };
+}
+
+// Whether anything lies along the ray within `reach`.
+function blocked({ root, order }, triangles, origin, direction, reach) {
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop();
+    let enter = 0;
+    let leave = reach;
+    for (let axis = 0; axis < 3 && enter <= leave; axis++) {
+      if (direction[axis] === 0) {
+        if (origin[axis] < node.low[axis] || origin[axis] > node.high[axis]) enter = Infinity;
+        continue;
+      }
+      const a = (node.low[axis] - origin[axis]) / direction[axis];
+      const b = (node.high[axis] - origin[axis]) / direction[axis];
+      enter = Math.max(enter, Math.min(a, b));
+      leave = Math.min(leave, Math.max(a, b));
+    }
+    if (!(enter <= leave)) continue;
+    if (node.near) { stack.push(node.near, node.far); continue; }
+    for (let at = node.from; at < node.to; at++) {
+      const [a, b, c] = triangles[order[at]];
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const p = [direction[1] * e2[2] - direction[2] * e2[1], direction[2] * e2[0] - direction[0] * e2[2], direction[0] * e2[1] - direction[1] * e2[0]];
+      const det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+      if (Math.abs(det) < 1e-18) continue;
+      const s = [origin[0] - a[0], origin[1] - a[1], origin[2] - a[2]];
+      const u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / det;
+      if (u < 0 || u > 1) continue;
+      const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]];
+      const v = (direction[0] * q[0] + direction[1] * q[1] + direction[2] * q[2]) / det;
+      if (v < 0 || u + v > 1) continue;
+      const distance = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+      if (distance > 0 && distance < reach) return true;
+    }
+  }
+  return false;
+}
+
+// `parts` is a list of { polygons, uvs } in the same shape. Returns size × size RGBA bytes: gray 255 where a point
+// sees all of its surroundings, darker where the mesh itself is in the way within `reach`.
+export function bakeOcclusion(parts, size, reach) {
+  const triangles = [];
+  const charted = [];
+  for (const { polygons, uvs } of parts) polygons.forEach((points, index) => {
+    const normal = [0, 0, 0];
+    for (let at = 0; at < points.length; at++) {
+      const [a, b] = [points[at], points[(at + 1) % points.length]];
+      normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
+      normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
+      normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    const length = Math.hypot(...normal);
+    for (let at = 1; at + 1 < points.length; at++) {
+      triangles.push([points[0], points[at], points[at + 1]]);
+      if (length > 1e-12) charted.push({ corners: [points[0], points[at], points[at + 1]], uv: [uvs[index][0], uvs[index][at], uvs[index][at + 1]], normal: normal.map(value => value / length) });
+    }
+  });
+  const index = tree(triangles);
+  const low = index.root.low;
+  const lift = 1e-4 * Math.max(1e-6, Math.hypot(...index.root.high.map((value, axis) => value - low[axis])));
+  const seen = new Float64Array(size * size).fill(-1);
+  const direction = [0, 0, 0];
+  // Texel centers inside a face come first; then a face too thin to hold a center claims the texels it touches.
+  for (const thin of [false, true]) for (const { corners, uv, normal } of charted) {
+    // Any two directions square to the normal turn the fixed set to face along it.
+    const axis = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const side = [axis[1] * normal[2] - axis[2] * normal[1], axis[2] * normal[0] - axis[0] * normal[2], axis[0] * normal[1] - axis[1] * normal[0]];
+    const sideLength = Math.hypot(...side);
+    const right = side.map(value => value / sideLength);
+    const up = [normal[1] * right[2] - normal[2] * right[1], normal[2] * right[0] - normal[0] * right[2], normal[0] * right[1] - normal[1] * right[0]];
+    const [[u0, v0], [u1, v1], [u2, v2]] = uv.map(([u, v]) => [u * size, v * size]);
+    const area = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+    if (Math.abs(area) < 1e-12) continue;
+    const columns = [Math.max(0, Math.floor(Math.min(u0, u1, u2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(u0, u1, u2) - 0.5))];
+    const rows = [Math.max(0, Math.floor(Math.min(v0, v1, v2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(v0, v1, v2) - 0.5))];
+    for (let row = rows[0]; row <= rows[1]; row++) for (let column = columns[0]; column <= columns[1]; column++) {
+      const [u, v] = [column + 0.5, row + 0.5];
+      let b = ((u - u0) * (v2 - v0) - (u2 - u0) * (v - v0)) / area;
+      let c = ((u1 - u0) * (v - v0) - (u - u0) * (v1 - v0)) / area;
+      let a = 1 - b - c;
+      const outside = a < -1e-9 || b < -1e-9 || c < -1e-9;
+      if (outside !== thin || thin && seen[row * size + column] >= 0) continue;
+      if (thin) {
+        [a, b, c] = [Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)];
+        const sum = a + b + c;
+        [a, b, c] = [a / sum, b / sum, c / sum];
+        if (Math.hypot(u0 * a + u1 * b + u2 * c - u, v0 * a + v1 * b + v2 * c - v) > 0.75) continue;
+      }
+      const origin = [0, 1, 2].map(at => corners[0][at] * a + corners[1][at] * b + corners[2][at] * c + normal[at] * lift);
+      // Each texel turns the set by its own angle, which trades the outline of every direction for fine grain.
+      const mixed = 0.06711056 * column + 0.00583715 * row;
+      const spun = 52.9829189 * (mixed - Math.floor(mixed));
+      const angle = 2 * Math.PI * (spun - Math.floor(spun));
+      const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];
+      let clear = 0;
+      for (const [x, y, z] of directions) {
+        const [across, along] = [x * cosine - y * sine, x * sine + y * cosine];
+        for (let at = 0; at < 3; at++) direction[at] = right[at] * across + up[at] * along + normal[at] * z;
+        if (!blocked(index, triangles, origin, direction, reach)) clear++;
+      }
+      seen[row * size + column] = clear / rays;
+    }
+  }
+  // Texels between regions take the mean of their filled neighbors, so a lookup at a region's edge stays inside it.
+  for (let pass = 0; pass < 4; pass++) {
+    const before = seen.slice();
+    for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
+      if (before[row * size + column] >= 0) continue;
+      let sum = 0;
+      let count = 0;
+      for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const [c, r] = [column + x, row + y];
+        if (c < 0 || r < 0 || c >= size || r >= size || before[r * size + c] < 0) continue;
+        sum += before[r * size + c];
+        count++;
+      }
+      if (count) seen[row * size + column] = sum / count;
+    }
+  }
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let at = 0; at < seen.length; at++) if (seen[at] >= 0) pixels.fill(Math.round(seen[at] * 255), at * 4, at * 4 + 3);
+  return pixels;
+}

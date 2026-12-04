@@ -3,14 +3,15 @@ import * as csg from './csg.mjs';
 import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
+import * as baking from './bake.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } = tools;
+export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking }) {
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -493,7 +494,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   }
 
   // The fields of a mesh part that hold an image.
-  const mapNames = ['texture', 'normalMap', 'surfaceMap', 'glowMap'];
+  const mapNames = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
   function packTextureMeshes(meshes) {
     const assets = new Map();
     const packed = meshes.map(mesh => {
@@ -1153,6 +1154,33 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'meshFile':
           if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
           return host.readMesh(a, loc).map(({ polygons, ...part }) => solid(polygons, part));
+        case 'occlusion': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          if (![64, 128, 256, 512].includes(b)) fault('RG302', 'An occlusion image is 64, 128, 256 or 512 pixels square.', loc);
+          if (!a.every(part => part.uvs && !part.wrapped)) fault('RG308', 'occlusion() needs a mesh laid out by unwrap().', loc, ['Call .unwrap() last on the mesh, then pass it here and to .withShadeMap().']);
+          const parts = a.map(part => ({ polygons: partPolygons(part), uvs: part.uvs }));
+          const faces = parts.reduce((sum, { polygons }) => sum + polygons.reduce((count, polygon) => count + polygon.length - 2, 0), 0);
+          if (faces > bakeFaceLimit) fault('RG302', `occlusion() takes meshes of up to ${bakeFaceLimit.toLocaleString('en-US')} triangles.`, loc);
+          // The key names the geometry to a micrometre, so a page finds the image its build made without tracing it again.
+          let [first, second] = [0x811c9dc5, 0x01000193];
+          const text = JSON.stringify([b, parts], (_, value) => typeof value === 'number' ? Math.round(value * 1e6) : value);
+          for (let at = 0; at < text.length; at++) {
+            first = Math.imul(first ^ text.charCodeAt(at), 0x01000193);
+            second = Math.imul(second + text.charCodeAt(at), 0x9e3779b1) ^ (second >>> 15);
+          }
+          const key = `baked/occlusion-${b}-${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0).toString(16).padStart(8, '0')}`;
+          const texture = host.bakeTexture(key, b, () => {
+            const low = [Infinity, Infinity, Infinity];
+            const high = [-Infinity, -Infinity, -Infinity];
+            for (const { polygons } of parts) for (const polygon of polygons) for (const point of polygon) for (let axis = 0; axis < 3; axis++) {
+              low[axis] = Math.min(low[axis], point[axis]);
+              high[axis] = Math.max(high[axis], point[axis]);
+            }
+            return bakeOcclusion(parts, b, Math.hypot(...high.map((value, axis) => value - low[axis])));
+          }, loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
         case 'textureFile':
           if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return host.readTexture(a, loc);
@@ -1658,7 +1686,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'withSurfaceMap':
         case 'surfacePart':
         case 'withGlowMap':
-        case 'glowPart': {
+        case 'glowPart':
+        case 'withShadeMap':
+        case 'shadePart': {
           const whole = node.name.startsWith('with');
           const map = whole ? a : b;
           if (!whole) {
@@ -1671,7 +1701,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           // A map scales what material() set. Without material() the map decides alone: a surface map starts from
           // fully metallic and fully rough, a glow map from white.
-          const mapped = /urface/.test(node.name)
+          const mapped = /hade/.test(node.name) ? part => ({ ...part, shadeMap: map }) : /urface/.test(node.name)
             ? part => ({ ...part, surfaceMap: map, material: part.material ?? { metallic: 1, roughness: 1, emissive: '#000000' } })
             : part => ({ ...part, glowMap: map, material: !part.material ? { metallic: 0, roughness: 0.8, emissive: '#ffffff' }
               : part.material.emissive === '#000000' ? { ...part.material, emissive: '#ffffff' } : part.material });
