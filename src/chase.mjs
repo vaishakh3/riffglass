@@ -16,6 +16,7 @@ export function createChaseEngine(graphics) {
     uniform vec2 uProjection;
     uniform float uHorizon;
     uniform vec4 uRover;
+    uniform vec2 uGhost;
     out vec3 vWorld;
     out vec3 vNormal;
     out vec3 vTint;
@@ -37,6 +38,7 @@ export function createChaseEngine(graphics) {
         vWorld.xz = yaw * position.xz + uRover.xy;
         vNormal.xz = yaw * aNormal.xz;
       }
+      if (aKind == -6.0) vWorld.xz += uGhost;
 
       vec3 translated = vWorld - uEye;
       float side = dot(translated.xz, vec2(uHeading.y, -uHeading.x));
@@ -124,6 +126,7 @@ export function createChaseEngine(graphics) {
         }
         if (vKind > 0.0 || vKind == -4.0) pixel = mix(pixel, tint, .62);
         if (vKind == -5.0) pixel += vec3(.26, .22, .16) * pow(max(dot(n, normalize(light + view)), 0.0), 18.0);
+        if (vKind == -6.0) pixel = tint;
         pixel = mix(pixel, vec3(.36, .21, .33), mist);
       }
       float vignette = smoothstep(.28, .77, length((uv - .5) * vec2(.91, 1.08)));
@@ -185,6 +188,7 @@ export function createChaseEngine(graphics) {
       { kind: 'box', center: [0, .495, 0], size: [.36, .03, .36], color: '#ffbd82' },
     ];
     for (const [x, z] of game.course.obstacles) mesh(obstacle, x / 1000, z / 1000, -3);
+    for (const [left, near, right, far] of graphics.ghostOutline) strip(left, near, right, far, '#caff69', -6, .04);
     mesh(game.mesh, 0, 0, -5);
     return new Float32Array(data);
   }
@@ -193,8 +197,9 @@ export function createChaseEngine(graphics) {
     const eye = new Float32Array(3);
     const heading = new Float32Array(2);
     const rover = new Float32Array(4);
+    const ghost = new Float32Array(2);
     const uniforms = {
-      uEye: { value: eye }, uHeading: { value: heading }, uRover: { value: rover },
+      uEye: { value: eye }, uHeading: { value: heading }, uRover: { value: rover }, uGhost: { value: ghost },
       uProjection: { value: new Float32Array([1.76 * height / width, 1.76]), fixed: true },
       uHorizon: { value: 1 - 2 * Math.floor(height * .43) / height, fixed: true },
       uResolution: { value: new Float32Array([width, height]), fixed: true },
@@ -210,6 +215,9 @@ export function createChaseEngine(graphics) {
       rover[1] = shot.z;
       rover[2] = Math.sin(yaw);
       rover[3] = Math.cos(yaw);
+      // Without a best run the outline sits far behind the camera, where it is clipped.
+      ghost[0] = (state.ghost?.[0] ?? 0) / 1000;
+      ghost[1] = (state.ghost?.[1] ?? -1e9) / 1000;
       uniforms.uGate.value = state.next;
       uniforms.uFlash.value = Math.max(0, 1 - eventAge / .35);
     }

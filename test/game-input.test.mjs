@@ -350,19 +350,22 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
   await page.getByRole('button', { name: 'Sound off' }).click();
   await page.getByRole('button', { name: 'Sound on' }).waitFor();
   // The first gain node made is the overall volume, the second the engine's.
-  const read = () => page.evaluate(() => ({
+  const sample = () => ({
     master: window.gains[0].gain.value,
     engine: window.targets.filter(([, param]) => param === window.gains[1].gain).map(([value]) => value),
     pitch: window.targets.filter(([, param]) => param !== window.gains[1].gain && param.maxValue > 20_000 && param.minValue < 0).map(([value]) => value),
-  }));
+  });
+  await page.evaluate(`window.sample = ${sample}`);
+  const read = () => page.evaluate(() => window.sample());
+  // Read in the same page task that sees full speed, so a crate further on cannot change the level in between.
+  const atFullSpeed = async () => (await page.waitForFunction(() => document.getElementById('speed').value === '3.0 m/s' && window.sample())).jsonValue();
   assert.equal((await read()).master, 1);
   assert.ok((await read()).engine.every(value => value === 0), 'the engine is silent before a run');
 
   await page.getByRole('button', { name: 'Start run' }).click();
   await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
   await page.evaluate(() => { window.pad.axes = [0, -1]; });
-  await page.waitForFunction(() => document.getElementById('speed').value === '3.0 m/s');
-  const driving = await read();
+  const driving = await atFullSpeed();
   assert.ok(driving.engine.at(-1) > 0.05, `engine level at full speed ${driving.engine.at(-1)}`);
   // 46 Hz at rest rising 120 Hz over the 6 m/s range: 106 Hz at 3 m/s.
   assert.ok(driving.pitch.some(value => Math.abs(value - 106) < 0.01), `pitches ${driving.pitch.slice(-4)}`);
@@ -382,8 +385,7 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
   await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.evaluate(() => { window.pad.axes = [0, -1]; });
-  await page.waitForFunction(() => document.getElementById('speed').value === '3.0 m/s');
-  const quieter = (await read()).engine.at(-1);
+  const quieter = (await atFullSpeed()).engine.at(-1);
   assert.ok(Math.abs(quieter - driving.engine.at(-1) / 4) < 1e-6, `engine at half level ${quieter} against ${driving.engine.at(-1)}`);
 
   await page.reload();
@@ -396,3 +398,70 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   assert.deepEqual(errors, []);
 });
+
+for (const [target, renderer] of [['TimeTrial3D', 'webgl2'], ['TimeTrial2D', 'webgl2'], ['TimeTrial3D', 'software'], ['TimeTrial2D', 'software']]) {
+  test(`${target} marks the best run's place on the road in the ${renderer} view, and ignores saved inputs that do not replay`, {
+    skip: skipBrowser, timeout: 60_000,
+  }, async t => {
+    const { root, project } = fixture(t, 'rover-rally', text => text.replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
+    const { page, errors } = await openPlayer(t, root, project, target);
+    if (renderer === 'software') {
+      await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (original => function (kind, ...rest) {
+        return kind === 'webgl2' ? null : original.call(this, kind, ...rest);
+      })(HTMLCanvasElement.prototype.getContext); });
+      await page.reload();
+      await page.waitForFunction(() => window.pad.polls > 2);
+    }
+    assert.equal(await page.locator('canvas').getAttribute('data-renderer'), renderer);
+    // Pixels that differ between two screenshots of the view, and how many of those are lime in the first. Screenshots read both renderers the same way.
+    const shot = async () => (await page.locator('canvas').screenshot()).toString('base64');
+    const changed = (first, second) => page.evaluate(async shots => {
+      const [a, b] = await Promise.all(shots.map(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      }));
+      let differ = 0;
+      let lime = 0;
+      for (let at = 0; at < a.length; at += 4) {
+        if (Math.abs(a[at] - b[at]) + Math.abs(a[at + 1] - b[at + 1]) + Math.abs(a[at + 2] - b[at + 2]) < 60) continue;
+        differ++;
+        if (a[at + 1] > a[at] && a[at] > a[at + 2] + 30) lime++;
+      }
+      return { differ, lime };
+    }, [first, second]);
+    const settle = async () => page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
+    const key = () => page.evaluate(() => Object.keys(localStorage).find(name => name.startsWith('riffglass.best.v1:')));
+
+    await page.getByRole('button', { name: 'Start run' }).click();
+    await settle();
+    await page.evaluate(() => { window.pad.axes = [0, -1]; });
+    await page.getByRole('heading', { name: 'Race complete' }).waitFor();
+    await page.evaluate(() => { window.pad.axes = [0, 0]; });
+    await settle();
+    const saved = JSON.parse(await page.evaluate(name => localStorage.getItem(name), await key()));
+    assert.equal(saved.inputs.reduce((sum, [count]) => sum + count, 0), saved.ticks);
+
+    // Second run: the rover stays on the start line while the outline drives the best run to the finish and waits there.
+    const waitTicks = async () => {
+      await page.getByRole('button', { name: /Race again|Start run/ }).click();
+      await page.waitForFunction(ticks => Number.parseFloat(document.getElementById('timer').value) * 60 > ticks + 30, saved.ticks);
+      return shot();
+    };
+    const marked = await waitTicks();
+
+    // The same wait with saved inputs that no longer finish at the saved time: the best time stays, the outline does not appear.
+    await page.evaluate(([name, value]) => localStorage.setItem(name, value), [await key(), JSON.stringify({ ...saved, inputs: [[saved.ticks, 0, 0, 0]] })]);
+    await page.reload();
+    await page.waitForFunction(() => window.pad.polls > 2);
+    assert.notEqual(await page.locator('#best').textContent(), '—');
+    const plain = await waitTicks();
+    const { differ, lime } = await changed(marked, plain);
+    assert.ok(differ >= 40 && lime >= differ * 0.6, `${differ} pixels differ with the outline, ${lime} of them lime`);
+    assert.deepEqual(errors, []);
+  });
+}

@@ -13,6 +13,7 @@ export function createTopEngine(graphics, game) {
     uniform vec2 uScale;
     uniform vec2 uTrack;
     uniform vec2 uRover;
+    uniform vec2 uGhost;
     out vec2 vUV;
     out vec3 vTint;
     flat out float vKind;
@@ -30,6 +31,8 @@ export function createTopEngine(graphics, game) {
         screen += vec2(uRover.x * uScale.x, 0.0) + position.xy * uScale.y;
       } else if (aKind == -6.0) {
         screen += vec2((position.x + uRover.x) * uScale.x, position.y * uScale.x + 3.0);
+      } else if (aKind == -7.0) {
+        screen += vec2(position.x + uGhost.x, uRover.y - position.y - uGhost.y) * uScale.x;
       } else {
         screen += vec2(position.x, uRover.y - position.y) * uScale.x;
         if (aKind == -3.0 && abs(position.x) > uTrack.y) {
@@ -112,6 +115,7 @@ export function createTopEngine(graphics, game) {
       rect(x - .28, z - .28, x + .28, z + .28, .2, '#ff5392', -2);
       rect(x - .16, z - .10, x + .16, z + .18, .19, white, -2);
     }
+    for (const [left, near, right, far] of graphics.ghostOutline) rect(left, near, right, far, .15, '#caff69', -7);
     rect(-.72, -.82, .72, .82, .12, '#151427', -6);
     const { pivot, width, height } = atlas.frames[0];
     rect(-pivot[0], -pivot[1], width - pivot[0], height - pivot[1], .11, white, -5, width, height);
@@ -122,11 +126,13 @@ export function createTopEngine(graphics, game) {
     const { scale, half, roverY } = graphics.topMetrics(width, height, game.course);
     const rover = new Float32Array(2);
     const origin = new Float32Array(2);
+    const ghost = new Float32Array(2);
     const uniforms = {
       uResolution: { value: new Float32Array([width, height]), fixed: true },
       uScale: { value: new Float32Array([scale, scale / atlas.scale]), fixed: true },
       uTrack: { value: new Float32Array([roverY, half / scale]), fixed: true },
       uRover: { value: rover },
+      uGhost: { value: ghost },
       uAtlasOrigin: { value: origin },
       uGate: { value: 1, integer: true },
     };
@@ -135,6 +141,9 @@ export function createTopEngine(graphics, game) {
       const sprite = atlas.frames[(direction + 8) % 8];
       rover[0] = state.x / 1000;
       rover[1] = state.z / 1000;
+      // Without a best run the outline sits far off the course, outside the view.
+      ghost[0] = (state.ghost?.[0] ?? 0) / 1000;
+      ghost[1] = (state.ghost?.[1] ?? -1e9) / 1000;
       origin[0] = sprite.x;
       origin[1] = sprite.y;
       uniforms.uGate.value = state.next;

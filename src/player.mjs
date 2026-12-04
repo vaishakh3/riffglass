@@ -64,6 +64,31 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   // Tick at which each gate was cleared, for this run and for the best finished run.
   let bestGates = [];
   let gateTicks = [];
+  // The best run's inputs as [ticks, throttle, steer, boost] runs, and a second race that replays them beside the current run.
+  let bestInputs = null;
+  let ghost = null;
+  let ghostTick = 0;
+  let ghostInputs = [];
+  const packInputs = inputs => {
+    const runs = [];
+    for (const [throttle, steer, boost] of inputs) {
+      const last = runs.at(-1);
+      if (last && last[1] === throttle && last[2] === steer && last[3] === boost) last[0]++;
+      else runs.push([1, throttle, steer, boost]);
+    }
+    return runs;
+  };
+  const unpackInputs = runs => runs.flatMap(([count, ...input]) => Array.from({ length: count }, () => input));
+  // Saved inputs are used only if replaying them finishes at exactly the saved time.
+  function finishesAt(runs, ticks) {
+    if (!Array.isArray(runs) || runs.length > 20_000 || !runs.every(run => Array.isArray(run) && run.length === 4 &&
+      Number.isSafeInteger(run[0]) && run[0] > 0 && run.slice(1).every(value => Number.isSafeInteger(value) && Math.abs(value) <= 1000)) ||
+      runs.reduce((sum, [count]) => sum + count, 0) !== ticks) return false;
+    const check = core.makeRace(game, evaluator);
+    let state;
+    for (const input of unpackInputs(runs)) state = check.step(input);
+    return state.finishTick === ticks;
+  }
   let compared = [];
   let record = false;
   let audio;
@@ -85,6 +110,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
       const gates = parsed.gates;
       if (Array.isArray(gates) && gates.length === game.course.gates.length &&
         gates.every((tick, index) => Number.isSafeInteger(tick) && tick > (gates[index - 1] ?? 0) && tick <= best)) bestGates = gates;
+      if (finishesAt(parsed.inputs, best)) bestInputs = parsed.inputs;
     }
   } catch {
     feedback.textContent = 'Local storage is unavailable. Best times last for this session.';
@@ -150,7 +176,8 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   }
   function paint() {
     const state = race.snapshot();
-    drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle }, (state.tick - lastGate) / game.tickRate);
+    const mark = ghost?.snapshot();
+    drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle, ...(mark && { ghost: [mark.x, mark.z] }) }, (state.tick - lastGate) / game.tickRate);
     get('gate').value = `${state.next - 1} / ${game.course.gates.length}`;
     get('speed').value = `${(state.speed / 1000).toFixed(1)} m/s`;
     get('timer').value = seconds(state.finishTick ?? state.tick);
@@ -191,6 +218,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
       const input = controls.sample();
       const previous = race.snapshot().next;
       const state = race.step(input);
+      if (ghost && ghostTick < ghostInputs.length) ghost.step(ghostInputs[ghostTick++]);
       lastSteer = input[1];
       lastThrottle = input[0];
       if (state.next !== previous) {
@@ -206,8 +234,10 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
         if (record) {
           best = state.finishTick;
           bestGates = [...gateTicks];
+          const runs = packInputs(race.replay().inputs);
+          bestInputs = runs.length <= 20_000 ? runs : null;
           try {
-            localStorage.setItem(storageKey, JSON.stringify({ ticks: best, gates: bestGates }));
+            localStorage.setItem(storageKey, JSON.stringify({ ticks: best, gates: bestGates, ...(bestInputs && { inputs: bestInputs }) }));
           } catch {
             feedback.textContent = 'New best time saved for this session.';
           }
@@ -230,6 +260,9 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
 
   function reset() {
     race = core.makeRace(game, evaluator);
+    ghost = bestInputs && core.makeRace(game, evaluator);
+    ghostTick = 0;
+    ghostInputs = bestInputs ? unpackInputs(bestInputs) : [];
     lastGate = -Infinity;
     gateTicks = [];
     get('split').value = '—';
@@ -317,5 +350,5 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   downloadReplay.addEventListener('click', () => exportRecording('run.replay.json', race.replay(),
     'Replay downloaded. Use riffglass replay with the game and this file to verify the run.'));
 
-  phaseIs('ready');
+  reset();
 }
