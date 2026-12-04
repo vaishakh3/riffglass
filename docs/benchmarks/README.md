@@ -54,7 +54,7 @@ CPU submission p95 favored Riffglass in both profiles. The GPU p95 measurements 
 ## Lit scenes, each engine's own pipeline
 
 ```sh
-npm run benchmark -- --view lit --size 1280x720 --output /tmp/lit-scene.json --image /tmp/lit-scene.png
+npm run benchmark -- --gpu --view lit --size 1280x720 --output /tmp/lit-scene.json --image /tmp/lit-scene.png
 npm run benchmark -- --view lit --instances 1024 --size 1280x720 --output /tmp/lit-scene-1024.json
 ```
 
@@ -62,18 +62,33 @@ The profiles above give Three.js Riffglass's shaders, so they measure submission
 
 The pictures are close and not equal: the mean RGB difference over five frames was 2.3 of 255 with 144 props and 2.6 with 1,024, mostly at shadow edges and on the metal posts. The harness refuses a mean above 4.
 
-**The only published run is on a software GPU**, Chrome 156's SwiftShader on a cloud Xeon machine, because no hardware GPU was attached. It says how the two fragment pipelines cost on a CPU rasterizer and nothing about frame rate on a graphics card.
+Frame time here is wall time: 30 frames are submitted back to back and one pixel is read, which cannot return until all of them are drawn. It covers script, driver and drawing together. Twelve batches per run, two runs per engine in the order Riffglass, Three.js, Three.js, Riffglass, after one unrecorded pass of each. CPU submission is the script time of one frame at display rate.
 
-| Props | Engine | CPU submission p50 / p95 | Draw time p50 / p95 |
+Add `--gpu` to ask headless Chrome on Linux for the graphics card; without it Chrome there draws in software. Each report records the renderer WebGL got.
+
+**NVIDIA Tesla T4**, Chrome 156 through ANGLE Vulkan, driver 580, on a cloud Xeon machine:
+
+| Props | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
 | --- | --- | --- | --- |
-| 144 | Riffglass | 0.22 / 0.44 ms | 154 / 269 ms |
-| 144 | Three.js r187 | 0.43 / 0.77 ms | 117 / 161 ms |
-| 1,024 | Riffglass | 0.35 / 0.64 ms | 269 / 362 ms |
-| 1,024 | Three.js r187 | 0.59 / 1.17 ms | 216 / 344 ms |
+| 144 | Riffglass | 0.18 / 0.27 ms | 0.32 / 0.35 ms |
+| 144 | Three.js r187 | 0.41 / 0.55 ms | 0.38 / 0.43 ms |
+| 1,024 | Riffglass | 0.39 / 0.54 ms | 0.60 / 0.77 ms |
+| 1,024 | Three.js r187 | 0.58 / 0.80 ms | 0.69 / 0.83 ms |
 
-Riffglass submitted a frame in about half the CPU time, and Three.js drew it faster: Riffglass's draw time was 31% longer at the median with 144 props and 24% longer with 1,024. The cause has not been isolated. Riffglass's shadow lookup reads nine depth texels with branches where Three.js uses the hardware comparison sampler, and a short run without shadows still favored Three.js. Draw calls and triangles are reported as each engine counts them and are not comparable: Three.js includes its shadow pass.
+**Software**, the same Chrome drawing with SwiftShader on the same machine:
 
-[144 props](lit-scene-software.json) · [1,024 props](lit-scene-1024-software.json) · [Frame](lit-scene.png)
+| Props | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
+| --- | --- | --- | --- |
+| 144 | Riffglass | 0.26 / 0.35 ms | 178 / 195 ms |
+| 144 | Three.js r187 | 0.51 / 0.80 ms | 135 / 153 ms |
+| 1,024 | Riffglass | 0.44 / 0.71 ms | 280 / 288 ms |
+| 1,024 | Three.js r187 | 0.76 / 1.19 ms | 238 / 259 ms |
+
+On the T4 a Riffglass frame took about 14% less time at the median with 144 props and 13% less with 1,024. Both engines draw this scene in under a millisecond there, so it does not load the card, and most of a frame is script and driver time, where Riffglass submits less. On the software rasterizer, where shading dominates, the order reverses: a Riffglass frame took 32% longer with 144 props and 18% longer with 1,024. The cause has not been isolated. Riffglass's shadow lookup reads nine depth texels with branches where Three.js uses the hardware comparison sampler, and a short run without shadows still favored Three.js.
+
+These are one card, one driver and one scene. No integrated or mobile graphics has been measured, and neither has a scene heavy enough to be limited by the T4. The reports also hold timer-query samples; on this driver they arrive in steps of about 2, 5 and 16 ms for both engines and are not used. Draw calls and triangles are reported as each engine counts them and are not comparable: Three.js includes its shadow pass.
+
+[T4, 144 props](lit-scene-t4.json) · [T4, 1,024 props](lit-scene-1024-t4.json) · [Software, 144 props](lit-scene-software.json) · [Software, 1,024 props](lit-scene-1024-software.json) · [Frame](lit-scene-t4.png)
 
 ## Static GLB export
 

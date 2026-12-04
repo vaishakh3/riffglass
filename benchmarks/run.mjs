@@ -16,13 +16,13 @@ const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
   view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
   instances: { type: 'string' },
-  swiftshader: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
+  swiftshader: { type: 'boolean' }, gpu: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
 assert.ok(['chase', 'top', 'stage', 'lit'].includes(view), 'Choose --view chase, top, stage or lit.');
 const instances = values.instances === undefined ? undefined : Number(values.instances);
-assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 4096 : 256)),
-  'Choose --instances 2 through 256 with --view stage, or 2 through 4096 with --view lit.');
+assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 1024 : 256)),
+  'Choose --instances 2 through 256 with --view stage, or 2 through 1024 with --view lit.');
 const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
 assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
 const [width, height] = dimensions.slice(1).map(Number);
@@ -203,6 +203,14 @@ async function measureGame(page) {
     assert.equal(run.rafIntervals.length, frames - 1);
     runs.push(run);
   }
+  const batchFrames = values.smoke ? 4 : 30;
+  const throughput = [];
+  // Whichever engine went first after the timed-query runs was slow for its first few batches, so one unrecorded
+  // pass of each comes first.
+  if (view === 'lit') for (const name of new Set(order)) await page.evaluate(args => window.measureThroughput(...args), [name, 4, batchFrames]);
+  if (view === 'lit') for (const name of order) {
+    throughput.push(await page.evaluate(args => window.measureThroughput(...args), [name, values.smoke ? 2 : 12, batchFrames]));
+  }
   const comparison = await page.evaluate(() => window.compareFrames());
   if (values.image) await page.locator('main').screenshot({ path: resolve(values.image) });
   // The lit profile compares two different pipelines, so it reports the difference and only refuses a different scene.
@@ -217,11 +225,13 @@ async function measureGame(page) {
       cpu: summarize(group.flatMap(run => run.cpu)),
       rafIntervals: summarize(group.flatMap(run => run.rafIntervals)),
       gpu: summarize(group.flatMap(run => run.gpu)),
+      ...(throughput.length ? { frame: { batchFrames, ...summarize(throughput.filter(run => run.name === name).flatMap(run => run.frameMs)) } } : {}),
     }];
   }));
   if (view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
   assert.deepEqual(results.riffglass.profile, results.three.profile);
-  if (view === 'stage' || view === 'lit') return { results, comparison, runs };
+  if (view === 'lit') return { results, comparison, runs, throughput };
+  if (view === 'stage') return { results, comparison, runs };
   const workflow = await workflowEvidence();
   return {
     results, comparison, runs,
@@ -231,7 +241,10 @@ async function measureGame(page) {
 
 const browser = await chromium.launch({
   executablePath: values.chrome, headless: !values.headed,
-  args: values.swiftshader ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+  // --gpu asks headless Chrome for the machine's graphics card through Vulkan; without it headless Chrome on
+  // Linux falls back to a software rasterizer. The report records which renderer WebGL actually got.
+  args: values.swiftshader ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : values.gpu ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [],
 });
 try {
   const errors = [];
@@ -271,7 +284,7 @@ try {
     ...evidence,
   };
   if (values.output) writeFileSync(resolve(values.output), json(report));
-  const { runs: _, pngHashes: _hashes, ...summary } = report;
+  const { runs: _, throughput: _batches, pngHashes: _hashes, ...summary } = report;
   console.log(json(summary));
 } finally {
   await browser.close();
