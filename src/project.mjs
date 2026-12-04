@@ -1,5 +1,5 @@
 import {
-  readFileSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync, chmodSync, linkSync,
+  readFileSync, readdirSync, existsSync, statSync, realpathSync, lstatSync, writeFileSync, mkdirSync, renameSync, rmSync, chmodSync, linkSync,
 } from 'node:fs';
 import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -15,6 +15,7 @@ import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
+import { readLocale } from './messages.mjs';
 import { clipLimit, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
 export const version = '0.1.0';
@@ -462,7 +463,20 @@ export function loadProject(directory, sources = new Map(), {
     }
     let sounds;
     let collisionWorlds;
+    let locales;
     if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
+      // Each locales/<tag>.json translates the target's messages. A message it leaves out keeps its source wording.
+      const folder = resolve(root, 'locales');
+      const names = existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith('.json')).sort() : [];
+      if (names.length > 64) throw new Diagnostic('RG444', 'A project holds up to 64 locale files.', program.declarations.get(item.id)?.loc);
+      for (const name of names) {
+        let tag;
+        try { tag = new Intl.Locale(name.slice(0, -5)).toString(); } catch { /* Reported below. */ }
+        if (tag !== name.slice(0, -5)) throw new Diagnostic('RG444', `locales/${name} is not named after a language tag such as fr or pt-BR.`, program.declarations.get(item.id)?.loc);
+      }
+      locales = names.map(name => readLocale(name.slice(0, -5), get(`locales/${name}`, 1024 * 1024), declarations, manifest.entry, problem => {
+        throw new Diagnostic('RG444', `locales/${name} ${problem}.`, program.declarations.get(item.id)?.loc);
+      }));
       const world = core.makeAuthoredGame(value, evaluator);
       if (value.saveVersion !== undefined) {
         try {
@@ -482,11 +496,13 @@ export function loadProject(directory, sources = new Map(), {
     const language = JSON.stringify(declarations, encode);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
+    // Translations change the built page but not the game: takes, replays and saves stay valid when wording changes.
+    const localeDigest = locales?.length ? hash(JSON.stringify(locales)) : undefined;
     const parameters = item.type === 'Mesh' ? declarations.flatMap(([id, declaration]) => {
       const control = declaration.control;
       return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
     }) : undefined;
-    return { item, value, fps, evaluator, language, sounds, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
+    return { item, value, fps, evaluator, language, sounds, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
   }
 
   function game(name) {

@@ -450,12 +450,32 @@ export function createCore(collisionFactory = createCollision3d) {
     }
   }
 
+  // Words a message from its parsed parts: the source template, or a translation of it for another locale.
+  function formatMessage(parts, values, locale) {
+    return parts.map(part => {
+      if (part.text !== undefined) return part.text;
+      const value = values[part.name];
+      if (part.plural) {
+        const choice = part.plural[`=${value}`] ?? part.plural[new Intl.PluralRules(locale).select(value)] ?? part.plural.other;
+        return formatMessage(choice, values, locale);
+      }
+      if (typeof value !== 'number') return value;
+      return new Intl.NumberFormat(locale, part.digits === undefined ? { maximumFractionDigits: 2 } :
+        { minimumFractionDigits: part.digits, maximumFractionDigits: part.digits }).format(value);
+    }).join('');
+  }
+
   function createEvaluator(declarations, host = {}) {
     const appearances = new WeakMap();
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0;
     const empty = () => Object.create(null);
+    // The source language of a project is written in English number and plural conventions unless it says otherwise.
+    function wording({ message, values }, catalog, locale = host.sourceLocale ?? 'en') {
+      const decl = plans.get(message);
+      return formatMessage(catalog?.[message] ?? decl.parts, Object.fromEntries(decl.params.map(({ name }, index) => [name, values[index]])), locale);
+    }
     const child = locals => Object.create(locals);
     const schema = id => plans.get(id).params.map(({ name, annotation }) => ({ name, type: annotation }));
 
@@ -472,6 +492,8 @@ export function createCore(collisionFactory = createCollision3d) {
         locals[parameter.name] = values[index] === undefined ? expr(parameter.fallback, locals) : values[index];
       }
       if (decl.kind === 'record') return Object.fromEntries(decl.params.map(({ name }) => [name, locals[name]]));
+      // A message value names its declaration and values; the words are chosen where it is shown.
+      if (decl.kind === 'message') return { message: id, values: decl.params.map(({ name }) => locals[name]) };
       return statements(decl.body, locals, emit)?.value;
     }
 
@@ -484,13 +506,15 @@ export function createCore(collisionFactory = createCollision3d) {
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
         const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions, hud, music } = decl.grid;
+        const guide = instructions ? expr(instructions, empty()) : '';
         result = {
           kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw, ...(hud && { hud }), ...(music && { music }),
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
           ...(saveMigrations?.length ? { saveMigrations } : {}),
-          instructions: instructions ? expr(instructions, empty()) : '',
+          instructions: typeof guide === 'string' ? guide : wording(guide),
+          ...(typeof guide !== 'string' && { instructionsMessage: guide }),
         };
       }
       else result = expr(decl.value, empty());
@@ -1092,12 +1116,14 @@ export function createCore(collisionFactory = createCollision3d) {
           if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
           return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
         case 'hudText': {
-          const [words, x, y, size, color, align] = values;
+          const [shown, x, y, size, color, align] = values;
+          // A message is drawn in its source wording here; a player with another language chosen words it again.
+          const words = typeof shown === 'string' ? shown : wording(shown);
           if (words.length > 120) fault('RG302', 'A HUD text holds up to 120 characters.', loc);
           if (![x, y].every(value => value >= 0 && value <= 1) || !(size >= 8 && size <= 200)) fault('RG302', 'A HUD text sits at x and y from 0 to 1 with a size of 8px–200px.', loc);
           if (!/^#[\da-f]{6}$/i.test(color)) fault('RG302', 'Use a six-digit HUD color such as "#ffffff".', loc);
           if (!['left', 'center', 'right'].includes(align)) fault('RG308', 'HUD text aligns "left", "center" or "right".', loc);
-          return { kind: 'text', text: words, x, y, size, color: color.toLowerCase(), align };
+          return { kind: 'text', text: words, x, y, size, color: color.toLowerCase(), align, ...(shown !== words && { message: shown }) };
         }
         case 'hudBar': {
           const [fill, x, y, width, height, color, back] = values;
@@ -1615,6 +1641,7 @@ export function createCore(collisionFactory = createCollision3d) {
       stepSystem(id, state, input, emit) { budget = 20_000; return invoke(id, [state, input], emit); },
       migrateState(id, state) { budget = 20_000; return invoke(id, [state]); },
       layout(id, state) { budget = 120_000; return invoke(id, [state]); },
+      wording,
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')
         .map(([id]) => ({ id, fields: schema(id) })),

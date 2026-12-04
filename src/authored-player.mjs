@@ -1,6 +1,6 @@
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, locales = []) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -52,8 +52,39 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     return;
   }
   get('title').textContent = game.name;
-  get('instructions').textContent = game.instructions;
   get('instructions').hidden = !game.instructions;
+  // The chosen language words messages and the player's own controls; anything untranslated keeps its source wording.
+  const languageKey = `riffglass.language.v1:${location.pathname}#${id}`;
+  const sourceLocale = document.documentElement.lang || 'en';
+  let chosen;
+  try { chosen = localStorage.getItem(languageKey); } catch { /* Storage is optional for play. */ }
+  const preferred = () => {
+    for (const wanted of navigator.languages ?? []) {
+      if (wanted === sourceLocale || wanted.split('-')[0] === sourceLocale.split('-')[0]) return;
+      const found = locales.find(({ locale }) => locale === wanted) ?? locales.find(({ locale }) => locale.split('-')[0] === wanted.split('-')[0]);
+      if (found) return found;
+    }
+  };
+  let language = locales.find(({ locale }) => locale === chosen) ?? (chosen === sourceLocale ? undefined : preferred());
+  const say = shown => language ? evaluator.wording(shown, language.messages, language.locale) : evaluator.wording(shown);
+  const ui = (key, fallback) => language?.ui[key] ?? fallback;
+  let shownHud;
+  let menuState = '';
+  function applyLanguage() {
+    document.documentElement.lang = language?.locale ?? sourceLocale;
+    document.documentElement.dir = /^(ar|he|fa|ur)\b/.test(language?.locale ?? sourceLocale) ? 'rtl' : 'ltr';
+    get('instructions').textContent = game.instructionsMessage ? say(game.instructionsMessage) : game.instructions;
+    for (const [name, key, fallback] of [
+      ['menu-restart', 'restart', 'Restart'], ['menu-settings', 'settings', 'Settings'], ['settings-title', 'settings', 'Settings'],
+      ['settings-fullscreen', 'fullScreen', 'Full screen'], ['settings-controls', 'controls', 'Controls'], ['settings-close', 'done', 'Done'],
+      ['language-label', 'language', 'Language'],
+    ]) get(name).textContent = ui(key, fallback);
+    for (const [name, key, fallback] of [['master', 'volume', 'Volume'], ['effects', 'effects', 'Effects'], ['music', 'music', 'Music'], ['voice', 'voice', 'Voice']]) {
+      document.querySelector(`label[for="volume-${name}"]`).textContent = ui(key, fallback);
+    }
+    if (shownHud) paintHud(shownHud);
+    if (!get('menu').hidden) showMenu(menuState);
+  }
   document.title = `${game.name} · Riffglass`;
   let world = core.makeAuthoredGame(game, evaluator);
   let commands = [];
@@ -86,6 +117,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   // The HUD is drawn on its own canvas above the view, at the view's pixel size.
   let hudCanvas;
   function paintHud(hud) {
+    shownHud = hud;
     if (!hud && !hudCanvas) return;
     if (!hudCanvas) {
       hudCanvas = document.createElement('canvas');
@@ -112,10 +144,12 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         pen.lineJoin = 'round';
         pen.lineWidth = Math.max(2, item.size * scale / 6);
         pen.strokeStyle = '#000000b0';
-        pen.strokeText(item.text, item.x * width, item.y * height);
+        const words = item.message && language ? say(item.message) : item.text;
+        pen.direction = document.documentElement.dir;
+        pen.strokeText(words, item.x * width, item.y * height);
         pen.fillStyle = item.color;
-        pen.fillText(item.text, item.x * width, item.y * height);
-        spoken.push(item.text);
+        pen.fillText(words, item.x * width, item.y * height);
+        spoken.push(words);
       }
     }
     hudCanvas.dataset.text = spoken.join(' · ');
@@ -159,8 +193,9 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   function showMenu(state) {
     const started = world.snapshot().tick > 0;
     menu.hidden = false;
-    get('menu-state').textContent = state;
-    menuPlay.textContent = started ? 'Continue' : 'Play';
+    menuState = state;
+    get('menu-state').textContent = state === 'Paused' ? ui('paused', state) : state;
+    menuPlay.textContent = started ? ui('continue', 'Continue') : ui('play', 'Play');
     get('menu-restart').hidden = !started;
   }
   menuPlay.addEventListener('click', () => toggle.click());
@@ -190,6 +225,17 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       try { localStorage.setItem(settingsKey, JSON.stringify(levels)); } catch { /* The level still applies to this visit. */ }
     });
   }
+  const picker = get('language');
+  get('settings-language').hidden = !locales.length;
+  picker.replaceChildren(...[{ locale: sourceLocale, name: new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) }, ...locales]
+    .map(({ locale, name }) => Object.assign(document.createElement('option'), { value: locale, textContent: name, lang: locale })));
+  picker.value = language?.locale ?? sourceLocale;
+  picker.addEventListener('change', () => {
+    language = locales.find(({ locale }) => locale === picker.value);
+    try { localStorage.setItem(languageKey, picker.value); } catch { /* The language still applies to this visit. */ }
+    applyLanguage();
+  });
+  applyLanguage();
   get('menu-settings').addEventListener('click', () => settings.showModal());
   get('settings-controls').addEventListener('click', () => {
     settings.close();

@@ -289,6 +289,7 @@ export function provenance(plan, outputs, profile, asset) {
     format: 'riffglass.artifacts/1', toolchain: version, target: plan.item.id, fingerprint: plan.fingerprint,
     inputs: plan.inputs, ...(plan.packages?.length ? { packages: plan.packages } : {}), profile,
     ...(asset && { asset, parameters: plan.parameters }),
+    ...(plan.localeDigest && { locales: plan.localeDigest }),
     outputs: Object.fromEntries(outputs),
   });
 }

@@ -14,7 +14,7 @@ import { SymbolIndex, signature } from './symbols.mjs';
 import { format } from '../format.mjs';
 
 const keywords = [
-  'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'on', 'pub', 'record', 'rule',
+  'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'message', 'on', 'pub', 'record', 'rule',
   'sound', 'system', 'use', 'video', 'let', 'var', 'return', 'sequence', 'if', 'else', 'for', 'in', 'while',
   'match', 'emit', 'true', 'false', 'to', 'at',
 ];

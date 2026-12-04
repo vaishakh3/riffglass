@@ -23,13 +23,13 @@ const rallyShell = shell('./player.html');
 const authoredShell = shell('./authored-player.html');
 
 export function webPackage(plan) {
-  const { value, language, sounds, textures, meshes } = plan;
+  const { value, language, sounds, textures, meshes, locales = [] } = plan;
   const escape = string => string.replaceAll('<', '\\u003c');
   const assets = escape(JSON.stringify([...textures])) + ', ' + escape(JSON.stringify([...meshes]));
   const runtime = `(${createCore})(${createCollision3d})`;
   if (value.kind === 'grid' || value.kind === 'stage') {
     return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets});`);
+      `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
   }
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
   const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
