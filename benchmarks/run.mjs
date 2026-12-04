@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
   chrome: { type: 'string' }, output: { type: 'string' }, image: { type: 'string' },
   view: { type: 'string' }, size: { type: 'string' }, headed: { type: 'boolean' }, smoke: { type: 'boolean' },
-  instances: { type: 'string' },
+  instances: { type: 'string' }, dense: { type: 'boolean' }, detail: { type: 'boolean' }, difference: { type: 'boolean' },
   swiftshader: { type: 'boolean' }, gpu: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
@@ -84,6 +84,7 @@ function stageGameFixture() {
 // A yard of props under a sun with shadows, a sky, one lamp and an ACES curve. Three meshes: matte crates, metal
 // lathe-turned posts with smooth normals, and glowing plastic cones.
 function litGameFixture() {
+  const dense = values.dense || values.detail;
   const count = instances ?? 144;
   const directory = mkdtempSync(join(tmpdir(), 'riffglass-lit-'));
   try {
@@ -94,8 +95,14 @@ const crate = merge([box(0.8m, 0.8m, 0.8m).paint("#ff8040"), box(0.5m, 0.2m, 0.5
 const post = revolve([point2(0m, 0m), point2(0.35m, 0m), point2(0.4m, 0.3m), point2(0.25m, 0.7m), point2(0.15m, 0.9m), point2(0m, 1m)], 32)
   .paint("#c0a040").material(1, 0.35).smooth(80deg)
 const marker = revolve([point2(0m, 0m), point2(0.4m, 0m), point2(0m, 0.9m)], 24).paint("#3060c0").material(0, 0.5, "#102040")
-const nodes = [object3d("floor", floor, point3(0m, -0.1m, 0m)), object3d("crate", crate, point3(0m, 0.4m, 0m)),
-  object3d("post", post, point3(2m, 0m, 0m)), object3d("cone", marker, point3(4m, 0m, 0m))]
+${dense ? `const ball = sphere(0.4m, sides = 48).paint("#ff8040").smooth(80deg)
+const turned = revolve([point2(0m, 0m), point2(0.35m, 0m), point2(0.4m, 0.3m), point2(0.25m, 0.7m), point2(0.15m, 0.9m), point2(0m, 1m)], 64)
+  .paint("#c0a040").material(1, 0.35).smooth(80deg)
+const spike = revolve([point2(0m, 0m), point2(0.4m, 0m), point2(0m, 0.9m)], 64).paint("#3060c0").material(0, 0.5, "#102040").smooth(80deg)
+const nodes = [object3d("floor", floor, point3(0m, -0.1m, 0m)), ${[['ball', '0m, 0.4m, 0m'], ['turned', '2m, 0m, 0m'], ['spike', '4m, 0m, 0m']].map(([name, place]) =>
+  `object3d("${name}", ${name}, point3(${place})).withDetail(30m, ${name}.simplify(0.01, 0.004m)).withDetail(80m, ${name}.simplify(0.01, 0.012m))`).join(', ')}]` :
+`const nodes = [object3d("floor", floor, point3(0m, -0.1m, 0m)), object3d("crate", crate, point3(0m, 0.4m, 0m)),
+  object3d("post", post, point3(2m, 0m, 0m)), object3d("cone", marker, point3(4m, 0m, 0m))]`}
 const view = perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)
 video Look { sequence [sceneShot(scene3d(nodes, view, background = "#203040")
   .lit(point3(1m, 2m, 0.5m), sun = "#fff0e0", sunStrength = 2, sky = "#a0c0ff", skyStrength = 0.4)
@@ -103,31 +110,84 @@ video Look { sequence [sceneShot(scene3d(nodes, view, background = "#203040")
 export Look to "look.mp4" at 30fps
 `);
     const project = loadProject(directory);
-    const frame = core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
+    const edit = project.plan(project.target('Look')).value;
+    const frame = core.timeline(edit).sample(core.decimal(0));
     const [floor, ...props] = frame.objects;
+    // The authored levels of each prop: the full mesh from 0 m, then each lighter one from its distance.
+    const levels = props.map(prop => {
+      const node = dense && edit[0].scene.nodes.find(node => node.id === prop.id);
+      return [{ beyond: 0, mesh: prop.full ?? prop.mesh }, ...values.detail ? node.detail : []];
+    });
+    const faces = mesh => mesh.reduce((sum, part) => sum + (part.polygons?.reduce((count, polygon) => count + polygon.length - 2, 0) ?? 12), 0);
+    const triangles = [];
     const side = Math.ceil(Math.sqrt(count));
     const span = side * 1.4;
-    const meshes = [floor.mesh, ...props.map(prop => prop.mesh)];
+    const meshes = [floor.mesh, ...levels.flatMap(list => list.map(level => level.mesh))];
+    const first = levels.map((_, index) => 1 + levels.slice(0, index).reduce((sum, list) => sum + list.length, 0));
     // Large yards take fewer camera steps round the same circle so the fixture stays a size the page can load.
     const steps = Math.min(150, Math.max(30, Math.floor(150 * 1024 / count)));
     const samples = Array.from({ length: steps }, (_, step) => {
       const angle = step * 2 * Math.PI / steps;
+      const eye = [Math.cos(angle) * span * 0.75, span * 0.5 + 1, Math.sin(angle) * span * 0.75];
+      let drawn = 0;
+      const objects = Array.from({ length: count }, (_, index) => {
+        const kind = index % props.length;
+        const position = [(index % side - (side - 1) / 2) * 1.4, props[kind].position[1], (Math.floor(index / side) - (side - 1) / 2) * 1.4];
+        // The same rule as the language's withDetail: the last level whose distance the eye has reached.
+        const distance = Math.hypot(...position.map((value, axis) => value - eye[axis]));
+        const level = levels[kind].findLastIndex(({ beyond }) => distance >= beyond);
+        drawn += faces(levels[kind][level].mesh);
+        return { id: `prop_${index}`, mesh: first[kind] + level, scale: 1, position, yaw: (index * 23 + step * 2) % 360 };
+      });
+      triangles.push(drawn);
       return {
-        view: { mode: 'perspective', size: 40, target: [0, 0.3, 0],
-          eye: [Math.cos(angle) * span * 0.75, span * 0.5 + 1, Math.sin(angle) * span * 0.75] },
+        view: { mode: 'perspective', size: 40, target: [0, 0.3, 0], eye },
         background: frame.background,
-        objects: [{ id: 'floor', mesh: 0, position: floor.position, yaw: 0, scale: 1 },
-          ...Array.from({ length: count }, (_, index) => ({
-            id: `prop_${index}`, mesh: 1 + index % props.length, scale: 1,
-            position: [(index % side - (side - 1) / 2) * 1.4, props[index % props.length].position[1], (Math.floor(index / side) - (side - 1) / 2) * 1.4],
-            yaw: (index * 23 + step * 2) % 360,
-          }))],
+        objects: [{ id: 'floor', mesh: 0, position: floor.position, yaw: 0, scale: 1 }, ...objects],
       };
     });
-    return { meshes, samples, light: frame.light };
+    const sorted = triangles.toSorted((a, b) => a - b);
+    return { meshes, samples, light: frame.light, ...dense && { propTriangles: { least: sorted[0], most: sorted.at(-1), levels: levels.map(list => list.map(level => faces(level.mesh))) } } };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+// --difference draws the first camera position in the film renderer with and without the levels and reports how far
+// the two pictures are apart, then stops.
+if (values.difference) {
+  const { graphics } = await import('../src/artifacts.mjs');
+  const picture = detail => {
+    values.detail = detail; values.dense = true;
+    const { meshes, samples: [sample], light, propTriangles } = litGameFixture();
+    const surface = graphics.raster(width, height);
+    graphics.draw(surface, { kind: 'scene3d', view: sample.view, background: sample.background, light,
+      objects: sample.objects.map(object => ({ ...object, mesh: meshes[object.mesh] })) });
+    return { pixels: surface.pixels, triangles: propTriangles.most };
+  };
+  const [full, light] = [picture(false), picture(true)];
+  let [sum, over2, over8, worst] = [0, 0, 0, 0];
+  for (let index = 0; index < full.pixels.length; index += 4) {
+    const d = Math.max(...[0, 1, 2].map(c => Math.abs(full.pixels[index + c] - light.pixels[index + c])));
+    for (let c = 0; c < 3; c++) sum += Math.abs(full.pixels[index + c] - light.pixels[index + c]);
+    if (d > 2) over2++;
+    if (d > 8) over8++;
+    worst = Math.max(worst, d);
+  }
+  const pixels = full.pixels.length / 4;
+  if (values.image) {
+    // A 640 by 360 crop from the middle of each picture, full meshes above and levels below.
+    const { png } = await import('../src/artifacts.mjs');
+    const crop = graphics.raster(640, 720);
+    for (const [row, source] of [full, light].entries()) for (let y = 0; y < 360; y++) {
+      const from = ((height / 2 - 180 + y) * width + width / 2 - 320) * 4;
+      crop.pixels.set(source.pixels.subarray(from, from + 640 * 4), (row * 360 + y) * 640 * 4);
+    }
+    writeFileSync(resolve(values.image), png(crop));
+  }
+  console.log(json({ width, height, instances, triangles: { full: full.triangles, levels: light.triangles },
+    meanAbsoluteChannelError: sum / pixels / 3, shareOver2: over2 / pixels, shareOver8: over8 / pixels, worst }));
+  process.exit(0);
 }
 
 const input = values.film ? await filmFixture() : view === 'lit' ? litGameFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
@@ -281,6 +341,7 @@ try {
     engine: { three: `r${three}`, chrome: browser.version(), node: process.versions.node, headless: !values.headed },
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, memoryBytes: totalmem() },
     profile: { view, width, height, ...(instances === undefined ? {} : { instances }),
+      ...(input.propTriangles ? { props: values.detail ? 'dense, levels of detail' : 'dense', propTriangles: input.propTriangles } : {}),
       ...(values.film ? { batch: 8, contexts: pages.length } : { warmup, frames }), order,
       fixture: createHash('sha256').update(fixture).digest('hex') },
     ...evidence,

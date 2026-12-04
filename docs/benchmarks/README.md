@@ -101,6 +101,17 @@ These are one card, one driver and one scene family. No integrated or mobile gra
 
 [T4, 144 props](lit-scene-t4.json) · [T4, 1,024 props](lit-scene-1024-t4.json) · [Software, 144 props](lit-scene-software.json) · [Software, 1,024 props](lit-scene-1024-software.json) · [T4, 4,096 props at 4K](lit-scene-4096-4k-t4.json) · [Frame](lit-scene-t4.png)
 
+**Levels of detail: dense props, with and without `withDetail`** (`--gpu --view lit --instances 4096 --size 3840x2160`, then `--dense` or `--detail`). The props are a 2,208-triangle ball, a 512-triangle turned post and a 128-triangle cone. With `--detail` each has two lighter copies from `simplify`, shown from 30 m (4 mm tolerance) and from 80 m (12 mm). The benchmark applies the same distance rule as `withDetail` when it builds the fixture, and both engines are handed the chosen meshes, so this measures what the levels save, not one engine against the other.
+
+| Props drawn | Triangles in view | Riffglass frame p50 / p95 | Three.js r187 frame p50 / p95 |
+| --- | --- | --- | --- |
+| Full meshes | 3.89 million | 5.81 / 5.94 ms | 6.22 / 6.56 ms |
+| Levels of detail | 0.38 to 0.40 million | 2.21 / 2.37 ms | 2.53 / 2.66 ms |
+
+The levels cut a Riffglass frame by 62% (2.6 times as many frames) for a tenth of the triangles; Three.js gains as much from the same meshes. One run each. Drawn at the first camera position by the film renderer (`--difference`), the picture with levels differs from the full one by 1.4 of 255 on average; 5.6% of pixels differ by more than 8, on prop edges and the metal highlights. [A crop of both](lit-scene-detail.png), full meshes above. From this camera most props are beyond 30 m, so a closer camera would save less.
+
+[T4, dense](lit-scene-dense-4k-t4.json) · [T4, levels of detail](lit-scene-detail-4k-t4.json)
+
 ## Static GLB export
 
 ```sh
