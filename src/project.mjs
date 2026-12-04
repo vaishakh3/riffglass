@@ -459,7 +459,7 @@ export function loadProject(directory, sources = new Map(), {
         if (meshes.has(path)) return meshes.get(path);
         const bytes = get(path, glbLimit, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
-        const mesh = importGlb(bytes, location, image => decodeStill(image, 512));
+        const mesh = importGlb(bytes, location, image => decodeStill(image, 512), textureFromPixels);
         inputs.set(path, hash(bytes));
         meshes.set(path, mesh);
         return mesh;

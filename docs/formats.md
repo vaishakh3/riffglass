@@ -16,7 +16,7 @@ A `.glb` export is one node with one static mesh.
 | Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
 | `mesh.material()` metallic, roughness and emissive factors; normal, surface (metallic-roughness), glow (emissive) and shade (occlusion) maps as textures | |
 | Textures as embedded PNG with edge clamp; nearest filtering, or trilinear after `smoothTextures()` | The mipmap images themselves (a reader makes its own) and tiling |
-| Part keys as `extras.riffglassPart` on primitives and materials | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
+| Part keys as `extras.riffglassPart` on primitives and materials. A part with no `material()` gets `extras.riffglassPlain` on its material, beside the default factors (metallic 0, roughness 0.8) the file must name. | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
 | After `mesh.skinned()`: joint nodes, two weighted joints per point, inverse bind matrices, and one rotation animation per `withClip()` | Whether a clip loops; the original keys (a key is added for every 4° of turn); joint translation and scale tracks |
 | After `mesh.withShape()`: named morph targets with positions and normals, and one weights animation per `withShapeClip()` clip | Keys given to a scene object with `shaping()` |
 | | Collision shapes and sockets. Collision is a separate JSON file. |
@@ -59,6 +59,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | The first UV set (float, or normalized 8- or 16-bit) | A second UV set and vertex colors. Coordinates outside 0–1 are clamped when drawn, so a repeating texture does not repeat. |
 | Embedded PNG or JPEG base-color images, up to 32 per file. An image larger than 512 pixels a side is scaled down to fit. Needs `ffmpeg` on PATH. | Transparency in the image, texture transforms and samplers. Metallic-roughness, normal, occlusion and emissive images. Images stored outside the file or in another format are left out and the part keeps its factor color. |
 | Part keys from `extras.riffglassPart`, else the node, mesh or material name when it is a valid key, else `part1`, `part2`, … | Names that are not valid keys |
+| `extras.riffglassPlain` on a material: the part comes back with no `material()`, as it was authored | |
 | | Normals. They are recomputed flat; call `.smooth()` to share them again. |
 | One skin: up to 256 joints with their rest pose and inverse bind matrices, and up to four weighted joints per vertex. A mesh node without a skin follows the nearest joint above it. | A file that uses more than one skin is refused. |
 | Up to 16 animations of joint translation, rotation and scale as clips for `.playing(name)`, with linear and step keys. Names are lowercased, with other characters replaced by `-`; an unnamed one is `clip-1`, `clip-2`, … Every imported clip loops. | Animations after the sixteenth. Animation of nodes that are not joints of the skin. Spline keys keep their values and are joined by straight lines. |
