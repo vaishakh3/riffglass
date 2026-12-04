@@ -101,6 +101,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
+    tool(server, 'riffglass_fixes', 'List checked replacements for the project’s current unknown-name error. Pass a draft to check unsaved text. Nothing is written.',
+      z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), readOnly, args => result(project.fixes(args.draft)));
     tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
       controlPreviewInput, readOnly, args => {
         const { details, bytes } = project.editControl(args);

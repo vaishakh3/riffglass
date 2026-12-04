@@ -223,7 +223,7 @@ test('works through editing, capture and event-frame preview in the browser', {
     await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_SPLIT_SCREENSHOT });
   }
   await editor.fill(original.replace('5.3m', '5.3s'));
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.locator('#check').click();
   await page.locator('#status').getByText('RG204', { exact: false }).waitFor();
   let sourceReads = 0;
   const countSourceReads = request => {
@@ -677,5 +677,53 @@ test('graphs a scene object’s keyed motion over the clip and jumps the playhea
   await page.locator('#frame').press('Enter');
   await page.getByRole('button', { name: 'Go to key 2 of pivot, frame 98' }).waitFor();
   assert.equal(await tree.locator('[data-node="pivot"]').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(errors, []);
+});
+
+test('offers checked replacements for a misspelled name and applies one to the draft', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+  timeout: 60_000,
+}, async t => {
+  const { root, url, data } = await workspace(t, { allowWrite: true });
+  assert.deepEqual(await data('fixes'), { fixes: [] });
+  const saved = readFileSync(join(root, 'main.rg'), 'utf8');
+  // `pedestl` is one letter from the constant `pedestal`; `bax` is one letter from the builtins `box` and `max`.
+  const broken = saved.replace('object3d("pedestal", pedestal,', 'object3d("pedestal", pedestl,');
+  assert.notEqual(broken, saved);
+  const typo = await data('fixes', { draft: { path: 'main.rg', text: broken } });
+  assert.equal(typo.diagnostic.code, 'RG205');
+  assert.deepEqual(typo.fixes.map(({ title, remaining }) => [title, remaining]), [['Replace pedestl with pedestal', undefined]]);
+  const { line, column, length, replacement } = typo.fixes[0];
+  const lines = broken.split('\n');
+  assert.equal(lines[line - 1].slice(column - 1, column - 1 + length), 'pedestl');
+  lines[line - 1] = lines[line - 1].slice(0, column - 1) + replacement + lines[line - 1].slice(column - 1 + length);
+  assert.equal(lines.join('\n'), saved);
+  const builtin = await data('fixes', { draft: { path: 'main.rg', text: saved.replace('box(8m, 0.96m, 6m)', 'bax(8m, 0.96m, 6m)') } });
+  // `max` clears the unknown name but leaves a type error, so it is listed second and says what remains.
+  assert.deepEqual(builtin.fixes.map(fix => [fix.title, fix.remaining?.code.startsWith('RG')]), [['Replace bax with box', undefined], ['Replace bax with max', true]]);
+  assert.notEqual(builtin.fixes[1].remaining.code, 'RG205');
+  // A name with nothing one edit away gets no offer, and another kind of error gets none.
+  assert.deepEqual((await data('fixes', { draft: { path: 'main.rg', text: saved.replace('pedestal,', 'plinthish,') } })).fixes, []);
+  assert.deepEqual((await data('fixes', { draft: { path: 'main.rg', text: saved + '\nconst wrong: Length = "text"\n' } })).fixes, []);
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  await page.getByRole('tab', { name: 'Source' }).click();
+  const editor = page.locator('#editor');
+  await editor.fill(broken);
+  await page.locator('#check').click();
+  await page.getByText('RG205 · Unknown name pedestl.').waitFor();
+  const fix = page.getByRole('group', { name: 'Quick fixes' }).getByRole('button', { name: 'Replace pedestl with pedestal' });
+  await fix.click();
+  await page.getByText('Draft passed compilation').waitFor();
+  assert.equal(await editor.inputValue(), saved);
+  assert.equal(await page.getByRole('group', { name: 'Quick fixes' }).isVisible(), false);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved, 'a fix edits the draft, not the file');
   assert.deepEqual(errors, []);
 });

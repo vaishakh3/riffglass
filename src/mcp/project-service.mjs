@@ -1,4 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs';
+import { SymbolIndex } from '../lsp/symbols.mjs';
+import { nameFixes } from '../quick-fixes.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
@@ -63,6 +65,30 @@ export function projectService(directory) {
 
   function load(sources = new Map(), overlay) {
     return loadProject(root, sources, { overlay, sourceBudget: 4 * 1024 * 1024, fileBudget: 512 });
+  }
+
+  // Ways to clear the project's current error, checked by compiling each one. `draft` replaces one file's saved text.
+  function fixes(draft) {
+    const sources = new Map();
+    const index = new SymbolIndex();
+    const overlay = draft ? new Map([[draft.path, draft.text]]) : undefined;
+    const options = { sourceBudget: 4 * 1024 * 1024, fileBudget: 512 };
+    try {
+      loadProject(root, sources, { ...options, overlay, semantic: index });
+      return { fixes: [] };
+    } catch (error) {
+      if (!(error instanceof Diagnostic)) throw error;
+      const declared = (index.modules.get(error.location?.file) ?? []).map(symbol => symbol.name);
+      const check = (path, text) => {
+        try {
+          loadProject(root, new Map(), { ...options, overlay: new Map([...(overlay ?? []), [path, text]]) });
+        } catch (remaining) {
+          if (!(remaining instanceof Diagnostic)) throw remaining;
+          return remaining;
+        }
+      };
+      return { diagnostic: error.toJSON(), fixes: nameFixes(error, sources, declared, check) };
+    }
   }
 
   const readManifest = () => readProjectFile(root, 'riffglass.json', 64_000).toString('utf8');
@@ -407,7 +433,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

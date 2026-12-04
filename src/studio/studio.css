@@ -467,3 +467,5 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .motion-legend li {display:flex; gap:6px; align-items:center}
 .motion-swatch {width:10px; height:3px; border-radius:1px}
 .motion-now {margin-inline-start:auto; color:var(--ink); font-variant-numeric:tabular-nums}
+#quick-fixes {display:inline-flex; gap:6px; flex-wrap:wrap}
+#quick-fixes[hidden] {display:none}
