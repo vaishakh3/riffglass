@@ -55,6 +55,10 @@ video Overloaded {
 video Sung {
     sequence [card("RIFF", "HUM", 2s).narrate(hum, at = 0s)]
 }
+video Peaky {
+    let loud = audioBus("loud", gain = 4)
+    sequence [card("RIFF", "PEAK", 2s).narrate(hum, at = 0s), card("RIFF", "LOUD", 100ms).narrate(hum, at = 0s, gain = 2, bus = loud), card("RIFF", "TAIL", 2s).narrate(hum, at = 0s)]
+}
 video Conflict {
     let picture = card("RIFF", "CONFLICT", 1s)
     sequence [picture.narrate(voice, at = 0s, bus = dialogue).narrate(score, at = 0s, bus = audioBus("dialogue", gain = 2))]
@@ -66,6 +70,7 @@ video ReversedKeys {
 export Mixed to "film/mixed.mp4" at rate(30000, 1001)
 export Overloaded to "film/overloaded.mp4" at 24fps
 export Sung to "film/sung.mp4" at 24fps
+export Peaky to "film/peaky.mp4" at 24fps
 export Conflict to "film/conflict.mp4" at 24fps
 export ReversedKeys to "film/reversed.mp4" at 24fps
 `);
@@ -195,7 +200,7 @@ test('measures programme loudness as BS.1770 gates it, however the sound arrives
   assert.equal(measure(new Float64Array(rate)), null);
 });
 
-test('brings a film to a loudness target with one gain for master, stems and ranges, and stops at -1 dBFS', t => {
+test('brings a film to a loudness target with one gain for master, stems and ranges, and limits peaks at -1 dBFS', t => {
   const { root, run } = fixture(t);
   const heard = file => {
     const data = readFileSync(join(root, file)).subarray(44);
@@ -210,7 +215,7 @@ test('brings a film to a loudness target with one gain for master, stems and ran
   const set = run('render', 'Sung', '--audio-only', '--stems', '--loudness', '-16');
   assert.equal(set.reusedDelivery, false, 'A target is a different delivery.');
   assert.deepEqual(set.meters.loudness, { targetLufs: -16, measuredLufs: plain.meters.master.loudnessLufs,
-    gainDb: Number((-16 - plain.meters.master.loudnessLufs).toFixed(2)), limited: false });
+    gainDb: Number((-16 - plain.meters.master.loudnessLufs).toFixed(2)), limiterDb: 0, limited: false });
   assert.ok(Math.abs(heard(set.output) + 16) <= 0.05, `The file reads ${heard(set.output)} LUFS.`);
   assert.ok(Math.abs(set.meters.master.loudnessLufs + 16) <= 0.05);
   assert.deepEqual(readFileSync(join(root, set.stems.direct)), readFileSync(join(root, set.output)), 'The only bus has the same gain.');
@@ -226,6 +231,28 @@ test('brings a film to a loudness target with one gain for master, stems and ran
   assert.ok(Math.abs(Math.max(...held.meters.master.peakDbfs) + 1) <= 0.01, `The peak is ${held.meters.master.peakDbfs}.`);
   assert.deepEqual(held.meters.master.clippedSamples, [0, 0]);
   assert.ok(held.meters.master.loudnessLufs < -14);
+  // One short loud passage: a limiter turns it down so that the rest can reach the target.
+  const before = run('render', 'Peaky', '--audio-only');
+  const peaky = run('render', 'Peaky', '--audio-only', '--stems', '--loudness', '-14');
+  assert.ok(-14 - before.meters.master.loudnessLufs > -1 - Math.max(...before.meters.master.peakDbfs), 'One gain alone would not reach it.');
+  assert.equal(peaky.meters.loudness.limited, false);
+  assert.ok(peaky.meters.loudness.limiterDb > 2 && peaky.meters.loudness.limiterDb <= 6, `The limiter took ${peaky.meters.loudness.limiterDb} dB.`);
+  assert.ok(Math.abs(heard(peaky.output) + 14) <= 0.15, `The file reads ${heard(peaky.output)} LUFS.`);
+  assert.ok(Math.max(...peaky.meters.master.peakDbfs) <= -0.99, `The peak is ${peaky.meters.master.peakDbfs}.`);
+  const sound = file => readFileSync(join(root, file)).subarray(44);
+  const limitedWhole = sound(peaky.output);
+  const [direct, loud] = [sound(peaky.stems.direct), sound(peaky.stems.loud)];
+  let apart = 0;
+  for (let at = 0; at < limitedWhole.length; at += 2) {
+    apart = Math.max(apart, Math.abs(direct.readInt16LE(at) + loud.readInt16LE(at) - limitedWhole.readInt16LE(at)));
+  }
+  assert.ok(apart <= 1, `The stems are turned down with the master: they sum to it within ${apart} of 32767.`);
+  const pieces = [[0, 49], [49, peaky.frames]].map(range => run('render', 'Peaky', '--audio-only', '--loudness', '-14', '--range', range.join(':')));
+  assert.deepEqual(Buffer.concat(pieces.map(piece => sound(piece.output))), limitedWhole, 'A cut inside the limited passage does not show.');
+  const pushed = run('render', 'Peaky', '--audio-only', '--loudness', '-8');
+  assert.equal(pushed.meters.loudness.limiterDb, 6, 'The limiter takes at most 6 dB.');
+  assert.equal(pushed.meters.loudness.limited, true);
+  assert.deepEqual(pushed.meters.master.clippedSamples, [0, 0]);
   for (const level of ['-4', '-41', '14', 'loud']) {
     const refused = spawnSync(process.execPath, [cli, 'render', 'Sung', '--audio-only', '--loudness', level, '--project', root], { encoding: 'utf8' });
     assert.match(refused.stderr, /--loudness takes a level from -40 to -5 LUFS/, level);

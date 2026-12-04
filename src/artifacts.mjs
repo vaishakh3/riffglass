@@ -199,7 +199,93 @@ function wavHeader(count, sampleRate) {
   return header;
 }
 
-function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter, gain = 1 } = {}) {
+// Samples each side of a peak over which the limiter eases its gain down and back: twice 10 ms.
+const limiterReach = 960;
+const limiterCeiling = 10 ** (-1 / 20);
+
+// How far the limiter turns each sample of first..last down so that the master, after `gain`, stays under -1 dBFS.
+// It depends only on the master within 20 ms of a sample, so a range gets the gains the whole film gets.
+function limiterGains(timeline, sampleRate, first, last, gain) {
+  const half = limiterReach / 2;
+  const from = first - BigInt(limiterReach) < 0n ? 0n : first - BigInt(limiterReach);
+  const lead = Number(first - from);
+  const count = Number(last - first);
+  const size = lead + count + limiterReach;
+  const master = mixSamples(timeline, sampleRate, from, from + BigInt(size));
+  if (!master) return null;
+  const needed = new Float64Array(size).fill(1);
+  let any = false;
+  for (let i = 0; i < size; i++) {
+    const level = gain * Math.max(Math.abs(master.left[i]), Math.abs(master.right[i]));
+    if (level > limiterCeiling) { needed[i] = limiterCeiling / level; any = true; }
+  }
+  if (!any) return null;
+  // The lowest gain needed within 10 ms of each sample, then its average over 10 ms each side.
+  const lowest = new Float64Array(size);
+  const queue = new Int32Array(size);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0, at = 0; at < size; at++) {
+    for (; i < size && i <= at + half; i++) {
+      while (tail > head && needed[queue[tail - 1]] >= needed[i]) tail--;
+      queue[tail++] = i;
+    }
+    while (queue[head] < at - half) head++;
+    lowest[at] = needed[queue[head]];
+  }
+  const sums = new Float64Array(size + 1);
+  for (let i = 0; i < size; i++) sums[i + 1] = sums[i] + lowest[i];
+  const gains = new Float64Array(count);
+  for (let i = 0; i < count; i++) {
+    const at = lead + i;
+    const low = at - half;
+    const high = at + half + 1;
+    // Past either end of the film there is silence, which needs no turning down.
+    gains[i] = (sums[Math.min(size, high)] - sums[Math.max(0, low)] + Math.max(0, -low) + Math.max(0, high - size)) / (limiterReach + 1);
+  }
+  return gains;
+}
+
+function mixPcm(timeline, sampleRate, first, last, { bus, meter, gain = 1, limit = false } = {}) {
+  const count = Number(last - first);
+  const mixed = mixSamples(timeline, sampleRate, first, last, bus);
+  const left = mixed?.left;
+  const right = mixed?.right;
+  if (left && gain !== 1) {
+    for (let i = 0; i < count; i++) {
+      left[i] *= gain;
+      right[i] *= gain;
+    }
+  }
+  const gains = left && limit ? limiterGains(timeline, sampleRate, first, last, gain) : null;
+  if (gains) {
+    for (let i = 0; i < count; i++) {
+      left[i] *= gains[i];
+      right[i] *= gains[i];
+    }
+  }
+  const pcm = Buffer.alloc(count * 4);
+  if (meter) {
+    const silence = left ? null : new Float64Array(count);
+    hearLoudness(meter, sampleRate, left ?? silence, right ?? silence, count);
+  }
+  if (!left) return pcm;
+  for (let i = 0; i < count; i++) {
+    if (meter) {
+      const l = Math.abs(left[i]);
+      const r = Math.abs(right[i]);
+      meter.samplePeak[0] = Math.max(meter.samplePeak[0], l);
+      meter.samplePeak[1] = Math.max(meter.samplePeak[1], r);
+      meter.clippedSamples[0] += Number(l > 1);
+      meter.clippedSamples[1] += Number(r > 1);
+    }
+    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, left[i]))), i * 4);
+    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 2 + i * 4);
+  }
+  return pcm;
+}
+
+function mixSamples(timeline, sampleRate, first, last, selected) {
   const count = Number(last - first);
   let left;
   let right;
@@ -262,31 +348,7 @@ function mixPcm(timeline, sampleRate, first, last, { bus: selected, meter, gain 
       right[i] += levels[1] * rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
     }
   }
-  if (left && gain !== 1) {
-    for (let i = 0; i < count; i++) {
-      left[i] *= gain;
-      right[i] *= gain;
-    }
-  }
-  const pcm = Buffer.alloc(count * 4);
-  if (meter) {
-    const silence = left ? null : new Float64Array(count);
-    hearLoudness(meter, sampleRate, left ?? silence, right ?? silence, count);
-  }
-  if (!left) return pcm;
-  for (let i = 0; i < count; i++) {
-    if (meter) {
-      const l = Math.abs(left[i]);
-      const r = Math.abs(right[i]);
-      meter.samplePeak[0] = Math.max(meter.samplePeak[0], l);
-      meter.samplePeak[1] = Math.max(meter.samplePeak[1], r);
-      meter.clippedSamples[0] += Number(l > 1);
-      meter.clippedSamples[1] += Number(r > 1);
-    }
-    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, left[i]))), i * 4);
-    pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 2 + i * 4);
-  }
-  return pcm;
+  return left ? { left, right } : null;
 }
 
 export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration, options) {

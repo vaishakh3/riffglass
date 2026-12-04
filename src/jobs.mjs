@@ -303,7 +303,7 @@ function sweepStaged(filename) {
   }
 }
 
-function writeMixedAudio(project, path, timeline, first, last, bus, staged, gain = 1) {
+function writeMixedAudio(project, path, timeline, first, last, bus, staged, level = {}) {
   const filename = fileInside(project.root, path, { write: true });
   const temporary = `${filename}.${randomUUID()}.tmp${staged ? '.wav' : ''}`;
   let size = 0;
@@ -312,7 +312,7 @@ function writeMixedAudio(project, path, timeline, first, last, bus, staged, gain
   try {
     const descriptor = openSync(temporary, 'wx');
     try {
-      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter, gain })) {
+      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter, ...level })) {
         writeFileSync(descriptor, block);
         digest.update(block);
         size += block.length;
@@ -339,29 +339,49 @@ function audioProfile(base, cacheKey, timeline, first, last, includeStems, loudn
 }
 
 // The one gain that brings the whole film to a loudness target. It is measured over the whole film, so a range or a
-// shot delivered alone sounds as it does in the film, and it stops short of letting a peak pass -1 dBFS.
+// shot delivered alone sounds as it does in the film. Where that gain would carry a peak past -1 dBFS a limiter turns
+// the peak down, by at most 6 dB; the gain is then raised to make up what the limiter took from the loudness.
 function loudnessGain(timeline, target) {
+  const measure = gain => {
+    const meter = createAudioMeter();
+    for (const _ of wavBlocks(timeline, audioRate, 0n, sampleBoundary(timeline.duration, audioRate), { meter, gain, limit: true })) {
+      // The mixer fills the meter as it goes.
+    }
+    return describeAudioMeter(meter);
+  };
+  const source = wavBlocksPeak(timeline);
+  if (source.loudnessLufs === null) return { measuredLufs: null, gainDb: 0, limiterDb: 0, limited: false };
+  const ceiling = 10 ** (-1 / 20) / Math.max(...source.samplePeak);
+  const most = ceiling * 10 ** (6 / 20);
+  let gain = Math.min(most, 10 ** ((target - source.loudnessLufs) / 20));
+  for (let pass = 0; gain > ceiling && pass < 4; pass++) {
+    const short = target - measure(gain).loudnessLufs;
+    if (Math.abs(short) < 0.05 || (short > 0 && gain === most)) break;
+    gain = Math.min(most, gain * 10 ** (short / 20));
+  }
+  const gainDb = Number((20 * Math.log10(gain)).toFixed(2));
+  const reached = measure(10 ** (gainDb / 20)).loudnessLufs;
+  return { measuredLufs: source.loudnessLufs, gainDb, limiterDb: Number(Math.max(0, 20 * Math.log10(gain / ceiling)).toFixed(2)),
+    limited: target - reached > 0.1 };
+}
+
+function wavBlocksPeak(timeline) {
   const meter = createAudioMeter();
   for (const _ of wavBlocks(timeline, audioRate, 0n, sampleBoundary(timeline.duration, audioRate), { meter })) {
     // The mixer fills the meter as it goes.
   }
-  const { loudnessLufs, samplePeak } = describeAudioMeter(meter);
-  if (loudnessLufs === null) return { measuredLufs: null, gainDb: 0, limited: false };
-  const wanted = 10 ** ((target - loudnessLufs) / 20);
-  const ceiling = 10 ** (-1 / 20) / Math.max(...samplePeak);
-  const gain = Math.min(wanted, ceiling);
-  return { measuredLufs: loudnessLufs, gainDb: Number((20 * Math.log10(gain)).toFixed(2)), limited: gain < wanted };
+  return describeAudioMeter(meter);
 }
 
 function writeAudioMix(project, audio, timeline, first, last, stems, staged, target) {
   const loudness = target === undefined ? undefined : { targetLufs: target, ...loudnessGain(timeline, target) };
-  const gain = loudness ? 10 ** (loudness.gainDb / 20) : 1;
-  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged, gain);
+  const level = loudness ? { gain: 10 ** (loudness.gainDb / 20), limit: loudness.limiterDb > 0 } : {};
+  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged, level);
   const outputs = [[audio.slice(6), master.metadata]];
   const meters = { master: master.meter, ...(loudness && { loudness }) };
   if (stems) {
     meters.stems = Object.fromEntries(Object.entries(stems).map(([name, path]) => {
-      const result = writeMixedAudio(project, path, timeline, first, last, name, staged, gain);
+      const result = writeMixedAudio(project, path, timeline, first, last, name, staged, level);
       outputs.push([path.slice(6), result.metadata]);
       return [name, result.meter];
     }));
