@@ -164,7 +164,7 @@ Pattern images are made by code, so a textured mesh needs no file. Each is an `i
 - `checker(size = 64, cells = 8, first = "#ffffff", second = "#20242c")`: squares, `cells` to a side, starting with `first` at the top left.
 - `stripes(size = 64, bands = 8, first = "#ffffff", second = "#20242c")`: bands running across.
 - `bricks(size = 128, rows = 8, first = "#b5523b", second = "#d8d2c4")`: bricks in `first` with joints in `second`; a brick is two rows long and `rows` is even.
-- `noise(size = 64, cells = 8, seed = 0, first = "#000000", second = "#ffffff")`: soft blotches between the two colors, `cells` to a side; another `seed` gives another image.
+- `noise(size = 64, cells = 8, seed = 0, first = "#000000", second = "#ffffff", layers = 1)`: soft blotches between the two colors, `cells` to a side; another `seed` gives another image. `layers` from 2 to 6 adds finer blotches on top, each layer with twice the cells and half the strength, for stone, clouds or dirt; the finest layer needs 2 pixels or more per cell.
 - `relief(texture, depth = 2)`: a normal map for `withNormalMap` from any square image's brightness. Light stands `depth` texels above dark; a negative depth sinks it instead, as for the joints of a brick wall.
 
 `size` is 16, 32, 64, 128, 256 or 512, and the count must divide it evenly, leaving 2 pixels or more each. These images count toward a target's texture budget like any other.

@@ -1059,6 +1059,8 @@ input bands: Texture = stripes(16, 4, "#ffffff", "#000000")
 input wall: Texture = bricks(32, 4, "#804020", "#c0c0c0")
 input cloud: Texture = noise(64, 8, 3)
 input other: Texture = noise(64, 8, 4)
+input coarse: Texture = noise(64, 4, 3)
+input layered: Texture = noise(64, 4, 3, "#000000", "#ffffff", 4)
 input bumps: Texture = relief(bands, 2)
 const slab = box(1m, 1m, 1m).paint("#ffffff")
 const Tiles = slab.withTexture(tiles)
@@ -1066,8 +1068,10 @@ const Bands = slab.withTexture(bands)
 const Wall = slab.withTexture(wall)
 const Cloud = slab.withTexture(cloud)
 const Other = slab.withTexture(other)
+const Coarse = slab.withTexture(coarse)
+const Layered = slab.withTexture(layered)
 const Bumps = slab.withTexture(bumps)
-${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Bumps'].map(name => `export ${name} to "${name}.glb"`).join('\n')}
+${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Coarse', 'Layered', 'Bumps'].map(name => `export ${name} to "${name}.glb"`).join('\n')}
 `;
   writeFileSync(join(root, 'main.rg'), source);
   const project = loadProject(root);
@@ -1097,6 +1101,18 @@ ${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Bumps'].map(name => `export ${na
   }
   assert.notEqual(cloud.id, other.id);
   assert.equal(hash(cloud.pixels), hash(image('Cloud').pixels));
+  // Layers add finer blotches: a pixel lies further from the mean of its two neighbours than in the one-layer image, and the image still repeats and is the same each run.
+  const [coarse, layered] = [image('Coarse'), image('Layered')];
+  const rough = made => {
+    let sum = 0;
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) sum += Math.abs(at(made, (x + 1) % 64, y)[0] - 2 * at(made, x, y)[0] + at(made, (x + 63) % 64, y)[0]);
+    return sum / 4096;
+  };
+  assert.ok(rough(layered) > rough(coarse) * 1.5, `Layered noise bends by ${rough(layered)}, one layer by ${rough(coarse)}.`);
+  for (let step = 0; step < 64; step++) {
+    assert.ok(Math.abs(at(layered, 63, step)[0] - at(layered, 0, step)[0]) < 48 && Math.abs(at(layered, step, 63)[0] - at(layered, step, 0)[0]) < 48, `Layered noise does not meet itself at ${step}.`);
+  }
+  assert.equal(hash(layered.pixels), hash(image('Layered').pixels));
   // A relief is flat inside a band and leans away from the light band at each edge. Rows run down, v runs up.
   const bumps = image('Bumps');
   assert.deepEqual(at(bumps, 5, 1), [128, 128, 255]);
@@ -1108,7 +1124,7 @@ ${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Bumps'].map(name => `export ${na
     const next = loadProject(root);
     next.plan(next.target('Out'));
   };
-  for (const body of ['checker(100, 4)', 'checker(64, 5)', 'checker(64, 64)', 'bricks(64, 1)', 'noise(64, 8, -1)', 'checker(64, 8, "red")', 'relief(checker(64, 8), 0)']) {
+  for (const body of ['checker(100, 4)', 'checker(64, 5)', 'checker(64, 64)', 'bricks(64, 1)', 'noise(64, 8, -1)', 'noise(64, 8, 0, "#000000", "#ffffff", 0)', 'noise(64, 8, 0, "#000000", "#ffffff", 7)', 'noise(64, 8, 0, "#000000", "#ffffff", 4)', 'checker(64, 8, "red")', 'relief(checker(64, 8), 0)']) {
     assert.throws(mistake(`input made: Texture = ${body}`), error => error.code === 'RG302', body);
   }
   assert.throws(mistake('const made = checker(64, 8)'), error => error.code === 'RG208');
