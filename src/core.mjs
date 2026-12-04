@@ -1523,6 +1523,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         switch (node.name) {
           case 'length': return target.length;
           case 'at': return a >= 0 && a < target.length ? { variant: 'Some', values: [target[a]] } : { variant: 'None', values: [] };
+          case 'map':
+          case 'filter':
+            charge(target.length, node.loc);
+            return node.name === 'map' ? target.map(item => a(item)) : target.filter(item => a(item));
           case 'append':
             if (target.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.');
             if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);

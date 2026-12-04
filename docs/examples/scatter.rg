@@ -16,11 +16,7 @@ fn rock(seed: Int, index: Int) -> Mesh {
 }
 
 asset rockField(count: Int, seed: Int) -> Mesh {
-    var rocks: List<Mesh> = []
-    for index in range(count) {
-        rocks = rocks.append(rock(seed, index))
-    }
-    return merge(rocks).namedPart("rocks")
+    return merge(range(count).map(index => rock(seed, index))).namedPart("rocks")
 }
 
 const fieldSeed: Int = control(7, min = 0, max = 9999, step = 1, label = "Field seed")

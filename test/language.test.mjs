@@ -259,3 +259,34 @@ test('a project declaration wins over a built-in of the same name', () => {
   assert.equal(run('fn cone(a: Int) -> Int { return a + 1 }\nconst far = cone(2)\nconst Output = far'), 3);
   assert.equal(run('const sphere = 4\nconst Output = sphere + 1'), 5);
 });
+
+test('maps and filters a list with a function of one element', () => {
+  assert.deepEqual(evaluate(`
+    record Peak(height: Length, wide: Bool)
+    fn peaks(scale: Float) -> List<Peak> {
+        let floor = 2
+        return range(6).filter(index => index % 2 == 0 && index >= floor)
+            .map(index => Peak(height = 1m * index * scale, wide = index > 2))
+    }
+    fn heights(scale: Float) -> List<Length> { return peaks(scale).filter(peak => peak.wide).map(peak => peak.height) }
+    fn grid() -> List<List<Int>> { return range(2).map(row => range(3).map(column => row * 3 + column)) }
+    fn total() -> Int {
+        var sum = 0
+        for row in grid() { for cell in row.filter(cell => cell != 4) { sum = sum + cell } }
+        return sum
+    }
+    const Output = heights(0.5).length() * 100 + total()
+  `), 111);
+  const fails = (body, code, message) => assert.throws(() => evaluate(`fn f() -> List<Int> { ${body} } const Output = f()`), error => {
+    assert.equal(error.code, code);
+    assert.match(error.message, message);
+    return true;
+  });
+  fails('return [1, 2].filter(item => item + 1)', 'RG204', /Bool/);
+  fails('return [1, 2].map(item => item > 1)', 'RG204', /List<Bool>|Bool/);
+  fails('return [1, 2].map(2)', 'RG206', /map takes one function of an element/);
+  fails('return [1, 2].filter()', 'RG206', /filter takes one function of an element/);
+  fails('let item = 3 return [1, 2].map(item => item)', 'RG202', /Repeated local item/);
+  fails('return [1, 2].map(item => missing)', 'RG205', /missing/);
+  assert.throws(() => evaluate('fn f() -> Int { var n = 0 while true { n = n + range(4096).map(i => i).length() } return n } const Output = f()'), { code: 'RG303' });
+});
