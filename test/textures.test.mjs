@@ -1113,3 +1113,80 @@ ${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Bumps'].map(name => `export ${na
   }
   assert.throws(mistake('const made = checker(64, 8)'), error => error.code === 'RG208');
 });
+
+test('repeatTextures() repeats an image across a part, in the film renderer, WebGL and a GLB read back', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(tiles), width: 2, height: 2, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), tiles]);
+  const swatch = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(swatch, bytes);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8') + `
+input swatch: Texture = textureFile("${swatch}")
+const Tiled = plain.withTexture(swatch).repeatTextures(4, 2)
+const SoftTiled = Tiled.smoothTextures()
+const Bumpy = plain.material(0.6, 0.5).withNormalMap(dents).repeatTextures(3)
+fn facing(mesh: Mesh) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m))], camera, background = "#000000")
+        .lit(point3(0m, 0m, 1m), sun = "#ffffff", sunStrength = 1, sky = "#ffffff", skyStrength = 0)
+}
+video Repeated { sequence [sceneShot(facing(Tiled), 1s), sceneShot(facing(SoftTiled), 1s), sceneShot(scene(Bumpy, 15deg), 1s), sceneShot(scene3d([object3d("panel", Tiled, point3(0m, 0m, 0m))], camera), 1s)] }
+export Repeated to "repeated.mp4" at 30fps
+export Tiled to "tiled.glb"
+`;
+  writeFileSync(join(root, 'main.rg'), source);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Repeated')).value);
+  const film = time => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(time)));
+    return (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  // The panel covers x 40 to 120 and y 20 to 100, so the 2 by 2 image shows 4 times across and twice down:
+  // a texel is 10 pixels wide and 20 tall. Under a sun square to it at strength 1 a pixel shows its texel's color.
+  const texel = (x, y) => {
+    const [column, row] = [Math.floor((x - 40) / 10) % 2, Math.floor((y - 20) / 20) % 2];
+    return [0, 1, 2].map(channel => tiles[(row * 2 + column) * 4 + channel]);
+  };
+  const spots = [[45, 30], [55, 30], [65, 50], [75, 70], [85, 90], [95, 30], [105, 70], [115, 90]];
+  const sharp = film(0.5);
+  for (const [x, y] of spots) {
+    const [seen, wanted] = [sharp(x, y), texel(x, y)];
+    assert.ok(seen.every((value, channel) => Math.abs(value - wanted[channel]) <= 1), `Film at ${x},${y}: ${seen}, expected ${wanted}`);
+  }
+  // Blended texels wrap as well: the leftmost pixel's centre is 0.05 of a texel inside the first texel, so it is
+  // 0.55 of the first and 0.45 of the last, not the first held.
+  const edge = film(1.5)(40, 30);
+  const mixed = [0, 1, 2].map(channel => tiles[channel] * 0.55 + tiles[4 + channel] * 0.45);
+  assert.ok(edge.every((value, channel) => Math.abs(value - mixed[channel]) <= 5), `The wrapped edge is ${edge}, expected about ${mixed}`);
+
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const times = [0.5, 1.5, 2.5, 3.5];
+  const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
+  for (const [index, picture] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(picture));
+    const soft = film(times[index]);
+    for (const [x, y] of spots) {
+      const [hard, wanted] = [[0, 1, 2].map(channel => raw[y * stride + x * size + channel]), soft(x, y)];
+      assert.ok(hard.every((value, channel) => Math.abs(value - wanted[channel]) <= 3), `Shot ${index} at ${x},${y}: WebGL ${hard}, film ${wanted}`);
+    }
+  }
+
+  const artifact = readFileSync(join(root, build(project, project.target('Tiled')).output));
+  const validation = await validator.validateBytes(artifact);
+  assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
+  const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
+  assert.deepEqual(document.textures, [{ source: 0, sampler: 2 }]);
+  assert.deepEqual(document.samplers[2], { magFilter: 9728, minFilter: 9728, wrapS: 10497, wrapT: 10497 });
+  // Read back, the coordinates fit 0 to 1 again and the part repeats by the same counts.
+  const { importGlb } = await import('../src/gltf-import.mjs');
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const { decodeStill } = await import('../src/ingest.mjs');
+  const parts = importGlb(artifact, undefined, image => decodeStill(image, 512), textureFromPixels);
+  assert.deepEqual(parts.map(part => part.repeat), [[4, 2]]);
+  assert.ok(parts[0].uvs.flat(2).every(value => value >= 0 && value <= 1));
+  assert.deepEqual([Math.min(...parts[0].uvs.flat().map(uv => uv[0])), Math.max(...parts[0].uvs.flat().map(uv => uv[0]))], [0, 1]);
+
+  writeFileSync(join(root, 'main.rg'), source.replace('repeatTextures(3)', 'repeatTextures(65)'));
+  assert.throws(() => { const broken = loadProject(root); broken.plan(broken.target('Repeated')); }, error => error.code === 'RG302' && /up to 64/.test(error.message));
+});

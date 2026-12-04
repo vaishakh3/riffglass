@@ -42,12 +42,12 @@ export Bracket to "bracket.glb"
   ['Images from code', `// Pattern images are made by code, so a textured scene needs no files.
 input wall: Texture = bricks(128, 8)
 input wallBumps: Texture = relief(wall, -3)
-input tiles: Texture = checker(64, 4, "#e8e0d0", "#3a5a78")
+input tiles: Texture = checker(64, 2, "#e8e0d0", "#3a5a78")
 input stone: Texture = noise(128, 8, 3, "#5a4632", "#c8a878")
 input stoneBumps: Texture = relief(stone, 6)
 
 const Wall = box(2m, 2m, 0.2m).paint("#ffffff").withTexture(wall).withNormalMap(wallBumps).smoothTextures()
-const Floor = box(8m, 0.1m, 8m).paint("#ffffff").withTexture(tiles).smoothTextures()
+const Floor = box(8m, 0.1m, 8m).paint("#ffffff").withTexture(tiles).repeatTextures(4).smoothTextures()
 const Rock = sphere(0.8m).paint("#ffffff").smooth().withTexture(stone).withNormalMap(stoneBumps).smoothTextures()
 
 video Yard {

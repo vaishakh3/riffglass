@@ -30,6 +30,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     out vec3 worldPoint;
     out float viewDepth;
     out vec2 texcoord;
+    uniform vec2 tiling;
 
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
@@ -44,7 +45,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       worldNormal = n;
       faceNormal = n;
       worldPoint = world;
-      texcoord = uv;
+      texcoord = uv * tiling;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
       float depth = dot(forward, delta);
@@ -395,7 +396,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
-  const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'lit',
+  const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
     'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -532,8 +533,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   // `color` says the image holds color, whose half-size copies are averaged as light.
+  // One GPU texture per image, filter and wrap: a part with repeatTextures() reads past the edge into the image again.
+  let wraps = false;
   function bindMap(map, soft, color = false) {
-    const id = soft ? `${map.id}:soft${color ? ':color' : ''}` : map.id;
+    const id = (soft ? `${map.id}:soft${color ? ':color' : ''}` : map.id) + (wraps ? ':wrap' : '');
     let texture = maps.get(id);
     if (texture) {
       maps.delete(id);
@@ -548,8 +551,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       for (const [level, { width, height, pixels }] of (soft ? graphics.mipLevels(map, color) : [{ ...map, pixels: graphics.texturePixels(map) }]).entries()) {
         gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       }
@@ -691,7 +694,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
-      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft } of ranges) {
+      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat } of ranges) {
+        wraps = Boolean(repeat);
+        gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
         gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
         for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
           if (!light || !map) continue;

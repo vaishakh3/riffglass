@@ -1714,6 +1714,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           });
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
         case 'smoothTextures': return target.map(part => ({ ...part, soft: true }));
+        case 'repeatTextures': {
+          const up = b === 0 ? a : b;
+          if (![a, up].every(count => Number.isFinite(count) && count > 0 && count <= 64)) fault('RG302', 'repeatTextures() takes counts above 0 and up to 64.', node.loc);
+          return target.map(({ repeat, ...part }) => a === 1 && up === 1 ? part : { ...part, repeat: [a, up] });
+        }
         case 'withSurfaceMap':
         case 'surfacePart':
         case 'withGlowMap':
