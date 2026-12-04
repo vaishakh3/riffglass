@@ -141,6 +141,15 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   assert.ok((await picture()).drawn > 0.01);
 
+  // A function may call itself 64 deep in this browser, through thirty-two brackets a call, and one deeper is refused by name.
+  const deep = calls => `fn down(n: Int) -> Int {\n    if n == 0 { return 0 }\n    return ${'(0 + '.repeat(32)}1 + down(n - 1)${')'.repeat(32)}\n}\nconst A = box(1m, 0.03m * down(${calls - 1}), 1m)\nexport A to "a.glb"`;
+  await page.fill('#source', deep(64));
+  await settled();
+  assert.ok((await picture()).drawn > 0.01);
+  await page.fill('#source', deep(65));
+  await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
+  assert.match(await page.textContent('#problem'), /^RG303 line 1: Calls are nested more than 64 deep in down\./);
+
   // A new edit stops a recipe that is still running instead of waiting behind it, and the last picture stays meanwhile.
   await page.fill('#source', 'const B = sphere(1m)\nexport B to "b.glb"');
   await settled();
