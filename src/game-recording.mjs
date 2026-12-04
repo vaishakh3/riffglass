@@ -70,8 +70,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     if (stage) {
       const { view, background, objects, light } = snapshot.scene;
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(({ id, mesh: shown, full, position, yaw, scale, rig }) => {
-        const mesh = full ?? shown;
+      samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, position, yaw, scale, rig }) => {
+        // A mesh with keyed shapes is stored once at rest; each tick holds its amounts.
+        const mesh = shaped?.rest ?? full ?? shown;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {
@@ -81,7 +82,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
         } else if (objectRigs.get(id) !== rig && !core.sameRigidRig(objectRigs.get(id), rig)) {
           throw new Diagnostic('RG405', `Recorded object ${id} changed its rigid rig or sockets during the take.`);
         }
-        return [id, meshIndex(mesh), ...position, yaw, scale];
+        return [id, meshIndex(mesh), ...position, yaw, scale, ...(shaped ? [shaped.amounts] : [])];
       }), ...(light ? [light] : [])]);
     } else {
       if ((count += snapshot.tiles.length) > maximumTiles) throw new Diagnostic('RG405', 'The grid take exceeds 128,000 captured tiles.');
