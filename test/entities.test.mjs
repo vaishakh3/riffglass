@@ -168,6 +168,29 @@ function swarm(t) {
   return loadProject(root);
 }
 
+test('a game step may call a function that calls itself, within the depth and the tick budget', async t => {
+  const { examples } = await import('../playground/examples.mjs');
+  const collect = examples.find(([name]) => name === 'A game to play')[1];
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-recursion-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'game');
+  const play = (helper, extra) => {
+    writeFileSync(join(root, 'main.rg'), `${helper}\n${collect.replace('var found = run.found', `var found = run.found + ${extra}`)}`);
+    const { value, evaluator } = loadProject(root).game('Collect');
+    const world = core.makeAuthoredGame(value, evaluator);
+    for (let tick = 0; tick < 5; tick++) world.step({ right: true });
+    return world.snapshot().state;
+  };
+  const down = 'fn down(n: Int) -> Int { if n == 0 { return 0 } return 1 + down(n - 1) }';
+  const still = play('', '0');
+  assert.deepEqual(play(down, 'down(40) - 40'), still);
+  assert.throws(() => play(down, 'down(64) - 64'), { code: 'RG303', message: /nested more than 64 deep in down/ });
+  // A tick has a smaller budget than a constant: fib(25) fits in neither, fib(12) fits in a tick.
+  const fib = 'fn fib(n: Int) -> Int { if n < 2 { return n } return fib(n - 1) + fib(n - 2) }';
+  assert.deepEqual(play(fib, 'fib(12) - 144'), still);
+  assert.throws(() => play(fib, 'fib(25) * 0'), { code: 'RG303', message: 'Evaluation budget exhausted.' });
+});
+
 test('plays Swarm from its store: a bot takes gems, drones freeze, saves restore and replays agree', t => {
   const project = swarm(t);
   const plan = project.game('Swarm');
