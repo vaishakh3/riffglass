@@ -112,6 +112,19 @@ The levels cut a Riffglass frame by 62% (2.6 times as many frames) for a tenth o
 
 [T4, dense](lit-scene-dense-4k-t4.json) · [T4, levels of detail](lit-scene-detail-4k-t4.json)
 
+## Slanted-surface texture filtering
+
+`npm run benchmark:slant -- --chrome <path> --gpu` draws one 60 m floor running to the horizon with all five images on it (color, normal, surface, glow, shade; 512 pixels each, `smoothTextures()`), lit by a sun and a sky without shadows. It draws the floor with the shipped shader (up to 8 reads per image per pixel), with the cap set to 1 (the shader before slanted filtering) and with the cap set to 64 as a control. Median milliseconds per frame over 50 batches of 50 frames on an NVIDIA Tesla T4 through ANGLE Vulkan, 5th to 95th percentile in brackets:
+
+| Size | 1 read | 8 reads (shipped) | 64 reads |
+|---|---|---|---|
+| 3840×2160 | 0.78 (0.76–0.81) | 0.90 (0.87–0.93) | 1.24 (1.21–1.28) |
+| 1920×1080 | 0.23 (0.21–0.28) | 0.26 (0.25–0.35) | 0.38 (0.36–0.43) |
+
+Slanted filtering adds about 0.12 ms to a 4K frame of this scene, 15%. This is one scene on one graphics card, one run per size; the floor covers about half the picture, and most of it is not stretched enough to use all 8 reads. No integrated or mobile graphics were timed.
+
+[T4, 4K](slant-filtering-4k-t4.json) · [T4, 1080p](slant-filtering-1080p-t4.json)
+
 ## Static GLB export
 
 ```sh
