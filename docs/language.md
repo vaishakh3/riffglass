@@ -469,7 +469,7 @@ What each format drops from the source, and how damaged inputs are reported, is 
 | GLB | Indexed static colored triangles with shared position and normal buffers, right-handed Y-up meters, positive Z forward in the game |
 | Collision JSON | Per-part axis-aligned boxes in source coordinates and mesh bounds |
 | PNG atlas | Eight evenly spaced directions in RGBA8 with angle, rectangle, and pixel pivot metadata |
-| Standalone HTML | WebGL2 chase and sprite previews, with MSAA on the chase view where available. Software Canvas fallback. Keyboard, touch and gamepad input, take download, and local best times. |
+| Standalone HTML | WebGL2 chase and sprite previews, with MSAA on the chase view where available. Software Canvas fallback. Keyboard, touch and gamepad input, take download, and local best times. A Rally page keeps the gate times of the best finished run in the browser, shows the gap at each gate while driving, and lists every gate against that run at the finish. |
 | PNG frames and WAV | Random access RGBA8 frames and signed 16-bit interleaved stereo PCM at 48 kHz |
 | WAV stems | Per-bus 48 kHz stereo PCM with the exact sample range of the master and pre-clamp peak and clipping measurements |
 | MP4 | FFmpeg H.264 and AAC-LC, sRGB to BT.709 transfer conversion and limited-range yuv420p, with PNG and WAV intermediates available |
