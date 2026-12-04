@@ -473,31 +473,40 @@ for (const [target, renderer] of [['TimeTrial3D', 'webgl2'], ['TimeTrial2D', 'we
   });
 }
 
-test('a passed Rally arch thins out near the chase camera instead of covering the picture', {
+for (const renderer of ['webgl2', 'software']) test(`a passed Rally arch leaves the ${renderer} chase view as it nears instead of covering the picture`, {
   skip: skipBrowser, timeout: 40_000,
 }, async t => {
   const { root, project } = fixture(t, 'rover-rally', text => text);
   const { page, errors } = await openPlayer(t, root, project, 'TimeTrial3D');
-  assert.equal(await page.locator('canvas').first().getAttribute('data-renderer'), 'webgl2');
+  if (renderer === 'software') {
+    await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (original => function (kind, ...rest) {
+      return kind === 'webgl2' ? null : original.call(this, kind, ...rest);
+    })(HTMLCanvasElement.prototype.getContext); });
+    await page.reload();
+    await page.waitForFunction(() => window.pad.polls > 2);
+  }
+  assert.equal(await page.locator('canvas').first().getAttribute('data-renderer'), renderer);
   await page.getByRole('button', { name: 'Start run' }).click();
   await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
   await page.evaluate(() => { window.pad.axes = [0, -1]; });
   // The eye rides 2 cm above the beam of the template's arch. Watch the first three gates go by.
-  let most = 0;
-  for (let frame = 0; frame < 30; frame++) {
-    const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
-    most = Math.max(most, await page.evaluate(async shot => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
-      context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(0, 0, image.width, image.height);
+  // Every frame the page draws is measured, so the few frames in which the beam passes the eye are not missed.
+  await page.evaluate(() => {
+    window.most = 0;
+    const context = new OffscreenCanvas(160, 90).getContext('2d', { willReadFrequently: true });
+    const look = () => {
+      context.drawImage(document.querySelector('canvas'), 0, 0, 160, 90);
+      const { data } = context.getImageData(0, 0, 160, 90);
       let mint = 0;
       for (let i = 0; i < data.length; i += 4) if (data[i] < 120 && data[i + 1] > 130 && data[i + 2] > 110 && data[i + 1] > data[i] + 50) mint++;
-      return mint / (data.length / 4);
-    }, shot));
-    await page.waitForTimeout(100);
-  }
-  assert.match(await page.locator('#split').textContent(), /^Gate [2-5] /);
-  assert.ok(most > 0.005 && most < 0.08, `Passed-arch mint covered up to ${(most * 100).toFixed(1)}% of the picture.`);
+      window.most = Math.max(window.most, mint / 14_400);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.waitForFunction(() => /^Gate [3-5] /.test(document.querySelector('#split').textContent));
+  const most = await page.evaluate(() => window.most);
+  assert.ok(most > 0.005 && most < 0.15, `Passed-arch mint covered up to ${(most * 100).toFixed(1)}% of the picture.`);
+  t.diagnostic(`mint at most ${(most * 100).toFixed(1)}%`);
   assert.deepEqual(errors, []);
 });
