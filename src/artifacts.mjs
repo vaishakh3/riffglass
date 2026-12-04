@@ -44,7 +44,7 @@ export function meshBuffers(mesh) {
   const vertices = new Map();
   const positions = [];
   const normals = [];
-  const uvs = mesh.some(part => part.texture || part.uvs) ? [] : undefined;
+  const uvs = mesh.some(part => part.texture || part.normalMap || part.uvs) ? [] : undefined;
   const defaultUv = [0, 0];
   const skin = mesh[0]?.skin;
   const joints = skin && [];
@@ -54,9 +54,11 @@ export function meshBuffers(mesh) {
   for (const part of mesh) {
     const base = part.key ? `${part.key}:${part.color}` : part.color;
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
-    const group = part.texture ? `${surface}:${part.texture.id}` : part.uvs ? `${surface}:unwrapped` : surface;
+    const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs ? `${surface}:unwrapped` : surface;
+    const group = part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped;
     if (!groups.has(group)) groups.set(group, {
       color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
+      ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
       ...(part.material && { material: part.material }), ...(part.uvs && { unwrapped: true }), indices: [],
     });
     const { indices } = groups.get(group);
@@ -92,7 +94,9 @@ export function meshBuffers(mesh) {
     }
   }
   const Index = vertices.size <= 65535 ? Uint16Array : Uint32Array;
+  const tangents = [...groups.values()].some(group => group.normalMap) && vertexTangents(positions, normals, uvs, [...groups.values()]);
   return {
+    ...(tangents && { tangents }),
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     ...(uvs && { uvs: Float32Array.from(uvs) }),
@@ -102,6 +106,49 @@ export function meshBuffers(mesh) {
   };
 }
 
+// glTF tangents for the triangles that carry a normal map: at each point, the direction in which u grows, square to
+// the normal, with w telling whether the image's up (falling v) lies to the left of it or the right.
+function vertexTangents(positions, normals, uvs, groups) {
+  const count = positions.length / 3;
+  const along = new Float64Array(count * 3);
+  const up = new Float64Array(count * 3);
+  for (const { normalMap, indices } of groups) {
+    if (!normalMap) continue;
+    for (let at = 0; at < indices.length; at += 3) {
+      const [a, b, c] = [indices[at], indices[at + 1], indices[at + 2]];
+      const [u1, v1, u2, v2] = [uvs[b * 2] - uvs[a * 2], uvs[b * 2 + 1] - uvs[a * 2 + 1], uvs[c * 2] - uvs[a * 2], uvs[c * 2 + 1] - uvs[a * 2 + 1]];
+      const area = u1 * v2 - u2 * v1;
+      if (Math.abs(area) < 1e-12) continue;
+      for (let axis = 0; axis < 3; axis++) {
+        const [e1, e2] = [positions[b * 3 + axis] - positions[a * 3 + axis], positions[c * 3 + axis] - positions[a * 3 + axis]];
+        for (const point of [a, b, c]) {
+          along[point * 3 + axis] += (e1 * v2 - e2 * v1) / area;
+          up[point * 3 + axis] -= (e2 * u1 - e1 * u2) / area;
+        }
+      }
+    }
+  }
+  const tangents = new Float32Array(count * 4);
+  for (let point = 0; point < count; point++) {
+    const normal = [0, 1, 2].map(axis => normals[point * 3 + axis]);
+    let tangent = [0, 1, 2].map(axis => along[point * 3 + axis]);
+    const lean = tangent[0] * normal[0] + tangent[1] * normal[1] + tangent[2] * normal[2];
+    tangent = tangent.map((value, axis) => value - normal[axis] * lean);
+    if (!(Math.hypot(...tangent) > 1e-9)) {
+      // A point no mapped triangle uses still needs a unit tangent square to its normal.
+      const axis = Math.abs(normal[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const spare = axis[0] * normal[0] + axis[1] * normal[1] + axis[2] * normal[2];
+      tangent = axis.map((value, index) => value - normal[index] * spare);
+    }
+    const length = Math.hypot(...tangent);
+    tangent = tangent.map(value => value / length);
+    const side = [normal[1] * tangent[2] - normal[2] * tangent[1], normal[2] * tangent[0] - normal[0] * tangent[2], normal[0] * tangent[1] - normal[1] * tangent[0]];
+    const turn = side[0] * up[point * 3] + side[1] * up[point * 3 + 1] + side[2] * up[point * 3 + 2];
+    tangents.set([...tangent, turn < 0 ? -1 : 1], point * 4);
+  }
+  return tangents;
+}
+
 export function linearColor(hex) {
   return [1, 3, 5].map(index => {
     const value = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
@@ -109,7 +156,7 @@ export function linearColor(hex) {
   });
 }
 
-export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joints, weights: weighting }, name) {
+export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting }, name) {
   const buffers = [];
   const bufferViews = [];
   const accessors = [];
@@ -146,6 +193,7 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joi
     NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
   };
   const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
+  const tangent = tangents && accessor(tangents, 'VEC4', 4, 5126, 34962);
   const nodes = [{ name, mesh: 0 }];
   const roots = [0];
   let skins;
@@ -203,11 +251,12 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joi
     if (clips.length) animations = clips;
   }
 
-  for (const { color, indices, key, texture, material, unwrapped } of groups) {
+  for (const { color, indices, key, texture, normalMap, normalScale, material, unwrapped } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
-    if (texture && !textureIds.has(texture.id)) {
-      textureIds.set(texture.id, images.length);
-      const bytes = png({ width: texture.width, height: texture.height, pixels: graphics.texturePixels(texture) });
+    for (const map of [texture, normalMap]) {
+      if (!map || textureIds.has(map.id)) continue;
+      textureIds.set(map.id, images.length);
+      const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
       images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
     }
     materials.push({
@@ -216,11 +265,12 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joi
         metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
         ...(texture && { baseColorTexture: { index: textureIds.get(texture.id) } }),
       },
+      ...(normalMap && { normalTexture: { index: textureIds.get(normalMap.id), ...(normalScale !== 1 && { scale: normalScale }) } }),
       ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
       ...extras,
     });
     primitives.push({
-      attributes: texture || unwrapped ? { ...attributes, TEXCOORD_0: texcoord } : attributes,
+      attributes: texture || normalMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,
       indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
       ...extras,
@@ -252,14 +302,14 @@ export function encodeGlb({ positions, normals, uvs, groups, min, max, skin, joi
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();
   const textures = new Map();
-  for (const { key, color, texture } of mesh) {
-    if (texture) textures.set(texture.id, { id: texture.id, width: texture.width, height: texture.height });
+  for (const { key, color, texture, normalMap } of mesh) {
+    for (const map of [texture, normalMap]) if (map) textures.set(map.id, { id: map.id, width: map.width, height: map.height });
     if (!key) continue;
     if (!parts.has(key)) parts.set(key, { key, pieces: 0, colors: new Set() });
     const part = parts.get(key);
     part.pieces++;
     part.colors.add(color);
-    if (texture) (part.textures ??= new Set()).add(texture.id);
+    for (const map of [texture, normalMap]) if (map) (part.textures ??= new Set()).add(map.id);
   }
   return {
     units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,

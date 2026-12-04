@@ -426,11 +426,11 @@ export function createCore(collisionFactory = createCollision3d) {
   function packTextureMeshes(meshes) {
     const assets = new Map();
     const packed = meshes.map(mesh => {
-      if (!mesh.some(part => part.texture)) return mesh;
+      if (!mesh.some(part => part.texture || part.normalMap)) return mesh;
       return mesh.map(part => {
-        if (!part.texture) return part;
-        assets.set(part.texture.id, part.texture);
-        return { ...part, texture: part.texture.id };
+        if (!part.texture && !part.normalMap) return part;
+        for (const map of [part.texture, part.normalMap]) if (map) assets.set(map.id, map);
+        return { ...part, ...(part.texture && { texture: part.texture.id }), ...(part.normalMap && { normalMap: part.normalMap.id }) };
       });
     });
     return { meshes: packed, ...(assets.size && { textures: [...assets.values()] }) };
@@ -439,7 +439,9 @@ export function createCore(collisionFactory = createCollision3d) {
   function hydrateTextureMeshes(meshes, textures = []) {
     if (!textures.length) return meshes;
     const assets = new Map(textures.map(texture => [texture.id, texture]));
-    return meshes.map(mesh => mesh.map(part => part.texture ? { ...part, texture: assets.get(part.texture) } : part));
+    return meshes.map(mesh => mesh.map(part => part.texture || part.normalMap ? {
+      ...part, ...(part.texture && { texture: assets.get(part.texture) }), ...(part.normalMap && { normalMap: assets.get(part.normalMap) }),
+    } : part));
   }
 
   function track(gates, width, finish, seed) {
@@ -1516,6 +1518,19 @@ export function createCore(collisionFactory = createCollision3d) {
             return { ...part, key };
           });
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
+        case 'withNormalMap':
+        case 'normalPart': {
+          const [map, strength] = node.name === 'withNormalMap' ? [a, b] : [b, c];
+          if (!Number.isFinite(strength) || strength < 0 || strength > 4) fault('RG302', 'A normal map strength must be from 0 to 4.', node.loc);
+          if (node.name === 'withNormalMap') return target.map(part => ({ ...part, normalMap: map, normalScale: strength }));
+          if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
+          if (!target.some(part => part.key === a)) {
+            const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
+            fault('RG430', `Material override refers to missing mesh part ${a}.`, node.loc,
+              [`Available keys: ${keys.slice(0, 16).join(', ') || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
+          }
+          return target.map(part => part.key === a ? { ...part, normalMap: map, normalScale: strength } : part);
+        }
         case 'paintPart':
         case 'texturePart': {
           if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
