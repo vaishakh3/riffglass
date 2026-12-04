@@ -475,6 +475,24 @@ test('== and != compare records, enums, lists, options and results all the way d
   const long = 'fn many(times: Int) -> Int {\n var count = 0\n let a = range(4000)\n let b = range(4000)\n for i in range(times) { if a == b { count = count + 1 } }\n return count\n}';
   assert.equal(run(`${long}\nconst Output = many(20)`), 20);
   assert.throws(() => run(`${long}\nconst Output = many(200)`), { code: 'RG303', message: 'Evaluation budget exhausted.' });
+  // A function may ask for a type parameter that can be compared, and is then held to it where it is called.
+  const generic = `
+    fn contains<T: Equal>(items: List<T>, wanted: T) -> Bool {
+        for item in items { if item == wanted { return true } }
+        return false
+    }
+    fn both<T: Equal>(a: List<T>, b: List<T>) -> Bool { return a == b && a.at(0) != Option.None() }
+    fn twice<T: Equal>(items: List<T>, wanted: T) -> Bool { return contains(items, wanted) && contains([items], items) }`;
+  assert.equal(run(`${generic}\nconst Output = contains([stop("a"), stop("b")], stop("b"))`), true);
+  assert.equal(run(`${generic}\nconst Output = contains([1m, 2m], 3m)`), false);
+  assert.equal(run(`${generic}\nconst Output = twice(["a", "b"], "b")`), true);
+  assert.equal(run(`${generic}\nconst Output = both([1, 2], [1, 2])`), true);
+  assert.throws(() => run(`${generic}\nconst Output = contains([box(1m, 1m, 1m)], box(1m, 1m, 1m))`),
+    { code: 'RG207', message: 'T must be a type that == can compare, and Mesh is not.' });
+  assert.throws(() => run(`${generic}\nfn loose<U>(items: List<U>, wanted: U) -> Bool { return contains(items, wanted) }\nconst Output = loose([1], 1)`),
+    { code: 'RG207', message: 'T must be a type that == can compare, and U is not.' });
+  assert.throws(() => run('fn odd<T: Ordered>(a: T) -> T { return a }\nconst Output = odd(1)'), { code: 'RG203', message: /limited to Equal/ });
+  assert.throws(() => run('record Box<T: Equal>(item: T)\nconst Output = 1'), { code: 'RG101' });
   // Order is still for numbers and quantities only.
   assert.throws(() => run('const Output = [1] < [2]'), { code: 'RG207' });
 });
