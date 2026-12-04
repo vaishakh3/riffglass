@@ -433,6 +433,13 @@ test('meters and delivers a named effects stem for a recorded game through MCP',
     assert.equal(stem.mimeType, 'audio/wav');
     const bytes = await client.readResource({ uri: stem.uri });
     assert.deepEqual(Buffer.from(bytes.contents[0].blob, 'base64'), readFileSync(join(directory, result.result.audio)));
+    const levelled = await success('job_wait', { id: (await success('job_start', { operation: {
+      kind: 'render', target, audioOnly: true, loudness: -30,
+    } })).id });
+    assert.equal(levelled.status, 'succeeded');
+    assert.equal(levelled.result.meters.loudness.targetLufs, -30);
+    assert.equal(typeof levelled.result.meters.loudness.gainDb, 'number');
+    assert.equal((await call('job_start', { operation: { kind: 'render', target, audioOnly: true, loudness: -3 } })).isError, true);
   } finally { await close(); }
 });
 
