@@ -91,7 +91,7 @@ export function createGraphics(shapeFilmText) {
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
-        ...(part.texture && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
+        ...((part.texture || part.normalMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
     if (part.smooth) {
@@ -797,12 +797,13 @@ export function createGraphics(shapeFilmText) {
     const vertices = [];
     const indices = [];
     const ranges = [];
-    const textured = mesh.some(part => part.texture);
+    const textured = mesh.some(part => part.texture || part.normalMap);
     const stride = textured ? 17 : 15;
     for (const part of mesh) {
       let range = ranges.at(-1);
-      if (!range || range.texture?.id !== part.texture?.id) {
-        range = { offset: indices.length, count: 0, texture: part.texture };
+      const strength = part.normalMap ? part.normalScale : 0;
+      if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength };
         ranges.push(range);
       }
       for (const face of faces(part)) {
@@ -869,6 +870,41 @@ export function createGraphics(shapeFilmText) {
       owner = new Int32Array(width * height).fill(-1);
       varying = new Float32Array(width * height * 5);
     }
+    // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
+    // spans an area both on the surface and in the texture.
+    function reliefFrame(points, uvs, part) {
+      for (let index = 1; index < points.length - 1; index++) {
+        const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
+        const [u1, v1, u2, v2] = [uvs[index][0] - uvs[0][0], uvs[index][1] - uvs[0][1], uvs[index + 1][0] - uvs[0][0], uvs[index + 1][1] - uvs[0][1]];
+        const area = u1 * v2 - u2 * v1;
+        if (Math.abs(area) < 1e-12) continue;
+        return {
+          alongU: e1.map((value, axis) => (value * v2 - e2[axis] * v1) / area),
+          alongV: e1.map((value, axis) => (e2[axis] * u1 - value * u2) / area),
+          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale,
+        };
+      }
+      return undefined;
+    }
+    // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
+    // its v (the image's up), blue out of the surface: the tangent space glTF uses.
+    function bend(normal, { alongU, alongV, map, pixels, strength }, u, v) {
+      const col = Math.min(map.width - 1, Math.max(0, Math.floor(u * map.width)));
+      const row = Math.min(map.height - 1, Math.max(0, Math.floor(v * map.height)));
+      const at = (row * map.width + col) * 4;
+      const [x, y, z] = [(pixels[at] / 255 * 2 - 1) * strength, (pixels[at + 1] / 255 * 2 - 1) * strength, pixels[at + 2] / 255 * 2 - 1];
+      // The two directions across the surface in which u and v grow fastest, square to the shading normal.
+      let tangent = cross(alongV, normal);
+      let other = cross(normal, alongU);
+      const side = Math.sign(dot(alongU, tangent));
+      const size = Math.max(dot(tangent, tangent), dot(other, other));
+      if (!side || !(size > 0)) return;
+      const scale = side / Math.sqrt(size);
+      const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x - other[axis] * scale * y + normal[axis] * z);
+      const length = Math.hypot(...turned);
+      if (!(length > 0)) return;
+      for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
+    }
     // Keeps, for each pixel, the nearest face with its interpolated normal and texture position.
     function plot(a, b, c, record) {
       const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
@@ -925,6 +961,7 @@ export function createGraphics(shapeFilmText) {
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part,
             surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture),
+            ...(part.normalMap && part.normalScale > 0 && face.uvs && { relief: reliefFrame(world, face.uvs, part) }),
           });
           const corners = clipped.map(point => {
             const [x, y, z] = point;
@@ -972,6 +1009,7 @@ export function createGraphics(shapeFilmText) {
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
+      if (record.relief) bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4]);
       const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal)) : 1;
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;

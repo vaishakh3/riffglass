@@ -273,3 +273,145 @@ test('uses the software chase renderer for a textured Rally take and records tha
   assert.equal(result.renderer.texturedChase, 'software');
   assert.deepEqual(readFileSync(join(rallyRoot, result.output)), expected);
 });
+
+// Four normals in a 2 by 2 map: leaning right, leaning left, leaning up the image, and straight out.
+const leans = Uint8Array.of(204, 128, 230, 255, 51, 128, 230, 255, 128, 204, 230, 255, 128, 128, 255, 255);
+
+function reliefFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-normal-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(leans), width: 2, height: 2, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), leans]);
+  const path = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(path, bytes);
+  writeFileSync(join(root, 'main.rg'), `
+input dents: Texture = textureFile("${path}")
+const plain = box(2m, 2m, 0.2m).paint("#ffffff").namedPart("face")
+const Panel = plain.withNormalMap(dents)
+const Half = plain.normalPart("face", dents, 0.5)
+const Shiny = plain.material(1, 0.4).withNormalMap(dents)
+const camera = orthographic(point3(0m, 0m, 4m), point3(0m, 0m, 0m), 3m)
+fn scene(mesh: Mesh, turn: Angle) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m), yaw = turn)], camera, background = "#000000")
+        .lit(point3(1m, 0m, 1m), sun = "#ffffff", sunStrength = 1, sky = "#ffffff", skyStrength = 0)
+}
+video Dented { sequence [sceneShot(scene(Panel, 0deg), 1s), sceneShot(scene(Half, 0deg), 1s), sceneShot(scene(plain, 0deg), 1s),
+  sceneShot(scene(Panel, 30deg), 1s), sceneShot(scene(Shiny, 20deg), 1s)] }
+export Dented to "dented.mp4" at 30fps
+export Panel to "panel.glb"
+export Half to "half.glb"
+`);
+  return root;
+}
+
+const encode = value => Math.round(255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055));
+// The brightness a white matte surface takes from a sun at 45° between +x and +z, for a map value at a strength.
+function sunOn(texel, strength) {
+  const [x, y, z] = [0, 1, 2].map(channel => leans[texel * 4 + channel] / 255 * 2 - 1);
+  const normal = [x * strength, y * strength, z];
+  return encode(Math.max(0, (normal[0] + normal[2]) / Math.hypot(...normal) / Math.SQRT2));
+}
+
+test('a normal map turns the light on a surface by its red, green and blue, in the film renderer and the GLB', async t => {
+  const root = reliefFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Dented')).value);
+  const frame = time => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(time)));
+    return (x, y) => surface.pixels[(y * 160 + x) * 4];
+  };
+  // The panel shows the map's four cells left to right, top to bottom, as the color test above does.
+  const full = frame(0.5);
+  assert.deepEqual(points.map(([x, y]) => full(x, y)), [0, 1, 2, 3].map(texel => sunOn(texel, 1)));
+  // Leaning toward the sun is brightest, away from it darkest, and up or straight out lie between.
+  assert.deepEqual(points.map(([x, y]) => full(x, y)), [254, 106, 199, 219]);
+  const half = frame(1.5);
+  assert.deepEqual(points.map(([x, y]) => half(x, y)), [0, 1, 2, 3].map(texel => sunOn(texel, 0.5)));
+  const flat = frame(2.5);
+  assert.deepEqual(points.map(([x, y]) => flat(x, y)), [0, 1, 2, 3].map(() => encode(Math.SQRT1_2)));
+
+  for (const [name, strength] of [['Panel', 1], ['Half', 0.5]]) {
+    const result = build(project, project.target(name));
+    const artifact = readFileSync(join(root, result.output));
+    if (name === 'Panel') assert.equal(JSON.parse(readFileSync(join(root, result.manifest))).asset.textures.length, 1);
+    const validation = await validator.validateBytes(artifact);
+    assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
+    const length = artifact.readUInt32LE(12);
+    const document = JSON.parse(artifact.subarray(20, 20 + length));
+    const [material] = document.materials;
+    assert.deepEqual(material.normalTexture, strength === 1 ? { index: 0 } : { index: 0, scale: 0.5 });
+    assert.equal(material.pbrMetallicRoughness.baseColorTexture, undefined);
+    assert.equal(document.images.length, 1);
+    // Every corner's tangent is square to its normal, and on the face toward +z it is +x with the image's up at +y.
+    const binary = artifact.subarray(20 + length + 8);
+    const read = (index, size) => {
+      const accessor = document.accessors[index];
+      const view = document.bufferViews[accessor.bufferView];
+      return Array.from({ length: accessor.count }, (_, at) =>
+        Array.from({ length: size }, (_, slot) => binary.readFloatLE(view.byteOffset + (at * size + slot) * 4)));
+    };
+    const { NORMAL, TANGENT, TEXCOORD_0 } = document.meshes[0].primitives[0].attributes;
+    assert.notEqual(TEXCOORD_0, undefined);
+    const [normals, tangents] = [read(NORMAL, 3), read(TANGENT, 4)];
+    assert.equal(tangents.length, 24);
+    for (const [index, [x, y, z, w]] of tangents.entries()) {
+      assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-6 && Math.abs(w) === 1);
+      assert.ok(Math.abs(x * normals[index][0] + y * normals[index][1] + z * normals[index][2]) < 1e-6);
+      if (normals[index][2] === 1) assert.deepEqual([x, y, z, w], [1, 0, 0, 1]);
+    }
+  }
+
+  assert.throws(() => {
+    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('plain.withNormalMap(dents)', 'plain.withNormalMap(dents, 5)'));
+    const changed = loadProject(root);
+    changed.plan(changed.target('Panel'));
+  }, { code: 'RG302', message: /from 0 to 4/ });
+});
+
+test('WebGL bends light by a normal map as the film renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Dented')).value);
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const times = [0.5, 1.5, 3.5, 4.5];
+  const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
+  for (const [index, bytes] of frames.entries()) {
+    const picture = Buffer.from(bytes);
+    // Decode the PNG: 8-bit rows with filter bytes.
+    const data = [];
+    for (let at = 8; at < picture.length;) {
+      const length = picture.readUInt32BE(at);
+      if (picture.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(picture.subarray(at + 8, at + 8 + length));
+      at += length + 12;
+    }
+    const size = { 2: 3, 6: 4 }[picture[25]];
+    const rows = inflateSync(Buffer.concat(data));
+    const stride = 160 * size;
+    const raw = new Uint8Array(stride * 120);
+    for (let y = 0; y < 120; y++) {
+      const filter = rows[y * (stride + 1)];
+      for (let x = 0; x < stride; x++) {
+        const value = rows[y * (stride + 1) + 1 + x];
+        const left = x >= size ? raw[y * stride + x - size] : 0;
+        const above = y ? raw[(y - 1) * stride + x] : 0;
+        const corner = y && x >= size ? raw[(y - 1) * stride + x - size] : 0;
+        const guess = left + above - corner;
+        const paeth = Math.abs(guess - left) <= Math.abs(guess - above) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left
+          : Math.abs(guess - above) <= Math.abs(guess - corner) ? above : corner;
+        raw[y * stride + x] = (value + [0, left, above, (left + above) >> 1, paeth][filter]) & 255;
+      }
+    }
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(times[index])));
+    for (const [x, y] of points) {
+      for (let channel = 0; channel < 3; channel++) {
+        const [hard, soft] = [raw[y * stride + x * size + channel], surface.pixels[(y * 160 + x) * 4 + channel]];
+        assert.ok(Math.abs(hard - soft) <= 2, `Shot at ${times[index]}s, ${x},${y} channel ${channel}: WebGL ${hard}, film ${soft}`);
+      }
+    }
+    if (index === 0) assert.ok(raw[points[0][1] * stride + points[0][0] * size] > raw[points[1][1] * stride + points[1][0] * size] + 100);
+  }
+});

@@ -195,6 +195,8 @@ export const meshMethods = {
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },
   paintPart: { params: [parameter('key', 'String'), parameter('hex', 'String')], result: 'Mesh' },
   withTexture: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
+  withNormalMap: { params: [parameter('texture', 'Texture'), parameter('strength', 'Float', 1)], result: 'Mesh' },
+  normalPart: { params: [parameter('key', 'String'), parameter('texture', 'Texture'), parameter('strength', 'Float', 1)], result: 'Mesh' },
   texturePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
 };
 

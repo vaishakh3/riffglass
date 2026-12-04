@@ -146,6 +146,7 @@ function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.texture === undefined || textures.has(part.texture)) &&
+    (part.normalMap === undefined ? part.normalScale === undefined : textures.has(part.normalMap) && Number.isFinite(part.normalScale) && part.normalScale >= 0 && part.normalScale <= 4) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
@@ -452,7 +453,7 @@ export function loadProject(directory, sources = new Map(), {
     if (item.type === 'Mesh') {
       const triangles = value.reduce((sum, part) => sum + (part.kind === 'box' ? 12 : part.kind === 'wheel' ? 4 * part.sides - 4 :
         part.polygons.reduce((count, polygon) => count + polygon.length - 2, 0)), 0);
-      const used = new Set(value.flatMap(part => part.texture ? [part.texture.id] : []));
+      const used = new Set(value.flatMap(part => [part.texture, part.normalMap].flatMap(map => map ? [map.id] : [])));
       const over = [['triangles', triangles], ['parts', value.length], ['textures', used.size]]
         .filter(([name, count]) => count > budgets[name])
         .map(([name, count]) => `${count.toLocaleString('en-US')} ${name} of ${budgets[name].toLocaleString('en-US')} allowed`);
