@@ -58,6 +58,7 @@ Binary operators group left to right. From loosest to tightest: `||`, then `&&`,
 ## Names and scope
 
 - A module sees its own declarations and the `pub` declarations of the modules it imports with `use`. A name that two imports both publish is ambiguous, and using it is `RG202`. An unknown name is `RG205`.
+- A declaration may take the name of a built-in function. Where it is visible, the name means the declaration, so a built-in added in a later release does not change or break an existing project.
 - Imports cannot form a cycle (`RG201`).
 - A parameter or local is visible from its declaration to the end of its block. A branch, loop body, or match arm is its own block, so its locals end with it.
 - A local cannot repeat the name of a parameter or local that is still visible (`RG202`).

@@ -83,7 +83,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (!module.imports.includes(imported)) module.imports.push(imported);
       } else if (node.kind === 'export') module.exports.push(node);
       else {
-        if (module.declarations.has(node.name) || own(builtins, node.name) || node.name === 'control') {
+        if (module.declarations.has(node.name) || node.name === 'control') {
           fail('RG202', `Duplicate or reserved declaration ${node.name}.`, node);
         }
         node.id = `${file}#${node.name}`;
@@ -483,7 +483,8 @@ export function compile(entry, read, semantic, resolvePackage) {
       case 'call': {
         const name = node.callee.name;
         if (node.callee.kind !== 'name' || ctx.locals.has(name)) fail('RG203', 'Call a named function or recipe.', node);
-        const builtin = own(builtins, name);
+        // A project's own declaration wins over a built-in of the same name, so a new built-in cannot break a project.
+        const builtin = own(builtins, name) && !lookup(name, ctx.module, node) ? builtins[name] : undefined;
         if (builtin) {
           if (builtin.effect) ctx.decl.effects.set(builtin.effect, { name, loc: node.loc });
           node.builtin = name;

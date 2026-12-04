@@ -25,7 +25,8 @@
     "templates/*/riffglass*.json",
     "templates/*/solve.json",
     "templates/*/variants.json",
-    "docs"
+    "docs/*.md",
+    "docs/examples"
   ],
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",

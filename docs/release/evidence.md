@@ -133,4 +133,4 @@ None of the PRD section 14 metrics has been measured to its definition.
 | 60 fps games with 95th-percentile frame time at or below 20 ms over five minutes | Missing | Short browser benchmarks without a GPU |
 | 1080p delivery on both Studio hosts and 4K on Linux | Partial | Presets are decoded in CI on all three hosts using small fixtures; the reference trailer does not exist |
 | Repeatability and sync | Partial | Exact PCM and frame tests; no published matrix |
-| Thirty clean end-to-end builds | Missing | — |
+| Thirty clean end-to-end builds | Missing | One [install test](../../test/install.test.mjs) on Linux CI packs the npm archive, installs it into an empty directory without optional packages, and creates, checks and builds the game template with the installed command. It is not published to npm and builds no film |
