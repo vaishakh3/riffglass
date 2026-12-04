@@ -16,7 +16,7 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 - A game's take and replay downloads, and loading a replay, have not been tried here. Filming a take needs the installed command.
 - It does not write a GLB or an MP4. Use `riffglass build` for the files.
 - Text in films is not shaped, because the page does not load the typography engine.
-- It compiles and draws in a worker, so typing stays live during a heavy recipe (a large Boolean cut, a traced `occlusion`); the status reads "Working…" until it finishes. A recipe that is running cannot be cancelled: an edit made meanwhile waits for it. This needs a browser with module workers and `OffscreenCanvas`.
+- It compiles and draws in a worker, so typing stays live during a heavy recipe (a large Boolean cut, a traced `occlusion`); the status reads "Working…" until it finishes. An edit made while a recipe is running stops it and starts on the new code; the last picture stays until the new one is drawn. This needs a browser with module workers and `OffscreenCanvas`.
 - It needs a browser with import maps and compression streams; it is tested in Chrome only.
 
 ## Build and host it

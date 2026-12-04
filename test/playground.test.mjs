@@ -136,6 +136,20 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   assert.ok((await picture()).drawn > 0.01);
 
+  // A new edit stops a recipe that is still running instead of waiting behind it, and the last picture stays meanwhile.
+  await page.fill('#source', 'const Ball = sphere(1m).subtract(box(1m, 1m, 3m)).unwrap()\ninput shade: Texture = occlusion(Ball, 512)\nconst Shaded = Ball.withShadeMap(shade)\nexport Shaded to "ball.glb"');
+  await page.waitForFunction(() => document.querySelector('#problem').textContent === 'Working…');
+  const stopped = Date.now();
+  await page.fill('#source', 'const A = box(1m, 2m, 1m)\nexport A to "a.glb"');
+  assert.ok((await picture()).drawn > 0.01, 'The last picture stays while the engine restarts.');
+  await settled();
+  assert.ok(Date.now() - stopped < 4000, `The new code took ${Date.now() - stopped} ms behind a stopped recipe.`);
+  assert.ok((await picture()).drawn > 0.01);
+  const turned = await picture();
+  await page.locator('#stage').press('ArrowLeft');
+  await page.waitForTimeout(300);
+  assert.notEqual((await picture()).sum, turned.sum, 'The model still turns after the engine was replaced.');
+
   // A mistake is reported with its code and line, and the last good picture stays.
   await page.fill('#source', 'const A = box(1m, 1m, 1m)\nconst B = A.paint(4)\nexport B to "b.glb"');
   await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');

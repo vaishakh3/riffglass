@@ -1,23 +1,34 @@
 import { examples } from './examples.mjs';
 
 const $ = id => document.getElementById(id);
-const [source, problem, target, example, stageCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
+const [source, problem, target, example, firstCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
   ['source', 'problem', 'target', 'example', 'stage', 'flat', 'play', 'time', 'clock', 'note', 'game'].map($).concat(document.querySelector('.transport'));
 const flat = flatCanvas.getContext('2d');
 
 // The compiler, evaluator and renderers run in a worker, so a heavy recipe never stops typing.
 // The worker takes one request at a time; while it works, only the newest request waits.
-const engine = new Worker(new URL('./engine.mjs', import.meta.url), { type: 'module' });
+// A new compile does not wait behind a running one: the worker is replaced, which is the only way to stop it.
+let engine;
+let stageCanvas = firstCanvas;
+let handed = false;
+let compiling = false;
 let busy = true;
 let queued;
 let began = 0;
 const ask = message => {
+  if (busy && compiling && message.text !== undefined) {
+    engine.terminate();
+    clearTimeout(working);
+    queued = message;
+    return start();
+  }
   if (busy) {
     // A frame request must not replace a waiting compile.
     queued = queued?.text !== undefined && message.text === undefined ? { ...queued, ...message } : message;
     return;
   }
   busy = true;
+  compiling = message.text !== undefined;
   began = performance.now();
   if (message.text !== undefined) working = setTimeout(() => {
     problem.className = '';
@@ -85,8 +96,21 @@ function show(result) {
   if (result.kind === 'film' && !playing && time.value === '0') setPlaying(true);
 }
 
-engine.onmessage = ({ data }) => {
+const answered = ({ data }) => {
   if (data.loaded) {
+    if (handed) {
+      // The stopped worker took its canvas with it. Its last picture moves to the flat canvas until a new one is drawn.
+      const fresh = stageCanvas.cloneNode();
+      if (!stageCanvas.hidden) {
+        flat.drawImage(stageCanvas, 0, 0, flatCanvas.width, flatCanvas.height);
+        flatCanvas.hidden = false;
+      }
+      fresh.hidden = true;
+      stageCanvas.replaceWith(fresh);
+      stageCanvas = fresh;
+      wire();
+    }
+    handed = true;
     const offscreen = stageCanvas.transferControlToOffscreen();
     return engine.postMessage({ canvas: offscreen }, [offscreen]);
   }
@@ -111,14 +135,20 @@ engine.onmessage = ({ data }) => {
   if (drawn?.at !== undefined && shown?.duration) clock.textContent = `${drawn.at.toFixed(2)} / ${shown.duration.toFixed(2)} s`;
   if (data.id === latest) delete document.body.dataset.compiling;
   if (drawn) document.body.dataset.frames = Number(document.body.dataset.frames ?? 0) + 1;
-  busy = false;
+  busy = compiling = false;
   if (queued) {
     const next = queued;
     queued = undefined;
     ask(next);
   }
 };
-engine.onerror = event => fail({ message: `The playground could not start its engine: ${event.message ?? 'the worker failed to load'}.`, notes: [] });
+function start() {
+  busy = true;
+  compiling = false;
+  engine = new Worker(new URL('./engine.mjs', import.meta.url), { type: 'module' });
+  engine.onmessage = answered;
+  engine.onerror = event => fail({ message: `The playground could not start its engine: ${event.message ?? 'the worker failed to load'}.`, notes: [] });
+}
 
 let waiting;
 source.addEventListener('input', () => {
@@ -149,26 +179,30 @@ target.addEventListener('change', () => { time.value = 0; stale(); run(); });
 play.addEventListener('click', () => setPlaying(!playing));
 time.addEventListener('input', () => { setPlaying(false); frame(); });
 
-stageCanvas.addEventListener('pointerdown', event => {
-  if (shown?.kind !== 'mesh') return;
-  stageCanvas.setPointerCapture(event.pointerId);
-  let [x, y] = [event.clientX, event.clientY];
-  const move = moved => {
-    orbit = { turn: orbit.turn - (moved.clientX - x) * 0.01, lift: Math.min(1.5, Math.max(-1.5, orbit.lift + (moved.clientY - y) * 0.01)) };
-    [x, y] = [moved.clientX, moved.clientY];
+function wire() {
+  stageCanvas.addEventListener('pointerdown', event => {
+    if (shown?.kind !== 'mesh') return;
+    stageCanvas.setPointerCapture(event.pointerId);
+    let [x, y] = [event.clientX, event.clientY];
+    const move = moved => {
+      orbit = { turn: orbit.turn - (moved.clientX - x) * 0.01, lift: Math.min(1.5, Math.max(-1.5, orbit.lift + (moved.clientY - y) * 0.01)) };
+      [x, y] = [moved.clientX, moved.clientY];
+      frame();
+    };
+    stageCanvas.addEventListener('pointermove', move);
+    stageCanvas.addEventListener('pointerup', () => stageCanvas.removeEventListener('pointermove', move), { once: true });
+  });
+  stageCanvas.tabIndex = 0;
+  stageCanvas.addEventListener('keydown', event => {
+    const step = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[event.key];
+    if (!step || shown?.kind !== 'mesh') return;
+    event.preventDefault();
+    orbit = { turn: orbit.turn + step[0], lift: Math.min(1.5, Math.max(-1.5, orbit.lift + step[1])) };
     frame();
-  };
-  stageCanvas.addEventListener('pointermove', move);
-  stageCanvas.addEventListener('pointerup', () => stageCanvas.removeEventListener('pointermove', move), { once: true });
-});
-stageCanvas.tabIndex = 0;
-stageCanvas.addEventListener('keydown', event => {
-  const step = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[event.key];
-  if (!step || shown?.kind !== 'mesh') return;
-  event.preventDefault();
-  orbit = { turn: orbit.turn + step[0], lift: Math.min(1.5, Math.max(-1.5, orbit.lift + step[1])) };
-  frame();
-});
+  });
+}
+wire();
+start();
 
 // A link carries the source, deflated, after the #.
 async function pack(text) {
