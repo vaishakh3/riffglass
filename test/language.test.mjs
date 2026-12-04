@@ -253,3 +253,9 @@ test('provides checked math, rounding, trigonometry and easing', () => {
   // round() yields Int, so it indexes a list without a conversion.
   assert.equal(evaluate('const Items = [5, 6, 7]\nfn pick() -> Int { match Items.at(round(1.6)) { None { return 0 } Some(item) { return item } } }\nconst Output = pick()'), 7);
 });
+
+test('a project declaration wins over a built-in of the same name', () => {
+  const run = evaluate;
+  assert.equal(run('fn cone(a: Int) -> Int { return a + 1 }\nconst far = cone(2)\nconst Output = far'), 3);
+  assert.equal(run('const sphere = 4\nconst Output = sphere + 1'), 5);
+});

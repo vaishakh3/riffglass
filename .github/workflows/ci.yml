@@ -33,3 +33,4 @@ jobs:
           RIFFGLASS_MEDIA_TEST: '1'
           RIFFGLASS_MCP_HTTP_TEST: '1'
           RIFFGLASS_STUDIO_TEST: '1'
+          RIFFGLASS_INSTALL_TEST: '1'
