@@ -794,7 +794,25 @@ fn skyOnly(mesh: Mesh, view: View3D) -> Scene3D {
 video Shades { sequence [sceneShot(scene(Covered, 0), 1s), sceneShot(scene(plain, 0), 1s), sceneShot(scene(Covered, 0.7), 1s), sceneShot(scene(plain, 0.7), 1s),
   sceneShot(scene(Finished, 0.7), 1s), sceneShot(yard(Set), 1s), sceneShot(yard(set), 1s), sceneShot(skyOnly(Covered, camera), 1s),
   sceneShot(skyOnly(Set, orthographic(point3(3m, 3m, 4m), point3(0m, 0.4m, 0m), 5m)), 1s)] }
+record Pad(active: Bool)
+system step(state: Pad, input: WorldInput) -> Pad {
+    return Pad(state.active || input.action)
+}
+fn display(state: Pad) -> Scene3D {
+    if state.active { return yard(Set) }
+    return yard(set)
+}
+game Gallery {
+    initial = Pad(false)
+    step = step
+    draw = display
+    tickRate = 12
+}
+input recorded = takeFile("takes/final.take")
+video Recorded { sequence [recorded.window(0s, 250ms)] }
 export Shades to "shades.mp4" at 30fps
+export Gallery to "gallery.html"
+export Recorded to "recorded.mp4" at 30fps
 export Covered to "covered.glb"
 export Set to "set.glb"
 `);
@@ -842,6 +860,22 @@ test('a shade map dims sky light only, by the red of each cell, and exports as a
   assert.throws(mistake('input shade: Texture = occlusion(box(1m, 1m, 1m), 64)\nconst Out = box(1m, 1m, 1m).withShadeMap(shade)'), error => error.code === 'RG308' && /unwrap/.test(error.message));
   assert.throws(mistake('input shade: Texture = occlusion(box(1m, 1m, 1m).unwrap(), 100)\nconst Out = box(1m, 1m, 1m).withShadeMap(shade)'), error => error.code === 'RG302');
   assert.throws(mistake('const Out = box(1m, 1m, 1m).withShadeMap(occlusion(box(1m, 1m, 1m).unwrap(), 64))'), error => error.code === 'RG208');
+});
+
+test('a traced occlusion image survives a take, and a film cut from it equals the scene shot', t => {
+  const root = shadeFixture(t);
+  writeFileSync(join(root, 'solve.json'), '{"commands":[{"ticks":4,"keys":["action"]}]}');
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Shades')).value);
+  const expected = framePng(edit.sample(core.decimal(5.5)), 160, 120);
+  const recorded = capture(project, 'Gallery', 'takes/final.take', undefined, 'solve.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  assert.deepEqual(take.textures.map(({ width, height }) => [width, height]), [[128, 128]]);
+  assert.ok(take.scene.assets.at(-1).every(part => part.shadeMap === take.textures[0].id));
+  const film = loadProject(root);
+  const cut = core.timeline(film.plan(film.target('Recorded')).value);
+  assert.deepEqual(framePng(cut.sample(core.fraction(2n, 12n)), 160, 120), expected);
+  assert.notDeepEqual(expected, framePng(edit.sample(core.decimal(6.5)), 160, 120));
 });
 
 test('occlusion() traces how much of its surroundings each point of a mesh sees', async () => {
