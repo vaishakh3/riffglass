@@ -1018,15 +1018,38 @@ export function createCore(collisionFactory = createCollision3d) {
             return [radius * Math.cos(angle), height, radius * Math.sin(angle)];
           };
           const polygons = [];
+          // An image wraps once around the axis, reading left to right from outside, and runs along the profile by
+          // distance. The profile is taken counter-clockwise, so one drawn from the bottom up puts the image upright.
+          const uvs = [];
+          const spans = points.map((from, index) => {
+            const to = points[(index + 1) % points.length];
+            return from[0] < 1e-9 && to[0] < 1e-9 ? 0 : Math.hypot(to[0] - from[0], to[1] - from[1]);
+          });
+          const total = spans.reduce((sum, span) => sum + span, 0);
+          let along = 0;
           for (const [index, from] of points.entries()) {
             const to = points[(index + 1) % points.length];
+            const [v0, v1] = [1 - along / total, 1 - (along + spans[index]) / total];
+            along += spans[index];
             if (from[0] < 1e-9 && to[0] < 1e-9) continue;
             for (let step = 0; step < b; step++) {
               const ring = [around(from, step), around(to, step), around(to, step + 1), around(from, step + 1)];
-              polygons.push(from[0] < 1e-9 ? ring.slice(1) : to[0] < 1e-9 ? [ring[0], ring[1], ring[3]] : ring);
+              const [u0, u1] = [1 - step / b, 1 - (step + 1) / b];
+              const middle = (u0 + u1) / 2;
+              if (from[0] < 1e-9) {
+                polygons.push(ring.slice(1));
+                uvs.push([[u0, v1], [u1, v1], [middle, v0]]);
+              } else if (to[0] < 1e-9) {
+                polygons.push([ring[0], ring[1], ring[3]]);
+                uvs.push([[u0, v0], [middle, v1], [u1, v0]]);
+              } else {
+                polygons.push(ring);
+                uvs.push([[u0, v0], [u0, v1], [u1, v1], [u1, v0]]);
+              }
             }
           }
-          return [solid(polygons, { color: defaultColor })];
+          // `wrapped` marks a layout made here, which an export leaves out until an image uses it.
+          return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
         }
         case 'abs': return Math.abs(a);
         case 'min': return Math.min(a, b);
@@ -1475,7 +1498,7 @@ export function createCore(collisionFactory = createCollision3d) {
           const solids = transformed(target, point => point);
           const layout = unwrap(solids.map(part => partPolygons(part)));
           if (!layout) fault('RG302', 'This mesh has too many flat regions to unwrap into one image.', node.loc);
-          return solids.map((part, index) => ({ ...part, uvs: layout.uvs[index] }));
+          return solids.map(({ wrapped: _, ...part }, index) => ({ ...part, uvs: layout.uvs[index] }));
         }
         case 'simplify': {
           if (!Number.isFinite(a) || a <= 0 || a > 1) fault('RG302', 'The share of faces to keep must be above 0 and at most 1.', node.loc);

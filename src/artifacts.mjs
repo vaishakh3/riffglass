@@ -44,7 +44,7 @@ export function meshBuffers(mesh) {
   const vertices = new Map();
   const positions = [];
   const normals = [];
-  const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.uvs) ? [] : undefined;
+  const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.uvs && !part.wrapped) ? [] : undefined;
   const defaultUv = [0, 0];
   const skin = mesh[0]?.skin;
   const joints = skin && [];
@@ -54,14 +54,14 @@ export function meshBuffers(mesh) {
   for (const part of mesh) {
     const base = part.key ? `${part.key}:${part.color}` : part.color;
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
-    const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs ? `${surface}:unwrapped` : surface;
+    const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
     const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
       + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '');
     if (!groups.has(group)) groups.set(group, {
       color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
       ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
       ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }),
-      ...(part.material && { material: part.material }), ...(part.uvs && { unwrapped: true }), indices: [],
+      ...(part.material && { material: part.material }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
     });
     const { indices } = groups.get(group);
     for (const [at, face] of graphics.faces(part).entries()) {
