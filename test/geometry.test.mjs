@@ -645,3 +645,35 @@ test('simplifies a mesh to fewer faces that stay closed, in place and within the
   assert.throws(() => mesh('box(1m, 1m, 1m).simplify(1.5, 0.01m)'), { code: 'RG302' });
   assert.throws(() => mesh('box(1m, 1m, 1m).simplify(0.5, 0m)'), { code: 'RG302', message: /tolerance/ });
 });
+
+test('a revolved solid wraps an image once around its axis and along its profile by distance', () => {
+  const [drum] = mesh('revolve([point2(0m, 0m), point2(1m, 0m), point2(1m, 2m), point2(0m, 2m)], 32)');
+  assert.equal(drum.uvs.length, drum.polygons.length);
+  let checked = 0;
+  for (const [face, polygon] of drum.polygons.entries()) {
+    const angles = [];
+    for (const [corner, local] of polygon.entries()) {
+      const [x, y, z] = local.map((value, axis) => value + drum.center[axis]);
+      const radius = Math.hypot(x, z);
+      const [u, v] = drum.uvs[face][corner];
+      // The profile is 4 m long: 1 m across the bottom, 2 m up the side, 1 m across the top; the image's top is its end.
+      const along = y < 1e-9 ? radius : y > 2 - 1e-9 ? 4 - radius : 1 + y;
+      near(v, 1 - along / 4, 1e-9);
+      assert.ok(u >= 0 && u <= 1);
+      if (radius < 1e-9) continue;
+      // Around the axis u falls as the angle from +x toward +z grows, so the image reads left to right from outside.
+      const turn = (Math.atan2(z, x) / (2 * Math.PI) + 1) % 1;
+      const wrapped = Math.min(Math.abs(u - (1 - turn)), Math.abs(u - (1 - turn) + 1), Math.abs(u - (1 - turn) - 1));
+      near(wrapped, 0, 1e-9);
+      angles.push(u);
+      checked++;
+    }
+    // No face straddles the seam: its corners span one step of the 32.
+    assert.ok(Math.max(...angles) - Math.min(...angles) < 1 / 32 + 1e-9);
+  }
+  assert.equal(checked, 32 * 2 * 2 + 32 * 4);
+  // The layout costs an export nothing until an image uses it, and unwrap() replaces it.
+  assert.equal(meshBuffers([drum]).uvs, undefined);
+  assert.equal(mesh('sphere(1m).unwrap()')[0].wrapped, undefined);
+  assert.notEqual(meshBuffers(mesh('sphere(1m).unwrap()')).uvs, undefined);
+});
