@@ -39,6 +39,25 @@ const Bracket = Block
 
 export Bracket to "bracket.glb"
 `],
+  ['A tree that grows itself', `// A function can call itself. Each branch carries three smaller copies of the whole tree.
+fn tree(levels: Int, length: Length) -> Mesh {
+    let trunk = cylinder(length * 0.06, length).at(0m, length / 2, 0m).paint("#6b4a2f")
+    if levels == 0 {
+        return merge([trunk, sphere(length * 0.45).at(0m, length, 0m).paint("#4f9a4a")])
+    }
+    let twig = tree(levels - 1, length * 0.68)
+    return merge([
+        trunk,
+        twig.rotate(0deg, 0deg, 32deg).at(0m, length, 0m),
+        twig.rotate(0deg, 120deg, 0deg).rotate(0deg, 0deg, 32deg).rotate(0deg, 120deg, 0deg).at(0m, length, 0m),
+        twig.rotate(0deg, 240deg, 0deg).rotate(0deg, 0deg, 32deg).rotate(0deg, 240deg, 0deg).at(0m, length, 0m)
+    ])
+}
+
+// Change 4 to 2 or 5 and watch it regrow.
+const Tree = tree(4, 1.2m)
+export Tree to "tree.glb"
+`],
   ['Images from code', `// Pattern images are made by code, so a textured scene needs no files.
 input wall: Texture = bricks(128, 8)
 input wallBumps: Texture = relief(wall, -3)
