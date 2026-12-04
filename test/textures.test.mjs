@@ -636,3 +636,64 @@ test('WebGL draws surface and glow maps as the film renderer does', { skip: !pro
     }
   }
 });
+
+test('smoothTextures() blends the four nearest texels, in the film renderer, WebGL and the GLB sampler', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(tiles), width: 2, height: 2, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), tiles]);
+  const swatch = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(swatch, bytes);
+  writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8') + `
+input swatch: Texture = textureFile("${swatch}")
+const Soft = plain.withTexture(swatch).smoothTextures()
+const SoftDents = plain.material(0.6, 0.5).withNormalMap(dents).smoothTextures()
+fn facing(mesh: Mesh) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m))], camera, background = "#000000")
+        .lit(point3(0m, 0m, 1m), sun = "#ffffff", sunStrength = 1, sky = "#ffffff", skyStrength = 0)
+}
+video Blended { sequence [sceneShot(facing(Soft), 1s), sceneShot(scene(SoftDents, 15deg), 1s), sceneShot(scene3d([object3d("panel", Soft, point3(0m, 0m, 0m))], camera), 1s)] }
+export Blended to "blended.mp4" at 30fps
+export Soft to "soft.glb"
+`);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Blended')).value);
+  const film = time => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(time)));
+    return (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  // The panel covers x 40 to 120 and y 20 to 100. Under a sun square to it at strength 1 a pixel shows the image's
+  // color, so each is the blend of the four texel centres around it, with the edge texel held beyond the border.
+  const blend = (x, y) => {
+    const [u, v] = [(x + 0.5 - 40) / 80 * 2 - 0.5, (y + 0.5 - 20) / 80 * 2 - 0.5];
+    const [fx, fy] = [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
+    return [0, 1, 2].map(channel => Math.round(
+      (tiles[channel] * (1 - fx) + tiles[4 + channel] * fx) * (1 - fy) + (tiles[8 + channel] * (1 - fx) + tiles[12 + channel] * fx) * fy));
+  };
+  const spots = [[80, 60], [60, 60], [70, 50], [45, 25], [100, 85], [118, 22]];
+  const shown = film(0.5);
+  for (const [x, y] of spots) {
+    const [seen, wanted] = [shown(x, y), blend(x, y)];
+    assert.ok(seen.every((value, channel) => Math.abs(value - wanted[channel]) <= 1), `Film at ${x},${y}: ${seen}, expected ${wanted}`);
+  }
+
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const times = [0.5, 1.5, 2.5];
+  const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
+  for (const [index, picture] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(picture));
+    const soft = film(times[index]);
+    for (const [x, y] of spots) {
+      const [hard, wanted] = [[0, 1, 2].map(channel => raw[y * stride + x * size + channel]), soft(x, y)];
+      assert.ok(hard.every((value, channel) => Math.abs(value - wanted[channel]) <= 3), `Shot ${index} at ${x},${y}: WebGL ${hard}, film ${wanted}`);
+    }
+  }
+
+  const artifact = readFileSync(join(root, build(project, project.target('Soft')).output));
+  const validation = await validator.validateBytes(artifact);
+  assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
+  const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
+  assert.deepEqual(document.textures, [{ source: 0, sampler: 1 }]);
+  assert.deepEqual(document.samplers[1], { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 });
+});

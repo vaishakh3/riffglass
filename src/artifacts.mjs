@@ -56,11 +56,11 @@ export function meshBuffers(mesh) {
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
     const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
     const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
-      + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '');
+      + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.soft ? ':soft' : '');
     if (!groups.has(group)) groups.set(group, {
       color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
       ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
-      ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }),
+      ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.soft && { soft: true }),
       ...(part.material && { material: part.material }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
     });
     const { indices } = groups.get(group);
@@ -165,6 +165,8 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
   const materials = [];
   const primitives = [];
   const textureIds = new Map();
+  const imageIds = new Map();
+  const textures = [];
   const images = [];
   let byteLength = 0;
 
@@ -253,24 +255,30 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
     if (clips.length) animations = clips;
   }
 
-  for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, material, unwrapped } of groups) {
+  for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, soft, material, unwrapped } of groups) {
+    // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
+    const slot = map => textureIds.get(`${map.id}:${soft ? 1 : 0}`);
     const extras = key ? { extras: { riffglassPart: key } } : {};
     for (const map of [texture, normalMap, surfaceMap, glowMap]) {
-      if (!map || textureIds.has(map.id)) continue;
-      textureIds.set(map.id, images.length);
-      const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
-      images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
+      if (!map || slot(map) !== undefined) continue;
+      if (!imageIds.has(map.id)) {
+        imageIds.set(map.id, images.length);
+        const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
+        images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
+      }
+      textureIds.set(`${map.id}:${soft ? 1 : 0}`, textures.length);
+      textures.push({ source: imageIds.get(map.id), sampler: soft ? 1 : 0 });
     }
     materials.push({
       name: key ?? color,
       pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1],
         metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
-        ...(texture && { baseColorTexture: { index: textureIds.get(texture.id) } }),
-        ...(surfaceMap && { metallicRoughnessTexture: { index: textureIds.get(surfaceMap.id) } }),
+        ...(texture && { baseColorTexture: { index: slot(texture) } }),
+        ...(surfaceMap && { metallicRoughnessTexture: { index: slot(surfaceMap) } }),
       },
-      ...(normalMap && { normalTexture: { index: textureIds.get(normalMap.id), ...(normalScale !== 1 && { scale: normalScale }) } }),
+      ...(normalMap && { normalTexture: { index: slot(normalMap), ...(normalScale !== 1 && { scale: normalScale }) } }),
       ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
-      ...(glowMap && { emissiveTexture: { index: textureIds.get(glowMap.id) } }),
+      ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
       ...extras,
     });
     primitives.push({
@@ -285,8 +293,9 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
     scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives }],
     ...(skins && { skins }), ...(animations && { animations }),
     materials, accessors, bufferViews, buffers: [{ byteLength }],
-    ...(images.length && { images, textures: images.map((_, source) => ({ source, sampler: 0 })),
-      samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 }],
+    ...(images.length && { images, textures,
+      samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 },
+        ...(textures.some(texture => texture.sampler) ? [{ magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 }] : [])],
     }),
   }));
   const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
