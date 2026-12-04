@@ -2034,7 +2034,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           if (node.name === 'travelingWith') return { ...target, travel: a };
           if (!Number.isFinite(b) || Math.abs(b) > 1000) fault('RG308', 'The lift must be between -1000m and 1000m.', node.loc);
-          return { ...target, aim: { object: a, lift: b } };
+          const lag = c || zero;
+          if (compare(lag, zero) < 0 || compare(lag, fraction(5n)) > 0) fault('RG308', 'The lag must be between 0s and 5s.', node.loc);
+          return { ...target, aim: { object: a, lift: b, lag } };
         }
         case 'withView':
           if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
@@ -2565,11 +2567,25 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
     // The view a clip's camera takes among objects at these positions: carried along with one, turned to look at another.
     // The eye is never turned onto its own target.
+    // `place(name, back)` is where an object was `back` seconds of the clip's own time ago.
     function aimed(view, clip, place) {
-      const carry = clip.travel && place(clip.travel);
+      const carry = clip.travel && place(clip.travel, zero);
       const eye = carry ? view.eye.map((value, axis) => value + carry[axis]) : view.eye;
       let target = carry ? view.target.map((value, axis) => value + carry[axis]) : view.target;
-      const at = clip.aim && place(clip.aim.object);
+      let at = clip.aim && place(clip.aim.object, zero);
+      if (at && clip.aim.lag.n) {
+        // A lagging aim looks at the object's average place over the last two lags, which trails steady motion by one lag.
+        const sum = [0, 0, 0];
+        let weight = 0;
+        for (let step = 0; step <= 16; step++) {
+          const past = place(clip.aim.object, mul(clip.aim.lag, fraction(BigInt(step), 8n)));
+          if (!past) continue;
+          const share = step === 0 || step === 16 ? 0.5 : 1;
+          past.forEach((value, axis) => { sum[axis] += value * share; });
+          weight += share;
+        }
+        at = sum.map(value => value / weight);
+      }
       if (at) {
         const lifted = [at[0], at[1] + clip.aim.lift, at[2]];
         if (Math.hypot(...lifted.map((value, axis) => value - eye[axis])) >= 0.001) target = lifted;
@@ -2584,7 +2600,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const world = new Map();
         const sampled = sampleScene(clip.scene, sceneTime, world, view);
-        return { ...sampled, view: aimed(view, clip, name => world.get(name)?.position), caption: clip.caption };
+        const place = (name, back) => {
+          if (!back.n) return world.get(name)?.position;
+          const earlier = new Map();
+          const past = sub(sceneTime, back);
+          sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view);
+          return earlier.get(name)?.position;
+        };
+        return { ...sampled, view: aimed(view, clip, place), caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -2607,7 +2630,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = take.samples[index];
         const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
-        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, name => objects.find(([id]) => id === name)?.slice(2, 5)), background, ...(light && { light }), caption: clip.caption,
+        const place = (name, back) => {
+          const ticks = mul(sub(takeTime, back), fraction(BigInt(take.tickRate)));
+          const past = back.n ? take.samples[Math.max(0, Number(ticks.n / ticks.d) - take.startTick)] : take.samples[index];
+          return past[2].find(([id]) => id === name)?.slice(2, 5);
+        };
+        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };

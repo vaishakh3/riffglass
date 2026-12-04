@@ -268,6 +268,8 @@ video AimCarrier { sequence [aimScene().aimedAt("carrier")] }
 video AimRider { sequence [aimScene().withViews([viewKey(0s, aimWide, "linear"), viewKey(2s, aimClose, "linear")]).aimedAt("rider", lift = 0.25m).trim(1s, 2s)] }
 video AimTravel { sequence [aimScene().travelingWith("carrier")] }
 video AimBoth { sequence [aimScene().withViews([viewKey(0s, aimWide, "linear"), viewKey(2s, aimClose, "linear")]).travelingWith("carrier").aimedAt("rider")] }
+video AimLag { sequence [aimScene().aimedAt("carrier", lag = 250ms)] }
+video AimDockLag { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m, 200ms)] }
 video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
 `);
   const project = loadProject(root);
@@ -295,6 +297,23 @@ video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
     const [x, y, z] = sample.objects.find(({ id }) => id === 'cargo').position;
     near(sample.view.target, [x, y + 1, z], `take clip at ${seconds}s`);
   }
+  // A lagging aim starts on the object, trails steady motion (4 m/s here) by the lag, and its speed never jumps.
+  const lag = timeline(root, 'AimLag');
+  near(at(lag, 0).view.target, [-4, 1, 0], 'starts on the object');
+  near(at(lag, 1).view.target, [-1, 1, 0], 'trails by a quarter second of travel');
+  near(at(lag, 0.25).view.target, [-3.75, 1, 0], 'one lag in, half of the window is still the start');
+  const xs = [0, 1, 2, 3, 4, 5, 6].map(step => at(lag, step / 20).view.target[0]);
+  const steps = xs.slice(1).map((x, index) => x - xs[index]);
+  assert.ok(steps.every((step, index) => step > 0 && (!index || step >= steps[index - 1] - 1e-9)), `The aim speeds up smoothly: ${steps.map(step => step.toFixed(3)).join(' ')}`);
+  assert.ok(steps[0] < 0.03 && steps[5] > 0.09, 'from near rest toward the object\'s speed, which it reaches after two lags');
+  near([at(lag, 0.6).view.target[0] - at(lag, 0.55).view.target[0]], [0.2], 'full speed after two lags');
+  // In a take the aim is the average of the recorded places over the last two lags.
+  const dockLag = timeline(root, 'AimDockLag');
+  const take = JSON.parse(readFileSync(join(root, capture(project, 'DockingBay', 'takes/lag.take', undefined, 'solve.json').object), 'utf8'));
+  const cargoAt = seconds => take.samples[Math.max(0, Math.floor(seconds * take.tickRate + 1e-9) - take.startTick)][2].find(([id]) => id === 'cargo').slice(2, 5);
+  const mean = [0, 0, 0];
+  for (let step = 0; step <= 16; step++) cargoAt(0.25 + 0.5 - 0.2 * step / 8).forEach((value, axis) => { mean[axis] += value * (step % 16 ? 1 : 0.5) / 16; });
+  near(at(dockLag, 0.5).view.target, [mean[0], mean[1] + 1, mean[2]], 'take clip with a lag');
   const bad = (clip, code, message) => {
     writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace(/video AimDock \{.*\}/, `video AimDock { sequence [${clip}] }`));
     assert.throws(() => timeline(root, 'AimDock'), error => {
@@ -306,6 +325,8 @@ video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
   bad('docking.window(250ms, 1250ms).aimedAt("crate")', 'RG305', /no object named crate\. It has .*cargo/);
   bad('aimScene().aimedAt("ball")', 'RG305', /no object named ball\. It has carrier, rider\./);
   bad('aimScene().aimedAt("rider", 2000m)', 'RG308', /lift/);
+  bad('aimScene().aimedAt("rider", lag = 6s)', 'RG308', /lag must be between 0s and 5s/);
+  bad('aimScene().aimedAt("rider", lag = 0s - 1s)', 'RG308', /lag/);
   bad('aimScene().travelingWith("ball")', 'RG305', /no object named ball/);
   bad('card("A", "B", 1s).aimedAt("rider")', 'RG305', /scene shot or a captured 3D game clip/);
 });
