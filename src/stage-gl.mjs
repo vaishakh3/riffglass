@@ -131,6 +131,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float exposure;
     uniform bool raw;
     uniform bool textured;
+    uniform bool softMaps;
     uniform sampler2D materialMap;
     uniform sampler2D normalMap;
     uniform float normalScale;
@@ -190,26 +191,43 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 shine = base + (1.0 - base) * exp2((-5.55473 * turn - 6.98316) * turn);
       return matte * (1.0 - shine) + lobe * shine * regain;
     }
+    // Mirrors texelSpread() and readTexel() in graphics.mjs: the level that fits the pixel's short side, and up to 8
+    // reads along its long side.
+    vec4 read(sampler2D map, vec2 sx, vec2 sy) {
+      if (!softMaps) return texture(map, texcoord);
+      vec2 size = vec2(textureSize(map, 0));
+      vec2 px = sx * size, py = sy * size;
+      float across = dot(px, px), down = dot(py, py);
+      float wide = sqrt(max(across, down));
+      if (!(wide > 1.0)) return textureLod(map, texcoord, 0.0);
+      float ratio = min(8.0, wide / max(1e-6, sqrt(min(across, down))));
+      float level = max(0.0, log2(wide / ratio));
+      int taps = int(ceil(ratio - 1e-3));
+      vec2 stretch = across >= down ? sx : sy;
+      vec4 sum = vec4(0.0);
+      for (int tap = 0; tap < taps; tap++) sum += textureLod(map, texcoord + stretch * ((float(tap) + 0.5) / float(taps) - 0.5), level);
+      return sum / float(taps);
+    }
     void main() {
+      vec2 sx = dFdx(texcoord), sy = dFdy(texcoord);
       if (!lit) {
-        vec3 tint = textured ? toSRGB(toLinear(texture(materialMap, texcoord).rgb) * toLinear(baseTint)) : baseTint;
+        vec3 tint = textured ? toSRGB(toLinear(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
         color = vec4(tint * lighting, 1.0);
         return;
       }
       vec3 albedo = toLinear(baseTint);
-      if (textured) albedo *= toLinear(texture(materialMap, texcoord).rgb);
+      if (textured) albedo *= toLinear(read(materialMap, sx, sy).rgb);
       vec3 n = normalize(worldNormal);
       vec3 plain = n;
       if (normalScale > 0.0) {
         // Mirrors bend() in graphics.mjs: the texture's axes across the surface come from screen-space changes.
         vec3 dx = dFdx(worldPoint), dy = dFdy(worldPoint);
-        vec2 sx = dFdx(texcoord), sy = dFdy(texcoord);
         vec3 crossY = cross(dy, n), crossX = cross(n, dx);
         vec3 tangent = crossY * sx.x + crossX * sy.x;
         vec3 other = crossY * sx.y + crossX * sy.y;
         float size = max(dot(tangent, tangent), dot(other, other));
         if (size > 0.0) {
-          vec3 value = texture(normalMap, texcoord).xyz * 2.0 - 1.0;
+          vec3 value = read(normalMap, sx, sy).xyz * 2.0 - 1.0;
           float scale = inversesqrt(size);
           n = normalize(tangent * scale * value.x * normalScale - other * scale * value.y * normalScale + n * value.z);
         }
@@ -219,7 +237,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float sunlit = shadowed && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(worldPoint, faceNormal)) : 1.0;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
-      vec3 openSky = mapped.z > 0 ? skyLight * texture(shadeMap, texcoord).r : skyLight;
+      vec3 openSky = mapped.z > 0 ? skyLight * read(shadeMap, sx, sy).r : skyLight;
       if (surfaceValues.x < 0.0) {
         result = albedo * (openSky + sunLight * facing);
         for (int i = 0; i < lampCount; i++) {
@@ -229,7 +247,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           result += albedo * lampLight[i] * lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
         }
       } else {
-        vec2 scaled = mapped.x > 0 ? texture(surfaceMap, texcoord).bg : vec2(1.0);
+        vec2 scaled = mapped.x > 0 ? read(surfaceMap, sx, sy).bg : vec2(1.0);
         float metallic = surfaceValues.x * scaled.x;
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
@@ -245,7 +263,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        result = (matte * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * openSky + (mapped.y > 0 ? glowLight * toLinear(texture(glowMap, texcoord).rgb) : glowLight);
+        result = (matte * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * openSky + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
         if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, matte, base, regain) * sunLight * facing;
         for (int i = 0; i < lampCount; i++) {
           vec3 toLamp = lampAt[i] - worldPoint;
@@ -377,7 +395,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
-  const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit',
+  const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'lit',
     'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -682,6 +700,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
+        gl.uniform1i(uniforms.softMaps, Number(Boolean(soft)));
         if (texture) bindMap(texture, soft, true);
         gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
         if (light && normalMap && normalScale > 0) {

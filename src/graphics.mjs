@@ -28,6 +28,11 @@ export function createGraphics(shapeFilmText) {
   // where the image is drawn smaller than its pixels (`lod` above 0, the base-2 log of texels per pixel) it blends
   // the two nearest half-size copies: a GPU's trilinear filter with clamping.
   const blended = [0, 0, 0];
+  const tapped = [0, 0, 0];
+  // How an image is read at one pixel: its half-size level, how many reads, and the (u, v) stretch they are spread along.
+  const still = [0, 1, 0, 0];
+  const print = [0, 1, 0, 0];
+  const mostTaps = 8;
   function blendTexels(out, { width, height, pixels }, u, v) {
     const [x, y] = [u * width - 0.5, v * height - 0.5];
     const [left, top] = [Math.floor(x), Math.floor(y)];
@@ -39,31 +44,49 @@ export function createGraphics(shapeFilmText) {
       out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
     }
   }
-  function readTexel(out, map, pixels, u, v, soft, lod = 0, color = false) {
+  function readTexel(out, map, pixels, u, v, soft, print = still, color = false) {
+    const lod = print[0];
     const { width, height } = map;
     if (!soft) {
       const at = (Math.min(height - 1, Math.max(0, Math.floor(v * height))) * width + Math.min(width - 1, Math.max(0, Math.floor(u * width)))) * 4;
       out[0] = pixels[at]; out[1] = pixels[at + 1]; out[2] = pixels[at + 2];
       return out;
     }
-    if (!(lod > 0)) {
+    if (!(lod > 0) && print[1] === 1) {
       blendTexels(out, { width, height, pixels }, u, v);
       return out;
     }
     const levels = mipLevels(map, color);
     const level = Math.min(levels.length - 1, lod);
     const below = Math.floor(level);
-    blendTexels(out, levels[below], u, v);
-    if (level > below) {
-      blendTexels(blended, levels[below + 1], u, v);
-      for (let channel = 0; channel < 3; channel++) out[channel] += (blended[channel] - out[channel]) * (level - below);
+    // A surface seen at a slant spans more texels one way than the other: several reads along the long way
+    // keep the short way sharp. stage-gl.mjs reads the same points.
+    const taps = print[1];
+    out[0] = out[1] = out[2] = 0;
+    for (let tap = 0; tap < taps; tap++) {
+      const along = (tap + 0.5) / taps - 0.5;
+      const [tu, tv] = [u + print[2] * along, v + print[3] * along];
+      blendTexels(tapped, levels[below], tu, tv);
+      if (level > below) {
+        blendTexels(blended, levels[below + 1], tu, tv);
+        for (let channel = 0; channel < 3; channel++) tapped[channel] += (blended[channel] - tapped[channel]) * (level - below);
+      }
+      for (let channel = 0; channel < 3; channel++) out[channel] += tapped[channel] / taps;
     }
     return out;
   }
-  // How many texels of an image one picture pixel spans, as a base-2 log, from how (u, v) change across and down.
+  // How one picture pixel reads an image, from how (u, v) change across and down: the level whose texels match the
+  // pixel's short side, and up to 8 reads along its long side. The result is shared, so use it before the next call.
   function texelSpread(map, ux, vx, uy, vy) {
-    const span = Math.max((ux * map.width) ** 2 + (vx * map.height) ** 2, (uy * map.width) ** 2 + (vy * map.height) ** 2);
-    return span > 1 ? Math.log2(span) / 2 : 0;
+    const across = (ux * map.width) ** 2 + (vx * map.height) ** 2, down = (uy * map.width) ** 2 + (vy * map.height) ** 2;
+    const long = Math.sqrt(Math.max(across, down));
+    if (!(long > 1)) return still;
+    const ratio = Math.min(mostTaps, long / Math.max(1e-6, Math.sqrt(Math.min(across, down))));
+    print[0] = Math.max(0, Math.log2(long / ratio));
+    print[1] = Math.ceil(ratio - 1e-3);
+    print[2] = across >= down ? ux : uy;
+    print[3] = across >= down ? vx : vy;
+    return print;
   }
   const toLinear = code => code <= 0.04045 * 255 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4;
   const texel = [0, 0, 0];
@@ -466,7 +489,7 @@ export function createGraphics(shapeFilmText) {
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
             const lod = rates ? texelSpread(material, (rates[0][0] - u * rates[2][0]) / divisor, (rates[1][0] - v * rates[2][0]) / divisor,
-              (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor) : 0;
+              (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor) : still;
             readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true);
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
@@ -1099,7 +1122,7 @@ export function createGraphics(shapeFilmText) {
           }
         }
       }
-      const lod = map => spread ? texelSpread(map, ...spread) : 0;
+      const lod = map => spread ? texelSpread(map, ...spread) : still;
       let albedo = record.albedo;
       if (record.texture) {
         readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.texture), true);
