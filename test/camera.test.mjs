@@ -266,6 +266,8 @@ const aimRider = object3d("rider", aimBall, at = point3(0m, 0.5m, 1m), parent = 
 fn aimScene() -> Clip { return sceneShot(scene3d([aimCarrier, aimRider], aimWide), duration = 2s) }
 video AimCarrier { sequence [aimScene().aimedAt("carrier")] }
 video AimRider { sequence [aimScene().withViews([viewKey(0s, aimWide, "linear"), viewKey(2s, aimClose, "linear")]).aimedAt("rider", lift = 0.25m).trim(1s, 2s)] }
+video AimTravel { sequence [aimScene().travelingWith("carrier")] }
+video AimBoth { sequence [aimScene().withViews([viewKey(0s, aimWide, "linear"), viewKey(2s, aimClose, "linear")]).travelingWith("carrier").aimedAt("rider")] }
 video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
 `);
   const project = loadProject(root);
@@ -279,6 +281,14 @@ video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
   near(rider.view.target, [3, 1.75, 0], 'a child, lifted');
   near(rider.view.eye, [3, 2, 10], 'the eye follows its keys');
   assert.equal(rider.view.size, 32.5);
+  // The view is measured from the carrier, which is at x = -2, y = 1 half a second in.
+  const travel = at(timeline(root, 'AimTravel'), 0.5).view;
+  near(travel.eye, [-2, 3, 10], 'the eye travels');
+  near(travel.target, [-2, 1, 0], 'and so does its target');
+  // At 1s the carrier is at the origin's x and the keyed eye is 2 m to its right; the rider is 1 m further along x.
+  const both = at(timeline(root, 'AimBoth'), 1).view;
+  near(both.eye, [2, 3, 10], 'keys measured from the carrier');
+  near(both.target, [1, 1.5, 0], 'aimed at the rider');
   const dock = timeline(root, 'AimDock');
   for (const seconds of [0, 0.5]) {
     const sample = at(dock, seconds);
@@ -296,5 +306,6 @@ video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
   bad('docking.window(250ms, 1250ms).aimedAt("crate")', 'RG305', /no object named crate\. It has .*cargo/);
   bad('aimScene().aimedAt("ball")', 'RG305', /no object named ball\. It has carrier, rider\./);
   bad('aimScene().aimedAt("rider", 2000m)', 'RG308', /lift/);
+  bad('aimScene().travelingWith("ball")', 'RG305', /no object named ball/);
   bad('card("A", "B", 1s).aimedAt("rider")', 'RG305', /scene shot or a captured 3D game clip/);
 });
