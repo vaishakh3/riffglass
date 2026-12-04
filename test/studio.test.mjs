@@ -11,6 +11,10 @@ import { projectJobs } from '../src/mcp/jobs.mjs';
 import { mixWav } from '../src/artifacts.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from '../src/studio/timing.mjs';
 
+// Shared CI hosts, Windows and macOS above all, have taken several times longer than a desk machine to load Studio
+// and draw a first frame. Waits are longer there; on a desk machine they stay short so a hang is noticed quickly.
+const patience = process.env.CI ? 3 : 1;
+
 test('rounds fractional source times and clip-frame boundaries without a floating tolerance', () => {
   assert.equal(formatTimecode('1001/2000'), '00:00.501');
   assert.equal(frameTimecode(15, '30000/1001'), '00:00.501');
@@ -81,7 +85,7 @@ test('Studio authenticates its loopback API, checks edits and serves seekable pr
 
 test('works through editing, capture and event-frame preview in the browser', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
-  timeout: 60_000,
+  timeout: 60_000 * patience,
 }, async t => {
   const { root, url, data } = await workspace(t, { allowJobs: true, allowWrite: true });
   const { chromium } = await import('playwright');
@@ -90,7 +94,7 @@ test('works through editing, capture and event-frame preview in the browser', {
   const launched = Math.round(performance.now() - launching);
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1040 } });
-  page.setDefaultTimeout(8_000);
+  page.setDefaultTimeout(8_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error' && !message.text().includes('status of 400')) errors.push(message.text()); });
@@ -420,7 +424,7 @@ test('serves authenticated sample windows that join to the exact export mix', {
 
 test('keeps the picture on the audio clock across a delayed block and stops sound on a target switch', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
-  timeout: 30_000,
+  timeout: 30_000 * patience,
 }, async t => {
   const { root, url } = await workspace(t);
   capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
@@ -435,7 +439,7 @@ export ListeningCut to "film/listening.mp4" at 24fps
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(12_000);
+  page.setDefaultTimeout(12_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -511,7 +515,7 @@ export ListeningCut to "film/listening.mp4" at 24fps
 
 test('the Library shows every output with its picture, filters by kind and opens the one chosen', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
-  timeout: 90_000,
+  timeout: 90_000 * patience,
 }, async t => {
   const { root, url } = await workspace(t);
   appendFileSync(join(root, 'main.rg'), '\nconst LatticeModel = Lattice()\nexport LatticeModel to "models/lattice.glb"\n');
@@ -521,7 +525,7 @@ test('the Library shows every output with its picture, filters by kind and opens
   const errors = [];
   for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 740 }]) {
     const page = await browser.newPage({ viewport });
-    page.setDefaultTimeout(30_000);
+    page.setDefaultTimeout(30_000 * patience);
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(url.href);
     await page.getByRole('button', { name: 'Library' }).click();
@@ -569,7 +573,7 @@ test('the Library shows every output with its picture, filters by kind and opens
 
 test('reports the scene tree with world positions at a frame and shows it in the inspector', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
-  timeout: 60_000,
+  timeout: 60_000 * patience,
 }, async t => {
   const { url, request, data } = await workspace(t);
   const at = frame => data('hierarchy', { target: 'KineticSignal', frame });
@@ -598,7 +602,7 @@ test('reports the scene tree with world positions at a frame and shows it in the
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url.href);
@@ -632,7 +636,7 @@ test('reports the scene tree with world positions at a frame and shows it in the
 
 test('graphs a scene object’s keyed motion over the clip and jumps the playhead to a key', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
-  timeout: 60_000,
+  timeout: 60_000 * patience,
 }, async t => {
   const { url, request, data } = await workspace(t);
   const first = await data('motion', { target: 'KineticSignal', frame: 0, node: 'pivot' });
@@ -652,7 +656,7 @@ test('graphs a scene object’s keyed motion over the clip and jumps the playhea
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url.href);
@@ -682,7 +686,7 @@ test('graphs a scene object’s keyed motion over the clip and jumps the playhea
 
 test('offers checked replacements for a misspelled name and applies one to the draft', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
-  timeout: 60_000,
+  timeout: 60_000 * patience,
 }, async t => {
   const { root, url, data } = await workspace(t, { allowWrite: true });
   assert.deepEqual(await data('fixes'), { fixes: [] });
@@ -710,7 +714,7 @@ test('offers checked replacements for a misspelled name and applies one to the d
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url.href);
