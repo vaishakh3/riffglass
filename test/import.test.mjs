@@ -487,3 +487,35 @@ test('an imported GLB brings its morph targets as shapes and its weight animatio
   broken.writeUInt32LE(broken.length, 8);
   assert.throws(() => importGlb(broken), error => error.code === 'RG443' && /morph target/.test(error.message));
 });
+
+// The fixture is Khronos's AnimatedMorphCube sample (CC0-1.0), written by a tool other than Riffglass.
+test('a morph-target GLB from another tool reads to the points Three.js gives it, with its weight animation', async () => {
+  const { Vector3 } = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const bytes = readFileSync(join(repository, 'test', 'fixtures', 'animated-morph-cube.glb'));
+  const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '', resolve, reject));
+  gltf.scene.updateMatrixWorld(true);
+  const far = (points, others) => Math.max(...points.map(point => Math.min(...others.map(other => Math.hypot(point[0] - other[0], point[1] - other[1], point[2] - other[2])))));
+  for (const [first, second] of [[0, 0], [1, 0], [0.3, 0.8], [-0.5, 2]]) {
+    const mine = imported(bytes, `model.shaped("shape-1", ${first}).shaped("shape-2", ${second})`)
+      .flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point.map((value, axis) => value + part.center[axis]))));
+    const theirs = [];
+    gltf.scene.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.morphTargetInfluences[0] = first;
+      mesh.morphTargetInfluences[1] = second;
+      for (let at = 0; at < mesh.geometry.attributes.position.count; at++) theirs.push(mesh.getVertexPosition(at, new Vector3()).applyMatrix4(mesh.matrixWorld).toArray());
+    });
+    assert.equal(mine.length, 36);
+    assert.ok(far(mine, theirs) < 1e-6 && far(theirs, mine) < 1e-6);
+  }
+  // Its one animation keys both weights at 127 times; each key read back equals the file's sampler at that time.
+  const [clip] = imported(bytes)[0].shapeClips;
+  assert.deepEqual([clip.name, clip.tracks.map(track => [track.shape, track.easing, track.keys.length])], ['square', [['shape-1', 'linear', 127], ['shape-2', 'linear', 127]]]);
+  const [times, values] = [gltf.animations[0].tracks[0].times, gltf.animations[0].tracks[0].values];
+  for (const [slot, track] of clip.tracks.entries()) {
+    for (const [at, key] of track.keys.entries()) {
+      assert.ok(Math.abs(key.time - times[at]) < 1e-6 && Math.abs(key.amount - values[at * 2 + slot]) < 1e-6);
+    }
+  }
+});
