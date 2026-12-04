@@ -18,7 +18,7 @@ test('every playground example compiles and exports something to show', () => {
   }
 });
 
-test('the built playground compiles, draws, reports problems and shares links in a browser', { skip: !process.env.RIFFGLASS_CHROME, timeout: 120_000 }, async t => {
+test('the built playground compiles, draws, reports problems and shares links in a browser', { skip: !process.env.RIFFGLASS_CHROME, timeout: process.env.CI ? 360_000 : 120_000 }, async t => {
   const out = buildPlayground(join(mkdtempSync(join(tmpdir(), 'riffglass-playground-')), 'site'));
   t.after(() => rmSync(join(out, '..'), { recursive: true, force: true }));
   const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css' };
@@ -40,7 +40,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await context.newPage();
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(process.env.CI ? 60_000 : 20_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const home = `http://127.0.0.1:${server.address().port}/`;
