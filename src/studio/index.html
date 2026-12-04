@@ -20,6 +20,7 @@
     <button type="button" id="tab-split" role="tab" aria-controls="split" aria-selected="false" tabindex="-1"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="1"/><path d="M10 4v12"/></svg>Split</button>
   </div>
   <div class="top-actions">
+    <button type="button" id="open-library" aria-label="Library" title="Library: every output with its picture" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg><span>Library</span></button>
     <button type="button" id="open-switcher" aria-label="Quick open" aria-keyshortcuts="Meta+K Control+K" title="Quick open" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg><span>Quick open</span><kbd id="switcher-shortcut">Ctrl K</kbd></button>
     <button type="button" id="refresh" class="icon-button" aria-label="Reload project" title="Reload project"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8A6.8 6.8 0 1 0 17 12M16.5 3.5V8H12"/></svg></button>
   </div>
@@ -192,6 +193,15 @@
   </div>
   <ul id="switcher-results" role="listbox" aria-label="Project matches"></ul>
   <p id="switcher-empty" role="status" hidden>No matching outputs or files.</p>
+</dialog>
+<dialog id="library" aria-labelledby="library-title">
+  <div class="library-head">
+    <h2 id="library-title">Library</h2>
+    <div id="library-kinds" role="group" aria-label="Show"></div>
+    <button type="button" id="close-library" class="icon-button" aria-label="Close library" title="Close (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  <ul id="library-items" aria-label="Outputs"></ul>
+  <p id="library-empty" role="status" hidden>This project exports nothing yet.</p>
 </dialog>
 <dialog id="control-review" aria-labelledby="control-review-title">
   <div class="review-heading">

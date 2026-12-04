@@ -281,6 +281,81 @@ function openMatch(index) {
   else void openSource(match.path);
 }
 
+// The Library shows every output with its picture: a mesh on its turntable, a game at its first tick, a film at its middle frame.
+// Pictures are asked for one at a time, since the server draws them one at a time, and are kept until the project changes.
+const library = get('library');
+const libraryPictures = new Map();
+let libraryKind = 'All';
+let libraryRun = 0;
+function clearLibraryPictures() {
+  for (const url of libraryPictures.values()) if (typeof url === 'string') URL.revokeObjectURL(url);
+  libraryPictures.clear();
+}
+async function libraryPicture(target) {
+  if (target.type !== 'Video') return api('picture', { target: target.name, width: 320, height: 180 });
+  const info = await api('inspect', { target: target.name });
+  return api('preview', { target: target.name, frame: Math.floor(info.frames / 2), width: 320, height: 180, fingerprint: info.fingerprint });
+}
+async function showLibrary() {
+  const run = ++libraryRun;
+  const present = [...new Set(project.targets.map(target => target.type))];
+  if (libraryKind !== 'All' && !present.includes(libraryKind)) libraryKind = 'All';
+  get('library-kinds').replaceChildren(...['All', ...present].map(kind => {
+    const button = make('button', kind === 'All' ? `All ${project.targets.length}` :
+      `${kinds[kind] ?? kind} ${project.targets.filter(target => target.type === kind).length}`);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(kind === libraryKind));
+    button.addEventListener('click', () => { libraryKind = kind; void showLibrary(); });
+    return button;
+  }));
+  const shown = project.targets.filter(target => libraryKind === 'All' || target.type === libraryKind);
+  get('library-empty').hidden = project.targets.length > 0;
+  const frames = new Map();
+  get('library-items').replaceChildren(...shown.map(target => {
+    const li = make('li');
+    const button = make('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', `${kinds[target.type] ?? target.type} ${target.name}`);
+    button.setAttribute('aria-current', String(selected?.name === target.name));
+    const picture = make('div', 'Drawing…', 'thumb');
+    frames.set(target.name, picture);
+    const caption = make('span', undefined, 'caption');
+    caption.append(itemIcon(target.type), make('span', title(target.name)));
+    button.append(picture, caption, make('span', target.path, 'path'));
+    button.addEventListener('click', () => {
+      library.close();
+      useTab('view');
+      void selectTarget(target, { view: true });
+    });
+    li.append(button);
+    return li;
+  }));
+  for (const target of shown) {
+    if (run !== libraryRun || !library.open) return;
+    if (!libraryPictures.has(target.name)) {
+      try {
+        libraryPictures.set(target.name, URL.createObjectURL((await libraryPicture(target)).image));
+      } catch (problem) {
+        libraryPictures.set(target.name, { message: problem.message });
+      }
+    }
+    if (run !== libraryRun) return;
+    const picture = libraryPictures.get(target.name);
+    const frame = frames.get(target.name);
+    if (typeof picture === 'string') {
+      const image = new Image();
+      image.alt = '';
+      image.src = picture;
+      frame.replaceWith(image);
+    } else frame.textContent = picture.message;
+  }
+}
+function openLibrary() {
+  if (!project || library.open) return;
+  library.showModal();
+  void showLibrary();
+}
+
 function openSwitcher() {
   if (!project || switcher.open) return;
   switcherInput.value = '';
@@ -1270,6 +1345,9 @@ async function refresh(first = false) {
   try {
     project = await api('project');
     get('open-switcher').disabled = false;
+    get('open-library').disabled = false;
+    clearLibraryPictures();
+    if (library.open) void showLibrary();
     get('workspace-name').textContent = project.name;
     access.textContent = project.capabilities.applySource ? 'Edit access' : 'Read-only source';
     access.dataset.readonly = String(!project.capabilities.applySource);
@@ -1361,6 +1439,8 @@ get('discard').addEventListener('click', () => {
 get('check').addEventListener('click', () => void applySource(false));
 get('save').addEventListener('click', () => void applySource(true));
 get('refresh').addEventListener('click', () => void refresh(false));
+get('open-library').addEventListener('click', openLibrary);
+get('close-library').addEventListener('click', () => library.close());
 get('open-switcher').addEventListener('click', openSwitcher);
 get('close-switcher').addEventListener('click', () => switcher.close());
 get('switcher-shortcut').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';

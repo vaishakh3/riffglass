@@ -508,3 +508,61 @@ export ListeningCut to "film/listening.mp4" at 24fps
     assert.deepEqual(errors, []);
   } finally { blocked.resolve(); }
 });
+
+test('the Library shows every output with its picture, filters by kind and opens the one chosen', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000,
+}, async t => {
+  const { root, url } = await workspace(t);
+  appendFileSync(join(root, 'main.rg'), '\nconst LatticeModel = Lattice()\nexport LatticeModel to "models/lattice.glb"\n');
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const errors = [];
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 740 }]) {
+    const page = await browser.newPage({ viewport });
+    page.setDefaultTimeout(30_000);
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url.href);
+    await page.getByRole('button', { name: 'Library' }).click();
+    const cards = page.locator('#library-items button');
+    await page.waitForFunction(() => document.querySelectorAll('#library-items button').length === 6);
+    // Every card ends as a drawn picture or as the reason there is none.
+    await page.waitForFunction(() => [...document.querySelectorAll('#library-items button')].every(card =>
+      card.querySelector('img')?.naturalWidth === 320 || (card.querySelector('.thumb') && card.querySelector('.thumb').textContent !== 'Drawing…')));
+    const state = await cards.evaluateAll(all => all.map(card => [card.getAttribute('aria-label'), Boolean(card.querySelector('img')), card.querySelector('.thumb')?.textContent ?? '']));
+    assert.deepEqual(state.map(([label, drawn]) => [label, drawn]), [
+      ['FILM KineticSignal', true], ['GAME DockingBay', true], ['FILM DockReview', false], ['FILM SignalBroadcast', true],
+      ['FILM SignalScope', true], ['GLB LatticeModel', true],
+    ]);
+    assert.match(state[2][2], /take/i, 'a film whose take is not captured yet says so in place of its picture');
+    // Pictures of different outputs are different pictures.
+    const pictures = await cards.locator('img').evaluateAll(images => images.map(image => {
+      const canvas = new OffscreenCanvas(320, 180);
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      let sum = 0;
+      context.getImageData(0, 0, 320, 180).data.forEach((value, index) => { sum = (sum * 31 + value + index) % 2147483647; });
+      return sum;
+    }));
+    assert.equal(new Set(pictures).size, 5);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the Library fits the window');
+    await page.getByRole('button', { name: 'GLB 1' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('#library-items button').length === 1);
+    assert.equal(await page.getByRole('button', { name: 'GLB 1' }).getAttribute('aria-pressed'), 'true');
+    await cards.first().click();
+    await page.waitForFunction(() => !document.querySelector('#library').open);
+    await page.waitForFunction(() => document.querySelector('[data-nav][aria-current="true"]')?.getAttribute('aria-label') === 'GLB LatticeModel');
+    // Reopening marks the open output and draws nothing again.
+    let asked = 0;
+    page.on('request', request => { if (request.postData()?.includes('"picture"') || request.postData()?.includes('"preview"')) asked++; });
+    await page.getByRole('button', { name: 'Library' }).click();
+    await page.waitForFunction(() => document.querySelector('#library-items img')?.naturalWidth === 320);
+    assert.equal(await page.locator('#library-items button[aria-current="true"]').getAttribute('aria-label'), 'GLB LatticeModel');
+    assert.equal(asked, 0);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#library').open);
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+});
