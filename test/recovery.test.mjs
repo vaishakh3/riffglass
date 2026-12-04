@@ -342,8 +342,8 @@ test('resumes a batch after its session is killed, reusing delivered variants, a
       if (report.variants[0].status === 'succeeded' && report.variants[1].status === 'rendering') return report;
     }
   }, 'The batch never reached its second variant.', 120_000).catch(error => {
-    error.message += ` Batch folder ${existsSync(batch) ? `held ${readdirSync(batch).join(', ') || 'nothing'}` : 'was never created'}; states seen: ${seen.join(' → ') || 'none'}.`;
-    throw error;
+    // A new error, because the test reporter prints the stack, which keeps the message the error was made with.
+    throw new Error(`${error.message} Batch folder ${existsSync(batch) ? `held ${readdirSync(batch).join(', ') || 'nothing'}` : 'was never created'}; states seen: ${seen.join(' → ') || 'none'}.`, { cause: error });
   });
   const quick = join(root, partial.variants[0].delivery.output);
   const bytes = readFileSync(quick);
