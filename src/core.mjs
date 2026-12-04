@@ -1982,13 +1982,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           return { ...target, cameraKeys: a.map(key => ({ ...key, camera: { ...key.camera, ...(socketOffset && { socketOffset }) } })), cameraOrigin: target.start };
         }
-        case 'aimedAt': {
+        case 'aimedAt':
+        case 'travelingWith': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
-          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Aiming the camera requires a scene shot or a captured 3D game clip.', node.loc);
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Following an object with the camera requires a scene shot or a captured 3D game clip.', node.loc);
           const names = stage ? [...new Set(target.take.samples.flatMap(([, , objects]) => objects.map(([id]) => id)))] : target.scene.nodes.map(({ id }) => id);
           if (!names.includes(a)) {
             fault('RG305', `This clip has no object named ${a}.`, node.loc, [`It has ${names.slice(0, 12).join(', ') || 'no objects'}${names.length > 12 ? ', …' : ''}.`]);
           }
+          if (node.name === 'travelingWith') return { ...target, travel: a };
           if (!Number.isFinite(b) || Math.abs(b) > 1000) fault('RG308', 'The lift must be between -1000m and 1000m.', node.loc);
           return { ...target, aim: { object: a, lift: b } };
         }
@@ -2519,11 +2521,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       output.segments.push({ clip: leaf, start, end: output.duration });
     }
 
-    // A view turned to look at a point lifted above an object's origin; the eye stays where the view put it.
-    function aimed(view, aim, at) {
-      if (!aim || !at) return view;
-      const target = [at[0], at[1] + aim.lift, at[2]];
-      return Math.hypot(...target.map((value, axis) => value - view.eye[axis])) < 0.001 ? view : { ...view, target };
+    // The view a clip's camera takes among objects at these positions: carried along with one, turned to look at another.
+    // The eye is never turned onto its own target.
+    function aimed(view, clip, place) {
+      const carry = clip.travel && place(clip.travel);
+      const eye = carry ? view.eye.map((value, axis) => value + carry[axis]) : view.eye;
+      let target = carry ? view.target.map((value, axis) => value + carry[axis]) : view.target;
+      const at = clip.aim && place(clip.aim.object);
+      if (at) {
+        const lifted = [at[0], at[1] + clip.aim.lift, at[2]];
+        if (Math.hypot(...lifted.map((value, axis) => value - eye[axis])) >= 0.001) target = lifted;
+      }
+      return carry || at ? { ...view, eye, target } : view;
     }
 
     function sampleLeaf({ clip, start }, time) {
@@ -2533,7 +2542,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const view = clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view;
         const world = new Map();
         const sampled = sampleScene(clip.scene, sceneTime, world, view);
-        return { ...sampled, view: aimed(view, clip.aim, world.get(clip.aim?.object)?.position), caption: clip.caption };
+        return { ...sampled, view: aimed(view, clip, name => world.get(name)?.position), caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -2556,8 +2565,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = take.samples[index];
         const moved = clip.viewKeys && sampleKeys(clip.viewKeys, sub(takeTime, clip.viewOrigin), 'view', blendView);
-        const aim = clip.aim && objects.find(([id]) => id === clip.aim.object);
-        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip.aim, aim?.slice(2, 5)), background, ...(light && { light }), caption: clip.caption,
+        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, name => objects.find(([id]) => id === name)?.slice(2, 5)), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };
