@@ -1,0 +1,35 @@
+# Security
+
+## Reporting a problem
+
+Report a suspected vulnerability privately through this repository's **Security** tab, **Report a vulnerability**. Do not open a public issue for it. Include the Riffglass version (`riffglass --help` prints it), your operating system, and the smallest project or file that shows the problem.
+
+Riffglass is pre-release (0.1.0). Only the latest commit on `main` receives fixes; there are no maintained older versions yet, and no response time is promised.
+
+## What Riffglass trusts
+
+Riffglass runs on your machine with your user account's permissions. It has no account system, sends no telemetry, and contacts the network only in the two cases listed below.
+
+| Input | How it is treated |
+| --- | --- |
+| `.rg` source, including packages from others | Evaluated by the Riffglass interpreter, not as JavaScript. The language has no file, network or process access, cannot recurse, and stops with `RG303` when a fixed work budget is spent. Source can still name any project-relative input file for the build to read. |
+| Media, fonts, subtitles, GLB, takes, replays, saves, package archives | Parsed with size limits and digest checks; a damaged file is refused with a diagnostic. See [formats](docs/formats.md) for what the damaged-input tests cover and what they do not. |
+| Media and film jobs | Run the `ffmpeg` and `ffprobe` you installed, as child processes. A decoder flaw in your FFmpeg build is reachable through a media file you import. |
+| A built web game | A single HTML file that runs in the player's browser with that page's ordinary permissions. Whether it makes network requests has not been audited. |
+
+## Local servers
+
+`riffglass studio` and `riffglass mcp --http` listen on 127.0.0.1 only and require a token generated at each launch. The MCP HTTP endpoint also checks the Host and Origin headers. Anyone who can read the token, including other programs running as you, can use the server. Neither server has transport encryption, user identity or isolation between tenants; do not expose them beyond your machine.
+
+An MCP client can read the project. It can write source files only with `--allow-write`, and start builds, imports and renders only with `--allow-jobs`. See [MCP](docs/mcp.md).
+
+## Network use
+
+- `riffglass package` downloads a pinned Electron runtime from GitHub releases and refuses it unless its SHA-256 matches the pinned value.
+- `npm install` fetches the packages listed in [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Known gaps
+
+- No independent security review has been done.
+- Package archives given to `riffglass deps` and inputs above the documented size limits are not in the damaged-input tests.
+- Desktop game packages are for development and internal testing: macOS packages carry an ad-hoc signature only, Windows packages are unsigned, and none is notarized.
