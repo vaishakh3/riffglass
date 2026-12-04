@@ -422,3 +422,59 @@ test('functions call themselves and each other, within the evaluation budget and
   // A recursive call is still checked against the written types.
   assert.throws(() => run('fn bad(n: Int) -> Int { return bad("one") }\nconst Output = bad(1)'), { code: 'RG204' });
 });
+
+test('== and != compare records, enums, lists, options and results all the way down', () => {
+  const library = `
+    record Stop(name: String, at: Time, reach: Length)
+    record Pair<A, B>(first: A, second: B)
+    enum Slot<T> { Empty, Full(item: T) }
+    enum Tree { Leaf(weight: Int), Branch(left: Tree, right: Tree) }
+    record Held(mesh: Mesh)
+    fn stop(name: String) -> Stop { return Stop(name, 1500ms, 2m) }
+    fn alike<T>(a: T, b: T) -> Bool { return true }
+    fn half(n: Int) -> Result<Int, String> { if n % 2 == 0 { return Result.Ok(n) } return Result.Err("odd") }
+  `;
+  const run = body => evaluate(`${library}\n${body}`);
+  for (const [source, expected] of [
+    ['stop("a") == stop("a")', true],
+    ['stop("a") != stop("a")', false],
+    ['stop("a") == stop("b")', false],
+    // A time is compared as the exact value it is, however it was written.
+    ['Stop("a", 1.5s, 2.0m) == stop("a")', true],
+    ['Stop("a", 1501ms, 2m) != stop("a")', true],
+    ['Pair(1, "one") == Pair(1, "one")', true],
+    ['Pair(1, [stop("a")]) == Pair(1, [stop("b")])', false],
+    ['[1, 2, 3] == [1, 2, 3]', true],
+    ['[1, 2, 3] == [1, 2]', false],
+    ['[1, 2, 3] != [1, 3, 2]', true],
+    ['[[1m], [2m, 3m]] == [[1m], [2m, 3m]]', true],
+    ['[1, 2].at(1) == Option.Some(2)', true],
+    ['[1, 2].at(5) == Option.None()', true],
+    ['[1, 2].at(0) != Option.None()', true],
+    ['half(4) == Result.Ok(4)', true],
+    ['half(3) == Result.Err("odd")', true],
+    ['half(3) == Result.Ok(1)', false],
+    ['Slot.Full(stop("a")) == Slot.Full(stop("a"))', true],
+    ['Slot.Full(3) == Slot.Empty()', false],
+    ['Tree.Branch(Tree.Leaf(1), Tree.Branch(Tree.Leaf(2), Tree.Leaf(3))) == Tree.Branch(Tree.Leaf(1), Tree.Branch(Tree.Leaf(2), Tree.Leaf(3)))', true],
+    ['Tree.Branch(Tree.Leaf(1), Tree.Leaf(2)) == Tree.Branch(Tree.Leaf(1), Tree.Leaf(4))', false],
+    ['Tree.Leaf(1) != Tree.Branch(Tree.Leaf(1), Tree.Leaf(1))', true],
+  ]) assert.equal(run(`const Output = ${source}`), expected, source);
+  // A field declared Float holds the same number whether it was written 1 or 1.0.
+  assert.equal(run('const One: Pair<Float, Int> = Pair(1, 2)\nconst Other: Pair<Float, Int> = Pair(1.0, 2)\nconst Output = One == Other'), true);
+  // Both sides must be one type.
+  assert.throws(() => run('const Output = stop("a") == Pair(1, 2)'), { code: 'RG207' });
+  assert.throws(() => run('const Output = [1, 2] == [1m, 2m]'), { code: 'RG204' });
+  assert.throws(() => run('const Output = Pair(1, 2) == Pair(1, "two")'), { code: 'RG207' });
+  // A type holding something that has no equality cannot be compared, and a type parameter is still opaque.
+  assert.throws(() => run('const Output = Held(box(1m, 1m, 1m)) == Held(box(1m, 1m, 1m))'), { code: 'RG207' });
+  assert.throws(() => run('const Output = [box(1m, 1m, 1m)] == [box(1m, 1m, 1m)]'), { code: 'RG207' });
+  assert.throws(() => run('fn eq<T>(a: T, b: T) -> Bool { return a == b }\nconst Output = eq(1, 1)'), { code: 'RG207' });
+  assert.throws(() => run('fn eq<T>(a: List<T>, b: List<T>) -> Bool { return a == b }\nconst Output = eq([1], [1])'), { code: 'RG207' });
+  // Comparing long lists is paid for item by item, so it cannot outrun the evaluation budget.
+  const long = 'fn many(times: Int) -> Int {\n var count = 0\n let a = range(4000)\n let b = range(4000)\n for i in range(times) { if a == b { count = count + 1 } }\n return count\n}';
+  assert.equal(run(`${long}\nconst Output = many(20)`), 20);
+  assert.throws(() => run(`${long}\nconst Output = many(200)`), { code: 'RG303', message: 'Evaluation budget exhausted.' });
+  // Order is still for numbers and quantities only.
+  assert.throws(() => run('const Output = [1] < [2]'), { code: 'RG207' });
+});

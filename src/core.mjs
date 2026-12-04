@@ -565,9 +565,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return { gates, width: Math.round(width * 1000), finish: Math.round(finish * 1000), seed, obstacles };
   }
 
-  function calculate(node, left, right) {
+  // Whether two values of one type are the same all the way down: every item, field and payload.
+  // Each list item, field and payload looked at is paid for from the evaluation budget.
+  function same(a, b, pay) {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return false;
+      pay(a.length);
+      return a.every((item, index) => same(item, b[index], pay));
+    }
+    const names = Object.keys(a);
+    return names.length === Object.keys(b).length && names.every(name => same(a[name], b[name], pay));
+  }
+
+  function calculate(node, left, right, pay) {
     if (node.op === '&&' || node.op === '||') return right;
     const rational = decimalTypes.includes(node.left.type) || decimalTypes.includes(node.right.type);
+    if (node.whole) return same(left, right, pay) === (node.op === '==');
     if (['==', '!=', '<', '<=', '>', '>='].includes(node.op)) {
       const cmp = rational ? compare(left, right) : left === right ? 0 : left < right ? -1 : 1;
       return truth(node.op, cmp);
@@ -2137,7 +2152,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           case 'binary': {
             const left = expr(node.left, locals);
             if ((node.op === '&&' && !left) || (node.op === '||' && left)) return left;
-            result = calculate(node, left, expr(node.right, locals));
+            result = calculate(node, left, expr(node.right, locals), cost => charge(cost, node.loc));
             break;
           }
           case 'call': {

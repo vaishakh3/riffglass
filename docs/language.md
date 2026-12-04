@@ -49,6 +49,8 @@ Identifiers are ASCII words. Strings use double quotes and JSON string escapes. 
 
 Records and enums use nominal identities. Two types with identical fields remain distinct. Use the record name to construct a record and `value.field` to read a field. Construct variants with the qualified name, such as `Mode.Racing(lap = 2)`. A `match` block covers each variant exactly once. Patterns bind payload fields in order and use `_` to discard a field. `Option.Some(value)` can infer its type. `Option.None()`, `Result.Ok(value)`, and `Result.Err(error)` take their type from the expected type at the call site.
 
+`==` and `!=` compare two values of one type all the way down: records field by field, enum values by variant and payload, lists item by item in order, and `Option` and `Result` by what they hold. So `found == Option.None()`, `state.cells == before.cells` and `a == b` for two records all work. A type that holds something without equality (a mesh, a clip, a store, a type parameter) cannot be compared and is `RG207`. Each list item compared counts toward the evaluation budget. `<` and the other ordering signs stay for numbers and quantities.
+
 Arithmetic checks units. Compatible quantities can add or subtract. Multiply or divide a quantity by a scalar. Dividing matching quantities yields a scalar. Boolean `&&` and `||` short-circuit. Equality supports scalars, quantities, text, booleans, and IDs. Ordering supports scalars and matching quantities. Unsafe or non-finite arithmetic fails evaluation. The compiler diagnoses incompatible units with both operand locations.
 
 ### Generic functions
