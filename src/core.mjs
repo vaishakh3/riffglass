@@ -1900,7 +1900,11 @@ export function createCore(collisionFactory = createCollision3d) {
     let z = 0;
     let next = 1;
     let finishTick = null;
+    // Forward and sideways speed in millimetres per second. The rover gathers and sheds speed instead of jumping to it.
+    let speed = 0;
+    let drift = 0;
     const { course, tickRate } = game;
+    const toward = (value, target, rate) => value < target ? Math.min(target, value + rate) : Math.max(target, value - rate);
     const binding = { name: 'Scout', id: `${game.id}/scout` };
     const events = [];
     const samples = [[0, 0, 0]];
@@ -1908,10 +1912,10 @@ export function createCore(collisionFactory = createCollision3d) {
     const checkpoints = [];
     const extent = Math.max(...game.gameMesh.map(({ center, size }) => Math.abs(center[0]) + size[0] / 2));
     const halfWidth = Math.max(0, Math.floor(course.width / 2 - extent * 1000 - 90));
-    const snapshot = () => ({ tick, x, z, next, finishTick });
+    const snapshot = () => ({ tick, x, z, next, finishTick, speed });
     const hashState = () => {
       let hash = 2166136261;
-      for (const value of [tick, x, z, next, finishTick ?? 0, events.length]) {
+      for (const value of [tick, x, z, next, finishTick ?? 0, events.length, speed, drift]) {
         hash = Math.imul(hash ^ value, 16777619) >>> 0;
       }
       return hash.toString(16).padStart(8, '0');
@@ -1923,14 +1927,23 @@ export function createCore(collisionFactory = createCollision3d) {
       tick++;
       inputs.push([...input]);
       if (finishTick === null) {
-        const dx = Math.round(steer * 2.4 / tickRate);
-        const dz = Math.round(throttle * (boost ? 6 : 3) / tickRate);
-        x = Math.max(-halfWidth, Math.min(halfWidth, x + dx));
+        // Full throttle reaches 3 m/s in half a second (1 s to 6 m/s boosted); letting go or reversing sheds speed faster than that.
+        const wanted = throttle * (boost ? 6 : 3);
+        const slowing = Math.abs(wanted) < Math.abs(speed) || wanted * speed < 0;
+        speed = toward(speed, wanted, Math.round((slowing ? 9000 : 6000) / tickRate));
+        drift = toward(drift, Math.round(steer * 2.4), Math.round(16_000 / tickRate));
+        const dx = Math.round(drift / tickRate);
+        const dz = Math.round(speed / tickRate);
+        const side = x + dx;
+        x = Math.max(-halfWidth, Math.min(halfWidth, side));
+        if (x !== side) drift = 0;
         const proposed = Math.max(0, Math.min(course.finish, z + dz));
         const blocked = course.obstacles.some(([ox, oz]) =>
           Math.abs(ox - x) < 340 + extent * 1000 && Math.abs(oz - proposed) < 510);
         const previous = z;
         if (!blocked) z = proposed;
+        // A crate or either end of the course stops the rover dead.
+        if (blocked || proposed !== previous + dz) speed = 0;
         for (const [index, gate] of course.gates.entries()) {
           if (previous >= gate || z < gate) continue;
           evaluator.stepRule(game.trigger, [binding.id, index + 1, next], (id, fields) => {

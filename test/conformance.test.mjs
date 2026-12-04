@@ -174,9 +174,10 @@ test('captures deterministically, verifies replay and detects drift at the first
   const first = capture(project, 'TimeTrial3D', 'takes/final.take');
   const second = capture(project, 'TimeTrial3D', 'takes/again.take');
   assert.equal(first.content, second.content);
-  assert.equal(first.finishTick, 480);
+  // 480 ticks at full speed plus the quarter second lost gathering speed from rest.
+  assert.equal(first.finishTick, 495);
   const take = JSON.parse(readFileSync(file(first.object), 'utf8'));
-  assert.equal(take.events.find(event => event.fields.number === 3).tick, 180);
+  assert.equal(take.events.find(event => event.fields.number === 3).tick, 195);
   assert.equal(replay(project, 'TimeTrial3D', first.replay).ticks, 540);
   const inputs = JSON.parse(readFileSync(file(first.replay), 'utf8'));
   inputs.inputs[0] = [0, 0, 0];
@@ -192,11 +193,11 @@ test('seeks the PRD checkpoint window out of order and recovers a corrupt cached
   const target = project.target('CheckpointShot');
   const plan = project.plan(target);
   const edit = core.timeline(plan.value);
-  assert.equal(core.show(edit.segments[0].clip.start), '2');
-  assert.equal(core.show(edit.segments[0].clip.end), '5');
+  assert.equal(core.show(edit.segments[0].clip.start), '9/4');
+  assert.equal(core.show(edit.segments[0].clip.end), '21/4');
   assert.equal(core.show(edit.duration), '3');
   assert.ok(edit.sample(core.frameTime(29, plan.fps)).state.z < 9000);
-  assert.equal(edit.sample(core.frameTime(30, plan.fps)).state.z, 9000);
+  assert.equal(edit.sample(core.frameTime(30, plan.fps)).state.z, 9025);
   assert.equal(edit.sample(core.frameTime(30, plan.fps)).eventAge, 0);
   const order = [89, 0, 30];
   const result = order.map(index => render(project, target, { frame: String(index), size: '160x90' }));
@@ -223,9 +224,9 @@ test('preflight reports missing and ambiguous recorded events with candidate tim
   write();
   const plan = () => project.plan(project.target('CheckpointShot'));
   assert.throws(plan, error => error.code === 'RG306' && error.notes.some(note => note.includes('found') || note === 'Matching times: none.'));
-  take.events.splice(2, 0, third, { ...third, tick: 181 });
+  take.events.splice(2, 0, third, { ...third, tick: third.tick + 1 });
   write();
-  assert.throws(plan, error => error.code === 'RG306' && error.notes.includes('Matching times: 3s, 181/60s.'));
+  assert.throws(plan, error => error.code === 'RG306' && error.notes.includes('Matching times: 13/4s, 49/15s.'));
 });
 
 test('wheel edits propagate to GLB, atlases, colliders and authored shots while old takes stay usable', t => {
@@ -341,7 +342,7 @@ test('seeks a retimed checkpoint on exact frame and audio boundaries', t => {
   assert.equal(Number(core.ceil(core.mul(edit.duration, plan.fps))), 60);
   assert.ok(edit.sample(core.frameTime(20, plan.fps)).state.z >= 9000);
   assert.ok(edit.sample(core.frameTime(19, plan.fps)).state.z < 9000);
-  assert.equal(edit.sample(core.fraction(2n, 3n)).state.z, 9000);
+  assert.equal(edit.sample(core.fraction(2n, 3n)).state.z, 9025);
   const wav = mixWav(edit).subarray(44);
   assert.ok(wav.subarray(31_996 * 4, 32_000 * 4).every(value => value === 0));
   assert.ok(wav.subarray(32_001 * 4, 32_014 * 4).some(value => value !== 0));
@@ -360,8 +361,8 @@ test('normalizes nested trims and retimes into exact picture and audio windows',
   const title = edit.sample(core.zero);
   assert.equal(title.progress, 0.5);
   assert.equal(title.caption, 'CUT');
-  assert.equal(edit.sample(core.fraction(1n, 4n)).state.z, 6000);
-  assert.equal(edit.sample(core.fraction(3n, 4n)).state.z, 9000);
+  assert.equal(edit.sample(core.fraction(1n, 4n)).state.z, 6025);
+  assert.equal(edit.sample(core.fraction(3n, 4n)).state.z, 9025);
   const wav = mixWav(edit).subarray(44);
   assert.ok(wav.subarray(35_990 * 4, 36_000 * 4).every(byte => byte === 0));
   assert.ok(wav.subarray(36_001 * 4, 36_012 * 4).some(byte => byte !== 0));
@@ -452,4 +453,60 @@ export TwoCourses to "film/two-courses.mp4" at 30fps
     const [first, second] = await offline.render(shots);
     assert.notEqual(hash(first), hash(second));
   } finally { await offline.close(); }
+});
+
+test('a Rally rover gathers speed, coasts to a stop, and is stopped by crates and walls', t => {
+  const { project } = fixture(t);
+  const { value: game, evaluator } = project.game('TimeTrial3D');
+  const run = inputs => {
+    const race = core.makeRace(game, evaluator);
+    const states = [race.snapshot()];
+    for (const input of inputs) states.push(race.step(input));
+    return { race, states };
+  };
+  const hold = (input, ticks) => Array.from({ length: ticks }, () => input);
+  assert.equal(game.tickRate, 60);
+  // Full throttle: 100 mm/s more each tick up to 3 m/s, reached on tick 30.
+  const { states: go } = run(hold([1000, 0, 0], 40));
+  assert.deepEqual(go.slice(0, 4).map(({ speed }) => speed), [0, 100, 200, 300]);
+  assert.equal(go[29].speed, 2900);
+  assert.ok(go.slice(30).every(({ speed }) => speed === 3000));
+  // Distance is the sum of each tick's speed over the tick rate, rounded per tick, written out again here.
+  let z = 0;
+  for (let tick = 1; tick <= 40; tick++) {
+    z += Math.round(Math.min(3000, tick * 100) / 60);
+    assert.equal(go[tick].z, z);
+  }
+  // Letting go sheds 150 mm/s a tick: 20 ticks from 3 m/s, still rolling forward meanwhile.
+  const { states: coast } = run([...hold([1000, 0, 0], 40), ...hold([0, 0, 0], 25)]);
+  assert.equal(coast[50].speed, 1500);
+  assert.ok(coast[50].z > coast[40].z);
+  assert.equal(coast[60].speed, 0);
+  assert.equal(coast[65].z, coast[60].z);
+  // Boost doubles the top speed and takes a full second to reach it.
+  const { states: boost } = run(hold([1000, 0, 1], 70));
+  assert.equal(boost[59].speed, 5900);
+  assert.equal(boost[70].speed, 6000);
+  // Reverse cannot leave the start line, and the rover does not keep reverse speed against it.
+  const { states: back } = run(hold([-1000, 0, 0], 10));
+  assert.ok(back.every(({ z, speed }) => z === 0 && speed === 0));
+  // Steering slides sideways, gathering over a few ticks, until the track edge.
+  const { states: slide } = run(hold([0, 1000, 0], 200));
+  assert.ok(slide[1].x > 0 && slide[2].x - slide[1].x > slide[1].x);
+  assert.equal(slide[200].x, slide[199].x);
+  const edge = slide[200].x;
+  assert.deepEqual(run(hold([0, -1000, 0], 200)).states[200].x, -edge);
+  // Driving straight into a crate stops the rover: it is at rest in front of the crate however long the throttle is held.
+  const [ox, oz] = game.course.obstacles[0];
+  const steerTicks = Math.abs(ox) > 0 ? 400 : 0;
+  const toCrate = [...hold([0, Math.sign(ox) * 1000, 0], steerTicks), ...hold([1000, 0, 0], 600)];
+  const { states: crash } = run(toCrate);
+  const end = crash.at(-1);
+  if (Math.abs(end.x - ox) < 340) {
+    assert.ok(end.z < oz && oz - end.z < 700, `stopped at ${end.z} before the crate at ${oz}`);
+    assert.equal(end.z, crash.at(-20).z);
+  } else t.diagnostic(`crate at x=${ox} is outside the drivable width ${edge}; crash not exercised`);
+  // The same inputs give the same run, and the replay digest covers speed.
+  const twice = [run(toCrate).race.hashState(), run(toCrate).race.hashState()];
+  assert.equal(twice[0], twice[1]);
 });
