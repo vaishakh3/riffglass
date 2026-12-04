@@ -4,10 +4,11 @@ import { createGraphics } from '/src/graphics.mjs';
 import { createTopEngine } from '/src/top.mjs';
 import { createWebGLBatch } from '/src/webgl-batch.mjs';
 import { stageFixture } from '/benchmarks/stage-page.mjs';
+import { litFixture } from '/benchmarks/lit-page.mjs';
 
-const { game, meshes, samples, width, height } = await fetch('/fixture.json').then(response => response.json());
+const { game, meshes, samples, width, height, light } = await fetch('/fixture.json').then(response => response.json());
 const graphics = createGraphics();
-const stage = meshes && stageFixture(graphics, canvas, meshes, samples);
+const stage = meshes && (light ? litFixture : stageFixture)(graphics, canvas, meshes, samples, light);
 const engine = game && (game.view === 'top' ? createTopEngine(graphics, game) : createChaseEngine(graphics));
 const vertices = engine?.geometry(game);
 const viewport = document.querySelector('main');

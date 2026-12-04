@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
-import { cpus, platform, arch, release, totalmem } from 'node:os';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus, platform, arch, release, tmpdir, totalmem } from 'node:os';
 import { performance } from 'node:perf_hooks';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { core, json, loadProject } from '../src/project.mjs';
+import { initializeProject } from '../src/templates.mjs';
 import { filmFixture, workflowEvidence } from './workflow.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -18,10 +19,10 @@ const { values } = parseArgs({ options: {
   swiftshader: { type: 'boolean' }, film: { type: 'boolean' }, 'dual-context': { type: 'boolean' },
 } });
 const view = values.view ?? 'chase';
-assert.ok(['chase', 'top', 'stage'].includes(view), 'Choose --view chase, top or stage.');
+assert.ok(['chase', 'top', 'stage', 'lit'].includes(view), 'Choose --view chase, top, stage or lit.');
 const instances = values.instances === undefined ? undefined : Number(values.instances);
-assert.ok(instances === undefined || (view === 'stage' && Number.isSafeInteger(instances) && instances >= 2 && instances <= 256),
-  'Choose --instances 2 through 256 with --view stage.');
+assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 4096 : 256)),
+  'Choose --instances 2 through 256 with --view stage, or 2 through 4096 with --view lit.');
 const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
 assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
 const [width, height] = dimensions.slice(1).map(Number);
@@ -80,9 +81,56 @@ function stageGameFixture() {
   return { meshes, samples };
 }
 
-const input = values.film ? await filmFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
+// A yard of props under a sun with shadows, a sky, one lamp and an ACES curve. Three meshes: matte crates, metal
+// lathe-turned posts with smooth normals, and glowing plastic cones.
+function litGameFixture() {
+  const count = instances ?? 144;
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-lit-'));
+  try {
+    initializeProject(directory, 'stage');
+    writeFileSync(join(directory, 'main.rg'), `
+const floor = box(60m, 0.2m, 60m).paint("#808080")
+const crate = merge([box(0.8m, 0.8m, 0.8m).paint("#ff8040"), box(0.5m, 0.2m, 0.5m).at(0m, 0.5m, 0m).paint("#40302a")])
+const post = revolve([point2(0m, 0m), point2(0.35m, 0m), point2(0.4m, 0.3m), point2(0.25m, 0.7m), point2(0.15m, 0.9m), point2(0m, 1m)], 32)
+  .paint("#c0a040").material(1, 0.35).smooth(80deg)
+const marker = revolve([point2(0m, 0m), point2(0.4m, 0m), point2(0m, 0.9m)], 24).paint("#3060c0").material(0, 0.5, "#102040")
+const nodes = [object3d("floor", floor, point3(0m, -0.1m, 0m)), object3d("crate", crate, point3(0m, 0.4m, 0m)),
+  object3d("post", post, point3(2m, 0m, 0m)), object3d("cone", marker, point3(4m, 0m, 0m))]
+const view = perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)
+video Look { sequence [sceneShot(scene3d(nodes, view, background = "#203040")
+  .lit(point3(1m, 2m, 0.5m), sun = "#fff0e0", sunStrength = 2, sky = "#a0c0ff", skyStrength = 0.4)
+  .withShadows().withLamp(point3(0m, 2.5m, 0m), "#ffb060", 8, 14m).graded(1, "aces"), 1s)] }
+export Look to "look.mp4" at 30fps
+`);
+    const project = loadProject(directory);
+    const frame = core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
+    const [floor, ...props] = frame.objects;
+    const side = Math.ceil(Math.sqrt(count));
+    const span = side * 1.4;
+    const meshes = [floor.mesh, ...props.map(prop => prop.mesh)];
+    const samples = Array.from({ length: 150 }, (_, step) => {
+      const angle = step * Math.PI / 75;
+      return {
+        view: { mode: 'perspective', size: 40, target: [0, 0.3, 0],
+          eye: [Math.cos(angle) * span * 0.75, span * 0.5 + 1, Math.sin(angle) * span * 0.75] },
+        background: frame.background,
+        objects: [{ id: 'floor', mesh: 0, position: floor.position, yaw: 0, scale: 1 },
+          ...Array.from({ length: count }, (_, index) => ({
+            id: `prop_${index}`, mesh: 1 + index % props.length, scale: 1,
+            position: [(index % side - (side - 1) / 2) * 1.4, props[index % props.length].position[1], (Math.floor(index / side) - (side - 1) / 2) * 1.4],
+            yaw: (index * 23 + step * 2) % 360,
+          }))],
+      };
+    });
+    return { meshes, samples, light: frame.light };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const input = values.film ? await filmFixture() : view === 'lit' ? litGameFixture() : view === 'stage' ? stageGameFixture() : gameplayFixture();
 const { samples, fps, eventFrame } = input;
-const fixture = json(input.meshes ? { meshes: input.meshes, width, height, samples } : { game: input.game, width, height, samples });
+const fixture = json(input.meshes ? { meshes: input.meshes, width, height, samples, ...(input.light ? { light: input.light } : {}) } : { game: input.game, width, height, samples });
 const html = `<!doctype html><meta charset="utf-8">
 <style>
 html{color-scheme:dark;background:#14101d}body{margin:0}main{margin:0}
@@ -95,7 +143,7 @@ img,canvas{display:block;width:100%;height:auto}canvas{width:${width}px;height:$
 const routes = new Map([
   ['/', { body: html, type: 'text/html' }],
   ['/fixture.json', { body: fixture, type: 'application/json' }],
-  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/stage-gl.mjs']
+  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'benchmarks/lit-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/stage-gl.mjs']
     .map(file => ['/' + file, { path: resolve(root, file), type: 'text/javascript' }]),
   ...['three.module.js', 'three.core.js']
     .map(file => ['/three/' + file, { path: resolve(root, 'node_modules/three/build', file), type: 'text/javascript' }]),
@@ -157,7 +205,8 @@ async function measureGame(page) {
   }
   const comparison = await page.evaluate(() => window.compareFrames());
   if (values.image) await page.locator('main').screenshot({ path: resolve(values.image) });
-  assert.ok(comparison.meanAbsoluteChannelError <= .1,
+  // The lit profile compares two different pipelines, so it reports the difference and only refuses a different scene.
+  assert.ok(comparison.meanAbsoluteChannelError <= (view === 'lit' ? 4 : .1),
     `Renderers exceeded the permitted RGB mean error: ${JSON.stringify(comparison)}.`);
   const results = Object.fromEntries([...new Set(order)].map(name => {
     const group = runs.filter(run => run.name === name);
@@ -170,9 +219,9 @@ async function measureGame(page) {
       gpu: summarize(group.flatMap(run => run.gpu)),
     }];
   }));
-  assert.deepEqual(results.riffglass.geometry, results.three.geometry);
+  if (view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
   assert.deepEqual(results.riffglass.profile, results.three.profile);
-  if (view === 'stage') return { results, comparison, runs };
+  if (view === 'stage' || view === 'lit') return { results, comparison, runs };
   const workflow = await workflowEvidence();
   return {
     results, comparison, runs,
