@@ -66,3 +66,46 @@ test('a packaged 3D game runs every mesh operation in the page', { skip: !proces
   assert.ok(marked['shape at rest'] > 200, JSON.stringify(marked));
   assert.ok(marked['shape in full'] > 2 * marked['shape at rest'], JSON.stringify(marked));
 });
+
+test('a packaged 3D game draws the shadow of a spot', { skip: !process.env.RIFFGLASS_CHROME, timeout: 60_000 }, async t => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const shots = [];
+  for (const shadows of [0, 1]) {
+    const root = mkdtempSync(join(tmpdir(), 'riffglass-stage-browser-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initializeProject(root, 'stage');
+    const source = readFileSync(join(root, 'main.rg'), 'utf8');
+    const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+    assert.ok(source.includes(plain));
+    writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sunStrength = 0.2, skyStrength = 0.3)
+      .withSpot(point3(4m, 6m, 4m), point3(0m, 0m, 0m), "#ffffff", 60, 20m, 40deg, 0.3, ${shadows})`));
+    const project = loadProject(root);
+    const page = await browser.newPage({ viewport: { width: 900, height: 800 } });
+    page.setDefaultTimeout(20_000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(pathToFileURL(join(root, build(project, project.target('DockingBay')).output)).href);
+    // Nothing is pressed, so the stage stays in its starting state in both pages.
+    await page.click('#menu-play');
+    await page.waitForFunction(() => Number(document.querySelector('#ticks')?.textContent.replace(/\D/g, '')) >= 3);
+    const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
+    shots.push(await page.evaluate(async shot => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, image.width, image.height).data];
+    }, shot));
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  // Shadows only take light away, and take it from a visible share of the picture.
+  let [darker, lighter] = [0, 0];
+  for (let i = 0; i < shots[0].length; i += 4) {
+    const change = shots[1][i] + shots[1][i + 1] + shots[1][i + 2] - shots[0][i] - shots[0][i + 1] - shots[0][i + 2];
+    if (change < -30) darker++;
+    if (change > 6) lighter++;
+  }
+  assert.ok(darker > shots[0].length / 4 / 200 && lighter === 0, `${darker} pixels darker and ${lighter} lighter of ${shots[0].length / 4}`);
+});
