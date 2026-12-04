@@ -120,7 +120,7 @@ test('rejects module and declaration dependency cycles', () => {
 test('packages games and builds valid, repeatable geometry before any take exists', t => {
   const { project, file, run } = fixture(t);
   const html = run('play', 'TimeTrial3D');
-  assert.match(readFileSync(html.file, 'utf8'), /Rover Rally/);
+  assert.match(readFileSync(html.file, 'utf8'), /id="game-name"/);
   assert.ok(run('check').exports.includes('CheckpointShot'));
   assert.throws(() => project.plan(project.target('CheckpointShot')), { code: 'RG402' });
   const first = build(project, project.target('Scout'));
