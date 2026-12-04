@@ -211,10 +211,12 @@ const kept = async () => {
   });
 };
 let restored = false;
+// A page opened from someone's link shows that work and leaves what this browser kept alone, until the work is changed.
+let linked = false;
 // Keeps one entry, or forgets it when there is no value.
 async function keep(key, value) {
   const base = await store;
-  if (!base || !restored) return;
+  if (!base || !restored || linked) return;
   try {
     const work = base.transaction('work', 'readwrite').objectStore('work');
     if (value === undefined) work.delete(key);
@@ -272,6 +274,7 @@ function listFiles() {
     remove.addEventListener('click', () => {
       if (name === editing) openFile('main.rg');
       files.delete(name);
+      unlink();
       keep(`file:${name}`);
       listFiles();
       stale();
@@ -307,6 +310,7 @@ async function addFiles(list) {
       }
     }
   }
+  unlink();
   for (const file of list) keep(`file:${file.name}`, files.get(file.name));
   listFiles();
   note.textContent = fileNote = refused.length ? refused.join(' ') : undefined;
@@ -334,7 +338,19 @@ codePane.addEventListener('drop', event => {
 
 let waiting;
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
-const unlink = () => { if (location.hash) history.replaceState(null, '', location.pathname); };
+const unlink = () => {
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  if (!linked) return;
+  // The linked work is now this browser's work: it takes the place of what was kept.
+  linked = false;
+  store.then(base => {
+    try {
+      base?.transaction('work', 'readwrite').objectStore('work').clear();
+    } catch {}
+    keep('text', mainSource());
+    for (const [name, file] of files) keep(`file:${name}`, file);
+  });
+};
 source.addEventListener('input', () => {
   if (editing !== 'main.rg') files.get(editing).text = source.value;
   clearTimeout(waiting);
@@ -402,14 +418,18 @@ async function unpack(code) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
 }
 $('share').addEventListener('click', async () => {
-  history.replaceState(null, '', `#code=${await pack(mainSource())}`);
+  // Added source files travel in the link with the code; images and models do not.
+  const sources = [...files].filter(([, file]) => file.text !== undefined).map(([name, file]) => [name, file.text]);
+  const left = files.size - sources.length;
+  history.replaceState(null, '', sources.length ? `#work=${await pack(JSON.stringify({ text: mainSource(), files: sources }))}` : `#code=${await pack(mainSource())}`);
+  const without = left ? `, without ${left} image or model file${left > 1 ? 's' : ''}` : '';
   try {
     await navigator.clipboard.writeText(location.href);
-    $('share').textContent = 'Link copied';
+    $('share').textContent = `Link copied${without}`;
   } catch {
-    $('share').textContent = 'Link is in the address bar';
+    $('share').textContent = `Link is in the address bar${without}`;
   }
-  setTimeout(() => { $('share').textContent = 'Copy link'; }, 2000);
+  setTimeout(() => { $('share').textContent = 'Copy link'; }, left ? 4000 : 2000);
 });
 
 example.replaceChildren(...examples.map(([name], index) => Object.assign(document.createElement('option'), { textContent: name, value: index })));
@@ -425,20 +445,29 @@ example.addEventListener('change', () => {
 
 source.value = examples[0][1];
 const work = await kept();
-for (const [key, file] of work ?? []) if (key.startsWith('file:') && files.size < fileLimit) files.set(key.slice(5), file);
+const keptFiles = new Map([...work ?? []].filter(([key]) => key.startsWith('file:')).map(([key, file]) => [key.slice(5), file]));
+const address = new URLSearchParams(location.hash.slice(1));
+let link;
+try {
+  if (address.has('work')) {
+    const { text, files: sources } = JSON.parse(await unpack(address.get('work')));
+    if (typeof text !== 'string' || !Array.isArray(sources) || sources.length > fileLimit ||
+        !sources.every(entry => Array.isArray(entry) && typeof entry[0] === 'string' && /\.rg$/i.test(entry[0]) && entry[0] !== 'main.rg' && typeof entry[1] === 'string' && entry[1].length <= sourceLimit)) throw new Error('shape');
+    link = { text, sources };
+  } else if (address.has('code')) link = { text: await unpack(address.get('code')), sources: [] };
+} catch {
+  note.textContent = 'This link could not be read, so it was left out.';
+}
+// A link to the very work kept here, as after Copy link and a reload, is that work: its images and models stay.
+linked = Boolean(link) && !(work?.get('text') === link.text && link.sources.every(([name, text]) => keptFiles.get(name)?.text === text));
+if (linked) for (const [name, text] of link.sources) files.set(name, { text });
+else for (const [name, file] of keptFiles) if (files.size < fileLimit) files.set(name, file);
 listFiles();
 restored = true;
-const code = new URLSearchParams(location.hash.slice(1)).get('code');
-if (code) {
-  try {
-    source.value = await unpack(code);
-    example.selectedIndex = -1;
-  } catch {
-    note.textContent = 'This link could not be read, so the first example is shown.';
-  }
-} else if (typeof work?.get('text') === 'string') {
-  source.value = work.get('text');
-  example.selectedIndex = examples.findIndex(([, text]) => text === source.value);
+const first = link?.text ?? work?.get('text');
+if (typeof first === 'string') {
+  source.value = first;
+  example.selectedIndex = examples.findIndex(([, text]) => text === first);
 }
 run();
 requestAnimationFrame(tick);

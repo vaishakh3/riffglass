@@ -285,5 +285,43 @@ export Bend to "bend.mp4" at 30fps`;
   await other.goto(page.url());
   await other.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
   assert.equal(await other.inputValue('#source'), mine);
+
+  // With source files beside the code, the link carries them too; an image stays behind and the button says so.
+  const pair = 'use "parts.rg"\nconst Pair = part().paint("#3388cc")\nexport Pair to "pair.glb"';
+  await page.setInputFiles('#picked', [
+    { name: 'parts.rg', mimeType: 'text/plain', buffer: Buffer.from('pub fn part() -> Mesh {\n    return box(1m, 2m, 1m)\n}\n') },
+    { name: 'red.png', mimeType: 'image/png', buffer: png(tile) },
+  ]);
+  await page.fill('#source', pair);
+  await settled();
+  await page.click('#share');
+  await page.waitForFunction(() => location.hash.startsWith('#work='));
+  assert.match(await page.textContent('#share'), /without 1 image or model file$/);
+  const shared = page.url();
+  // Someone else's browser shows the code and the source file, and draws.
+  const theirs = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
+  theirs.on('pageerror', error => errors.push(error.message));
+  await theirs.goto(shared);
+  await theirs.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
+  assert.equal(await theirs.inputValue('#source'), pair);
+  assert.deepEqual(await theirs.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×']);
+  // Reloading the page that made the link keeps its image: the link is the work kept here.
+  await page.reload();
+  await page.waitForFunction(() => window.riffglassPlayground?.ready);
+  await settled();
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×', 'red.png (4×4)×']);
+  // Opening a different link does not replace the work kept in this browser.
+  await page.fill('#source', pair + '\n// mine');
+  await settled();
+  await other.goto(shared);
+  await other.reload();
+  await other.waitForFunction(() => window.riffglassPlayground?.ready && /^No problems/.test(document.querySelector('#problem').textContent));
+  assert.equal(await other.inputValue('#source'), pair);
+  assert.deepEqual(await other.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×']);
+  await page.goto(home);
+  await page.waitForFunction(() => window.riffglassPlayground?.ready);
+  await settled();
+  assert.equal(await page.inputValue('#source'), pair + '\n// mine');
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'parts.rg×', 'red.png (4×4)×']);
   assert.deepEqual(errors, []);
 });
