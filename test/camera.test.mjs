@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -185,4 +185,72 @@ test('builds the 30-second Rover Rally trailer from a captured take and decodes 
   assert.equal(video.nb_read_frames, '900');
   assert.equal(video.r_frame_rate, '30/1');
   assert.ok(Math.abs(Number(audio.duration) - 30) < 0.05);
+});
+
+test('names shots and reports where each lands after trims and retimes', t => {
+  const root = workspace(t, 'stage', `
+fn plain(length: Time) -> Clip { return sceneShot(installation(far), duration = length) }
+video Named {
+    sequence [
+        plain(1s),
+        plain(4s).shot("wide").trim(1s, 3s),
+        plain(2s).shot("inner").retime(2).shot("pair")
+    ]
+}
+video Twice { sequence [plain(1s).shot("a"), plain(1s).shot("a")] }
+video BadName { sequence [plain(1s).shot("Wide Shot")] }
+`);
+  const shots = timeline(root, 'Named').shots.map(({ name, start, end }) => [name, core.show(start), core.show(end)]);
+  assert.deepEqual(shots, [['wide', '1', '3'], ['inner', '3', '4'], ['pair', '3', '4']]);
+  assert.throws(() => timeline(root, 'Twice'), { code: 'RG308', message: /more than one shot named a/ });
+  assert.throws(() => timeline(root, 'BadName'), { code: 'RG308', message: /lowercase/ });
+});
+
+test('delivers one named shot whose frames and sound equal that stretch of the whole film', {
+  skip: process.env.RIFFGLASS_MEDIA_TEST !== '1', timeout: 240_000,
+}, t => {
+  const root = workspace(t, 'rover-rally', '');
+  const project = loadProject(root);
+  capture(project, 'TimeTrial3D', 'takes/final.take');
+  const target = project.target('Trailer');
+  assert.deepEqual(timeline(root, 'Trailer').shots.map(({ name, start, end }) => [name, core.show(start), core.show(end)]),
+    [['run-up', '8', '10'], ['checkpoint', '10', '14'], ['pull-back', '17', '21']]);
+  const size = { size: '160x90' };
+  const shot = render(project, target, { ...size, shot: 'run-up' });
+  assert.equal(shot.output, 'build/film/trailer.run-up.mp4');
+  assert.deepEqual(shot.range, [240, 300]);
+  // Only the shot's own frames were drawn.
+  const frames = readdirSync(join(root, shot.sequence)).filter(name => name.endsWith('.png')).sort();
+  assert.deepEqual([frames.length, frames[0], frames.at(-1)], [60, 'frame-000240.png', 'frame-000299.png']);
+  const decode = (file, ...range) => execFileSync('ffmpeg', ['-v', 'error', ...range, '-i', join(root, file), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+    { maxBuffer: 1 << 28 });
+  const probe = file => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', join(root, file)])).streams;
+  const video = probe(shot.output).find(stream => stream.codec_type === 'video');
+  assert.equal(video.nb_read_frames, '60');
+  const pcm = file => { const bytes = readFileSync(join(root, file)); return bytes.subarray(bytes.indexOf('data') + 8); };
+  assert.equal(pcm(shot.audio).length, 2 * 48_000 * 4);
+  assert.equal(render(project, target, { ...size, shot: 'run-up' }).reusedDelivery, true);
+
+  const whole = render(project, target, size);
+  assert.equal(whole.reusedFrames, 60);
+  assert.deepEqual(pcm(shot.audio), pcm(whole.audio).subarray(8 * 48_000 * 4, 10 * 48_000 * 4));
+  // The shot is encoded separately, so its pictures differ slightly from the film's. They must match the same frames far better than the neighbouring ones.
+  const mine = decode(shot.output);
+  const theirs = decode(whole.output).subarray(240 * 160 * 90, 300 * 160 * 90);
+  assert.equal(mine.length, theirs.length);
+  let total = 0;
+  for (let index = 0; index < mine.length; index++) total += Math.abs(mine[index] - theirs[index]);
+  const off = offset => {
+    const other = decode(whole.output).subarray((240 + offset) * 160 * 90, (300 + offset) * 160 * 90);
+    let sum = 0;
+    for (let index = 0; index < mine.length; index++) sum += Math.abs(mine[index] - other[index]);
+    return sum / mine.length;
+  };
+  // Measured here: mean difference 1.4 of 255 in step, 9.5 when one frame out of step either way.
+  const mean = total / mine.length;
+  assert.ok(mean < 3 && mean * 3 < off(-1) && mean * 3 < off(1), `mean ${mean}, one frame early ${off(-1)}, late ${off(1)}`);
+  // The whole film is still on disk beside the shot.
+  assert.equal(probe(whole.output).find(stream => stream.codec_type === 'video').nb_read_frames, '900');
+  assert.throws(() => render(project, target, { shot: 'finale' }), { code: 'RG405', message: /no shot named finale/ });
+  assert.throws(() => render(project, target, { shot: 'run-up', frame: '3' }), { code: 'RG405' });
 });

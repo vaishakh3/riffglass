@@ -286,6 +286,7 @@ export const methods = {
     withViews: { params: [parameter('keys', 'List<ViewKey>')], result: 'Clip' },
     withCameras: { params: [parameter('keys', 'List<CameraKey>')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
+    shot: { params: [parameter('name', 'String')], result: 'Clip' },
     withTypography: { params: [parameter('style', 'Typography')], result: 'Clip' },
     withSubtitles: { params: [parameter('track', 'SubtitleTrack'), parameter('at', 'Time', 0), parameter('burn', 'Bool', false)], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },

@@ -52,6 +52,7 @@ Options:
   --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG
+  --shot <name>          Deliver one named shot as its own MP4 and WAV
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
   --preset <name>        Select proxy, 1080p, or 4k dimensions
@@ -105,7 +106,7 @@ try {
     options: {
       project: { type: 'string', short: 'p' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
-      frame: { type: 'string' }, range: { type: 'string' }, portrait: { type: 'boolean' },
+      frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' },
@@ -123,7 +124,7 @@ try {
   const [command, name, path] = positionals;
   const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
   const settings = {
-    frame: values.frame, range: values.range, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
+    frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
   };
   if (values.version) console.log(version);
@@ -134,7 +135,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
         command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
@@ -271,14 +272,16 @@ try {
         case 'check': {
           const item = name && project.target(name);
           const plan = item && project.plan(item);
+          let shots;
           if (item && item.type === 'Video') {
             // Resolve event windows and reject empty cuts before starting a render.
-            core.timeline(plan.value);
+            shots = core.timeline(plan.value).shots.map(({ name, start, end }) => ({ name, start: core.show(start), end: core.show(end) }));
           }
           const exports = name ? [name] : [...project.program.exports.keys()];
           report({ exports, ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}),
             ...(item?.type === 'Mesh' ? { asset: describeAsset(plan.value), parameters: plan.parameters } : {}),
-          }, `Checked ${exports.join(', ')}`);
+            ...(shots?.length ? { shots } : {}),
+          }, [`Checked ${exports.join(', ')}`, ...(shots ?? []).map(({ name, start, end }) => `shot ${name}  ${start}s–${end}s`)].join('\n'));
           break;
         }
         case 'build': {
@@ -336,7 +339,8 @@ try {
           }
           const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
-            result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` : `${result.frames} timeline frames at ${result.rate} fps`;
+            result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` :
+            result.shot !== undefined ? `shot ${result.shot} · frames ${result.range[0]}–${result.range[1] - 1} at ${result.rate} fps` : `${result.frames} timeline frames at ${result.rate} fps`;
           report(result, [`${result.output ?? result.sequence} · ${info}`,
             ...Object.values(result.subtitles ?? {}), ...Object.values(result.stems ?? {})].join('\n'));
           break;
