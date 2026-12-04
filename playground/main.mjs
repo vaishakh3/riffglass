@@ -2,15 +2,38 @@ import { compile, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
+import { bakeGameSounds } from '../src/game-audio.mjs';
+import { createWebPackage, webFiles } from '../src/web-package.mjs';
 import { examples } from './examples.mjs';
+
+// Baking a game's tones writes samples through Node's Buffer; this is the little of it that needs.
+globalThis.Buffer ??= {
+  alloc(size) {
+    const bytes = new Uint8Array(size);
+    const view = new DataView(bytes.buffer);
+    return {
+      writeInt16LE: (value, at) => view.setInt16(at, value, true),
+      toString() {
+        let text = '';
+        for (let at = 0; at < size; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        return btoa(text);
+      },
+    };
+  },
+};
 
 const core = createCore();
 const graphics = createGraphics();
 const $ = id => document.getElementById(id);
-const [source, problem, target, example, stageCanvas, flatCanvas, play, time, clock, note, transport] =
-  ['source', 'problem', 'target', 'example', 'stage', 'flat', 'play', 'time', 'clock', 'note'].map($).concat(document.querySelector('.transport'));
+const [source, problem, target, example, stageCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
+  ['source', 'problem', 'target', 'example', 'stage', 'flat', 'play', 'time', 'clock', 'note', 'game'].map($).concat(document.querySelector('.transport'));
 const stage = createStageRenderer(stageCanvas, graphics, { preserveDrawingBuffer: true });
 const flat = flatCanvas.getContext('2d');
+// The pages a game is packaged from, read once so packaging here is the same code as in the installed command.
+const engineFolder = new URL('../src/', import.meta.url);
+const pageFiles = new Map(await Promise.all(webFiles.map(async file => [file, await (await fetch(new URL(file, engineFolder))).text()])));
+const webPackage = createWebPackage(file => pageFiles.get(file), core);
+const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
 
 // What is on screen: a film with a clock, or a mesh the pointer turns.
 let shown;
@@ -46,13 +69,25 @@ function evaluate(text, wanted) {
       return baked.get(key);
     },
   });
+  if (item.type === 'Game') {
+    for (const [id, declaration] of declarations) if (declaration.kind === 'input' && ['Texture', 'Mesh'].includes(declaration.type)) evaluator.evaluate(id);
+  }
   const value = evaluator.evaluate(item.id);
+  if (item.type === 'Game') {
+    const authored = ['grid', 'stage'].includes(value.kind);
+    if (authored) core.makeAuthoredGame(value, evaluator);
+    const page = webPackage({
+      value: { ...value, id: item.id, version: 'playground' }, language: JSON.stringify(declarations, (key, entry) => compilerMetadata.has(key) ? undefined : entry),
+      sounds: authored ? bakeGameSounds(declarations, evaluator, core) : undefined, textures: baked, meshes: new Map(),
+    });
+    return { names, name: item.name, page };
+  }
   if (item.type === 'Mesh') return { names, name: item.name, mesh: value };
   if (item.type === 'Video') {
     const edit = core.timeline(value);
     return { names, name: item.name, edit, duration: Number(edit.duration.n) / Number(edit.duration.d) };
   }
-  return { names, name: item.name, note: `${item.name} is a ${item.type.toLowerCase()}. The playground shows models and films; build this one with the installed riffglass command.` };
+  return { names, name: item.name, note: `${item.name} is a ${item.type.toLowerCase()}. The playground shows models, films and games; build this one with the installed riffglass command.` };
 }
 
 // A mesh is shown from a camera that circles its middle at a distance that fits it.
@@ -132,8 +167,14 @@ function run() {
   target.replaceChildren(...result.names.map(name => Object.assign(document.createElement('option'), { textContent: name, selected: name === result.name })));
   shown = result;
   transport.hidden = !result.edit;
+  // A game is the page the installed command would package, run in a frame that cannot reach this page.
+  gameFrame.hidden = !result.page;
+  if (result.page) {
+    stageCanvas.hidden = flatCanvas.hidden = true;
+    gameFrame.srcdoc = result.page;
+  } else if (gameFrame.srcdoc) gameFrame.removeAttribute('srcdoc');
   stageCanvas.classList.toggle('orbit', Boolean(result.mesh));
-  note.textContent = result.note ?? (result.mesh ? 'Drag the picture to look around the model.' : '');
+  note.textContent = result.note ?? (result.mesh ? 'Drag the picture to look around the model.' : result.page ? 'Select the game, then play with the keys it names. Editing the code starts it again.' : '');
   problem.className = '';
   problem.dataset.line = '';
   frame();

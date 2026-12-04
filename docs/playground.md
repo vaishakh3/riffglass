@@ -6,13 +6,15 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 
 - **A model** (`export Thing to "thing.glb"`): lit from a fixed sun and sky; drag the picture, or focus it and use the arrow keys, to look around.
 - **A film** (`export Film to "film.mp4" at 30fps`): play, pause and scrub its timeline. 3D scene shots are drawn with WebGL2; anything else is drawn by the software film renderer at half size.
+- **A game** (`export Play to "play.html"`): the same page `riffglass build` would package, run in a frame beside the code. Select it and play with the keys it names; editing the code starts it again. Its save slot does not outlast the page.
 - **Problems**: the first compile or evaluation error, with its code and line. Select the message to move the cursor there. The last good picture stays up.
 - **Copy link** puts the whole source, compressed, after the `#` of the address, so a link opens with the same code. Nothing is sent to a server.
 
 ## What it does not do
 
 - It has no project files: `import`, `meshFile`, `textureFile`, takes, media, fonts and subtitles report an error. Packages are not available.
-- Games are named but not run. Build and play them with the installed command.
+- A Rally game (`rallyGame`) has not been tried here; grid and stage games have.
+- A game's replay, recording and take capture are the installed command's work.
 - It does not write a GLB or an MP4. Use `riffglass build` for the files.
 - Text in films is not shaped, because the page does not load the typography engine.
 - It compiles on the page's main thread, so a heavy recipe (a large Boolean cut, a traced `occlusion`) freezes typing while it runs.

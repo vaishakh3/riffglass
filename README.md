@@ -304,7 +304,7 @@ Publish typed Riffglass modules to a local archive with `riffglass bundle`. Inst
 
 ## Try it in a browser
 
-`npm run playground` builds a static page that compiles and draws Riffglass code as you type: models you can turn, films you can scrub, problems with their line, and a link that carries the code. It is not hosted anywhere yet. [What it shows and what it leaves out](docs/playground.md)
+`npm run playground` builds a static page that compiles and draws Riffglass code as you type: models you can turn, films you can scrub, games you can play, problems with their line, and a link that carries the code. It is not hosted anywhere yet. [What it shows and what it leaves out](docs/playground.md)
 
 ## Open Studio
 

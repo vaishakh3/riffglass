@@ -12,7 +12,7 @@ test('every playground example compiles and exports something to show', () => {
   assert.ok(examples.length >= 3);
   for (const [name, text] of examples) {
     const program = compile('main.rg', () => text);
-    assert.ok([...program.exports.values()].some(item => ['Mesh', 'Video'].includes(item.type)), name);
+    assert.ok([...program.exports.values()].some(item => ['Mesh', 'Video', 'Game'].includes(item.type)), name);
   }
 });
 
@@ -67,9 +67,29 @@ test('the built playground compiles, draws, reports problems and shares links in
     await page.selectOption('#example', String(index));
     await settled();
     assert.equal(await page.inputValue('#source'), text);
+    if (await page.isVisible('#game')) continue;
     const { drawn } = await picture();
     assert.ok(drawn > 0.01, `${name} drew on ${(drawn * 100).toFixed(2)}% of the picture.`);
   }
+
+  // A game is the packaged page in a frame: it starts on a key, steps, and draws its scene.
+  const game = page.frameLocator('#game');
+  const playGame = async (text, name, key) => {
+    await page.fill('#source', text);
+    await page.waitForFunction(name => [...document.querySelector('#target').options].some(option => option.value === name), name);
+    await page.selectOption('#target', name);
+    await page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
+    await game.locator('canvas').first().waitFor();
+    const still = (await game.locator('canvas').first().screenshot()).toString('base64');
+    await page.locator('#game').click();
+    await page.keyboard.down(key);
+    await game.getByText(/^Tick [1-9]\d/).waitFor().catch(async error => { throw new Error(`${name}: ${await game.getByText(/^Tick/).textContent()}; ${errors.join(' | ')}`, { cause: error }); });
+    await page.keyboard.up(key);
+    assert.notEqual((await game.locator('canvas').first().screenshot()).toString('base64'), still, `${name} drew a different picture after ${key}.`);
+  };
+  await playGame(examples.find(([name]) => name === 'A game to play')[1], 'Collect', 'ArrowRight');
+  // The shipped stage template, with a save slot and sounds, runs from the same page.
+  await playGame(readFileSync(new URL('../templates/stage/main.rg', import.meta.url), 'utf8'), 'DockingBay', 'ArrowUp');
 
   // A film has a clock that the slider sets; a model has none and turns under the pointer.
   await page.selectOption('#example', '0');
