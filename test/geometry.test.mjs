@@ -677,3 +677,60 @@ test('a revolved solid wraps an image once around its axis and along its profile
   assert.equal(mesh('sphere(1m).unwrap()')[0].wrapped, undefined);
   assert.notEqual(meshBuffers(mesh('sphere(1m).unwrap()')).uvs, undefined);
 });
+
+test('a shape moves the points of a mesh by an amount, adds to other shapes, and exports as glTF morph targets', async () => {
+  const head = 'sphere(1m).smooth().withShape("tall", sphere(1m).scale(1, 1.5, 1)).withShape("wide", sphere(1m).scale(2, 1, 1))';
+  const corners = parts => parts.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point.map((value, axis) => value + part.center[axis]))));
+  const rest = corners(mesh('sphere(1m)'));
+  const both = corners(mesh(`${head}.shaped("tall", 0.5).shaped("wide", -0.25)`));
+  assert.equal(both.length, rest.length);
+  for (const [index, [x, y, z]] of rest.entries()) {
+    near(both[index][0], x * 0.75, 1e-12); near(both[index][1], y * 1.25, 1e-12); near(both[index][2], z, 1e-12);
+  }
+  assert.deepEqual(corners(mesh(`${head}.shaped("tall", 0)`)), corners(mesh(head)));
+  // Moving the whole mesh keeps its shapes; the shaped copy still carries them.
+  const moved = mesh(`${head}.at(0m, 3m, 0m).shaped("tall", 1)`);
+  near(Math.max(...corners(moved).map(point => point[1])), 4.5, 1e-9);
+  assert.deepEqual(moved[0].shapes.map(shape => shape.name), ['tall', 'wide']);
+
+  assert.throws(() => mesh('sphere(1m).withShape("tall", sphere(1m, 12))'), { code: 'RG302', message: /same mesh with its points moved/ });
+  assert.throws(() => mesh(`${head}.shaped("round")`), { code: 'RG430', notes: ['Available shapes: tall, wide.'] });
+  assert.throws(() => mesh(`${head}.shaped("tall", 3)`), { code: 'RG302' });
+  assert.throws(() => mesh(`${head}.withShape("tall", sphere(1m))`), { code: 'RG308' });
+  assert.throws(() => mesh(`${head}.rotate(0deg, 90deg, 0deg)`), { code: 'RG302', message: /before withShape/ });
+
+  const bytes = Buffer.from(encodeGlb(meshBuffers(mesh(head)), 'head'));
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  let model;
+  scene.traverse(object => { if (object.isMesh) model = object; });
+  assert.deepEqual(model.morphTargetDictionary, { tall: 0, wide: 1 });
+  // Three.js at given weights shows the points and normals that shaped() makes.
+  for (const [tall, wide] of [[1, 0], [0.5, 0.25], [0, 1]]) {
+    model.morphTargetInfluences[0] = tall;
+    model.morphTargetInfluences[1] = wide;
+    const { positions, normals } = meshBuffers(mesh(`${head}.shaped("tall", ${tall}).shaped("wide", ${wide})`));
+    const wanted = new Map();
+    const id = (x, y, z) => [x, y, z].map(value => value.toFixed(4)).join(',');
+    for (let at = 0; at < positions.length; at += 3) {
+      const key = id(positions[at], positions[at + 1], positions[at + 2]);
+      wanted.set(key, [...wanted.get(key) ?? [], [normals[at], normals[at + 1], normals[at + 2]]]);
+    }
+    const { position, normal } = model.geometry.attributes;
+    const morphs = model.geometry.morphAttributes;
+    const point = new Vector3();
+    let furthest = 0;
+    for (let index = 0; index < position.count; index++) {
+      model.getVertexPosition(index, point);
+      const expected = wanted.get(id(point.x, point.y, point.z));
+      assert.ok(expected, `Three.js point ${index} at ${point.toArray()} is not a point of the shaped mesh.`);
+      if (tall + wide !== 1 || tall * wide) continue;
+      const which = tall ? 0 : 1;
+      const turned = [0, 1, 2].map(axis => normal.getComponent(index, axis) + morphs.normal[which].getComponent(index, axis));
+      // A stretched shape can crease where the rest shape is smooth, so one point may carry several normals.
+      furthest = Math.max(furthest, Math.min(...expected.map(one => Math.hypot(...turned.map((value, axis) => value - one[axis])))));
+    }
+    assert.ok(furthest < 1e-5, `Normals differ by ${furthest}.`);
+  }
+});

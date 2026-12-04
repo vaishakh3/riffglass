@@ -186,6 +186,8 @@ export const meshMethods = {
   posed: { params: [
     parameter('skeleton', 'Skeleton'), parameter('motion', 'JointMotion'), parameter('time', 'Time'), parameter('blend', 'Length', 0.25),
   ], result: 'Mesh' },
+  withShape: { params: [parameter('name', 'String'), parameter('shape', 'Mesh')], result: 'Mesh' },
+  shaped: { params: [parameter('name', 'String'), parameter('amount', 'Float', 1)], result: 'Mesh' },
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },

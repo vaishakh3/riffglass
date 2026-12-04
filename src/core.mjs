@@ -2,6 +2,7 @@ import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
 import { simplify } from './simplify.mjs';
+const shapeLimit = 8;
 import { clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
@@ -1407,7 +1408,40 @@ export function createCore(collisionFactory = createCollision3d) {
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
+      if (['rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+        Array.isArray(target) && target.some(part => part.shapes)) {
+        fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
+      }
       switch (node.name) {
+        case 'withShape': {
+          if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A shape name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
+          if (target.some(part => part.shapes?.some(shape => shape.name === a))) fault('RG308', `This mesh already has a shape named ${a}.`, node.loc);
+          if (target.some(part => part.shapes?.length >= shapeLimit)) fault('RG302', `A mesh has up to ${shapeLimit} shapes.`, node.loc);
+          const [rest, moved] = [target, b].map(mesh => mesh.map(partPolygons));
+          const alike = rest.length === moved.length && rest.every((polygons, part) => polygons.length === moved[part].length &&
+            polygons.every((polygon, face) => polygon.length === moved[part][face].length));
+          if (!alike) fault('RG302', 'A shape must be the same mesh with its points moved: the same parts, faces and corners in the same order.', node.loc);
+          return transformed(target, point => point).map((part, index) => ({
+            ...part,
+            shapes: [...part.shapes ?? [], {
+              name: a,
+              moves: rest[index].map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => moved[index][face][corner][axis] - value))),
+            }],
+          }));
+        }
+        case 'shaped': {
+          if (!target.some(part => part.shapes?.some(shape => shape.name === a))) {
+            const names = [...new Set(target.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))];
+            fault('RG430', `This mesh has no shape named ${a}.`, node.loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
+          }
+          if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', node.loc);
+          return target.map(({ sides, polygons, ...part }) => {
+            const moves = part.shapes?.find(shape => shape.name === a)?.moves;
+            if (!moves) return { ...part, sides, polygons };
+            return solid(partPolygons({ ...part, polygons }).map((polygon, face) =>
+              polygon.map((point, corner) => point.map((value, axis) => value + moves[face][corner][axis] * b))), part);
+          });
+        }
         case 'skinned': {
           if (!Number.isFinite(b) || b < 0 || b > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
           const skin = { joints: a.joints, blend: b, clips: [] };
