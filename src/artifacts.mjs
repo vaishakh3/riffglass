@@ -44,7 +44,7 @@ export function meshBuffers(mesh) {
   const vertices = new Map();
   const positions = [];
   const normals = [];
-  const uvs = mesh.some(part => part.texture || part.normalMap || part.uvs) ? [] : undefined;
+  const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.uvs) ? [] : undefined;
   const defaultUv = [0, 0];
   const skin = mesh[0]?.skin;
   const joints = skin && [];
@@ -55,10 +55,12 @@ export function meshBuffers(mesh) {
     const base = part.key ? `${part.key}:${part.color}` : part.color;
     const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
     const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs ? `${surface}:unwrapped` : surface;
-    const group = part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped;
+    const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
+      + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '');
     if (!groups.has(group)) groups.set(group, {
       color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
       ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
+      ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }),
       ...(part.material && { material: part.material }), ...(part.uvs && { unwrapped: true }), indices: [],
     });
     const { indices } = groups.get(group);
@@ -251,9 +253,9 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
     if (clips.length) animations = clips;
   }
 
-  for (const { color, indices, key, texture, normalMap, normalScale, material, unwrapped } of groups) {
+  for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, material, unwrapped } of groups) {
     const extras = key ? { extras: { riffglassPart: key } } : {};
-    for (const map of [texture, normalMap]) {
+    for (const map of [texture, normalMap, surfaceMap, glowMap]) {
       if (!map || textureIds.has(map.id)) continue;
       textureIds.set(map.id, images.length);
       const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
@@ -264,13 +266,15 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
       pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1],
         metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
         ...(texture && { baseColorTexture: { index: textureIds.get(texture.id) } }),
+        ...(surfaceMap && { metallicRoughnessTexture: { index: textureIds.get(surfaceMap.id) } }),
       },
       ...(normalMap && { normalTexture: { index: textureIds.get(normalMap.id), ...(normalScale !== 1 && { scale: normalScale }) } }),
       ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
+      ...(glowMap && { emissiveTexture: { index: textureIds.get(glowMap.id) } }),
       ...extras,
     });
     primitives.push({
-      attributes: texture || normalMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,
+      attributes: texture || normalMap || surfaceMap || glowMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,
       indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
       material: materials.length - 1,
       ...extras,
@@ -302,14 +306,14 @@ export function encodeGlb({ positions, normals, uvs, tangents, groups, min, max,
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();
   const textures = new Map();
-  for (const { key, color, texture, normalMap } of mesh) {
-    for (const map of [texture, normalMap]) if (map) textures.set(map.id, { id: map.id, width: map.width, height: map.height });
+  for (const { key, color, texture, normalMap, surfaceMap, glowMap } of mesh) {
+    for (const map of [texture, normalMap, surfaceMap, glowMap]) if (map) textures.set(map.id, { id: map.id, width: map.width, height: map.height });
     if (!key) continue;
     if (!parts.has(key)) parts.set(key, { key, pieces: 0, colors: new Set() });
     const part = parts.get(key);
     part.pieces++;
     part.colors.add(color);
-    for (const map of [texture, normalMap]) if (map) (part.textures ??= new Set()).add(map.id);
+    for (const map of [texture, normalMap, surfaceMap, glowMap]) if (map) (part.textures ??= new Set()).add(map.id);
   }
   return {
     units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,
