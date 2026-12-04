@@ -93,3 +93,12 @@ Installed only where npm's optional dependencies are. `riffglass package` copies
 ## Not shipped: FFmpeg
 
 Films and media import run the `ffmpeg` and `ffprobe` programs you install yourself. Riffglass does not include or link them. Their license, and any patent terms for H.264 and AAC where you distribute films, depend on the build you install.
+
+## Not shipped: test models
+
+These files are in the repository for tests only and are not in the package. Both come unchanged from Khronos's [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets).
+
+| File | Model | License |
+| --- | --- | --- |
+| `test/fixtures/rigged-simple.glb` | Rigged Simple, © 2017 Cesium | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) |
+| `test/fixtures/animated-morph-cube.glb` | Animated Morph Cube | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/legalcode) |

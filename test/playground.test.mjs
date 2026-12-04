@@ -223,6 +223,31 @@ test('the built playground compiles, draws, reports problems and shares links in
   await page.click('#files li:nth-child(3) button');
   await page.click('#files li:nth-child(2) button');
 
+  // A rigged model made by another tool (Khronos's RiggedSimple sample) plays its animation: the picture changes with the clock.
+  await page.setInputFiles('#picked', [{ name: 'rigged.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(new URL('./fixtures/rigged-simple.glb', import.meta.url)) }]);
+  const rigged = clip => `input model: Mesh = meshFile("rigged.glb")
+video Bend {
+    sequence [
+        sceneShot(scene3d([object3d("m", model, point3(0m, 0m, 0m)).playing("${clip}")], perspective(point3(8m, 6m, 14m), point3(0m, 0m, 0m), 40deg), background = "#9fc4ff"), 2s)
+    ]
+}
+export Bend to "bend.mp4" at 30fps`;
+  await page.fill('#source', rigged('clip-1'));
+  await settled();
+  if (await page.textContent('#play') === 'Pause') await page.click('#play');
+  const poses = [];
+  for (const [share, clock] of [['0', '0.00'], ['0.5', '1.00']]) {
+    await page.fill('#time', share);
+    await page.waitForFunction(clock => document.querySelector('#clock').textContent.startsWith(clock), clock);
+    poses.push(await picture());
+  }
+  assert.ok(poses[0].drawn > 0.01 && poses[0].sum !== poses[1].sum, `The rigged model did not move: ${JSON.stringify(poses)}`);
+  // A wrong clip name is answered with the names the file has.
+  await page.fill('#source', rigged('Bend'));
+  await page.waitForFunction(() => /RG430/.test(document.querySelector('#problem').textContent));
+  assert.match(await page.textContent('#problem'), /RG430 line 4: This mesh has no clip named Bend\. It has clip-1\./);
+  await page.click('#files li:last-child button');
+
   // A copied link opens with the same source.
   const mine = 'const Mine = cone(0.5m, 1m).paint("#33cc88")\nexport Mine to "mine.glb"';
   await page.fill('#source', mine);
