@@ -8,7 +8,7 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
   const format = 'riffglass.save/1';
   const definitions = new Map(declarations);
   const root = definitions.get(game.step).params[0].annotation;
-  const scalar = new Set(['Int', 'Float', 'Length', 'Angle', 'Pixels', 'Bool', 'String', 'EntityId', 'Time', 'Fps']);
+  const scalar = new Set(['Entity', 'Int', 'Float', 'Length', 'Angle', 'Pixels', 'Bool', 'String', 'EntityId', 'Time', 'Fps']);
   const byName = (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
   const hasShape = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
@@ -22,6 +22,8 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
     },
     Cell: { x: 'Int', y: 'Int' },
+    Entities: { next: 'Int', rows: 'List<EntityRow>' },
+    EntityRow: { id: 'Entity', parts: 'List<Component>' },
     TileKind: { symbol: 'String', color: 'String', solid: 'Bool' },
     Tilemap: { width: 'Int', height: 'Int', rows: 'List<String>', kinds: 'List<TileKind>' },
     Walker: {
@@ -48,6 +50,10 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
       } else if (kind === 'Enum' && def) {
         shape = { kind, variants: [...def.variants].sort(byName).map(variant =>
           [variant.name, variant.params.map(param => add(param.annotation))]) };
+      } else if (type === 'Component') {
+        // A stored part is one of the records the program uses as a component, named by its declaration.
+        shape = { kind: 'Enum', variants: [...definitions].filter(([, decl]) => decl.kind === 'record' && decl.component)
+          .map(([id]) => [id, [add(`Record<${id}>`)]]).sort(([left], [right]) => left < right ? -1 : 1) };
       } else if (kind === 'List') shape = { kind, element: add(args) };
       else if (kind === 'Option') shape = { kind: 'Enum', variants: [['None', []], ['Some', [add(args)]]] };
       else if (kind === 'Result') {
@@ -119,7 +125,7 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
     let visits = 0;
     let stringSize = 0;
     function walk(type, value, depth) {
-      if (depth > 32 || ++visits > 4096) fail('Save state exceeds its complexity limit.');
+      if (depth > 32 || ++visits > 32768) fail('Save state exceeds its complexity limit.');
       const shape = schema.get(type);
       switch (shape.kind) {
         case 'Record': {

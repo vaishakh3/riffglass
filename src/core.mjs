@@ -694,6 +694,80 @@ export function createCore(collisionFactory = createCollision3d) {
       return grid.map(row => row.map(cell => cell ? open : wall).join(''));
     }
 
+    // An entity store is an immutable list of rows in ascending id order. Each row holds at most one part per record
+    // type, kept in record-id order, so equal stores are equal values in takes, replays and saves. Ids are never reused.
+    function entitiesMethod(node, store, values) {
+      const { name, kinds = [], loc } = node;
+      const [a, b] = values;
+      const { rows } = store;
+      const locate = id => {
+        let [low, high] = [0, rows.length - 1];
+        while (low <= high) {
+          const middle = (low + high) >> 1;
+          if (rows[middle].id === id) return middle;
+          if (rows[middle].id < id) low = middle + 1; else high = middle - 1;
+        }
+        return -1;
+      };
+      const part = (row, kind) => row.parts.find(item => item.variant === kind);
+      const row = id => rows[locate(id)] ?? fault('RG302', `Entity ${id} is not in this store. Check with alive() or find<…>().`, loc);
+      const sorted = parts => {
+        const list = [...parts].sort((left, right) => left.variant < right.variant ? -1 : left.variant > right.variant ? 1 : 0);
+        const twice = list.find((item, index) => index && list[index - 1].variant === item.variant);
+        if (twice) fault('RG302', `An entity holds one ${twice.variant.split('#').pop()}; spawn was given two.`, loc);
+        if (list.length > 32) fault('RG302', 'An entity holds up to 32 parts.', loc);
+        return list;
+      };
+      const replace = (index, next) => ({ next: store.next, rows: rows.map((old, at) => at === index ? next : old) });
+      const label = kind => kind.split('#').pop();
+      charge(1 + (['with', 'only', 'first', 'set', 'remove', 'despawn'].includes(name) ? rows.length >> 2 : 0), loc);
+      switch (name) {
+        case 'spawn':
+          if (rows.length >= 4096) fault('RG302', 'A store holds up to 4,096 entities.', loc);
+          return { next: store.next + 1, rows: [...rows, { id: store.next, parts: sorted(a) }] };
+        case 'newest':
+          if (store.next === 1) fault('RG302', 'Nothing has been spawned in this store.', loc);
+          return store.next - 1;
+        case 'count': return rows.length;
+        case 'alive': return locate(a) >= 0;
+        case 'with': return rows.filter(item => kinds.every(kind => part(item, kind))).map(item => item.id);
+        case 'without':
+          charge(a.length, loc);
+          return a.filter(id => { const found = rows[locate(id)]; return found && !kinds.some(kind => part(found, kind)); });
+        case 'first': {
+          const found = rows.find(item => part(item, kinds[0]));
+          return found ? { variant: 'Some', values: [found.id] } : { variant: 'None', values: [] };
+        }
+        case 'only': {
+          const found = rows.filter(item => part(item, kinds[0]));
+          if (found.length !== 1) fault('RG302', `only<${label(kinds[0])}>() needs exactly one entity with it; the store has ${found.length}.`, loc);
+          return found[0].id;
+        }
+        case 'has': return Boolean(part(row(a), kinds[0]));
+        case 'get': {
+          const found = part(row(a), kinds[0]);
+          if (!found) fault('RG302', `Entity ${a} has no ${label(kinds[0])}. Query with<${label(kinds[0])}>() or use find.`, loc);
+          return found.values[0];
+        }
+        case 'find': {
+          const found = rows[locate(a)] && part(rows[locate(a)], kinds[0]);
+          return found ? { variant: 'Some', values: [found.values[0]] } : { variant: 'None', values: [] };
+        }
+        case 'set': {
+          const old = row(a);
+          return replace(locate(a), { id: a, parts: sorted([...old.parts.filter(item => item.variant !== b.variant), b]) });
+        }
+        case 'remove': {
+          const old = row(a);
+          return replace(locate(a), { id: a, parts: old.parts.filter(item => item.variant !== kinds[0]) });
+        }
+        case 'despawn': {
+          const index = locate(a);
+          return index < 0 ? store : { next: store.next, rows: rows.filter((_, at) => at !== index) };
+        }
+      }
+    }
+
     function tilemapMethod(name, map, values, loc) {
       const [a, b, c, d, e] = values;
       const within = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < map.width && y < map.height;
@@ -1138,6 +1212,7 @@ export function createCore(collisionFactory = createCollision3d) {
           return tilemap(a, b, loc);
         case 'tileKind': return tileKind(a, b, c, loc);
         case 'cell': return { x: a, y: b };
+        case 'entities': return { next: 1, rows: [] };
         case 'mazeRows': return generateRows('maze', a, b, c, 0, d, e, loc);
         case 'caveRows': return generateRows('cave', a, b, c, d, e, f, loc);
         case 'roomRows': return generateRows('rooms', a, b, c, d, e, f, loc);
@@ -1209,6 +1284,7 @@ export function createCore(collisionFactory = createCollision3d) {
         return collision.ray(target, a, b, c, d, node.loc);
       }
       if (node.target.type === 'Tilemap') return tilemapMethod(node.name, target, values, node.loc);
+      if (node.target.type === 'Entities') return entitiesMethod(node, target, values);
       if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
       if (node.target.type === 'Body') {
         const { x, y, z } = a;
@@ -1625,6 +1701,7 @@ export function createCore(collisionFactory = createCollision3d) {
             result = node.variant ? { variant: node.variant, values: args(node, locals) } : method(node, expr(node.target, locals), args(node, locals));
             break;
         }
+        if (node.component) result = { variant: node.component, values: [result] };
         if (typeof result === 'number' && (!Number.isFinite(result) || (node.type === 'Int' && !Number.isSafeInteger(result)))) {
           fault('RG301', 'Arithmetic result is out of range or divides by zero.');
         }

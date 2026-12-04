@@ -161,6 +161,44 @@ The `draw` field names a deterministic function from the state record to `List<T
 
 Use `riffglass init switchyard --template game` for a complete two-switch puzzle. `riffglass capture Switchyard --input solve.json` runs a project-relative input script whose `commands` contain a positive `ticks` count and a list of distinct held `keys`. An empty `keys` list advances time without input. The capture stores the discrete board per tick, typed events, and replay checkpoints. A video can query those events and sample the board without rerunning the game. Cuts hold the latest board state until the next tick.
 
+### Entities and queries
+
+An `Entities` store holds things made of records. Any record can be a part of an entity, an entity holds at most one part of each record type, and systems ask for the entities that have the parts they work on. [`swarm.rg`](examples/swarm.rg) builds a whole arena game this way.
+
+```riffglass excerpt=examples/swarm.rg
+// Moves everything that has a position and a velocity and is not frozen, bouncing off the arena edge.
+fn drift(start: Entities) -> Entities {
+    var things = start
+    for id in things.without<Frozen>(things.with<Position, Velocity>()) {
+        let at = things.get<Position>(id)
+        var speed = things.get<Velocity>(id)
+        if at.x + speed.dx < 0 || at.x + speed.dx >= Width { speed = Velocity(-speed.dx, speed.dy) }
+        if at.y + speed.dy < 0 || at.y + speed.dy >= Height { speed = Velocity(speed.dx, -speed.dy) }
+        things = things.set(id, speed).set(id, Position(at.x + speed.dx, at.y + speed.dy))
+    }
+    return things
+}
+```
+
+| API | Behavior |
+| --- | --- |
+| `entities()` | An empty store. |
+| `store.spawn([Position(1, 2), Drone()])` | A store with one more entity made of those parts. `store.newest()` is the `Entity` spawned last. |
+| `store.with<A, B>()` | The entities that have every named record, up to eight, in the order they were spawned. |
+| `store.without<A>(entities)` | The entities of a list that have none of the named records. |
+| `store.only<A>()` | The one entity that has `A`. It stops with `RG302` when there are none or several. |
+| `store.first<A>()` | `Option<Entity>`: the earliest entity that has `A`. |
+| `store.get<A>(entity)` | The entity's `A`. It stops with `RG302` when the entity is gone or has no `A`. |
+| `store.find<A>(entity)` | `Option<A>`, for an entity that may be gone or may lack `A`. |
+| `store.has<A>(entity)`, `store.alive(entity)`, `store.count()` | Checks and the number of entities. |
+| `store.set(entity, part)` | A store where the entity has that part, replacing one of the same record. |
+| `store.remove<A>(entity)` | A store where the entity has no `A`. |
+| `store.despawn(entity)` | A store without the entity. Despawning one that is already gone changes nothing. |
+
+A store is a value like any other: every edit returns a new store, so a loop over a query is not disturbed by edits made inside it, and a store in game state is recorded, replayed and saved with the rest of the state. An `Entity` can be stored and compared with `==`; it has no arithmetic, and an id is never given to a later entity. Record names inside `<…>` are checked at compile time, and `get<A>` has type `A`.
+
+A store holds up to 4,096 entities of up to 32 parts each. Each edit copies the store's list of entities, so a tick that edits every one of N entities does work proportional to N²; the evaluation budget stops a tick that does too much with `RG303`. A save is limited to 64 KiB, which a store of several hundred small entities reaches. Adding a new record to those used as parts changes the save layout, so raise `saveVersion` and add a migration when you do. Records cannot be compared with `==`; compare their fields.
+
 ### Tilemaps
 
 A `Tilemap` is an immutable grid of one-character symbols with a legend. Write it as rows of text, keep it in the game state, and replace cells as play changes them. [`vault.rg`](examples/vault.rg) is a complete game with coins that leave the map, a door that opens, and a guard that follows the player.

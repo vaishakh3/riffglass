@@ -13,7 +13,7 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Point2', 'Point3', 'Node3D', 'PoseKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;
@@ -23,6 +23,17 @@ const display = displayType;
 const fail = (code, message, node, notes) => { throw new Diagnostic(code, message, node.loc, notes); };
 const own = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined;
 const param = (name, annotation) => ({ name, annotation });
+// Store methods that name records: least and most names, parameters, and the result with $ for the first record.
+const entityQueries = {
+  with: [1, 8, [], 'List<Entity>'],
+  without: [1, 8, [param('entities', 'List<Entity>')], 'List<Entity>'],
+  only: [1, 1, [], 'Entity'],
+  first: [1, 1, [], 'Option<Entity>'],
+  get: [1, 1, [param('entity', 'Entity')], '$'],
+  find: [1, 1, [param('entity', 'Entity')], 'Option<$>'],
+  has: [1, 1, [param('entity', 'Entity')], 'Bool'],
+  remove: [1, 1, [param('entity', 'Entity')], 'Entities'],
+};
 const genericArity = new Map([['List', 1], ['Option', 1], ['Result', 2]]);
 
 export function localImportPath(file, node) {
@@ -215,6 +226,13 @@ export function compile(entry, read, semantic, resolvePackage) {
   }
 
   function requireType(actual, expected, node) {
+    // Any record can be a component. The evaluator tags the value with its record so a store can find it by type.
+    const record = expected === 'Component' && declarations.get(inside(actual, 'Record'));
+    if (record) {
+      record.component = true;
+      node.component = record.id;
+      return;
+    }
     if (!canAssign(actual, expected)) fail('RG204', `Expected ${display(expected)}, found ${display(actual)}.`, node);
   }
 
@@ -295,7 +313,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     const quantityLeft = quantities.includes(left);
     const quantityRight = quantities.includes(right);
     if (['&&', '||'].includes(op) && left === 'Bool' && right === 'Bool') return 'Bool';
-    if (['==', '!='].includes(op) && ((left === right && [...scalars, ...quantities, 'String', 'Bool', 'EntityId', 'Fps'].includes(left)) || (scaleLeft && scaleRight))) return 'Bool';
+    if (['==', '!='].includes(op) && ((left === right && [...scalars, ...quantities, 'String', 'Bool', 'EntityId', 'Entity', 'Fps'].includes(left)) || (scaleLeft && scaleRight))) return 'Bool';
     if (['<', '<=', '>', '>='].includes(op) && ((scaleLeft && scaleRight) || (quantityLeft && left === right))) return 'Bool';
     if (['+', '-', '*', '/', '%'].includes(op) && scaleLeft && scaleRight) {
       return op === '/' || left === 'Float' || right === 'Float' ? 'Float' : 'Int';
@@ -380,6 +398,22 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (event && node.name === 'occurrence') {
       return bind(node, { params: [param('index', 'Int')], result: `Event<${event}>` }, ctx);
     }
+    if (target === 'Entities' && own(entityQueries, node.name)) {
+      const [count, most, params, result] = entityQueries[node.name];
+      const names = node.generics ?? [];
+      if (names.length < count || names.length > most) {
+        fail('RG203', `Name ${count === most ? count === 1 ? 'one record' : `${count} records` : `1–${most} records`} with ${node.name}<Record>(…).`, node);
+      }
+      node.kinds = names.map(name => {
+        const record = reference(name.value, ctx, name);
+        if (record.kind !== 'record') fail('RG203', `${name.value} is not a record.`, name);
+        record.component = true;
+        return record.id;
+      });
+      if (new Set(node.kinds).size !== node.kinds.length) fail('RG203', `${node.name} names a record twice.`, node);
+      return bind(node, { params, result: result.replace('$', `Record<${node.kinds[0]}>`) }, ctx);
+    }
+    if (node.generics) fail('RG203', `${display(target)}.${node.name} does not take record names.`, node);
     const signature = own(own(methods, target) ?? {}, node.name);
     if (!signature) fail('RG205', `${display(target)} has no method ${node.name}.`, node);
     return bind(node, signature, ctx);

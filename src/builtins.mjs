@@ -132,6 +132,7 @@ export const builtins = {
   ], result: 'Scene3D' },
   sceneShot: { params: [parameter('scene', 'Scene3D'), parameter('duration', 'Time')], result: 'Clip' },
   cell: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'Cell' },
+  entities: { params: [], result: 'Entities' },
   mazeRows: { params: [
     parameter('width', 'Int'), parameter('height', 'Int'), parameter('seed', 'Int'), parameter('wall', 'String', '#'), parameter('open', 'String', '.'),
   ], result: 'List<String>' },
@@ -212,6 +213,14 @@ export const methods = {
       parameter('walker', 'Walker'), parameter('x', 'Float'), parameter('z', 'Float'), parameter('jump', 'Bool'), parameter('dt', 'Time'),
       parameter('gravity', 'Float', 9.81), parameter('bodies', 'List<Body>', []), parameter('mask', 'Int', 65535),
     ], result: 'Walker' },
+  },
+  Entities: {
+    spawn: { params: [parameter('parts', 'List<Component>')], result: 'Entities' },
+    newest: { params: [], result: 'Entity' },
+    set: { params: [parameter('entity', 'Entity'), parameter('part', 'Component')], result: 'Entities' },
+    despawn: { params: [parameter('entity', 'Entity')], result: 'Entities' },
+    alive: { params: [parameter('entity', 'Entity')], result: 'Bool' },
+    count: { params: [], result: 'Int' },
   },
   Tilemap: {
     stamp: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('rows', 'List<String>')], result: 'Tilemap' },

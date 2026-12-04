@@ -128,12 +128,21 @@ export function parse(file, source) {
         const { value: name, loc } = expect('name');
         let generic;
         let genericLoc;
+        let generics;
         if (name === 'events' && take('<')) {
           ({ value: generic, loc: genericLoc } = expect('name'));
           expect('>');
+        } else if (is('<')) {
+          // `store.with<A, B>(` names record types. Anything else after `<` is a comparison.
+          let end = 1;
+          while (tokens[index + end]?.kind === 'name' && is(',', end + 1)) end += 2;
+          if (tokens[index + end]?.kind === 'name' && is('>', end + 1) && is('(', end + 2)) {
+            index++;
+            generics = commaList('>', () => expect('name'));
+          }
         }
         left = take('(')
-          ? { kind: 'method', target: left, name, generic, genericLoc, args: args(), loc }
+          ? { kind: 'method', target: left, name, generic, genericLoc, ...(generics && { generics }), args: args(), loc }
           : { kind: 'field', target: left, name, loc };
       } else return left;
     }
