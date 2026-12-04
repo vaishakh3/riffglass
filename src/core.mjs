@@ -579,6 +579,95 @@ export function createCore(collisionFactory = createCollision3d) {
       return { symbol, color: color.toLowerCase(), solid };
     }
 
+    // Seeded layouts. Each draws its numbers from random(seed, n) in a fixed order, so a seed always gives the same rows.
+    function generateRows(kind, width, height, seed, option, wall, open, loc) {
+      const bad = message => fault('RG302', message, loc);
+      if (![width, height].every(size => Number.isInteger(size) && size >= 5 && size <= 127)) bad('A generated layout is from 5 to 127 cells on each side.');
+      if ([...wall].length !== 1 || [...open].length !== 1 || wall === open) bad('A generated layout needs two different one-character symbols.');
+      if (!Number.isInteger(seed)) bad('A layout seed is a whole number.');
+      charge(width * height * 8, loc);
+      let draws = 0;
+      const next = () => random(seed, draws++);
+      const pick = count => Math.min(count - 1, Math.floor(next() * count));
+      const grid = Array.from({ length: height }, () => new Array(width).fill(false));
+      if (kind === 'maze') {
+        // Depth-first carving on the odd cells gives one route between any two open cells.
+        if (width % 2 === 0 || height % 2 === 0) bad('A maze has an odd width and height, so every passage has a wall on both sides.');
+        const stack = [[1, 1]];
+        grid[1][1] = true;
+        while (stack.length) {
+          const [x, y] = stack.at(-1);
+          const ways = [[0, -2], [2, 0], [0, 2], [-2, 0]].filter(([dx, dy]) =>
+            x + dx > 0 && y + dy > 0 && x + dx < width - 1 && y + dy < height - 1 && !grid[y + dy][x + dx]);
+          if (!ways.length) { stack.pop(); continue; }
+          const [dx, dy] = ways[pick(ways.length)];
+          grid[y + dy / 2][x + dx / 2] = grid[y + dy][x + dx] = true;
+          stack.push([x + dx, y + dy]);
+        }
+      } else if (kind === 'rooms') {
+        if (!Number.isInteger(option) || option < 1 || option > 32) bad('A room layout has from 1 to 32 rooms.');
+        const placed = [];
+        for (let attempt = 0; attempt < option * 40 && placed.length < option; attempt++) {
+          const w = 3 + pick(Math.max(1, Math.min(6, width - 4)));
+          const h = 3 + pick(Math.max(1, Math.min(4, height - 4)));
+          if (w > width - 2 || h > height - 2) continue;
+          const x = 1 + pick(width - 1 - w);
+          const y = 1 + pick(height - 1 - h);
+          if (placed.some(room => x <= room.x + room.w && room.x <= x + w && y <= room.y + room.h && room.y <= y + h)) continue;
+          placed.push({ x, y, w, h });
+        }
+        if (!placed.length) placed.push({ x: 1, y: 1, w: 3, h: 3 });
+        for (const { x, y, w, h } of placed) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) grid[j][i] = true;
+        // Each room joins the one placed before it by a corridor with a single corner.
+        for (let index = 1; index < placed.length; index++) {
+          const center = room => [room.x + (room.w >> 1), room.y + (room.h >> 1)];
+          const [ax, ay] = center(placed[index - 1]);
+          const [bx, by] = center(placed[index]);
+          const first = next() < 0.5;
+          for (let i = Math.min(ax, bx); i <= Math.max(ax, bx); i++) grid[first ? ay : by][i] = true;
+          for (let j = Math.min(ay, by); j <= Math.max(ay, by); j++) grid[j][first ? bx : ax] = true;
+        }
+      } else {
+        if (!(option >= 0.2 && option <= 0.6)) bad('A cave fills from 0.2 to 0.6 of its cells with rock before smoothing.');
+        for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) grid[y][x] = next() >= option;
+        const rock = (x, y) => x < 0 || y < 0 || x >= width || y >= height || !grid[y][x];
+        for (let pass = 0; pass < 4; pass++) {
+          const before = grid.map(row => [...row]);
+          const was = (x, y) => x < 0 || y < 0 || x >= width || y >= height || !before[y][x];
+          for (let y = 1; y < height - 1; y++) {
+            for (let x = 1; x < width - 1; x++) {
+              let around = 0;
+              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && was(x + dx, y + dy)) around++;
+              grid[y][x] = around < 5;
+            }
+          }
+        }
+        // Only the largest connected cavern stays open, so every open cell can be walked to.
+        const region = new Int32Array(width * height).fill(-1);
+        const sizes = [];
+        for (let start = 0; start < region.length; start++) {
+          if (rock(start % width, Math.floor(start / width)) || region[start] >= 0) continue;
+          const queue = [start];
+          region[start] = sizes.length;
+          for (let head = 0; head < queue.length; head++) {
+            const x = queue[head] % width;
+            const y = (queue[head] - x) / width;
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+              const cell = (y + dy) * width + x + dx;
+              if (rock(x + dx, y + dy) || region[cell] >= 0) continue;
+              region[cell] = sizes.length;
+              queue.push(cell);
+            }
+          }
+          sizes.push(queue.length);
+        }
+        const keep = sizes.indexOf(Math.max(...sizes));
+        if (keep < 0) grid[height >> 1][width >> 1] = true;
+        else region.forEach((id, cell) => { if (id !== keep) grid[Math.floor(cell / width)][cell % width] = false; });
+      }
+      return grid.map(row => row.map(cell => cell ? open : wall).join(''));
+    }
+
     function tilemapMethod(name, map, values, loc) {
       const [a, b, c, d, e] = values;
       const within = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < map.width && y < map.height;
@@ -586,7 +675,61 @@ export function createCore(collisionFactory = createCollision3d) {
       const kinds = new Map(map.kinds.map(kind => [kind.symbol, kind]));
       const solid = (x, y) => !within(x, y) || kinds.get(cells[y][x]).solid;
       charge(map.width * map.height, loc);
+      // Every open cell that can be walked to, nearest first; ties follow the up, right, down, left order.
+      const flood = (fromX, fromY) => {
+        const steps = new Int32Array(map.width * map.height).fill(-1);
+        if (solid(fromX, fromY)) return { steps, order: [] };
+        const order = [fromY * map.width + fromX];
+        steps[order[0]] = 0;
+        for (let head = 0; head < order.length; head++) {
+          const x = order[head] % map.width;
+          const y = (order[head] - x) / map.width;
+          for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+            const cell = (y + dy) * map.width + x + dx;
+            if (solid(x + dx, y + dy) || steps[cell] >= 0) continue;
+            steps[cell] = steps[order[head]] + 1;
+            order.push(cell);
+          }
+        }
+        return { steps, order };
+      };
       switch (name) {
+        case 'reach': return flood(a, b).order.map(cell => ({ x: cell % map.width, y: Math.floor(cell / map.width) }));
+        case 'distance': return within(c, d) ? flood(a, b).steps[d * map.width + c] : -1;
+        case 'connects': {
+          // A solid target, such as a door, counts when an open cell beside it can be walked to.
+          const from = [];
+          const to = [];
+          cells.forEach((row, y) => row.forEach((cell, x) => { if (cell === a) from.push([x, y]); if (cell === b) to.push([x, y]); }));
+          if (!from.length || !to.length) return false;
+          const { steps } = flood(...from[0]);
+          const walked = (x, y) => within(x, y) && steps[y * map.width + x] >= 0;
+          return to.every(([x, y]) => walked(x, y) || (solid(x, y) && [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => walked(x + dx, y + dy))));
+        }
+        case 'stamp': {
+          // A space in the module leaves the cell under it as it was.
+          const [x, y, rows] = [a, b, c];
+          rows.forEach((row, j) => [...row].forEach((symbol, i) => {
+            if (symbol === ' ') return;
+            if (!within(x + i, y + j)) fault('RG302', `The stamped rows reach cell ${x + i}, ${y + j}, outside the ${map.width} by ${map.height} tilemap.`, loc);
+            if (!kinds.has(symbol)) fault('RG302', `"${symbol}" is not in the tilemap legend.`, loc);
+            cells[y + j][x + i] = symbol;
+          }));
+          return { ...map, rows: cells.map(row => row.join('')) };
+        }
+        case 'scatter': {
+          const [symbol, count, seed, on] = [a, b, c, d];
+          if (!kinds.has(symbol)) fault('RG302', `"${symbol}" is not in the tilemap legend.`, loc);
+          if (!Number.isInteger(count) || count < 0 || count > map.width * map.height) fault('RG302', 'scatter() places from 0 up to one symbol per cell.', loc);
+          const free = [];
+          cells.forEach((row, y) => row.forEach((cell, x) => { if (cell === on) free.push([x, y]); }));
+          // Fewer free cells than asked for places one on each; count() tells the caller how many landed.
+          for (let placed = 0; placed < count && free.length; placed++) {
+            const [[x, y]] = free.splice(Math.min(free.length - 1, Math.floor(random(seed, placed) * free.length)), 1);
+            cells[y][x] = symbol;
+          }
+          return { ...map, rows: cells.map(row => row.join('')) };
+        }
         case 'at': return within(a, b) ? cells[b][a] : '';
         case 'solid': return solid(a, b);
         case 'find': {
@@ -942,6 +1085,10 @@ export function createCore(collisionFactory = createCollision3d) {
           charge(a.length * 128, loc);
           return tilemap(a, b, loc);
         case 'tileKind': return tileKind(a, b, c, loc);
+        case 'cell': return { x: a, y: b };
+        case 'mazeRows': return generateRows('maze', a, b, c, 0, d, e, loc);
+        case 'caveRows': return generateRows('cave', a, b, c, d, e, f, loc);
+        case 'roomRows': return generateRows('rooms', a, b, c, d, e, f, loc);
         case 'tile':
           if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
           return { x: a, y: b, color: c.toLowerCase() };
