@@ -552,6 +552,110 @@ export function createCore(collisionFactory = createCollision3d) {
       if ((budget -= cost) < 0) fault('RG303', 'Evaluation budget exhausted.', loc);
     }
 
+    // A tilemap is a small immutable grid of one-character symbols with a legend.
+    function tilemap(rows, kinds, loc) {
+      const bad = message => fault('RG302', message, loc);
+      if (rows.length < 1 || rows.length > 128) bad('A tilemap has from 1 to 128 rows.');
+      const width = [...rows[0]].length;
+      if (width < 1 || width > 128) bad('A tilemap row has from 1 to 128 cells.');
+      if (kinds.length < 1 || kinds.length > 64) bad('A tilemap legend has from 1 to 64 kinds.');
+      const legend = new Set();
+      for (const kind of kinds) {
+        if (legend.has(kind.symbol)) bad(`The tilemap legend names "${kind.symbol}" twice.`);
+        legend.add(kind.symbol);
+      }
+      rows.forEach((row, y) => {
+        const cells = [...row];
+        if (cells.length !== width) bad(`Tilemap row ${y + 1} has ${cells.length} cells; the first row has ${width}.`);
+        const x = cells.findIndex(cell => !legend.has(cell));
+        if (x >= 0) bad(`Tilemap row ${y + 1}, cell ${x + 1} uses "${cells[x]}", which is not in the legend.`);
+      });
+      return { width, height: rows.length, rows: [...rows], kinds };
+    }
+
+    function tileKind(symbol, color, solid, loc) {
+      if ([...symbol].length !== 1 || /\s/.test(symbol) && symbol !== ' ') fault('RG302', 'A tile kind is named by one character.', loc);
+      if (color !== '' && !/^#[\da-f]{6}$/i.test(color)) fault('RG302', 'Use a six-digit tile color such as "#caff69", or "" for a tile that is not drawn.', loc);
+      return { symbol, color: color.toLowerCase(), solid };
+    }
+
+    function tilemapMethod(name, map, values, loc) {
+      const [a, b, c, d, e] = values;
+      const within = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < map.width && y < map.height;
+      const cells = map.rows.map(row => [...row]);
+      const kinds = new Map(map.kinds.map(kind => [kind.symbol, kind]));
+      const solid = (x, y) => !within(x, y) || kinds.get(cells[y][x]).solid;
+      charge(map.width * map.height, loc);
+      switch (name) {
+        case 'at': return within(a, b) ? cells[b][a] : '';
+        case 'solid': return solid(a, b);
+        case 'find': {
+          const found = [];
+          cells.forEach((row, y) => row.forEach((cell, x) => { if (cell === a) found.push({ x, y }); }));
+          return found;
+        }
+        case 'count': return cells.reduce((sum, row) => sum + row.filter(cell => cell === a).length, 0);
+        case 'withTile': {
+          if (!within(a, b)) fault('RG302', `Cell ${a}, ${b} is outside the ${map.width} by ${map.height} tilemap.`, loc);
+          if (!kinds.has(c)) fault('RG302', `"${c}" is not in the tilemap legend.`, loc);
+          cells[b][a] = c;
+          return { ...map, rows: cells.map(row => row.join('')) };
+        }
+        case 'tiles': {
+          if (map.width > 64 || map.height > 64) fault('RG302', 'A grid game draws tilemaps of up to 64 by 64 cells.', loc);
+          const tiles = [];
+          cells.forEach((row, y) => row.forEach((cell, x) => {
+            const { color } = kinds.get(cell);
+            if (color) tiles.push({ x: x + a, y: y + b, color });
+          }));
+          return tiles;
+        }
+        case 'path': {
+          // Breadth-first over open cells, trying up, right, down, left, so the answer is always the same.
+          const [fromX, fromY, toX, toY] = [a, b, c, d];
+          if (solid(fromX, fromY) || solid(toX, toY)) return [];
+          const from = new Int32Array(map.width * map.height).fill(-1);
+          const start = fromY * map.width + fromX;
+          const goal = toY * map.width + toX;
+          from[start] = start;
+          const queue = [start];
+          for (let head = 0; head < queue.length && from[goal] < 0; head++) {
+            const x = queue[head] % map.width;
+            const y = (queue[head] - x) / map.width;
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+              const next = (y + dy) * map.width + x + dx;
+              if (solid(x + dx, y + dy) || from[next] >= 0) continue;
+              from[next] = queue[head];
+              queue.push(next);
+            }
+          }
+          if (from[goal] < 0) return [];
+          const route = [];
+          for (let cell = goal; cell !== start; cell = from[cell]) route.push({ x: cell % map.width, y: Math.floor(cell / map.width) });
+          return route.reverse();
+        }
+        case 'colliders': {
+          // One box per horizontal run of solid cells. Cell 0, 0 has its corner at the origin; rows run along +Z.
+          const [id, size, height, layer] = [a, b, c, d];
+          if (!(size > 0 && height > 0)) fault('RG302', 'Tilemap colliders need a positive cell size and height.', loc);
+          const boxes = [];
+          cells.forEach((row, y) => {
+            for (let x = 0; x < map.width; x++) {
+              if (!kinds.get(row[x]).solid) continue;
+              let end = x;
+              while (end + 1 < map.width && kinds.get(row[end + 1]).solid) end++;
+              const run = end - x + 1;
+              boxes.push(collision.box(`${id}_${x}_${y}`, { x: (x + run / 2) * size, y: height / 2, z: (y + 0.5) * size },
+                { x: run * size / 2, y: height / 2, z: size / 2 }, layer, false, loc));
+              x = end;
+            }
+          });
+          if (boxes.length > 512) fault('RG302', `This tilemap needs ${boxes.length} collider boxes; a collision world holds 512.`, loc);
+          return boxes;
+        }
+      }
+    }
+
     function builtin(name, values, loc) {
       const [a, b, c, d, e, f, g] = values;
       switch (name) {
@@ -834,6 +938,10 @@ export function createCore(collisionFactory = createCollision3d) {
           if (![color, back].every(value => /^#[\da-f]{6}$/i.test(value))) fault('RG302', 'Use six-digit HUD colors such as "#ffffff".', loc);
           return { kind: 'bar', fill, x, y, width, height, color: color.toLowerCase(), back: back.toLowerCase() };
         }
+        case 'tilemap':
+          charge(a.length * 128, loc);
+          return tilemap(a, b, loc);
+        case 'tileKind': return tileKind(a, b, c, loc);
         case 'tile':
           if (!/^#[\da-f]{6}$/i.test(c)) fault('RG302', 'Use a six-digit tile color such as "#caff69".');
           return { x: a, y: b, color: c.toLowerCase() };
@@ -901,6 +1009,7 @@ export function createCore(collisionFactory = createCollision3d) {
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
       }
+      if (node.target.type === 'Tilemap') return tilemapMethod(node.name, target, values, node.loc);
       if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
       if (node.target.type === 'Body') {
         const { x, y, z } = a;
