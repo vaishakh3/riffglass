@@ -1532,6 +1532,15 @@ async function refreshJobs() {
       if (job.diagnostic) li.append(make('span', job.diagnostic.message, 'job-file'));
       const detail = jobDetails.get(job.id);
       const files = detail?.files ?? [];
+      const heard = detail?.result?.meters?.master;
+      if (heard?.loudnessLufs != null) {
+        const set = detail.result.meters.loudness;
+        const change = !set || set.measuredLufs === null ? '' : ' (' + (set.gainDb >= 0 ? 'raised ' : 'lowered ') + Math.abs(set.gainDb).toFixed(1) + ' dB'
+          + (set.limiterDb ? ', peaks limited by up to ' + set.limiterDb.toFixed(1) + ' dB' : '')
+          + (set.limited ? ', short of ' + set.targetLufs + ' LUFS' : '') + ')';
+        li.append(make('span', 'Sound ' + heard.loudnessLufs.toFixed(1) + ' LUFS, peak '
+          + Math.max(...heard.peakDbfs.filter(value => value !== null)).toFixed(1) + ' dBFS' + change, 'job-file'));
+      }
       const stems = new Set(Object.values(detail?.result?.stems ?? {}));
       for (const [index, file] of files.entries()) {
         if (index < 3 || stems.has(file.path)) li.append(make('code', file.path, 'job-file'));
@@ -1568,7 +1577,7 @@ async function launchJob(kind) {
   actionPending = true;
   const operation = { kind, target: selected.name };
   if (kind === 'capture' && (targetInfo?.grid || targetInfo?.stage)) operation.input = get('script').value;
-  if (kind === 'render') Object.assign(operation, deliverySettings());
+  if (kind === 'render') Object.assign(operation, deliverySettings(), get('loudness').value && { loudness: Number(get('loudness').value) });
   try {
     await api('job_start', operation);
     announce(`${kind[0].toUpperCase()}${kind.slice(1)} queued`);

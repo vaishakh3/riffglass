@@ -334,6 +334,14 @@ test('works through editing, capture and event-frame preview in the browser', {
   const stem = page.locator('#jobs').getByText(/^build\/film\/dock-review\.mix\.stems\/[a-f0-9]+\/effects\.wav$/);
   await stem.waitFor();
   assert.deepEqual(readFileSync(join(root, await stem.textContent())), readFileSync(join(root, 'build/film/dock-review.mix.wav')));
+  // The job says how loud the sound is; with a level chosen, the next delivery is brought to it.
+  const loud = page.locator('#jobs').getByText(/^Sound -\d+\.\d LUFS, peak -\d+\.\d dBFS$/);
+  await loud.first().waitFor();
+  await page.getByLabel('Sound level').selectOption('-23');
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  const levelled = page.locator('#jobs').getByText(/^Sound -\d+\.\d LUFS, peak -\d+\.\d dBFS \((raised|lowered) \d+\.\d dB/);
+  await levelled.waitFor();
+  await page.getByLabel('Sound level').selectOption('');
   await page.getByRole('tab', { name: 'Bindings' }).click();
   await page.locator('#source-bindings').getByRole('button', { name: 'DockReview video' }).click();
   await page.locator('#source').waitFor({ state: 'visible' });
