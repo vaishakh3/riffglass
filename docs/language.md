@@ -315,13 +315,13 @@ To add a language, put `locales/<tag>.json` beside `riffglass.json`, named after
 ```
 
 - `messages` is keyed by message name; a message from another module uses its full id, such as `"levels.rg#Title"`. Each translation is checked against the source message: an unknown message, an unknown value or a malformed template stops the build with `RG444`.
-- `ui` translates the player's own words: `play`, `continue`, `restart`, `settings`, `paused`, `volume`, `effects`, `music`, `voice`, `fullScreen`, `controls`, `done` and `language`.
+- `ui` translates the player's own words: `play`, `continue`, `restart`, `settings`, `paused`, `volume`, `effects`, `music`, `voice`, `fullScreen`, `controls`, `done` and `language`. A Rally page takes its words here too: its readouts, start, pause and finish wording, buttons and touch pad, under keys such as `startRun`, `finishTime` and `gateSplit`. A phrase with `{0}` or `{1}` must keep the same values, in any order; `RG444` lists every key when one is unknown.
 - `name` is what the language picker shows. Without it the picker uses the language's own name for itself.
 - A message or word a file leaves out is shown in its source wording, and `riffglass build` lists the missing messages for each language under `locales`.
 
-A built grid or 3D game carries every language. It starts in the first of the visitor's browser languages that the project has, and Settings offers a **Language** picker whose choice is kept in the browser per game. Arabic, Hebrew, Persian and Urdu set the page to right-to-left.
+A built game carries every language. It starts in the first of the visitor's browser languages that the project has, and Settings offers a **Language** picker whose choice is kept in the browser per game. Arabic, Hebrew, Persian and Urdu set the page to right-to-left.
 
-Translations do not change the game version, so takes, replays and saves stay valid when wording changes. The source wording is treated as English. The toolbar, the controls dialog, recording and save notices, HUD text drawn in films, and Rally games are not translated.
+Translations do not change the game version, so takes, replays and saves stay valid when wording changes. The source wording is treated as English. The toolbar, the controls dialog, recording and save notices, and HUD text drawn in films are not translated. On a Rally page the notices under the view and the unit letters (`m`, `s`, `m/s`) also stay as they are, and a phrase with a count has one form, so languages with several plural forms need wording that suits any count.
 
 ### Game controls and live recordings
 

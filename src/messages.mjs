@@ -86,8 +86,21 @@ export const uiWords = {
   language: 'Language',
 };
 
+// The Rally page's wording, translated under "ui" as well. {0} and {1} stand for the values the page fills in.
+export const rallyWords = {
+  topView: 'Top-down view', chaseView: 'Chase view', courseFacts: '{0} m · {1} gates', gate: 'Gate', speed: 'Speed', time: 'Time',
+  best: 'Best', split: 'Split', take: 'Take', ready: 'Ready', recording: 'REC', kept: 'Saved in memory',
+  startTitle: 'Start your run', startCopy: 'Clear every checkpoint to finish the race.',
+  pausedTitle: 'Run paused', pausedCopy: 'Resume driving or download the recording so far.',
+  finishedTitle: 'Race complete', finishTime: 'Finish time {0}.', firstRun: 'First finished run.', newBest: 'New best, {0}.',
+  againstBest: '{0} against your best.', gateTimes: 'Gate times', againstBestHeading: 'Against best', finish: 'Finish',
+  gateSplit: 'Gate {0} {1}', startRun: 'Start run', pause: 'Pause', resume: 'Resume', raceAgain: 'Race again', reset: 'Reset',
+  soundOn: 'Sound on', soundOff: 'Sound off', engine: 'Engine', downloadTake: 'Download take', downloadReplay: 'Download replay',
+  left: 'Left', drive: 'Drive', reverse: 'Reverse', right: 'Right', boost: 'Boost',
+};
+
 // Checks one locale file against the messages a target can reach. `fail` reports a problem and does not return.
-export function readLocale(locale, bytes, declarations, entry, fail) {
+export function readLocale(locale, bytes, declarations, entry, fail, rally = false) {
   let object;
   try { object = JSON.parse(bytes.toString('utf8')); } catch { fail('is not valid JSON'); }
   const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -98,7 +111,8 @@ export function readLocale(locale, bytes, declarations, entry, fail) {
   }
   const sources = new Map(declarations.filter(([, decl]) => decl.kind === 'message'));
   const messages = {};
-  for (const [key, template] of Object.entries(object.messages ?? {})) {
+  // A Rally game shows no authored messages, so the ones a file holds for the project's other games are left alone.
+  for (const [key, template] of Object.entries(rally ? {} : object.messages ?? {})) {
     const id = key.includes('#') ? key : `${entry}#${key}`;
     const source = sources.get(id);
     if (!source) fail(`translates ${key}, which is not a message this target uses`);
@@ -111,13 +125,21 @@ export function readLocale(locale, bytes, declarations, entry, fail) {
   }
   const ui = {};
   for (const [key, words] of Object.entries(object.ui ?? {})) {
-    if (!Object.hasOwn(uiWords, key)) fail(`translates ui.${key}; the player words are ${Object.keys(uiWords).join(', ')}`);
-    if (typeof words !== 'string' || !words.trim() || words.length > 40) fail(`needs 1–40 characters for ui.${key}`);
+    if (!Object.hasOwn(uiWords, key) && !Object.hasOwn(rallyWords, key)) {
+      fail(`translates ui.${key}; the player words are ${Object.keys({ ...uiWords, ...rallyWords }).join(', ')}`);
+    }
+    const limit = Object.hasOwn(uiWords, key) ? 40 : 120;
+    if (typeof words !== 'string' || !words.trim() || words.length > limit) fail(`needs 1–${limit} characters for ui.${key}`);
+    // A translation may reorder the values a Rally phrase fills in, but not invent or lose one.
+    const slots = text => [...text.matchAll(/\{\d\}/g)].map(([slot]) => slot).sort().join();
+    if (Object.hasOwn(rallyWords, key) && slots(words) !== slots(rallyWords[key])) fail(`needs the same {0} values as "${rallyWords[key]}" for ui.${key}`);
+    // One project's locale files serve every game in it, so each page keeps only its own words.
+    if (Object.hasOwn(rallyWords, key) && !Object.hasOwn(uiWords, key) && !rally) continue;
     ui[key] = words;
   }
   let name = object.name;
   if (name === undefined) {
     try { name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale); } catch { name = locale; }
   }
-  return { locale, name, messages, ui, missing: [...sources.keys()].filter(id => !messages[id]).map(id => id.startsWith(`${entry}#`) ? id.slice(entry.length + 1) : id) };
+  return { locale, name, messages, ui, missing: (rally ? [] : [...sources.keys()]).filter(id => !messages[id]).map(id => id.startsWith(`${entry}#`) ? id.slice(entry.length + 1) : id) };
 }

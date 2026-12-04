@@ -50,6 +50,8 @@
   #settings-dialog::backdrop { background: #0b0914b8; }
   #settings-dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
   #settings-sound { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; margin-bottom: 14px; font-size: .8rem; }
+  #settings-language { margin-bottom: 14px; font-size: .8rem; }
+  #settings-language select { min-height: 44px; margin-inline-start: 10px; font: inherit; }
   #settings-sound input { width: 100%; min-height: 44px; accent-color: var(--lime); }
   #settings-dialog .game-controls { justify-content: flex-start; flex-wrap: wrap; }
   kbd { color: #fce7b2; font: inherit; }
@@ -79,39 +81,39 @@
   <div class="title"><h1 id="game-name">Rally</h1><p class="subtitle"><span id="view-name">Rally</span><br><span id="course-facts"></span></p></div>
   <section class="game" aria-label="Rover Rally game">
     <div class="readout">
-      <div><span>Gate</span> <output id="gate">0 / 0</output></div>
-      <div><span>Speed</span> <output id="speed" aria-live="off">0.0 m/s</output></div>
-      <div><span>Time</span> <output id="timer" aria-live="off">0.00 s</output></div>
-      <div><span>Best</span> <output id="best">—</output></div>
-      <div><span>Split</span> <output id="split" aria-live="polite">—</output></div>
-      <div><span>Take</span> <output id="recording" aria-live="off">Ready</output></div>
+      <div><span data-word="gate">Gate</span> <output id="gate">0 / 0</output></div>
+      <div><span data-word="speed">Speed</span> <output id="speed" aria-live="off">0.0 m/s</output></div>
+      <div><span data-word="time">Time</span> <output id="timer" aria-live="off">0.00 s</output></div>
+      <div><span data-word="best">Best</span> <output id="best">—</output></div>
+      <div><span data-word="split">Split</span> <output id="split" aria-live="polite">—</output></div>
+      <div><span data-word="take">Take</span> <output id="recording" aria-live="off">Ready</output></div>
     </div>
     <div class="field">
       <canvas width="640" height="360" tabindex="0" aria-label="Time-trial course with the Scout rover">A Canvas 2D browser is required to draw the course.</canvas>
       <div class="overlay" id="overlay">
         <div><h2 id="overlay-title">Start your run</h2><p id="overlay-copy">Clear every checkpoint to finish the race.</p>
-          <table id="splits" hidden><caption>Gate times</caption><thead><tr><th scope="col">Gate</th><th scope="col">Time</th><th scope="col">Against best</th></tr></thead><tbody></tbody></table></div>
+          <table id="splits" hidden><caption data-word="gateTimes">Gate times</caption><thead><tr><th scope="col" data-word="gate">Gate</th><th scope="col" data-word="time">Time</th><th scope="col" data-word="againstBestHeading">Against best</th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
     <div class="toolbar">
       <div class="game-controls">
         <button class="primary" id="start" type="button">Start run</button>
-        <button class="secondary" id="reset" type="button">Reset</button>
+        <button class="secondary" id="reset" type="button" data-word="reset">Reset</button>
         <button class="secondary" id="mute" type="button" aria-pressed="false">Sound</button>
-        <button class="secondary" id="settings" type="button">Settings</button>
+        <button class="secondary" id="settings" type="button" data-word="settings">Settings</button>
         <button class="secondary" id="input-settings" type="button" disabled>Controls</button>
       </div>
       <div class="game-controls">
-        <button id="download" type="button" disabled>Download take</button>
-        <button id="download-replay" type="button" disabled>Download replay</button>
+        <button id="download" type="button" disabled data-word="downloadTake">Download take</button>
+        <button id="download-replay" type="button" disabled data-word="downloadReplay">Download replay</button>
       </div>
     </div>
     <div class="touch" aria-label="Touch driving controls">
-      <button type="button" data-input="left">Left</button>
-      <button type="button" data-input="up">Drive</button>
-      <button type="button" data-input="down">Reverse</button>
-      <button type="button" data-input="right">Right</button>
-      <button type="button" data-input="action">Boost</button>
+      <button type="button" data-input="left" data-word="left">Left</button>
+      <button type="button" data-input="up" data-word="drive">Drive</button>
+      <button type="button" data-input="down" data-word="reverse">Reverse</button>
+      <button type="button" data-input="right" data-word="right">Right</button>
+      <button type="button" data-input="action" data-word="boost">Boost</button>
     </div>
   </section>
   <p class="notes"><span>Default keys &middot; <kbd>WASD</kbd> / <kbd>Arrows</kbd> drive &nbsp; <kbd>Shift</kbd> boosts</span><span><kbd>Esc</kbd> or controller Start pauses</span></p>
@@ -120,15 +122,16 @@
 </main>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <form method="dialog">
-    <h2 id="settings-title">Settings</h2>
+    <h2 id="settings-title" data-word="settings">Settings</h2>
     <div id="settings-sound">
-      <label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" step="5">
-      <label for="engine-volume">Engine</label><input id="engine-volume" type="range" min="0" max="100" step="5">
+      <label for="volume" data-word="volume">Volume</label><input id="volume" type="range" min="0" max="100" step="5">
+      <label for="engine-volume" data-word="engine">Engine</label><input id="engine-volume" type="range" min="0" max="100" step="5">
     </div>
+    <div id="settings-language" hidden><label for="language" data-word="language">Language</label> <select id="language"></select></div>
     <div class="game-controls">
-      <button class="secondary" type="button" id="settings-fullscreen" aria-pressed="false">Full screen</button>
-      <button class="secondary" type="button" id="settings-controls">Controls</button>
-      <button class="primary" type="submit" id="settings-close">Done</button>
+      <button class="secondary" type="button" id="settings-fullscreen" aria-pressed="false" data-word="fullScreen">Full screen</button>
+      <button class="secondary" type="button" id="settings-controls" data-word="controls">Controls</button>
+      <button class="primary" type="submit" id="settings-close" data-word="done">Done</button>
     </div>
   </form>
 </dialog>

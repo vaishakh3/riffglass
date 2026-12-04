@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -189,4 +189,86 @@ test('plays in the visitor language, switches in Settings and remembers the choi
     assert.equal(await page.locator('#menu-play').textContent(), 'Play', 'the chosen language outlasts the visit and beats the browser language');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+const rallyFrench = {
+  name: 'Français',
+  ui: {
+    settings: 'Réglages', done: 'Terminé', language: 'Langue', chaseView: 'Vue de poursuite', courseFacts: '{1} portes sur {0} m',
+    gate: 'Porte', speed: 'Vitesse', startTitle: 'Prenez le départ', startRun: 'Départ', pause: 'Pause', resume: 'Reprendre',
+    pausedTitle: 'Course en pause', finishedTitle: 'Course terminée', finishTime: 'Temps final {0}.', firstRun: 'Première course terminée.',
+    gateSplit: 'Porte {0} {1}', drive: 'Avancer', soundOff: 'Son coupé', finish: 'Arrivée', raceAgain: 'Rejouer',
+  },
+};
+
+function rallyProject(t, locales) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-localize-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'rover-rally');
+  const main = join(root, 'main.rg');
+  writeFileSync(main, readFileSync(main, 'utf8').replace('[3m, 6m, 9m, 15m, 21m]', '[1m, 2m, 3m]').replace('finish = 24m', 'finish = 3.5m'));
+  mkdirSync(join(root, 'locales'));
+  for (const [name, value] of Object.entries(locales)) writeFileSync(join(root, 'locales', `${name}.json`), JSON.stringify(value));
+  return root;
+}
+
+test('checks the Rally page words a locale file translates', t => {
+  const refuses = (ui, pattern) => {
+    const loaded = loadProject(rallyProject(t, { fr: { ui } }));
+    assert.throws(() => loaded.game('TimeTrial3D'), error => error.code === 'RG444' && pattern.test(error.message), JSON.stringify(ui));
+  };
+  refuses({ finishTime: 'Temps final.' }, /same \{0\} values as "Finish time \{0\}\."/);
+  refuses({ gateSplit: 'Porte {0} {0}' }, /same \{0\} values/);
+  refuses({ lap: 'Tour' }, /translates ui\.lap; the player words are .*startRun/);
+  refuses({ startCopy: 'x'.repeat(121) }, /1–120 characters for ui\.startCopy/);
+  // Messages written for the project's other games are left alone, and Rally words do not reach a grid or 3D game's page.
+  const loaded = loadProject(rallyProject(t, { fr: { ...rallyFrench, messages: { Elsewhere: 'Ailleurs' } } }));
+  assert.deepEqual(loaded.game('TimeTrial3D').locales.map(({ locale, name, missing }) => ({ locale, name, missing })), [{ locale: 'fr', name: 'Français', missing: [] }]);
+  const grid = project(t, source(), { fr: { ui: { startRun: 'Départ', play: 'Jouer' } } }).load();
+  assert.deepEqual(grid.game('Hoard').locales[0].ui, { play: 'Jouer' });
+});
+
+test('a Rally page plays in the visitor language, switches in Settings and remembers the choice', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 90_000,
+}, async t => {
+  const root = rallyProject(t, { fr: rallyFrench });
+  const loaded = loadProject(root);
+  const game = build(loaded, loaded.target('TimeTrial3D'));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const url = pathToFileURL(join(root, game.output)).href;
+  const errors = [];
+  const context = await browser.newContext({ locale: 'fr-CA' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await page.getByRole('heading', { name: 'Prenez le départ' }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
+  assert.equal(await page.locator('#course-facts').textContent(), '3 portes sur 4 m', 'a translation may reorder the values');
+  assert.equal(await page.locator('#view-name').textContent(), 'Vue de poursuite');
+  assert.equal(await page.locator('#speed').evaluate(output => output.value), '0,0 m/s', 'numbers follow the language');
+  assert.equal(await page.locator('#mute').textContent(), 'Son coupé');
+  // A word the file leaves out stays in English.
+  assert.equal(await page.locator('#reset').textContent(), 'Reset');
+  await page.getByRole('button', { name: 'Départ', exact: true }).click();
+  assert.equal(await page.locator('[data-input="up"]').textContent(), 'Avancer');
+  await page.keyboard.down('ArrowUp');
+  await page.getByRole('heading', { name: 'Course terminée' }).waitFor();
+  assert.match(await page.locator('#overlay-copy').textContent(), /^Temps final \d+,\d\d s\. Première course terminée\.$/);
+  assert.match(await page.locator('#split').evaluate(output => output.value), /^Porte 3 \d+,\d\d s$/);
+  assert.equal(await page.locator('#splits tbody tr:last-child th').textContent(), 'Arrivée');
+  // Switching language rewords what is on screen, including the finished run.
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByLabel('Langue').selectOption('en');
+  await page.getByRole('heading', { name: 'Race complete' }).waitFor();
+  assert.match(await page.locator('#overlay-copy').textContent(), /^Finish time \d+\.\d\d s\. First finished run\.$/);
+  assert.match(await page.locator('#split').evaluate(output => output.value), /^Gate 3 \d+\.\d\d s$/);
+  assert.equal(await page.locator('#course-facts').textContent(), '4 m · 3 gates');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.reload();
+  await page.getByRole('heading', { name: 'Start your run' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Start run' }).count(), 1, 'the choice outlasts a reload');
+  assert.deepEqual(errors, []);
 });

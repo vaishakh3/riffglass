@@ -1,4 +1,20 @@
-export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls, textures, meshes) {
+export function startPlayer(game, plans, core, graphics, createWebGLBatch, createViewEngine, input, mountGameControls, textures, meshes, locales = [], sourceWords = {}) {
+  // The page's own wording in the chosen language; a word a locale file leaves out stays in English.
+  const sourceLocale = document.documentElement.lang || 'en';
+  const languageKey = `riffglass.language.v1:${location.pathname}#${game.id}`;
+  let chosen;
+  try { chosen = localStorage.getItem(languageKey); } catch { /* Storage is optional for play. */ }
+  const preferred = () => {
+    for (const wanted of navigator.languages ?? []) {
+      if (wanted === sourceLocale || wanted.split('-')[0] === sourceLocale.split('-')[0]) return;
+      const found = locales.find(({ locale }) => locale === wanted) ?? locales.find(({ locale }) => locale.split('-')[0] === wanted.split('-')[0]);
+      if (found) return found;
+    }
+  };
+  let language = locales.find(({ locale }) => locale === chosen) ?? (chosen === sourceLocale ? undefined : preferred());
+  const playerWords = { settings: 'Settings', volume: 'Volume', fullScreen: 'Full screen', controls: 'Controls', done: 'Done', language: 'Language' };
+  const word = (key, ...values) => (language?.ui[key] ?? sourceWords[key] ?? playerWords[key]).replace(/\{(\d)\}/g, (_, slot) => values[slot]);
+  const number = (value, digits) => value.toLocaleString(language?.locale ?? sourceLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const textureBank = new Map(textures);
   const meshBank = new Map(meshes);
   const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([game.mesh, game.gameMesh, game.arch], [...textureBank.values()]);
@@ -102,8 +118,6 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   const gameName = game.id.slice(game.id.lastIndexOf('#') + 1);
   document.title = `${gameName} · Riffglass`;
   get('game-name').textContent = gameName;
-  get('view-name').textContent = game.view === 'top' ? 'Top-down view' : 'Chase view';
-  get('course-facts').textContent = `${Math.round(game.course.finish / 1000)} m · ${game.course.gates.length} ${game.course.gates.length === 1 ? 'gate' : 'gates'}`;
   const controls = mountGameControls(input, { id: game.id, rally: true, toggle: start, pause: () => phaseIs('paused') });
 
   try {
@@ -156,14 +170,14 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     tone.stop(time + 0.23);
   }
 
-  const seconds = tick => `${(tick / game.tickRate).toFixed(2)} s`;
-  const gap = ticks => `${ticks < 0 ? '−' : '+'}${(Math.abs(ticks) / game.tickRate).toFixed(2)} s`;
+  const seconds = tick => `${number(tick / game.tickRate, 2)} s`;
+  const gap = ticks => `${ticks < 0 ? '−' : '+'}${number(Math.abs(ticks) / game.tickRate, 2)} s`;
   function showSplits(show) {
     const table = get('splits');
     table.hidden = !show;
     if (!show) return;
     const rows = [...gateTicks.map((tick, index) => [String(index + 1), tick, compared.gates[index]]),
-      ['Finish', race.snapshot().finishTick, compared.ticks]];
+      [word('finish'), race.snapshot().finishTick, compared.ticks]];
     table.tBodies[0].replaceChildren(...rows.map(([name, tick, old]) => {
       const row = document.createElement('tr');
       const head = document.createElement('th');
@@ -183,11 +197,34 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     const mark = ghost?.snapshot();
     drawFrame?.({ ...state, steer: lastSteer, throttle: lastThrottle, ...(mark && { ghost: [mark.x, mark.z] }) }, (state.tick - lastGate) / game.tickRate);
     get('gate').value = `${state.next - 1} / ${game.course.gates.length}`;
-    get('speed').value = `${(state.speed / 1000).toFixed(1)} m/s`;
+    get('speed').value = `${number(state.speed / 1000, 1)} m/s`;
     get('timer').value = seconds(state.finishTick ?? state.tick);
     get('best').value = best ? seconds(best) : '—';
-    get('recording').value = phase === 'running' ? 'REC' : state.tick > 0 ? 'Saved in memory' : 'Ready';
+    get('recording').value = word(phase === 'running' ? 'recording' : state.tick > 0 ? 'kept' : 'ready');
     download.disabled = downloadReplay.disabled = state.tick === 0 || phase === 'running';
+  }
+
+  let lastSplit;
+  function wordPhase() {
+    const next = phase;
+    get('overlay-title').textContent = word(next === 'paused' ? 'pausedTitle' : next === 'finished' ? 'finishedTitle' : 'startTitle');
+    showSplits(next === 'finished');
+    const finish = race.snapshot().finishTick;
+    get('overlay-copy').textContent = next === 'finished' ? `${word('finishTime', seconds(finish))} ${
+      !compared.ticks ? word('firstRun') : word(record ? 'newBest' : 'againstBest', gap(finish - compared.ticks))}` :
+      word(next === 'paused' ? 'pausedCopy' : 'startCopy');
+    start.textContent = word(next === 'running' ? 'pause' : next === 'paused' ? 'resume' : next === 'finished' ? 'raceAgain' : 'startRun');
+    get('split').value = lastSplit ? word('gateSplit', lastSplit[0], lastSplit[1] ? gap(lastSplit[2] - lastSplit[1]) : seconds(lastSplit[2])) : '—';
+  }
+  function applyLanguage() {
+    document.documentElement.lang = language?.locale ?? sourceLocale;
+    document.documentElement.dir = /^(ar|he|fa|ur)\b/.test(language?.locale ?? sourceLocale) ? 'rtl' : 'ltr';
+    for (const element of document.querySelectorAll('[data-word]')) element.textContent = word(element.dataset.word);
+    get('view-name').textContent = word(game.view === 'top' ? 'topView' : 'chaseView');
+    get('course-facts').textContent = word('courseFacts', number(Math.round(game.course.finish / 1000), 0), number(game.course.gates.length, 0));
+    mute.textContent = word(sound ? 'soundOn' : 'soundOff');
+    wordPhase();
+    paint();
   }
 
   function phaseIs(next) {
@@ -196,14 +233,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     const playing = next === 'running';
     controls.setRunning(playing);
     get('overlay').hidden = playing;
-    get('overlay-title').textContent = next === 'paused' ? 'Run paused' :
-      next === 'finished' ? 'Race complete' : 'Start your run';
-    showSplits(next === 'finished');
-    get('overlay-copy').textContent = next === 'finished' ? `Finish time ${seconds(race.snapshot().finishTick)}. ${
-      !compared.ticks ? 'First finished run.' : record ? `New best, ${gap(race.snapshot().finishTick - compared.ticks)}.` :
-        `${gap(race.snapshot().finishTick - compared.ticks)} against your best.`}` :
-      next === 'paused' ? 'Resume driving or download the recording so far.' : 'Clear every checkpoint to finish the race.';
-    start.textContent = playing ? 'Pause' : next === 'paused' ? 'Resume' : next === 'finished' ? 'Race again' : 'Start run';
+    wordPhase();
     hum();
     if (playing) {
       elapsed = 0;
@@ -229,7 +259,8 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
         lastGate = state.tick;
         gateTicks.push(state.tick);
         const old = bestGates[gateTicks.length - 1];
-        get('split').value = `Gate ${gateTicks.length} ${old ? gap(state.tick - old) : seconds(state.tick)}`;
+        lastSplit = [gateTicks.length, old, state.tick];
+        get('split').value = word('gateSplit', lastSplit[0], old ? gap(state.tick - old) : seconds(state.tick));
         beep();
       }
       if (state.finishTick !== null) {
@@ -269,6 +300,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     ghostInputs = bestInputs ? unpackInputs(bestInputs) : [];
     lastGate = -Infinity;
     gateTicks = [];
+    lastSplit = undefined;
     get('split').value = '—';
     lastSteer = 0;
     lastThrottle = 0;
@@ -304,7 +336,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
       }
     }
     mute.setAttribute('aria-pressed', String(sound));
-    mute.textContent = sound ? 'Sound on' : 'Sound off';
+    mute.textContent = word(sound ? 'soundOn' : 'soundOff');
     applyLevels();
   });
 
@@ -338,7 +370,16 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   document.addEventListener('fullscreenchange', () => {
     fullscreen.setAttribute('aria-pressed', String(document.fullscreenElement === field));
   });
-  mute.textContent = 'Sound off';
+  const picker = get('language');
+  get('settings-language').hidden = !locales.length;
+  picker.replaceChildren(...[{ locale: sourceLocale, name: new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) }, ...locales]
+    .map(({ locale, name }) => new Option(name, locale)));
+  picker.value = language?.locale ?? sourceLocale;
+  picker.addEventListener('change', () => {
+    language = locales.find(({ locale }) => locale === picker.value);
+    try { localStorage.setItem(languageKey, picker.value); } catch { /* The language still applies to this visit. */ }
+    applyLanguage();
+  });
 
   function exportRecording(name, value, message) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2) + '\n'], { type: 'application/json' }));
@@ -355,4 +396,5 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     'Replay downloaded. Use riffglass replay with the game and this file to verify the run.'));
 
   reset();
+  applyLanguage();
 }

@@ -13,6 +13,7 @@ import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio } from './web-audio.mjs';
 import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
 import { mountGameControls } from './game-controls.mjs';
+import { rallyWords } from './messages.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const controlStyle = read('./game-controls.css');
@@ -34,5 +35,5 @@ export function webPackage(plan) {
   const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
   const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
   return rallyShell.replace('/* RIFFGLASS_BOOT */', () =>
-    `(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets});`);
+    `(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`);
 }
