@@ -766,6 +766,51 @@ export Far to "far.mp4" at 30fps
   }
 });
 
+test('a smoothed image on a slanted surface stays sharp along the surface, in the film renderer and WebGL', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  // Bars 12 texels tall, light and dark in green; blue is 128 everywhere and gives the shading.
+  const bars = new Uint8Array(256 * 256 * 4);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) bars.set([128, Math.floor(y / 12) & 1 ? 255 : 0, 128, 255], (y * 256 + x) * 4);
+  }
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(bars), width: 256, height: 256, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), bars]);
+  const file = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(file, bytes);
+  writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8') + `
+input bars: Texture = textureFile("${file}")
+const Barred = plain.withTexture(bars).smoothTextures()
+video Slant { sequence [sceneShot(scene3d([object3d("panel", Barred, point3(0m, 0m, 0m), yaw = 75deg)], camera, background = "#000000")
+    .lit(point3(0m, 0m, 1m), sun = "#ffffff", sunStrength = 1, sky = "#ffffff", skyStrength = 0), 1s)] }
+export Slant to "slant.mp4" at 30fps
+`);
+  const project = loadProject(root);
+  const sample = core.timeline(project.plan(project.target('Slant')).value).sample(core.decimal(0.5));
+  const surface = graphics.raster(160, 120);
+  graphics.draw(surface, sample);
+  const film = (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  // The panel is 80 pixels tall and, turned 75 degrees, about 21 wide: a pixel spans 3.2 texels down and 12.4 across.
+  // Bar centers are 5 pixels apart. Read from the copy that fits the 12.4, neighboring bars would run together.
+  const centers = Array.from({ length: 12 }, (_, bar) => Math.round(20 + (6 + 12 * (bar + 4)) / 3.2 - 0.5));
+  for (const x of [76, 80, 84]) {
+    const greens = centers.map(y => film(x, y)[1] * 128 / film(x, y)[2]);
+    for (let at = 1; at < greens.length; at++) {
+      assert.ok(Math.abs(greens[at] - greens[at - 1]) > 225, `Film at ${x}: bars read ${greens.map(Math.round)}`);
+    }
+  }
+
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const [picture] = await offline.render([sample]);
+  const { raw, stride, size } = decoded(Buffer.from(picture));
+  for (const x of [76, 80, 84]) {
+    for (const y of centers) {
+      const [hard, wanted] = [[0, 1, 2].map(channel => raw[y * stride + x * size + channel]), film(x, y)];
+      assert.ok(hard.every((value, channel) => Math.abs(value - wanted[channel]) <= 4), `At ${x},${y}: WebGL ${hard}, film ${wanted}`);
+    }
+  }
+});
+
 // Shade map cells: red says how much sky light reaches the cell.
 const shades = Uint8Array.of(255, 0, 0, 255, 128, 0, 0, 255, 64, 0, 0, 255, 0, 0, 0, 255);
 
