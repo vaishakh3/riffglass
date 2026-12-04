@@ -183,7 +183,7 @@ test('the built playground compiles, draws, reports problems and shares links in
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') },
   ]);
   await settled();
-  assert.deepEqual(await page.locator('#files li').allTextContents(), ['shapes.rg×', 'red.png (4×4)×']);
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'shapes.rg×', 'red.png (4×4)×']);
   assert.match(await page.textContent('#note'), /notes\.txt: not a \.rg file, a \.glb model or an image/);
   // The block fills the middle of the picture and is the image's red, lit.
   const middle = await page.evaluate(async () => {
@@ -200,7 +200,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   const report = await validator.validateBytes(new Uint8Array(model));
   assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
   assert.deepEqual([report.info.totalTriangleCount, report.info.resources.map(resource => resource.mimeType)], [12, ['application/gltf-buffer', 'image/png']]);
-  await page.click('#files li:nth-child(2) button');
+  await page.click('[aria-label="Remove red.png"]');
   await page.waitForFunction(() => /red\.png/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG401 line 2: "red\.png" is not among/);
   // The downloaded GLB, added back as a file, is read by meshFile() with its image: the same red block, with no image file beside it.
@@ -220,8 +220,8 @@ test('the built playground compiles, draws, reports problems and shares links in
   await page.fill('#source', 'input block: Mesh = meshFile("broken.glb")\nexport block to "again.glb"');
   await page.waitForFunction(() => /RG443/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG443 line 1: The GLB length does not match its header/);
-  await page.click('#files li:nth-child(3) button');
-  await page.click('#files li:nth-child(2) button');
+  await page.click('[aria-label="Remove broken.glb"]');
+  await page.click('[aria-label="Remove block.glb"]');
 
   // A rigged model made by another tool (Khronos's RiggedSimple sample) plays its animation: the picture changes with the clock.
   await page.setInputFiles('#picked', [{ name: 'rigged.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(new URL('./fixtures/rigged-simple.glb', import.meta.url)) }]);
@@ -247,6 +247,32 @@ export Bend to "bend.mp4" at 30fps`;
   await page.waitForFunction(() => /RG430/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG430 line 4: This mesh has no clip named Bend\. It has clip-1\./);
   await page.click('#files li:last-child button');
+
+  // An added source file opens in the editor. A mistake made there is reported with the file's name, and the problem line leads back to it.
+  await page.fill('#source', 'use "shapes.rg"\nconst Block = slab().paint("#ff0000")\nexport Block to "block.glb"');
+  await settled();
+  const whole = (await picture()).drawn;
+  await page.click('#files .open:text-is("shapes.rg")');
+  assert.equal(await page.inputValue('#source'), 'pub fn slab() -> Mesh {\n    return box(2m, 2m, 2m)\n}\n');
+  await page.fill('#source', 'pub fn slab() -> Mesh {\n    return box(2m, 2m)\n}\n');
+  await page.waitForFunction(() => document.querySelector('#problem').className === 'bad');
+  assert.match(await page.textContent('#problem'), /^RG\d{3} shapes\.rg line 2: /);
+  await page.click('#files .open:text-is("main.rg")');
+  assert.match(await page.inputValue('#source'), /^use "shapes\.rg"/);
+  await page.click('#problem');
+  assert.match(await page.inputValue('#source'), /^pub fn slab/);
+  await page.fill('#source', 'pub fn slab() -> Mesh {\n    return box(2m, 0.5m, 2m)\n}\n');
+  await settled();
+  const flat = (await picture()).drawn;
+  assert.ok(flat > 0.01 && flat < whole * 0.8, `The edited slab covers ${flat}, the first ${whole}.`);
+  // A reload brings the code and the files back as they were left.
+  await page.reload();
+  await page.waitForFunction(() => window.riffglassPlayground?.ready);
+  await settled();
+  assert.match(await page.inputValue('#source'), /^use "shapes\.rg"/);
+  assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'shapes.rg×']);
+  assert.ok((await picture()).drawn > 0.01);
+  await page.click('[aria-label="Remove shapes.rg"]');
 
   // A copied link opens with the same source.
   const mine = 'const Mine = cone(0.5m, 1m).paint("#33cc88")\nexport Mine to "mine.glb"';

@@ -53,8 +53,10 @@ let orbit = { turn: 0.6, lift: 0.35 };
 
 function fail(error) {
   problem.className = 'bad';
-  problem.textContent = `${error.code ? error.code + ' ' : ''}${error.line ? `line ${error.line}: ` : ''}${error.message}${error.notes.map(line => '\n' + line).join('')}`;
+  const elsewhere = error.file && error.file !== 'main.rg' && files.has(error.file) ? error.file : '';
+  problem.textContent = `${error.code ? error.code + ' ' : ''}${error.line ? `${elsewhere && elsewhere + ' '}line ${error.line}: ` : ''}${error.message}${error.notes.map(line => '\n' + line).join('')}`;
   problem.dataset.line = error.line ?? '';
+  problem.dataset.file = elsewhere;
   problem.dataset.column = error.column ?? '';
 }
 
@@ -66,7 +68,9 @@ const run = () => {
   // A compile started any other way takes the place of one still waiting on typing.
   clearTimeout(waiting);
   if (!latest) stale();
-  ask({ id: latest, text: source.value, wanted: target.value, files, time: Number(time.value), orbit });
+  keep('text', mainSource());
+  if (editing !== 'main.rg') keep(`file:${editing}`, files.get(editing));
+  ask({ id: latest, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
 };
 
 function tick(now) {
@@ -172,8 +176,51 @@ function start() {
   engine.onerror = event => fail({ message: `The playground could not start its engine: ${event.message ?? 'the worker failed to load'}.`, notes: [] });
 }
 
-// Files beside the code: other source files for `use`, and images for textureFile(). They live in this page only.
+// Files beside the code: other source files for `use`, images for textureFile() and models for meshFile().
 const files = new Map();
+// The editor shows main.rg or one added source file. While it shows another file, main.rg's text waits here.
+let [editing, mainText] = ['main.rg', ''];
+const mainSource = () => editing === 'main.rg' ? source.value : mainText;
+function openFile(name) {
+  if (name === editing) return;
+  if (editing === 'main.rg') mainText = source.value;
+  source.value = name === 'main.rg' ? mainText : files.get(name).text;
+  editing = name;
+  source.setAttribute('aria-label', `Riffglass source, ${name}`);
+  listFiles();
+}
+// The code and its files are kept in this browser, so a reload brings them back. A browser that refuses storage keeps nothing.
+const store = new Promise(done => {
+  try {
+    const opening = indexedDB.open('riffglass-playground', 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore('work');
+    opening.onsuccess = () => done(opening.result);
+    opening.onerror = opening.onblocked = () => done();
+  } catch {
+    done();
+  }
+});
+// Everything kept: the main code under "text" and each file under "file:" and its name.
+const kept = async () => {
+  const base = await store;
+  return base && new Promise(done => {
+    const all = base.transaction('work').objectStore('work');
+    const [keys, values] = [all.getAllKeys(), all.getAll()];
+    all.transaction.oncomplete = () => done(new Map(keys.result.map((key, at) => [key, values.result[at]])));
+    all.transaction.onerror = all.transaction.onabort = () => done();
+  });
+};
+let restored = false;
+// Keeps one entry, or forgets it when there is no value.
+async function keep(key, value) {
+  const base = await store;
+  if (!base || !restored) return;
+  try {
+    const work = base.transaction('work', 'readwrite').objectStore('work');
+    if (value === undefined) work.delete(key);
+    else work.put(value, key);
+  } catch {}
+}
 // Why a file was not taken; shown until the next file is added.
 let fileNote;
 const [fileLimit, sourceLimit, imageSide, modelLimit] = [16, 200_000, 512, 4_000_000];
@@ -208,17 +255,29 @@ async function picturesIn(glb) {
   return pictures;
 }
 function listFiles() {
-  $('files').replaceChildren(...[...files].map(([name, file]) => {
+  const sources = [...files].some(([, file]) => file.text !== undefined);
+  // A source file's name is a button that puts it in the editor; main.rg is listed once there is another to switch to.
+  const opener = name => {
+    const open = Object.assign(document.createElement('button'), { type: 'button', textContent: name, className: 'open', title: `Edit ${name}` });
+    open.setAttribute('aria-pressed', String(name === editing));
+    open.addEventListener('click', () => openFile(name));
+    return open;
+  };
+  const main = document.createElement('li');
+  if (sources) main.append(opener('main.rg'));
+  $('files').replaceChildren(...(sources ? [main] : []), ...[...files].map(([name, file]) => {
     const item = document.createElement('li');
     const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: '×', title: `Remove ${name}` });
     remove.setAttribute('aria-label', `Remove ${name}`);
     remove.addEventListener('click', () => {
+      if (name === editing) openFile('main.rg');
       files.delete(name);
+      keep(`file:${name}`);
       listFiles();
       stale();
       run();
     });
-    item.append(file.pixels ? `${name} (${file.width}×${file.height})` : name, remove);
+    item.append(file.text !== undefined ? opener(name) : file.pixels ? `${name} (${file.width}×${file.height})` : name, remove);
     return item;
   }));
 }
@@ -230,7 +289,10 @@ async function addFiles(list) {
     else if (/\.rg$/i.test(name)) {
       if (name === 'main.rg') refused.push('main.rg is the code in the editor; give the file another name.');
       else if (file.size > sourceLimit) refused.push(`${name}: a source file is up to ${sourceLimit / 1000} kB here.`);
-      else files.set(name, { text: await file.text() });
+      else {
+        files.set(name, { text: await file.text() });
+        if (name === editing) source.value = files.get(name).text;
+      }
     } else if (/\.glb$/i.test(name)) {
       if (file.size > modelLimit) refused.push(`${name}: a model file is up to ${modelLimit / 1_000_000} MB here.`);
       else {
@@ -245,6 +307,7 @@ async function addFiles(list) {
       }
     }
   }
+  for (const file of list) keep(`file:${file.name}`, files.get(file.name));
   listFiles();
   note.textContent = fileNote = refused.length ? refused.join(' ') : undefined;
   stale();
@@ -273,6 +336,7 @@ let waiting;
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
 const unlink = () => { if (location.hash) history.replaceState(null, '', location.pathname); };
 source.addEventListener('input', () => {
+  if (editing !== 'main.rg') files.get(editing).text = source.value;
   clearTimeout(waiting);
   stale();
   waiting = setTimeout(run, 250);
@@ -291,6 +355,7 @@ source.addEventListener('keydown', event => {
 problem.addEventListener('click', () => {
   const line = Number(problem.dataset.line);
   if (!line) return;
+  openFile(problem.dataset.file || 'main.rg');
   const lines = source.value.split('\n');
   const start = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0) + Math.max(0, Number(problem.dataset.column) - 1);
   source.focus();
@@ -337,7 +402,7 @@ async function unpack(code) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
 }
 $('share').addEventListener('click', async () => {
-  history.replaceState(null, '', `#code=${await pack(source.value)}`);
+  history.replaceState(null, '', `#code=${await pack(mainSource())}`);
   try {
     await navigator.clipboard.writeText(location.href);
     $('share').textContent = 'Link copied';
@@ -349,6 +414,7 @@ $('share').addEventListener('click', async () => {
 
 example.replaceChildren(...examples.map(([name], index) => Object.assign(document.createElement('option'), { textContent: name, value: index })));
 example.addEventListener('change', () => {
+  openFile('main.rg');
   source.value = examples[example.value][1];
   unlink();
   time.value = 0;
@@ -358,6 +424,10 @@ example.addEventListener('change', () => {
 });
 
 source.value = examples[0][1];
+const work = await kept();
+for (const [key, file] of work ?? []) if (key.startsWith('file:') && files.size < fileLimit) files.set(key.slice(5), file);
+listFiles();
+restored = true;
 const code = new URLSearchParams(location.hash.slice(1)).get('code');
 if (code) {
   try {
@@ -366,6 +436,9 @@ if (code) {
   } catch {
     note.textContent = 'This link could not be read, so the first example is shown.';
   }
+} else if (typeof work?.get('text') === 'string') {
+  source.value = work.get('text');
+  example.selectedIndex = examples.findIndex(([, text]) => text === source.value);
 }
 run();
 requestAnimationFrame(tick);
