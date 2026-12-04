@@ -51,6 +51,30 @@ The first profile samples authored Kinetic Signal object poses and both camera p
 
 CPU submission p95 favored Riffglass in both profiles. The GPU p95 measurements favored Riffglass on Kinetic Signal and Three.js in the 256-instance run. The 256-instance GPU medians were 0.343 ms and 0.342 ms. Per-run GPU tails are included in the raw reports. Five distinct 1080p snapshots matched exactly in each profile. These measurements cover the bundled opaque shader and the Apple M1 Max ANGLE Metal driver. [Three.js instanced geometry](https://threejs.org/docs/pages/InstancedBufferGeometry.html) · [Kinetic Signal timings](kinetic-scene.json) · [Instancing timings](stage-instancing.json) · [Frame comparison](kinetic-scene.png)
 
+## Lit scenes, each engine's own pipeline
+
+```sh
+npm run benchmark -- --view lit --size 1280x720 --output /tmp/lit-scene.json --image /tmp/lit-scene.png
+npm run benchmark -- --view lit --instances 1024 --size 1280x720 --output /tmp/lit-scene-1024.json
+```
+
+The profiles above give Three.js Riffglass's shaders, so they measure submission overhead. This one does not share shaders. A yard of matte crates, smooth metal posts and glowing plastic cones turns under a sun with a 2048-pixel shadow map, an even sky, one lamp and an ACES curve, while the camera circles. Riffglass draws it with its stage renderer. Three.js draws it the way a Three.js project would: `InstancedMesh`, `MeshLambertMaterial` for matte paint and `MeshStandardMaterial` for authored surfaces, a `DirectionalLight` with `PCFShadowMap` fitted to the same bounds, a `PointLight`, a one-color environment for the sky, and `ACESFilmicToneMapping`. Both use 4× MSAA and update every instance each frame.
+
+The pictures are close and not equal: the mean RGB difference over five frames was 2.3 of 255 with 144 props and 2.6 with 1,024, mostly at shadow edges and on the metal posts. The harness refuses a mean above 4.
+
+**The only published run is on a software GPU**, Chrome 156's SwiftShader on a cloud Xeon machine, because no hardware GPU was attached. It says how the two fragment pipelines cost on a CPU rasterizer and nothing about frame rate on a graphics card.
+
+| Props | Engine | CPU submission p50 / p95 | Draw time p50 / p95 |
+| --- | --- | --- | --- |
+| 144 | Riffglass | 0.22 / 0.44 ms | 154 / 269 ms |
+| 144 | Three.js r187 | 0.43 / 0.77 ms | 117 / 161 ms |
+| 1,024 | Riffglass | 0.35 / 0.64 ms | 269 / 362 ms |
+| 1,024 | Three.js r187 | 0.59 / 1.17 ms | 216 / 344 ms |
+
+Riffglass submitted a frame in about half the CPU time, and Three.js drew it faster: Riffglass's draw time was 31% longer at the median with 144 props and 24% longer with 1,024. The cause has not been isolated. Riffglass's shadow lookup reads nine depth texels with branches where Three.js uses the hardware comparison sampler, and a short run without shadows still favored Three.js. Draw calls and triangles are reported as each engine counts them and are not comparable: Three.js includes its shadow pass.
+
+[144 props](lit-scene-software.json) · [1,024 props](lit-scene-1024-software.json) · [Frame](lit-scene.png)
+
 ## Static GLB export
 
 ```sh
