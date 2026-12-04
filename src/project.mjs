@@ -464,7 +464,8 @@ export function loadProject(directory, sources = new Map(), {
     let sounds;
     let collisionWorlds;
     let locales;
-    if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
+    if (item.type === 'Game') {
+      const authored = ['grid', 'stage'].includes(value.kind);
       // Each locales/<tag>.json translates the target's messages. A message it leaves out keeps its source wording.
       const folder = resolve(root, 'locales');
       const names = existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith('.json')).sort() : [];
@@ -476,7 +477,9 @@ export function loadProject(directory, sources = new Map(), {
       }
       locales = names.map(name => readLocale(name.slice(0, -5), get(`locales/${name}`, 1024 * 1024), declarations, manifest.entry, problem => {
         throw new Diagnostic('RG444', `locales/${name} ${problem}.`, program.declarations.get(item.id)?.loc);
-      }));
+      }, !authored));
+    }
+    if (item.type === 'Game' && ['grid', 'stage'].includes(value.kind)) {
       const world = core.makeAuthoredGame(value, evaluator);
       if (value.saveVersion !== undefined) {
         try {
