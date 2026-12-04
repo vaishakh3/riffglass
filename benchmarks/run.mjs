@@ -21,12 +21,12 @@ const { values } = parseArgs({ options: {
 const view = values.view ?? 'chase';
 assert.ok(['chase', 'top', 'stage', 'lit'].includes(view), 'Choose --view chase, top, stage or lit.');
 const instances = values.instances === undefined ? undefined : Number(values.instances);
-assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 1024 : 256)),
-  'Choose --instances 2 through 256 with --view stage, or 2 through 1024 with --view lit.');
+assert.ok(instances === undefined || (['stage', 'lit'].includes(view) && Number.isSafeInteger(instances) && instances >= 2 && instances <= (view === 'lit' ? 4096 : 256)),
+  'Choose --instances 2 through 256 with --view stage, or 2 through 4096 with --view lit.');
 const dimensions = /^(\d+)x(\d+)$/.exec(values.size ?? '640x360');
 assert.ok(dimensions, 'Set --size in WIDTHxHEIGHT format.');
 const [width, height] = dimensions.slice(1).map(Number);
-assert.ok([width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 1920));
+assert.ok([width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 3840));
 const warmup = values.smoke ? 12 : 60;
 const frames = values.smoke ? 30 : 360;
 const order = ['riffglass', 'three', 'three', 'riffglass'];
@@ -108,8 +108,10 @@ export Look to "look.mp4" at 30fps
     const side = Math.ceil(Math.sqrt(count));
     const span = side * 1.4;
     const meshes = [floor.mesh, ...props.map(prop => prop.mesh)];
-    const samples = Array.from({ length: 150 }, (_, step) => {
-      const angle = step * Math.PI / 75;
+    // Large yards take fewer camera steps round the same circle so the fixture stays a size the page can load.
+    const steps = Math.min(150, Math.max(30, Math.floor(150 * 1024 / count)));
+    const samples = Array.from({ length: steps }, (_, step) => {
+      const angle = step * 2 * Math.PI / steps;
       return {
         view: { mode: 'perspective', size: 40, target: [0, 0.3, 0],
           eye: [Math.cos(angle) * span * 0.75, span * 0.5 + 1, Math.sin(angle) * span * 0.75] },
@@ -263,7 +265,7 @@ try {
       });
     });
     await page.goto('https://riffglass.test/');
-    await page.waitForFunction(() => window.benchmarkReady, undefined, { timeout: 15_000 }).catch(error => {
+    await page.waitForFunction(() => window.benchmarkReady, undefined, { timeout: 60_000 }).catch(error => {
       throw new Error(`Benchmark page failed to start. ${errors.join('; ')}`, { cause: error });
     });
     const { three, isolate } = await page.evaluate(() => window.benchmarkReady);
