@@ -19,7 +19,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec2 projection;
     uniform bool perspective;
     flat out vec3 baseTint;
-    flat out float lighting;
+    uniform bool lit;
+    uniform vec3 toSun;
+    uniform vec3 sunLight;
+    uniform vec3 skyLight;
+    flat out vec3 lighting;
     out vec2 texcoord;
 
     void main() {
@@ -29,7 +33,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec2 rotated = yaw * normal.xz;
       vec3 n = vec3(rotated.x, normal.y, rotated.y);
       baseTint = tint;
-      lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
+      lighting = lit ? skyLight + sunLight * max(0.0, dot(n, toSun)) : vec3(0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49))));
       texcoord = uv;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
@@ -46,7 +50,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   const fragment = `#version 300 es
     precision highp float;
     flat in vec3 baseTint;
-    flat in float lighting;
+    flat in vec3 lighting;
+    uniform bool lit;
     in vec2 texcoord;
     uniform bool textured;
     uniform sampler2D materialMap;
@@ -59,7 +64,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     }
     void main() {
       vec3 tint = textured ? toSRGB(toLinear(texture(materialMap, texcoord).rgb) * toLinear(baseTint)) : baseTint;
-      color = vec4(tint * lighting, 1.0);
+      color = vec4(lit ? toSRGB(toLinear(tint) * lighting) : tint * lighting, 1.0);
     }
   `;
 
@@ -88,7 +93,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     throw new Error(reason);
   }
   gl.useProgram(program);
-  const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured'].map(
+  const uniforms = Object.fromEntries(['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'lit', 'toSun', 'sunLight', 'skyLight'].map(
     name => [name, gl.getUniformLocation(program, name)],
   ));
   gl.enable(gl.DEPTH_TEST);
@@ -176,7 +181,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
 
   let metrics;
   function render(scene) {
-    const { view, objects, background } = scene;
+    const { view, objects, background, light } = scene;
     const { forward, right, up } = graphics.cameraBasis(view);
     const perspective = view.mode === 'perspective';
     const focal = perspective ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
@@ -189,6 +194,13 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     gl.uniform3fv(uniforms.up, up);
     gl.uniform2f(uniforms.projection, focal * canvas.height / canvas.width, focal);
     gl.uniform1i(uniforms.perspective, Number(perspective));
+    gl.uniform1i(uniforms.lit, Number(Boolean(light)));
+    if (light) {
+      const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      gl.uniform3fv(uniforms.toSun, light.toSun);
+      gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
+      gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength));
+    }
     const groups = Map.groupBy(objects, object => object.mesh);
     let triangles = 0;
     let calls = 0;

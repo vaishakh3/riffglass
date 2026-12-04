@@ -55,7 +55,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | ID | Status | Evidence | Open |
 | --- | --- | --- | --- |
 | S01 | Partial | Parented motion, parent-cycle diagnostics in [scene](../../test/scene.test.mjs) | Templates, instances, overrides, save bindings |
-| S02 | Partial | Both projections, depth, masks, instancing | PBR, skinning, morphs, shadows, environment light, post-processing |
+| S02 | Partial | Both projections, depth, masks, instancing; authored sun and sky in linear light, software checked against hand-computed values and WebGL within one code value (SwiftShader, no physical GPU) | PBR, morphs, shadows, environment light, point and spot lights, tone mapping, post-processing; Rally and asset previews still use the fixed light |
 | S03 | Partial | Software and WebGL agreement in [masks](../../test/masks.test.mjs), [typography](../../test/typography.test.mjs) | Fallback diagnostics for unsupported features |
 | S04 | Partial | Linear-light compositing, straight alpha, BT.709 delivery cache | Validated Rec.709 pipeline and reference suite |
 | S05 | Partial | Hierarchical tracks shared by game takes and film | Blending, additive layers, rig tracks |

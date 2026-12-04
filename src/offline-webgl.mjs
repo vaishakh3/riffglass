@@ -112,8 +112,8 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     while (stageMeshes.size > 256) stageMeshes.delete(stageMeshes.keys().next().value);
     const captions = await decodeCaptions(tiles);
     const pngs = [];
-    for (const { view, background, objects, caption, captionTile } of frames) {
-      stage.render({ view, background, objects: objects.map(object => ({ ...object, mesh: meshes.get(object.mesh) })) });
+    for (const { view, background, light, objects, caption, captionTile } of frames) {
+      stage.render({ view, background, light, objects: objects.map(object => ({ ...object, mesh: meshes.get(object.mesh) })) });
       pngs.push(picture(stage, caption, captions.get(captionTile)));
     }
     return Promise.all(pngs);
@@ -184,7 +184,7 @@ export async function openOfflineWebGL(width, height, executablePath) {
         }
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
-          view: scene.view, background: scene.background, ...captionData(scene),
+          view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),
           objects: scene.objects.map(object => {
             if (!meshIds.has(object.mesh)) meshIds.set(object.mesh, nextMesh++);
             const id = meshIds.get(object.mesh);

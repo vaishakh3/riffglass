@@ -205,8 +205,16 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
     const point = value => Array.isArray(value) && value.length === 3 && value.every(axis => coordinate(axis, 10_000));
     let count = 0;
     for (const frame of take.samples) {
-      if (!Array.isArray(frame) || frame.length !== 3) invalid('invalid stage frame.');
-      const [view, background, objects] = frame;
+      if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4) invalid('invalid stage frame.');
+      const [view, background, objects, light] = frame;
+      const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
+      if (frame.length === 4 && !(light && typeof light === 'object' && !Array.isArray(light) &&
+          Object.keys(light).sort().join() === 'sky,skyStrength,sun,sunStrength,toSun' &&
+          Array.isArray(light.toSun) && light.toSun.length === 3 && light.toSun.every(Number.isFinite) &&
+          Math.abs(Math.hypot(...light.toSun) - 1) < 1e-6 &&
+          color(light.sun) && color(light.sky) && strength(light.sunStrength) && strength(light.skyStrength))) {
+        invalid('invalid stage light.');
+      }
       if (!view || !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
           Math.hypot(...view.eye.map((axis, i) => axis - view.target[i])) < 0.001 || !Number.isFinite(view.size) ||
           (view.mode === 'perspective' ? view.size < 10 || view.size > 140 : view.size < 0.01 || view.size > 20_000) ||

@@ -22,6 +22,15 @@ export function createGraphics(shapeFilmText) {
   const minus = (a, b) => a.map((value, axis) => value - b[axis]);
   const dot = (a, b) => a.reduce((sum, value, axis) => sum + value * b[axis], 0);
 
+  // Linear light reaching a surface: the sky from every side plus the sun by the cosine of its angle.
+  function irradiance({ toSun, sun, sunStrength, sky, skyStrength }, normal) {
+    const facing = Math.max(0, dot(normal, toSun)) * sunStrength;
+    const [sunColor, skyColor] = [rgba(sun), rgba(sky)];
+    return [0, 1, 2].map(channel => linear[skyColor[channel]] * skyStrength + linear[sunColor[channel]] * facing);
+  }
+  const litCode = (code, amount) => Math.max(0, Math.min(255, Math.round(srgb(linear[code] * amount))));
+  const lit = (hex, amounts) => `#${rgba(hex).slice(0, 3).map((code, channel) => litCode(code, amounts[channel]).toString(16).padStart(2, '0')).join('')}`;
+
   const pixelCache = new WeakMap();
   function texturePixels(texture) {
     if (!pixelCache.has(texture)) {
@@ -386,9 +395,18 @@ export function createGraphics(shapeFilmText) {
             const col = Math.min(width - 1, Math.max(0, Math.floor(u * width)));
             const row = Math.min(height - 1, Math.max(0, Math.floor(v * height)));
             const at = (row * width + col) * 4;
-            const red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
-            const green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
-            const blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
+            let red;
+            let green;
+            let blue;
+            if (typeof lighting === 'number') {
+              red = Math.min(255, Math.round(tint[pixels[at]] * lighting));
+              green = Math.min(255, Math.round(tint[256 + pixels[at + 1]] * lighting));
+              blue = Math.min(255, Math.round(tint[512 + pixels[at + 2]] * lighting));
+            } else {
+              red = litCode(tint[pixels[at]], lighting[0]);
+              green = litCode(tint[256 + pixels[at + 1]], lighting[1]);
+              blue = litCode(tint[512 + pixels[at + 2]], lighting[2]);
+            }
             packed[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
           } else {
             packed[index] = value;
@@ -867,8 +885,8 @@ export function createGraphics(shapeFilmText) {
           }
           return point;
         });
-        const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
-        const color = shade(face.color, light);
+        const light = scene.light ? irradiance(scene.light, normal) : 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
+        const color = scene.light ? lit(face.color, light) : shade(face.color, light);
         const material = part.texture && textureStyle(part.texture, face.color, light);
         for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);

@@ -166,6 +166,12 @@ export const methods = {
       parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('mask', 'Int', 65535), parameter('sensors', 'Bool', false),
     ], result: 'Option<RayHit>' },
   },
+  Scene3D: {
+    lit: { params: [
+      parameter('sunFrom', 'Point3'), parameter('sun', 'String', '#ffffff'), parameter('sunStrength', 'Float', 1),
+      parameter('sky', 'String', '#ffffff'), parameter('skyStrength', 'Float', 0.3),
+    ], result: 'Scene3D' },
+  },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
