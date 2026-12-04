@@ -697,7 +697,13 @@ test('a shape moves the points of a mesh by an amount, adds to other shapes, and
   assert.throws(() => mesh(`${head}.shaped("round")`), { code: 'RG430', notes: ['Available shapes: tall, wide.'] });
   assert.throws(() => mesh(`${head}.shaped("tall", 3)`), { code: 'RG302' });
   assert.throws(() => mesh(`${head}.withShape("tall", sphere(1m))`), { code: 'RG308' });
-  assert.throws(() => mesh(`${head}.rotate(0deg, 90deg, 0deg)`), { code: 'RG302', message: /before withShape/ });
+  assert.throws(() => mesh(`${head}.subtract(box(1m, 1m, 1m))`), { code: 'RG302', message: /before withShape/ });
+  // A turned or stretched mesh carries its shapes along: shaping after equals shaping before.
+  for (const change of ['rotate(20deg, 90deg, -35deg)', 'scale(2, 0.5, 3)']) {
+    const [after, before] = [corners(mesh(`${head}.${change}.shaped("tall", 0.7).shaped("wide", 0.4)`)), corners(mesh(`${head}.shaped("tall", 0.7).shaped("wide", 0.4).${change}`))];
+    assert.equal(after.length, before.length);
+    for (const [index, point] of after.entries()) for (let axis = 0; axis < 3; axis++) near(point[axis], before[index][axis], 1e-9);
+  }
 
   const bytes = Buffer.from(encodeGlb(meshBuffers(mesh(head)), 'head'));
   const report = await validator.validateBytes(new Uint8Array(bytes));

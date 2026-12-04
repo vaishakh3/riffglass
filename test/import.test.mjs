@@ -417,3 +417,73 @@ test('imports a rig with its weights and clips and plays them to the shape Three
   result = await playedGap(again, 'bend-over', times, time => played(again, 'bend-over', time));
   assert.ok(result.furthest < 1e-5, `A twice-imported vertex is ${result.furthest}m away.`);
 });
+
+test('an imported GLB brings its morph targets as shapes and its weight animations as shape clips', async () => {
+  const head = 'sphere(1m).withShape("tall", sphere(1m).scale(1, 1.5, 1)).withShape("wide", sphere(1m).scale(2, 1, 1)).withShape("deep", sphere(1m).scale(1, 1, 2))'
+    + '.withShapeClip("talk", "tall", [shapeKey(0s, 0), shapeKey(1s, 1), shapeKey(2s, 0.5)], "smooth")'
+    + '.withShapeClip("talk", "deep", [shapeKey(500ms, 1), shapeKey(1500ms, -0.5)])'
+    + '.withShapeClip("nod", "wide", [shapeKey(0s, 0), shapeKey(1s, 2)])';
+  const bytes = exported(head);
+  // The same set of points, whatever order the triangles come back in.
+  const points = parts => parts.flatMap(part => part.polygons.flatMap(polygon => polygon.map(point => point.map((value, axis) => value + part.center[axis]))))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const alike = (a, b, slack) => {
+    const [first, second] = [points(a), points(b)];
+    const reach = point => Math.min(...second.map(other => Math.hypot(point[0] - other[0], point[1] - other[1], point[2] - other[2])));
+    const furthest = Math.max(...first.filter((_, at) => at % 7 === 0).map(reach));
+    assert.ok(furthest < slack, `A point is ${furthest} from the nearest expected point.`);
+  };
+  const model = imported(bytes);
+  assert.deepEqual([...new Set(model.flatMap(part => part.shapes.map(shape => shape.name)))], ['tall', 'wide', 'deep']);
+  for (const amounts of ['.shaped("tall", 1)', '.shaped("tall", 0.7).shaped("deep", -0.3)', '.shaped("wide", 2)']) {
+    alike(imported(bytes, `model${amounts}`), source(`sphere(1m).withShape("tall", sphere(1m).scale(1, 1.5, 1)).withShape("wide", sphere(1m).scale(2, 1, 1)).withShape("deep", sphere(1m).scale(1, 1, 2))${amounts}`), 1e-5);
+  }
+  // Shapes follow a mesh that is turned and stretched after import.
+  alike(imported(bytes, 'model.scale(2, 2, 2).rotate(0deg, 90deg, 0deg).shaped("tall", 1)'), source('sphere(1m).scale(1, 1.5, 1).scale(2, 2, 2).rotate(0deg, 90deg, 0deg)'), 1e-5);
+
+  // The clips come back with their names, shapes, easing and keys.
+  const clips = model[0].shapeClips;
+  const written = source(head)[0].shapeClips;
+  assert.deepEqual(clips.map(clip => clip.name).sort(), ['nod', 'talk']);
+  for (const clip of written) {
+    const read = clips.find(entry => entry.name === clip.name);
+    for (const track of clip.tracks) {
+      const back = read.tracks.find(entry => entry.shape === track.shape);
+      assert.equal(back.easing, track.easing);
+      // An eased track comes back with exactly its own keys; a straight one may gain keys that lie on its line.
+      if (track.easing === 'smooth') assert.equal(back.keys.length, track.keys.length);
+      else for (const [at, key] of back.keys.entries()) {
+        const [before, after] = [track.keys.findLast(entry => entry.time <= key.time + 1e-6) ?? track.keys[0], track.keys.find(entry => entry.time >= key.time - 1e-6) ?? track.keys.at(-1)];
+        const expected = before === after ? before.amount : before.amount + (after.amount - before.amount) * (key.time - before.time) / (after.time - before.time);
+        assert.ok(Math.abs(key.amount - expected) < 1e-6, `${clip.name}/${track.shape} key ${at}`);
+      }
+      // The file keys every shape of a clip at every time of that clip, so the authored keys are among those read back.
+      for (const key of track.keys) {
+        const same = back.keys.find(entry => Math.abs(entry.time - key.time) < 1e-6);
+        assert.ok(same && Math.abs(same.amount - key.amount) < 1e-6, `${clip.name}/${track.shape} at ${key.time}: ${JSON.stringify(back.keys)}`);
+      }
+    }
+  }
+
+  // Exported again, the file is valid and holds the same targets and animations.
+  const again = Buffer.from(encodeGlb(meshBuffers(model), 'model'));
+  const report = await validator.validateBytes(new Uint8Array(again));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const document = JSON.parse(again.subarray(20, 20 + again.readUInt32LE(12)));
+  assert.deepEqual(document.meshes[0].extras.targetNames, ['tall', 'wide', 'deep']);
+  assert.deepEqual(document.animations.map(animation => animation.name).sort(), ['nod', 'talk']);
+
+  // A target that does not match its vertices is refused.
+  const length = bytes.readUInt32LE(12);
+  const json = JSON.parse(bytes.subarray(20, 20 + length));
+  json.accessors[json.meshes[0].primitives[0].targets[0].POSITION].count -= 3;
+  const text = Buffer.from(JSON.stringify(json));
+  const padded = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 0x20)]);
+  const header = Buffer.alloc(20);
+  bytes.copy(header, 0, 0, 12);
+  header.writeUInt32LE(padded.length, 12);
+  header.writeUInt32LE(0x4E4F534A, 16);
+  const broken = Buffer.concat([header, padded, bytes.subarray(20 + length)]);
+  broken.writeUInt32LE(broken.length, 8);
+  assert.throws(() => importGlb(broken), error => error.code === 'RG443' && /morph target/.test(error.message));
+});
