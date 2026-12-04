@@ -94,6 +94,23 @@ const Width = orElse(Spare, Size.second)
 
 Recipes, timing and game rules evaluate with declared inputs. The compiler traces prohibited effects through functions and modules. Calls to `takeFile` and `mediaFile` are allowed through an `input` declaration, which a video can reference. Textures use a separate typed input that assets and scenes can share. `wallClock()` is a diagnostic fixture for a prohibited host effect. The evaluator supports the built-in operations listed here.
 
+### Functions that call themselves
+
+A `fn` may call itself, or two functions may call each other. This is how a value shaped like a tree is built or walked:
+
+```riffglass
+enum Tree { Leaf(weight: Int), Branch(left: Tree, right: Tree) }
+
+fn total(tree: Tree) -> Int {
+    match tree {
+        Leaf(weight) { return weight }
+        Branch(left, right) { return total(left) + total(right) }
+    }
+}
+```
+
+At most 64 calls can be running inside one another; one more is `RG303`. That is deep enough for any tree that fits in the evaluation budget, and not for stepping through a long list one call per item: use `for` for that. Every call still spends the evaluation budget, so a recursion that never stops ends with `RG303` as a loop would. Only functions may do this. A recipe (`asset`), a constant or a system that depends on itself is `RG201`.
+
 ### Author inspector controls
 
 Use `control(…)` as the initializer of an explicitly typed `const`. The first argument is the authored value. An ordinary reference to the constant can feed several outputs.

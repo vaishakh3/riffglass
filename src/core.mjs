@@ -610,6 +610,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0;
+    // How many function calls are running inside one another.
+    let depth = 0;
     const empty = () => Object.create(null);
     // The source language of a project is written in English number and plural conventions unless it says otherwise.
     function wording({ message, values }, catalog, locale = host.sourceLocale ?? 'en') {
@@ -634,7 +636,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (decl.kind === 'record') return Object.fromEntries(decl.params.map(({ name }) => [name, locals[name]]));
       // A message value names its declaration and values; the words are chosen where it is shown.
       if (decl.kind === 'message') return { message: id, values: decl.params.map(({ name }) => locals[name]) };
-      return statements(decl.body, locals, emit)?.value;
+      if (decl.kind !== 'fn') return statements(decl.body, locals, emit)?.value;
+      // Every host has room for 64 calls inside one another; a loop is the way to go through something longer.
+      if (++depth > 64) fault('RG303', `Calls are nested more than 64 deep in ${decl.name}.`, decl.loc);
+      try {
+        return statements(decl.body, locals, emit)?.value;
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        fault('RG303', `Calls and expressions are nested too deep in ${decl.name}.`, decl.loc);
+      } finally {
+        depth--;
+      }
     }
 
     function value(id) {

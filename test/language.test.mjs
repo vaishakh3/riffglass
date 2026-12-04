@@ -220,7 +220,7 @@ test('evaluates in the order the specification publishes', () => {
   assert.throws(() => run('const Output = 9007199254740991 + 1'), { code: 'RG301' });
   assert.equal(run('const Output = 100ms + 0.4s == 0.5s'), true);
   // Totality: no recursion, and every loop spends the evaluation budget.
-  assert.throws(() => run('fn loop(n: Int) -> Int { return loop(n) }\nconst Output = loop(1)'), { code: 'RG201' });
+  assert.throws(() => run('fn loop(n: Int) -> Int { return loop(n) }\nconst Output = loop(1)'), { code: 'RG303', message: /nested more than 64 deep in loop/ });
   assert.throws(() => run('fn spin() -> Int { var n = 0\n while true { n = n + 1 }\n return n }\nconst Output = spin()'), { code: 'RG303' });
   // Scope: a local cannot repeat a visible local, and a branch's locals end with the branch.
   assert.throws(() => run('fn f(a: Int) -> Int { let a = 2\n return a }\nconst Output = f(1)'), { code: 'RG202' });
@@ -347,4 +347,75 @@ test('records and enums take type parameters, inferred where they are built and 
   fails('record Named<Pair>(item: Pair)\nconst Output = 1', 'RG203', /Type parameter Pair/);
   fails('record Loose<T>(item: U)\nconst Output = 1', 'RG203', /Unknown type U/);
   fails('fn sum<T>(pair: Pair<T, T>) -> T { return pair.first + pair.second }\nconst Output = sum(Pair(1, 2))', 'RG207', /cannot combine T and T/);
+});
+
+test('functions call themselves and each other, within the evaluation budget and a depth of 64', () => {
+  const library = `
+    enum Tree { Leaf(weight: Int), Branch(left: Tree, right: Tree) }
+    enum Chain<T> { End, Link(item: T, rest: Chain<T>) }
+    fn total(tree: Tree) -> Int {
+        match tree {
+            Leaf(weight) { return weight }
+            Branch(left, right) { return total(left) + total(right) }
+        }
+    }
+    fn depthOf(tree: Tree) -> Int {
+        match tree {
+            Leaf(weight) { return 1 }
+            Branch(left, right) {
+                let deep = depthOf(left)
+                let other = depthOf(right)
+                if other > deep { return 1 + other }
+                return 1 + deep
+            }
+        }
+    }
+    fn grow(levels: Int) -> Tree {
+        if levels == 0 { return Tree.Leaf(1) }
+        return Tree.Branch(grow(levels - 1), grow(levels - 1))
+    }
+    fn count<T>(chain: Chain<T>) -> Int {
+        match chain {
+            End { return 0 }
+            Link(item, rest) { return 1 + count(rest) }
+        }
+    }
+    fn factorial(n: Int) -> Int { if n <= 1 { return 1 } return n * factorial(n - 1) }
+    fn fib(n: Int) -> Int { if n < 2 { return n } return fib(n - 1) + fib(n - 2) }
+    fn even(n: Int) -> Bool { if n == 0 { return true } return odd(n - 1) }
+    fn odd(n: Int) -> Bool { if n == 0 { return false } return even(n - 1) }
+    fn down(n: Int) -> Int { if n == 0 { return 0 } return 1 + down(n - 1) }
+    fn subdivide(from: Length, to: Length, levels: Int) -> List<Length> {
+        if levels == 0 { return [from] }
+        let middle = (from + to) / 2
+        return subdivide(from, middle, levels - 1).concat(subdivide(middle, to, levels - 1))
+    }
+  `;
+  const run = (body, name) => evaluate(`${library}\n${body}`, name);
+  assert.equal(run('const Output = total(Tree.Branch(Tree.Leaf(2), Tree.Branch(Tree.Leaf(3), Tree.Leaf(4))))'), 9);
+  assert.equal(run('const Output = total(grow(6))'), 64);
+  assert.equal(run('const Output = depthOf(grow(6))'), 7);
+  assert.equal(run('const Empty: Chain<String> = Chain.End()\nconst Output = count(Chain.Link("a", Chain.Link("b", Empty)))'), 2);
+  assert.equal(run('const Output = factorial(10)'), 3628800);
+  assert.equal(run('const Output = fib(15)'), 610);
+  assert.equal(run('const Output = even(10)'), true);
+  // Two functions calling each other count toward one depth.
+  assert.throws(() => run('const Output = even(64)'), { code: 'RG303', message: /64 deep/ });
+  assert.equal(run('const Output = odd(10)'), false);
+  assert.deepEqual(run('const Output = subdivide(0m, 8m, 3)'), [0, 1, 2, 3, 4, 5, 6, 7]);
+  // A call may sit 64 deep and no deeper; the count includes the first call.
+  assert.equal(run('const Output = down(63)'), 63);
+  assert.throws(() => run('const Output = down(64)'), { code: 'RG303', message: /nested more than 64 deep in down/ });
+  // The depth is counted afresh after a refusal and between evaluations of one evaluator.
+  const { declarations } = program({ 'main.rg': `${library}\nconst Deep = down(64)\nconst Fine = down(50) + down(50)` });
+  const evaluator = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])));
+  assert.throws(() => evaluator.evaluate('main.rg#Deep'), { code: 'RG303' });
+  assert.equal(evaluator.evaluate('main.rg#Fine'), 100);
+  // A wide recursion ends on the budget, not the depth.
+  assert.throws(() => run('const Output = fib(40)'), { code: 'RG303', message: 'Evaluation budget exhausted.' });
+  // Only functions may form a circle.
+  assert.throws(() => run('const A: Int = pick()\nfn pick() -> Int { return A }\nconst Output = A'), { code: 'RG201' });
+  assert.throws(() => run('asset Twig(levels: Int) -> Mesh { return Twig(levels - 1) }\nconst Output = 1'), { code: 'RG201' });
+  // A recursive call is still checked against the written types.
+  assert.throws(() => run('fn bad(n: Int) -> Int { return bad("one") }\nconst Output = bad(1)'), { code: 'RG204' });
 });

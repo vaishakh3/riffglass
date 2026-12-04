@@ -103,7 +103,7 @@ Riffglass evaluates strictly and without side effects, apart from `emit` and sou
 
 ### Termination
 
-Every evaluation ends. Declarations cannot call themselves, directly or through each other (`RG201`), so there is no recursion. Each expression evaluated and each loop pass spends one unit of a fixed budget, and list operations spend one unit per element. Exhausting the budget is `RG303`.
+Every evaluation ends. A `fn` may call itself, directly or through other functions, with at most 64 calls running inside one another (`RG303` beyond that). No other declaration may depend on itself, and a circle that passes through anything but functions is `RG201`. Each expression evaluated and each loop pass spends one unit of a fixed budget, and list operations spend one unit per element. Exhausting the budget is `RG303`.
 
 | Evaluation | Budget |
 | --- | --- |

@@ -967,7 +967,13 @@ export function compile(entry, read, semantic, resolvePackage) {
 
   const visited = new Set();
   function visit(decl, ancestors = []) {
-    if (ancestors.includes(decl.id)) fail('RG201', `Circular declaration dependency through ${[...ancestors, decl.id].join(' → ')}.`, decl);
+    if (ancestors.includes(decl.id)) {
+      // Functions may call themselves and each other: their types are written, and the evaluation budget ends every run.
+      const cycle = ancestors.slice(ancestors.indexOf(decl.id));
+      if (cycle.every(id => declarations.get(id).kind === 'fn')) return;
+      fail('RG201', `Circular declaration dependency through ${[...ancestors, decl.id].join(' → ')}.`, decl,
+        cycle.some(id => declarations.get(id).kind === 'fn') ? ['Only functions may depend on themselves; every declaration in the circle must be a fn.'] : undefined);
+    }
     if (visited.has(decl.id)) return;
     for (const ref of decl.refs) visit(declarations.get(ref), [...ancestors, decl.id]);
     visited.add(decl.id);
