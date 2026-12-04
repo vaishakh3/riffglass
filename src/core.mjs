@@ -224,6 +224,33 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   }
   const blendView = (a, b, mix) => ({ mode: a.mode, eye: a.eye.map((value, axis) => mix(value, b.eye[axis])),
     target: a.target.map((value, axis) => mix(value, b.target[axis])), size: mix(a.size, b.size) });
+  // The view at a time on a view track. On a curved track the eye and the target pass through every key along a
+  // smooth line (a Catmull-Rom spline timed by the keys); the size always goes straight, so it cannot overshoot.
+  function sampleViews(keys, time, curved) {
+    if (!curved) return sampleKeys(keys, time, 'view', blendView);
+    const next = firstAfter(keys, key => compare(key.time, time) <= 0);
+    if (next === 0 || next === keys.length) return keys[Math.max(0, next - 1)].view;
+    const before = keys[next - 1];
+    const after = keys[next];
+    return curvedView(keys, next, easings[after.easing](asNumber(div(sub(time, before.time), sub(after.time, before.time)))));
+  }
+  function curvedView(keys, next, phase) {
+    const at = index => asNumber(keys[index].time);
+    const span = at(next) - at(next - 1);
+    const along = field => keys[next].view[field].map((_, axis) => {
+      const point = index => keys[index].view[field][axis];
+      // The speed through a key is the average over its two neighbours; an end key takes the speed of its one move.
+      const speed = index => {
+        const [low, high] = [Math.max(0, index - 1), Math.min(keys.length - 1, index + 1)];
+        return (point(high) - point(low)) / (at(high) - at(low));
+      };
+      const [u, u2, u3] = [phase, phase * phase, phase * phase * phase];
+      return (2 * u3 - 3 * u2 + 1) * point(next - 1) + (u3 - 2 * u2 + u) * span * speed(next - 1)
+        + (-2 * u3 + 3 * u2) * point(next) + (u3 - u2) * span * speed(next);
+    });
+    const [from, to] = [keys[next - 1].view, keys[next].view];
+    return { mode: from.mode, eye: along('eye'), target: along('target'), size: from.size + (to.size - from.size) * phase };
+  }
   const blendCamera = (a, b, mix) => ({ ...a, distance: mix(a.distance, b.distance), angle: mix(a.angle, b.angle) });
   function cameraKeys(keys, loc) {
     if (!keys.length || keys.length > 64 || keys.some((key, index) => index > 0 && compare(keys[index - 1].time, key.time) >= 0)) {
@@ -1949,19 +1976,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
           cameraKeys(a, node.loc);
+          if (!['straight', 'curved'].includes(b)) fault('RG308', `A view track's path is "straight" or "curved", not "${b}".`, node.loc);
+          const curved = b === 'curved';
           if (a.some(({ view }) => view.mode !== a[0].view.mode)) {
             fault('RG308', 'Every key of a view track needs the same projection: all perspective() or all orthographic().', node.loc);
           }
           for (let index = 1; index < a.length; index++) {
-            // Eyes and targets move in straight lines, so a move must not carry the eye through its target.
+            // A move must not carry the eye through its target.
             for (let step = 1; step < 16; step++) {
-              const { eye, target: aim } = blendView(a[index - 1].view, a[index].view, (from, to) => from + (to - from) * step / 16);
+              const { eye, target: aim } = curved ? curvedView(a, index, step / 16)
+                : blendView(a[index - 1].view, a[index].view, (from, to) => from + (to - from) * step / 16);
               if (Math.hypot(eye[0] - aim[0], eye[1] - aim[1], eye[2] - aim[2]) < 0.001) {
                 fault('RG308', `The move into view key ${index + 1} passes the camera through its target. Add a key between them.`, node.loc);
               }
             }
           }
-          return { ...target, viewKeys: a, viewOrigin: stage ? target.start : zero };
+          return { ...target, viewKeys: a, viewCurved: curved, viewOrigin: stage ? target.start : zero };
         }
         case 'withCameras': {
           cameraKeys(a, node.loc);
@@ -2539,7 +2569,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
-        const view = clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view;
+        const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const world = new Map();
         const sampled = sampleScene(clip.scene, sceneTime, world, view);
         return { ...sampled, view: aimed(view, clip, name => world.get(name)?.position), caption: clip.caption };
@@ -2564,7 +2594,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       }
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = take.samples[index];
-        const moved = clip.viewKeys && sampleKeys(clip.viewKeys, sub(takeTime, clip.viewOrigin), 'view', blendView);
+        const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
         return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, name => objects.find(([id]) => id === name)?.slice(2, 5)), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,

@@ -309,3 +309,47 @@ video AimDock { sequence [docking.window(250ms, 1250ms).aimedAt("cargo", 1m)] }
   bad('aimScene().travelingWith("ball")', 'RG305', /no object named ball/);
   bad('card("A", "B", 1s).aimedAt("rider")', 'RG305', /scene shot or a captured 3D game clip/);
 });
+
+test('carries the camera along a curved path through its view keys', t => {
+  const corner = (x, z, fov) => `perspective(point3(${x}m, 2m, ${z}m), point3(0m, 1m, 0m), fov = ${fov}deg)`;
+  const keys = `[viewKey(0s, ${corner(6, 0, 40)}, "linear"), viewKey(1s, ${corner(0, 6, 40)}, "linear"), viewKey(2s, ${corner(-6, 0, 20)}, "linear"), viewKey(3s, ${corner(0, -6, 20)}, "linear")]`;
+  const root = workspace(t, 'stage', `
+const roundBall = object3d("ball", sphere(0.5m).paint("#ffffff"), at = point3(0m, 1m, 0m))
+fn roundShot() -> Clip { return sceneShot(scene3d([roundBall], ${corner(6, 0, 40)}), duration = 3s) }
+video RoundCurved { sequence [roundShot().withViews(${keys}, "curved")] }
+video RoundStraight { sequence [roundShot().withViews(${keys})] }
+video RoundNamed { sequence [roundShot().withViews(${keys}, path = "straight")] }
+video RoundEased { sequence [roundShot().withViews(${keys.replaceAll('"linear"', '"inOut"')}, "curved")] }
+`);
+  const curved = timeline(root, 'RoundCurved');
+  const straight = timeline(root, 'RoundStraight');
+  // Every key is passed through exactly, and the target, the same in every key, never moves.
+  for (const [seconds, x, z] of [[0, 6, 0], [1, 0, 6], [2, -6, 0]]) near(at(curved, seconds).view.eye, [x, 2, z], `key at ${seconds}s`);
+  for (const seconds of [0.3, 1.5, 2.9]) near(at(curved, seconds).view.target, [0, 1, 0], 'target');
+  // Halfway between two inner keys a Catmull-Rom spline is (-p0 + 9 p1 + 9 p2 - p3) / 16; the chord's middle is (-3, 3).
+  near(at(curved, 1.5).view.eye, [-3.75, 2, 3.75], 'inner move');
+  near(at(straight, 1.5).view.eye, [-3, 2, 3], 'straight move');
+  near(at(timeline(root, 'RoundNamed'), 1.5).view.eye, [-3, 2, 3], 'straight by name');
+  // The first move starts at its own chord's speed and ends at the average of its neighbours'.
+  near(at(curved, 0.5).view.eye, [3, 2, 3.75], 'first move');
+  // The field of view goes straight from key to key on either path.
+  assert.ok(Math.abs(at(curved, 1.5).view.size - at(straight, 1.5).view.size) < 1e-12);
+  // Speed is the same just before and just after a key on the curve; a straight track turns a corner there.
+  const turn = edit => {
+    const step = 1 / 64;
+    const [before, on, after] = [1 - step, 1, 1 + step].map(seconds => at(edit, seconds).view.eye);
+    return Math.hypot(...on.map((value, axis) => after[axis] - 2 * value + before[axis])) / step;
+  };
+  // (The measure is the change in step between neighbours over the step: a jump in speed for a corner, near zero for a curve.)
+  assert.ok(turn(curved) < 0.5, `curved turn ${turn(curved)}`);
+  assert.ok(turn(straight) > 5, `straight turn ${turn(straight)}`);
+  // Easing still shapes each move: an inOut move is at the same halfway point, and behind a linear one early on.
+  const eased = timeline(root, 'RoundEased');
+  near(at(eased, 1.5).view.eye, [-3.75, 2, 3.75], 'eased halfway');
+  assert.ok(at(eased, 1.125).view.eye[0] > at(curved, 1.125).view.eye[0]);
+  const refuse = (clip, message) => {
+    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace(/video RoundNamed \{.*\}/, `video RoundNamed { sequence [${clip}] }`));
+    assert.throws(() => timeline(root, 'RoundNamed'), { code: 'RG308', message });
+  };
+  refuse(`roundShot().withViews(${keys}, "wavy")`, /"straight" or "curved", not "wavy"/);
+});
