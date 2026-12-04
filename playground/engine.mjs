@@ -1,0 +1,159 @@
+import { compile, reachable } from '../src/compiler.mjs';
+import { createCore } from '../src/core.mjs';
+import { createGraphics } from '../src/graphics.mjs';
+import { createStageRenderer } from '../src/stage-gl.mjs';
+import { bakeGameSounds } from '../src/game-audio.mjs';
+import { createWebPackage, webFiles } from '../src/web-package.mjs';
+
+// Baking a game's tones writes samples through Node's Buffer; this is the little of it that needs.
+globalThis.Buffer ??= {
+  alloc(size) {
+    const bytes = new Uint8Array(size);
+    const view = new DataView(bytes.buffer);
+    return {
+      writeInt16LE: (value, at) => view.setInt16(at, value, true),
+      toString() {
+        let text = '';
+        for (let at = 0; at < size; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        return btoa(text);
+      },
+    };
+  },
+};
+
+const core = createCore();
+const graphics = createGraphics();
+// The page hands over its WebGL canvas once; software pictures go back to it as pixels.
+let stage;
+// The pages a game is packaged from, read once so packaging here is the same code as in the installed command.
+const engineFolder = new URL('../src/', import.meta.url);
+const pageFiles = new Map(await Promise.all(webFiles.map(async file => [file, await (await fetch(new URL(file, engineFolder))).text()])));
+const webPackage = createWebPackage(file => pageFiles.get(file), core);
+const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
+
+// What is on screen: a film with a clock, or a mesh the pointer turns.
+let shown;
+let orbit = { turn: 0.6, lift: 0.35 };
+
+const nothing = what => (path, location) => {
+  throw Object.assign(new Error(`The playground has no project files, so it cannot read ${what}. Install Riffglass to use ${path ? JSON.stringify(path) : 'it'}.`), { code: 'RG401', location });
+};
+
+function evaluate(text, wanted) {
+  const program = compile('main.rg', file => {
+    if (file !== 'main.rg') nothing('another source file')(file);
+    return text;
+  });
+  const names = [...program.exports.keys()];
+  if (!names.length) return { names, note: 'Add a line such as  export Thing to "thing.glb"  to see something.' };
+  const item = program.exports.get(names.includes(wanted) ? wanted : names[0]);
+  const declarations = [...reachable(program, item.id, item.settings)];
+  const baked = new Map();
+  const evaluator = core.createEvaluator(declarations, {
+    readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
+    readMesh: nothing('a model file'), readTexture: nothing('an image'),
+    bakeTexture(key, size, make) {
+      if (!baked.has(key)) {
+        const pixels = Uint8Array.from(make());
+        for (let at = 3; at < pixels.length; at += 4) pixels[at] = 255;
+        let rgba = '';
+        for (let at = 0; at < pixels.length; at += 0x8000) rgba += String.fromCharCode(...pixels.subarray(at, at + 0x8000));
+        baked.set(key, { id: key, width: size, height: size, rgba: btoa(rgba) });
+      }
+      return baked.get(key);
+    },
+  });
+  if (item.type === 'Game') {
+    for (const [id, declaration] of declarations) if (declaration.kind === 'input' && ['Texture', 'Mesh'].includes(declaration.type)) evaluator.evaluate(id);
+  }
+  const value = evaluator.evaluate(item.id);
+  if (item.type === 'Game') {
+    const authored = ['grid', 'stage'].includes(value.kind);
+    if (authored) core.makeAuthoredGame(value, evaluator);
+    const page = webPackage({
+      value: { ...value, id: item.id, version: 'playground' }, language: JSON.stringify(declarations, (key, entry) => compilerMetadata.has(key) ? undefined : entry),
+      sounds: authored ? bakeGameSounds(declarations, evaluator, core) : undefined, textures: baked, meshes: new Map(),
+    });
+    return { names, name: item.name, page };
+  }
+  if (item.type === 'Mesh') return { names, name: item.name, mesh: value };
+  if (item.type === 'Video') {
+    const edit = core.timeline(value);
+    return { names, name: item.name, edit, duration: Number(edit.duration.n) / Number(edit.duration.d) };
+  }
+  return { names, name: item.name, note: `${item.name} is a ${item.type.toLowerCase()}. The playground shows models, films and games; build this one with the installed riffglass command.` };
+}
+
+// A mesh is shown from a camera that circles its middle at a distance that fits it.
+function meshScene(mesh) {
+  const box = graphics.bounds(mesh);
+  const middle = box.map(([low, high]) => (low + high) / 2);
+  const reach = Math.max(0.05, Math.hypot(...box.map(([low, high]) => high - low)) / 2);
+  const far = reach / Math.sin(15 * Math.PI / 180) * 1.1;
+  const eye = [middle[0] + far * Math.cos(orbit.lift) * Math.sin(orbit.turn), middle[1] + far * Math.sin(orbit.lift), middle[2] + far * Math.cos(orbit.lift) * Math.cos(orbit.turn)];
+  const length = Math.hypot(1, 2, 1.5);
+  return {
+    kind: 'scene3d', view: { mode: 'perspective', eye, target: middle, size: 30 }, background: '#161a22',
+    light: { toSun: [1 / length, 2 / length, 1.5 / length], sun: '#ffffff', sunStrength: 2, sky: '#cfe0ff', skyStrength: 0.6 },
+    objects: [{ id: 'model', mesh, position: [0, 0, 0], yaw: 0, scale: 1 }],
+  };
+}
+
+const [flatWidth, flatHeight] = [480, 270];
+function paint(sample) {
+  if (sample.kind === 'scene3d' && stage) {
+    stage.render(sample);
+    return { lit: true };
+  }
+  const surface = graphics.raster(flatWidth, flatHeight);
+  graphics.draw(surface, sample);
+  return { lit: false, width: surface.width, height: surface.height, pixels: new Uint8ClampedArray(surface.pixels) };
+}
+
+const told = error => {
+  const at = error.location ?? error.loc;
+  if (!error.code) console.error(error);
+  return { code: error.code, message: error.message, notes: error.notes ?? [], line: at?.line, column: at?.column };
+};
+
+function frame(time) {
+  if (shown?.mesh) return paint(meshScene(shown.mesh));
+  if (!shown?.edit) return {};
+  const at = Math.min(time * shown.duration, shown.duration - 1e-6);
+  return { ...paint(shown.edit.sample(core.decimal(Math.max(0, Math.round(at * 1000) / 1000)))), at };
+}
+
+self.onmessage = ({ data }) => {
+  const reply = (message, transfer = []) => self.postMessage({ id: data.id, ...message }, transfer);
+  if (data.canvas) {
+    try {
+      stage = createStageRenderer(data.canvas, graphics);
+    } catch (error) {
+      console.warn(error);
+    }
+    return reply({ ready: true, webgl: Boolean(stage) });
+  }
+  try {
+    let result;
+    if (data.text !== undefined) {
+      const { mesh, edit, ...rest } = evaluate(data.text, data.wanted);
+      shown = { mesh, edit, duration: rest.duration };
+      result = { ...rest, kind: mesh ? 'mesh' : edit ? 'film' : rest.page ? 'game' : 'note' };
+    }
+    if (data.orbit) orbit = data.orbit;
+    const drawn = frame(data.time ?? 0);
+    if (!drawn.lit) return reply({ result, drawn }, drawn.pixels ? [drawn.pixels.buffer] : []);
+    // A WebGL picture reaches the page at the worker's next frame, so the answer waits for it.
+    let sent = false;
+    const send = () => {
+      if (!sent) reply({ result, drawn });
+      sent = true;
+    };
+    self.requestAnimationFrame?.(send);
+    setTimeout(send, 100);
+  } catch (error) {
+    reply({ error: told(error) });
+  }
+};
+// Messages sent while this module was still loading may be lost, so the page waits for this one.
+self.postMessage({ loaded: true });

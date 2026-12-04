@@ -12,7 +12,10 @@ const pages = ['game-controls.css', 'game-controls.html', 'player.html', 'author
 export function buildPlayground(out) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, 'engine'), { recursive: true });
-  for (const name of engine) cpSync(join(repository, 'src', `${name}.mjs`), join(out, 'engine', `${name}.mjs`));
+  // The compiler's one Node import becomes the small stand-in beside the page.
+  for (const name of engine) {
+    writeFileSync(join(out, 'engine', `${name}.mjs`), readFileSync(join(repository, 'src', `${name}.mjs`), 'utf8').replace("from 'node:path'", "from '../node-path.mjs'"));
+  }
   for (const name of pages) cpSync(join(repository, 'src', name), join(out, 'engine', name));
   for (const name of readdirSync(join(repository, 'playground'))) {
     const text = readFileSync(join(repository, 'playground', name), 'utf8');

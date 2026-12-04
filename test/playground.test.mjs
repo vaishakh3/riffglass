@@ -43,9 +43,11 @@ test('the built playground compiles, draws, reports problems and shares links in
   const home = `http://127.0.0.1:${server.address().port}/`;
   await page.goto(home);
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
-  const settled = () => page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent));
+  const settled = () => page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent));
   // The share of the visible canvas that is not its corner color, and a digest of it to tell two pictures apart.
   const picture = async () => {
+    // The worker's WebGL frame reaches the page a frame after the status that announces it.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const shot = (await page.locator('canvas:not([hidden])').screenshot()).toString('base64');
     return page.evaluate(async shot => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
@@ -78,7 +80,7 @@ test('the built playground compiles, draws, reports problems and shares links in
     await page.fill('#source', text);
     await page.waitForFunction(name => [...document.querySelector('#target').options].some(option => option.value === name), name);
     await page.selectOption('#target', name);
-    await page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
+    await page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
     await game.locator('canvas').first().waitFor();
     const still = (await game.locator('canvas').first().screenshot()).toString('base64');
     await page.locator('#game').click();
@@ -93,7 +95,7 @@ test('the built playground compiles, draws, reports problems and shares links in
     await page.fill('#source', examples.find(([name]) => name === 'Rover Rally')[1]);
     await page.waitForFunction(() => document.querySelector('#target').options.length === 3);
     await page.selectOption('#target', name);
-    await page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
+    await page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
     await game.getByRole('button', { name: 'Start run' }).click();
     await page.keyboard.down('ArrowUp');
     await game.locator('#speed').filter({ hasText: /^[1-9]/ }).waitFor();
@@ -107,18 +109,32 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   await page.click('#play');
   await page.fill('#time', '0.5');
-  assert.match(await page.textContent('#clock'), /^1\.50 \/ 3\.00 s$/);
+  await page.waitForFunction(() => /^1\.50 \/ 3\.00 s$/.test(document.querySelector('#clock').textContent));
   await page.selectOption('#target', 'Beacon');
   await settled();
   assert.ok(await page.isHidden('.transport'));
   const before = await picture();
   const box = await page.locator('#stage').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const frames = await page.evaluate(() => Number(document.body.dataset.frames));
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 30, { steps: 4 });
   await page.mouse.up();
+  await page.waitForFunction(frames => Number(document.body.dataset.frames) > frames, frames);
   const after = await picture();
   assert.ok(after.drawn > 0.01 && after.sum !== before.sum, 'Dragging turned the model.');
+
+  // A heavy recipe runs in the worker: the page keeps drawing frames and says it is working.
+  await page.fill('#source', 'const Ball = sphere(1m).subtract(box(1m, 1m, 3m)).unwrap()\ninput shade: Texture = occlusion(Ball, 256)\nconst Shaded = Ball.withShadeMap(shade)\nexport Shaded to "ball.glb"');
+  await page.waitForFunction(() => document.querySelector('#problem').textContent === 'Working…');
+  const waited = await page.evaluate(async () => {
+    const start = performance.now();
+    for (let frame = 0; frame < 10; frame++) await new Promise(done => requestAnimationFrame(done));
+    return { ms: performance.now() - start, compiling: Boolean(document.body.dataset.compiling) };
+  });
+  assert.ok(waited.compiling && waited.ms < 1000, `Ten frames took ${Math.round(waited.ms)} ms while the engine worked.`);
+  await settled();
+  assert.ok((await picture()).drawn > 0.01);
 
   // A mistake is reported with its code and line, and the last good picture stays.
   await page.fill('#source', 'const A = box(1m, 1m, 1m)\nconst B = A.paint(4)\nexport B to "b.glb"');
