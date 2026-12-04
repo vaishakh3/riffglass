@@ -90,6 +90,10 @@ At 1080p on the same M1 Max, Riffglass submitted the authored Kinetic Signal sce
 
 All **20,736,000** sampled RGB pixels matched. Both engines had a 16.670 ms p95 frame interval across these runs, with zero intervals over 20 ms. [Methodology](docs/benchmarks/README.md#authored-3d-scenes-and-instancing) · [Kinetic Signal data](docs/benchmarks/kinetic-scene.json) · [Instancing data](docs/benchmarks/stage-instancing.json)
 
+### Lit scenes on a graphics card
+
+Each engine draws the same lit scene with its own lights, materials and shadow map: a sun with shadows, sky light, a lamp, metal and matte props. On an NVIDIA Tesla T4, 4,096 props at 3840×2160 took Riffglass **2.45 ms** a frame at the median against 2.97 ms for Three.js r187, and the pictures differ by 1.5 of 255 on average. On a software rasterizer the two are level. This is one card and one scene family; no integrated, mobile, AMD, Intel or Apple graphics has been measured. [Methodology and limits](docs/benchmarks/README.md) · [Raw data](docs/benchmarks/lit-scene-4096-4k-t4.json)
+
 ## Run Rover Rally
 
 You need **Node.js 22+**. MP4 export also needs **FFmpeg with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
@@ -180,6 +184,19 @@ riffglass render GateCut
 </details>
 
 One activated switch keeps the gate closed. Two produce `GateOpened` at tick 8 on the bundled route. The decoded film lasts two seconds and shows the gate opening on frame 15. [Switchyard source](templates/game/main.rg)
+
+More games to read and change, each one file:
+
+| Game | What it shows | Source |
+| --- | --- | --- |
+| Crates | Box bodies with gravity, stacking and pushing | [crates.rg](docs/examples/crates.rg) |
+| Ridge | A walking, jumping character on steps and ledges | [ridge.rg](docs/examples/ridge.rg) |
+| Vault | A tilemap level with a guard that finds its way to you | [vault.rg](docs/examples/vault.rg) |
+| Burrow | Dungeon floors generated from a seed, with looping music | [burrow.rg](docs/examples/burrow.rg) |
+| Warren | A 3D maze whose walls and colliders come from one generated map | [warren.rg](docs/examples/warren.rg) |
+| Swarm | An arena game built from one entity store | [swarm.rg](docs/examples/swarm.rg) |
+
+Grid and 3D games get a pause menu, volume settings and a language picker; translations live in `locales/<tag>.json`. [Game reference](docs/language.md)
 
 Switchyard and Docking Bay let players save in the browser or carry a `.rgsave` file between compatible builds. With a damaged browser save, the player can recover the previous checkpoint. [Save format and compatibility](docs/language.md#save-progress)
 
@@ -295,7 +312,12 @@ Adjust an authored control, review the candidate frame and source diff, then app
 
 ## Project status
 
-**0.1 is a working prototype.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples. The 1.0 release gates still require expanded Studio, media and game workflows, a package registry, signed desktop distribution, and platform certification. [Engineering decisions and release gates](docs/engineering.md)
+**0.1 is a pre-release.** The source-to-asset, game-to-take, and take-to-film workflows run on the included samples and examples. It is not on npm, and it has no license yet, so install it from a checkout to evaluate it.
+
+- [What it is tested on](docs/release/support.md): Linux, macOS and Windows in CI; Chromium only; one graphics card.
+- [What each release gate has and lacks](docs/release/evidence.md).
+- [Security notes and how to report a problem](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Engineering decisions and release gates](docs/engineering.md)
 
 ```sh
 npm test
