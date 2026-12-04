@@ -18,7 +18,7 @@ Package version: `0.1.0`. Riffglass is a prototype. No gate below is closed.
 | macOS 15 arm64, Node 24, Chrome | Native desktop packaging and film presets, then the whole suite with media, MCP HTTP, and Studio profiles | [Desktop](../../.github/workflows/desktop.yml) |
 | Windows Server 2025 x64, Node 24, Chrome | Same as macOS | [Desktop](../../.github/workflows/desktop.yml) |
 
-Not covered on any host: a physical GPU, physical game controllers, screen readers, Linux native desktop packaging (no pinned runtime for Linux), and FFmpeg builds other than the ones the hosts install. Media import also runs on FFmpeg 4.4 on a local Ubuntu 22.04 machine.
+A graphics card has been used once, by hand and not in CI: the whole suite passed with Chrome drawing on an NVIDIA Tesla T4 (ANGLE Vulkan, Linux), and the [lit benchmark](../benchmarks/README.md) and the Three.js picture comparison were run there. Not covered on any host: integrated, mobile, AMD, Intel or Apple graphics, physical game controllers, screen readers, Linux native desktop packaging (no pinned runtime for Linux), and FFmpeg builds other than the ones the hosts install. Media import also runs on FFmpeg 4.4 on a local Ubuntu 22.04 machine.
 
 ## Gates
 

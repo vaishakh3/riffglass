@@ -156,6 +156,32 @@ window.measure = async (name, warmup, frames) => {
   }
 };
 
+// Timer queries need vsync-paced frames and on some drivers report in coarse steps. This instead submits frames
+// back to back and reads one pixel, which cannot return until every frame is drawn, so wall time over the batch is
+// the whole cost of a frame: script, driver and graphics card together.
+window.measureThroughput = async (name, batches, batchFrames) => {
+  const renderer = createRenderer(name);
+  const { gl } = renderer;
+  const pixel = new Uint8Array(4);
+  const frameMs = [];
+  viewport.replaceChildren(renderer.canvas);
+  try {
+    for (let batch = -1; batch < batches; batch++) {
+      await new Promise(requestAnimationFrame);
+      const start = performance.now();
+      for (let step = 0; step < batchFrames; step++) renderSample(renderer, batch * batchFrames + step + batchFrames);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      // The first batch compiles shaders and uploads buffers; it is not recorded.
+      if (batch >= 0) frameMs.push((performance.now() - start) / batchFrames);
+    }
+    return { name, frameMs };
+  } finally {
+    renderer.dispose();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+};
+
 window.measureFilm = async (name, order) => {
   const renderer = createRenderer(name, { preserveDrawingBuffer: true });
   const profile = info(renderer);

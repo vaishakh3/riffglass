@@ -143,7 +143,7 @@ const cases = [
 ];
 
 test('lit frames match Three.js renders of the same scene', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
-  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true, args: ['--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true, args: process.env.RIFFGLASS_GPU ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.route('http://three.test/**', route => {
