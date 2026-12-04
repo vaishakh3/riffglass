@@ -562,3 +562,37 @@ test('plays multi-axis and long turns within a millimetre and refuses to move a 
   assert.throws(() => arm('Arm.withClip("wave", wave)'), { code: 'RG308', message: /already has a clip named wave/ });
   assert.throws(() => arm('sleeve.skinned(armBones).withClip("kick", jointMotion(1s, [jointKey(0s, "knee")]))'), { code: 'RG430' });
 });
+
+test('makes closed round solids centered on the origin whose volume approaches the exact one', () => {
+  // A faceted solid sits inside the exact one, so its volume is a little under and closes in as sides are added.
+  const within = (actual, exact, low) => assert.ok(actual < exact && actual > exact * low, `${actual} against ${exact}`);
+  const cases = [
+    ['sphere(1m, sides = 64)', 4 / 3 * Math.PI, 0.99, [1, 1, 1]],
+    ['sphere(1m)', 4 / 3 * Math.PI, 0.94, [1, 1, 1]],
+    ['cylinder(0.5m, 2m, sides = 64)', Math.PI * 0.25 * 2, 0.99, [0.5, 1, 0.5]],
+    ['cone(0.5m, 2m, sides = 64)', Math.PI * 0.25 * 2 / 3, 0.99, [0.5, 1, 0.5]],
+    ['torus(1m, 0.25m, sides = 64)', 2 * Math.PI ** 2 * 0.0625, 0.98, [1.25, 0.25, 1.25]],
+  ];
+  for (const [source, exact, low, half] of cases) {
+    const { volume, open, min, max } = measure(mesh(source));
+    assert.equal(open, 0, source);
+    within(volume, exact, low);
+    for (const axis of [0, 1, 2]) {
+      assert.ok(Math.abs(max[axis] - half[axis]) < 0.01 && Math.abs(min[axis] + half[axis]) < 0.01, `${source} axis ${axis}: ${min[axis]} to ${max[axis]}`);
+    }
+  }
+  assert.throws(() => mesh('sphere(0m)'), { code: 'RG302' });
+  assert.throws(() => mesh('cylinder(1m, 1m, sides = 5)'), { code: 'RG302' });
+  assert.throws(() => mesh('torus(0.2m, 0.2m)'), { code: 'RG302' });
+});
+
+test('exports an asset recipe that needs no arguments by its own name and explains one that does', () => {
+  const program = source => compile('main.rg', () => source);
+  const { declarations, exports } = program('asset Post(height: Length = 2m) -> Mesh {\n    return box(0.2m, height, 0.2m)\n}\nexport Post to "models/post.glb"');
+  const item = exports.get('Post');
+  assert.equal(item.type, 'Mesh');
+  const parts = core.createEvaluator(JSON.parse(JSON.stringify([...declarations]))).evaluate(item.id);
+  near(measure(parts).volume, 0.2 * 2 * 0.2);
+  assert.throws(() => program('asset Post(height: Length) -> Mesh {\n    return box(0.2m, height, 0.2m)\n}\nexport Post to "models/post.glb"'),
+    error => error.code === 'RG203' && /Post needs arguments/.test(error.notes[0]));
+});

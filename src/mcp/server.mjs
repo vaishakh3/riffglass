@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -47,7 +47,9 @@ function result(data, content = []) {
 
 function failure(error) {
   const diagnostics = [typeof error?.code === 'string' && /^RG\d+$/.test(error.code)
-    ? { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [] }
+    ? { code: error.code, message: error.message, location: error.location, notes: [...error.notes ?? [],
+      ...(error.code === 'RG402' && error.message === 'Missing project input riffglass.json.'
+        ? ['This directory has no project yet. Call riffglass_initialize with a template; it needs a server started with --allow-write.'] : [])] }
     : { code: 'RG499', message: 'The local project operation failed.', notes: [] }];
   return { isError: true, structuredContent: { ok: false, diagnostics },
     content: [{ type: 'text', text: JSON.stringify(diagnostics[0]) }] };
@@ -63,6 +65,66 @@ function tool(server, name, description, inputSchema, annotations, handler) {
   });
 }
 
+// The reference as sections, one per heading, from the documents shipped with the toolchain.
+const referenceFiles = ['language', 'scenes', 'collision', 'formats', 'media', 'compositing', 'typography', 'subtitles', 'audio-mix', 'render-quality', 'batch', 'packages'];
+let sections;
+function referenceSections() {
+  if (sections) return sections;
+  sections = [];
+  for (const name of referenceFiles) {
+    let text;
+    try {
+      text = readFileSync(new URL(`../../docs/${name}.md`, import.meta.url), 'utf8');
+    } catch {
+      continue;
+    }
+    let current;
+    let fenced = false;
+    for (const line of text.split('\n')) {
+      if (line.startsWith('```')) fenced = !fenced;
+      const heading = fenced ? undefined : /^#{1,3} (.+)$/.exec(line)?.[1];
+      if (heading) sections.push(current = { topic: heading, document: `${name}.md`, lines: [] });
+      else current?.lines.push(line);
+    }
+  }
+  sections = sections.map(({ lines, ...section }) => ({ ...section, text: lines.join('\n').trim() })).filter(section => section.text);
+  return sections;
+}
+
+const referencePage = 12_000;
+const examplesAt = new URL('../../docs/examples/', import.meta.url);
+function exampleNames() {
+  try {
+    return readdirSync(examplesAt).filter(name => name.endsWith('.rg')).sort();
+  } catch {
+    return [];
+  }
+}
+
+function lookUp(query, offset = 0, example) {
+  const all = referenceSections();
+  if (example) {
+    const name = example.endsWith('.rg') ? example : `${example}.rg`;
+    if (!exampleNames().includes(name)) throw new Diagnostic('RG404', `Unknown example ${example}.`, undefined, [`Examples: ${exampleNames().join(', ')}.`]);
+    return { example: name, text: readFileSync(new URL(name, examplesAt), 'utf8') };
+  }
+  if (!query) return { topics: all.map(({ topic, document }) => ({ topic, document })), examples: exampleNames() };
+  const words = query.toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
+  const count = (text, word) => text.toLowerCase().split(word).length - 1;
+  // A topic that names the word outranks one that only mentions it.
+  const scored = all.map(section => ({ section, score: words.reduce((sum, word) => sum + 50 * count(section.topic, word) + count(section.text, word), 0) }))
+    .filter(entry => entry.score > 0).sort((a, b) => b.score - a.score);
+  const found = [];
+  let length = 0;
+  for (const { section } of scored.slice(offset)) {
+    if (found.length && length + section.text.length > referencePage) break;
+    found.push({ ...section, text: section.text.slice(0, referencePage * 2) });
+    length += section.text.length;
+  }
+  const next = offset + found.length;
+  return { query, matches: scored.length, sections: found, ...(next < scored.length && { nextOffset: next }) };
+}
+
 export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome } = {}) {
   const project = projectService(directory);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
@@ -70,7 +132,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const reference = new URL('../../docs/language.md', import.meta.url);
   function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
-      instructions: 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
+      instructions: 'Before writing Riffglass source, call riffglass_reference: with no arguments for the list of topics, or with a query such as "object3d" for the sections that mention it. '
+        + 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
         + 'Use riffglass_check and riffglass_edit_preview for preflight. Only registered write and job tools are enabled. '
         + 'Frame previews sample absolute time and return a PNG without writing an artifact.',
       logger: { warn: message => console.error(message) },
@@ -89,6 +152,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
 
     tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject({}), readOnly,
       () => result({ ...project.describe(), capabilities }));
+    tool(server, 'riffglass_reference', 'Read the language and toolchain reference. With no query, list the topics. With a query (a function name, a keyword or a topic), return the sections that mention it. With example, return one complete example source the reference links to.',
+      z.strictObject({ query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
+      args => result(lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. Video inspection includes nested overlays and mask definitions.',

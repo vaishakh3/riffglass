@@ -58,6 +58,7 @@ A host controls these launch options. Source operations are confined to the sele
 
 ## Author with a tool client
 
+- Call `riffglass_reference` before writing source. With no arguments it lists the reference topics; with a `query` such as `object3d` or `tilemap` it returns the sections that mention it, best match first, about 12,000 characters at a time (`nextOffset` continues). Pass `example`, such as `lamp-post`, for the complete source of an example the reference links to; the topic list names them. The reference text is also the `riffglass://language/reference` resource; the tool exists for hosts whose model can call tools but not read resources.
 - In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, `game`, or `stage` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.

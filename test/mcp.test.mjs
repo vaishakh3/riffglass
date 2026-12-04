@@ -99,6 +99,22 @@ test('previews checked edits without writes and rejects stale or invalid replace
     const proposed = { path: current.path, expectedSha256: current.sha256,
       text: current.text.replace('wheelRadius: Length = control(0.29m,', 'wheelRadius: Length = control(0.39m,') };
     assert.deepEqual(await success('fixes', {}), { fixes: [] });
+    // The reference is a tool as well as a resource, for hosts whose model can only call tools.
+    const topics = (await success('reference', {})).topics;
+    assert.ok(topics.some(entry => entry.topic === 'Tilemaps' && entry.document === 'language.md'));
+    assert.ok((await success('reference', {})).examples.includes('lamp-post.rg'));
+    assert.match((await success('reference', { example: 'lamp-post' })).text, /revolve\(/);
+    assert.equal((await call('reference', { example: 'nothing' })).structuredContent.diagnostics[0].code, 'RG404');
+    const tilemaps = await success('reference', { query: 'tilemap' });
+    assert.equal(tilemaps.sections[0].topic, 'Tilemaps');
+    assert.match(tilemaps.sections[0].text, /tilemap\(/);
+    assert.ok(tilemaps.sections.reduce((sum, section) => sum + section.text.length, 0) < 30_000);
+    assert.deepEqual((await success('reference', { query: 'zzzqqq' })).sections, []);
+    // A wrong call says what the function takes.
+    const short = await call('edit_preview', { path: current.path, expectedSha256: current.sha256,
+      text: current.text.replace('const Scout = scout(radius = wheelRadius)', 'const Scout = scout(radius = wheelRadius, wheels = 4)') });
+    assert.equal(short.structuredContent.diagnostics[0].code, 'RG206');
+    assert.match(short.structuredContent.diagnostics[0].notes[0], /^Takes \(radius: Length/);
     const misspelled = await success('fixes', { draft: { path: 'main.rg', text: current.text.replace('const Scout = scout(radius = wheelRadius)', 'const Scout = scout(radius = wheelRadus)') } });
     assert.equal(misspelled.diagnostic.code, 'RG205');
     assert.deepEqual(misspelled.fixes.map(fix => [fix.title, fix.path, fix.line, fix.remaining]), [['Replace wheelRadus with wheelRadius', 'main.rg', 6, undefined]]);
