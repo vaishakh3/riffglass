@@ -392,6 +392,22 @@ export function compile(entry, read, semantic, resolvePackage) {
       };
       const signature = own(listMethods, node.name);
       if (signature) return bind(node, signature, ctx);
+      if (node.name === 'map' || node.name === 'filter') {
+        const each = node.args[0]?.value;
+        if (node.args.length !== 1 || node.args[0].name || each.kind !== 'lambda') {
+          fail('RG206', `${node.name} takes one function of an element.`, node,
+            [node.name === 'map' ? 'For example: sizes.map(size => size * 2)' : 'For example: sizes.filter(size => size > 1m)']);
+        }
+        if (ctx.locals.has(each.name)) fail('RG202', `Repeated local ${each.name}.`, each);
+        const locals = new Map(ctx.locals).set(each.name, item);
+        const localSymbols = semantic && new Map(ctx.localSymbols).set(each.name, each);
+        semantic?.define(each, 'parameter', item);
+        const made = expression(each.body, { ...ctx, locals, localSymbols }, node.name === 'filter' ? 'Bool' : undefined);
+        if (node.name === 'filter') requireType(made, 'Bool', each.body);
+        each.type = `Each<${item}>`;
+        node.bound = [{ index: 0, value: each }];
+        return node.name === 'filter' ? target : `List<${made}>`;
+      }
     }
     if (target === 'Take' && node.name === 'events') {
       if (!node.generic) fail('RG203', 'Select an event with events<EventName>().', node);
