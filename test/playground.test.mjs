@@ -82,13 +82,13 @@ test('the built playground compiles, draws, reports problems and shares links in
     await page.waitForFunction(name => [...document.querySelector('#target').options].some(option => option.value === name), name);
     await page.selectOption('#target', name);
     await page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
-    await game.locator('canvas').first().waitFor();
-    const still = (await game.locator('canvas').first().screenshot()).toString('base64');
+    await game.locator('canvas:visible').first().waitFor();
+    const still = (await game.locator('canvas:visible').first().screenshot()).toString('base64');
     await page.locator('#game').click();
     await page.keyboard.down(key);
     await game.getByText(/^Tick [1-9]\d/).waitFor().catch(async error => { throw new Error(`${name}: ${await game.getByText(/^Tick/).textContent()}; ${errors.join(' | ')}`, { cause: error }); });
     await page.keyboard.up(key);
-    assert.notEqual((await game.locator('canvas').first().screenshot()).toString('base64'), still, `${name} drew a different picture after ${key}.`);
+    assert.notEqual((await game.locator('canvas:visible').first().screenshot()).toString('base64'), still, `${name} drew a different picture after ${key}.`);
   };
   await playGame(examples.find(([name]) => name === 'A game to play')[1], 'Collect', 'ArrowRight');
   // A Rally game starts from its button and takes the up arrow as throttle.
