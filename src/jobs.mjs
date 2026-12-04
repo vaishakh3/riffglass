@@ -540,26 +540,31 @@ function drawTogether(project, prepared, missing, write) {
   let seen = 0;
   let open = count;
   let heard = performance.now();
-  try {
-    // Ten minutes without a frame from any worker is taken as a worker lost without a word.
-    while (open > 0 && done.size < missing.length && performance.now() - heard < 600_000) {
-      Atomics.wait(shared, 0, seen, 1000);
-      if (Atomics.load(shared, 0) !== seen) heard = performance.now();
-      seen = Atomics.load(shared, 0);
-      for (const port of ports) {
-        for (let message = receiveMessageOnPort(port); message; message = receiveMessageOnPort(port)) {
-          const { index, bytes, stopped } = message.message;
-          if (stopped) open--;
-          else if (!done.has(index)) {
-            write(index, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-            done.add(index);
-          }
+  const listen = keep => {
+    Atomics.wait(shared, 0, seen, 1000);
+    if (Atomics.load(shared, 0) !== seen) heard = performance.now();
+    seen = Atomics.load(shared, 0);
+    for (const port of ports) {
+      for (let message = receiveMessageOnPort(port); message; message = receiveMessageOnPort(port)) {
+        const { index, bytes, stopped } = message.message;
+        if (stopped) open--;
+        else if (keep && !done.has(index)) {
+          write(index, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+          done.add(index);
         }
       }
     }
+  };
+  try {
+    // Ten minutes without a frame from any worker is taken as a worker lost without a word.
+    while (open > 0 && done.size < missing.length && performance.now() - heard < 600_000) listen(true);
   } finally {
+    // Workers are asked to stop and leave by themselves. Node 22 can crash the whole process when a worker
+    // is terminated while still loading its modules, so only one that stays silent for a minute is terminated.
     Atomics.store(shared, 2, 1);
-    for (const worker of workers) worker.terminate();
+    heard = performance.now();
+    while (open > 0 && performance.now() - heard < 60_000) listen(false);
+    for (const worker of workers) open > 0 ? worker.terminate() : worker.unref();
     for (const port of ports) port.close();
   }
   return done;

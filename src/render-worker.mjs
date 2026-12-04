@@ -25,4 +25,5 @@ try {
   // The caller draws what is left itself and reports what goes wrong there.
 } finally {
   send({ stopped: true });
+  port.close();
 }
