@@ -127,6 +127,18 @@ export const builtins = {
     parameter('nodes', 'List<Node3D>'), parameter('view', 'View3D'), parameter('background', 'String', '#101020'),
   ], result: 'Scene3D' },
   sceneShot: { params: [parameter('scene', 'Scene3D'), parameter('duration', 'Time')], result: 'Clip' },
+  cell: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'Cell' },
+  mazeRows: { params: [
+    parameter('width', 'Int'), parameter('height', 'Int'), parameter('seed', 'Int'), parameter('wall', 'String', '#'), parameter('open', 'String', '.'),
+  ], result: 'List<String>' },
+  caveRows: { params: [
+    parameter('width', 'Int'), parameter('height', 'Int'), parameter('seed', 'Int'), parameter('fill', 'Float', 0.45),
+    parameter('wall', 'String', '#'), parameter('open', 'String', '.'),
+  ], result: 'List<String>' },
+  roomRows: { params: [
+    parameter('width', 'Int'), parameter('height', 'Int'), parameter('seed', 'Int'), parameter('rooms', 'Int', 6),
+    parameter('wall', 'String', '#'), parameter('open', 'String', '.'),
+  ], result: 'List<String>' },
   tileKind: { params: [parameter('symbol', 'String'), parameter('color', 'String'), parameter('solid', 'Bool', false)], result: 'TileKind' },
   tilemap: { params: [parameter('rows', 'List<String>'), parameter('kinds', 'List<TileKind>')], result: 'Tilemap' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
@@ -198,6 +210,11 @@ export const methods = {
     ], result: 'Walker' },
   },
   Tilemap: {
+    stamp: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('rows', 'List<String>')], result: 'Tilemap' },
+    scatter: { params: [parameter('symbol', 'String'), parameter('count', 'Int'), parameter('seed', 'Int'), parameter('on', 'String', '.')], result: 'Tilemap' },
+    reach: { params: [parameter('fromX', 'Int'), parameter('fromY', 'Int')], result: 'List<Cell>' },
+    distance: { params: [parameter('fromX', 'Int'), parameter('fromY', 'Int'), parameter('toX', 'Int'), parameter('toY', 'Int')], result: 'Int' },
+    connects: { params: [parameter('from', 'String'), parameter('to', 'String')], result: 'Bool' },
     at: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'String' },
     solid: { params: [parameter('x', 'Int'), parameter('y', 'Int')], result: 'Bool' },
     find: { params: [parameter('symbol', 'String')], result: 'List<Cell>' },

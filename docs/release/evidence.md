@@ -80,7 +80,7 @@ Not covered on any host: a physical GPU, physical game controllers, screen reade
 | G03 | Partial | Saves, remapping, positional sound, authored HUD text and meters in grid and 3D games (`test/grid.test.mjs`, browser check in `test/game-input.test.mjs`), a play, pause and restart menu with volume settings for effects, music and voice channels (`test/menu.test.mjs`) | Authored menu entries, looping music, localization, HUD and menu in Rally, HUD in takes |
 | G04 | Partial | Web packages; native on macOS and Windows in [desktop](../../test/desktop.test.mjs) | Profiling output; Linux native |
 | G05 | Partial | Captures and take pinning | Capture permissions and inspector |
-| G06 | Missing | — | Seeded level generation with validation |
+| G06 | Partial | Seeded maze, room and cave layouts at build time or during play, modules, seeded scattering, and reach, distance and connection checks; a tile example and a 3D example solved by an independent search (`test/generate.test.mjs`) | Time and memory of runtime generation are bounded by the tick allowance but not measured; no 3D module assembly beyond tile layouts |
 
 ### Authoring (D), packaging (P), and operations (N)
 

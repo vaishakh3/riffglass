@@ -198,6 +198,24 @@ const level = tilemap([
 | `map.path(fromX, fromY, toX, toY)` | The cells of a shortest route through open cells, moving up, down, left or right. It leaves out the starting cell and ends on the target. It is empty when there is no route, when either end is solid, or when both ends are the same cell. |
 | `map.colliders(id, cell = 1m, height = 1m, layer = 1)` | Solid cells as boxes for a 3D `collisionWorld`. Cell 0, 0 has a corner at the origin, columns run along +X and rows along +Z. Each run of solid cells in a row becomes one box named `id_x_y`. |
 
+#### Generated levels
+
+Three generators return rows for `tilemap`, and a seed always gives the same rows. They run at build time in a `const` or during play in a system. [`burrow.rg`](examples/burrow.rg) builds each floor of a dungeon as the player arrives and checks it before use. [`warren.rg`](examples/warren.rg) builds a 3D maze from one seed, with walls, colliders and the goal all taken from the same map.
+
+| API | Behavior |
+| --- | --- |
+| `mazeRows(width, height, seed, wall = "#", open = ".")` | A maze with exactly one route between any two open cells. Width and height are odd. |
+| `roomRows(width, height, seed, rooms = 6, wall = "#", open = ".")` | Up to `rooms` rectangular rooms (1 to 32), each joined to the one before by a corridor. Fewer rooms are placed when they do not fit. |
+| `caveRows(width, height, seed, fill = 0.45, wall = "#", open = ".")` | One connected cavern. `fill` is the share of rock before smoothing, from 0.2 to 0.6. |
+| `map.stamp(x, y, rows)` | A copy with a hand-written module pasted at a cell. A space in the module keeps the cell under it. |
+| `map.scatter(symbol, count, seed, on = ".")` | A copy with `symbol` placed on `count` cells that held `on`, chosen by the seed. When fewer cells are free, each gets one. |
+| `map.reach(fromX, fromY)` | Every open cell that can be walked to, nearest first. The last one is a farthest cell. |
+| `map.distance(fromX, fromY, toX, toY)` | Steps along a shortest route, or `-1` when there is none. |
+| `map.connects(from, to)` | Whether every cell holding `to` can be walked to from the first cell holding `from`. A solid target counts when an open cell beside it is reached. False when either symbol is absent. |
+| `cell(x, y)` | A `Cell` value. |
+
+Layouts are from 5 to 127 cells on each side, and the outer ring is always wall. Every open cell of a generated layout can be walked to from every other. A generator does not place starts, goals or pickups: do that with `reach`, `scatter` and `stamp`, then check the result with `connects` and `count`, as `burrow.rg` does. Generation during play counts against the evaluation allowance of a tick like any other work; a 21 by 13 floor with three attempts fits, and a much larger one stops with `RG303`.
+
 Among routes of equal length, `path` always returns the same one. It finds a route for one cell-sized mover and knows nothing about other movers. A game with `saveVersion` can keep a `Tilemap` in its state. Tiles are flat colors; a tilemap does not draw images.
 
 ### Heads-up display
