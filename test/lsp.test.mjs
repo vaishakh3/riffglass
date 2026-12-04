@@ -202,6 +202,8 @@ const both = Pair(first = "a", second = 2m)
 const back = swap(both)
 const held: Slot<Pair<String, Length>> = Slot.Full(item = both)
 const width: Length = back.first
+fn alike<T: Equal>(a: T, b: T) -> Bool { return a == b }
+const same = alike(both, both)
 `;
   writeFileSync(join(directory, 'main.rg'), generic);
   const main = pathToFileURL(join(directory, 'main.rg')).href;
@@ -212,6 +214,7 @@ const width: Length = back.first
   assert.equal(await hover('Slot<T>'), 'enum Slot<T> { Empty, Full(item: T) }');
   assert.equal(await hover('swap<A'), 'fn swap<A, B>(pair: Pair<A,B>) -> Pair<B,A>');
   assert.equal(await hover('both ='), 'const both: Pair<String,Length>');
+  assert.equal(await hover('alike<T'), 'fn alike<T: Equal>(a: T, b: T) -> Bool');
   assert.equal(await hover('back ='), 'const back: Pair<Length,String>');
   assert.equal(await hover('held:'), 'const held: Slot<Pair<String,Length>>');
   // Inside the generic function the field is still open; on a finished value it is the filled-in type.
