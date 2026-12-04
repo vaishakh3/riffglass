@@ -1982,6 +1982,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           return { ...target, cameraKeys: a.map(key => ({ ...key, camera: { ...key.camera, ...(socketOffset && { socketOffset }) } })), cameraOrigin: target.start };
         }
+        case 'aimedAt': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Aiming the camera requires a scene shot or a captured 3D game clip.', node.loc);
+          const names = stage ? [...new Set(target.take.samples.flatMap(([, , objects]) => objects.map(([id]) => id)))] : target.scene.nodes.map(({ id }) => id);
+          if (!names.includes(a)) {
+            fault('RG305', `This clip has no object named ${a}.`, node.loc, [`It has ${names.slice(0, 12).join(', ') || 'no objects'}${names.length > 12 ? ', …' : ''}.`]);
+          }
+          if (!Number.isFinite(b) || Math.abs(b) > 1000) fault('RG308', 'The lift must be between -1000m and 1000m.', node.loc);
+          return { ...target, aim: { object: a, lift: b } };
+        }
         case 'withView':
           if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
             return { ...target, view: a, viewKeys: undefined };
@@ -2509,12 +2519,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       output.segments.push({ clip: leaf, start, end: output.duration });
     }
 
+    // A view turned to look at a point lifted above an object's origin; the eye stays where the view put it.
+    function aimed(view, aim, at) {
+      if (!aim || !at) return view;
+      const target = [at[0], at[1] + aim.lift, at[2]];
+      return Math.hypot(...target.map((value, axis) => value - view.eye[axis])) < 0.001 ? view : { ...view, target };
+    }
+
     function sampleLeaf({ clip, start }, time) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
         const view = clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view;
-        return { ...sampleScene(clip.scene, sceneTime, undefined, view), view, caption: clip.caption };
+        const world = new Map();
+        const sampled = sampleScene(clip.scene, sceneTime, world, view);
+        return { ...sampled, view: aimed(view, clip.aim, world.get(clip.aim?.object)?.position), caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -2537,7 +2556,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = take.samples[index];
         const moved = clip.viewKeys && sampleKeys(clip.viewKeys, sub(takeTime, clip.viewOrigin), 'view', blendView);
-        return { kind: 'scene3d', view: moved || (clip.view ?? view), background, ...(light && { light }), caption: clip.caption,
+        const aim = clip.aim && objects.find(([id]) => id === clip.aim.object);
+        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip.aim, aim?.slice(2, 5)), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };
