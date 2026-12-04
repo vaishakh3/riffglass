@@ -438,9 +438,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return local.map(polygon => polygon.map(point => point.map((value, axis) => value + center[axis])));
   }
 
-  function transformed(mesh, move) {
+  // `turns` says the move is a turn or stretch about the origin, which the moves of a shape then follow.
+  function transformed(mesh, move, turns = false) {
     return mesh.map(({ sides, polygons, ...part }) =>
-      solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), part));
+      solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), !turns || !part.shapes ? part : {
+        ...part, shapes: part.shapes.map(shape => ({ ...shape, moves: shape.moves.map(face => face.map(move)) })),
+      }));
   }
 
   // Returns the outline counter-clockwise, or reports why it cannot bound a solid.
@@ -1508,7 +1511,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
-      if (['rotate', 'scale', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+      if (['subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.shapes)) {
         fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
       }
@@ -1575,7 +1578,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             [y, z] = [y * cx - z * sx, y * sx + z * cx];
             [x, z] = [x * cy + z * sy, -x * sy + z * cy];
             return [x * cz - y * sz, x * sz + y * cz, z];
-          });
+          }, true);
         }
         case 'subtract':
         case 'intersect':
@@ -1657,7 +1660,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if ([a, b, c].some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
-          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]));
+          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true);
         case 'paint': {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));

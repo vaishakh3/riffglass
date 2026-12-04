@@ -5,6 +5,7 @@ import { clipLimit, invert, rigJointLimit, rigProblem, skeletonProblem } from '.
 export const glbLimit = 16 * 1024 * 1024;
 export const glbTriangleLimit = 65_536;
 const partTriangles = 4096;
+const shapeLimit = 8;
 const componentSize = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const partKey = /^[A-Za-z_][\w-]{0,59}(\/[A-Za-z_][\w-]{0,59})*$/;
 
@@ -248,6 +249,71 @@ export function importGlb(bytes, location, decodeImage) {
     return clips;
   }
 
+  // Target names come from the mesh's `extras.targetNames`, the convention exporters share; unnamed ones are numbered.
+  const shapeNames = new Map();
+  function shapeName(mesh, slot) {
+    if (!shapeNames.has(mesh)) shapeNames.set(mesh, []);
+    const known = shapeNames.get(mesh);
+    if (!known[slot]) {
+      const given = list(mesh.extras?.targetNames)[slot];
+      let name = typeof given === 'string' ? given.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+      if (!name || known.includes(name)) name = `${name || 'shape'}-${slot + 1}`;
+      known[slot] = name;
+    }
+    return known[slot];
+  }
+
+  // Animations of morph weights become shape clips. Steps become straight lines.
+  function readShapeClips() {
+    const clips = [];
+    const taken = new Set();
+    for (const animation of list(document.animations)) {
+      if (clips.length === clipLimit) break;
+      const samplers = list(animation?.samplers);
+      const tracks = [];
+      for (const channel of list(animation?.channels)) {
+        const shapes = shaped.get(channel?.target?.node);
+        if (channel?.target?.path !== 'weights' || !shapes) continue;
+        const sampler = index(channel.sampler, samplers, 'animation sampler');
+        const mode = sampler?.interpolation ?? 'LINEAR';
+        if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
+        const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
+        let values = read(sampler.output, 'SCALAR', [5126], 'animation weights');
+        const width = values.length / times.length / (mode === 'CUBICSPLINE' ? 3 : 1);
+        if (!times.length || !Number.isInteger(width) || width < shapes.length || !values.every(Number.isFinite) ||
+            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= times[at - 1]))) fail('A GLB animation has keys that do not match its times.');
+        // A spline key is [in-slope, value, out-slope] per target. Slopes that follow the straight line between keys make
+        // a linear track; otherwise the track eases between the keys where it is level, and other keys are dropped.
+        const spline = mode === 'CUBICSPLINE' && values;
+        if (spline) values = values.filter((_, at) => Math.floor(at / width) % 3 === 1);
+        const slope = (at, slot, out) => spline[(at * 3 + (out ? 2 : 0)) * width + slot];
+        const straight = slot => times.every((time, at) => {
+          if (!at || time === times[at - 1]) return true;
+          const chord = (values[at * width + slot] - values[(at - 1) * width + slot]) / (time - times[at - 1]);
+          return Math.abs(slope(at - 1, slot, true) - chord) < 1e-4 && Math.abs(slope(at, slot, false) - chord) < 1e-4;
+        });
+        const level = (at, slot) => Math.abs(slope(at, slot, false)) < 1e-4 && Math.abs(slope(at, slot, true)) < 1e-4;
+        // Keys at one time keep the last; more than 256 keys are thinned evenly.
+        let kept = times.map((_, at) => at).filter(at => at === times.length - 1 || times[at + 1] > times[at]);
+        if (kept.length > 256) kept = Array.from({ length: 256 }, (_, at) => kept[Math.round(at * (kept.length - 1) / 255)]);
+        for (const [slot, shape] of shapes.entries()) {
+          if (tracks.some(track => track.shape === shape)) continue;
+          const eased = spline && !straight(slot);
+          const keys = eased ? kept.filter((at, order) => order === 0 || order === kept.length - 1 || level(at, slot)) : kept;
+          tracks.push({ shape, easing: eased ? 'smooth' : 'linear',
+            keys: keys.map(at => ({ time: times[at], amount: Math.min(Math.max(values[at * width + slot], -1), 2) })) });
+        }
+      }
+      if (!tracks.length) continue;
+      let name = typeof animation.name === 'string' ? animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+      if (!name || taken.has(name)) name = `${name || 'clip'}-${clips.length + 1}`;
+      taken.add(name);
+      clips.push({ name, tracks });
+    }
+    return clips;
+  }
+
+  const shaped = new Map();
   const parts = [];
   const names = new Map();
   let triangles = 0;
@@ -298,6 +364,12 @@ export function importGlb(bytes, location, decodeImage) {
           const whole = [[fixedJoint(nodeIndex, placed), 1]];
           influence = Array.from({ length: count }, () => whole);
         }
+        // Morph targets become shapes: per corner, how far the point moves at full amount. A rigged file keeps its rig instead.
+        const targets = rig ? [] : list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
+          const moves = read(target?.POSITION, 'VEC3', [5126], 'morph target positions');
+          if (moves.length !== count * 3 || !moves.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('A GLB morph target does not match its vertices.');
+          return { name: shapeName(mesh, slot), moves, faces: [] };
+        });
         const bind = influence && [];
         const world = [];
         for (let at = 0; at < count; at++) {
@@ -321,6 +393,10 @@ export function importGlb(bytes, location, decodeImage) {
             polygons.push([a, b, c]);
             uvs?.push(picked.map(item => [coordinates[item * 2], coordinates[item * 2 + 1]].map(value => Math.min(Math.max(value, 0), 1))));
             bind?.push(picked.map(item => influence[item]));
+            for (const target of targets) {
+              target.faces.push(picked.map(item => [0, 1, 2].map(row =>
+                matrix[row] * target.moves[item * 3] + matrix[4 + row] * target.moves[item * 3 + 1] + matrix[8 + row] * target.moves[item * 3 + 2])));
+            }
           }
         }
         if ((triangles += polygons.length) > glbTriangleLimit) fail(`An imported mesh can have up to ${glbTriangleLimit} triangles.`);
@@ -344,8 +420,10 @@ export function importGlb(bytes, location, decodeImage) {
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, material: surface,
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }),
-            ...(bind && { bind: bind.slice(at, at + partTriangles) }) });
+            ...(bind && { bind: bind.slice(at, at + partTriangles) }),
+            ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
         }
+        if (targets.length) shaped.set(nodeIndex, targets.map(target => target.name));
         if (parts.length > 512) fail('An imported mesh can have up to 512 parts.');
       }
     }
@@ -362,6 +440,10 @@ export function importGlb(bytes, location, decodeImage) {
       const problem = skeletonProblem(skin.joints, rigJointLimit) ?? rigProblem(skin);
       if (problem) fail(`The GLB rig cannot be used: ${problem}`);
       for (const part of parts) part.skin = skin;
+    } else if (shaped.size) {
+      if (new Set([...shaped.values()].flat()).size > shapeLimit) fail(`An imported mesh can have up to ${shapeLimit} shapes.`);
+      const shapeClips = readShapeClips();
+      if (shapeClips.length) for (const part of parts) part.shapeClips = shapeClips;
     }
   } catch (error) {
     if (error instanceof Diagnostic) throw error;
