@@ -16,10 +16,12 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initializeProject(root, 'motion');
   const project = loadProject(root);
-  function pcm(value) {
+  function pcm(value, hertz) {
     const samples = 96_000;
     const payload = Buffer.alloc(samples * 4);
-    for (let offset = 0; offset < payload.length; offset += 2) payload.writeInt16LE(value, offset);
+    for (let offset = 0; offset < payload.length; offset += 2) {
+      payload.writeInt16LE(hertz ? Math.round(value * Math.sin(2 * Math.PI * hertz * Math.floor(offset / 4) / 48_000)) : value, offset);
+    }
     const info = { format: 'riffglass.media/1', source: hash(payload), kind: 'audio', frames: 0, samples, width: 0, height: 0 };
     const bytes = Buffer.concat([Buffer.from(JSON.stringify(info) + '\n'), payload]);
     const path = `media/objects/${hash(bytes)}.rgmedia`;
@@ -30,6 +32,7 @@ function fixture(t) {
 input voice: Media = mediaFile("${pcm(10000)}")
 input score: Media = mediaFile("${pcm(4000)}")
 input impact: Media = mediaFile("${pcm(6000)}")
+input hum: Media = mediaFile("${pcm(3000, 440)}")
 const dialogue = audioBus("dialogue", gain = 0.5)
 const music = audioBus("music", pan = 1)
 const effects = audioBus("effects", pan = -1)
@@ -49,6 +52,9 @@ video Overloaded {
     let bus = audioBus("boost", gain = 4)
     sequence [card("RIFF", "PEAK", 250ms).narrate(voice, at = 0s, gain = 4, bus = bus)]
 }
+video Sung {
+    sequence [card("RIFF", "HUM", 2s).narrate(hum, at = 0s)]
+}
 video Conflict {
     let picture = card("RIFF", "CONFLICT", 1s)
     sequence [picture.narrate(voice, at = 0s, bus = dialogue).narrate(score, at = 0s, bus = audioBus("dialogue", gain = 2))]
@@ -59,6 +65,7 @@ video ReversedKeys {
 }
 export Mixed to "film/mixed.mp4" at rate(30000, 1001)
 export Overloaded to "film/overloaded.mp4" at 24fps
+export Sung to "film/sung.mp4" at 24fps
 export Conflict to "film/conflict.mp4" at 24fps
 export ReversedKeys to "film/reversed.mp4" at 24fps
 `);
@@ -186,4 +193,41 @@ test('measures programme loudness as BS.1770 gates it, however the sound arrives
   near(measure(tone(10, 1000, 20)), measure(Float64Array.from(tone(10, 1000, 20), value => Math.max(-1, Math.min(1, value)))), 'clipping');
   assert.equal(measure(tone(0.3, 1000, -23)), null);
   assert.equal(measure(new Float64Array(rate)), null);
+});
+
+test('brings a film to a loudness target with one gain for master, stems and ranges, and stops at -1 dBFS', t => {
+  const { root, run } = fixture(t);
+  const heard = file => {
+    const data = readFileSync(join(root, file)).subarray(44);
+    const side = channel => Float64Array.from({ length: data.length / 4 }, (_, index) => data.readInt16LE(index * 4 + channel * 2) / 32767);
+    const meter = createAudioMeter();
+    hearLoudness(meter, 48_000, side(0), side(1));
+    return describeAudioMeter(meter).loudnessLufs;
+  };
+  const plain = run('render', 'Sung', '--audio-only');
+  assert.equal(plain.meters.loudness, undefined);
+  assert.ok(Math.abs(heard(plain.output) - plain.meters.master.loudnessLufs) <= 0.05, 'The report is the loudness of the file.');
+  const set = run('render', 'Sung', '--audio-only', '--stems', '--loudness', '-16');
+  assert.equal(set.reusedDelivery, false, 'A target is a different delivery.');
+  assert.deepEqual(set.meters.loudness, { targetLufs: -16, measuredLufs: plain.meters.master.loudnessLufs,
+    gainDb: Number((-16 - plain.meters.master.loudnessLufs).toFixed(2)), limited: false });
+  assert.ok(Math.abs(heard(set.output) + 16) <= 0.05, `The file reads ${heard(set.output)} LUFS.`);
+  assert.ok(Math.abs(set.meters.master.loudnessLufs + 16) <= 0.05);
+  assert.deepEqual(readFileSync(join(root, set.stems.direct)), readFileSync(join(root, set.output)), 'The only bus has the same gain.');
+  assert.equal(run('render', 'Sung', '--audio-only', '--stems', '--loudness', '-16').reusedDelivery, true);
+  // A range takes the gain of the whole film, so two ranges still join into it.
+  const whole = readFileSync(join(root, set.output)).subarray(44);
+  const parts = [[0, 20], [20, 48]].map(range => run('render', 'Sung', '--audio-only', '--loudness', '-16', '--range', range.join(':')));
+  assert.deepEqual(Buffer.concat(parts.map(part => readFileSync(join(root, part.output)).subarray(44))), whole);
+  assert.deepEqual(parts.map(part => part.meters.loudness.gainDb), [set.meters.loudness.gainDb, set.meters.loudness.gainDb]);
+  // Held levels are all peak and little loudness: the gain stops where the peak reaches -1 dBFS.
+  const held = run('render', 'Mixed', '--audio-only', '--loudness', '-14');
+  assert.equal(held.meters.loudness.limited, true);
+  assert.ok(Math.abs(Math.max(...held.meters.master.peakDbfs) + 1) <= 0.01, `The peak is ${held.meters.master.peakDbfs}.`);
+  assert.deepEqual(held.meters.master.clippedSamples, [0, 0]);
+  assert.ok(held.meters.master.loudnessLufs < -14);
+  for (const level of ['-4', '-41', '14', 'loud']) {
+    const refused = spawnSync(process.execPath, [cli, 'render', 'Sung', '--audio-only', '--loudness', level, '--project', root], { encoding: 'utf8' });
+    assert.match(refused.stderr, /--loudness takes a level from -40 to -5 LUFS/, level);
+  }
 });
