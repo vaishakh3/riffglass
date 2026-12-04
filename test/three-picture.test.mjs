@@ -82,11 +82,20 @@ async function threeFrame(page, frame) {
         lit.target.position.set(...lamp.at.map((value, axis) => value + lamp.toward[axis]));
         stage.add(lit.target);
       }
+      if (lamp.shadows) {
+        lit.castShadow = true;
+        lit.shadow.mapSize.set(1024, 1024);
+        Object.assign(lit.shadow.camera, { near: 0.1, far: lamp.reach });
+        lit.shadow.normalBias = 0.02;
+      }
       stage.add(lit);
     }
-    if (light.shadows) {
+    const casting = Boolean(light.shadows || light.lamps?.some(lamp => lamp.shadows));
+    if (casting) {
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
+    }
+    if (light.shadows) {
       sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048);
       Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
@@ -99,7 +108,7 @@ async function threeFrame(page, frame) {
       const mesh = new THREE.Mesh(geometry, material
         ? new THREE.MeshStandardMaterial({ color, metalness: material.metallic, roughness: material.roughness, emissive: material.emissive })
         : new THREE.MeshLambertMaterial({ color }));
-      mesh.castShadow = mesh.receiveShadow = Boolean(light.shadows);
+      mesh.castShadow = mesh.receiveShadow = casting;
       stage.add(mesh);
     }
     const camera = view.mode === 'perspective'
@@ -139,6 +148,7 @@ const cases = [
   ['glowing plastic from the sun alone, ACES', { SURFACE: '.material(0, 0.5, "#102040")', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0', LOOK: '.graded(1, "aces")' }, { over2: 0.005, over8: 0.005 }],
   ['a lamp and a spot on matte paint', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withLamp(point3(0.4m, 1.5m, 1.5m), "#ffb060", 3, 6m).withSpot(point3(-2m, 3m, 1m), point3(-0.6m, 0m, 0m), "#80a0ff", 12, 12m, 25deg, 0.4)' }, { over2: 0.005, over8: 0.005 }],
   ['a lamp and a spot on metal', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '0', LOOK: '.withLamp(point3(2.5m, 1.5m, 2.5m), "#ffb060", 6, 8m).withSpot(point3(1.2m, 4m, 0.6m), point3(1.2m, 0m, 0.6m), "#ffffff", 20, 12m, 30deg, 0.2)' }, { over2: 0.015, over8: 0.006 }],
+  ['a spot that casts shadows', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withSpot(point3(-2.5m, 4m, 2m), point3(0m, 0.2m, 0m), "#ffffff", 14, 12m, 28deg, 0.3, shadows = 1)' }, { over2: 0.005, over8: 0.005 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 
