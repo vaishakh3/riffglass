@@ -170,6 +170,13 @@
             <option value="motion">4 shutter samples</option><option value="both">2× spatial + 4 shutter</option>
           </select>
         </div>
+        <div class="sampling-field">
+          <label for="loudness">Sound level</label>
+          <select id="loudness">
+            <option value="">As mixed</option><option value="-14">-14 LUFS (streaming)</option>
+            <option value="-16">-16 LUFS (podcast, mobile)</option><option value="-23">-23 LUFS (broadcast)</option>
+          </select>
+        </div>
         <p id="render-estimate" class="render-estimate" role="status"></p>
       </div>
       <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
