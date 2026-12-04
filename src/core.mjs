@@ -1050,8 +1050,38 @@ export function createCore(collisionFactory = createCollision3d) {
         }
         case 'withShadows':
         case 'withFog':
+        case 'withLamp':
+        case 'withSpot':
+        case 'withBloom':
         case 'graded': {
           if (!target.light) fault('RG308', `${node.name}() needs a lit scene: call lit() first.`, node.loc);
+          if (node.name === 'withBloom') {
+            if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
+            if (!(b >= 0 && b <= 64)) fault('RG308', 'Bloom threshold must be between 0 and 64.', node.loc);
+            return { ...target, light: { ...target.light, bloom: { strength: a, threshold: b } } };
+          }
+          if (node.name === 'withLamp' || node.name === 'withSpot') {
+            const spot = node.name === 'withSpot';
+            const [color, strength, reachValue, angleValue, soft] = spot ? [c, d, e, f, g] : [b, c, d];
+            const number = value => typeof value === 'number' ? value : asNumber(value);
+            const reach = number(reachValue);
+            const lamps = target.light.lamps ?? [];
+            if (lamps.length >= 8) fault('RG308', 'A scene holds at most 8 lamps and spots.', node.loc);
+            if (!colorPattern.test(color)) fault('RG308', 'A lamp needs a six-digit hex color.', node.loc);
+            if (!(strength >= 0 && strength <= 4096)) fault('RG308', 'Lamp strength must be between 0 and 4096.', node.loc);
+            if (!(reach > 0 && reach <= 50_000)) fault('RG308', 'Lamp reach must be above 0m and at most 50000m.', node.loc);
+            const lamp = { at: [a.x, a.y, a.z], color, strength, reach };
+            if (spot) {
+              const aim = [b.x - a.x, b.y - a.y, b.z - a.z];
+              const length = Math.hypot(...aim);
+              const angle = number(angleValue);
+              if (!(length > 1e-6)) fault('RG308', 'A spot needs a point to aim at away from its own position.', node.loc);
+              if (!(angle > 0 && angle < 90)) fault('RG308', 'A spot angle must be above 0deg and below 90deg.', node.loc);
+              if (!(soft >= 0 && soft <= 1)) fault('RG308', 'Spot softness must be between 0 and 1.', node.loc);
+              Object.assign(lamp, { toward: aim.map(value => value / length), angle, soft });
+            }
+            return { ...target, light: { ...target.light, lamps: [...lamps, lamp] } };
+          }
           if (node.name === 'withShadows') {
             if (!(a >= 0 && a <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
             return { ...target, light: { ...target.light, shadows: a } };

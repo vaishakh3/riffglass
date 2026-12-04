@@ -931,6 +931,7 @@ export function createGraphics(shapeFilmText) {
     if (!lit) return;
     const shadow = lit.shadows > 0 && shadowMap(scene);
     const shader = surfaceShader(lit);
+    const glare = lit.bloom && new Float32Array(width * height * 3);
     const out = surface.pixels;
     const point = [0, 0, 0];
     const toEye = forward.map(value => -value);
@@ -972,10 +973,96 @@ export function createGraphics(shapeFilmText) {
           }
         }
       }
-      const color = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z, curve);
+      const exposed = shader(albedo, normal, toEye, record.surface, record.glow, sunlit, z, curve, point);
+      if (glare) {
+        glare.set(exposed, index * 3);
+        continue;
+      }
+      const color = shader.tone(exposed);
       for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
       out[index * 4 + 3] = 255;
     }
+    if (!glare) return;
+    const spill = bloom(glare, width, height, lit.bloom.threshold);
+    const added = [0, 0, 0];
+    for (let index = 0; index < owner.length; index++) {
+      for (let channel = 0; channel < 3; channel++) added[channel] = spill[index * 3 + channel] * lit.bloom.strength;
+      let color;
+      if (owner[index] < 0) color = shader.tone(added).map((value, channel) => value + linear[out[index * 4 + channel]]);
+      else color = shader.tone(added.map((value, channel) => value + glare[index * 3 + channel]));
+      for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
+      out[index * 4 + 3] = 255;
+    }
+  }
+
+  // Light above the threshold, spread over five halvings of the frame and averaged back at full size.
+  // stage-gl.mjs mirrors every step.
+  const bloomWeights = [1, 8, 28, 56, 70, 56, 28, 8, 1].map(value => value / 256);
+  function bloom(light, width, height, threshold) {
+    let level = new Float32Array(width * height * 3);
+    for (let index = 0; index < width * height; index++) {
+      const [r, g, b] = [light[index * 3], light[index * 3 + 1], light[index * 3 + 2]];
+      const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const keep = bright > threshold ? (bright - threshold) / bright : 0;
+      level[index * 3] = r * keep;
+      level[index * 3 + 1] = g * keep;
+      level[index * 3 + 2] = b * keep;
+    }
+    const result = new Float32Array(width * height * 3);
+    let [columns, rows] = [width, height];
+    for (let step = 1; step <= 5; step++) {
+      const [wide, tall] = [Math.ceil(columns / 2), Math.ceil(rows / 2)];
+      const half = new Float32Array(wide * tall * 3);
+      for (let y = 0; y < tall; y++) {
+        for (let x = 0; x < wide; x++) {
+          for (let channel = 0; channel < 3; channel++) {
+            let sum = 0;
+            for (const dy of [0, 1]) for (const dx of [0, 1]) {
+              sum += level[(Math.min(rows - 1, y * 2 + dy) * columns + Math.min(columns - 1, x * 2 + dx)) * 3 + channel];
+            }
+            half[(y * wide + x) * 3 + channel] = sum / 4;
+          }
+        }
+      }
+      const across = new Float32Array(half.length);
+      const spread = new Float32Array(half.length);
+      for (const [from, to, stepX, stepY] of [[half, across, 1, 0], [across, spread, 0, 1]]) {
+        for (let y = 0; y < tall; y++) {
+          for (let x = 0; x < wide; x++) {
+            for (let channel = 0; channel < 3; channel++) {
+              let sum = 0;
+              for (let tap = -4; tap <= 4; tap++) {
+                const column = Math.min(wide - 1, Math.max(0, x + tap * stepX));
+                const row = Math.min(tall - 1, Math.max(0, y + tap * stepY));
+                sum += from[(row * wide + column) * 3 + channel] * bloomWeights[tap + 4];
+              }
+              to[(y * wide + x) * 3 + channel] = sum;
+            }
+          }
+        }
+      }
+      const size = 2 ** step;
+      for (let y = 0; y < height; y++) {
+        const v = Math.max(0, Math.min(tall - 1, (y + 0.5) / size - 0.5));
+        const row = Math.min(tall - 2, Math.floor(v));
+        const down = tall > 1 ? v - row : 0;
+        for (let x = 0; x < width; x++) {
+          const u = Math.max(0, Math.min(wide - 1, (x + 0.5) / size - 0.5));
+          const column = Math.min(wide - 2, Math.floor(u));
+          const along = wide > 1 ? u - column : 0;
+          const [left, top] = [Math.max(0, column), Math.max(0, row)];
+          const [next, below] = [Math.min(wide - 1, left + 1), Math.min(tall - 1, top + 1)];
+          for (let channel = 0; channel < 3; channel++) {
+            const upper = spread[(top * wide + left) * 3 + channel] * (1 - along) + spread[(top * wide + next) * 3 + channel] * along;
+            const lower = spread[(below * wide + left) * 3 + channel] * (1 - along) + spread[(below * wide + next) * 3 + channel] * along;
+            result[(y * width + x) * 3 + channel] += (upper * (1 - down) + lower * down) / 5;
+          }
+        }
+      }
+      level = spread;
+      [columns, rows] = [wide, tall];
+    }
+    return result;
   }
 
   // The square region, seen from the sun, that holds every object of a scene.
@@ -1064,8 +1151,9 @@ export function createGraphics(shapeFilmText) {
     const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
     const exposure = light.exposure ?? 1;
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
+    // The tone curve for light that is already scaled by the exposure.
     function tone(color) {
-      const [r, g, b] = color.map(value => value * exposure);
+      const [r, g, b] = color;
       if (light.tone === 'aces') {
         const input = [
           0.59719 * r + 0.35458 * g + 0.04823 * b, 0.07600 * r + 0.90834 * g + 0.01566 * b, 0.02840 * r + 0.13383 * g + 0.83777 * b,
@@ -1087,11 +1175,37 @@ export function createGraphics(shapeFilmText) {
       }
       return [r, g, b];
     }
-    return (albedo, normal, toEye, surface, glow, sunlit, depth, curve) => {
+    const lamps = (light.lamps ?? []).map(lamp => ({
+      ...lamp,
+      light: rgba(lamp.color).slice(0, 3).map(code => linear[code] * lamp.strength),
+      cone: lamp.toward && Math.cos(lamp.angle * Math.PI / 180),
+      inner: lamp.toward && Math.cos(lamp.angle * (1 - lamp.soft) * Math.PI / 180),
+    }));
+    const toLamp = [0, 0, 0];
+    const arriving = [0, 0, 0];
+    // Light reaching a point from a lamp: inverse square, fading to nothing at its reach, inside a spot's cone.
+    function lampLight(lamp, point) {
+      for (let axis = 0; axis < 3; axis++) toLamp[axis] = lamp.at[axis] - point[axis];
+      const distance = Math.hypot(toLamp[0], toLamp[1], toLamp[2]);
+      if (distance >= lamp.reach) return 0;
+      for (let axis = 0; axis < 3; axis++) toLamp[axis] /= distance;
+      let share = Math.max(0, 1 - (distance / lamp.reach) ** 4) ** 2 / Math.max(distance * distance, 0.01);
+      if (lamp.toward) {
+        const step = Math.max(0, Math.min(1, (-dot(toLamp, lamp.toward) - lamp.cone) / Math.max(1e-6, lamp.inner - lamp.cone)));
+        share *= step * step * (3 - 2 * step);
+      }
+      return share;
+    }
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point) => {
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
-      if (!surface) color = albedo.map((value, channel) => value * (sky[channel] + sun[channel] * facing));
-      else {
+      if (!surface) {
+        color = albedo.map((value, channel) => value * (sky[channel] + sun[channel] * facing));
+        for (const lamp of lamps) {
+          const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
+          if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
+        }
+      } else {
         const { metallic } = surface;
         const roughness = Math.min(1, Math.max(surface.roughness, 0.045) + curve);
         const view = Math.max(1e-4, dot(normal, toEye));
@@ -1100,35 +1214,40 @@ export function createGraphics(shapeFilmText) {
         const bend = [-roughness + 1, -0.0275 * roughness + 0.0425, -0.572 * roughness + 1.04, 0.022 * roughness - 0.04];
         const mix = Math.min(bend[0] * bend[0], 2 ** (-9.28 * view)) * bend[0] + bend[1];
         const [gain, lift] = [-1.04 * mix + bend[2], 1.04 * mix + bend[3]];
-        let lobe = 0;
-        let fresnel = 0;
-        if (facing > 0) {
-          const half = [0, 1, 2].map(axis => toEye[axis] + light.toSun[axis]);
+        color = albedo.map((value, channel) => (value * (1 - metallic) + base[channel] * gain + lift) * sky[channel] + glow[channel]);
+        const direct = (from, cosine, radiance, share) => {
+          const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);
-          const cosine = dot(normal, light.toSun);
           const alpha = roughness ** 2;
           const alpha2 = alpha * alpha;
           const peak = Math.max(0, dot(normal, half) / size);
           const spread = peak * peak * (alpha2 - 1) + 1;
           const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
-          lobe = alpha2 / (spread * spread) * visible;
+          const lobe = alpha2 / (spread * spread) * visible;
           const turn = Math.max(0, dot(toEye, half) / size);
-          fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
+          const fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
+          for (let channel = 0; channel < 3; channel++) {
+            const shine = base[channel] + (1 - base[channel]) * fresnel;
+            // Light reflected at the surface does not reach the paint below; rough surfaces regain light lost between facets.
+            const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
+            color[channel] += (albedo[channel] * (1 - metallic) * (1 - shine) + lobe * shine * regain) * radiance[channel] * share;
+          }
+        };
+        if (facing > 0) direct(light.toSun, dot(normal, light.toSun), sun, facing);
+        for (const lamp of lamps) {
+          const reaching = lampLight(lamp, point);
+          const cosine = dot(normal, toLamp);
+          if (reaching > 0 && cosine > 0) direct(toLamp, cosine, lamp.light, reaching * cosine);
         }
-        color = albedo.map((value, channel) => {
-          const matte = value * (1 - metallic);
-          const shine = base[channel] + (1 - base[channel]) * fresnel;
-          // Light reflected at the surface does not reach the paint below; rough surfaces regain light lost between facets.
-          const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
-          return (matte * (1 - shine) + lobe * shine * regain) * sun[channel] * facing + (matte + base[channel] * gain + lift) * sky[channel] + glow[channel];
-        });
       }
       if (haze) {
         const amount = Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
         color = color.map((value, channel) => value + (haze[channel] - value) * amount);
       }
-      return tone(color);
+      return color.map(value => value * exposure);
     };
+    shade.tone = tone;
+    return shade;
   }
 
   function draw(surface, scene, omitCaption = false) {

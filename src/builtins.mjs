@@ -173,6 +173,14 @@ export const methods = {
     ], result: 'Scene3D' },
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length')], result: 'Scene3D' },
+    withLamp: { params: [
+      parameter('at', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1), parameter('reach', 'Length', 10),
+    ], result: 'Scene3D' },
+    withSpot: { params: [
+      parameter('at', 'Point3'), parameter('toward', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1),
+      parameter('reach', 'Length', 10), parameter('angle', 'Angle', 30), parameter('soft', 'Float', 0.2),
+    ], result: 'Scene3D' },
+    withBloom: { params: [parameter('strength', 'Float', 0.5), parameter('threshold', 'Float', 1)], result: 'Scene3D' },
     graded: { params: [parameter('exposure', 'Float', 1), parameter('tone', 'String', 'aces')], result: 'Scene3D' },
   },
   Node3D: {

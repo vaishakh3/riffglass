@@ -647,3 +647,65 @@ test('draws shadows, materials, fog and tone curves in WebGL close to the softwa
     }
   }
 });
+
+test('adds lamps, spots and bloom to a lit scene', t => {
+  const dark = '.graded(1, "none")';
+  const plain = softwarePixels(lookScene(t, { look: dark }));
+  // A lamp one metre above the floor adds strength × cos / distance² to the floor below it and less farther away.
+  const lamp = softwarePixels(lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffffff", 0.5, 4m)' }));
+  const spot = softwarePixels(lookScene(t, { look: '.withSpot(point3(-2m, 1m, 2m), point3(-2m, 0m, 2m), "#ffffff", 0.5, 4m, 20deg, 0)' }));
+  let [lampLit, spotLit] = [0, 0];
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 160; x++) {
+      if (lamp(x, y)[0] > plain(x, y)[0] + 2) lampLit++;
+      if (spot(x, y)[0] > plain(x, y)[0] + 2) spotLit++;
+      assert.ok(lamp(x, y)[0] >= plain(x, y)[0] && spot(x, y)[0] <= lamp(x, y)[0], `at ${x},${y}`);
+    }
+  }
+  // The spot lights only the floor inside its cone: a smaller area than the lamp reaches.
+  assert.ok(spotLit > 20 && lampLit > spotLit * 3, `lamp ${lampLit}, spot ${spotLit}`);
+
+  // Bloom leaves a frame with nothing above its threshold unchanged, and spreads brighter light onto its surroundings.
+  const still = softwarePixels(lookScene(t, { look: '.withBloom(1, 60)' }));
+  const glow = softwarePixels(lookScene(t, { look: '.withBloom(1, 0.2)' }));
+  let [raised, changed] = [0, 0];
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 160; x++) {
+      if (still(x, y).some((value, channel) => value !== plain(x, y)[channel])) changed++;
+      if (glow(x, y)[0] > plain(x, y)[0]) raised++;
+      assert.ok(glow(x, y)[0] >= plain(x, y)[0]);
+    }
+  }
+  assert.equal(changed, 0);
+  assert.ok(raised > 160 * 160 / 4, `${raised} pixels raised`);
+
+  for (const [look, message] of [['.withBloom(5)', /Bloom strength/], ['.withLamp(point3(0m, 1m, 0m), "#fff")', /six-digit/],
+    ['.withSpot(point3(0m, 1m, 0m), point3(0m, 1m, 0m))', /aim at/], ['.withSpot(point3(0m, 1m, 0m), point3(0m, 0m, 0m), angle = 90deg)', /angle/],
+    [Array.from({ length: 9 }, () => '.withLamp(point3(0m, 1m, 0m))').join(''), /at most 8/]]) {
+    assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
+test('draws lamps, spots and bloom in WebGL close to the software frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [
+    lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffb060", 2, 5m).withSpot(point3(2m, 3m, 2m), point3(1.8m, 0m, 0.5m), "#80a0ff", 8, 9m, 25deg, 0.5)', rough: 0.4 }),
+    lookScene(t, { look: '.withBloom(1, 0.2)' }),
+    lookScene(t, { look: '.withLamp(point3(-2m, 1m, 2m), "#ffffff", 3, 5m).withShadows().withBloom(0.8, 0.5).graded(1.2, "aces")', emit: '#ff8020', metal: 0, rough: 0.5 }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(Buffer.from(bytes));
+    const soft = softwarePixels(scenes[index]);
+    let [worst, far] = [0, 0];
+    for (let y = 0; y < 160; y++) {
+      for (let x = 0; x < 160; x++) {
+        const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+        if (difference > 3) far++;
+        worst = Math.max(worst, difference);
+      }
+    }
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
+  }
+});
