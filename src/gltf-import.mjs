@@ -1,5 +1,6 @@
 import { Diagnostic } from './diagnostic.mjs';
 import { textureFromPixels } from './texture-assets.mjs';
+import { clipLimit, invert, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
 export const glbLimit = 16 * 1024 * 1024;
 export const glbTriangleLimit = 65_536;
@@ -75,7 +76,7 @@ export function importGlb(bytes, location, decodeImage) {
   function read(accessorIndex, type, allowed, what) {
     const accessor = index(accessorIndex, accessors, 'accessor');
     if (!accessor || accessor.sparse !== undefined) fail('Sparse accessors are not supported.');
-    const width = { SCALAR: 1, VEC2: 2, VEC3: 3 }[type];
+    const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type];
     const size = componentSize[accessor.componentType];
     if (accessor.type !== type || !allowed.includes(accessor.componentType)) fail(`The GLB stores ${what} in an unsupported layout.`);
     const view = index(accessor.bufferView, views, 'buffer view');
@@ -120,6 +121,133 @@ export function importGlb(bytes, location, decodeImage) {
     return texture;
   }
 
+  // A file with a skin imports as one rig: the joints of its first skin in use, parents first, followed by one fixed
+  // joint for each unskinned mesh node so that every corner is bound.
+  const rowMajor = m => [m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]];
+  const matrixOf = node => numbers(local({
+    matrix: numbers(node.matrix, 16), translation: numbers(node.translation, 3),
+    rotation: numbers(node.rotation, 4), scale: numbers(node.scale, 3),
+  }), 16);
+  let rig;
+  function readRig() {
+    const skins = list(document.skins);
+    const user = nodes.find(node => node && typeof node === 'object' && node.mesh !== undefined && node.skin !== undefined);
+    if (!user) return;
+    const skin = index(user.skin, skins, 'skin');
+    const members = list(skin?.joints);
+    if (!members.length || members.length > rigJointLimit || new Set(members).size !== members.length) fail(`A skin needs 1–${rigJointLimit} distinct joints.`);
+    members.forEach(member => index(member, nodes, 'joint') ?? fail('The GLB refers to a missing joint.'));
+    const parentOf = new Map();
+    nodes.forEach((node, at) => { for (const child of list(node?.children)) parentOf.set(child, at); });
+    const chain = member => {
+      const up = [];
+      for (let at = parentOf.get(member); at !== undefined; at = parentOf.get(at)) {
+        if (up.length > 4096) fail('The GLB node tree is invalid.');
+        up.push(at);
+      }
+      return up;
+    };
+    const depth = new Map(members.map(member => [member, chain(member).length]));
+    const order = [...members].sort((a, b) => depth.get(a) - depth.get(b) || members.indexOf(a) - members.indexOf(b));
+    const slot = new Map(order.map((member, at) => [member, at]));
+    const inverses = skin.inverseBindMatrices === undefined ? undefined : read(skin.inverseBindMatrices, 'MAT4', [5126], 'inverse bind matrices');
+    if (inverses && inverses.length !== members.length * 16) fail('The GLB inverse bind matrices do not match its joints.');
+    const taken = new Set();
+    const named = (text, at) => {
+      let name = typeof text === 'string' ? text.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+      if (!name || taken.has(name)) name = `${name || 'joint'}-${at + 1}`;
+      if (taken.has(name)) fail('The GLB joint names cannot be told apart.');
+      taken.add(name);
+      return name;
+    };
+    const joints = [];
+    const rest = [];
+    const before = [];
+    const inverse = [];
+    const worlds = [];
+    order.forEach((member, at) => {
+      const node = nodes[member];
+      const up = chain(member);
+      const stop = up.findIndex(ancestor => slot.has(ancestor));
+      const between = (stop < 0 ? up : up.slice(0, stop)).reverse();
+      let fixed = identity;
+      for (const ancestor of between) fixed = multiply(fixed, matrixOf(nodes[ancestor] ?? {}));
+      let pose = [...numbers(node.translation, 3, [0, 0, 0]), ...numbers(node.rotation, 4, [0, 0, 0, 1]), ...numbers(node.scale, 3, [1, 1, 1])];
+      if (node.matrix !== undefined) {
+        fixed = multiply(fixed, numbers(node.matrix, 16));
+        pose = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1];
+      }
+      const parent = stop < 0 ? undefined : slot.get(up[stop]);
+      const world = multiply(parent === undefined ? fixed : multiply(worlds[parent], fixed), matrixOf(node.matrix !== undefined ? {} : node));
+      worlds.push(world);
+      joints.push({ name: named(node.name, at), ...(parent !== undefined && { parent: joints[parent].name }), at: [world[12], world[13], world[14]] });
+      rest.push(pose);
+      before.push(between.length || node.matrix !== undefined ? rowMajor(fixed) : null);
+      const source = members.indexOf(member);
+      inverse.push(inverses ? rowMajor(inverses.slice(source * 16, source * 16 + 16)) : rowMajor(identity));
+    });
+    rig = { skin: user.skin, members, slot, joints, rest, before, inverse, named, chain, fixed: new Map() };
+  }
+  // The fixed joint of an unskinned mesh node: it follows the nearest joint above the node.
+  function fixedJoint(nodeIndex, world) {
+    if (rig.fixed.has(nodeIndex)) return rig.fixed.get(nodeIndex);
+    const up = rig.chain(nodeIndex);
+    const stop = up.findIndex(ancestor => rig.slot.has(ancestor));
+    let fixed = identity;
+    for (const ancestor of [...(stop < 0 ? up : up.slice(0, stop)).reverse(), nodeIndex]) fixed = multiply(fixed, matrixOf(nodes[ancestor] ?? {}));
+    const back = invert(rowMajor(world)) ?? fail('A GLB node has a transform that cannot be undone.');
+    const at = rig.joints.length;
+    if (at >= rigJointLimit) fail(`An imported rig has up to ${rigJointLimit} joints, counting one for each unskinned mesh node.`);
+    rig.joints.push({ name: rig.named(`fixed-${nodes[nodeIndex].name ?? ''}`, at), ...(stop >= 0 && { parent: rig.joints[rig.slot.get(up[stop])].name }),
+      at: [world[12], world[13], world[14]] });
+    rig.rest.push([0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
+    rig.before.push(rowMajor(fixed));
+    rig.inverse.push(back);
+    rig.fixed.set(nodeIndex, at);
+    return at;
+  }
+  function readClips() {
+    const clips = [];
+    const taken = new Set();
+    for (const animation of list(document.animations).slice(0, clipLimit)) {
+      const samplers = list(animation?.samplers);
+      const tracks = [];
+      const seen = new Set();
+      let duration = 0;
+      for (const channel of list(animation?.channels)) {
+        const path = channel?.target?.path;
+        const joint = rig.slot.get(channel?.target?.node);
+        if (joint === undefined || !['translation', 'rotation', 'scale'].includes(path) || seen.has(`${joint}/${path}`)) continue;
+        seen.add(`${joint}/${path}`);
+        const sampler = index(channel.sampler, samplers, 'animation sampler');
+        const mode = sampler?.interpolation ?? 'LINEAR';
+        if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
+        const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
+        const width = path === 'rotation' ? 4 : 3;
+        let values = read(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? [5121, 5123, 5126] : [5126], 'animation values');
+        // A spline key is [in-tangent, value, out-tangent]; the values are kept and joined by straight lines.
+        if (mode === 'CUBICSPLINE') values = values.filter((_, at) => Math.floor(at / width) % 3 === 1);
+        if (!times.length || values.length !== times.length * width || !values.every(Number.isFinite) ||
+            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= times[at - 1]))) fail('A GLB animation has keys that do not match its times.');
+        if (path === 'rotation') {
+          for (let at = 0; at < values.length; at += 4) {
+            const length = Math.hypot(values[at], values[at + 1], values[at + 2], values[at + 3]);
+            if (!(length > 1e-6)) fail('A GLB animation has a rotation of zero length.');
+            for (let part = 0; part < 4; part++) values[at + part] /= length;
+          }
+        }
+        duration = Math.max(duration, times.at(-1));
+        tracks.push({ joint, path, step: mode === 'STEP', times, values });
+      }
+      if (!tracks.length) continue;
+      let name = typeof animation.name === 'string' ? animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+      if (!name || taken.has(name)) name = `${name || 'clip'}-${clips.length + 1}`;
+      taken.add(name);
+      clips.push({ name, duration: Math.max(duration, 1 / 1000), loop: true, tracks });
+    }
+    return clips;
+  }
+
   const parts = [];
   const names = new Map();
   let triangles = 0;
@@ -127,10 +255,11 @@ export function importGlb(bytes, location, decodeImage) {
   function visit(nodeIndex, parent, path) {
     const node = index(nodeIndex, nodes, 'node');
     if (!node || typeof node !== 'object' || path.includes(nodeIndex) || ++visited > 4096) fail('The GLB node tree is invalid.');
-    const matrix = multiply(parent, numbers(local({
-      matrix: numbers(node.matrix, 16), translation: numbers(node.translation, 3),
-      rotation: numbers(node.rotation, 4), scale: numbers(node.scale, 3),
-    }), 16));
+    const placed = multiply(parent, matrixOf(node));
+    // Skinned geometry stays where its bind pose puts it; its node transform does not apply.
+    const skinned = rig && node.skin !== undefined && node.mesh !== undefined;
+    if (skinned && node.skin !== rig.skin) fail('A GLB with more than one skin in use is not supported.');
+    const matrix = skinned ? identity : placed;
     if (node.mesh !== undefined) {
       const mesh = index(node.mesh, meshes, 'mesh');
       for (const primitive of list(mesh?.primitives)) {
@@ -145,6 +274,31 @@ export function importGlb(bytes, location, decodeImage) {
           read(primitive.attributes.TEXCOORD_0, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
         if (coordinates && (coordinates.length !== count * 2 || !coordinates.every(Number.isFinite))) fail('The GLB texture coordinates do not match its vertices.');
         const uvs = coordinates && [];
+        let influence;
+        if (skinned) {
+          const [jointList, weightList] = [primitive.attributes.JOINTS_0, primitive.attributes.WEIGHTS_0];
+          if (jointList === undefined || weightList === undefined) fail('A skinned GLB primitive needs joints and weights.');
+          const picks = read(jointList, 'VEC4', [5121, 5123], 'joints');
+          const shares = read(weightList, 'VEC4', [5121, 5123, 5126], 'weights');
+          if (picks.length !== count * 4 || shares.length !== count * 4) fail('The GLB joints and weights do not match its vertices.');
+          influence = Array.from({ length: count }, (_, at) => {
+            const pairs = [];
+            for (let part = 0; part < 4; part++) {
+              const share = shares[at * 4 + part];
+              if (!(share > 0)) continue;
+              const joint = rig.slot.get(rig.members[picks[at * 4 + part]]);
+              if (joint === undefined || !Number.isFinite(share)) fail('A GLB vertex is bound to a missing joint.');
+              pairs.push([joint, share]);
+            }
+            const total = pairs.reduce((sum, pair) => sum + pair[1], 0);
+            if (!(total > 0)) fail('A GLB vertex has no joint weights.');
+            return pairs.map(([joint, share]) => [joint, share / total]);
+          });
+        } else if (rig) {
+          const whole = [[fixedJoint(nodeIndex, placed), 1]];
+          influence = Array.from({ length: count }, () => whole);
+        }
+        const bind = influence && [];
         const world = [];
         for (let at = 0; at < count; at++) {
           const [x, y, z] = positions.slice(at * 3, at * 3 + 3);
@@ -165,7 +319,8 @@ export function importGlb(bytes, location, decodeImage) {
           const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
           if (area > 1e-12) {
             polygons.push([a, b, c]);
-            uvs?.push(picked.map(item => [coordinates[item * 2], coordinates[item * 2 + 1]]));
+            uvs?.push(picked.map(item => [coordinates[item * 2], coordinates[item * 2 + 1]].map(value => Math.min(Math.max(value, 0), 1))));
+            bind?.push(picked.map(item => influence[item]));
           }
         }
         if ((triangles += polygons.length) > glbTriangleLimit) fail(`An imported mesh can have up to ${glbTriangleLimit} triangles.`);
@@ -188,18 +343,26 @@ export function importGlb(bytes, location, decodeImage) {
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, material: surface,
-            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }) });
+            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }),
+            ...(bind && { bind: bind.slice(at, at + partTriangles) }) });
         }
         if (parts.length > 512) fail('An imported mesh can have up to 512 parts.');
       }
     }
-    for (const child of list(node.children)) visit(child, matrix, [...path, nodeIndex]);
+    for (const child of list(node.children)) visit(child, placed, [...path, nodeIndex]);
   }
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const scene = scenes.length ? index(document.scene ?? 0, scenes, 'scene') : undefined;
   const roots = scene ? list(scene.nodes) : nodes.map((_, at) => at).filter(at => !nodes.some(node => list(node?.children).includes(at)));
   try {
+    readRig();
     for (const root of roots) visit(root, identity, []);
+    if (rig) {
+      const skin = { joints: rig.joints, blend: 0, clips: readClips(), rig: { rest: rig.rest, before: rig.before, inverse: rig.inverse } };
+      const problem = skeletonProblem(skin.joints, rigJointLimit) ?? rigProblem(skin);
+      if (problem) fail(`The GLB rig cannot be used: ${problem}`);
+      for (const part of parts) part.skin = skin;
+    }
   } catch (error) {
     if (error instanceof Diagnostic) throw error;
     fail('The GLB could not be read.');

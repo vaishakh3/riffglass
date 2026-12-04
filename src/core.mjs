@@ -1,7 +1,7 @@
 import { createCollision3d } from './collision3d.mjs';
 import { boolean } from './csg.mjs';
 import { unwrap } from './unwrap.mjs';
-import { clipLimit, jointKeyLimit, jointTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
+import { clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights } from './skeleton.mjs';
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d) {
@@ -215,20 +215,22 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   // Bending leaves larger faces non-planar, so every face becomes triangles first.
-  function bent(mesh, joints, motion, seconds, blend, loc) {
-    const transforms = jointTransforms(joints, sampleMotion(joints, motion, seconds));
+  // An imported rig carries its own weights per corner in `bind`; an authored skeleton weighs each point by distance.
+  function bent(mesh, joints, motion, seconds, blend, loc, rigged) {
+    const transforms = rigged ? rigTransforms(rigged, motion, seconds) : jointTransforms(joints, sampleMotion(joints, motion, seconds));
     const bound = new Map();
     const move = point => {
       const id = point.join(',');
       if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
       return skinPoint(point, bound.get(id), transforms);
     };
-    return mesh.map(({ sides, polygons, uvs, skin, ...part }) => {
+    return mesh.map(({ sides, polygons, uvs, skin, bind, ...part }) => {
       const triangles = [];
       const corners = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
+        const moved = rigged ? polygon.map((point, corner) => skinPoint(point, bind[face][corner], transforms)) : polygon.map(move);
         for (let index = 1; index + 1 < polygon.length; index++) {
-          triangles.push([polygon[0], polygon[index], polygon[index + 1]].map(move));
+          triangles.push([moved[0], moved[index], moved[index + 1]]);
           if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
         }
       });
@@ -250,7 +252,7 @@ export function createCore(collisionFactory = createCollision3d) {
     const id = `${name}:${seconds}`;
     if (!poses.has(id)) {
       if (poses.size >= 256) poses.delete(poses.keys().next().value);
-      poses.set(id, bent(mesh, joints, clip, seconds, blend));
+      poses.set(id, bent(mesh, joints, clip, seconds, blend, undefined, mesh[0].skin.rig && mesh[0].skin));
     }
     return poses.get(id);
   }
@@ -570,7 +572,7 @@ export function createCore(collisionFactory = createCollision3d) {
               owners.set(key, index);
             }
           }
-          const skins = new Set(a.flat().map(part => JSON.stringify(part.skin)));
+          const skins = new Set(new Set(a.flat().map(part => part.skin)).size > 1 ? a.flat().map(part => JSON.stringify(part.skin)) : []);
           if (skins.size > 1) fault('RG302', 'A merged mesh must share one skin: merge the pieces first, then call skinned() once.', loc);
           return a.flat();
         }
@@ -901,6 +903,7 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'withClip': {
           const skin = target[0].skin;
           if (!skin || target.some(part => part.skin !== skin)) fault('RG302', 'withClip() needs a mesh made by skinned().', node.loc);
+          if (skin.rig) fault('RG302', 'withClip() cannot add a motion to an imported rig; it plays the clips of its file.', node.loc);
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A clip name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
           if (skin.clips.some(clip => clip.name === a)) fault('RG308', `This mesh already has a clip named ${a}.`, node.loc);
           if (skin.clips.length >= clipLimit) fault('RG302', `A skinned mesh has up to ${clipLimit} clips.`, node.loc);

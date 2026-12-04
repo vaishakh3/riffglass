@@ -259,3 +259,161 @@ test('re-imports UV layouts and base-color textures, and scales a large image do
   assert.deepEqual([small.width, small.height, small.pixels.length], [512, 256, 512 * 256 * 4]);
   assert.equal(decodeStill(Buffer.from('not an image at all, just text'), 512), undefined);
 });
+
+// A bent strip written the way other tools write rigs: joints with rest rotations and scale, a turned holder node
+// above the root joint, inverse bind matrices that are not plain offsets, four weights a vertex, an unskinned
+// prop under a joint, and clips of translation, rotation and scale keys.
+function riggedStrip() {
+  const f32 = values => Buffer.from(Float32Array.from(values).buffer);
+  const chunks = [];
+  const views = [];
+  const accessors = [];
+  let length = 0;
+  const add = (bytes, type, componentType, count, extra = {}) => {
+    views.push({ buffer: 0, byteOffset: length, byteLength: bytes.length });
+    chunks.push(bytes, Buffer.alloc((4 - bytes.length % 4) % 4));
+    length += bytes.length + (4 - bytes.length % 4) % 4;
+    accessors.push({ bufferView: views.length - 1, componentType, count, type, ...extra });
+    return accessors.length - 1;
+  };
+  const positions = [];
+  const joints = [];
+  const weights = [];
+  const rows = 9;
+  for (let row = 0; row < rows; row++) {
+    const y = row * 0.25;
+    for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]]) {
+      positions.push(x, y, z);
+      const share = Math.min(Math.max(y - 0.5, 0), 1);
+      joints.push(0, 1, 2, 0);
+      weights.push((1 - share) * 0.75, (1 - share) * 0.25 + share * 0.5, share * 0.5, 0);
+    }
+  }
+  const indices = [];
+  for (let row = 0; row + 1 < rows; row++) for (let side = 0; side < 4; side++) {
+    const [a, b] = [row * 4 + side, row * 4 + (side + 1) % 4];
+    indices.push(a, b, b + 4, a, b + 4, a + 4);
+  }
+  indices.push(0, 2, 1, 0, 3, 2, 32, 33, 34, 32, 34, 35);
+  const turn = (axis, degrees) => { const q = [0, 0, 0, Math.cos(degrees * Math.PI / 360)]; q[axis] = Math.sin(degrees * Math.PI / 360); return q; };
+  const nodes = [
+    { name: 'Body', mesh: 0, skin: 0, translation: [9, 9, 9] },
+    { name: 'Armature', rotation: turn(1, 30), translation: [0.1, 0, 0], children: [2] },
+    { name: 'Hip Bone', translation: [0, 0.2, 0], rotation: turn(2, 10), children: [3] },
+    { name: 'Spine.001', translation: [0, 0.8, 0], rotation: turn(0, -15), scale: [1, 1.1, 1], children: [4, 5] },
+    { name: 'Head!', translation: [0, 0.7, 0.05] },
+    { name: 'Lamp', mesh: 1, translation: [0.4, 0, 0], rotation: turn(2, 45) },
+  ];
+  const clip = (name, tracks) => ({ name, samplers: tracks.map(([, , times, values, mode]) => ({
+    input: add(f32(times), 'SCALAR', 5126, times.length, { min: [times[0]], max: [times.at(-1)] }),
+    output: add(f32(values.flat()), values[0].length === 4 ? 'VEC4' : 'VEC3', 5126, values.length), interpolation: mode ?? 'LINEAR',
+  })), channels: tracks.map(([node, path], sampler) => ({ sampler, target: { node, path } })) });
+  const document = {
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0, 1] }], nodes,
+    meshes: [
+      { primitives: [{ attributes: { POSITION: add(f32(positions), 'VEC3', 5126, 36, { min: [-0.2, 0, -0.2], max: [0.2, 2, 0.2] }),
+        JOINTS_0: add(Buffer.from(joints), 'VEC4', 5121, 36), WEIGHTS_0: add(f32(weights), 'VEC4', 5126, 36) },
+      indices: add(Buffer.from(Uint16Array.from(indices).buffer), 'SCALAR', 5123, indices.length) }] },
+      { primitives: [{ attributes: { POSITION: add(f32([0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3]), 'VEC3', 5126, 4, { min: [0, 0, 0], max: [0.3, 0.3, 0.3] }) },
+        indices: add(Buffer.from(Uint16Array.from([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]).buffer), 'SCALAR', 5123, 12) }] },
+    ],
+    skins: [{ joints: [3, 2, 4], inverseBindMatrices: add(f32([
+      1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.05, -1, 0, 1,
+      0.98, 0.17, 0, 0, -0.17, 0.98, 0, 0, 0, 0, 1, 0, 0, -0.2, 0, 1,
+      1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1.7, -0.05, 1,
+    ]), 'MAT4', 5126, 3) }],
+  };
+  document.animations = [
+    clip('Bend Over', [
+      [3, 'rotation', [0, 0.5, 1.5], [turn(0, -15), turn(0, 70), turn(2, 200)]],
+      [2, 'translation', [0.25, 1], [[0, 0.2, 0], [0.3, 0.5, -0.2]]],
+      [4, 'scale', [0, 1.5], [[1, 1, 1], [1.5, 0.5, 2]]],
+    ]),
+    clip('nod', [
+      [4, 'rotation', [0, 1, 2], [turn(1, 0), turn(1, 90), turn(1, 0)], 'STEP'],
+      [1, 'rotation', [0, 2], [turn(1, 30), turn(1, 90)]],
+    ]),
+  ];
+  document.bufferViews = views;
+  document.accessors = accessors;
+  document.buffers = [{ byteLength: length }];
+  const json = Buffer.from(JSON.stringify(document));
+  const text = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]);
+  const header = Buffer.alloc(20);
+  header.write('glTF');
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(28 + text.length + length, 8);
+  header.writeUInt32LE(text.length, 12);
+  header.write('JSON', 16);
+  const bin = Buffer.alloc(8);
+  bin.writeUInt32LE(length);
+  bin.write('BIN\0', 4);
+  return Buffer.concat([header, text, bin, ...chunks]);
+}
+
+// The largest distance from a vertex Three.js plays to the nearest corner Riffglass computes, over a set of times.
+async function playedGap(bytes, clipName, times, corners) {
+  const { AnimationMixer, Vector3 } = await import('three');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { scene, animations } = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '');
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations.find(clip => clip.name === clipName)).play();
+  let furthest = 0;
+  let count = 0;
+  for (const time of times) {
+    mixer.setTime(time);
+    scene.updateMatrixWorld(true);
+    const expected = corners(time);
+    scene.traverse(object => {
+      if (!object.isMesh) return;
+      const position = object.geometry.getAttribute('position');
+      for (let at = 0; at < position.count; at++) {
+        const point = object.isSkinnedMesh ? object.getVertexPosition(at, new Vector3()) : new Vector3().fromBufferAttribute(position, at);
+        point.applyMatrix4(object.matrixWorld);
+        let gap = Infinity;
+        for (const [x, y, z] of expected) gap = Math.min(gap, Math.hypot(point.x - x, point.y - y, point.z - z));
+        furthest = Math.max(furthest, gap);
+        count++;
+      }
+    });
+  }
+  return { furthest, count, names: animations.map(clip => clip.name) };
+}
+
+const played = (bytes, clip, seconds) => {
+  const { declarations } = compile('main.rg', () => `input model: Mesh = meshFile("m.glb")
+const Output = scene3d([object3d("body", model, point3(0m, 0m, 0m)).playing("${clip}")], orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m))`);
+  const scene = core.createEvaluator(JSON.parse(JSON.stringify([...declarations], (_, value) => typeof value === 'bigint' ? `${value}n` : value),
+    (_, value) => typeof value === 'string' && /^-?\d+n$/.test(value) ? BigInt(value.slice(0, -1)) : value), { readMesh: () => importGlb(bytes) }).evaluate('main.rg#Output');
+  const { positions } = meshBuffers(core.sampleScene(scene, core.decimal(seconds)).objects[0].mesh);
+  return Array.from({ length: positions.length / 3 }, (_, at) => [...positions.subarray(at * 3, at * 3 + 3)]);
+};
+
+test('imports a rig with its weights and clips and plays them to the shape Three.js plays', async () => {
+  const bytes = riggedStrip();
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));
+  const parts = importGlb(bytes);
+  const { skin } = parts[0];
+  assert.ok(parts.every(part => part.skin === skin));
+  assert.deepEqual(skin.joints.map(joint => [joint.name, joint.parent]), [
+    ['hip-bone', undefined], ['spine-001', 'hip-bone'], ['head-', 'spine-001'], ['fixed-lamp', 'spine-001'],
+  ]);
+  assert.deepEqual(skin.clips.map(clip => [clip.name, clip.duration, clip.tracks.length]), [['bend-over', 1.5, 3], ['nod', 2, 1]]);
+  const times = [0, 0.2, 0.5, 0.9, 1.3, 1.5];
+  let result = await playedGap(bytes, 'Bend Over', times, time => played(bytes, 'bend-over', time));
+  assert.equal(result.count, 40 * times.length);
+  assert.ok(result.furthest < 1e-5, `A vertex Three.js plays is ${result.furthest}m from every imported vertex.`);
+  result = await playedGap(bytes, 'nod', [0.4, 1.2, 1.9], time => played(bytes, 'nod', time));
+  // The holder above the root joint is not a joint, so its animation is not imported; Three.js plays it.
+  assert.ok(result.furthest > 0.01);
+
+  // Exported again, the rig is a valid file that Three.js plays to the same shape.
+  const again = Buffer.from(encodeGlb(meshBuffers(imported(bytes)), 'strip'));
+  const second = await validator.validateBytes(new Uint8Array(again));
+  assert.deepEqual([second.issues.numErrors, second.issues.numWarnings], [0, 0], JSON.stringify(second.issues.messages));
+  result = await playedGap(again, 'bend-over', times, time => played(bytes, 'bend-over', time));
+  assert.ok(result.furthest < 1e-5, `A re-exported vertex is ${result.furthest}m from every imported vertex.`);
+  result = await playedGap(again, 'bend-over', times, time => played(again, 'bend-over', time));
+  assert.ok(result.furthest < 1e-5, `A twice-imported vertex is ${result.furthest}m away.`);
+});
