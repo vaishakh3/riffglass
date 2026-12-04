@@ -88,6 +88,17 @@ test('the built playground compiles, draws, reports problems and shares links in
     assert.notEqual((await game.locator('canvas').first().screenshot()).toString('base64'), still, `${name} drew a different picture after ${key}.`);
   };
   await playGame(examples.find(([name]) => name === 'A game to play')[1], 'Collect', 'ArrowRight');
+  // A Rally game starts from its button and takes the up arrow as throttle.
+  for (const name of ['TimeTrial3D', 'TimeTrial2D']) {
+    await page.fill('#source', examples.find(([name]) => name === 'Rover Rally')[1]);
+    await page.waitForFunction(() => document.querySelector('#target').options.length === 3);
+    await page.selectOption('#target', name);
+    await page.waitForFunction(() => /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
+    await game.getByRole('button', { name: 'Start run' }).click();
+    await page.keyboard.down('ArrowUp');
+    await game.locator('#speed').filter({ hasText: /^[1-9]/ }).waitFor();
+    await page.keyboard.up('ArrowUp');
+  }
   // The shipped stage template, with a save slot and sounds, runs from the same page.
   await playGame(readFileSync(new URL('../templates/stage/main.rg', import.meta.url), 'utf8'), 'DockingBay', 'ArrowUp');
 
