@@ -1,28 +1,70 @@
 import { compile, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
+import { createGlb } from '../src/glb.mjs';
+import { rotationTracks, weights } from '../src/skeleton.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
 import { createWebPackage, webFiles } from '../src/web-package.mjs';
 
-// Baking a game's tones writes samples through Node's Buffer; this is the little of it that needs.
-globalThis.Buffer ??= {
-  alloc(size) {
-    const bytes = new Uint8Array(size);
-    const view = new DataView(bytes.buffer);
-    return {
-      writeInt16LE: (value, at) => view.setInt16(at, value, true),
-      toString() {
-        let text = '';
-        for (let at = 0; at < size; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-        return btoa(text);
-      },
-    };
-  },
-};
+// The engine writes files through a few of Node's Buffer functions; this is those, over a Uint8Array.
+class Bytes extends Uint8Array {
+  static alloc(size, fill = 0) { return new Bytes(size).fill(fill); }
+  static allocUnsafe(size) { return new Bytes(size); }
+  static from(value, offset, length) {
+    if (typeof value === 'string') return Bytes.from(new TextEncoder().encode(value));
+    if (value instanceof ArrayBuffer) return new Bytes(value, offset, length);
+    const copy = new Bytes(value.length);
+    copy.set(value);
+    return copy;
+  }
+  static concat(list) {
+    const joined = new Bytes(list.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of list) {
+      joined.set(part, at);
+      at += part.length;
+    }
+    return joined;
+  }
+  get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  write(text, at = 0) { for (let index = 0; index < text.length; index++) this[at + index] = text.charCodeAt(index); }
+  writeUInt32BE(value, at = 0) { this.view.setUint32(at, value); }
+  writeUInt32LE(value, at = 0) { this.view.setUint32(at, value, true); }
+  writeInt16LE(value, at = 0) { this.view.setInt16(at, value, true); }
+  copy(target, targetStart = 0, start = 0, end = this.length) { target.set(this.subarray(start, end), targetStart); }
+  // Only ever asked for base64 here.
+  toString() {
+    let text = '';
+    for (let at = 0; at < this.length; at += 0x8000) text += String.fromCharCode(...this.subarray(at, at + 0x8000));
+    return btoa(text);
+  }
+}
+globalThis.Buffer ??= Bytes;
+
+// A zlib stream that stores its bytes without packing them: valid for any reader, and needs no compressor here.
+function stored(bytes) {
+  const blocks = Math.max(1, Math.ceil(bytes.length / 0xffff));
+  const out = new Bytes(2 + bytes.length + blocks * 5 + 4);
+  out.set([0x78, 0x01]);
+  let [at, a, b] = [2, 1, 0];
+  for (let block = 0; block < blocks; block++) {
+    const part = bytes.subarray(block * 0xffff, (block + 1) * 0xffff);
+    out.set([block === blocks - 1 ? 1 : 0, part.length & 255, part.length >> 8, ~part.length & 255, (~part.length >> 8) & 255], at);
+    out.set(part, at + 5);
+    at += 5 + part.length;
+    for (const value of part) {
+      a = (a + value) % 65521;
+      b = (b + a) % 65521;
+    }
+  }
+  out.writeUInt32BE(((b << 16) | a) >>> 0, at);
+  return out;
+}
 
 const core = createCore();
 const graphics = createGraphics();
+const glb = createGlb({ Buffer: Bytes, deflate: stored, graphics, core, weights, rotationTracks, version: 'playground' });
 // The page hands over its WebGL canvas once; software pictures go back to it as pixels.
 let stage;
 // The pages a game is packaged from, read once so packaging here is the same code as in the installed command.
@@ -156,11 +198,21 @@ self.onmessage = ({ data }) => {
     }
     return reply({ ready: true, webgl: Boolean(stage) });
   }
+  if (data.download) {
+    // The same GLB the installed command writes for this mesh, apart from how tightly its images are packed.
+    try {
+      const bytes = glb.encodeGlb(glb.meshBuffers(shown.mesh), shown.name);
+      const file = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      return reply({ file, name: `${shown.name}.glb` }, [file]);
+    } catch (error) {
+      return reply({ error: told(error) });
+    }
+  }
   try {
     let result;
     if (data.text !== undefined) {
       const { mesh, edit, ...rest } = evaluate(data.text, data.wanted, data.files);
-      shown = { mesh, edit, duration: rest.duration };
+      shown = { mesh, edit, duration: rest.duration, name: rest.name };
       result = { ...rest, kind: mesh ? 'mesh' : edit ? 'film' : rest.page ? 'game' : 'note' };
     }
     if (data.orbit) orbit = data.orbit;

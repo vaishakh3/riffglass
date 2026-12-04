@@ -90,6 +90,8 @@ function show(result) {
   transport.hidden = result.kind !== 'film';
   // A game is the page the installed command would package, run in a frame that cannot reach this page.
   gameFrame.hidden = result.kind !== 'game';
+  $('download').hidden = !['mesh', 'film'].includes(result.kind);
+  $('download').textContent = result.kind === 'film' ? 'Download picture' : 'Download GLB';
   if (result.page) {
     stageCanvas.hidden = flatCanvas.hidden = true;
     gameFrame.srcdoc = result.page;
@@ -119,6 +121,7 @@ const answered = ({ data }) => {
     return engine.postMessage({ canvas: offscreen }, [offscreen]);
   }
   clearTimeout(working);
+  if (data.file) save(new Blob([data.file], { type: 'model/gltf-binary' }), data.name);
   if (data.ready) webgl = data.webgl;
   if (data.error) {
     playing = false;
@@ -146,6 +149,21 @@ const answered = ({ data }) => {
     ask(next);
   }
 };
+function save(blob, name) {
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+// A model downloads as the GLB the engine writes; a film downloads the picture on screen.
+$('download').addEventListener('click', function wanted() {
+  if (busy) return setTimeout(wanted, 50);
+  if (shown?.kind === 'mesh') return ask({ download: true });
+  if (shown?.kind !== 'film') return;
+  const seen = stageCanvas.hidden ? flatCanvas : stageCanvas;
+  const copy = Object.assign(document.createElement('canvas'), { width: seen.width, height: seen.height });
+  copy.getContext('2d').drawImage(seen, 0, 0);
+  copy.toBlob(blob => save(blob, `${shown.name}.png`), 'image/png');
+});
 function start() {
   busy = true;
   compiling = false;
