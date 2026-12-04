@@ -162,7 +162,7 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   function sceneGraph(nodes, view, background, loc) {
-    if (!nodes.length || nodes.length > 256 || nodes.reduce((size, node) => size + (node.mesh?.length ?? 0), 0) > 1024) {
+    if (!nodes.length || nodes.length > 256 || nodes.reduce((size, node) => size + (node.mesh?.length ?? 0) + (node.detail?.reduce((sum, level) => sum + level.mesh.length, 0) ?? 0), 0) > 1024) {
       fault('RG308', 'A scene needs 1–256 nodes with at most 1024 mesh parts.', loc);
     }
     if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
@@ -285,7 +285,8 @@ export function createCore(collisionFactory = createCollision3d) {
   }
 
   // `world`, when given, receives every node's world pose, including groups that draw nothing.
-  function sampleScene(scene, time, world = new Map()) {
+  // Levels of detail are chosen against `view`, the camera the picture is drawn from.
+  function sampleScene(scene, time, world = new Map(), view = scene.view) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
@@ -305,7 +306,15 @@ export function createCore(collisionFactory = createCollision3d) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
       }
       world.set(node.id, pose);
-      if (node.mesh) objects.push({ id: node.id, mesh: node.play ? playedMesh(node.mesh, node.play, time) : node.mesh, ...pose, ...(node.rig && { rig: node.rig }) });
+      if (!node.mesh) continue;
+      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : node.mesh;
+      if (node.detail && view.mode === 'perspective') {
+        // An object twice the size reads as one at half the distance.
+        const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
+        for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
+      }
+      // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && { full: node.mesh }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -1590,8 +1599,18 @@ export function createCore(collisionFactory = createCollision3d) {
         case 'playing': {
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned().', node.loc);
+          if (target.detail) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
           return { ...target, play: { clip: a, from: b || zero } };
+        }
+        case 'withDetail': {
+          if (!target.mesh) fault('RG308', 'withDetail() needs an object with a mesh, made by object3d().', node.loc);
+          if (target.mesh[0]?.skin || b[0]?.skin) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
+          if (!Number.isFinite(a) || a <= 0 || a > 50_000) fault('RG308', 'A level of detail starts at a distance above 0m and at most 50,000m.', node.loc);
+          const detail = [...target.detail ?? [], { beyond: a, mesh: b }];
+          if (detail.length > 4) fault('RG308', 'An object has up to 4 levels of detail.', node.loc);
+          if (detail.length > 1 && a <= detail.at(-2).beyond) fault('RG308', 'Each level of detail must start further away than the one before.', node.loc);
+          return { ...target, detail };
         }
         case 'withRig':
           if (node.target.type === 'Node3D' && !target.mesh) {
@@ -2228,8 +2247,8 @@ export function createCore(collisionFactory = createCollision3d) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
-        return { ...sampleScene(clip.scene, sceneTime),
-          view: clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view, caption: clip.caption };
+        const view = clip.viewKeys ? sampleKeys(clip.viewKeys, sceneTime, 'view', blendView) : clip.view ?? clip.scene.view;
+        return { ...sampleScene(clip.scene, sceneTime, undefined, view), view, caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));

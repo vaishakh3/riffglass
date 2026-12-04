@@ -70,7 +70,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     if (stage) {
       const { view, background, objects, light } = snapshot.scene;
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(({ id, mesh, position, yaw, scale, rig }) => {
+      samples.push([view, background, objects.map(({ id, mesh: shown, full, position, yaw, scale, rig }) => {
+        const mesh = full ?? shown;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {
