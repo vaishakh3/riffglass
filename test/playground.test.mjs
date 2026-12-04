@@ -32,8 +32,9 @@ test('the built playground compiles, draws, reports problems and shares links in
     }
   }).listen(0, '127.0.0.1');
   t.after(() => server.close());
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  // RIFFGLASS_PLAYGROUND_BROWSER=firefox or webkit runs the same steps in Playwright's own build of that browser.
+  const engine = process.env.RIFFGLASS_PLAYGROUND_BROWSER ?? 'chromium';
+  const browser = await (await import('playwright'))[engine].launch(engine === 'chromium' ? { executablePath: process.env.RIFFGLASS_CHROME, headless: true } : { headless: true });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await context.newPage();
@@ -96,6 +97,8 @@ test('the built playground compiles, draws, reports problems and shares links in
     await page.waitForFunction(() => document.querySelector('#target').options.length === 3);
     await page.selectOption('#target', name);
     await page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
+    // The frame may still hold the previous game for a moment.
+    await game.getByRole('heading', { name: new RegExp(name, 'i') }).waitFor();
     await game.getByRole('button', { name: 'Start run' }).click();
     await page.keyboard.down('ArrowUp');
     await game.locator('#speed').filter({ hasText: /^[1-9]/ }).waitFor();
@@ -114,7 +117,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   await settled();
   assert.ok(await page.isHidden('.transport'));
   const before = await picture();
-  const box = await page.locator('#stage').boundingBox();
+  const box = await page.locator('canvas:not([hidden])').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const frames = await page.evaluate(() => Number(document.body.dataset.frames));
   await page.mouse.down();
@@ -137,6 +140,9 @@ test('the built playground compiles, draws, reports problems and shares links in
   assert.ok((await picture()).drawn > 0.01);
 
   // A new edit stops a recipe that is still running instead of waiting behind it, and the last picture stays meanwhile.
+  await page.fill('#source', 'const B = sphere(1m)\nexport B to "b.glb"');
+  await settled();
+  assert.ok((await picture()).drawn > 0.01);
   await page.fill('#source', 'const Ball = sphere(1m).subtract(box(1m, 1m, 3m)).unwrap()\ninput shade: Texture = occlusion(Ball, 512)\nconst Shaded = Ball.withShadeMap(shade)\nexport Shaded to "ball.glb"');
   await page.waitForFunction(() => document.querySelector('#problem').textContent === 'Working…');
   const stopped = Date.now();
@@ -146,7 +152,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   assert.ok(Date.now() - stopped < 4000, `The new code took ${Date.now() - stopped} ms behind a stopped recipe.`);
   assert.ok((await picture()).drawn > 0.01);
   const turned = await picture();
-  await page.locator('#stage').press('ArrowLeft');
+  await page.locator('canvas:not([hidden])').press('ArrowLeft');
   await page.waitForTimeout(300);
   assert.notEqual((await picture()).sum, turned.sum, 'The model still turns after the engine was replaced.');
 

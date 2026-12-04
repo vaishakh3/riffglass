@@ -34,3 +34,9 @@ jobs:
           RIFFGLASS_MCP_HTTP_TEST: '1'
           RIFFGLASS_STUDIO_TEST: '1'
           RIFFGLASS_INSTALL_TEST: '1'
+      - name: Playground in Firefox and WebKit
+        if: matrix.node == 24
+        run: |
+          npx --no-install playwright install --with-deps firefox webkit
+          RIFFGLASS_PLAYGROUND_BROWSER=firefox node --test test/playground.test.mjs
+          RIFFGLASS_PLAYGROUND_BROWSER=webkit node --test test/playground.test.mjs

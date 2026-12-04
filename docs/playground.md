@@ -17,7 +17,7 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 - It does not write a GLB or an MP4. Use `riffglass build` for the files.
 - Text in films is not shaped, because the page does not load the typography engine.
 - It compiles and draws in a worker, so typing stays live during a heavy recipe (a large Boolean cut, a traced `occlusion`); the status reads "Working…" until it finishes. An edit made while a recipe is running stops it and starts on the new code; the last picture stays until the new one is drawn. This needs a browser with module workers and `OffscreenCanvas`.
-- It needs a browser with import maps and compression streams; it is tested in Chrome only.
+- It needs a browser with import maps and compression streams. Its browser test runs in Chrome, Firefox and Playwright's WebKit build on Linux, where WebKit has no WebGL2 and draws in software. Safari itself, and any phone browser, have not been tried.
 
 ## Build and host it
 
