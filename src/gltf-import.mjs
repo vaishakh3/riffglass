@@ -340,6 +340,26 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
           read(primitive.attributes.TEXCOORD_0, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
         if (coordinates && (coordinates.length !== count * 2 || !coordinates.every(Number.isFinite))) fail('The GLB texture coordinates do not match its vertices.');
         const uvs = coordinates && [];
+        // Coordinates past 0 to 1 repeat the image when its sampler says so (glTF's default). They are moved and
+        // shrunk by whole counts to fit 0 to 1, and the part repeats its images by those counts: the same picture.
+        // Any other wrap, or more than 64 repeats, holds the edge texel.
+        let repeat;
+        if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
+          const drawn = list(textures)[list(materials)[primitive.material]?.pbrMetallicRoughness?.baseColorTexture?.index];
+          const sampler = drawn?.sampler === undefined ? {} : list(document.samplers)[drawn.sampler] ?? {};
+          if (drawn && (sampler.wrapS ?? 10497) === 10497 && (sampler.wrapT ?? 10497) === 10497) {
+            const fit = [0, 1].map(axis => {
+              let [low, high] = [Infinity, -Infinity];
+              for (let at = axis; at < coordinates.length; at += 2) [low, high] = [Math.min(low, coordinates[at]), Math.max(high, coordinates[at])];
+              const start = Math.floor(low + 1e-6);
+              return [start, Math.max(1, Math.ceil(high - start - 1e-6))];
+            });
+            if (fit.every(([, count]) => count <= 64)) {
+              for (let at = 0; at < coordinates.length; at++) coordinates[at] = (coordinates[at] - fit[at & 1][0]) / fit[at & 1][1];
+              repeat = fit.map(([, count]) => count);
+            }
+          }
+        }
         let influence;
         if (skinned) {
           const [jointList, weightList] = [primitive.attributes.JOINTS_0, primitive.attributes.WEIGHTS_0];
@@ -414,12 +434,12 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         const same = names.get(key);
         // Primitives that differ in surface cannot share a key; later ones get a numbered key.
         const texture = uvs && baseTexture(pbr.baseColorTexture);
-        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id]);
+        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id, repeat]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }),
-            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }),
+            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }), ...(texture && repeat && { repeat }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
         }

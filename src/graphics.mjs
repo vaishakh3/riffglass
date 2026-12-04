@@ -33,12 +33,15 @@ export function createGraphics(shapeFilmText) {
   const still = [0, 1, 0, 0];
   const print = [0, 1, 0, 0];
   const mostTaps = 8;
+  // repeatTextures() counts for the part being drawn: (u, v) are multiplied by them and the image wraps. Unset, the edge texel holds.
+  let tiling;
+  const wrapped = (value, size) => tiling ? (value % size + size) % size : Math.min(size - 1, Math.max(0, value));
   function blendTexels(out, { width, height, pixels }, u, v) {
     const [x, y] = [u * width - 0.5, v * height - 0.5];
     const [left, top] = [Math.floor(x), Math.floor(y)];
     const [fx, fy] = [x - left, y - top];
-    const x0 = Math.min(width - 1, Math.max(0, left)), x1 = Math.min(width - 1, Math.max(0, left + 1));
-    const y0 = Math.min(height - 1, Math.max(0, top)) * width, y1 = Math.min(height - 1, Math.max(0, top + 1)) * width;
+    const x0 = wrapped(left, width), x1 = wrapped(left + 1, width);
+    const y0 = wrapped(top, height) * width, y1 = wrapped(top + 1, height) * width;
     const a = (y0 + x0) * 4, b = (y0 + x1) * 4, c = (y1 + x0) * 4, d = (y1 + x1) * 4;
     for (let channel = 0; channel < 3; channel++) {
       out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
@@ -47,8 +50,9 @@ export function createGraphics(shapeFilmText) {
   function readTexel(out, map, pixels, u, v, soft, print = still, color = false) {
     const lod = print[0];
     const { width, height } = map;
+    if (tiling) [u, v] = [u * tiling[0], v * tiling[1]];
     if (!soft) {
-      const at = (Math.min(height - 1, Math.max(0, Math.floor(v * height))) * width + Math.min(width - 1, Math.max(0, Math.floor(u * width)))) * 4;
+      const at = (wrapped(Math.floor(v * height), height) * width + wrapped(Math.floor(u * width), width)) * 4;
       out[0] = pixels[at]; out[1] = pixels[at + 1]; out[2] = pixels[at + 2];
       return out;
     }
@@ -78,6 +82,7 @@ export function createGraphics(shapeFilmText) {
   // How one picture pixel reads an image, from how (u, v) change across and down: the level whose texels match the
   // pixel's short side, and up to 8 reads along its long side. The result is shared, so use it before the next call.
   function texelSpread(map, ux, vx, uy, vy) {
+    if (tiling) [ux, vx, uy, vy] = [ux * tiling[0], vx * tiling[1], uy * tiling[0], vy * tiling[1]];
     const across = (ux * map.width) ** 2 + (vx * map.height) ** 2, down = (uy * map.width) ** 2 + (vy * map.height) ** 2;
     const long = Math.sqrt(Math.max(across, down));
     if (!(long > 1)) return still;
@@ -135,14 +140,14 @@ export function createGraphics(shapeFilmText) {
   }
 
   const tintCache = new Map();
-  function textureStyle(texture, tint, lighting, soft = false) {
+  function textureStyle(texture, tint, lighting, soft = false, repeat = undefined) {
     if (!tintCache.has(tint)) {
       if (tintCache.size === 256) tintCache.delete(tintCache.keys().next().value);
       const rgb = rgba(tint);
       tintCache.set(tint, Uint8Array.from({ length: 768 }, (_, index) =>
         Math.round(srgb(linear[index % 256] * linear[rgb[index >> 8]]))));
     }
-    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture };
+    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture, repeat };
   }
 
   function faceUvs(kind, size, sides, index, normal, points) {
@@ -485,6 +490,7 @@ export function createGraphics(shapeFilmText) {
           }
           if (material) {
             const { width, height, pixels, tint, lighting } = material;
+            tiling = material.repeat;
             const divisor = wa * a[5] + wb * b[5] + wc * c[5];
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
@@ -573,7 +579,7 @@ export function createGraphics(shapeFilmText) {
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
         items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length,
-          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft),
+          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft, part.repeat),
         });
       }
     }
@@ -910,8 +916,8 @@ export function createGraphics(shapeFilmText) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft)) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft) };
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat)) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat };
         ranges.push(range);
       }
       for (const face of faces(part)) {
@@ -1083,7 +1089,7 @@ export function createGraphics(shapeFilmText) {
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
-        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft);
+        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft, part.repeat);
         for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
@@ -1110,6 +1116,7 @@ export function createGraphics(shapeFilmText) {
       }
       // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
       let spread;
+      tiling = record.part.repeat;
       if (record.part.soft && (record.texture || record.relief || record.surfaceMap || record.glowMap || record.shadeMap)) {
         const column = index % width;
         const beside = column & 1 ? index - 1 : index + 1;

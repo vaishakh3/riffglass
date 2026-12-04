@@ -59,11 +59,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
-        + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '');
+        + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '');
       if (!groups.has(group)) groups.set(group, {
         color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
-        ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }),
+        ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
         ...(part.material && { material: part.material }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
       });
       const { indices } = groups.get(group);
@@ -75,7 +75,9 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             max[axis] = Math.max(max[axis], point[axis]);
           }
           const position = point.map(Math.fround);
-          const uv = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
+          const flat = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
+          // repeatTextures() is written into the coordinates, which then run past 1; the sampler repeats the image.
+          const uv = part.repeat ? [flat[0] * part.repeat[0], flat[1] * part.repeat[1]] : flat;
           const bound = skin?.rig && part.bind[at][index];
           const shifts = turned.map(shape => {
             if (!shape) return [[0, 0, 0], [0, 0, 0]];
@@ -301,9 +303,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, material, unwrapped } of groups) {
+    for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped } of groups) {
       // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
-      const slot = map => textureIds.get(`${map.id}:${soft ? 1 : 0}`);
+      const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
+      const slot = map => textureIds.get(`${map.id}:${sampler}`);
       const extras = key ? { extras: { riffglassPart: key } } : {};
       for (const map of [texture, normalMap, surfaceMap, glowMap, shadeMap]) {
         if (!map || slot(map) !== undefined) continue;
@@ -312,8 +315,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
           images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
         }
-        textureIds.set(`${map.id}:${soft ? 1 : 0}`, textures.length);
-        textures.push({ source: imageIds.get(map.id), sampler: soft ? 1 : 0 });
+        textureIds.set(`${map.id}:${sampler}`, textures.length);
+        textures.push({ source: imageIds.get(map.id), sampler });
       }
       materials.push({
         name: key ?? color,
@@ -343,8 +346,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(skins && { skins }), ...(animations && { animations }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
       ...(images.length && { images, textures,
-        samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33071 },
-          ...(textures.some(texture => texture.sampler) ? [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }] : [])],
+        // Sharp or blended texels, and held at the edge or repeated; only as many as the file uses.
+        samplers: [[9728, 9728, 33071], [9729, 9987, 33071], [9728, 9728, 10497], [9729, 9987, 10497]]
+          .slice(0, Math.max(...textures.map(texture => texture.sampler)) + 1)
+          .map(([magFilter, minFilter, wrap]) => ({ magFilter, minFilter, wrapS: wrap, wrapT: wrap })),
       }),
     }));
     const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
