@@ -513,8 +513,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.deleteBuffer(instances);
   }
 
-  function bindMap(map, soft) {
-    const id = soft ? `${map.id}:soft` : map.id;
+  // `color` says the image holds color, whose half-size copies are averaged as light.
+  function bindMap(map, soft, color = false) {
+    const id = soft ? `${map.id}:soft${color ? ':color' : ''}` : map.id;
     let texture = maps.get(id);
     if (texture) {
       maps.delete(id);
@@ -531,7 +532,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      for (const [level, { width, height, pixels }] of (soft ? graphics.mipLevels(map) : [{ ...map, pixels: graphics.texturePixels(map) }]).entries()) {
+      for (const [level, { width, height, pixels }] of (soft ? graphics.mipLevels(map, color) : [{ ...map, pixels: graphics.texturePixels(map) }]).entries()) {
         gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       }
     }
@@ -677,11 +678,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
           if (!light || !map) continue;
           gl.activeTexture(gl.TEXTURE0 + unit);
-          bindMap(map, soft);
+          bindMap(map, soft, unit === 9);
           gl.activeTexture(gl.TEXTURE0);
         }
         gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
-        if (texture) bindMap(texture, soft);
+        if (texture) bindMap(texture, soft, true);
         gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
         if (light && normalMap && normalScale > 0) {
           gl.activeTexture(gl.TEXTURE6);

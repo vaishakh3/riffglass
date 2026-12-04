@@ -39,7 +39,7 @@ export function createGraphics(shapeFilmText) {
       out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
     }
   }
-  function readTexel(out, map, pixels, u, v, soft, lod = 0) {
+  function readTexel(out, map, pixels, u, v, soft, lod = 0, color = false) {
     const { width, height } = map;
     if (!soft) {
       const at = (Math.min(height - 1, Math.max(0, Math.floor(v * height))) * width + Math.min(width - 1, Math.max(0, Math.floor(u * width)))) * 4;
@@ -50,7 +50,7 @@ export function createGraphics(shapeFilmText) {
       blendTexels(out, { width, height, pixels }, u, v);
       return out;
     }
-    const levels = mipLevels(map);
+    const levels = mipLevels(map, color);
     const level = Math.min(levels.length - 1, lod);
     const below = Math.floor(level);
     blendTexels(out, levels[below], u, v);
@@ -78,10 +78,16 @@ export function createGraphics(shapeFilmText) {
     return pixelCache.get(texture);
   }
 
-  // An image and its half-size copies down to one texel, each texel the rounded mean of the (up to) four it covers.
+  // An image and its half-size copies down to one texel, each texel the mean of the (up to) four it covers. A color
+  // image is averaged as light, so fine light-and-dark detail keeps its brightness when far away; a data image
+  // (normal, surface, shade) is averaged as stored.
   const levelCache = new WeakMap();
-  function mipLevels(texture) {
-    if (!levelCache.has(texture)) {
+  const lightOf = Float32Array.from({ length: 256 }, (_, code) => toLinear(code));
+  const codeOf = light => Math.round((light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055) * 255);
+  function mipLevels(texture, color = false) {
+    if (!levelCache.has(texture)) levelCache.set(texture, []);
+    const chains = levelCache.get(texture);
+    if (!chains[Number(color)]) {
       const levels = [{ width: texture.width, height: texture.height, pixels: texturePixels(texture) }];
       while (levels.at(-1).width > 1 || levels.at(-1).height > 1) {
         const from = levels.at(-1);
@@ -92,16 +98,17 @@ export function createGraphics(shapeFilmText) {
             const [x1, y1] = [Math.min(from.width - 1, x * 2 + 1), Math.min(from.height - 1, y * 2 + 1)];
             const [x0, y0] = [Math.min(x * 2, x1), Math.min(y * 2, y1)];
             for (let channel = 0; channel < 4; channel++) {
-              pixels[(y * width + x) * 4 + channel] = Math.round((from.pixels[(y0 * from.width + x0) * 4 + channel] + from.pixels[(y0 * from.width + x1) * 4 + channel]
-                + from.pixels[(y1 * from.width + x0) * 4 + channel] + from.pixels[(y1 * from.width + x1) * 4 + channel]) / 4);
+              const [a, b, c, d] = [from.pixels[(y0 * from.width + x0) * 4 + channel], from.pixels[(y0 * from.width + x1) * 4 + channel],
+                from.pixels[(y1 * from.width + x0) * 4 + channel], from.pixels[(y1 * from.width + x1) * 4 + channel]];
+              pixels[(y * width + x) * 4 + channel] = color && channel < 3 ? codeOf((lightOf[a] + lightOf[b] + lightOf[c] + lightOf[d]) / 4) : Math.round((a + b + c + d) / 4);
             }
           }
         }
         levels.push({ width, height, pixels });
       }
-      levelCache.set(texture, levels);
+      chains[Number(color)] = levels;
     }
-    return levelCache.get(texture);
+    return chains[Number(color)];
   }
 
   const tintCache = new Map();
@@ -460,7 +467,7 @@ export function createGraphics(shapeFilmText) {
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
             const lod = rates ? texelSpread(material, (rates[0][0] - u * rates[2][0]) / divisor, (rates[1][0] - v * rates[2][0]) / divisor,
               (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor) : 0;
-            readTexel(texel, material.texture, pixels, u, v, material.soft, lod);
+            readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true);
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
             const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
@@ -1095,7 +1102,7 @@ export function createGraphics(shapeFilmText) {
       const lod = map => spread ? texelSpread(map, ...spread) : 0;
       let albedo = record.albedo;
       if (record.texture) {
-        readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.texture));
+        readTexel(texel, record.texture, record.pixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.texture), true);
         albedo = [0, 1, 2].map(channel => record.albedo[channel] * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
@@ -1124,7 +1131,7 @@ export function createGraphics(shapeFilmText) {
         surface = { ...surface, roughness: surface.roughness * texel[1] / 255, metallic: surface.metallic * texel[2] / 255 };
       }
       if (record.glowMap) {
-        readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.glowMap));
+        readTexel(texel, record.glowMap, record.glowPixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.glowMap), true);
         glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
       // A shade map's red says how much of the sky a point sees; it dims sky light only, as glTF's occlusion does.

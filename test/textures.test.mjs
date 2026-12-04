@@ -723,7 +723,14 @@ export Far to "far.mp4" at 30fps
   const project = loadProject(root);
   const levels = graphics.mipLevels({ width: 256, height: 256, rgba: Buffer.from(weave).toString('base64') });
   assert.deepEqual(levels.map(level => level.width), [256, 128, 64, 32, 16, 8, 4, 2, 1]);
-  assert.ok(levels[1].pixels.every((value, at) => at % 4 !== 1 || value === 128), 'The checker averages to mid-grey in the first copy.');
+  assert.ok(levels[1].pixels.every((value, at) => at % 4 !== 1 || value === 128), 'As data, the checker averages to the middle code in the first copy.');
+  // As color the copies average light: black and white in equal parts are half the light of white, which is code 188.
+  const toLight = code => code <= 0.04045 * 255 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4;
+  const toCode = light => (light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055) * 255;
+  const lit = graphics.mipLevels({ width: 256, height: 256, rgba: Buffer.from(weave).toString('base64') }, true);
+  assert.ok(lit[1].pixels.every((value, at) => at % 4 !== 1 || value === 188));
+  assert.ok(Math.abs(toCode(0.5) - 188) < 0.5);
+  const waveLight = x => toCode((toLight(wave(x) + 40) + toLight(wave(x) - 40)) / 2);
 
   const edit = core.timeline(project.plan(project.target('Far')).value);
   const film = time => {
@@ -732,7 +739,7 @@ export Far to "far.mp4" at 30fps
     return (x, y) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
   };
   // The panel spans 80 pixels, so a pixel covers 3.2 texels: between the second and third copies, where the checker
-  // is gone from green and red follows the wave. Read without the copies, green would be a blend of 0 and 255.
+  // is gone from green and red follows the wave, both as averaged light. Read without the copies, green would be a blend of 0 and 255.
   const spots = [[50, 30], [61, 47], [80, 60], [97, 74], [110, 90]];
   for (const time of [0.5, 1.5]) {
     const shown = film(time);
@@ -740,8 +747,8 @@ export Far to "far.mp4" at 30fps
       const [red, green, blue] = shown(x, y);
       // The unlit shot shades the face, so there the checks are relative to blue, which is 128 across the image.
       const shade = time < 1 ? 1 : blue / 128;
-      assert.ok(Math.abs(green - 128 * shade) <= 1 && Math.abs(blue - 128 * shade) <= 1, `Film at ${time}s, ${x},${y}: green ${green}, blue ${blue}`);
-      assert.ok(Math.abs(red - wave((x + 0.5 - 40) / 80 * 256 - 0.5) * shade) <= 3, `Film at ${time}s, ${x},${y}: red ${red}`);
+      assert.ok(Math.abs(green - 188 * shade) <= 2 && Math.abs(blue - 128 * shade) <= 1, `Film at ${time}s, ${x},${y}: green ${green}, blue ${blue}`);
+      assert.ok(Math.abs(red - waveLight((x + 0.5 - 40) / 80 * 256 - 0.5) * shade) <= 3, `Film at ${time}s, ${x},${y}: red ${red}`);
     }
   }
 
