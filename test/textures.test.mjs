@@ -758,3 +758,207 @@ export Far to "far.mp4" at 30fps
     }
   }
 });
+
+// Shade map cells: red says how much sky light reaches the cell.
+const shades = Uint8Array.of(255, 0, 0, 255, 128, 0, 0, 255, 64, 0, 0, 255, 0, 0, 0, 255);
+
+function shadeFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-shade-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  const head = { format: 'riffglass.media/1', kind: 'image', source: hash(shades), width: 2, height: 2, frames: 1, samples: 0 };
+  const bytes = Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), shades]);
+  const path = `media/objects/${hash(bytes)}.rgmedia`;
+  loadProject(root).write(path, bytes);
+  writeFileSync(join(root, 'main.rg'), `
+input cover: Texture = textureFile("${path}")
+const plain = box(2m, 2m, 0.2m).paint("#c08040").namedPart("face")
+const Covered = plain.withShadeMap(cover)
+const Finished = plain.material(0.3, 0.6).shadePart("face", cover)
+const set = merge([box(4m, 0.2m, 4m).at(0m, -0.1m, 0m), box(1m, 1m, 1m).at(0m, 0.5m, 0m), box(0.3m, 1.6m, 2m).at(-1m, 0.8m, 0.3m)]).paint("#d0d0d0").unwrap()
+input traced: Texture = occlusion(set, 128)
+const Set = set.withShadeMap(traced).smoothTextures()
+const camera = orthographic(point3(0m, 0m, 4m), point3(0m, 0m, 0m), 3m)
+fn scene(mesh: Mesh, sun: Float) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m), yaw = 25deg)], camera, background = "#000000")
+        .lit(point3(1m, 0.4m, 1m), sun = "#ffffff", sunStrength = sun, sky = "#8090ff", skyStrength = 0.9)
+}
+fn yard(mesh: Mesh) -> Scene3D {
+    return scene3d([object3d("set", mesh, point3(0m, 0m, 0m))], perspective(point3(4m, 4m, 5m), point3(0m, 0.4m, 0m), 35deg), background = "#000000")
+        .lit(point3(1m, 2m, 0.5m), sun = "#ffffff", sunStrength = 0.3, sky = "#ffffff", skyStrength = 0.8)
+}
+fn skyOnly(mesh: Mesh, view: View3D) -> Scene3D {
+    return scene3d([object3d("panel", mesh, point3(0m, 0m, 0m))], view, background = "#000000")
+        .lit(point3(1m, 0.4m, 1m), sun = "#ffffff", sunStrength = 0, sky = "#ffffff", skyStrength = 0.8)
+}
+video Shades { sequence [sceneShot(scene(Covered, 0), 1s), sceneShot(scene(plain, 0), 1s), sceneShot(scene(Covered, 0.7), 1s), sceneShot(scene(plain, 0.7), 1s),
+  sceneShot(scene(Finished, 0.7), 1s), sceneShot(yard(Set), 1s), sceneShot(yard(set), 1s), sceneShot(skyOnly(Covered, camera), 1s),
+  sceneShot(skyOnly(Set, orthographic(point3(3m, 3m, 4m), point3(0m, 0.4m, 0m), 5m)), 1s)] }
+export Shades to "shades.mp4" at 30fps
+export Covered to "covered.glb"
+export Set to "set.glb"
+`);
+  return root;
+}
+
+test('a shade map dims sky light only, by the red of each cell, and exports as a glTF occlusion texture', async t => {
+  const root = shadeFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Shades')).value);
+  const frame = shot => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(shot + 0.5)));
+    return ([x, y]) => [...surface.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)];
+  };
+  const toLinear = code => code <= 10 ? code / 3294.6 : ((code / 255 + 0.055) / 1.055) ** 2.4;
+  const toCode = value => Math.round(255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055));
+  // With no sun every cell is the plain panel times its red; with a sun, the sun's share is left alone.
+  const [dark, bare, lit, sunny] = [0, 1, 2, 3].map(frame);
+  for (const [cell, at] of cells.entries()) {
+    const open = shades[cell * 4] / 255;
+    for (let channel = 0; channel < 3; channel++) {
+      const sky = toLinear(bare(at)[channel]);
+      assert.ok(Math.abs(dark(at)[channel] - toCode(sky * open)) <= 1, `Cell ${cell} without sun: ${dark(at)} against ${bare(at)}`);
+      const expected = toCode(toLinear(sunny(at)[channel]) - sky * (1 - open));
+      assert.ok(Math.abs(lit(at)[channel] - expected) <= 1, `Cell ${cell} with sun: ${lit(at)} against ${sunny(at)}`);
+    }
+  }
+  assert.deepEqual(dark(cells[3]), [0, 0, 0]);
+  assert.ok(lit(cells[3])[0] > 60, 'The sun still lights a fully covered cell.');
+
+  for (const name of ['Covered', 'Set']) {
+    const artifact = readFileSync(join(root, build(project, project.target(name)).output));
+    const validation = await validator.validateBytes(artifact);
+    assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
+    const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
+    assert.deepEqual(document.materials[0].occlusionTexture, { index: 0 });
+    assert.notEqual(document.meshes[0].primitives[0].attributes.TEXCOORD_0, undefined);
+  }
+  const mistake = body => () => {
+    writeFileSync(join(root, 'main.rg'), `${body}\nexport Out to "out.glb"\n`);
+    const next = loadProject(root);
+    next.plan(next.target('Out'));
+  };
+  assert.throws(mistake('input shade: Texture = occlusion(box(1m, 1m, 1m), 64)\nconst Out = box(1m, 1m, 1m).withShadeMap(shade)'), error => error.code === 'RG308' && /unwrap/.test(error.message));
+  assert.throws(mistake('input shade: Texture = occlusion(box(1m, 1m, 1m).unwrap(), 100)\nconst Out = box(1m, 1m, 1m).withShadeMap(shade)'), error => error.code === 'RG302');
+  assert.throws(mistake('const Out = box(1m, 1m, 1m).withShadeMap(occlusion(box(1m, 1m, 1m).unwrap(), 64))'), error => error.code === 'RG208');
+});
+
+test('occlusion() traces how much of its surroundings each point of a mesh sees', async () => {
+  const { bakeOcclusion } = await import('../src/bake.mjs');
+  // A 2 m floor mapped onto the whole image, with a wide wall 4 m tall along its far edge. Beside an endless wall
+  // of height h, a floor point at distance d sees all but (1 - d / sqrt(d² + h²)) / 2 of its surroundings.
+  const floor = { polygons: [[[-1, 0, -1], [-1, 0, 1], [1, 0, 1], [1, 0, -1]]], uvs: [[[0, 0], [0, 1], [1, 1], [1, 0]]] };
+  const wall = { polygons: [[[-40, 0, -1], [40, 0, -1], [40, 4, -1], [-40, 4, -1]]], uvs: [[[0, 0], [0, 0], [0, 0], [0, 0]]] };
+  const size = 64;
+  const pixels = bakeOcclusion([floor, wall], size, 200);
+  for (const row of [2, 16, 32, 60]) {
+    const distance = (row + 0.5) / size * 2;
+    const expected = 1 - (1 - distance / Math.hypot(distance, 4)) / 2;
+    let sum = 0;
+    for (let column = 24; column < 40; column++) sum += pixels[(row * size + column) * 4] / 255;
+    assert.ok(Math.abs(sum / 16 - expected) < 0.02, `Row ${row}: ${sum / 16} against ${expected}`);
+    assert.deepEqual([...pixels.subarray(row * size * 4, row * size * 4 + 4)].slice(1), [pixels[row * size * 4], pixels[row * size * 4], 255]);
+  }
+  // Nothing on a convex solid is in its own way.
+  const side = (points, at) => ({ polygons: [points], uvs: [[[at, 0], [at + 0.2, 0], [at + 0.2, 0.2], [at, 0.2]]] });
+  const cube = [
+    side([[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], 0), side([[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], 0.25),
+    side([[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], 0.5), side([[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], 0.75),
+  ];
+  assert.ok(bakeOcclusion(cube, 64, 10).every(value => value === 255));
+  // The same input gives the same bytes.
+  assert.deepEqual(bakeOcclusion([floor, wall], size, 200), pixels);
+});
+
+test('WebGL draws a shade map and a traced occlusion image as the film renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = shadeFixture(t);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Shades')).value);
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const shots = [0, 2, 4, 5, 6];
+  const frames = await offline.render(shots.map(shot => edit.sample(core.decimal(shot + 0.5))));
+  const films = shots.map(shot => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(shot + 0.5)));
+    return surface.pixels;
+  });
+  // In the yard: floor in the open, floor in front of the block, floor at the foot of the wall, the block's top.
+  const yard = [[75, 105], [86, 84], [52, 70], [80, 46]];
+  for (const [index, bytes] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(bytes));
+    for (const [x, y] of shots[index] < 5 ? cells : yard) {
+      for (let channel = 0; channel < 3; channel++) {
+        const [hard, soft] = [raw[y * stride + x * size + channel], films[index][(y * 160 + x) * 4 + channel]];
+        assert.ok(Math.abs(hard - soft) <= 3, `Shot ${shots[index]} at ${x},${y} channel ${channel}: WebGL ${hard}, film ${soft}`);
+      }
+    }
+  }
+  // The traced image darkens the floor at the foot of the wall and leaves open floor nearly alone.
+  const at = (pixels, [x, y]) => pixels[(y * 160 + x) * 4];
+  const [traced, bare] = [films[3], films[4]];
+  assert.ok(at(bare, yard[2]) - at(traced, yard[2]) > 12, `${at(bare, yard[2])} against ${at(traced, yard[2])}`);
+  assert.ok(at(bare, yard[0]) - at(traced, yard[0]) < 6, `${at(bare, yard[0])} against ${at(traced, yard[0])}`);
+});
+
+test('Three.js dims its ambient light by the exported occlusion texture the way Riffglass dims sky light', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1', timeout: 40_000,
+}, async t => {
+  const root = shadeFixture(t);
+  const project = loadProject(root);
+  const files = Object.fromEntries(['Covered', 'Set'].map(name => [`/${name}.glb`, readFileSync(join(root, build(project, project.target(name)).output))]));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const three = new URL('../node_modules/three/', import.meta.url);
+  await page.route('http://riffglass.fixture/**', route => {
+    const name = new URL(route.request().url()).pathname;
+    if (name === '/') return route.fulfill({ contentType: 'text/html', body:
+      '<!doctype html><script type="importmap">{"imports":{"three":"/build/three.module.js"}}</script>' });
+    if (files[name]) return route.fulfill({ contentType: 'model/gltf-binary', body: files[name] });
+    if (/^\/(?:build|examples\/jsm\/(?:loaders|utils))\/[A-Za-z0-9.]+\.js$/.test(name)) {
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(new URL(name.slice(1), three)) });
+    }
+    return route.abort();
+  });
+  await page.goto('http://riffglass.fixture/');
+  // Over the set: open floor, floor at the foot of the wall, floor in front of the block, the block's top.
+  const views = [['/Covered.glb', [0, 0, 4], [0, 0, 0], 3, points], ['/Set.glb', [3, 3, 4], [0, 0.4, 0], 5, [[100, 96], [62, 62], [92, 74], [80, 44]]]];
+  const seen = await page.evaluate(async views => {
+    const THREE = await import('/build/three.module.js');
+    const { GLTFLoader } = await import('/examples/jsm/loaders/GLTFLoader.js');
+    const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.setSize(160, 120);
+    const result = [];
+    for (const [file, from, toward, height, places] of views) {
+      const gltf = await new GLTFLoader().loadAsync(file);
+      const mesh = gltf.scene.getObjectByProperty('isMesh', true);
+      const { aoMap, color } = mesh.material;
+      // A matte material under ambient light alone is the term both engines define the same way.
+      mesh.material = new THREE.MeshLambertMaterial({ color, aoMap });
+      gltf.scene.add(new THREE.AmbientLight(0xffffff, Math.PI * 0.8));
+      const camera = new THREE.OrthographicCamera(-height * 2 / 3, height * 2 / 3, height / 2, -height / 2, 0.05, 40);
+      camera.position.set(...from);
+      camera.lookAt(...toward);
+      renderer.render(gltf.scene, camera);
+      const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 120 });
+      const context = canvas.getContext('2d');
+      context.drawImage(renderer.domElement, 0, 0);
+      result.push({ mapped: Boolean(aoMap), colors: places.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]) });
+    }
+    return result;
+  }, views);
+  const edit = core.timeline(project.plan(project.target('Shades')).value);
+  for (const [index, { mapped, colors }] of seen.entries()) {
+    assert.equal(mapped, true);
+    const film = graphics.raster(160, 120);
+    graphics.draw(film, edit.sample(core.decimal(7 + index + 0.5)));
+    const ours = views[index][4].map(([x, y]) => [...film.pixels.subarray((y * 160 + x) * 4, (y * 160 + x) * 4 + 3)]);
+    for (const [place, color] of colors.entries()) for (let channel = 0; channel < 3; channel++) {
+      assert.ok(Math.abs(color[channel] - ours[place][channel]) <= 3, `${views[index][0]} place ${place}: Three.js ${JSON.stringify(colors)}, Riffglass ${JSON.stringify(ours)}`);
+    }
+    assert.ok(new Set(ours.map(String)).size >= 3, JSON.stringify(ours));
+  }
+});

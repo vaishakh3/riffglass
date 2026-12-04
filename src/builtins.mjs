@@ -47,6 +47,7 @@ export const builtins = {
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
   meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
+  occlusion: { params: [parameter('mesh', 'Mesh'), parameter('size', 'Int', 64)], result: 'Texture', effect: 'texture-input' },
   fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },
   subtitleFile: { params: [parameter('path', 'String')], result: 'SubtitleTrack', effect: 'input' },
   soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },
@@ -205,6 +206,8 @@ export const meshMethods = {
   surfacePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
   withGlowMap: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
   glowPart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
+  withShadeMap: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
+  shadePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
   normalPart: { params: [parameter('key', 'String'), parameter('texture', 'Texture'), parameter('strength', 'Float', 1)], result: 'Mesh' },
   texturePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
 };

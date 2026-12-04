@@ -9,7 +9,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb } from './gltf-import.mjs';
 import { decodeStill } from './ingest.mjs';
-import { textureAsset, textureBudget, validateTextureAssets } from './texture-assets.mjs';
+import { textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
@@ -23,9 +23,10 @@ export const language = '0.1';
 export const hash = data => createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data, null, 2) + '\n';
 export const core = createCore();
+const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'bake.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs'],
@@ -167,7 +168,7 @@ function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.texture === undefined || textures.has(part.texture)) &&
-    (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) &&
+    (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) && (part.shadeMap === undefined || textures.has(part.shadeMap)) &&
     (part.normalMap === undefined ? part.normalScale === undefined : textures.has(part.normalMap) && Number.isFinite(part.normalScale) && part.normalScale >= 0 && part.normalScale <= 4) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
@@ -473,6 +474,21 @@ export function loadProject(directory, sources = new Map(), {
         textures.set(path, texture);
         return texture;
       },
+      bakeTexture(key, size, make, location) {
+        if (textures.has(key)) return textures.get(key);
+        textureBytes += size * size * 4;
+        if (textureBytes > textureBudget || textures.size === 256) {
+          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
+        }
+        // One bake serves every target of this process that asks for the same geometry.
+        if (!baked.has(key)) {
+          if (baked.size === 64) baked.delete(baked.keys().next().value);
+          baked.set(key, textureFromPixels(size, size, make()));
+        }
+        const texture = baked.get(key);
+        textures.set(key, texture);
+        return texture;
+      },
     });
     if (item.type === 'Game') {
       // Load every reachable texture, including those first used after a state change.
@@ -482,7 +498,7 @@ export function loadProject(directory, sources = new Map(), {
     if (item.type === 'Mesh') {
       const triangles = value.reduce((sum, part) => sum + (part.kind === 'box' ? 12 : part.kind === 'wheel' ? 4 * part.sides - 4 :
         part.polygons.reduce((count, polygon) => count + polygon.length - 2, 0)), 0);
-      const used = new Set(value.flatMap(part => [part.texture, part.normalMap, part.surfaceMap, part.glowMap].flatMap(map => map ? [map.id] : [])));
+      const used = new Set(value.flatMap(part => [part.texture, part.normalMap, part.surfaceMap, part.glowMap, part.shadeMap].flatMap(map => map ? [map.id] : [])));
       const over = [['triangles', triangles], ['parts', value.length], ['textures', used.size]]
         .filter(([name, count]) => count > budgets[name])
         .map(([name, count]) => `${count.toLocaleString('en-US')} ${name} of ${budgets[name].toLocaleString('en-US')} allowed`);

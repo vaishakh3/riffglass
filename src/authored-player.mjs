@@ -8,7 +8,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   const soundBank = new Map(sounds);
   const textureBank = new Map(textures);
   const meshBank = new Map(meshes);
-  const evaluator = core.createEvaluator(plans, { readSound: id => soundBank.get(id), readTexture: path => textureBank.get(path), readMesh: path => meshBank.get(path) });
+  const evaluator = core.createEvaluator(plans, { readSound: id => soundBank.get(id), readTexture: path => textureBank.get(path), bakeTexture: key => textureBank.get(key), readMesh: path => meshBank.get(path) });
   const game = { ...evaluator.evaluate(id), id };
   const stage = game.kind === 'stage';
   const cell = 32;
