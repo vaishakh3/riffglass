@@ -638,7 +638,9 @@ export function createGraphics(shapeFilmText) {
       const active = index + 1 === state.next;
       const passed = index + 1 < state.next;
       const lit = active ? lime : passed ? mint : '#a972b7';
-      meshLayer(items, game.arch, [0, 0, gate / 1000], project, 0, eye, lit);
+      // The eye rides at beam height, so an arch this near would cover the picture; WebGL thins it out over the same stretch.
+      const ahead = (gate / 1000 - eye[2]) * Math.cos(angle) - eye[0] * Math.sin(angle);
+      if (ahead >= 2.9) meshLayer(items, game.arch, [0, 0, gate / 1000], project, 0, eye, lit);
       plane(-half, gate / 1000 - 0.07, half, gate / 1000 + 0.07, lit);
     }
     for (const [ox, oz] of course.obstacles) {
