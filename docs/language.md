@@ -159,6 +159,16 @@ export TexturedCreek to "assets/textured-creek.glb"
 
 `mesh.withShadeMap(texture)` and `mesh.shadePart(key, texture)` dim the sky light a surface receives by the image's red: 255 leaves it alone, 0 removes it. Sun and lamp light are not changed. It is drawn in lit 3D scenes in films and games, exported as glTF `occlusionTexture`, and counted toward the `textures` budget.
 
+Pattern images are made by code, so a textured mesh needs no file. Each is an `input` of type `Texture`, repeats at its edges, and is the same on every machine:
+
+- `checker(size = 64, cells = 8, first = "#ffffff", second = "#20242c")`: squares, `cells` to a side, starting with `first` at the top left.
+- `stripes(size = 64, bands = 8, first = "#ffffff", second = "#20242c")`: bands running across.
+- `bricks(size = 128, rows = 8, first = "#b5523b", second = "#d8d2c4")`: bricks in `first` with joints in `second`; a brick is two rows long and `rows` is even.
+- `noise(size = 64, cells = 8, seed = 0, first = "#000000", second = "#ffffff")`: soft blotches between the two colors, `cells` to a side; another `seed` gives another image.
+- `relief(texture, depth = 2)`: a normal map for `withNormalMap` from any square image's brightness. Light stands `depth` texels above dark; a negative depth sinks it instead, as for the joints of a brick wall.
+
+`size` is 16, 32, 64, 128, 256 or 512, and the count must divide it evenly, leaving 2 pixels or more each. These images count toward a target's texture budget like any other.
+
 `input shade: Texture = occlusion(mesh, size = 64)` traces such an image from the mesh itself: each point is as bright as the share of its surroundings that the mesh does not block, so creases and the foot of a wall come out darker. The mesh must end with `.unwrap()`, and the same unwrapped mesh then takes the image: `mesh.withShadeMap(shade).smoothTextures()`. `size` is 64, 128, 256 or 512; the mesh may have up to 20,000 triangles. Like `textureFile`, it is only allowed in an `input` declaration. The image counts toward the target's 8 MiB of texture pixels. It is traced once per build (a few seconds at 256) and stored in a packaged game, which does not trace it again. Limits: faces are treated as flat, other objects in a scene cast nothing, small faces of a curved mesh each need a few pixels of the image, and the image does not follow a mesh that later bends or changes shape.
 
 `mesh.smoothTextures()` blends the four nearest texels of every image on the mesh instead of showing each texel as a sharp square; use it for photographs, normal maps and anything not meant as pixel art. Where the image is drawn smaller than its pixels it is read from half-size copies of itself (mipmaps), which stops fine detail from speckling at a distance. The copies of a color or glow image are averaged as light, so a fine black-and-white pattern fades to the grey the eye would see rather than a darker one; normal, surface and shade images are averaged as stored. On a surface seen at a slant, the image is read up to 8 times along the stretched direction, so detail along the surface stays sharp instead of blurring with it; the film renderer and WebGL read the same points. A GLB cannot carry this, so another viewer decides for itself. The GLB then names a trilinear sampler.

@@ -12,7 +12,7 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 
 ## What it does not do
 
-- It has no project files: `import`, `meshFile`, `textureFile`, takes, media, fonts and subtitles report an error. Packages are not available.
+- It has no project files: `import`, `meshFile`, `textureFile`, takes, media, fonts and subtitles report an error. Packages are not available. Images made by code (`checker`, `stripes`, `bricks`, `noise`, `relief`, `occlusion`) do work.
 - A game's take and replay downloads, and loading a replay, have not been tried here. Filming a take needs the installed command.
 - It does not write a GLB or an MP4. Use `riffglass build` for the files.
 - Text in films is not shaped, because the page does not load the typography engine.

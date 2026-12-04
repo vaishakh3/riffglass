@@ -155,3 +155,63 @@ export function bakeOcclusion(parts, size, reach) {
   for (let at = 0; at < seen.length; at++) if (seen[at] >= 0) pixels.fill(Math.round(seen[at] * 255), at * 4, at * 4 + 3);
   return pixels;
 }
+
+// A lattice value in 0..1 from whole numbers only, so every host makes the same image.
+function latticeValue(x, y, seed) {
+  let mixed = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
+  mixed = Math.imul(mixed ^ (mixed >>> 15), 0x2c1b3c6d);
+  mixed = Math.imul(mixed ^ (mixed >>> 12), 0x297a2d39);
+  return ((mixed ^ (mixed >>> 15)) >>> 0) / 0xffffffff;
+}
+
+// Returns size × size RGBA bytes of a repeating pattern between two colors, each [red, green, blue] in 0..255.
+// `count` is cells per side for a checker and noise, bands for stripes, rows for bricks. Every pattern tiles.
+export function bakePattern(kind, size, count, first, second, seed = 0) {
+  const pixels = new Uint8Array(size * size * 4);
+  const cell = size / count;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let share;
+      if (kind === 'checker') share = (Math.floor(x / cell) + Math.floor(y / cell)) & 1;
+      else if (kind === 'stripes') share = Math.floor(y / cell) & 1;
+      else if (kind === 'bricks') {
+        // A brick is two rows wide; every other row is shifted by half a brick. The joint is an eighth of a row.
+        const row = Math.floor(y / cell);
+        const along = (x + (row & 1) * cell) % (cell * 2);
+        const joint = Math.max(1, cell / 8);
+        share = y - row * cell < joint || along < joint ? 1 : 0;
+      } else {
+        const [column, row] = [Math.floor(x / cell), Math.floor(y / cell)];
+        const [across, down] = [x / cell - column, y / cell - row];
+        const [easeX, easeY] = [across * across * (3 - 2 * across), down * down * (3 - 2 * down)];
+        const corner = (dx, dy) => latticeValue((column + dx) % count, (row + dy) % count, seed);
+        const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * easeX;
+        const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * easeX;
+        share = top + (bottom - top) * easeY;
+      }
+      const at = (y * size + x) * 4;
+      for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.round(first[channel] + (second[channel] - first[channel]) * share);
+      pixels[at + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
+// Turns an image's brightness into a normal map of the same size: light stands up, dark lies low, edges wrap.
+// `depth` is the height of full white over full black, in texels.
+export function bakeRelief(source, width, height, depth) {
+  const level = (x, y) => {
+    const at = (((y % height) + height) % height * width + ((x % width) + width) % width) * 4;
+    return (source[at] * 0.2126 + source[at + 1] * 0.7152 + source[at + 2] * 0.0722) / 255 * depth;
+  };
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // Image rows run down while v runs up, so the slope down the image is the slope against v.
+      const [across, up] = [(level(x - 1, y) - level(x + 1, y)) / 2, (level(x, y + 1) - level(x, y - 1)) / 2];
+      const length = Math.hypot(across, up, 1);
+      pixels.set([Math.round((across / length * 0.5 + 0.5) * 255), Math.round((up / length * 0.5 + 0.5) * 255), Math.round((1 / length * 0.5 + 0.5) * 255), 255], (y * width + x) * 4);
+    }
+  }
+  return pixels;
+}

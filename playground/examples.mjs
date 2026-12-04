@@ -39,6 +39,32 @@ const Bracket = Block
 
 export Bracket to "bracket.glb"
 `],
+  ['Images from code', `// Pattern images are made by code, so a textured scene needs no files.
+input wall: Texture = bricks(128, 8)
+input wallBumps: Texture = relief(wall, -3)
+input tiles: Texture = checker(64, 4, "#e8e0d0", "#3a5a78")
+input stone: Texture = noise(128, 8, 3, "#5a4632", "#c8a878")
+input stoneBumps: Texture = relief(stone, 6)
+
+const Wall = box(2m, 2m, 0.2m).paint("#ffffff").withTexture(wall).withNormalMap(wallBumps).smoothTextures()
+const Floor = box(8m, 0.1m, 8m).paint("#ffffff").withTexture(tiles).smoothTextures()
+const Rock = sphere(0.8m).paint("#ffffff").smooth().withTexture(stone).withNormalMap(stoneBumps).smoothTextures()
+
+video Yard {
+    sequence [
+        sceneShot(scene3d([
+            object3d("floor", Floor, point3(0m, -0.05m, 0m)),
+            object3d("wall", Wall, point3(-1.6m, 1m, 0m), yaw = 25deg),
+            object3d("rock", Rock, point3(0.8m, 0.8m, 0.4m))
+        ], perspective(point3(1m, 2.2m, 6m), point3(0.2m, 0.8m, 0m), 40deg), background = "#9fc4ff")
+            .lit(point3(1m, 2m, 1.5m), sun = "#fff4e0", sunStrength = 2.2, sky = "#bcd4ff", skyStrength = 0.5)
+            .withShadows(), 2s)
+    ]
+}
+
+export Yard to "yard.mp4" at 30fps
+export Rock to "rock.glb"
+`],
   ['A shape that moves', `// A named shape is the same mesh with its points moved; a scene keys it over time.
 const Ball = sphere(0.6m).smooth().paint("#d9507a")
     .withShape("tall", sphere(0.6m).scale(0.7, 1.8, 0.7))

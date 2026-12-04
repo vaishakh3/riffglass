@@ -1048,3 +1048,68 @@ test('Three.js dims its ambient light by the exported occlusion texture the way 
     assert.ok(new Set(ours.map(String)).size >= 3, JSON.stringify(ours));
   }
 });
+
+test('pattern images are made from code: checker, stripes, bricks, noise and a relief of any of them', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-pattern-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  const source = `
+input tiles: Texture = checker(16, 2, "#ff0000", "#0000ff")
+input bands: Texture = stripes(16, 4, "#ffffff", "#000000")
+input wall: Texture = bricks(32, 4, "#804020", "#c0c0c0")
+input cloud: Texture = noise(64, 8, 3)
+input other: Texture = noise(64, 8, 4)
+input bumps: Texture = relief(bands, 2)
+const slab = box(1m, 1m, 1m).paint("#ffffff")
+const Tiles = slab.withTexture(tiles)
+const Bands = slab.withTexture(bands)
+const Wall = slab.withTexture(wall)
+const Cloud = slab.withTexture(cloud)
+const Other = slab.withTexture(other)
+const Bumps = slab.withTexture(bumps)
+${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Bumps'].map(name => `export ${name} to "${name}.glb"`).join('\n')}
+`;
+  writeFileSync(join(root, 'main.rg'), source);
+  const project = loadProject(root);
+  const image = name => {
+    const { texture } = project.plan(project.target(name)).value[0];
+    return { size: texture.width, pixels: Buffer.from(texture.rgba, 'base64'), id: texture.id };
+  };
+  const at = ({ size, pixels }, x, y) => [...pixels.subarray((y * size + x) * 4, (y * size + x) * 4 + 3)];
+
+  // A checker's first color is the top-left cell.
+  const tiles = image('Tiles');
+  assert.deepEqual([at(tiles, 0, 0), at(tiles, 8, 0), at(tiles, 0, 8), at(tiles, 15, 15)], [[255, 0, 0], [0, 0, 255], [0, 0, 255], [255, 0, 0]]);
+  // Stripes run across, four pixels each.
+  const bands = image('Bands');
+  assert.deepEqual([0, 3, 4, 7, 8, 12].map(y => at(bands, 9, y)[0]), [255, 255, 0, 0, 255, 0]);
+  // Bricks: a joint of one pixel above each row and before each brick; every other row starts half a brick later.
+  const wall = image('Wall');
+  const [brick, joint] = [[128, 64, 32], [192, 192, 192]];
+  assert.deepEqual([at(wall, 5, 0), at(wall, 5, 1), at(wall, 0, 4), at(wall, 8, 4), at(wall, 16, 4)], [joint, brick, joint, brick, joint]);
+  assert.deepEqual([at(wall, 0, 12), at(wall, 8, 12), at(wall, 24, 12)], [brick, joint, joint]);
+  // Noise is gray between its two colors, repeats at its edges, and changes with its seed.
+  const [cloud, other] = [image('Cloud'), image('Other')];
+  const grays = Array.from({ length: 64 * 64 }, (_, index) => cloud.pixels[index * 4]);
+  assert.ok(Math.min(...grays) < 60 && Math.max(...grays) > 195, `Noise runs from ${Math.min(...grays)} to ${Math.max(...grays)}.`);
+  for (let step = 0; step < 64; step++) {
+    assert.ok(Math.abs(at(cloud, 63, step)[0] - at(cloud, 0, step)[0]) < 24 && Math.abs(at(cloud, step, 63)[0] - at(cloud, step, 0)[0]) < 24, `Noise does not meet itself at ${step}.`);
+  }
+  assert.notEqual(cloud.id, other.id);
+  assert.equal(hash(cloud.pixels), hash(image('Cloud').pixels));
+  // A relief is flat inside a band and leans away from the light band at each edge. Rows run down, v runs up.
+  const bumps = image('Bumps');
+  assert.deepEqual(at(bumps, 5, 1), [128, 128, 255]);
+  const [falling, rising] = [at(bumps, 5, 3), at(bumps, 5, 8)];
+  assert.ok(falling[0] === 128 && falling[1] < 60 && rising[1] > 195, `Edges lean ${falling} and ${rising}.`);
+
+  const mistake = body => () => {
+    writeFileSync(join(root, 'main.rg'), `${body}\nconst Out = box(1m, 1m, 1m).withTexture(made)\nexport Out to "out.glb"\n`);
+    const next = loadProject(root);
+    next.plan(next.target('Out'));
+  };
+  for (const body of ['checker(100, 4)', 'checker(64, 5)', 'checker(64, 64)', 'bricks(64, 1)', 'noise(64, 8, -1)', 'checker(64, 8, "red")', 'relief(checker(64, 8), 0)']) {
+    assert.throws(mistake(`input made: Texture = ${body}`), error => error.code === 'RG302', body);
+  }
+  assert.throws(mistake('const made = checker(64, 8)'), error => error.code === 'RG208');
+});
