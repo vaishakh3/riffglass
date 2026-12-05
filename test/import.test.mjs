@@ -756,3 +756,53 @@ test('reads a camera stored in a GLB as a view', async () => {
   const { declarations } = compile('main.rg', () => 'input shot: View3D = viewFile("m.glb")\nconst Output = shot');
   assert.throws(() => core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), {}).evaluate('main.rg#Output'), { code: 'RG304' });
 });
+
+test('a texture transform in a GLB moves, turns and scales the layout, and an image placed differently is left out', async () => {
+  const { decodeStill } = await import('../src/ingest.mjs');
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const picture = seed => textureFromPixels(2, 2, Buffer.from(Array.from({ length: 16 }, (_, at) => at % 4 === 3 ? 255 : (at * 37 + seed) % 256)));
+  const bank = { 'skin.png': picture(1), 'bumps.png': picture(90) };
+  const { declarations } = compile('main.rg', () => `input skin: Texture = textureFile("skin.png")
+input bumps: Texture = textureFile("bumps.png")
+const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1).namedPart("crate")`);
+  const before = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readTexture: path => bank[path] }).evaluate('main.rg#Output');
+  const bytes = Buffer.from(encodeGlb(meshBuffers(before), 'model'));
+  const length = bytes.readUInt32LE(12);
+  const read = edit => {
+    const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
+    const material = document.materials[0];
+    edit(material.pbrMetallicRoughness.baseColorTexture, material.normalTexture, document);
+    return importGlb(glb(document, bytes.subarray(28 + length)), undefined, image => decodeStill(image, 512), textureFromPixels);
+  };
+  const place = (reference, value) => { reference.extensions = { KHR_texture_transform: value }; };
+  const flat = part => part.uvs.flat();
+  const same = (actual, expected) => actual.forEach((value, axis) => near(value, expected[axis]));
+  const [plain] = read(() => {});
+  assert.ok(plain.texture && plain.normalMap);
+
+  // Scale, then offset: u' = 0.5 u + 0.25, v' = 0.25 v + 0.5, the same for both images.
+  const [scaled] = read((paint, bumps, document) => {
+    for (const reference of [paint, bumps]) place(reference, { offset: [0.25, 0.5], scale: [0.5, 0.25] });
+    document.extensionsRequired = ['KHR_texture_transform'];
+  });
+  assert.ok(scaled.texture && scaled.normalMap);
+  flat(plain).forEach(([u, v], at) => same(flat(scaled)[at], [0.5 * u + 0.25, 0.25 * v + 0.5]));
+
+  // A quarter turn after the scale: u' = v' scaled + offset, v' = -u scaled + offset.
+  const [turned] = read((paint, bumps) => {
+    for (const reference of [paint, bumps]) place(reference, { offset: [0.25, 0.75], rotation: Math.PI / 2, scale: [0.5, 0.25] });
+  });
+  flat(plain).forEach(([u, v], at) => same(flat(turned)[at], [0.25 * v + 0.25, -0.5 * u + 0.75]));
+
+  // The layout follows the paint image; a normal image placed another way, or on another coordinate set, is not read.
+  const [mixed] = read(paint => place(paint, { scale: [0.5, 0.5] }));
+  assert.ok(mixed.texture && !mixed.normalMap);
+  flat(plain).forEach(([u, v], at) => same(flat(mixed)[at], [0.5 * u, 0.5 * v]));
+  const [other] = read((paint, bumps) => place(bumps, { texCoord: 1 }));
+  assert.ok(other.texture && !other.normalMap);
+  assert.deepEqual(flat(other), flat(plain));
+
+  for (const value of [{ scale: [1] }, { rotation: 'half' }, { offset: [0, 1e9] }, 3]) {
+    assert.throws(() => read(paint => place(paint, value)), { code: 'RG443' }, JSON.stringify(value));
+  }
+});
