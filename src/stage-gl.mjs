@@ -38,7 +38,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec3 world = vec3(rotatedPosition.x, position.y, rotatedPosition.y) * scale + origin;
       vec2 rotated = yaw * normal.xz;
       vec3 n = vec3(rotated.x, normal.y, rotated.y);
-      baseTint = tint;
+      // A lit surface's color is made linear once per corner here, not once per pixel.
+      baseTint = lit ? mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), greaterThan(tint, vec3(0.04045))) : tint;
       lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
       surfaceValues = surface;
       glowLight = glow;
@@ -150,28 +151,28 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform ivec3 mapped;
     uniform sampler2D skyShine;
     out vec4 color;
-${conversions}    float sunShare(vec3 point, vec3 normal) {
+${conversions}    // The even share of the nine texels around one, in four lookups: each is placed a third of the way into
+    // the middle texel, so the blend counts the middle row and column once between two lookups.
+    float nine(highp sampler2DShadow depths, vec2 base, float size, float reference) {
+      vec4 at = vec4(base - 1.0 / 6.0, base + 7.0 / 6.0) / size;
+      return 0.25 * (texture(depths, vec3(at.xy, reference)) + texture(depths, vec3(at.zy, reference))
+        + texture(depths, vec3(at.xw, reference)) + texture(depths, vec3(at.zw, reference)));
+    }
+    float sunShare(vec3 point, vec3 normal) {
       vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
       vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
       float depth = 0.5 - dot(offset, toSun) / shadowRadius * 0.5;
       vec2 base = floor(cell);
-      // The depth texture compares in the sampler: a nearest-filtered lookup returns 1 where depth - 1 / shadowSize
-      // is at or in front of the stored depth, the same test as a fetch and compare, in one step.
+      // The depth texture compares in the sampler: a lookup returns 1 where depth - 1 / shadowSize is at or in
+      // front of the stored depth, and blends the four texels around it.
       float reference = depth - 1.0 / shadowSize;
+      if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0)))) return nine(shadowDepths, base, shadowSize, reference);
       float open = 0.0;
-      if (base.x >= 1.0 && base.y >= 1.0 && base.x < shadowSize - 1.0 && base.y < shadowSize - 1.0) {
-        vec2 at = (base + 0.5) / shadowSize;
-        float texel = 1.0 / shadowSize;
-        for (int dy = -1; dy <= 1; dy++) {
-          for (int dx = -1; dx <= 1; dx++) open += texture(shadowDepths, vec3(at + vec2(dx, dy) * texel, reference));
-        }
-        return open / 9.0;
-      }
       for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
           vec2 at = base + vec2(dx, dy);
-          if (at.x < 0.0 || at.y < 0.0 || at.x >= shadowSize || at.y >= shadowSize) open += 1.0;
-          else open += texture(shadowDepths, vec3((at + 0.5) / shadowSize, reference));
+          bool outside = any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(shadowSize)));
+          open += outside ? 1.0 : texture(shadowDepths, vec3((at + 0.5) / shadowSize, reference));
         }
       }
       return open / 9.0;
@@ -188,19 +189,13 @@ ${conversions}    float sunShare(vec3 point, vec3 normal) {
       if (along <= near) return 1.0;
       vec2 base = floor((vec2(dot(offset, spotRight), dot(offset, spotUp)) / (along * spotShape.x) * 0.5 + 0.5) * size);
       float reference = along / spotShape.y * (1.0 - 1.0 / size);
+      if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)))) return 1.0 - spotShape.w * (1.0 - nine(spotDepths, base, size, reference));
       float open = 0.0;
-      if (base.x >= 1.0 && base.y >= 1.0 && base.x < size - 1.0 && base.y < size - 1.0) {
-        vec2 middle = (base + 0.5) / size;
-        for (int dy = -1; dy <= 1; dy++) {
-          for (int dx = -1; dx <= 1; dx++) open += texture(spotDepths, vec3(middle + vec2(dx, dy) / size, reference));
-        }
-        return 1.0 - spotShape.w * (1.0 - open / 9.0);
-      }
       for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
           vec2 at = base + vec2(dx, dy);
-          if (at.x < 0.0 || at.y < 0.0 || at.x >= size || at.y >= size) open += 1.0;
-          else open += texture(spotDepths, vec3((at + 0.5) / size, reference));
+          bool outside = any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(size)));
+          open += outside ? 1.0 : texture(spotDepths, vec3((at + 0.5) / size, reference));
         }
       }
       return 1.0 - spotShape.w * (1.0 - open / 9.0);
@@ -209,7 +204,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     float lampShare(int i, vec3 toLamp, float distance) {
       vec4 shape = lampShape[i];
       if (distance >= shape.x) return 0.0;
-      float edge = max(0.0, 1.0 - pow(distance / shape.x, 4.0));
+      float near = distance / shape.x;
+      near *= near;
+      float edge = max(0.0, 1.0 - near * near);
       float share = edge * edge / max(distance * distance, 0.01);
       if (shape.w > 0.0) {
         float t = clamp((-dot(toLamp, lampToward[i]) - shape.y) / max(1e-6, shape.z - shape.y), 0.0, 1.0);
@@ -253,7 +250,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         color = vec4(tint * lighting, 1.0);
         return;
       }
-      vec3 albedo = toLinear(baseTint);
+      vec3 albedo = baseTint;
       if (textured) albedo *= toLinear(read(materialMap, sx, sy).rgb);
       vec3 n = normalize(worldNormal);
       vec3 plain = n;
@@ -276,44 +273,42 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
       vec3 openSky = mapped.z > 0 ? skyLight * read(shadeMap, sx, sy).r : skyLight;
-      if (surfaceValues.x < 0.0) {
+      bool matte = surfaceValues.x < 0.0;
+      float view = max(1e-4, dot(n, toEye));
+      float roughness = 1.0;
+      vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0);
+      if (matte) {
         result = albedo * (openSky + sunLight * facing);
-        for (int i = 0; i < lampCount; i++) {
-          vec3 toLamp = lampAt[i] - worldPoint;
-          float distance = length(toLamp);
-          toLamp /= distance;
-          float reaching = lampShare(i, toLamp, distance) * max(0.0, dot(n, toLamp));
-          if (reaching > 0.0) result += albedo * lampLight[i] * reaching * spotOpen(i, worldPoint, faceNormal);
-        }
       } else {
         vec2 scaled = mapped.x > 0 ? read(surfaceMap, sx, sy).bg : vec2(1.0);
         float metallic = surfaceValues.x * scaled.x;
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
         vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
-        float roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
-        float view = max(1e-4, dot(n, toEye));
-        vec3 base = mix(vec3(0.04), albedo, metallic);
+        roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
+        base = mix(vec3(0.04), albedo, metallic);
         vec2 fitted = texture(skyShine, vec2(roughness, view)).rg;
-        vec3 matte = albedo * (1.0 - metallic);
-        vec3 regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
+        dull = albedo * (1.0 - metallic);
+        regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
         float lost = 1.0 - fitted.x - fitted.y;
         vec4 start = vec4(albedo, 0.04);
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        result = (matte * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * openSky + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
-        if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, matte, base, regain) * sunLight * facing;
-        for (int i = 0; i < lampCount; i++) {
-          vec3 toLamp = lampAt[i] - worldPoint;
-          float distance = length(toLamp);
-          toLamp /= distance;
-          float lampCosine = dot(n, toLamp);
-          float reaching = lampShare(i, toLamp, distance);
-          if (reaching > 0.0 && lampCosine > 0.0) reaching *= spotOpen(i, worldPoint, faceNormal);
-          if (reaching > 0.0 && lampCosine > 0.0) {
-            result += direct(n, toEye, toLamp, lampCosine, view, roughness, matte, base, regain) * lampLight[i] * reaching * lampCosine;
-          }
+        result = (dull * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * openSky + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
+        if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
+      }
+      // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
+      for (int i = 0; i < lampCount; i++) {
+        vec3 toLamp = lampAt[i] - worldPoint;
+        float distance = length(toLamp);
+        toLamp /= distance;
+        float lampCosine = dot(n, toLamp);
+        float reaching = lampShare(i, toLamp, distance);
+        if (reaching > 0.0 && lampCosine > 0.0) {
+          float open = spotOpen(i, worldPoint, faceNormal);
+          result += matte ? albedo * lampLight[i] * (reaching * lampCosine) * open
+            : direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLight[i] * (reaching * open) * lampCosine;
         }
       }
       if (foggy) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
@@ -474,8 +469,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -485,7 +480,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int lampCount;', `const int lampCount = ${lamps};`)
         .replace('uniform bool shadowed;', `const bool shadowed = ${shadowed};`)
         .replace('uniform int spotCaster;', `const int spotCaster = ${spot};`)
-        .replace('uniform bool foggy;', `const bool foggy = ${foggy};`);
+        .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
+        // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
+        .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
+        .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
+        .replace('uniform float normalScale;', used[2] ? '$&' : 'const float normalScale = 0.0;')
+        .replace('uniform ivec3 mapped;', used[3] ? '$&' : 'const ivec3 mapped = ivec3(0);');
       variant = link(fixed(vertex), fixed(fragment), names);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
@@ -573,7 +573,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.activeTexture(unit);
     gl.bindTexture(gl.TEXTURE_2D, depths);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, size, size);
-    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
       [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
     gl.activeTexture(gl.TEXTURE0);
@@ -696,8 +696,31 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     const glow = light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
     const sceneFrame = glow?.frame ?? null;
+    const groups = Map.groupBy(objects, object => object.mesh);
+    const batches = [];
+    for (const [mesh, poses] of groups) {
+      const batch = geometry(mesh);
+      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
+      const components = poses.length * 6;
+      if (batch.transforms.length < components) {
+        batch.transforms = new Float32Array(components);
+        gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
+      }
+      graphics.stageInstances(poses, batch.transforms);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
+      batches.push([batch, poses.length]);
+    }
+    const used = [false, false, false, false];
+    for (const [{ ranges }] of batches) {
+      for (const range of ranges) {
+        used[0] ||= Boolean(range.texture);
+        used[1] ||= Boolean(range.soft);
+        used[2] ||= Boolean(light && range.normalMap);
+        used[3] ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
+      }
+    }
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1);
+      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -724,20 +747,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.uniform4fv(uniforms.lampShape, lamps.flatMap(lamp => lamp.toward
           ? [lamp.reach, Math.cos(lamp.angle * radians), Math.cos(lamp.angle * (1 - lamp.soft) * radians), 1] : [lamp.reach, 0, 0, 0]));
       }
-    }
-    const groups = Map.groupBy(objects, object => object.mesh);
-    const batches = [];
-    for (const [mesh, poses] of groups) {
-      const batch = geometry(mesh);
-      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
-      const components = poses.length * 6;
-      if (batch.transforms.length < components) {
-        batch.transforms = new Float32Array(components);
-        gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
-      }
-      graphics.stageInstances(poses, batch.transforms);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
-      batches.push([batch, poses.length]);
     }
     let triangles = 0;
     let calls = 0;
