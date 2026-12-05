@@ -71,7 +71,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | --- | --- | --- | --- |
 | V01 | Partial | Cuts, dissolves, trims, retimes, nesting in [compositor](../../test/compositor.test.mjs), [conformance](../../test/conformance.test.mjs) | Markers, easing curves, shot templates, camera sequencing as tracks |
 | V02 | Partial | Shaping, fallback fonts, safe areas, masks, captions in [typography](../../test/typography.test.mjs), [subtitles](../../test/subtitles.test.mjs), [masks](../../test/masks.test.mjs) | Parameterized landscape and portrait layouts for one composition |
-| V03 | Partial | Buses, automation, stems, peak and programme-loudness (LUFS) metering in [audio bus](../../test/audio-bus.test.mjs), [long audio](../../test/long-audio.test.mjs) | True-peak measurement; waveform editing |
+| V03 | Partial | Buses, automation, stems, sample-peak, true-peak (dBTP) and programme-loudness (LUFS) metering in [audio bus](../../test/audio-bus.test.mjs), [long audio](../../test/long-audio.test.mjs) | The loudness limiter holds sample peaks, not true peaks; waveform editing |
 | V04 | Partial | Checkpoints, cancel, resume, MP4, PNG, WAV in [recovery](../../test/recovery.test.mjs), [media](../../test/media.test.mjs); one named shot delivered as its own MP4 and WAV in [camera](../../test/camera.test.mjs) | Certified encoder matrix; no minimum FFmpeg version is established |
 | V05 | Verified (Linux) | [batch](../../test/batch.test.mjs) | — |
 | V06 | Verified (Linux, macOS, Windows) | [render quality](../../test/render-quality.test.mjs) | — |

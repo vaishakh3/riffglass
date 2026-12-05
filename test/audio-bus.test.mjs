@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createAudioMeter, describeAudioMeter, hearLoudness } from '../src/artifacts.mjs';
+import { createAudioMeter, describeAudioMeter, hearBetween, hearLoudness } from '../src/artifacts.mjs';
 import { core, hash, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -256,5 +256,33 @@ test('brings a film to a loudness target with one gain for master, stems and ran
   for (const level of ['-4', '-41', '14', 'loud']) {
     const refused = spawnSync(process.execPath, [cli, 'render', 'Sung', '--audio-only', '--loudness', level, '--project', root], { encoding: 'utf8' });
     assert.match(refused.stderr, /--loudness takes a level from -40 to -5 LUFS/, level);
+  }
+});
+
+test('true peak finds the level a sound reaches between its samples', () => {
+  const rate = 48_000;
+  const tone = (frequency, phase, level, seconds = 0.5) => Float64Array.from({ length: rate * seconds }, (_, at) => Math.min(1, at / 480) * level * Math.sin(2 * Math.PI * frequency * at / rate + phase));
+  // Each tone eases in over 10 ms: a tone that starts with a jump really does overshoot between samples.
+  const measure = (left, right = left, block = left.length) => {
+    const meter = createAudioMeter();
+    for (let at = 0; at < left.length; at += block) hearBetween(meter, left.subarray(at, at + block), right.subarray(at, at + block));
+    return describeAudioMeter(meter).truePeakDbtp;
+  };
+  const near = (value, expected, message) => assert.ok(Math.abs(value - expected) <= 0.25, `${message}: ${value} vs ${expected}`);
+  // EBU Tech 3341 case 17: a tone at a quarter of the sample rate, 45 degrees off, at half scale. Every sample lies
+  // 3 dB under the crests, so a sample peak reads -9.03 where the sound reaches -6.02.
+  const hidden = tone(rate / 4, Math.PI / 4, 0.5);
+  near(20 * Math.log10(Math.max(...hidden)), -9.03, 'The samples themselves');
+  near(measure(hidden)[0], -6.02, 'A tone whose crests fall between samples');
+  near(measure(tone(1000, 0, 0.5))[0], -6.02, 'A low tone reads its sample peak');
+  near(measure(tone(997, 0.1, 0.25))[0], -12.04, 'A quieter tone');
+  near(measure(tone(rate / 4, Math.PI / 4, 0.5), tone(1000, 0, 0.1))[1], -20, 'Each channel is read alone');
+  assert.deepEqual(measure(hidden, hidden, 37), measure(hidden), 'The reading does not depend on how the sound is cut into blocks.');
+  assert.deepEqual(measure(new Float64Array(4800)), [null, null]);
+  // What is written is what is read: samples past full scale are held there first.
+  assert.ok(measure(tone(1000, 0, 2))[0] >= 0);
+  for (const frequency of [3000, 8000, 15_000]) {
+    const peaks = [0, 0.4, 1.1].map(phase => measure(tone(frequency, phase, 0.5))[0]);
+    for (const peak of peaks) near(peak, -6.02, `${frequency} Hz`);
   }
 });

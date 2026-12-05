@@ -115,7 +115,47 @@ function levelsAt(index, { fades, curves }, levels) {
   levels[1] = right;
 }
 
-export const createAudioMeter = () => ({ samplePeak: [0, 0], clippedSamples: [0, 0], loudness: null });
+export const createAudioMeter = () => ({ samplePeak: [0, 0], clippedSamples: [0, 0], loudness: null, between: null });
+
+// Weights that rebuild the sound a quarter, a half and three quarters of the way between two samples from the twelve
+// samples around it, as ITU-R BS.1770-4 Annex 2 asks of a true-peak meter (four times the sample rate).
+const betweenTaps = [1, 2, 3].map(quarter => {
+  const taps = Array.from({ length: 12 }, (_, back) => {
+    const away = 6 - back - quarter / 4;
+    return Math.sin(Math.PI * away) / (Math.PI * away) * (0.5 + 0.5 * Math.cos(Math.PI * away / 6));
+  });
+  const sum = taps.reduce((total, tap) => total + tap, 0);
+  return taps.map(tap => tap / sum);
+});
+const betweenReach = Math.max(...betweenTaps.map(taps => taps.reduce((total, tap) => total + Math.abs(tap), 0)));
+
+// Adds written samples to the meter's true peak: the highest level the sound reaches on or between its samples.
+export function hearBetween(meter, left, right, count = left.length) {
+  meter.between ??= { past: [new Float64Array(12), new Float64Array(12)], at: 0, near: [0, 0], peak: [0, 0] };
+  const { past, near, peak } = meter.between;
+  let { at } = meter.between;
+  for (let i = 0; i < count; i++) {
+    for (let channel = 0; channel < 2; channel++) {
+      const value = Math.max(-1, Math.min(1, channel ? right[i] : left[i]));
+      const size = Math.abs(value);
+      past[channel][at] = value;
+      if (size > peak[channel]) peak[channel] = size;
+      // Only twelve samples that hold one loud enough can rebuild a level above the highest so far.
+      if (size * betweenReach > peak[channel]) near[channel] = 12;
+      if (near[channel] > 0) {
+        near[channel]--;
+        for (const taps of betweenTaps) {
+          let level = 0;
+          for (let back = 0; back < 12; back++) level += taps[back] * past[channel][(at - back + 12) % 12];
+          if (level < 0) level = -level;
+          if (level > peak[channel]) peak[channel] = level;
+        }
+      }
+    }
+    at = (at + 1) % 12;
+  }
+  meter.between.at = at;
+}
 
 // The two filters of ITU-R BS.1770 that weigh sound as hearing does: a high shelf, then a high-pass.
 function hearingFilters(sampleRate) {
@@ -172,12 +212,13 @@ function programmeLoudness(tenths) {
   return lufs(mean(heard.filter(energy => lufs(energy) > floor)));
 }
 
-export function describeAudioMeter({ samplePeak, clippedSamples, loudness }) {
+export function describeAudioMeter({ samplePeak, clippedSamples, loudness, between }) {
   const programme = loudness ? programmeLoudness(loudness.tenths) : null;
   return {
     samplePeak: samplePeak.map(value => Number(value.toFixed(9))),
     peakDbfs: samplePeak.map(value => value > 0 ? Number((20 * Math.log10(value)).toFixed(6)) : null),
     clippedSamples,
+    truePeakDbtp: (between?.peak ?? [0, 0]).map(value => value > 0 ? Number((20 * Math.log10(value)).toFixed(2)) : null),
     loudnessLufs: programme === null ? null : Number(programme.toFixed(2)),
   };
 }
@@ -268,6 +309,7 @@ function mixPcm(timeline, sampleRate, first, last, { bus, meter, gain = 1, limit
   if (meter) {
     const silence = left ? null : new Float64Array(count);
     hearLoudness(meter, sampleRate, left ?? silence, right ?? silence, count);
+    hearBetween(meter, left ?? silence, right ?? silence, count);
   }
   if (!left) return pcm;
   for (let i = 0; i < count; i++) {
