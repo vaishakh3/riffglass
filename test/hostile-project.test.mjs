@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { build } from '../src/jobs.mjs';
+import { installPackages } from '../src/packages.mjs';
 import { loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -163,4 +164,58 @@ test('a built web game asks the network for nothing and is not allowed to', {
     }
     await page.close();
   }
+});
+
+test("a stranger's package archive cannot write outside the project or over its own files", t => {
+  const { home, root } = stranger(t);
+  const good = {
+    format: 'riffglass.package/1', name: 'kit', version: '1.0.0', license: 'MIT', entry: 'lib.rg',
+    files: { 'lib.rg': 'pub fn tall() -> Length { return 2m }\n' },
+  };
+  writeFileSync(join(root, 'riffglass.json'), JSON.stringify({ format: 1, entry: 'main.rg', dependencies: { kit: 'kit.rgpack' } }));
+  const install = archive => {
+    writeFileSync(join(root, 'kit.rgpack'), typeof archive === 'string' ? archive : JSON.stringify(archive));
+    try {
+      installPackages(root);
+    } catch (error) {
+      if (!/^RG\d+$/.test(error.code)) throw error;
+      return error.code;
+    }
+  };
+  assert.equal(install(good), undefined);
+  const lock = readFileSync(join(root, 'riffglass.lock.json'));
+  const withFiles = files => ({ ...good, files: { ...good.files, ...files } });
+  const hostile = {
+    'a climbing source name': withFiles({ '../../outside/x.rg': '' }),
+    'an absolute source name': withFiles({ [`${home}/outside/x.rg`.replace(/\\/g, '/')]: '' }),
+    'a Windows source name': withFiles({ '..\\..\\outside\\x.rg': '' }),
+    'a drive name': withFiles({ 'C:/x.rg': '' }),
+    'a Windows device name': withFiles({ 'CON.rg': '' }),
+    'a Windows device folder': withFiles({ 'nul/a.rg': '' }),
+    'two names apart from case': withFiles({ 'Lib.rg': '' }),
+    'a climbing entry': { ...good, entry: '../lib.rg' },
+    'a climbing package name': { ...good, name: '../kit' },
+    'too many sources': withFiles(Object.fromEntries(Array.from({ length: 200 }, (_, index) => [`f${index}.rg`, '']))),
+    'an oversized source': withFiles({ 'big.rg': 'x'.repeat(300_000) }),
+    'an oversized archive': 'x'.repeat(5 * 1024 * 1024),
+    'deeply nested JSON': '['.repeat(1_000_000) + ']'.repeat(1_000_000),
+    'a source outside the table': withFiles({ 'lib.rg': 'use "../main.rg"\npub fn tall() -> Length { return 2m }\n' }),
+  };
+  for (const [what, archive] of Object.entries(hostile)) {
+    assert.match(install(archive) ?? 'installed', /^RG\d+$/, what);
+    assert.deepEqual(readdirSync(join(home, 'outside')), [], what);
+    assert.deepEqual(readFileSync(join(root, 'riffglass.lock.json')), lock, what);
+  }
+  if (process.platform !== 'win32') {
+    rmSync(join(root, 'packages'), { recursive: true, force: true });
+    symlinkSync(join(home, 'outside'), join(root, 'packages'));
+    assert.equal(install(good), 'RG401');
+    assert.deepEqual(readdirSync(join(home, 'outside')), []);
+  }
+});
+
+test('a project path may not use a name Windows keeps for a device', t => {
+  const { root, source } = stranger(t);
+  assert.equal(refused(root, source, '"assets/creek-crossing.glb"', '"assets/aux.glb"')?.code, 'RG401');
+  assert.equal(refused(root, source, '"assets/creek-crossing.glb"', '"com1/creek.glb"')?.code, 'RG401');
 });
