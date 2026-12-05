@@ -11,7 +11,7 @@ import test from 'node:test';
 import { jobHistory } from '../src/mcp/history.mjs';
 import { projectJobs } from '../src/mcp/jobs.mjs';
 import { liveProcess, processStart } from '../src/mcp/lease.mjs';
-import { json } from '../src/project.mjs';
+import { json, replace } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const sessionScript = fileURLToPath(new URL('./fixtures/job-session.mjs', import.meta.url));
@@ -343,7 +343,7 @@ test('resumes a batch after its session is killed, reusing delivered variants, a
     }
   }, 'The batch never reached its second variant.', 120_000).catch(error => {
     // A new error, because the test reporter prints the stack, which keeps the message the error was made with.
-    throw new Error(`${error.message} Batch folder ${existsSync(batch) ? `held ${readdirSync(batch).join(', ') || 'nothing'}` : 'was never created'}; states seen: ${seen.join(' → ') || 'none'}.`, { cause: error });
+    throw new Error(`${error.message} Batch folder ${existsSync(batch) ? `held ${readdirSync(batch).join(', ') || 'nothing'}` : 'was never created'}; states seen: ${seen.join(' → ') || 'none'}; job: ${JSON.stringify((() => { try { return open(t, root).status(running.id); } catch (failed) { return String(failed); } })()).slice(0, 600)}.`, { cause: error });
   });
   const quick = join(root, partial.variants[0].delivery.output);
   const bytes = readFileSync(quick);
@@ -392,4 +392,15 @@ test('reads a process start time under the reduced environment of an MCP host', 
   t.diagnostic(`Start lookup on ${process.platform}: full environment ${full.ms} ms, host environment ${host.ms} ms${host.answered ? '' : ' with no answer'}.`);
   assert.ok(host.answered, 'The lookup gave no answer.');
   assert.ok(host.ms < 3000, `The lookup took ${host.ms} ms.`);
+});
+
+test('replacing a file waits out a program that holds it open, and gives up on any other failure', () => {
+  const held = Object.assign(new Error('held'), { code: 'EPERM' });
+  let calls = 0;
+  assert.equal(replace('from', 'to', (from, to) => { if (++calls < 3) throw held; return `${from}>${to}`; }), 'from>to');
+  assert.equal(calls, 3);
+  const gone = Object.assign(new Error('gone'), { code: 'ENOENT' });
+  calls = 0;
+  assert.throws(() => replace('from', 'to', () => { calls++; throw gone; }), gone);
+  assert.equal(calls, 1);
 });
