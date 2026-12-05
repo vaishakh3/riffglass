@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { build } from '../src/jobs.mjs';
 import { loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 
 // A project from a stranger, in a folder with a file beside it that the project has no business touching.
 function stranger(t, template = 'asset') {
@@ -54,6 +57,22 @@ test("a stranger's source cannot run without end or outgrow its limits", t => {
     else assert.equal(error.code, code, `${what}: ${error.message}`);
     assert.ok(performance.now() - started < 20_000, `${what} took ${Math.round(performance.now() - started)} ms to stop`);
   }
+});
+
+test("a stranger's source cannot take the machine's memory by building mesh without end", { timeout: 120_000 }, t => {
+  const { root, source } = stranger(t);
+  const body = '    var posts: List<Mesh> = []';
+  // 512 balls of about 2,000 faces each, then turned copies of the lot kept in a list.
+  writeFileSync(join(root, 'main.rg'), source.replace(body, `    var row: List<Mesh> = []
+    for turn in range(512) { row = row.append(sphere(1m, 64)) }
+    let slab = merge(row)
+    var kept = [slab]
+    for turn in range(4000) { kept = kept.append(slab.rotate(1deg * turn, 0deg, 0deg)) }
+${body}`));
+  // Before mesh work was charged for, this ran for two minutes and ended with Node.js out of memory at 4 GiB.
+  const run = spawnSync(process.execPath, ['--max-old-space-size=2048', cli, 'build', '--project', root, '--json'], { encoding: 'utf8', timeout: 100_000 });
+  assert.equal(run.status, 1, run.stderr.slice(0, 400));
+  assert.equal(JSON.parse(run.stderr.trim() || run.stdout.trim()).code, 'RG303');
 });
 
 test("a stranger's source cannot read or write outside its project", { skip: process.platform === 'win32' && 'needs symbolic links' }, t => {
