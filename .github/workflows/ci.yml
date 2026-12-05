@@ -34,6 +34,14 @@ jobs:
           RIFFGLASS_MCP_HTTP_TEST: '1'
           RIFFGLASS_STUDIO_TEST: '1'
           RIFFGLASS_INSTALL_TEST: '1'
+      - name: Package and launch desktop games on Linux
+        if: matrix.node == 24
+        run: |
+          sudo apt-get install -y xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node --test test/desktop.test.mjs
+        env:
+          RIFFGLASS_DESKTOP_TEST: '1'
       - name: Playground in Firefox and WebKit
         if: matrix.node == 24
         run: |

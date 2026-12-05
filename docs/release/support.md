@@ -37,7 +37,7 @@ Games need WebGL 2. Touch controls and 320-pixel layouts are checked in Chromium
 | --- | --- | --- |
 | macOS arm64 (macOS 13 or later) | macOS 15 | Ad-hoc signed, not notarized |
 | Windows x64 | Windows Server 2025 | Unsigned |
-| Linux | — | Not offered |
+| Linux x64 | Ubuntu (GitHub runner), under a virtual display with unprivileged user namespaces allowed | Unsigned `.tar.gz`; see the sandbox note in [desktop.md](../desktop.md) |
 
 ## Reproducible output
 
