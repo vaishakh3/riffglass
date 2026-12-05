@@ -638,6 +638,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
   };
   const job = renderJob(project, prepared, options, profile);
   const batch = [];
+  const plain = [];
   let reusedFrames = 0;
   async function flush() {
     const rendered = await browser.render(batch.map(entry => entry.scene));
@@ -657,11 +658,24 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
         if (batch.length && batch[0].scene.kind !== scene.kind) await flush();
         batch.push({ index, scene });
         if (batch.length === 8) await flush();
-      } else job.write(index, framePng(scene, width, height));
+      } else plain.push(index);
     }
     if (batch.length) await flush();
   } finally {
     await browser.close();
   }
+  // Frames WebGL cannot draw (layered pictures, say) come from the film renderer, shared among cores like any other render.
+  let drawn = new Set();
+  if (plain.length) {
+    const began = performance.now();
+    job.write(plain[0], framePng(job.sample(plain[0]), width, height));
+    drawn.add(plain[0]);
+    const { quality } = prepared.details;
+    if (quality.spatial === 1 && quality.temporal === 1 &&
+        ((performance.now() - began) * (plain.length - 1) > 3000 || Number(process.env.RIFFGLASS_RENDER_WORKERS) >= 2)) {
+      drawn = drawTogether(project, prepared, plain.slice(1), (index, bytes) => job.write(index, bytes)).add(plain[0]);
+    }
+  }
+  for (const index of plain) if (!drawn.has(index)) job.write(index, framePng(job.sample(index), width, height));
   return { ...job.finish(), reusedFrames, browserStarted: true };
 }

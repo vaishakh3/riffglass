@@ -58,10 +58,44 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     return overlays.get(text);
   }
 
+  // PNG encoding is most of a delivered frame's time. canvas.toBlob does it on the page's own thread, one frame
+  // after another; a copy of the picture handed to a worker is encoded there, to the same bytes, several at once.
+  const encoders = [];
+  const encoding = new Map();
+  let encoded = 0;
+  try {
+    const address = URL.createObjectURL(new Blob([`onmessage = async ({ data: { id, bitmap } }) => {
+      try {
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
+        postMessage({ id, blob: await canvas.convertToBlob({ type: 'image/png' }) });
+      } catch (error) { postMessage({ id, failed: String(error) }); }
+    };`], { type: 'text/javascript' }));
+    for (let index = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1)); index > 0; index--) {
+      const worker = new Worker(address);
+      const settle = (id, blob, failed) => {
+        const [resolve, reject] = encoding.get(id) ?? [];
+        encoding.delete(id);
+        if (blob) resolve(blob);
+        else reject?.(new Error(failed ?? 'PNG encoding returned an empty frame.'));
+      };
+      worker.onmessage = ({ data }) => settle(data.id, data.blob, data.failed);
+      worker.onerror = event => { for (const id of [...encoding.keys()]) settle(id, undefined, event.message); };
+      encoders.push(worker);
+    }
+  } catch { encoders.length = 0; }
+
   async function encodePng(canvas) {
-    const bytes = await new Promise((resolve, reject) => {
+    const bytes = await (encoders.length ? (async () => {
+      const bitmap = await createImageBitmap(canvas);
+      const id = encoded++;
+      return new Promise((resolve, reject) => {
+        encoding.set(id, [resolve, reject]);
+        encoders[id % encoders.length].postMessage({ id, bitmap }, [bitmap]);
+      });
+    })() : new Promise((resolve, reject) => {
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding returned an empty frame.')), 'image/png');
-    });
+    }));
     const data = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -131,7 +165,10 @@ export async function openOfflineWebGL(width, height, executablePath) {
 
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, executablePath });
+    // Headless Chrome on Linux draws in software unless asked for the graphics card.
+    const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
+    browser = await chromium.launch({ headless: true, executablePath,
+      args: card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
     const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer});`;
     async function newRenderer() {
       const page = await browser.newPage();

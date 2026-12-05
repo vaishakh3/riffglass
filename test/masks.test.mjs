@@ -152,3 +152,18 @@ test('matches the Studio preview and masked frame in WebGL delivery after cache 
   assert.equal(reused.browserStarted, false);
   assert.equal(reused.reusedFrames, 1);
 });
+
+test('layered frames of a WebGL delivery are the same bytes drawn on one core or shared among several', {
+  skip: !process.env.RIFFGLASS_CHROME,
+}, async t => {
+  const frames = async workers => {
+    const { root, project } = fixture(t);
+    process.env.RIFFGLASS_RENDER_WORKERS = workers;
+    t.after(() => delete process.env.RIFFGLASS_RENDER_WORKERS);
+    const delivery = await renderWebGL(project, project.target('Feather'), { size: '128x72', range: '0:6', pngOnly: true, chrome: process.env.RIFFGLASS_CHROME });
+    return Array.from({ length: 6 }, (_, index) => readFileSync(join(root, delivery.sequence, `frame-${String(index).padStart(6, '0')}.png`)).toString('base64'));
+  };
+  const alone = await frames('1');
+  assert.equal(alone.length, 6);
+  assert.deepEqual(await frames('3'), alone);
+});
