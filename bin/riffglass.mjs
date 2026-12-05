@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -37,6 +38,7 @@ Usage: riffglass <command> [target] [options]
   mcp                   Serve MCP for a local project over stdio or Streamable HTTP
   lsp                   Serve the source editor protocol for a local project over stdio
   studio                Open the local authoring workspace in a browser
+  doctor                Check what this machine can do; --out writes a report to attach to a bug
 
 Options:
   --project <directory>  Use this project (working directory by default)
@@ -44,7 +46,7 @@ Options:
   --json                 Print machine-readable results or diagnostics
   --dry-run              Print what migrate would change, as a diff, without writing
   --check                Check formatting or preflight render settings without writes
-  --out <path>          Set a capture alias (default takes/final.take) or a new .rgsave output
+  --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
   --first <number>       Set the first image number for ingest-sequence (default 0)
@@ -128,7 +130,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -143,9 +145,9 @@ try {
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (command === 'migrate-save' && option === 'out') :
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') :
         command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
-        (command === 'demo' && ['size', 'png-only'].includes(option)) || (localHost && option === 'chrome');
+        (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
     for (const option of ['allow-write', 'allow-jobs', 'allow-gpu']) {
@@ -193,10 +195,16 @@ try {
     if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
     }
-    if (values.chrome !== undefined && !localHost && values.renderer !== 'webgl') {
+    if (values.chrome !== undefined && !localHost && command !== 'doctor' && values.renderer !== 'webgl') {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
     }
-    if (command === 'init') {
+    if (command === 'doctor') {
+      const { doctor, doctorText } = await import('../src/doctor.mjs');
+      const found = await doctor(values.project ?? '.', { chrome: values.chrome });
+      if (values.out) writeFileSync(resolve(values.out), `${JSON.stringify(found, null, 2)}\n`);
+      report(found, doctorText(found) + (values.out ? `\n\nReport written to ${values.out}. It holds no source and no environment variables.` : ''));
+      if (!found.ok) process.exitCode = 1;
+    } else if (command === 'init') {
       const created = initializeProject(name ?? values.project ?? '.', values.template);
       report(created, `Created ${created.template} project in ${created.output}`);
     } else if (command === 'fmt') {

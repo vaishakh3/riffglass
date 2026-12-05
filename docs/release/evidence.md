@@ -101,7 +101,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | N01 | Missing | Host calls are rejected by the language | Trust decision and sandbox |
 | N02 | Partial | Size limits, path checks, digest checks on archives and media | Security contact and patch process |
 | N03 | Verified (Linux, macOS); Partial (Windows) | See job recovery below | Windows encoder-interruption case |
-| N04 | Partial | Everything runs locally; there is no telemetry | Support bundle |
+| N04 | Partial | Everything runs locally; there is no telemetry. `riffglass doctor --out` writes a [report](../../test/doctor.test.mjs) of versions and host with no source, environment or home path | Logs of a failed job in the report; run on macOS and Windows only by CI |
 | N05 | Partial | Benchmarks under [docs/benchmarks](../benchmarks/README.md) | Per-stage profiles and budgets |
 
 ## Job recovery (N03, V04, A05, D05)
