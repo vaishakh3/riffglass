@@ -1233,7 +1233,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
       if (record.relief) bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
-      const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal)) : 1;
+      const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;
       if (record.surface) {
@@ -1270,6 +1270,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         readTexel(texel, record.shadeMap, record.shadePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.shadeMap));
         open = texel[0] / 255;
       }
+      shader.pane = record.opacity < 1;
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
       const { opacity } = record;
       if (glare) {
@@ -1439,7 +1440,8 @@ export function createGraphics(shapeFilmText, skyTable) {
 
   // Lowers each cell of a square depth grid that a triangle covers to the triangle's depth there. Corners are
   // [column, row, depth], or [column, row, 1 / distance] with a reach, for depths stored as distance / reach.
-  function nearest(depths, size, a, b, c, reach = 0) {
+  // With `marks`, each cell this triangle comes nearest in also takes `mark`.
+  function nearest(depths, size, a, b, c, reach = 0, marks, mark) {
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (Math.abs(area) < 1e-10) return;
     const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5));
@@ -1460,7 +1462,10 @@ export function createGraphics(shapeFilmText, skyTable) {
         if (wa < -1e-9 || wb < -1e-9 || wc < -1e-9) continue;
         const along = wa * a2 + wb * b2 + wc * c2;
         const depth = reach ? Math.min(1, 1 / along / reach) : along;
-        if (depth < depths[row + x]) depths[row + x] = depth;
+        if (depth < depths[row + x]) {
+          depths[row + x] = depth;
+          if (marks) marks[row + x] = mark;
+        }
       }
     }
   }
@@ -1475,23 +1480,29 @@ export function createGraphics(shapeFilmText, skyTable) {
         const offset = minus(corner, center);
         return [(dot(offset, right) / radius * 0.5 + 0.5) * size, (dot(offset, up) / radius * 0.5 + 0.5) * size, 0.5 - dot(offset, toSun) / deep * 0.5];
       };
+      let veil;
       for (const object of scene.objects) {
         const sine = Math.sin(object.yaw * Math.PI / 180);
         const cosine = Math.cos(object.yaw * Math.PI / 180);
-        for (const part of object.mesh) if (!part.opacity) for (const face of faces(part)) {
+        for (const part of object.mesh) for (const face of faces(part)) {
           const corners = face.points.map(([x, y, z]) => place([
             (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
             (z * cosine - x * sine) * object.scale + object.position[2]]));
-          for (let i = 1; i < corners.length - 1; i++) nearest(depths, size, corners[0], corners[i], corners[i + 1]);
+          // A see-through part goes to the veil: the nearest such part in each cell, and the share of light it lets by.
+          if (part.opacity && !veil) veil = { depths: new Float32Array(size * size).fill(Infinity), passes: new Float32Array(size * size).fill(1) };
+          for (let i = 1; i < corners.length - 1; i++) {
+            if (part.opacity) nearest(veil.depths, size, corners[0], corners[i], corners[i + 1], 0, veil.passes, 1 - part.opacity);
+            else nearest(depths, size, corners[0], corners[i], corners[i + 1]);
+          }
         }
       }
       // One cell's width, as a share of the depth range.
-      return { depths, place, offset: radius / size * 0.5, slack: radius / deep / size };
+      return { depths, veil, place, offset: radius / size * 0.5, slack: radius / deep / size };
     });
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
     // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
-    function lit(point, normal) {
-      for (const [index, { depths, place, offset, slack }] of maps.entries()) {
+    function lit(point, normal, pane) {
+      for (const [index, { depths, veil, place, offset, slack }] of maps.entries()) {
         const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
         const [column, row] = [Math.floor(x), Math.floor(y)];
         if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
@@ -1514,7 +1525,17 @@ export function createGraphics(shapeFilmText, skyTable) {
             if (depth - slack - (Math.abs(dx) + 0.5) * across - (Math.abs(dy) + 0.5) * upward <= here) open++;
           }
         }
-        return open / 9;
+        // A see-through surface takes solid shadows only: its own veil would mark it.
+        if (!veil || !open || pane) return open / 9;
+        // Light that reaches the point through see-through parts keeps the share the nearest one lets by, cell by cell.
+        let through = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const [u, v] = [column + dx, row + dy];
+            through += u < 0 || v < 0 || u >= size || v >= size || depth - 2 * slack <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
+          }
+        }
+        return open / 9 * through / 9;
       }
     }
     return { ...frame, depths: maps.at(-1).depths, lit };
@@ -1543,7 +1564,7 @@ export function createGraphics(shapeFilmText, skyTable) {
   function lampShadowMap(scene, lamp) {
     if (lamp.toward) return spotShadowMap(scene, spotFrame(lamp));
     const faces = lampFrames(lamp).map(frame => spotShadowMap(scene, frame));
-    return { lit: (point, normal) => faces[lampFace(point[0] - lamp.at[0], point[1] - lamp.at[1], point[2] - lamp.at[2])].lit(point, normal) };
+    return { lit: (point, normal, pane) => faces[lampFace(point[0] - lamp.at[0], point[1] - lamp.at[1], point[2] - lamp.at[2])].lit(point, normal, pane) };
   }
 
   // Distance along a spot's aim to the nearest surface in each cell of its view, as a share of its reach.
@@ -1556,10 +1577,12 @@ export function createGraphics(shapeFilmText, skyTable) {
     };
     const cell = ([x, y, along]) => [(x / (along * spread) * 0.5 + 0.5) * size, (y / (along * spread) * 0.5 + 0.5) * size, 1 / along];
     const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
+    let veil;
     for (const object of scene.objects) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
-      for (const part of object.mesh) if (!part.opacity) for (const face of faces(part)) {
+      for (const part of object.mesh) for (const face of faces(part)) {
+        if (part.opacity && !veil) veil = { depths: new Float32Array(size * size).fill(1), passes: new Float32Array(size * size).fill(1) };
         const points = face.points.map(([x, y, z]) => seen([
           (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
           (z * cosine - x * sine) * object.scale + object.position[2]]));
@@ -1577,12 +1600,35 @@ export function createGraphics(shapeFilmText, skyTable) {
         for (let i = 1; i < corners.length - 1; i++) {
           const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
           // 1 / distance is what runs evenly across the view.
-          nearest(depths, size, a, b, c, reach);
+          if (part.opacity) nearest(veil.depths, size, a, b, c, reach, veil.passes, 1 - part.opacity);
+          else nearest(depths, size, a, b, c, reach);
         }
       }
     }
     // The share of nine neighbouring cells that see the spot from a point, moved off its surface by two cells' width there.
-    function lit(point, normal) {
+    // The share of light the nearest see-through part lets by to a point, over the same nine cells.
+    function through(point, normal) {
+      const first = dot(minus(point, at), toward);
+      if (first <= near) return 1;
+      const offset = first * spread / size * 4;
+      const [x, y, along] = seen([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+      if (along <= near) return 1;
+      const [column, row] = [Math.floor((x / (along * spread) * 0.5 + 0.5) * size), Math.floor((y / (along * spread) * 0.5 + 0.5) * size)];
+      const reference = along / reach * (1 - 2 / size);
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const [u, v] = [column + dx, row + dy];
+          sum += u < 0 || v < 0 || u >= size || v >= size || reference <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
+        }
+      }
+      return sum / 9;
+    }
+    function lit(point, normal, pane) {
+      const open = solid(point, normal);
+      return veil && open && !pane ? open * through(point, normal) : open;
+    }
+    function solid(point, normal) {
       const first = dot(minus(point, at), toward);
       if (first <= near) return 1;
       const offset = first * spread / size * 4;
@@ -1947,7 +1993,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         const step = Math.max(0, Math.min(1, (-dot(toLamp, lamp.toward) - lamp.cone) / Math.max(1e-6, lamp.inner - lamp.cone)));
         share *= step * step * (3 - 2 * step);
       }
-      if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet));
+      if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet, shade.pane));
       return share;
     }
     let facet;
