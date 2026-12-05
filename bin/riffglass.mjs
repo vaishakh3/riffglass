@@ -7,6 +7,7 @@ import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
 import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderWebGL, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
+import { creditReport, creditText } from '../src/credits.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
 const template = templateDirectory('rover-rally');
@@ -34,6 +35,7 @@ Usage: riffglass <command> [target] [options]
   export-subtitles <video>  Export WebVTT and SRT without rendering pictures
   bundle                Bundle a reusable package from riffglass.package.json
   deps                  Verify and install manifest dependencies from local archives
+  credits               List the outside files and packages the project uses with their licenses; --check fails on a file with no credit
   demo                  Build, capture and render the bundled Rover Rally sample
   mcp                   Serve MCP for a local project over stdio or Streamable HTTP
   lsp                   Serve the source editor protocol for a local project over stdio
@@ -45,7 +47,7 @@ Options:
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
   --dry-run              Print what migrate would change, as a diff, without writing
-  --check                Check formatting or preflight render settings without writes
+  --check                Check formatting, render settings or credits without writes
   --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for grid or 3D capture
@@ -130,7 +132,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -160,8 +162,8 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
-    if (!['fmt', 'render', 'render-batch'].includes(command) && values.check !== undefined) {
-      throw new Diagnostic('RG000', '--check is only available for fmt, render and render-batch.');
+    if (!['fmt', 'render', 'render-batch', 'credits'].includes(command) && values.check !== undefined) {
+      throw new Diagnostic('RG000', '--check is only available for fmt, render, render-batch and credits.');
     }
     for (const option of ['profile', 'runtime', 'offline']) {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
@@ -289,6 +291,12 @@ try {
       const project = loadProject(directory, sources);
       const buildables = [...project.program.exports.values()].filter(item => item.type !== 'Video');
       switch (command) {
+        case 'credits': {
+          const found = creditReport(project);
+          report(found, creditText(found));
+          if (values.check && (found.uncredited.length || found.unused.length)) process.exitCode = 1;
+          break;
+        }
         case 'check': {
           const item = name && project.target(name);
           const plan = item && project.plan(item);

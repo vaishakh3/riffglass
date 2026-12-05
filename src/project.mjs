@@ -382,6 +382,27 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
   return { ...take, samples, scene: renderedScene, ...(audio && { audio }) };
 }
 
+const licenseName = /^[A-Za-z0-9.+() -]{1,128}$/;
+const creditText = value => typeof value === 'string' && value.length >= 1 && value.length <= 300 && !/[\u0000-\u001f\u007f]/.test(value);
+
+// riffglass.json may name the project's own license and author, and credit each outside file the project uses.
+function projectCredits(manifest) {
+  const bad = message => { throw new Diagnostic('RG403', message); };
+  const { license, author, credits = {} } = manifest;
+  if (license !== undefined && (typeof license !== 'string' || !licenseName.test(license))) bad('riffglass.json license is a license name or SPDX expression of up to 128 letters, digits, spaces and . + ( ) -.');
+  if (author !== undefined && !creditText(author)) bad('riffglass.json author is one line of up to 300 characters.');
+  if (credits === null || typeof credits !== 'object' || Array.isArray(credits) || Object.keys(credits).length > 1024) bad('riffglass.json credits maps up to 1,024 project file paths to their credit.');
+  const fields = ['title', 'author', 'license', 'source'];
+  for (const [path, credit] of Object.entries(credits)) {
+    if (!relativePath(path)) bad(`riffglass.json credits: ${JSON.stringify(path)} is not a path inside the project.`);
+    if (credit === null || typeof credit !== 'object' || Array.isArray(credit) || Object.keys(credit).some(name => !fields.includes(name)) ||
+        Object.values(credit).some(value => !creditText(value)) || typeof credit.license !== 'string' || !licenseName.test(credit.license)) {
+      bad(`riffglass.json credits for ${path} needs a license, and may give a title, author and source, each one line of up to 300 characters.`);
+    }
+  }
+  return { license, author, files: credits };
+}
+
 export function loadProject(directory, sources = new Map(), {
   overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic, packagePaths,
 } = {}) {
@@ -395,6 +416,7 @@ export function loadProject(directory, sources = new Map(), {
   if (manifest.language !== undefined && manifest.language !== language) {
     throw new Diagnostic('RG403', `This project uses language ${JSON.stringify(manifest.language)}. Riffglass ${version} reads language ${language}.`);
   }
+  const credits = projectCredits(manifest);
   const budgets = manifest.budgets ?? {};
   const budgetNames = ['triangles', 'parts', 'textures'];
   if (budgets === null || typeof budgets !== 'object' || Array.isArray(budgets) ||
@@ -621,7 +643,11 @@ export function loadProject(directory, sources = new Map(), {
       const control = declaration.control;
       return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
     }) : undefined;
-    return { item, value, fps, evaluator, language, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
+    // Who made the work and the files it uses. Like translations, this changes what is written beside an output, not the work itself.
+    const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
+    const legal = credits.license || credits.author || used.length
+      ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
+    return { item, value, fps, evaluator, language, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

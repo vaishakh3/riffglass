@@ -300,6 +300,10 @@ Configure your MCP host to launch that command over stdio. For a host that uses 
 
 Open a Riffglass project with the repository's VS Code extension for syntax highlighting, live unit errors, type hovers, and cross-file navigation and rename. The extension uses the same compiler as the CLI. Other editors can launch `riffglass lsp --project /path/to/project` over stdio. [Setup and editor tests](docs/editor.md)
 
+## Credit what you use
+
+Name the project's license and author in `riffglass.json`, and the license of each outside model, image, sound or font. Riffglass writes them beside every output and into a GLB's copyright field, and `riffglass credits --check` fails while a used file has no credit. See [Licenses and credits](docs/credits.md).
+
 ## Reuse code across projects
 
 Publish typed Riffglass modules to a local archive with `riffglass bundle`. Install and pin them with `riffglass deps`, then import them with `use "@package-name"`. The compiler verifies the archive bytes and builds from the pin offline. [Package walkthrough and provenance](docs/packages.md)
