@@ -167,7 +167,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
-    tool(server, 'riffglass_fixes', 'List checked replacements for the project’s current unknown-name error. Pass a draft to check unsaved text. Nothing is written.',
+    tool(server, 'riffglass_fixes', 'List checked edits for the project’s current error: a misspelled name or member, a match missing arms, a call missing a plain argument, or a bare number that needs a unit. Pass a draft to check unsaved text. Nothing is written.',
       z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), readOnly, args => result(project.fixes(args.draft)));
     tool(server, 'riffglass_trace', 'Play a grid or stage game through a project JSON input script and return, for up to 256 ticks, the keys held, each state field that changed with its value before and after, the events emitted and the step time. A step that fails ends the trace with its error and the state it was given. Nothing is written.',
       targetInput.extend({ input: z.string().min(1).max(1024), first: z.number().int().min(1).max(10_000_000).optional(), last: z.number().int().min(1).max(10_000_000).optional() }),

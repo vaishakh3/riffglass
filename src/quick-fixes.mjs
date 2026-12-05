@@ -128,10 +128,35 @@ export function argumentFix(error, text) {
 
 // Every fix on offer for a diagnostic. `check(path, text)` compiles the project with that file replaced and returns
 // the diagnostic that remains, if any.
+const units = { Length: 'm', Time: 's', Angle: 'deg' };
+
+// The edit that gives a bare number the unit its place asks for: `box(0.08, …)` where a length belongs, or `span / 2 + 3`.
+// The number is taken to be in meters, seconds or degrees; the title says so, since it may have been meant otherwise.
+export function unitFix(error, text) {
+  if (text === undefined) return null;
+  let wanted;
+  let at = error.location;
+  if (error.code === 'RG204') wanted = /^Expected (Length|Time|Angle), found (?:Int|Float)\.$/.exec(error.message)?.[1];
+  else if (error.code === 'RG207') {
+    const sides = error.notes?.map(note => /^(?:Left|Right) operand at (\d+):(\d+) has type (\w+)\.$/.exec(note));
+    if (!/^Operator [+-] cannot combine /.test(error.message) || sides?.length !== 2 || !sides.every(Boolean)) return null;
+    const bare = sides.filter(side => ['Int', 'Float'].includes(side[3]));
+    wanted = sides.find(side => Object.hasOwn(units, side[3]))?.[3];
+    if (bare.length !== 1) return null;
+    at = { line: Number(bare[0][1]), column: Number(bare[0][2]) };
+  }
+  if (!wanted) return null;
+  const offset = offsetOf(text, at);
+  const number = offset < 0 ? null : /^\d+(?:\.\d+)?(?![\w.])/.exec(text.slice(offset))?.[0];
+  if (!number || /[\w.]/.test(text[offset - 1] ?? '')) return null;
+  return { title: `Write ${number} as ${number}${units[wanted]}`, path: error.location.file, line: at.line, column: at.column + number.length,
+    length: 0, replacement: units[wanted] };
+}
+
 export function fixesFor(error, sources, declared, check) {
   if (!(error instanceof Diagnostic) || !error.location || error.location.file.startsWith('@')) return [];
   const text = sources.get(error.location.file);
-  const arm = armFix(error, text) ?? argumentFix(error, text);
+  const arm = armFix(error, text) ?? argumentFix(error, text) ?? unitFix(error, text);
   if (!arm) return nameFixes(error, sources, declared, check);
   const offset = offsetOf(text, arm);
   const remaining = check(arm.path, text.slice(0, offset) + arm.replacement + text.slice(offset));

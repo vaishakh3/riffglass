@@ -72,6 +72,20 @@ test('offers the member a misspelled method, field or enum variant was meant to 
   // An argument that is a mesh, a record or a list has no placeholder: no fix.
   assert.deepEqual(titles(source.replace('merge(railParts)', 'merge()')), []);
 
+  // A bare number where a length belongs, as an argument or beside a length in a sum, gets the unit.
+  const bare = source.replace('box(0.08m, 0.8m, 0.08m)', 'box(0.08, 0.8m, 0.08m)');
+  const [meters] = fixes(bare);
+  assert.deepEqual([meters.title, meters.replacement, meters.length, meters.remaining], ['Write 0.08 as 0.08m', 'm', 0, undefined]);
+  assert.equal(apply(bare, meters), source);
+  const sum = source.replace('- settings.span / 2\n', '- settings.span / 2 + 3\n');
+  assert.notEqual(sum, source);
+  const [summed] = fixes(sum);
+  assert.deepEqual([summed.title, summed.remaining], ['Write 3 as 3m', undefined]);
+  assert.ok(apply(sum, summed).includes('- settings.span / 2 + 3m\n'));
+  // A length where a time belongs, or a name rather than a number, is not a missing unit: no fix.
+  assert.deepEqual(titles(source.replace('box(0.08m, 0.8m, 0.08m)', 'box(0.08m, 0.8m, 80ms)')), []);
+  assert.deepEqual(titles(source.replace('box(0.08m, 0.8m, 0.08m)', 'box(settings.rails, 0.8m, 0.08m)')), []);
+
   // Nothing close, or a word that is not where the diagnostic points: no fix.
   assert.deepEqual(titles(source.replace('.namedPart("deck")', '.label("deck")')), []);
   assert.deepEqual(titles(source), []);
