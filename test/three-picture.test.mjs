@@ -1,6 +1,6 @@
 // Compares lit Riffglass frames with Three.js renders of the same geometry, lights and materials.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -32,8 +32,9 @@ function scene(t, values) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-three-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initializeProject(root, 'stage');
+  if (values.FILE) copyFileSync(values.FILE, join(root, 'sky.hdr'));
   let text = source;
-  for (const [key, value] of Object.entries(values)) text = text.replace(key, value);
+  for (const [key, value] of Object.entries(values)) if (key !== 'FILE') text = text.replace(key, value);
   writeFileSync(join(root, 'main.rg'), text.replace('BLOCK', '').replace('HEAD', ''));
   const project = loadProject(root);
   return core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
@@ -60,6 +61,13 @@ function parts(frame) {
   });
 }
 
+// A sky file's pixels are light already; an ordinary image's are sRGB codes.
+function skyPixels(texture) {
+  if (texture.rgbe === undefined) return graphics.mipLevels(texture, true)[0];
+  const { width, height, pixels } = graphics.skyLevels(texture).levels[0];
+  return { width, height, pixels: [...pixels], linear: true };
+}
+
 async function threeFrame(page, frame) {
   const data = await page.evaluate(async ({ meshes, view, light, background, size }) => {
     const THREE = await import('http://three.test/three.module.js');
@@ -81,7 +89,7 @@ async function threeFrame(page, frame) {
         for (let column = 0; column < width; column++) {
           const from = (row * width + column) * 4;
           const to = ((height - 1 - row) * width + (column - width / 4 + width) % width) * 4;
-          const linear = new THREE.Color().setRGB(pixels[from] / 255, pixels[from + 1] / 255, pixels[from + 2] / 255, THREE.SRGBColorSpace);
+          const linear = light.image.linear ? { r: pixels[from], g: pixels[from + 1], b: pixels[from + 2] } : new THREE.Color().setRGB(pixels[from] / 255, pixels[from + 1] / 255, pixels[from + 2] / 255, THREE.SRGBColorSpace);
           data.set([linear.r * tint.r, linear.g * tint.g, linear.b * tint.b], to);
         }
       }
@@ -143,7 +151,7 @@ async function threeFrame(page, frame) {
     const gl = renderer.getContext();
     gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     return [...pixels];
-  }, { meshes: parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: graphics.mipLevels(frame.light.image.texture, true)[0], strength: frame.light.image.strength } : frame.light, background: frame.background, size });
+  }, { meshes: parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: skyPixels(frame.light.image.texture), strength: frame.light.image.strength } : frame.light, background: frame.background, size });
   return (x, y) => data.slice(((size - 1 - y) * size + x) * 4, ((size - 1 - y) * size + x) * 4 + 3);
 }
 
@@ -162,6 +170,7 @@ function compare(frame, other) {
   return { median: differences[differences.length >> 1], p95: differences[Math.floor(differences.length * 0.95)], over2: share(2), over8: share(8), worst: differences.at(-1) };
 }
 
+const photographed = join(import.meta.dirname, 'fixtures', 'sky-kloofendal.hdr');
 const cases = [
   ['matte paint under sun and sky, orthographic', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '' }, { over2: 0.005, over8: 0.005 }],
   ['matte paint, perspective, ACES at 1.3 exposure', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0.4', LOOK: '.graded(1.3, "aces")' }, { over2: 0.005, over8: 0.005 }],
@@ -185,6 +194,11 @@ const cases = [
   ['a close view of metal at 0.3 roughness under a striped sky', { HEAD: 'input clouds: Texture = stripes(64, 4, "#ffffff", "#202020")', SURFACE: '.material(1, 0.3)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 6, over8: 0.15 }],
   ['a close view of metal at 0.5 roughness under a striped sky', { HEAD: 'input clouds: Texture = stripes(64, 4, "#ffffff", "#202020")', SURFACE: '.material(1, 0.5)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 6, over8: 0.15 }],
   ['a close view of metal at 0.75 roughness under a striped sky', { HEAD: 'input clouds: Texture = stripes(64, 4, "#ffffff", "#202020")', SURFACE: '.material(1, 0.75)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 6, over8: 0.15 }],
+  // A photographed sky with a sun about 7,000 times white (Kloofendal 48d Partly Cloudy, Poly Haven, CC0, shrunk to
+  // 256 by 128). Rough metal agrees least: Three.js keeps more contrast across the ball at high roughness.
+  ['matte paint under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 2, over8: 0.08 }],
+  ['a close view of metal at 0.3 roughness under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '.material(1, 0.3)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 3, over8: 0.18 }],
+  ['a close view of metal at 0.75 roughness under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '.material(1, 0.75)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 7, over8: 0.4 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 
