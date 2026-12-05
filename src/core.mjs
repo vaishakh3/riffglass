@@ -1068,6 +1068,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
     function builtin(name, values, loc) {
       const [a, b, c, d, e, f, g] = values;
+      if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
       switch (name) {
         case 'box': return part('box', [a, b, c]);
         case 'wheel':
@@ -1272,6 +1273,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'textureFile':
           if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return host.readTexture(a, loc);
+        case 'skyFile':
+          if (!host.readSky) fault('RG304', 'This sky file was not materialized for the target.', loc);
+          return host.readSky(a, loc);
         case 'fontFile':
           if (!host.readFont) fault('RG304', 'Font I/O is only available from the film project host.', loc);
           return host.readFont(a, loc);
@@ -1548,6 +1552,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h, i] = values;
+      if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
         if (node.name === 'simulate') {
@@ -1919,6 +1924,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withSkyImage') {
             if (!(b > 0 && b <= 16)) fault('RG308', 'A sky image needs a strength above 0 and up to 16.', node.loc);
             if (a.width < 4 || a.height < 4) fault('RG308', 'A sky image needs at least 4 pixels each way.', node.loc);
+            if (a.rgbe !== undefined && b > 4) fault('RG308', 'A sky file needs a strength above 0 and up to 4.', node.loc);
             return { ...target, light: { ...target.light, image: { texture: a, strength: b, ...(c && { shown: true }) } } };
           }
           if (node.name === 'withGround') {

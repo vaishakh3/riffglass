@@ -29,6 +29,7 @@ The entry module maps a `Mesh` constant, `game`, or `video` to a delivery path w
 | `input name: Media = mediaFile("media/objects/<sha256>.rgmedia")` | An immutable source materialized by `riffglass ingest` |
 | `input name: Mesh = meshFile("models/name.glb")` | Static triangle geometry read from a project GLB file |
 | `input name: Texture = textureFile("media/objects/<sha256>.rgmedia")` | A pinned opaque image for mesh materials |
+| `input name: Texture = skyFile("sky.hdr")` | A Radiance picture of light for `withSkyImage()`, see [scenes](scenes.md) |
 | `game Name = rally(…)` | A runnable time-trial target |
 | `game Name { … }` | A grid or 3D game with authored state, input rules and drawing |
 | `video Name { … sequence [clips] }` | A seekable timeline target |

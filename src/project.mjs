@@ -8,8 +8,9 @@ import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb } from './gltf-import.mjs';
+const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
-import { textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
+import { skyAsset, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
@@ -205,7 +206,10 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
   const scene = take.scene;
-  const textureIds = validateTextureAssets(take.textures, invalid);
+  const allTextureIds = validateTextureAssets(take.textures, invalid);
+  // A sky file is light for a scene, never a mesh's paint.
+  const skyIds = new Set((take.textures ?? []).filter(texture => texture.rgbe !== undefined).map(texture => texture.id));
+  const textureIds = new Set([...allTextureIds].filter(id => !skyIds.has(id)));
   const unseenRigs = new Set();
   if (take.rigs !== undefined) {
     const channels = core.rigChannels(take.format);
@@ -223,7 +227,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
   }
   if (!Array.isArray(take.samples) || take.samples.length !== take.endTick + 1) invalid('invalid track length.');
   if (grid) {
-    if (textureIds.size) invalid('this take profile has no mesh textures.');
+    if (allTextureIds.size) invalid('this take profile has no mesh textures.');
     if (!integer(scene?.width, 2, 64) || !integer(scene?.height, 2, 64)) invalid('invalid grid dimensions.');
     let count = 0;
     for (const frame of take.samples) {
@@ -246,7 +250,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
       const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value),
         image: value => value && typeof value === 'object' && ['strength,texture', 'shown,strength,texture'].includes(Object.keys(value).sort().join()) && (value.shown === undefined || value.shown === true) &&
-          textureIds.has(value.texture) && value.strength > 0 && value.strength <= 16,
+          allTextureIds.has(value.texture) && value.strength > 0 && value.strength <= (skyIds.has(value.texture) ? 4 : 16),
         exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
         lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
@@ -337,7 +341,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
   if (!hydrate) return take;
   let renderedScene = scene;
   let samples = take.samples;
-  if (textureIds.size && stage) {
+  if (allTextureIds.size && stage) {
     renderedScene = { ...scene, assets: core.hydrateTextureMeshes(scene.assets, take.textures) };
     // A tick's light names its sky image; the film reads the image itself.
     const lights = new Map();
@@ -348,7 +352,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
     };
     if (samples.some(frame => frame[3]?.image)) samples = samples.map(frame => frame[3]?.image ? [frame[0], frame[1], frame[2], withImage(frame[3])] : frame);
   }
-  if (textureIds.size && !stage) {
+  if (allTextureIds.size && !stage) {
     const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([scene.mesh, scene.gameMesh, scene.arch], take.textures);
     renderedScene = { ...scene, mesh, gameMesh, arch };
   }
@@ -488,6 +492,19 @@ export function loadProject(directory, sources = new Map(), {
         if (textureBytes > textureBudget || textures.size === 256) {
           throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
         }
+        textures.set(path, texture);
+        return texture;
+      },
+      readSky(path, location) {
+        if (!relativePath(path) || !/\.hdr$/i.test(path)) throw new Diagnostic('RG435', 'Expected a project-relative .hdr path.', location);
+        if (textures.has(path)) return textures.get(path);
+        const bytes = get(path, skyLimit, location);
+        const texture = skyAsset(bytes, location);
+        textureBytes += texture.width * texture.height * 4;
+        if (textureBytes > textureBudget || textures.size === 256) {
+          throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
+        }
+        inputs.set(path, hash(bytes));
         textures.set(path, texture);
         return texture;
       },

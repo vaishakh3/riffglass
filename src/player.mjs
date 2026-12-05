@@ -73,7 +73,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
     return;
   }
 
-  const evaluator = core.createEvaluator(plans, { readTexture: path => textureBank.get(path), bakeTexture: key => textureBank.get(key), readMesh: path => meshBank.get(path) });
+  const evaluator = core.createEvaluator(plans, { readTexture: path => textureBank.get(path), readSky: path => textureBank.get(path), bakeTexture: key => textureBank.get(key), readMesh: path => meshBank.get(path) });
   const storageKey = `riffglass.best.v1:${game.id}:${game.version}`;
   let race = core.makeRace(game, evaluator);
   let phase = 'ready';

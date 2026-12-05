@@ -656,11 +656,12 @@ const nodes = [
 video Look { sequence [sceneShot(scene3d(nodes, view, background = "#000000").lit(point3(1m, 2m, 0m), skyStrength = 0.25)LOOK, 1s)] }
 export Look to "look.mp4" at 30fps
 `;
-const lookScene = (t, { look = '', view = 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)', metal = 1, rough = 0.4, emit = '#000000', sky = '#ffffff', sun = 1 } = {}) => {
+const lookScene = (t, { look = '', view = 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)', metal = 1, rough = 0.4, emit = '#000000', sky = '#ffffff', sun = 1, prepare } = {}) => {
   const inputs = [...look.matchAll(/withSkyImage\((\w+)\(([^)]*)\)/g)].map(([, kind, values], index) => `input sky${index}: Texture = ${kind}(${values})\n`).join('');
   let index = 0;
   look = look.replace(/withSkyImage\(\w+\([^)]*\)/g, () => `withSkyImage(sky${index++}`);
   const root = workspace(t);
+  prepare?.(root);
   writeFileSync(join(root, 'main.rg'), inputs + lookSource.replace('LOOK', look).replace('VIEW', view)
     .replace('METAL', metal).replace('ROUGH', rough).replace('EMIT', emit)
     .replace('skyStrength = 0.25', `sunStrength = ${sun}, sky = "${sky}", skyStrength = 0.25`));
@@ -1119,6 +1120,144 @@ test('WebGL draws a sky image as the software renderer does', { skip: !process.e
     }
     assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
   }
+});
+
+// A Radiance picture: `light(x, y)` gives each pixel's three amounts of light. Rows are run-packed when asked.
+const rgbe = (red, green, blue) => {
+  const most = Math.max(red, green, blue);
+  if (most < 1e-30) return [0, 0, 0, 0];
+  let power = Math.ceil(Math.log2(most));
+  if (most * 256 / 2 ** power >= 255.5) power++;
+  return [...[red, green, blue].map(value => Math.round(value * 256 / 2 ** power)), power + 128];
+};
+const skyBytes = (width, height, lightAt, packed = false) => {
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    const row = Array.from({ length: width }, (_, x) => rgbe(...lightAt(x, y)));
+    if (!packed) { rows.push(Buffer.from(row.flat())); continue; }
+    const out = [2, 2, width >> 8, width & 255];
+    for (let channel = 0; channel < 4; channel++) {
+      for (let x = 0; x < width;) {
+        let run = 1;
+        while (x + run < width && run < 127 && row[x + run][channel] === row[x][channel]) run++;
+        if (run >= 3) { out.push(128 + run, row[x][channel]); x += run; continue; }
+        let plain = 1;
+        while (x + plain < width && plain < 128 && !(x + plain + 2 < width && row[x + plain][channel] === row[x + plain + 1][channel] && row[x + plain][channel] === row[x + plain + 2][channel])) plain++;
+        out.push(plain, ...row.slice(x, x + plain).map(pixel => pixel[channel]));
+        x += plain;
+      }
+    }
+    rows.push(Buffer.from(out));
+  }
+  return Buffer.concat([Buffer.from(`#?RADIANCE\n# made for a test\nFORMAT=32-bit_rle_rgbe\n\n-Y ${height} +X ${width}\n`), ...rows]);
+};
+// A dim blue sky, lighter upward, with a small sun `sun` times as bright as white.
+const sunnySky = sun => (x, y) => (x - 96) ** 2 + (y - 12) ** 2 < 9 ? [sun, sun * 0.9, sun * 0.7] : [0.05 + 0.1 * (1 - y / 64), 0.08 + 0.2 * (1 - y / 64), 0.15 + 0.5 * (1 - y / 64)];
+const fileLook = (more = '') => `.withSkyImage(skyFile("sky.hdr")${more})`;
+const withSky = (bytes, options) => ({ ...options, prepare: root => writeFileSync(join(root, 'sky.hdr'), bytes) });
+
+test('a sky file holds light brighter than white, read the same from packed and plain rows', t => {
+  const frame = (bytes, look, options) => softwarePixels(lookScene(t, withSky(bytes, { look, sun: 0, ...options })));
+  const same = (a, b) => {
+    let worst = 0;
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) worst = Math.max(worst, ...a(x, y).map((value, channel) => Math.abs(value - b(x, y)[channel])));
+    return worst;
+  };
+  // Light of 2 everywhere is a white image at twice the strength, on matte paint and on metal.
+  for (const options of [{ metal: 0, rough: 1 }, { metal: 1, rough: 0.1 }, { metal: 1, rough: 0.7 }]) {
+    const file = frame(skyBytes(32, 16, () => [2, 2, 2]), `${fileLook(', 0.2')}.graded(1, "none")`, options);
+    const white = softwarePixels(lookScene(t, { look: skyLook('checker(64, 8, "#ffffff", "#ffffff")', ', 0.4'), sun: 0, ...options }));
+    assert.ok(same(file, white) <= 1, `Light of 2 and white at twice the strength differ by ${same(file, white)}`);
+  }
+  // Packed rows and plain rows are the same picture.
+  const look = `${fileLook(', 1, true')}.graded(1, "aces")`;
+  const view = { view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)', metal: 1, rough: 0.05 };
+  const [plain, packed] = [false, true].map(pack => frame(skyBytes(128, 64, sunnySky(400), pack), look, view));
+  assert.equal(same(plain, packed), 0);
+  assert.notDeepEqual(skyBytes(128, 64, sunnySky(400), true), skyBytes(128, 64, sunnySky(400)));
+  // The sun in the file lights matte paint far more than the same picture stopped at white.
+  const matte = { metal: 0, rough: 1 };
+  const [bright, stopped] = [400, 1].map(sun => frame(skyBytes(128, 64, sunnySky(sun)), `${fileLook()}.graded(1, "none")`, matte));
+  let [gained, lost] = [0, 0];
+  for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+    const change = light(bright(x, y)[0]) - light(stopped(x, y)[0]);
+    if (change > 0.05) gained++;
+    if (change < -0.01) lost++;
+  }
+  assert.ok(gained > 3000 && !lost, `${gained} pixels gained light from the sun and ${lost} lost some`);
+  // What is refused: a file that is not one, one cut short, one too large, a strength above 4, and paint on a mesh.
+  const good = skyBytes(32, 16, () => [1, 1, 1], true);
+  for (const [bytes, message] of [[Buffer.from('P6\n32 16\n255\n'), /Radiance \.hdr picture/], [good.subarray(0, good.length - 9), /damaged row|ends before/],
+    [skyBytes(8, 8, () => [1, 1, 1]).subarray(0, 200), /ends before/], [skyBytes(1025, 4, () => [1, 1, 1]), /4 to 1024 pixels across/],
+    [Buffer.from(good.toString('latin1').replace('32-bit_rle_rgbe', '32-bit_rle_xyze'), 'latin1'), /32-bit_rle_rgbe/]]) {
+    assert.throws(() => lookScene(t, withSky(bytes, { look: fileLook() })), { code: 'RG435', message });
+  }
+  assert.throws(() => lookScene(t, withSky(good, { look: fileLook(', 5') })), { code: 'RG308', message: /up to 4/ });
+  const root = workspace(t);
+  writeFileSync(join(root, 'sky.hdr'), good);
+  writeFileSync(join(root, 'main.rg'), `input sky: Texture = skyFile("sky.hdr")\nconst Painted = box(1m, 1m, 1m).withTexture(sky)\nexport Painted to "painted.glb"\n`);
+  assert.throws(() => loadProject(root).plan(loadProject(root).target('Painted')), { code: 'RG435', message: /cannot be painted on a mesh/ });
+});
+
+test('WebGL draws a sky file as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const bytes = skyBytes(128, 64, sunnySky(400), true);
+  const scenes = [
+    lookScene(t, withSky(bytes, { look: `${fileLook()}.graded(1, "none")`, metal: 1, rough: 0.05, sun: 0 })),
+    lookScene(t, withSky(bytes, { look: `${fileLook(', 0.5')}.graded(1, "aces")`, metal: 0.5, rough: 0.5 })),
+    lookScene(t, withSky(bytes, { look: `${fileLook()}.graded(0.5, "neutral")`, metal: 0, rough: 1, sun: 0 })),
+    lookScene(t, withSky(bytes, { look: `${fileLook(', 1, true')}.graded(1, "aces")`, metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' })),
+    lookScene(t, withSky(bytes, { look: `${fileLook(', 2, true')}.graded(1.2, "aces").withBloom(0.8, 0.6)`, metal: 1, rough: 0.2, view: 'perspective(point3(-3m, 1m, 5m), point3(0m, 0.5m, 0m), 70deg)' })),
+    // An image of display values again after a file of light.
+    lookScene(t, { look: skyLook('noise(128, 4, 3, "#203060", "#fff0c0")'), metal: 1, rough: 0.05 }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, png] of frames.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(png)), softwarePixels(scenes[index])];
+    let [worst, far] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      if (difference > 3) far++;
+      worst = Math.max(worst, difference);
+    }
+    if (process.env.RIFFGLASS_KEEP) console.log('SKYFILE', index, far, worst);
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
+  }
+});
+
+test('a 3D game keeps a sky file in its package, once in its take, and in the film cut from it', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  assert.ok(source.includes(plain));
+  writeFileSync(join(root, 'sky.hdr'), skyBytes(128, 64, sunnySky(400), true));
+  writeFileSync(join(root, 'main.rg'), `input sunny: Texture = skyFile("sky.hdr")\n${source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sunStrength = 0).withSkyImage(sunny, 2, true)`)}`);
+  const project = loadProject(root);
+  const page = readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8');
+  const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const text = readFileSync(join(root, recorded.output), 'utf8');
+  const take = JSON.parse(text);
+  const [sky] = take.textures.filter(texture => texture.rgbe !== undefined);
+  assert.deepEqual([sky.width, sky.height, sky.rgba], [128, 64, undefined]);
+  assert.ok(page.includes(sky.rgbe), 'The page carries the light.');
+  for (const sample of take.samples) assert.deepEqual(sample[3].image, { texture: sky.id, strength: 2, shown: true });
+  assert.equal(text.split(sky.rgbe).length, 2, 'The file is stored once.');
+  validateTake(take, 'takes/final.take');
+  // A strength above a sky file's 4, light changed after it was named, and the light as a mesh's paint are refused.
+  const strong = structuredClone(take);
+  strong.samples[0][3].image.strength = 5;
+  assert.throws(() => validateTake(strong, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
+  const changed = structuredClone(take);
+  const swapped = Buffer.from(sky.rgbe, 'base64');
+  swapped[0] ^= 1;
+  changed.textures.find(texture => texture.id === sky.id).rgbe = swapped.toString('base64');
+  assert.throws(() => validateTake(changed, 'takes/damaged.take'), { code: 'RG305', message: /texture bytes/ });
+  const painted = structuredClone(take);
+  painted.scene.assets[0][0].texture = sky.id;
+  assert.throws(() => validateTake(painted, 'takes/damaged.take'), { code: 'RG305' });
+  const scene = at(timeline(root, 'DockReview'), 0.5);
+  assert.equal(scene.light.image.texture.rgbe, sky.rgbe);
 });
 
 const sideSpot = (side, shadows, color = '#ffffff') => `.withSpot(point3(${2 * side}m, 4m, 0m), point3(${-0.5 * side}m, 0m, 0m), "${color}", 20, 12m, 35deg, 0.3, ${shadows})`;

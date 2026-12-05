@@ -113,9 +113,43 @@ export function createGraphics(shapeFilmText, skyTable) {
   const levelCache = new WeakMap();
   const lightOf = Float32Array.from({ length: 256 }, (_, code) => toLinear(code));
   const codeOf = light => Math.round((light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055) * 255);
+  // A sky file's pixels as light: each of three amounts times its pixel's shared power of two. No amount passes the
+  // largest a 16-bit float holds, which is how a graphics card keeps them.
+  function skyLightPixels(texture) {
+    const raw = atob(texture.rgbe);
+    const pixels = new Float32Array(raw.length).fill(1);
+    for (let at = 0; at < raw.length; at += 4) {
+      const power = raw.charCodeAt(at + 3);
+      const scale = power ? 2 ** (power - 136) : 0;
+      for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.min(65504, raw.charCodeAt(at + channel) * scale);
+    }
+    return pixels;
+  }
+
   function mipLevels(texture, color = false) {
     if (!levelCache.has(texture)) levelCache.set(texture, []);
     const chains = levelCache.get(texture);
+    if (!chains[Number(color)] && texture.rgbe !== undefined) {
+      // Light is averaged as it is.
+      const levels = [{ width: texture.width, height: texture.height, pixels: skyLightPixels(texture) }];
+      while (levels.at(-1).width > 1 || levels.at(-1).height > 1) {
+        const from = levels.at(-1);
+        const [width, height] = [Math.max(1, from.width >> 1), Math.max(1, from.height >> 1)];
+        const pixels = new Float32Array(width * height * 4).fill(1);
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const [x1, y1] = [Math.min(from.width - 1, x * 2 + 1), Math.min(from.height - 1, y * 2 + 1)];
+            const [x0, y0] = [Math.min(x * 2, x1), Math.min(y * 2, y1)];
+            for (let channel = 0; channel < 3; channel++) {
+              pixels[(y * width + x) * 4 + channel] = (from.pixels[(y0 * from.width + x0) * 4 + channel] + from.pixels[(y0 * from.width + x1) * 4 + channel]
+                + from.pixels[(y1 * from.width + x0) * 4 + channel] + from.pixels[(y1 * from.width + x1) * 4 + channel]) / 4;
+            }
+          }
+        }
+        levels.push({ width, height, pixels });
+      }
+      chains[Number(color)] = levels;
+    }
     if (!chains[Number(color)]) {
       const levels = [{ width: texture.width, height: texture.height, pixels: texturePixels(texture) }];
       while (levels.at(-1).width > 1 || levels.at(-1).height > 1) {
@@ -1612,7 +1646,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           const turn = ((column + 0.5) / from.width - 0.5) * 2 * Math.PI;
           const at = (row * from.width + column) * 4;
           patches.push([Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn), Math.sin(tilt),
-            lightOf[from.pixels[at]], lightOf[from.pixels[at + 1]], lightOf[from.pixels[at + 2]]]);
+            ...[0, 1, 2].map(channel => texture.rgbe !== undefined ? from.pixels[at + channel] : lightOf[from.pixels[at + channel]])]);
         }
       }
       const [width, height] = [16, 8];
@@ -1699,6 +1733,7 @@ export function createGraphics(shapeFilmText, skyTable) {
     // at most three steps above the single texel; matte paint reads skyGlow(). stage-gl.mjs reads the same texels.
     const image = light.image && mipLevels(light.image.texture, true);
     const blurriest = image && Math.max(0, image.length - 3);
+    const asLight = light.image?.texture.rgbe !== undefined;
     const glow = image && skyGlow(light.image.texture);
     const skyTexel = [0, 0, 0];
     const skyRead = (out, { width, height, pixels }, u, v) => {
@@ -1727,7 +1762,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         skyRead(skyTexel, image[below + 1], u, v);
         for (let channel = 0; channel < 3; channel++) out[channel] += (skyTexel[channel] - out[channel]) * (level - below);
       }
-      for (let channel = 0; channel < 3; channel++) out[channel] = toLinear(out[channel]) * sky[channel] * light.image.strength;
+      for (let channel = 0; channel < 3; channel++) out[channel] = (asLight ? out[channel] : toLinear(out[channel])) * sky[channel] * light.image.strength;
       return out;
     };
     const [matteSky, shineSky] = [[0, 0, 0], [0, 0, 0]];
