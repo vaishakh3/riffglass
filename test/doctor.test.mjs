@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import test from 'node:test';
@@ -80,4 +80,25 @@ test('riffglass doctor --out writes a report with no source, no environment and 
   assert.ok(!text.includes(readFileSync(join(root, 'main.rg'), 'utf8').split('\n')[0]));
   const structured = spawnSync(process.execPath, [cli, 'doctor', '--project', root, '--chrome', join(homedir(), 'no-such-chrome'), '--json'], { encoding: 'utf8' });
   assert.equal(JSON.parse(structured.stdout).format, 'riffglass.doctor/1');
+});
+
+test('doctor lists recent jobs that failed with their errors, and none of their files', async t => {
+  const root = fresh(t);
+  execFileSync(process.execPath, [cli, 'init', root, '--template', 'stage']);
+  assert.equal((await doctor(root, { tool: tools(), browser: false })).jobs, undefined);
+  const folder = join(root, 'build', '_mcp-jobs');
+  mkdirSync(folder, { recursive: true });
+  const job = (n, status, extra = {}) => {
+    const id = `00000000-0000-4000-8000-00000000000${n}`;
+    writeFileSync(join(folder, `${id}.json`), JSON.stringify({ format: 'riffglass.job/1', job: { id, kind: 'render', target: 'Tour', status,
+      createdAt: `2026-01-0${n}T00:00:00.000Z`, finishedAt: `2026-01-0${n}T00:01:00.000Z`, ...extra } }));
+  };
+  job(1, 'succeeded', { files: [{ path: 'build/Tour.mp4' }] });
+  job(2, 'failed', { diagnostic: { code: 'RG407', message: `MP4 needs FFmpeg; looked in ${join(homedir(), 'bin')}`, notes: ['secret note'],
+    location: { file: 'main.rg', line: 3, column: 1, length: 4 } }, files: [{ path: 'build/Tour.wav' }] });
+  job(3, 'cancelled');
+  const report = await doctor(root, { tool: tools(), browser: false });
+  assert.deepEqual(report.jobs, [{ kind: 'render', target: 'Tour', status: 'failed', createdAt: '2026-01-02T00:00:00.000Z', finishedAt: '2026-01-02T00:01:00.000Z',
+    diagnostic: { code: 'RG407', message: `MP4 needs FFmpeg; looked in ~${sep}bin`, location: { file: 'main.rg', line: 3, column: 1 } } }]);
+  assert.match(doctorText(report), /Recent jobs that did not finish:\n {2}2026-01-02T00:01:00\.000Z {2}render Tour {2}failed {2}RG407: MP4 needs FFmpeg/);
 });

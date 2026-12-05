@@ -2,6 +2,7 @@
 // with no source, no environment variables and the home folder written as ~, make the report to attach to a bug.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { jobHistory } from './mcp/history.mjs';
 import { arch, cpus, homedir, platform, release, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Diagnostic } from './diagnostic.mjs';
@@ -98,8 +99,19 @@ export async function doctor(directory = '.', { chrome, node = process.versions.
     }
   }
 
+  // The last few jobs that did not finish, as Studio and MCP recorded them: what was asked and the error, not the files.
+  let jobs = [];
+  try {
+    jobs = jobHistory(root).list().filter(job => ['failed', 'interrupted'].includes(job.status)).slice(0, 5)
+      .map(({ kind, target, status, createdAt, finishedAt, diagnostic }) => ({ kind, ...(target && { target }), status, createdAt, ...(finishedAt && { finishedAt }),
+        ...(diagnostic && { diagnostic: { code: diagnostic.code, message: tidy(diagnostic.message).slice(0, 2000),
+          ...(diagnostic.location && { location: { file: diagnostic.location.file, line: diagnostic.location.line, column: diagnostic.location.column } }) } }) }));
+  } catch {
+    // A job folder that cannot be read leaves the list empty.
+  }
+
   return {
-    format: 'riffglass.doctor/1', riffglass: version, language,
+    format: 'riffglass.doctor/1', riffglass: version, language, ...(jobs.length && { jobs }),
     host: { platform: platform(), arch: arch(), release: release(), cpu: cpus()[0]?.model, cores: cpus().length, memoryGiB: Math.round(totalmem() / 2 ** 30) },
     ok: checks.every(check => check.status !== 'fail'), checks,
   };
@@ -112,6 +124,12 @@ export function doctorText(report) {
     lines.push(`${mark[check.status]}  ${check.name}: ${check.detail}`);
     if (check.status !== 'ok' && check.needed) lines.push(`         Needed for: ${check.needed}`);
     if (check.fix) lines.push(`         ${check.fix}`);
+  }
+  if (report.jobs) {
+    lines.push('', 'Recent jobs that did not finish:');
+    for (const { kind, target, status, finishedAt, createdAt, diagnostic } of report.jobs) {
+      lines.push(`  ${finishedAt ?? createdAt}  ${kind}${target ? ` ${target}` : ''}  ${status}${diagnostic ? `  ${diagnostic.code}: ${diagnostic.message.split('\n')[0]}` : ''}`);
+    }
   }
   const missing = report.checks.filter(check => check.status === 'missing').length;
   lines.push('', !report.ok ? 'Something Riffglass needs is broken; see FAILED above.' :
