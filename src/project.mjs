@@ -114,6 +114,12 @@ function validPolygons({ polygons, size }) {
       point.every((value, axis) => Number.isFinite(value) && Math.abs(value) <= size[axis] / 2 + 1e-6)));
 }
 
+function validNormals({ normals, polygons }) {
+  return normals === undefined || Array.isArray(normals) && normals.length === polygons.length && normals.every((corners, index) =>
+    Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
+      Array.isArray(corner) && corner.length === 3 && corner.every(Number.isFinite) && Math.abs(Math.hypot(...corner) - 1) < 1e-3));
+}
+
 function validUvs({ uvs, polygons }) {
   return uvs === undefined || Array.isArray(uvs) && uvs.length === polygons.length && uvs.every((corners, index) =>
     Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
@@ -174,7 +180,7 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
+    (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid' && validNormals(part)) && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
 }

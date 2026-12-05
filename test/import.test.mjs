@@ -637,3 +637,68 @@ test('a packaged game writes each image of an imported model once, and its parts
   const sky = { id: 'sky', width: 4, height: 4, rgbe: 'AAAA' };
   assert.equal(packImage(sky, deflateSync), sky);
 });
+
+test('keeps the normals a GLB stores, turns them with the mesh, and lets smooth() replace them', () => {
+  // Every corner as its point and its normal; an import is triangles, so corners are matched by point, not order.
+  const cornersOf = parts => parts.flatMap(part => graphics.faces(part).flatMap(face => face.points.map((point, corner) => [point, (face.normals ?? face.points.map(() => face.normal))[corner]])));
+  const normalsOf = parts => cornersOf(parts).map(([, normal]) => normal);
+  const close = (actual, expected, slack = 2e-5) => {
+    if (actual.length && !Array.isArray(actual[0][0])) {
+      assert.equal(actual.length, expected.length);
+      for (const [at, normal] of actual.entries()) for (let axis = 0; axis < 3; axis++) assert.ok(Math.abs(normal[axis] - expected[at][axis]) <= slack, `${at}: ${normal} against ${expected[at]}`);
+      return;
+    }
+    assert.ok(actual.length > 0);
+    for (const [point, normal] of actual) {
+      assert.ok(expected.some(([other, lean]) => Math.hypot(point[0] - other[0], point[1] - other[1], point[2] - other[2]) < 1e-5 &&
+        Math.hypot(normal[0] - lean[0], normal[1] - lean[1], normal[2] - lean[2]) <= slack), `No authored corner at ${point} leans ${normal}.`);
+    }
+  };
+  // A rounded mesh comes back with the shared normals it was written with; a flat one carries none.
+  const round = 'sphere(1m, 12).smooth(80deg)';
+  const bytes = exported(round);
+  const back = imported(bytes);
+  assert.ok(back.every(part => part.normals && part.smooth === undefined));
+  close(cornersOf(back), cornersOf(source(round)));
+  assert.ok(imported(exported('box(1m, 2m, 3m)')).every(part => part.normals === undefined));
+  // Turning and stretching the mesh turns its normals as they turn on the authored mesh.
+  close(cornersOf(imported(bytes, 'model.rotate(20deg, 30deg, 40deg).at(1m, 2m, 3m)')), cornersOf(source(`${round}.rotate(20deg, 30deg, 40deg).at(1m, 2m, 3m)`)), 4e-5);
+  const stretched = normalsOf(imported(bytes, 'model.scale(1, 3, 1)'));
+  for (const [at, normal] of normalsOf(back).entries()) {
+    const expected = [normal[0], normal[1] / 3, normal[2]];
+    const length = Math.hypot(...expected);
+    for (let axis = 0; axis < 3; axis++) assert.ok(Math.abs(stretched[at][axis] - expected[axis] / length) <= 2e-5);
+  }
+  // smooth() and a cut work the normals out again; unwrap() keeps them.
+  const flat = imported(bytes, 'model.smooth(1deg)');
+  assert.ok(flat.every(part => part.normals === undefined && part.smooth === 1));
+  assert.ok(imported(bytes, 'model.subtract(box(1m, 1m, 1m).at(1m, 0m, 0m))').every(part => part.normals === undefined));
+  close(normalsOf(imported(bytes, 'model.unwrap()')), normalsOf(back));
+  // A node that mirrors its mesh turns the normals with it, and a normal of no length gives way to the face's own.
+  const document = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+  const rest = bytes.subarray(20 + bytes.readUInt32LE(12));
+  const rebuilt = change => {
+    const copy = structuredClone(document);
+    change(copy);
+    let json = Buffer.from(JSON.stringify(copy));
+    json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]);
+    const head = Buffer.alloc(20);
+    head.write('glTF');
+    head.writeUInt32LE(2, 4);
+    head.writeUInt32LE(20 + json.length + rest.length, 8);
+    head.writeUInt32LE(json.length, 12);
+    head.write('JSON', 16);
+    return Buffer.concat([head, json, rest]);
+  };
+  const mirrored = imported(rebuilt(copy => { copy.nodes[copy.scenes[0].nodes[0]].scale = [-1, 1, 2]; }));
+  for (const part of mirrored) for (const face of graphics.faces(part)) {
+    for (const [corner, normal] of face.normals.entries()) {
+      assert.ok(normal[0] * face.normal[0] + normal[1] * face.normal[1] + normal[2] * face.normal[2] > 0.5, 'A stored normal stays on its face\'s side.');
+      const [x, y, z] = face.points[corner];
+      // On a sphere stretched to x, y, 2z the normal runs along x, y, z / 4.
+      const expected = [x, y, z / 4];
+      const length = Math.hypot(...expected);
+      for (let axis = 0; axis < 3; axis++) assert.ok(Math.abs(normal[axis] - expected[axis] / length) < 0.35);
+    }
+  }
+});
