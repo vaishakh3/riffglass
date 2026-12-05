@@ -9,6 +9,7 @@ import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
 
+const gameKeys = ['up', 'down', 'left', 'right', 'action'];
 const kinds = { Mesh: 'model', Game: 'game', Video: 'film' };
 
 // Reads the project in a folder. A source error is thrown as a Diagnostic, with code, message, location and notes.
@@ -74,6 +75,36 @@ export function openProject(directory) {
       };
     },
     // Writes a model or game target under build/, as `riffglass build` does, and returns what was written.
+    game(name) {
+      const target = item(name);
+      if (target.type !== 'Game') throw new Diagnostic('RG404', `${name} is not a game target.`);
+      const { value: game, evaluator } = project.game(name);
+      if (game.kind !== 'grid' && game.kind !== 'stage') throw new Diagnostic('RG404', `${name} is a rally game; only games written with a step rule can be played from JavaScript.`);
+      return {
+        kind: game.kind, tickRate: game.tickRate, keys: [...gameKeys],
+        start() {
+          const world = core.makeAuthoredGame(game, evaluator);
+          let now = world.snapshot();
+          const told = () => ({
+            tick: now.tick, state: structuredClone(now.state), events: now.events.map(({ id, fields }) => ({ id, fields: structuredClone(fields) })),
+            hud: structuredClone(now.hud ?? []), ...(now.tiles && { tiles: now.tiles.map(({ x, y, color }) => ({ x, y, color })) }),
+          });
+          return {
+            snapshot: told,
+            step(keys = []) {
+              if (!Array.isArray(keys) || keys.some(key => !gameKeys.includes(key))) throw new Diagnostic('RG405', `Keys are a list from ${gameKeys.join(', ')}.`);
+              now = world.step(Object.fromEntries(keys.map(key => [key, true])));
+              return told();
+            },
+            framePng(width, height) {
+              if (!now.scene) throw new Diagnostic('RG404', 'Only a stage game has a picture here; a grid game gives its tiles.');
+              if (![width, height].every(side => Number.isInteger(side) && side >= 1 && side <= 8192)) throw new Diagnostic('RG405', 'Choose a width and height from 1 to 8192 pixels.');
+              return framePng(now.scene, width, height);
+            },
+          };
+        },
+      };
+    },
     build: name => buildTarget(project, item(name)),
   };
 }

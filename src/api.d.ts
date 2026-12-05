@@ -34,6 +34,26 @@ export interface Mesh {
   bounds: { min: [number, number, number]; max: [number, number, number] };
   groups: SurfaceGroup[];
 }
+export type GameKey = 'up' | 'down' | 'left' | 'right' | 'action';
+export interface GameSnapshot {
+  tick: number;
+  /** The game's state record, copied. */
+  state: Record<string, unknown>;
+  /** Events the last tick emitted. */
+  events: { id: string; fields: Record<string, unknown> }[];
+  /** HUD items as laid out for this state; positions are shares of the view. */
+  hud: Record<string, unknown>[];
+  /** A grid game's drawn tiles. */
+  tiles?: { x: number; y: number; color: string }[];
+}
+export interface GameRun {
+  snapshot(): GameSnapshot;
+  /** Advances one tick with these keys held. */
+  step(keys?: GameKey[]): GameSnapshot;
+  /** A stage game's current view from the software renderer, as PNG bytes. No HUD. */
+  framePng(width: number, height: number): Uint8Array;
+}
+export interface Game { kind: 'grid' | 'stage'; tickRate: number; keys: GameKey[]; start(): GameRun }
 export interface DeliverOptions {
   /** Picture size such as "1280x720": two even sides from 64 to 3840. */
   size?: string;
@@ -68,6 +88,8 @@ export interface Project {
   targets(): Target[];
   mesh(name: string): Mesh;
   film(name: string): Film;
+  /** A game written with a step rule (a grid or stage game). A rally game throws RG404. */
+  game(name: string): Game;
   build(name: string): BuildResult;
 }
 

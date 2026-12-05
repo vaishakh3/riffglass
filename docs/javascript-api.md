@@ -14,6 +14,7 @@ project.build('CreekCrossing'); // writes build/assets/creek-crossing.glb, as `r
 - `openProject(folder)` reads and checks the project. A source error is thrown as a `Diagnostic` with `code`, `message`, `location` and `notes`.
 - `mesh(name)` returns a model target's finished triangles: `positions` and `normals` (and `uvs` where the model has images) as `Float32Array`, in meters with +y up, `bounds`, and `groups`, one per surface, each with its sRGB `color`, `part` key, `metallic`, `roughness`, `emissive` (sRGB hex), `plain` (no `material()` in the source), `opacity` and triangle `indices`. These are the triangles the GLB export writes.
 - `film(name)` returns a film target's `frames`, `fps` and `seconds`, and draws any frame with the software renderer: `frame(index, width, height)` gives straight RGBA pixels, rows from the top, and `framePng(...)` the same picture as PNG bytes. These are the pictures the MCP and Studio previews show. There is no WebGL renderer here.
+- `game(name).start()` plays a grid or stage game without a browser, with the same rules a capture uses: `step(keys)` advances one tick with keys from `up`, `down`, `left`, `right`, `action` held, and returns `tick`, a copy of `state`, the tick's `events`, the `hud` items and a grid game's `tiles`. `framePng(width, height)` draws a stage game's view, without its HUD. Use it to test a game's rules from your own test runner.
 - `film(name).sound(sampleRate = 48000)` returns the film's whole mix as `left` and `right` `Float32Array`s from -1 to 1, the samples the WAV delivery holds.
 - `film(name).deliver(options)` writes the film into the project's `build` folder as `riffglass render` does and returns its paths: an MP4 and WAV (FFmpeg required), or with `audioOnly: true` the sound alone. Other options: `size`, `portrait`, `shot`, `loudness`, `stems`.
 - `checkSource(text)` checks one module without a project folder and returns the first error as plain data, or an empty list. It cannot read other modules.
@@ -23,4 +24,4 @@ Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/t
 
 Only what `riffglass` exports is supported, and it follows the package version. Importing any other file of the package is refused by Node.js.
 
-Not offered yet: WebGL film delivery, a single frame or frame range written to disk, games, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.
+Not offered yet: WebGL film delivery, a single frame or frame range written to disk, rally games, a game's sound, saves and browser page, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.

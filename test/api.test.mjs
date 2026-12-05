@@ -128,3 +128,45 @@ export Sung to "film/sung.mp4" at 30fps
     assert.equal(film.deliver({ size: '128x72' }).reusedDelivery, true);
   }
 });
+
+test('plays a game tick by tick and tells its state, HUD and picture', t => {
+  const roots = ['game', 'stage', 'rover-rally'].map(template => {
+    const root = mkdtempSync(join(tmpdir(), 'riffglass-api-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initializeProject(root, template);
+    return root;
+  });
+  const yard = api.openProject(roots[0]).game('Switchyard');
+  assert.deepEqual([yard.kind, yard.tickRate, yard.keys], ['grid', 8, ['up', 'down', 'left', 'right', 'action']]);
+  const run = yard.start();
+  assert.deepEqual(run.snapshot().state, { x: 2, y: 4, north: false, south: false, moves: 0, done: false });
+  // The template's own solution, the script `riffglass capture` plays.
+  let told;
+  for (const { ticks, keys } of JSON.parse(readFileSync(join(roots[0], 'solve.json'), 'utf8')).commands) {
+    for (let tick = 0; tick < ticks; tick++) told = run.step(keys);
+  }
+  assert.equal(told.tick, 24);
+  assert.equal(told.state.done, true);
+  assert.ok(told.hud.some(item => item.text === 'Yard clear'));
+  assert.ok(told.tiles.length > 0 && told.tiles.every(tile => /^#[\da-f]{6}/.test(tile.color)));
+  // What is handed over is a copy: changing it does not change the game, and a second run starts afresh.
+  told.state.moves = 999;
+  assert.equal(run.snapshot().state.moves, 14);
+  assert.equal(yard.start().snapshot().tick, 0);
+  assert.throws(() => run.step(['jump']), error => error.code === 'RG405');
+  assert.throws(() => run.framePng(64, 36), error => error.code === 'RG404');
+
+  const bay = api.openProject(roots[1]).game('DockingBay').start();
+  const before = bay.framePng(96, 54);
+  assert.equal(before.subarray(1, 4).toString(), 'PNG');
+  const start = bay.snapshot().state.x;
+  for (let tick = 0; tick < 10; tick++) bay.step(['right']);
+  assert.ok(bay.snapshot().state.x > start);
+  assert.notDeepEqual(bay.framePng(96, 54), before);
+  assert.throws(() => bay.framePng(0, 54), error => error.code === 'RG405');
+
+  const rally = api.openProject(roots[2]);
+  const name = rally.targets().find(target => target.kind === 'game').name;
+  assert.throws(() => rally.game(name), error => error.code === 'RG404');
+  assert.throws(() => api.openProject(roots[1]).game('KineticSignal'), error => error.code === 'RG404');
+});
