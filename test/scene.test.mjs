@@ -1623,7 +1623,8 @@ test('a running 3D game draws the shadows of a lamp that shines all round, moves
       await page.waitForFunction(until => Number(document.querySelector('#ticks').textContent.replace('Tick ', '')) >= until, from + ticks);
     };
     const shot = async () => {
-      const png = await page.locator('canvas').screenshot();
+      // A clip of the page, not an element screenshot: that one waits for the canvas to hold still, which a slow host can miss.
+      const png = await page.screenshot({ clip: await page.locator('canvas').boundingBox() });
       if (process.env.RIFFGLASS_KEEP) writeFileSync(`${process.env.RIFFGLASS_KEEP}-${shadows ? 'cast' : 'open'}-${shots++}.png`, png);
       return pngPixels(png);
     };
