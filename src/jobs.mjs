@@ -15,6 +15,15 @@ import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng } from './render-quality.mjs';
 
+const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
+// The one line a GLB has room for: the project's author and license, then each credited file it was built from.
+export function copyrightLine(legal) {
+  if (!legal) return undefined;
+  const own = [legal.author, legal.license].filter(Boolean).join(', ');
+  const others = (legal.credits ?? []).map(({ title, path, author, license }) => `${title ?? path}${author ? ` by ${author}` : ''} (${license})`);
+  return [own, others.length && `Uses ${others.join('; ')}`].filter(Boolean).join('. ').slice(0, 2000);
+}
+
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
   const game = item.type === 'Game';
@@ -30,7 +39,7 @@ export function build(project, item) {
   };
   try {
     const previous = parseJson(project.read(manifest, game ? 64_000 : 2 * 1024 * 1024), manifest);
-    if (previous?.fingerprint === plan.fingerprint && previous.locales === plan.localeDigest && paths.every(name => {
+    if (previous?.fingerprint === plan.fingerprint && previous.locales === plan.localeDigest && sameLegal(previous, plan) && paths.every(name => {
       const expected = previous.outputs?.[name];
       if (!expected || !/^[\da-f]{64}$/.test(expected.sha256)) return false;
       const bytes = project.read(`build/${name}`, 64 * 1024 * 1024);
@@ -40,7 +49,7 @@ export function build(project, item) {
     if (!['RG401', 'RG402', 'RG403'].includes(error.code)) throw error;
   }
 
-  const asset = game ? undefined : assetFiles(plan.value, item.name);
+  const asset = game ? undefined : assetFiles(plan.value, item.name, copyrightLine(plan.legal));
   const contents = game ? [webPackage(plan)] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
@@ -261,9 +270,9 @@ function savedRecord(project, path) {
   }
 }
 
-function verifiedDelivery(project, manifest, profile, paths) {
+function verifiedDelivery(project, manifest, profile, paths, plan) {
   const previous = savedRecord(project, manifest);
-  if (previous?.profile?.cacheKey !== profile.cacheKey) return false;
+  if (previous?.profile?.cacheKey !== profile.cacheKey || !sameLegal(previous, plan)) return false;
   return paths.every(path => matchesOutput(project, path, previous.outputs?.[path.slice(6)])) ? previous : undefined;
 }
 
@@ -407,7 +416,7 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
     target: details.target, frames: details.frames, rate: details.rate, duration: details.duration,
     ...profile, sampleFrames: Number(end - begin), output, audio: output, manifest,
   };
-  const previous = verifiedDelivery(project, manifest, profile, [output, ...Object.values(profile.stems ?? {})]);
+  const previous = verifiedDelivery(project, manifest, profile, [output, ...Object.values(profile.stems ?? {})], plan);
   if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
   const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems, undefined, options.loudness);
   project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
@@ -456,7 +465,7 @@ export function exportSubtitles(project, item) {
   const manifest = `${base}.subtitles.manifest.json`;
   const profile = { kind: 'subtitle-sidecars', cacheKey: hash(JSON.stringify([plan.fingerprint, 'subtitle-sidecars'])) };
   const result = { target: item.name, cues: timeline.subtitles.length, subtitles, manifest };
-  if (verifiedDelivery(project, manifest, profile, Object.values(subtitles))) return { ...result, reusedDelivery: true };
+  if (verifiedDelivery(project, manifest, profile, Object.values(subtitles), plan)) return { ...result, reusedDelivery: true };
   const outputs = writeSubtitles(project, subtitles, streams);
   project.write(manifest, provenance(plan, outputs, profile));
   return { ...result, reusedDelivery: false };
@@ -479,7 +488,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const subtitles = subtitleStreams && subtitleFiles(base);
   if (subtitles) paths.push(...Object.values(subtitles));
   const delivery = { ...profile, audio, ...(options.pngOnly ? {} : { output }), ...(subtitles && { subtitles }), manifest };
-  const previous = verifiedDelivery(project, manifest, profile, paths);
+  const previous = verifiedDelivery(project, manifest, profile, paths, plan);
   if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
   const staged = [];
   try {

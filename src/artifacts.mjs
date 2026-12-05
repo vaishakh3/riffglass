@@ -28,12 +28,12 @@ export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   };
 }
 
-export function assetFiles(mesh, name) {
+export function assetFiles(mesh, name, copyright) {
   const buffers = meshBuffers(mesh);
   const bounds = buffers.min.map((min, axis) => [min, buffers.max[axis]]);
   const { sheet, frames, scale } = graphics.atlas(mesh);
   return {
-    mesh: encodeGlb(buffers, name),
+    mesh: encodeGlb(buffers, name, copyright),
     collision: json({ format: 'riffglass.collision/1', units: 'meters', bounds, shapes: mesh.map(part => ({
       type: 'box', center: part.center, size: part.size, ...(part.key && { part: part.key }),
     })) }),
@@ -49,6 +49,7 @@ export function provenance(plan, outputs, profile, asset) {
     inputs: plan.inputs, ...(plan.packages?.length ? { packages: plan.packages } : {}), profile,
     ...(asset && { asset, parameters: plan.parameters }),
     ...(plan.localeDigest && { locales: plan.localeDigest }),
+    ...(plan.legal && { legal: plan.legal }),
     outputs: Object.fromEntries(outputs),
   });
 }

@@ -175,7 +175,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     });
   }
 
-  function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
+  function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name, copyright) {
     const buffers = [];
     const bufferViews = [];
     const accessors = [];
@@ -342,7 +342,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       });
     }
     const document = Buffer.from(JSON.stringify({
-      asset: { version: '2.0', generator: `Riffglass ${version}` },
+      asset: { version: '2.0', generator: `Riffglass ${version}`, ...(copyright && { copyright }) },
       scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) }],
       ...(skins && { skins }), ...(animations && { animations }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
