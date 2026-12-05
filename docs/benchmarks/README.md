@@ -129,15 +129,15 @@ Slanted filtering adds about 0.12 ms to a 4K frame of this scene, 15%. This is o
 
 [T4, 4K](slant-filtering-4k-t4.json) · [T4, 1080p](slant-filtering-1080p-t4.json)
 
-## A spot that casts shadows
+## Spots that cast shadows
 
-`npm run benchmark:spot-shadow -- --chrome <path> --gpu --size 3840x2160` draws a 12 m floor with 36 crates, metal drums and balls under a sun, a sky and one spot, with the ACES tone curve, in the stage WebGL renderer. The same scene is drawn with no shadows, with the spot casting, with the sun casting, and with both; the four take turns. Median milliseconds per frame over 50 batches of 50 frames (5th–95th percentile), each batch closed by reading a pixel back, on an NVIDIA Tesla T4 through Vulkan:
+`npm run benchmark:spot-shadow -- --chrome <path> --gpu --size 3840x2160` draws a 12 m floor with 36 crates, metal drums and balls under a sun, a sky and four spots, with the ACES tone curve, in the stage WebGL renderer. The same scene is drawn with no shadows, with one, two and four of the spots casting, with the sun casting, and with the sun and one spot casting; the six take turns. Median milliseconds per frame over 50 batches of 50 frames (5th–95th percentile), each batch closed by reading a pixel back, on an NVIDIA Tesla T4 through Vulkan:
 
-| Size | No shadows | Spot | Sun | Both |
-|---|---|---|---|---|
-| 3840×2160 | 0.67 (0.65–0.70) | 0.93 (0.89–0.98) | 0.88 (0.86–0.94) | 1.14 (1.11–1.20) |
+| Size | No shadows | One spot | Two spots | Four spots | Sun | Sun and one spot |
+|---|---|---|---|---|---|---|
+| 3840×2160 | 0.83 (0.81–0.88) | 1.19 (1.17–1.23) | 1.49 (1.46–1.52) | 2.01 (1.97–2.06) | 1.05 (1.02–1.11) | 1.38 (1.33–1.43) |
 
-A shadow-casting spot adds about 0.26 ms to a 4K frame of this scene, close to what sun shadows add. This is one scene on one graphics card, one run; no integrated or mobile graphics were timed, and Three.js was not timed on this scene.
+Each shadow-casting spot adds about 0.3 ms to a 4K frame of this scene, so four cost about 1.2 ms; sun shadows add about 0.2 ms. This is one scene on one graphics card, one run; no integrated or mobile graphics were timed, and Three.js was not timed on this scene.
 
 [T4, 4K](spot-shadow-4k-t4.json)
 
