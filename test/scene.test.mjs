@@ -483,6 +483,36 @@ test('records the authored light of a 3D game in its take and rejects a damaged 
   }
 });
 
+test('a 3D game keeps see-through parts and a ground color in its package, its take and the film cut from it', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  const lid = 'box(0.92m, 0.05m, 0.92m).paint("#70efe2"),';
+  assert.ok(source.includes(plain) && source.includes(lid));
+  const edited = source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4).withGround("#402010")`).replace(lid, `${lid.slice(0, -1)}.opacity(0.5),`);
+  const film = () => framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90);
+  capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const solid = film();
+  writeFileSync(join(root, 'main.rg'), edited);
+  const project = loadProject(root);
+  assert.match(readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8'), /withGround/);
+  const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  for (const sample of take.samples) assert.equal(sample[3].ground, '#402010');
+  const parts = JSON.stringify(take.scene.assets).match(/"opacity":0\.5/g);
+  assert.equal(parts?.length, 1, 'The dock pad has one see-through part in the take.');
+  validateTake(take, 'takes/final.take');
+  const badGround = structuredClone(take);
+  badGround.samples[0][3].ground = 'brown';
+  assert.throws(() => validateTake(badGround, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
+  const badPart = JSON.parse(JSON.stringify(take).replace('"opacity":0.5', '"opacity":2'));
+  assert.throws(() => validateTake(badPart, 'takes/damaged.take'), { code: 'RG305' });
+  const scene = at(timeline(root, 'DockReview'), 0.5);
+  assert.equal(scene.light.ground, '#402010');
+  assert.ok(scene.objects.some(object => object.mesh.some(part => part.opacity === 0.5)));
+  assert.notDeepEqual(film(), solid);
+});
+
 const litSource = `
 const floor = box(6m, 0.2m, 6m).paint("#808080")
 const block = box(1m, 1m, 1m).paint("#ff8040")
