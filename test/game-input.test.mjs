@@ -116,6 +116,7 @@ async function openPlayer(t, root, project, name) {
       const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: index === pad.pulse }));
       pad.pulse = null;
       pad.polls++;
+      if (pad.polls >= pad.then?.at) { pad.axes = pad.then.axes; pad.then = null; }
       return [{ index: 0, connected: true, mapping: 'standard', axes: pad.axes, buttons }];
     } });
   });
@@ -247,9 +248,12 @@ test('times each Rally gate against the best finished run and keeps that run acr
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'TimeTrial2D');
   assert.equal(await page.locator('#course-facts').textContent(), '4 m · 3 gates');
   const run = async (button, throttle) => {
-    await page.getByRole('button', { name: button }).click();
-    await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
-    await page.evaluate(axis => { window.pad.axes = [0, axis]; }, throttle);
+    // The throttle goes down a fixed number of polls after the press, counted in the page: counted from here, a
+    // busy host delays the faster run's throttle and it reaches the first gate no sooner than the slower one.
+    await page.getByRole('button', { name: button }).evaluate((start, axis) => {
+      start.click();
+      window.pad.then = { at: window.pad.polls + 3, axes: [0, axis] };
+    }, throttle);
     await page.getByRole('heading', { name: 'Race complete' }).waitFor();
     await page.evaluate(() => { window.pad.axes = [0, 0]; });
     return {
