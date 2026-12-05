@@ -195,11 +195,16 @@ test('the built playground compiles, draws, reports problems and shares links in
   assert.deepEqual(await page.locator('#files li').allTextContents(), ['main.rg', 'shapes.rg×', 'red.png (4×4)×']);
   assert.match(await page.textContent('#note'), /notes\.txt: not a \.rg file, a \.glb model or an image/);
   // The block fills the middle of the picture and is the image's red, lit.
+  // The picture may still be the one before the files arrived, so look until it turns red or five seconds pass.
   const middle = await page.evaluate(async () => {
-    const shot = document.querySelector('canvas:not([hidden])');
-    const copy = new OffscreenCanvas(shot.width, shot.height).getContext('2d');
-    copy.drawImage(shot, 0, 0);
-    return [...copy.getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data];
+    for (let tries = 0; ; tries++) {
+      const shot = document.querySelector('canvas:not([hidden])');
+      const copy = new OffscreenCanvas(shot.width, shot.height).getContext('2d');
+      copy.drawImage(shot, 0, 0);
+      const pixel = [...copy.getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data];
+      if (pixel[0] > 120 && pixel[1] < 40 && pixel[2] < 40 || tries === 50) return pixel;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   });
   assert.ok(middle[0] > 120 && middle[1] < 40 && middle[2] < 40, `The block's middle is ${middle}.`);
   // The textured block downloads as a GLB that the Khronos validator accepts, with the image inside.

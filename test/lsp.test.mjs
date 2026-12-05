@@ -153,6 +153,12 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   const actions = await lsp.request('codeAction', main, { range: typo.range, context: { diagnostics: [typo] } });
   assert.deepEqual(actions.map(action => action.title), ['Replace raduis with radius']);
   assert.equal(actions[0].edit.documentChanges[0].edits[0].newText, 'radius');
+  // A misspelled method is fixed from the methods its type has.
+  await lsp.change(main, 40, [{ text: `${source}\nconst crate: Mesh = box(1m, 1m, 1m).piant("#ffffff")\n` }]);
+  const [method] = await lsp.diagnostics(main, 40);
+  assert.match(method.message, /Mesh has no method piant/);
+  const mended = await lsp.request('codeAction', main, { range: method.range, context: { diagnostics: [method] } });
+  assert.deepEqual(mended.map(action => action.title), ['Replace piant with paint']);
   await lsp.change(main, 4, [{ text: source }]);
   assert.deepEqual(await lsp.diagnostics(main, 4), []);
 

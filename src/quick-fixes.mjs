@@ -22,17 +22,28 @@ function offsetOf(text, { line, column }) {
   return offset + column - 1;
 }
 
+// The word a diagnostic says it does not know, and the words that could stand there when the diagnostic lists them:
+// a name, or a method, field or enum variant whose owner's members are in the diagnostic's note.
+export function misspelled(error) {
+  if (error?.code !== 'RG205') return null;
+  const name = /^Unknown name ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
+  if (name) return { typo: name, known: null };
+  const member = /^.+ has no (?:method|variant|field) ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
+  const listed = member && error.notes?.map(note => /^.+ has: (.+)\.$/.exec(note)?.[1]).find(Boolean);
+  return listed ? { typo: member, known: listed.split(', ') } : null;
+}
+
 // Replacements for a misspelled name. `check(path, text)` compiles the project with that file replaced and returns
 // the diagnostic that remains, if any. A replacement is offered only when the misspelling's own error goes away.
 export function nameFixes(error, sources, declared, check) {
   if (!(error instanceof Diagnostic) || error.code !== 'RG205' || !error.location || error.location.file.startsWith('@')) return [];
-  const typo = /^Unknown name ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
+  const { typo, known } = misspelled(error) ?? {};
   const { file, line, column, length } = error.location;
   const text = sources.get(file);
   if (!typo || typo.length !== length || text === undefined) return [];
   const offset = offsetOf(text, error.location);
   if (offset < 0 || text.slice(offset, offset + length) !== typo) return [];
-  const names = [...new Set([...declared, ...Object.keys(builtins)])].filter(name => name !== typo && nearby(typo, name)).sort().slice(0, 8);
+  const names = [...new Set(known ?? [...declared, ...Object.keys(builtins)])].filter(name => name !== typo && nearby(typo, name)).sort().slice(0, 8);
   const fixes = [];
   for (const name of names) {
     const remaining = check(file, text.slice(0, offset) + name + text.slice(offset + length));
