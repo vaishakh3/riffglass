@@ -345,7 +345,9 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         // Any other wrap, or more than 64 repeats, holds the edge texel.
         let repeat;
         if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
-          const drawn = list(textures)[list(materials)[primitive.material]?.pbrMetallicRoughness?.baseColorTexture?.index];
+          const used = list(materials)[primitive.material] ?? {};
+          const drawn = list(textures)[[used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
+            used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined)?.index];
           const sampler = drawn?.sampler === undefined ? {} : list(document.samplers)[drawn.sampler] ?? {};
           if (drawn && (sampler.wrapS ?? 10497) === 10497 && (sampler.wrapT ?? 10497) === 10497) {
             const fit = [0, 1].map(axis => {
@@ -436,12 +438,23 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         const same = names.get(key);
         // Primitives that differ in surface cannot share a key; later ones get a numbered key.
         const texture = uvs && baseTexture(pbr.baseColorTexture);
-        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id, repeat, opacity]);
+        // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
+        // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
+        const plain = material.extras?.riffglassPlain === true;
+        const surfaceMap = uvs && baseTexture(pbr.metallicRoughnessTexture);
+        const normalMap = uvs && baseTexture(material.normalTexture);
+        const turn = material.normalTexture?.scale ?? 1;
+        if (normalMap && !(Number.isFinite(turn) && turn >= 0)) fail('A GLB normal image has a scale that is not zero or more.');
+        const normalScale = Math.min(4, turn);
+        const glowMap = uvs && (plain || emissive.some(value => value > 0)) && baseTexture(material.emissiveTexture);
+        const shadeMap = uvs && baseTexture(material.occlusionTexture);
+        const maps = { ...(surfaceMap && { surfaceMap }), ...(normalMap && { normalMap, normalScale }), ...(glowMap && { glowMap }), ...(shadeMap && { shadeMap }) };
+        const signature = JSON.stringify([hex(base), plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }), ...(opacity && { opacity }),
-            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }), ...(texture && repeat && { repeat }),
+            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
         }

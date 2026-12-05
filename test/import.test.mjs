@@ -8,7 +8,7 @@ import test from 'node:test';
 import validator from 'gltf-validator';
 import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
-import { encodeGlb, meshBuffers } from '../src/artifacts.mjs';
+import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { importGlb } from '../src/gltf-import.mjs';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -236,6 +236,64 @@ test('cuts a closed imported mesh and refuses one with a missing face in a Boole
     { code: 'RG302', message: 'Part "model" is not a closed solid: 3 of its edges have no matching face on the other side.' });
   assert.throws(() => imported(holed, 'box(1m, 1m, 4m).union(model)'),
     { code: 'RG302', message: 'The mesh given to union is not a closed solid: 3 of its edges have no matching face on the other side.' });
+});
+
+test('re-imports normal, surface, glow and shade images, and draws the same lit frame', async () => {
+  const { decodeStill } = await import('../src/ingest.mjs');
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const image = seed => textureFromPixels(4, 4, Buffer.from(Array.from({ length: 64 }, (_, at) => at % 4 === 3 ? 255 : (at * 37 + seed * 91) % 256)));
+  const bank = { 'bumps.png': image(1), 'finish.png': image(2), 'glow.png': image(3), 'shade.png': image(4) };
+  const head = Object.keys(bank).map(name => `input ${name.slice(0, -4)}: Texture = textureFile("${name}")`).join('\n');
+  const body = `merge([
+    box(1m, 1m, 1m).unwrap().material(0.8, 0.9, "#ff8040").withNormalMap(bumps, 2).withSurfaceMap(finish).withGlowMap(glow).withShadeMap(shade).namedPart("all"),
+    box(1m, 2m, 1m).at(3m, 0m, 0m).paint("#808080").unwrap().material(0, 0.5).withGlowMap(glow).namedPart("dark"),
+    box(1m, 1m, 1m).at(-3m, 0m, 0m).unwrap().withGlowMap(glow).withShadeMap(shade).namedPart("plain")
+  ])`;
+  const scene = mesh => `${head}\n${mesh}\nconst view = perspective(point3(5m, 4m, 7m), point3(0m, 0.3m, 0m), 40deg)
+video Look { sequence [sceneShot(scene3d([object3d("thing", thing, point3(0m, 0m, 0m))], view, background = "#203040").lit(point3(1m, 2m, 0.5m), sunStrength = 2, skyStrength = 0.5), 1s)] }
+const Output = thing`;
+  const evaluate = (text, host) => core.createEvaluator(JSON.parse(JSON.stringify([...compile('main.rg', () => text).declarations])), host);
+  const authored = evaluate(scene(`const thing = ${body}`), { readTexture: path => bank[path] });
+  const before = authored.evaluate('main.rg#Output');
+  const bytes = Buffer.from(encodeGlb(meshBuffers(before), 'model'));
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));
+  const after = importGlb(bytes, undefined, picture => decodeStill(picture, 512), textureFromPixels);
+  const maps = parts => parts.map(part => [part.key, part.normalMap?.id, part.normalScale, part.surfaceMap?.id, part.glowMap?.id, part.shadeMap?.id]);
+  assert.deepEqual(maps(after), maps(before));
+  assert.deepEqual(maps(after)[0].slice(1), [bank['bumps.png'].id, 2, bank['finish.png'].id, bank['glow.png'].id, bank['shade.png'].id]);
+  assert.deepEqual(importGlb(bytes).map(part => [part.normalMap, part.surfaceMap, part.glowMap, part.shadeMap]), Array(3).fill(Array(4).fill(undefined)), 'without a decoder the images are left out');
+
+  const draw = evaluator => {
+    const surface = graphics.raster(160, 160);
+    graphics.draw(surface, core.timeline(evaluator.evaluate('main.rg#Look')).sample(core.decimal(0)));
+    return surface.pixels;
+  };
+  const reread = evaluate(scene('input model: Mesh = meshFile("m.glb")\nconst thing = model'), { readTexture: path => bank[path], readMesh: () => after });
+  const [first, second] = [draw(authored), draw(reread)];
+  let [far, lit] = [0, 0];
+  for (let at = 0; at < first.length; at++) {
+    if (Math.abs(first[at] - second[at]) > 2) far++;
+    if (at % 4 === 0 && first[at] !== 32) lit++;
+  }
+  assert.ok(lit > 2000, `the boxes cover ${lit} pixels`);
+  assert.ok(far <= lit * 0.01, `${far} channel values differ by more than 2`);
+
+  // Each edit also drops a material's name, which leaves room in the file for the changed value.
+  const edited = change => {
+    const document = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+    delete document.materials[0].name;
+    change(document.materials);
+    const json = Buffer.from(JSON.stringify(document).padEnd(bytes.readUInt32LE(12)));
+    assert.equal(json.length, bytes.readUInt32LE(12));
+    return Buffer.concat([bytes.subarray(0, 20), json, bytes.subarray(20 + json.length)]);
+  };
+  const read = change => importGlb(edited(change), undefined, picture => decodeStill(picture, 512), textureFromPixels);
+  assert.equal(read(materials => { materials[0].normalTexture.scale = 9; })[0].normalScale, 4);
+  assert.throws(() => read(materials => { materials[0].normalTexture.scale = -1; }), error => error.code === 'RG443' && /normal image/.test(error.message));
+  // A glow image under a black glow color shows nothing in glTF, so it is not read: Riffglass would glow white.
+  assert.equal(read(materials => { delete materials[1].emissiveFactor; })[1].glowMap, undefined);
+  assert.equal(read(() => {})[1].glowMap.id, bank['glow.png'].id);
 });
 
 test('re-imports UV layouts and base-color textures, and scales a large image down', async () => {
