@@ -80,7 +80,7 @@ test("a stranger's source cannot take the machine's memory by building mesh with
   for (const [what, hoard] of Object.entries(hoards)) {
     writeFileSync(join(root, 'main.rg'), source.replace(body, `${hoard}\n${body}`));
     // Before mesh work was charged for, the first of these ran for two minutes and ended with Node.js out of memory at 4 GiB.
-    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', cli, 'build', '--project', root, '--json'], { encoding: 'utf8', timeout: 50_000 });
+    const run = spawnSync(process.execPath, ['--max-old-space-size=1536', cli, 'build', '--project', root, '--json'], { encoding: 'utf8', timeout: 50_000 });
     assert.equal(run.status, 1, `${what}: ${run.stderr.slice(0, 400)}`);
     assert.equal(JSON.parse(run.stderr.trim() || run.stdout.trim()).code, 'RG303', what);
   }
