@@ -14,6 +14,7 @@ export const electronVersion = '45.5.0';
 export const desktopTargets = {
   'darwin-arm64': '00d345b061064de7e6e2c02bec7ffa1adb7ef488fe4b673bd8ad3e059a182245',
   'win32-x64': '20155c8b8aa5b1f575f3757bdf21490e0bac2f19a65a26ce9ba99bcf9f2c69bd',
+  'linux-x64': '36b44cd0c3d355ee74557bea2353e4539f96e1a09733a52a052bd093134a6142',
 };
 const runner = readFileSync(new URL('./desktop/main.cjs', import.meta.url));
 const builder = readFileSync(new URL(import.meta.url));
@@ -90,7 +91,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   if (item.type !== 'Game') throw new Diagnostic('RG404', 'Choose a game export for desktop packaging.');
   const platform = `${process.platform}-${process.arch}`;
   const pin = desktopTargets[platform];
-  if (!pin) throw new Diagnostic('RG427', 'Build macOS arm64 and Windows x64 desktop packages on their respective hosts.');
+  if (!pin) throw new Diagnostic('RG427', 'Build macOS arm64, Windows x64 and Linux x64 desktop packages on their respective hosts.');
   if (!['release', 'debug'].includes(profile)) throw new Diagnostic('RG427', 'Choose the release or debug desktop profile.');
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 22 || major === 22 && minor < 12) throw new Diagnostic('RG427', 'Desktop packaging needs Node.js 22.12 or later.');
@@ -102,9 +103,11 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   const name = /^(?:aux|con|nul|prn|com[1-9]|lpt[1-9])$/i.test(stem) ? `Riffglass-${stem}` : stem;
   const title = profile === 'debug' ? `${item.name} Debug` : item.name;
   const folder = `${name}-${platform}`;
-  const executable = process.platform === 'darwin' ? `${name}.app/Contents/MacOS/${name}` : `${folder}/${name}.exe`;
+  const linux = process.platform === 'linux';
+  const executable = process.platform === 'darwin' ? `${name}.app/Contents/MacOS/${name}` : `${folder}/${name}${linux ? '' : '.exe'}`;
   const destination = `build/desktop/${item.path.slice(0, -5)}.${platform}.${profile}`;
-  const output = `${destination}.zip`;
+  // A Linux package is a gzipped tar, which keeps the executable bits a ZIP written by tar would drop.
+  const output = `${destination}.${linux ? 'tar.gz' : 'zip'}`;
   const manifest = `${destination}.manifest.json`;
   const fingerprint = hash(JSON.stringify([plan.fingerprint, appId, appVersion, companyName, profile, pin, hash(runner), hash(builder), packagingTools]));
   const result = { target: item.name, platform, profile, electron: electronVersion, appId, appVersion, output, manifest, executable, fingerprint };
@@ -130,7 +133,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   const zip = await runtimeArchive(project, platform, pin, { runtime, offline });
   const work = mkdtempSync(join(tmpdir(), 'riffglass-desktop-'));
   const filename = fileInside(project.root, output, { write: true });
-  const temporary = `${filename}.${randomUUID()}.tmp.zip`;
+  const temporary = `${filename}.${randomUUID()}.tmp.${linux ? 'tar.gz' : 'zip'}`;
   try {
     const source = join(work, 'game');
     mkdirSync(source);
@@ -149,7 +152,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
       ...(process.platform === 'win32' && { win32metadata: { CompanyName: companyName, ProductName: title } }),
     });
     const mac = process.platform === 'darwin';
-    const native = mac ? join(built, `${name}.app`) : join(built, `${name}.exe`);
+    const native = mac ? join(built, `${name}.app`) : join(built, linux ? name : `${name}.exe`);
     const { flipFuses, FuseVersion, FuseV1Options: fuse } = fuses;
     await flipFuses(native, {
       version: FuseVersion.V1,
@@ -168,7 +171,8 @@ export async function packageDesktop(project, item, { profile = 'release', runti
       command('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', native]);
       command('/usr/bin/codesign', ['--verify', '--deep', '--strict', native]);
       command('/usr/bin/ditto', ['-c', '-k', '--keepParent', native, temporary]);
-    } else command('tar.exe', ['-a', '-cf', temporary, '-C', dirname(built), basename(built)]);
+    } else if (linux) command('tar', ['-czf', temporary, '-C', dirname(built), basename(built)]);
+    else command('tar.exe', ['-a', '-cf', temporary, '-C', dirname(built), basename(built)]);
     const archive = fileMetadata(temporary);
     if (!archive?.size) throw new Diagnostic('RG427', 'Desktop packaging produced an empty archive.');
     renameSync(temporary, filename);

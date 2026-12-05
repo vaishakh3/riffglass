@@ -130,7 +130,7 @@ Inspect an authored game to discover its named sounds and sample counts. A captu
 
 Game inspection also lists reachable constant `CollisionWorld` values with their solid and sensor counts and layer masks. If a game supports saves, `save.version` and `save.migrations` expose the current version and the declared handler for each upgrade. [Collision queries](collision.md)
 
-Desktop package jobs run with the verified local runtime on macOS arm64 or Windows x64. The result contains the ZIP path, SHA-256 and executable path inside the archive. [Desktop runtime setup](desktop.md)
+Desktop package jobs run with the verified local runtime on macOS arm64, Windows x64 or Linux x64. The result contains the archive path, SHA-256 and executable path inside the archive. [Desktop runtime setup](desktop.md)
 
 ## Built-in context
 

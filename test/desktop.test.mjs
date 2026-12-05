@@ -22,7 +22,7 @@ function run(project, ...args) {
 function unpack(root, project, artifact, name) {
   const destination = join(root, name);
   mkdirSync(destination);
-  execFileSync(mac ? '/usr/bin/ditto' : 'tar.exe', mac ?
+  execFileSync(mac ? '/usr/bin/ditto' : process.platform === 'linux' ? 'tar' : 'tar.exe', mac ?
     ['-x', '-k', join(project, artifact.output), destination] :
     ['-xf', join(project, artifact.output), '-C', destination], { timeout: 45_000 });
   return join(destination, artifact.executable);

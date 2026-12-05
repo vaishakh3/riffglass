@@ -1,13 +1,14 @@
 # Package a desktop game
 
-Riffglass wraps the same game used by `riffglass play` in a standalone desktop executable. The ZIP includes the renderer, meshes, sound and gameplay code. Players extract the ZIP and launch the game on the matching operating system. The game runs without a Riffglass or Node.js installation.
+Riffglass wraps the same game used by `riffglass play` in a standalone desktop executable. The archive includes the renderer, meshes, sound and gameplay code. Players extract it and launch the game on the matching operating system. The game runs without a Riffglass or Node.js installation.
 
 | Build host | Game deliverable | Build tools |
 | --- | --- | --- |
 | macOS arm64 | ZIP with a `.app` bundle | Node.js 22.12+ with the optional packaging dependencies, macOS `codesign` and `ditto` |
 | Windows x64 | ZIP with a game `.exe` and its companion files | Node.js 22.12+ with the optional packaging dependencies, Windows `tar.exe` |
+| Linux x64 | `.tar.gz` with a game executable and its companion files | Node.js 22.12+ with the optional packaging dependencies, `tar` |
 
-Build each package on its own host. The Electron runtime floor is macOS 13. The desktop workflow exercises macOS 15 arm64 and Windows Server 2025 x64. The browser build also runs on Linux. [Runtime releases and support](https://github.com/electron/electron/releases/tag/v45.5.0) · [Runner profiles](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+Build each package on its own host. The Electron runtime floor is macOS 13. The desktop workflow exercises macOS 15 arm64 and Windows Server 2025 x64, and the conformance workflow exercises Linux x64 on Ubuntu under a virtual display. [Runtime releases and support](https://github.com/electron/electron/releases/tag/v45.5.0) · [Runner profiles](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
 ```sh
 riffglass init docking-bay --template stage
@@ -16,7 +17,7 @@ riffglass package DockingBay
 riffglass package DockingBay --profile debug --offline
 ```
 
-The command writes a ZIP and manifest under `build/desktop/`. The manifest records the runtime pin, project input digests, profile, application identity and ZIP hash. The JSON command result also reports the executable path inside the extracted ZIP. An unchanged package is reused only after its archive passes SHA-256 verification.
+The command writes a ZIP (on Linux a `.tar.gz`, which keeps the executable's permissions) and manifest under `build/desktop/`. The manifest records the runtime pin, project input digests, profile, application identity and ZIP hash. The JSON command result also reports the executable path inside the extracted ZIP. An unchanged package is reused only after its archive passes SHA-256 verification.
 
 The first build fetches the pinned Electron ZIP and verifies its SHA-256. Future builds can use `--offline` with the verified ZIP in `build/_desktop/runtime/`. Use `--runtime /path/to/electron.zip` to seed that cache from an official archive you already have. MCP packaging jobs use the offline path. [Official archive checksums](https://github.com/electron/electron/releases/download/v45.5.0/SHASUMS256.txt)
 
@@ -45,4 +46,6 @@ RIFFGLASS_DESKTOP_TEST=1 node --test test/desktop.test.mjs
 
 In PowerShell, set `$env:RIFFGLASS_DESKTOP_TEST = '1'` before running the test command. The test launches extracted Switchyard and Docking Bay packages, exercises software fallback, and restores a Docking Bay save after quitting the executable. It also opens a version 1 save captured with commit `4b20cbc` and plays to the dock in the new build. A simulated standard controller unlocks the gate with a remapped button, and the downloaded inputs bake into a verified take. [Native package test](../test/desktop.test.mjs)
 
-These ZIPs are for development and internal testing. macOS packages have an ad-hoc signature and Windows packages are unsigned. Publisher signing, macOS notarization and client OS certification remain release work. [Desktop workflow](../.github/workflows/desktop.yml) · [Release gates](engineering.md)
+On Linux the game keeps Chromium's sandbox on. Distributions that restrict unprivileged user namespaces, such as Ubuntu 23.10 and later, stop a sandboxed Electron application from starting until the player allows them (`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`) or makes the package's `chrome-sandbox` owned by root with mode 4755. The CI host sets that sysctl; the package was also launched by hand on Ubuntu 22.04, which has no such restriction. A Linux package needs a display and the shared libraries Chromium loads; which packages those are on each distribution has not been listed. [Electron sandbox on Linux](https://www.electronjs.org/docs/latest/tutorial/sandbox)
+
+These packages are for development and internal testing. macOS packages have an ad-hoc signature, and Windows and Linux packages are unsigned. Publisher signing, macOS notarization and client OS certification remain release work. [Desktop workflow](../.github/workflows/desktop.yml) · [Release gates](engineering.md)
