@@ -1312,17 +1312,22 @@ export function createGraphics(shapeFilmText, skyTable) {
     // A scene much wider than what the camera looks at gets a second, finer map around the view's target, as wide
     // as the eye is far from it, rounded up to a power of two and placed on whole cells so that it does not
     // shimmer as the camera moves. Its depths run over the whole scene, since anything sunward may cast into it.
+    // Where the scene is still at least twice as wide as four times that, a third map of four times the reach lies
+    // around the second, so that what stands behind the camera's target is not left to the coarse whole.
     const { eye, target } = scene.view ?? {};
-    let focus;
+    let [focus, around] = [];
     if (eye && target) {
       const near = 2 ** Math.ceil(Math.log2(Math.max(1e-3, Math.hypot(...minus(target, eye)))));
-      if (near * 4 <= radius) {
-        const cell = near * 2 / size;
+      const deep = Math.abs(dot(center, toSun)) + radius;
+      const about = reach => {
+        const cell = reach * 2 / size;
         const [u, v] = [Math.round(dot(target, right) / cell) * cell, Math.round(dot(target, up) / cell) * cell];
-        focus = { center: right.map((value, axis) => value * u + up[axis] * v), radius: near, deep: Math.abs(dot(center, toSun)) + radius };
-      }
+        return { center: right.map((value, axis) => value * u + up[axis] * v), radius: reach, deep };
+      };
+      if (near * 4 <= radius) focus = about(near);
+      if (near * 8 <= radius) around = about(near * 4);
     }
-    return { center, radius, deep: radius, right, up, toSun, size, ...focus && { focus } };
+    return { center, radius, deep: radius, right, up, toSun, size, ...focus && { focus }, ...around && { around } };
   }
 
   // Lowers each cell of a square depth grid that a triangle covers to the triangle's depth there. Corners are
@@ -1353,11 +1358,11 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
   }
 
-  // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer focus where it has one.
+  // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer maps where it has them.
   function shadowMap(scene) {
     const frame = shadowFrame(scene);
     const { right, up, toSun, size } = frame;
-    const maps = [frame.focus, frame].filter(Boolean).map(({ center, radius, deep }) => {
+    const maps = [frame.focus, frame.around, frame].filter(Boolean).map(({ center, radius, deep }) => {
       const depths = new Float32Array(size * size).fill(1);
       const place = corner => {
         const offset = minus(corner, center);
@@ -1377,7 +1382,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       return { depths, place, offset: radius / size * 4, slack: radius / deep / size };
     });
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
-    // self-shadowing. The focus answers wherever all nine of its cells exist; the whole frame answers elsewhere.
+    // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
     function lit(point, normal) {
       for (const [index, { depths, place, offset, slack }] of maps.entries()) {
         const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
