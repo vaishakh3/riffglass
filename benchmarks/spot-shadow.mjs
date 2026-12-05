@@ -1,5 +1,5 @@
-// Frame time of a shadow-casting spot in the stage WebGL renderer: the same lit scene drawn with no shadows,
-// with the spot casting, with the sun casting, and with both.
+// Frame time of shadow-casting spots in the stage WebGL renderer: the same lit scene with four spots drawn with no
+// shadows, with one, two and four of the spots casting, with the sun casting, and with the sun and one spot.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,14 +18,15 @@ const [width, height] = values.size.split('x').map(Number);
 const batches = Number(values.batches);
 assert.ok(width >= 64 && height >= 64 && batches >= 5, 'Choose --size such as 1920x1080 and --batches of 5 or more.');
 const root = resolve(import.meta.dirname, '..');
-const variants = { none: ['', ''], spot: [', shadows = 1', ''], sun: ['', '.withShadows()'], both: [', shadows = 1', '.withShadows()'] };
+// Every variant has the same four spots; what changes is how many of them cast shadows, and whether the sun does.
+const variants = { none: [0, ''], spot: [1, ''], two: [2, ''], four: [4, ''], sun: [0, '.withShadows()'], both: [1, '.withShadows()'] };
 const batchFrames = 50;
 
 const directory = mkdtempSync(join(tmpdir(), 'riffglass-spot-'));
 const samples = {};
 try {
   initializeProject(directory, 'asset');
-  for (const [name, [spot, sun]] of Object.entries(variants)) {
+  for (const [name, [casting, sun]] of Object.entries(variants)) {
     writeFileSync(join(directory, 'main.rg'), `
 const crate = box(0.8m, 0.8m, 0.8m).paint("#b06a3c")
 const drum = cylinder(0.35m, 1m).paint("#3c7ab0").material(1, 0.4)
@@ -34,7 +35,8 @@ const nodes = [object3d("ground", box(12m, 0.1m, 12m).paint("#6a7078"), point3(0
 ${Array.from({ length: 36 }, (_, index) => `    object3d("thing${index}", ${['crate', 'drum', 'ball'][(index % 6 + (index / 6 | 0)) % 3]}, point3(${(index % 6 - 2.5) * 1.6}m, 0.5m, ${((index / 6 | 0) - 2.5) * 1.6}m))`).join(',\n')}]
 video Show { sequence [sceneShot(scene3d(nodes, perspective(point3(7m, 6m, 9m), point3(0m, 0.4m, 0m), 42deg), background = "#070a12")
     .lit(point3(-1m, 3m, 2m), sun = "#8090c0", sunStrength = 0.4, sky = "#203050", skyStrength = 0.25)${sun}
-    .withSpot(point3(-5m, 8m, 5m), point3(0m, 0.3m, 0m), "#ffffff", 120, 20m, 34deg, 0.3${spot}).graded(1.2, "aces"), 1s)] }
+${[[-5, 5, 120], [5, 5, 30], [5, -5, 30], [-5, -5, 30]].map(([x, z, strength], index) =>
+    `    .withSpot(point3(${x}m, 8m, ${z}m), point3(0m, 0.3m, 0m), "#ffffff", ${strength}, 20m, 34deg, 0.3${index < casting ? ', shadows = 1' : ''})`).join('\n')}.graded(1.2, "aces"), 1s)] }
 export Show to "show.mp4" at 30fps
 `);
     const project = loadProject(directory);
@@ -96,7 +98,7 @@ try {
   }
   const at = (sorted, share) => sorted[Math.max(0, Math.ceil(sorted.length * share) - 1)];
   const report = {
-    scene: 'A 12 m floor with 36 crates, metal drums and balls, lit by a sun, a sky and one spot, ACES tone curve',
+    scene: 'A 12 m floor with 36 crates, metal drums and balls, lit by a sun, a sky and four spots, ACES tone curve',
     width, height, device: await tab.evaluate(() => window.device), batches, framesPerBatch: batchFrames,
     note: 'Milliseconds per frame, each batch closed by reading a pixel back.',
     frameMs: Object.fromEntries(names.map(name => {
