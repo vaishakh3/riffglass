@@ -339,7 +339,7 @@ function audioProfile(base, cacheKey, timeline, first, last, includeStems, loudn
 }
 
 // The one gain that brings the whole film to a loudness target. It is measured over the whole film, so a range or a
-// shot delivered alone sounds as it does in the film. Where that gain would carry a peak past -1 dBFS a limiter turns
+// shot delivered alone sounds as it does in the film. Where that gain would carry a peak, on or between samples, past -1 dBTP a limiter turns
 // the peak down, by at most 6 dB; the gain is then raised to make up what the limiter took from the loudness.
 function loudnessGain(timeline, target) {
   const measure = gain => {
@@ -351,7 +351,7 @@ function loudnessGain(timeline, target) {
   };
   const source = wavBlocksPeak(timeline);
   if (source.loudnessLufs === null) return { measuredLufs: null, gainDb: 0, limiterDb: 0, limited: false };
-  const ceiling = 10 ** (-1 / 20) / Math.max(...source.samplePeak);
+  const ceiling = 10 ** (-1 / 20) / Math.max(...source.truePeak);
   const most = ceiling * 10 ** (6 / 20);
   let gain = Math.min(most, 10 ** ((target - source.loudnessLufs) / 20));
   for (let pass = 0; gain > ceiling && pass < 4; pass++) {
