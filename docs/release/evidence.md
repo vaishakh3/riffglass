@@ -72,7 +72,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | V01 | Partial | Cuts, dissolves, trims, retimes, nesting in [compositor](../../test/compositor.test.mjs), [conformance](../../test/conformance.test.mjs) | Markers, easing curves, shot templates, camera sequencing as tracks |
 | V02 | Partial | Shaping, fallback fonts, safe areas, masks, captions in [typography](../../test/typography.test.mjs), [subtitles](../../test/subtitles.test.mjs), [masks](../../test/masks.test.mjs) | Parameterized landscape and portrait layouts for one composition |
 | V03 | Partial | Buses, automation, stems, peak and programme-loudness (LUFS) metering in [audio bus](../../test/audio-bus.test.mjs), [long audio](../../test/long-audio.test.mjs) | True-peak measurement; waveform editing |
-| V04 | Partial | Checkpoints, cancel, resume, MP4, PNG, WAV in [recovery](../../test/recovery.test.mjs), [media](../../test/media.test.mjs) | Shot-range delivery; certified encoder matrix |
+| V04 | Partial | Checkpoints, cancel, resume, MP4, PNG, WAV in [recovery](../../test/recovery.test.mjs), [media](../../test/media.test.mjs); one named shot delivered as its own MP4 and WAV in [camera](../../test/camera.test.mjs) | Certified encoder matrix; no minimum FFmpeg version is established |
 | V05 | Verified (Linux) | [batch](../../test/batch.test.mjs) | — |
 | V06 | Verified (Linux, macOS, Windows) | [render quality](../../test/render-quality.test.mjs) | — |
 | G01 | Partial | Action input, sensors, typed rules; entity stores whose parts are records, with typed queries, checked against an independent model over seeded edits and played, saved and replayed in an example game (`test/entities.test.mjs`) | Scene loading, state machines, stores larger than a 64 KiB save, in-place edits for large stores |
@@ -95,7 +95,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | D07 | Partial | `test/accessibility.test.mjs` runs axe-core 4.10 WCAG 2.2 A and AA rules on Studio, the playground and four packaged template games at the menu and in play with no failures, and tabs through each page: every visible control takes focus and shows a focus mark | axe leaves text over the game picture and two Studio hints for a person to judge contrast; no screen reader was tried; operating each control by keyboard is covered only where other tests do it; games have no reduced-motion setting; one viewport size, Chrome only |
 | P01 | Partial | Lockfile, local packages, archives in [packages](../../test/packages.test.mjs) | Workspaces, registry |
 | P02 | Partial | Delivery manifests with fingerprints | Storage and merge guidance |
-| P03 | Partial | GLB, PNG, JPEG, WAV, MP4, WebVTT, SRT are tested | Published interchange matrix with losses |
+| P03 | Partial | GLB, PNG, JPEG, WAV, MP4, WebVTT, SRT are tested; [what each format drops](../formats.md), on export and on GLB import, is published and checked by tests | Round trips through other tools (Blender, an editor) are untested; imported GLBs come from Riffglass and Three.js exports and two Khronos samples |
 | P04 | Missing | — | Extension interfaces |
 | P05 | Partial | Pins for media and fonts | License metadata, attribution checks, example extension |
 | N01 | Missing | Host calls are rejected by the language | Trust decision and sandbox |
