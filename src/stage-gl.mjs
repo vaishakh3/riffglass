@@ -389,6 +389,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       return sum / float(taps);
     }
     void main() {
+      // Opacity 0 is the depth-only draw of a see-through object: mixed over the picture it changes no color.
+      if (opacity == 0.0) {
+        color = vec4(0.0);
+        return;
+      }
       vec2 sx = dFdx(texcoord), sy = dFdy(texcoord);
       if (!lit) {
         vec3 tint = textured ? toSRGB(toLinear(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
@@ -1285,24 +1290,34 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.bindBuffer(gl.ARRAY_BUFFER, instances);
         for (const [attribute, size, offset] of [[3, 3, 0], [4, 2, 12], [5, 1, 20]]) gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, from * 24 + offset);
       };
+      // A run of objects of one mesh keeps its vertex arrays and, where it has one see-through range, its maps. The
+      // depth test passes equal depths throughout: an object's colors land on the depths it has just written.
+      gl.depthFunc(gl.LEQUAL);
+      let [current, prepared] = [];
       for (const object of panes) {
-        const [{ vao, ranges, instances }, , poses] = batchOf.get(object.mesh);
-        gl.bindVertexArray(vao);
-        point(instances, poses.indexOf(object));
-        const seen = ranges.filter(range => range.opacity);
-        gl.colorMask(false, false, false, false);
+        const batch = batchOf.get(object.mesh);
+        const [{ vao, ranges, instances }, , poses] = batch;
+        if (batch !== current) {
+          if (current) point(current[0].instances, 0);
+          gl.bindVertexArray(vao);
+          current = batch;
+          current.seen ??= ranges.filter(range => range.opacity);
+          current.places ??= new Map(poses.map((pose, place) => [pose, place]));
+        }
+        point(instances, current.places.get(object));
+        const seen = current.seen;
+        gl.uniform1f(uniforms.opacity, 0);
         gl.drawElementsInstanced(gl.TRIANGLES, seen.at(-1).offset + seen.at(-1).count - seen[0].offset, gl.UNSIGNED_INT, seen[0].offset * 4, 1);
-        gl.colorMask(true, true, true, true);
-        gl.depthFunc(gl.LEQUAL);
         for (const range of seen) {
-          prepare(range);
+          if (range !== prepared) prepare(prepared = range);
+          else gl.uniform1f(uniforms.opacity, range.opacity);
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
           triangles += range.count / 3;
           calls += 2;
         }
-        gl.depthFunc(gl.LESS);
-        point(instances, 0);
       }
+      if (current) point(current[0].instances, 0);
+      gl.depthFunc(gl.LESS);
       gl.disable(gl.BLEND);
     }
     if (glow) {

@@ -167,6 +167,17 @@ A lamp's shadows add about 0.9 ms to a 4K frame of this scene, under twice what 
 
 [T4, 4K](spot-shadow-joins-4k-t4.json) · [T4, 4K, before joins were allowed for](lamp-shadow-4k-t4.json)
 
+### See-through parts
+
+Each object with a see-through part is drawn alone, in order of distance, so many of them cost frame time. The lit yard above was drawn with its cones given `.opacity(0.5)`, a third of the props. Median milliseconds per frame on the T4, two runs each:
+
+| Props, size | No see-through parts | A third see-through |
+|---|---|---|
+| 144, 640×360 | 0.37, 0.38 | 0.52, 0.55 |
+| 4,096, 3840×2160 | 2.53, 2.54 | 4.44, 4.47 |
+
+That is about 1.4 microseconds for each see-through object in the larger scene, including the shade it casts under the sun. The yard was changed by hand for these runs, so no result file is kept, and Three.js was not timed: its side of this benchmark draws every prop solid.
+
 ## Static GLB export
 
 ```sh
