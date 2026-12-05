@@ -2,7 +2,7 @@ import { compile, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createGlb } from '../src/glb.mjs';
-import { importGlb } from '../src/gltf-import.mjs';
+import { importGlb, importGlbViews } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
@@ -109,6 +109,16 @@ function evaluate(text, wanted, files = new Map()) {
   const models = new Map();
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
+    readView(path, name, location) {
+      const model = files.get(path);
+      if (!model?.glb) missing(path, 'the model (.glb)', location);
+      const views = importGlbViews(Bytes.from(model.glb), location);
+      const view = name === '' ? views[0] : views.find(item => item.name === name);
+      if (!view) {
+        throw Object.assign(new Error(views.length ? `No camera in ${path} is named ${JSON.stringify(name)}. It has: ${views.map(item => JSON.stringify(item.name)).join(', ').slice(0, 300)}.` : `${path} stores no camera.`), { code: 'RG443', location });
+      }
+      return view;
+    },
     readMesh(path, location) {
       const model = files.get(path);
       if (!model?.glb) missing(path, 'the model (.glb)', location);

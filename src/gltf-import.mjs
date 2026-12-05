@@ -36,6 +36,48 @@ function hex(linear) {
   }).join('');
 }
 
+// Reads the cameras of a binary glTF 2.0 file as views, in the order the file's nodes list them: where each stands,
+// a point one meter along its line of sight, and its field of view or height. A view has no roll, so a camera's is dropped.
+export function importGlbViews(bytes, location) {
+  const fail = message => { throw new Diagnostic('RG443', message, location); };
+  if (bytes.length < 20 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2) fail('This file is not a binary glTF 2.0 (.glb).');
+  const jsonLength = bytes.readUInt32LE(12);
+  if (bytes.readUInt32LE(16) !== 0x4e4f534a || 20 + jsonLength > bytes.length) fail('The GLB has no readable JSON chunk.');
+  let document;
+  try {
+    document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
+  } catch {
+    fail('The GLB JSON chunk is not valid JSON.');
+  }
+  const list = value => Array.isArray(value) ? value : [];
+  const [nodes, cameras, scenes] = [list(document?.nodes), list(document?.cameras), list(document?.scenes)];
+  const valid = (value, length) => value === undefined || Array.isArray(value) && value.length === length && value.every(Number.isFinite);
+  const found = [];
+  let visited = 0;
+  const visit = (at, parent, path) => {
+    const node = nodes[at];
+    if (!node || typeof node !== 'object' || path.includes(at) || ++visited > 4096) fail('The GLB node tree is invalid.');
+    if (![[node.matrix, 16], [node.translation, 3], [node.rotation, 4], [node.scale, 3]].every(([value, length]) => valid(value, length))) fail('The GLB has an invalid number list.');
+    const placed = multiply(parent, local(node));
+    if (node.camera !== undefined) {
+      const camera = cameras[node.camera];
+      const lens = camera?.type === 'perspective' ? camera.perspective?.yfov * 180 / Math.PI : camera?.type === 'orthographic' ? camera.orthographic?.ymag * 2 : NaN;
+      if (!Number.isFinite(lens)) fail('The GLB has a camera with no readable lens.');
+      // A glTF camera looks along its node's -z axis.
+      const length = Math.hypot(placed[8], placed[9], placed[10]);
+      if (!(length > 1e-9) || !placed.every(Number.isFinite)) fail('The GLB has a camera whose node cannot be placed.');
+      const eye = [placed[12], placed[13], placed[14]];
+      found.push({ name: typeof node.name === 'string' ? node.name : typeof camera.name === 'string' ? camera.name : '',
+        mode: camera.type, eye, target: eye.map((value, axis) => value - placed[8 + axis] / length), size: lens });
+    }
+    for (const child of list(node.children)) visit(child, placed, [...path, at]);
+  };
+  const scene = scenes[document.scene ?? 0];
+  const roots = scene ? list(scene.nodes) : nodes.map((_, at) => at).filter(at => !nodes.some(node => list(node?.children).includes(at)));
+  for (const root of roots) visit(root, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], []);
+  return found;
+}
+
 // Reads the static triangle geometry of a binary glTF 2.0 file as mesh parts. `decodeImage` turns embedded PNG or
 // JPEG bytes into { width, height, pixels }; without it base-color textures are left out.
 // docs/formats.md lists what is read and what is dropped.

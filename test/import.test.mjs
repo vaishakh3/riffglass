@@ -702,3 +702,57 @@ test('keeps the normals a GLB stores, turns them with the mesh, and lets smooth(
     }
   }
 });
+
+test('reads a camera stored in a GLB as a view', async () => {
+  const { importGlbViews } = await import('../src/gltf-import.mjs');
+  const file = document => {
+    let json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, ...document }));
+    json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]);
+    const head = Buffer.alloc(20);
+    head.write('glTF');
+    head.writeUInt32LE(2, 4);
+    head.writeUInt32LE(20 + json.length, 8);
+    head.writeUInt32LE(json.length, 12);
+    head.write('JSON', 16);
+    return Buffer.concat([head, json]);
+  };
+  // A quarter turn about y points a camera's -z line of sight along -x; its parent lifts and doubles it.
+  const turn = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+  const bytes = file({
+    scene: 0, scenes: [{ nodes: [0, 2] }],
+    nodes: [{ name: 'rig', translation: [0, 1, 0], scale: [2, 2, 2], children: [1] }, { name: 'Lens', camera: 0, translation: [1, 0, 3], rotation: turn },
+      { camera: 1, translation: [0, 5, 0], rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] }],
+    cameras: [{ type: 'perspective', perspective: { yfov: Math.PI / 4, znear: 0.1 } }, { name: 'Top', type: 'orthographic', orthographic: { xmag: 3, ymag: 2, znear: 0.1, zfar: 10 } }],
+  });
+  const near = (actual, expected) => actual.forEach((value, axis) => assert.ok(Math.abs(value - expected[axis]) < 1e-9, `${actual} against ${expected}`));
+  const views = importGlbViews(bytes);
+  assert.deepEqual(views.map(view => [view.name, view.mode]), [['Lens', 'perspective'], ['Top', 'orthographic']]);
+  near(views[0].eye, [2, 1, 6]);
+  near(views[0].target, [1, 1, 6]);
+  near([views[0].size], [45]);
+  near(views[1].eye, [0, 5, 0]);
+  near(views[1].target, [0, 4, 0]);
+  near([views[1].size], [4]);
+  // In a program the view is the one written by hand, and the first camera is read when no name is given.
+  const pick = (name, files = bytes) => {
+    const { declarations } = compile('main.rg', () => `input shot: View3D = viewFile("m.glb"${name === undefined ? '' : `, ${JSON.stringify(name)}`})\nconst Output = shot`);
+    return core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readView: (path, wanted) => {
+      const found = importGlbViews(files);
+      return wanted === '' ? found[0] : found.find(view => view.name === wanted);
+    } }).evaluate('main.rg#Output');
+  };
+  const written = source('perspective(point3(2m, 1m, 6m), point3(1m, 1m, 6m), 45deg)');
+  for (const view of [pick(), pick('Lens')]) {
+    assert.equal(view.mode, written.mode);
+    near([...view.eye, ...view.target, view.size], [...written.eye, ...written.target, written.size]);
+  }
+  assert.equal(pick('Top').mode, 'orthographic');
+  // Refusals: a lens outside what a view allows, a camera with no lens, a looping node tree, and a use outside an input or in a game.
+  assert.throws(() => pick('', file({ nodes: [{ camera: 0 }], cameras: [{ type: 'perspective', perspective: { yfov: 3 } }] })), { code: 'RG308' });
+  assert.throws(() => importGlbViews(file({ nodes: [{ camera: 0 }], cameras: [{ type: 'perspective' }] })), { code: 'RG443', message: 'The GLB has a camera with no readable lens.' });
+  assert.throws(() => importGlbViews(file({ nodes: [{ children: [1] }, { children: [0] }], scenes: [{ nodes: [0] }] })), { code: 'RG443', message: 'The GLB node tree is invalid.' });
+  assert.deepEqual(importGlbViews(file({ nodes: [{ name: 'empty' }] })), []);
+  assert.throws(() => compile('main.rg', () => 'const shot = viewFile("m.glb")'), { code: 'RG208' });
+  const { declarations } = compile('main.rg', () => 'input shot: View3D = viewFile("m.glb")\nconst Output = shot');
+  assert.throws(() => core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), {}).evaluate('main.rg#Output'), { code: 'RG304' });
+});
