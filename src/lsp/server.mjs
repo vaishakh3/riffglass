@@ -12,7 +12,7 @@ import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
 import { format } from '../format.mjs';
-import { misspelled, nearby } from '../quick-fixes.mjs';
+import { armFix, misspelled, nearby } from '../quick-fixes.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'message', 'on', 'pub', 'record', 'rule',
@@ -243,10 +243,17 @@ export function serveLanguage(directory) {
     return workspaceEdit(groups, open);
   }));
   connection.onCodeAction(params => context(params, (file, open, { error, sources, partialIndex }) => {
-    if (error?.code !== 'RG205' || error.location?.file !== file ||
+    if (!['RG205', 'RG209'].includes(error?.code) || error.location?.file !== file ||
         !params.context.diagnostics.some(diagnostic => diagnostic.code === error.code &&
           diagnostic.range.start.line === error.location.line - 1 &&
           diagnostic.range.start.character === error.location.column - 1)) return [];
+    const arm = armFix(error, (open.get(file) ?? TextDocument.create(uriFor(file), 'riffglass', 0, sources.get(file))).getText());
+    if (arm) {
+      // The new arms are empty, so the match may still owe a value; the arms it lacked are there to fill in.
+      return [{ title: arm.title, kind: CodeActionKind.QuickFix,
+        diagnostics: params.context.diagnostics.filter(diagnostic => diagnostic.code === error.code),
+        edit: workspaceEdit(new Map([[file, [textEdit(arm, arm.replacement)]]]), open) }];
+    }
     const { typo, known } = misspelled(error) ?? {};
     if (!typo || typo.length !== error.location.length) return [];
     const names = known ?? (partialIndex?.modules.get(file) ?? lastIndex?.modules.get(file) ?? []).map(symbol => symbol.name);

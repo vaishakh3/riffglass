@@ -729,7 +729,10 @@ export function compile(entry, read, semantic, resolvePackage) {
             if (!block(arm.body, { ...scope, locals: bindings, localSymbols: symbols })) complete = false;
           }
           const missing = variants.filter(variant => !seen.has(variant.name));
-          if (missing.length) fail('RG209', `Match is missing ${missing.map(variant => variant.name).join(', ')}.`, statement);
+          if (missing.length) {
+            const arms = missing.map(variant => `${variant.name}${variant.params.length ? `(${variant.params.map(({ name }) => name).join(', ')})` : ''} { }`);
+            fail('RG209', `Match is missing ${missing.map(variant => variant.name).join(', ')}.`, statement, [`Arms to add: ${arms.join('; ')}.`]);
+          }
           returns = complete;
           break;
         }
