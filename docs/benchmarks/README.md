@@ -70,8 +70,8 @@ Add `--gpu` to ask headless Chrome on Linux for the graphics card; without it Ch
 
 | Props | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
 | --- | --- | --- | --- |
-| 144 | Riffglass | 0.17 / 0.24 ms | 0.38 / 0.49 ms |
-| 144 | Three.js r187 | 0.28 / 0.45 ms | 0.41 / 0.50 ms |
+| 144 | Riffglass | 0.21 / 0.36 ms | 0.42 / 0.56 ms |
+| 144 | Three.js r187 | 0.34 / 0.53 ms | 0.43 / 0.50 ms |
 | 1,024 | Riffglass | 0.38 / 0.53 ms | 0.58 / 0.85 ms |
 | 1,024 | Three.js r187 | 0.58 / 0.79 ms | 0.66 / 0.80 ms |
 
@@ -84,9 +84,9 @@ Add `--gpu` to ask headless Chrome on Linux for the graphics card; without it Ch
 | 1,024 | Riffglass | 0.39 / 0.59 ms | 178 / 188 ms |
 | 1,024 | Three.js r187 | 0.60 / 0.93 ms | 216 / 228 ms |
 
-On the T4 a Riffglass frame took about 7% less time at the median with 144 props and 13% less with 1,024. Both engines draw this scene in under a millisecond there, so it does not load the card, and most of a frame is script and driver time, where Riffglass submits less. On the software rasterizer, where shading dominates, a Riffglass frame took about 9% less time with 144 props and 18% less with 1,024. Each figure is one run. T4 medians moved by up to 10% between runs on different days, and software medians by more: on the day of this table a second run of the 1,024-prop software row read 189 ms for Riffglass and 290 ms for Three.js.
+On the T4 a Riffglass frame took about 3% less time at the median with 144 props and 13% less with 1,024. Both engines draw this scene in under a millisecond there, so it does not load the card, and most of a frame is script and driver time, where Riffglass submits less. On the software rasterizer, where shading dominates, a Riffglass frame took about 9% less time with 144 props and 18% less with 1,024. Each figure is one run. T4 medians moved by up to 10% between runs on different days, and software medians by more: on the day of this table a second run of the 1,024-prop software row read 189 ms for Riffglass and 290 ms for Three.js.
 
-The 144-prop yard is much smaller than its 60 m floor, so Riffglass draws a second, finer shadow map around what the camera looks at (see [scenes](../scenes.md)), and the Three.js shadow camera is fitted to that finer map. Riffglass therefore draws shadow depths twice in that row and Three.js once. The 1,024-prop yard fills the floor and gets one map in both.
+The 144-prop yard is much smaller than its 60 m floor, so Riffglass draws a second, finer shadow map around what the camera looks at (see [scenes](../scenes.md)), and the Three.js shadow camera is fitted to that finer map. Since then a third, wider map surrounds the second, so Riffglass draws shadow depths three times in that row and Three.js once. With the third map switched off, two runs on the same day read 0.40 and 0.38 ms against 0.42 and 0.41 ms with it: about 0.02 ms a frame on the T4. The software 144-prop row was measured before the third map and not rerun. The 1,024-prop yard fills the floor and gets one map in both.
 
 An earlier version of the stage shader was 18 to 32% slower than Three.js in software. Two changes closed that: the shadow lookup now uses the hardware depth-comparison sampler instead of nine fetched texels compared in branches, and switches that hold for a whole frame (lit, projection, tone curve, lamp count, shadows, fog) are compiled into the shader as constants, one linked program per combination met.
 
