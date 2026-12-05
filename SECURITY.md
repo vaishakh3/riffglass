@@ -31,6 +31,6 @@ An MCP client can read the project. It can write source files only with `--allow
 ## Known gaps
 
 - No independent security review has been done.
-- A project can still use a lot of memory. Each export is worked out apart, with its own work budget, and keeps nothing another export made. With Node.js held to 1.5 GiB, three projects that build mesh without end each stopped with `RG303` (at 1 GiB, one of them ran out of memory), and a project of twelve heavy exports built to the end within 0.9 GiB (Linux, once each). Without such a hold Node.js reclaims memory late, and the same projects reached 1 to 3 GiB.
+- A project can still use a lot of memory. Each export is worked out apart, with its own work budget, and keeps nothing another export made. With Node.js held to 1.5 GiB, three projects that build mesh without end each stopped with `RG303` (at 1 GiB, one of them ran out of memory), and a project of twelve heavy exports built to the end within 0.9 GiB (Linux, once each). Without such a hold Node.js reclaims memory late, and the same projects reached 1 to 3 GiB. A kept test builds six exports within 400 MiB, where one of them alone does not fit in 300.
 - Package archives given to `riffglass deps` and inputs above the documented size limits are not in the damaged-input tests.
 - Desktop game packages are for development and internal testing: macOS packages carry an ad-hoc signature only, Windows packages are unsigned, and none is notarized.

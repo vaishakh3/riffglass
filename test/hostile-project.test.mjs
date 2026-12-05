@@ -94,6 +94,25 @@ test("a stranger's source cannot take the machine's memory by building mesh with
   }
 });
 
+// One of these exports alone does not fit in 300 MiB of heap. Six fit in 400, so what one export took is given back
+// before the next is built, and a project's exports do not add up.
+test('the memory one export takes is given back before the next is built', { timeout: 180_000 }, t => {
+  const { root } = stranger(t);
+  writeFileSync(join(root, 'main.rg'), `fn heavy(size: Length) -> Mesh {
+    var row: List<Mesh> = []
+    for turn in range(30) { row = row.append(sphere(size, 64)) }
+    let slab = merge(row)
+    var kept: List<Mesh> = []
+    for turn in range(3) { kept = kept.append(slab.rotate(1deg * turn, 0deg, 0deg)) }
+    return merge(kept)
+}
+${Array.from({ length: 6 }, (_, index) => `const Heavy${index} = heavy(1m + ${index} * 0.01m)\nexport Heavy${index} to "h${index}.glb"`).join('\n')}
+`);
+  const run = spawnSync(process.execPath, ['--max-old-space-size=400', cli, 'build', '--project', root, '--json'], { encoding: 'utf8', timeout: 170_000 });
+  assert.equal(run.status, 0, run.stderr.slice(-400));
+  assert.equal(JSON.parse(run.stdout).length, 6);
+});
+
 test("a stranger's source cannot read or write outside its project", { skip: process.platform === 'win32' && 'needs symbolic links' }, t => {
   const { home, root, source } = stranger(t);
   const outside = join(home, 'outside');
