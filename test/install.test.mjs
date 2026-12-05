@@ -37,4 +37,9 @@ test('the packed archive installs into an empty directory and builds a new proje
   run(command, ['build'], project);
   const built = readdirSync(join(project, 'build'), { recursive: true }).map(String);
   assert.ok(built.some(name => name.endsWith('.html')), built.join(', '));
+
+  // The JavaScript interface resolves from the installed package, as a tool built on it would import it.
+  writeFileSync(join(site, 'targets.mjs'), "import { openProject } from 'riffglass';\nconsole.log(JSON.stringify(openProject(process.argv[2]).targets()));\n");
+  const targets = JSON.parse(run(process.execPath, [join(site, 'targets.mjs'), project], site));
+  assert.ok(targets.some(target => target.kind === 'game'), JSON.stringify(targets));
 });

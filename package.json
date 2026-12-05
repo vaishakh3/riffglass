@@ -6,6 +6,14 @@
   "bin": {
     "riffglass": "./bin/riffglass.mjs"
   },
+  "exports": {
+    ".": {
+      "types": "./src/api.d.ts",
+      "default": "./src/api.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./src/api.d.ts",
   "engines": {
     "node": ">=22"
   },
