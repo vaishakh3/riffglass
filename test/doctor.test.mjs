@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { doctor, doctorText } from '../src/doctor.mjs';
@@ -75,7 +75,7 @@ test('riffglass doctor --out writes a report with no source, no environment and 
   const text = readFileSync(out, 'utf8');
   const report = JSON.parse(text);
   assert.equal(report.format, 'riffglass.doctor/1');
-  assert.equal(find(report, 'Chrome for WebGL films').detail, 'no browser at ~/no-such-chrome');
+  assert.equal(find(report, 'Chrome for WebGL films').detail, `no browser at ~${sep}no-such-chrome`);
   assert.ok(!text.includes('do-not-write-this') && !text.includes(homedir()));
   assert.ok(!text.includes(readFileSync(join(root, 'main.rg'), 'utf8').split('\n')[0]));
   const structured = spawnSync(process.execPath, [cli, 'doctor', '--project', root, '--chrome', join(homedir(), 'no-such-chrome'), '--json'], { encoding: 'utf8' });
