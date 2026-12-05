@@ -1761,6 +1761,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const emissive = meshColor(c, node.loc);
           return target.map(part => ({ ...part, material: { metallic: a, roughness: b, emissive } }));
         }
+        case 'opacity':
+        case 'opacityPart': {
+          // A see-through part lets what is behind it show; 1 makes it solid again.
+          const amount = node.name === 'opacity' ? a : b;
+          if (!Number.isFinite(amount) || amount <= 0 || amount > 1) fault('RG302', 'Opacity must be above 0 and at most 1.', node.loc);
+          const set = ({ opacity, ...part }) => amount < 1 ? { ...part, opacity: amount } : part;
+          if (node.name === 'opacity') return target.map(set);
+          if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
+          if (!target.some(part => part.key === a)) {
+            const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
+            fault('RG430', `Material override refers to missing mesh part ${a}.`, node.loc,
+              [`Available keys: ${keys.slice(0, 16).join(', ') || 'none'}${keys.length > 16 ? ', …' : ''}.`]);
+          }
+          return target.map(part => part.key === a ? set(part) : part);
+        }
         case 'namedPart':
           if (!validPartKey(a)) fault('RG430', 'Use a stable part key of up to 128 characters with slash-separated identifiers.', node.loc);
           if (target.some(part => part.key)) fault('RG430', 'Use .namespaceParts() to keep the keys on a named mesh.', node.loc);

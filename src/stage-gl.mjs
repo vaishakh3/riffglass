@@ -149,6 +149,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec2 fogRange;
     uniform float exposure;
     uniform bool raw;
+    uniform float opacity;
     uniform bool textured;
     uniform bool softMaps;
     uniform sampler2D materialMap;
@@ -269,7 +270,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec2 sx = dFdx(texcoord), sy = dFdy(texcoord);
       if (!lit) {
         vec3 tint = textured ? toSRGB(toLinear(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
-        color = vec4(tint * lighting, 1.0);
+        color = vec4(tint * lighting, opacity);
         return;
       }
       vec3 albedo = baseTint;
@@ -335,7 +336,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         }
       }
       if (foggy) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
-      color = raw ? vec4(result * exposure, 1.0) : vec4(toSRGB(toneMap(result * exposure)), 1.0);
+      color = raw ? vec4(result * exposure, opacity) : vec4(toSRGB(toneMap(result * exposure)), opacity);
     }
   `;
   const shadowVertex = `#version 300 es
@@ -486,7 +487,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
+  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
     'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -682,7 +683,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       discard(cache.get(oldest));
       cache.delete(oldest);
     }
-    const { vertices: packed, indices, ranges, stride, textured } = graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, ranges, stride, textured, solid } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
@@ -710,7 +711,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, offset);
       gl.vertexAttribDivisor(attribute, 1);
     }
-    const result = { vao, vertices, index, instances, ranges, transforms: new Float32Array(0) };
+    const result = { vao, vertices, index, instances, ranges, solid, transforms: new Float32Array(0) };
     cache.set(mesh, result);
     return result;
   }
@@ -726,6 +727,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const sceneFrame = glow?.frame ?? null;
     const groups = Map.groupBy(objects, object => object.mesh);
     const batches = [];
+    const batchOf = new Map();
     for (const [mesh, poses] of groups) {
       const batch = geometry(mesh);
       gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
@@ -736,7 +738,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       graphics.stageInstances(poses, batch.transforms);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
-      batches.push([batch, poses.length]);
+      batches.push([batch, poses.length, poses]);
+      batchOf.set(mesh, batches.at(-1));
     }
     const used = [false, false, false, false];
     for (const [{ ranges }] of batches) {
@@ -811,10 +814,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         place(shadowUniforms, part);
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        for (const [{ vao, ranges }, count] of batches) {
+        for (const [{ vao, solid }, count] of batches) {
           gl.bindVertexArray(vao);
-          const last = ranges.at(-1);
-          gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
+          if (!solid) continue;
+          gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
           calls++;
         }
         gl.activeTexture(unit);
@@ -843,10 +846,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.clearDepth(1);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.CULL_FACE);
-      for (const [{ vao, ranges }, count] of batches) {
+      for (const [{ vao, solid }, count] of batches) {
         gl.bindVertexArray(vao);
-        const last = ranges.at(-1);
-        gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
+        if (!solid) continue;
+        gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
         calls++;
       }
       gl.enable(gl.CULL_FACE);
@@ -857,31 +860,68 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.bindTexture(gl.TEXTURE_2D, target.depths);
       gl.activeTexture(gl.TEXTURE0);
     }
+    // Sets up one range's maps; the caller draws it.
+    const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity }) => {
+      wraps = Boolean(repeat);
+      gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
+      gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
+      for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
+        if (!light || !map) continue;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        bindMap(map, soft, unit === 9);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
+      gl.uniform1i(uniforms.softMaps, Number(Boolean(soft)));
+      if (texture) bindMap(texture, soft, true);
+      gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
+      if (light && normalMap && normalScale > 0) {
+        gl.activeTexture(gl.TEXTURE6);
+        bindMap(normalMap, soft);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      gl.uniform1f(uniforms.opacity, opacity ?? 1);
+    };
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
-      for (const { offset, count: indices, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat } of ranges) {
-        wraps = Boolean(repeat);
-        gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
-        gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
-        for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
-          if (!light || !map) continue;
-          gl.activeTexture(gl.TEXTURE0 + unit);
-          bindMap(map, soft, unit === 9);
-          gl.activeTexture(gl.TEXTURE0);
-        }
-        gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
-        gl.uniform1i(uniforms.softMaps, Number(Boolean(soft)));
-        if (texture) bindMap(texture, soft, true);
-        gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
-        if (light && normalMap && normalScale > 0) {
-          gl.activeTexture(gl.TEXTURE6);
-          bindMap(normalMap, soft);
-          gl.activeTexture(gl.TEXTURE0);
-        }
-        gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_INT, offset * 4, count);
-        triangles += indices / 3 * count;
+      for (const range of ranges) {
+        if (range.opacity) continue;
+        prepare(range);
+        gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
+        triangles += range.count / 3 * count;
         calls++;
       }
+    }
+    // Objects with see-through parts follow, the farthest first, each alone: its depths first, so that only its
+    // nearest see-through surface shows, then its colors mixed over the picture.
+    const ahead = ({ position }) => position.reduce((sum, value, axis) => sum + (value - view.eye[axis]) * forward[axis], 0);
+    const panes = objects.filter(object => batchOf.get(object.mesh)[0].ranges.some(range => range.opacity)).sort((a, b) => ahead(b) - ahead(a));
+    if (panes.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const point = (instances, from) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+        for (const [attribute, size, offset] of [[3, 3, 0], [4, 2, 12], [5, 1, 20]]) gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, from * 24 + offset);
+      };
+      for (const object of panes) {
+        const [{ vao, ranges, instances }, , poses] = batchOf.get(object.mesh);
+        gl.bindVertexArray(vao);
+        point(instances, poses.indexOf(object));
+        const seen = ranges.filter(range => range.opacity);
+        gl.colorMask(false, false, false, false);
+        gl.drawElementsInstanced(gl.TRIANGLES, seen.at(-1).offset + seen.at(-1).count - seen[0].offset, gl.UNSIGNED_INT, seen[0].offset * 4, 1);
+        gl.colorMask(true, true, true, true);
+        gl.depthFunc(gl.LEQUAL);
+        for (const range of seen) {
+          prepare(range);
+          gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
+          triangles += range.count / 3;
+          calls += 2;
+        }
+        gl.depthFunc(gl.LESS);
+        point(instances, 0);
+      }
+      gl.disable(gl.BLEND);
     }
     if (glow) {
       const { width, height } = canvas;

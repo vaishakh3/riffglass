@@ -172,7 +172,7 @@ function validParts(parts, textures) {
     (part.normalMap === undefined ? part.normalScale === undefined : textures.has(part.normalMap) && Number.isFinite(part.normalScale) && part.normalScale >= 0 && part.normalScale <= 4) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
-    /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
+    /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validUvs(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));

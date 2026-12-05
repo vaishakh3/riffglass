@@ -428,17 +428,19 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         const base = numbers(pbr.baseColorFactor, 4, [1, 1, 1, 1]).map(value => factor(value, 1));
         const emissive = numbers(material.emissiveFactor, 3, [0, 0, 0]).map(value => factor(value, 0));
         const surface = { metallic: factor(pbr.metallicFactor, 1), roughness: factor(pbr.roughnessFactor, 1), emissive: hex(emissive) };
+        // A blended material's base alpha is the part's opacity; images with their own alpha are not read for it.
+        const opacity = material.alphaMode === 'BLEND' && base[3] < 1 ? Math.max(base[3], 1 / 255) : undefined;
         const named = [primitive.extras?.riffglassPart, material.extras?.riffglassPart, node.name, mesh.name, material.name]
           .find(name => typeof name === 'string' && name.length <= 100 && partKey.test(name));
         let key = named ?? `part${parts.length + 1}`;
         const same = names.get(key);
         // Primitives that differ in surface cannot share a key; later ones get a numbered key.
         const texture = uvs && baseTexture(pbr.baseColorTexture);
-        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id, repeat]);
+        const signature = JSON.stringify([hex(base), material.extras?.riffglassPlain === true ? undefined : surface, texture?.id, repeat, opacity]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
-          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }),
+          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }), ...(texture && repeat && { repeat }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
