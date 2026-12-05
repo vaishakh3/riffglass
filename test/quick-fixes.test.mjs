@@ -59,6 +59,19 @@ test('offers the member a misspelled method, field or enum variant was meant to 
   assert.match(apply(owing, none), /\n {8}None \{ \}\n {4}\}\n\}\n$/);
   assert.deepEqual(fixes(owing.replace(/match given \{\n\s+(.+)\n\s+\}/, 'match given { $1 }')), [], 'A match on one line is left alone.');
 
+  // A call short of an argument of a plain type gets it by name, with a placeholder to replace.
+  const lacking = source.replace('box(0.08m, 0.8m, 0.08m)', 'box(0.08m, 0.8m)');
+  const [depth] = fixes(lacking);
+  assert.deepEqual([depth.title, depth.replacement, depth.remaining], ['Add depth = 1m', ', depth = 1m', undefined]);
+  assert.ok(apply(lacking, depth).includes('box(0.08m, 0.8m, depth = 1m).paint'));
+  const empty = source.replace('box(0.08m, 0.8m, 0.08m)', 'box()');
+  const [width] = fixes(empty);
+  assert.deepEqual([width.title, width.replacement, width.remaining.message], ['Add width = 1m', 'width = 1m', 'Missing argument height.']);
+  assert.ok(apply(empty, width).includes('box(width = 1m).paint'));
+  assert.deepEqual(titles(source.replace('box(0.08m, 0.8m, 0.08m)', 'box(0.08m, // wide\n        0.8m // tall\n    )')), [], 'An argument is not written into a comment.');
+  // An argument that is a mesh, a record or a list has no placeholder: no fix.
+  assert.deepEqual(titles(source.replace('merge(railParts)', 'merge()')), []);
+
   // Nothing close, or a word that is not where the diagnostic points: no fix.
   assert.deepEqual(titles(source.replace('.namedPart("deck")', '.label("deck")')), []);
   assert.deepEqual(titles(source), []);

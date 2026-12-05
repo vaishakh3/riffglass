@@ -92,15 +92,50 @@ export function armFix(error, text) {
     line: text.slice(0, lineStart).split('\n').length, column: 1, length: 0, replacement: arms.split('; ').map(arm => `${indent}${arm}\n`).join('') };
 }
 
+// A value to stand in for an argument of a plain type until the author writes the one they mean.
+const placeholders = { Length: '1m', Time: '1s', Angle: '0deg', Int: '1', Float: '1.0', String: '""', Bool: 'false' };
+
+// The edit that gives a call the argument it is missing, by name, with a placeholder value of the argument's type.
+export function argumentFix(error, text) {
+  const name = error?.code !== 'RG206' || !error.location ? undefined : /^Missing argument ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
+  const takes = !name ? undefined : error.notes?.map(note => /^Takes \((.*)\)\.$/.exec(note)?.[1]).find(Boolean);
+  const type = takes?.split(', ').map(parameter => /^(\w+): (\w+)$/.exec(parameter)).find(found => found?.[1] === name)?.[2];
+  if (!type || !Object.hasOwn(placeholders, type) || text === undefined) return null;
+  const open = offsetOf(text, error.location) + error.location.length;
+  if (open < error.location.length || text[open] !== '(') return null;
+  let depth = 0;
+  let close = -1;
+  for (let at = open; at < text.length && close < 0; at++) {
+    if (text[at] === '"') {
+      for (at++; at < text.length && text[at] !== '"'; at++) if (text[at] === '\\') at++;
+    } else if (text[at] === '/' && text[at + 1] === '/') {
+      at = text.indexOf('\n', at);
+      if (at < 0) return null;
+    } else if ('([{'.includes(text[at])) depth++;
+    else if (')]}'.includes(text[at]) && --depth === 0) close = at;
+  }
+  if (close < 0 || text[close] !== ')') return null;
+  // The new argument goes after the last one, on its line.
+  let end = close;
+  while (end > open + 1 && /\s/.test(text[end - 1])) end--;
+  if (end === open + 1) end = close;
+  // After a comment the argument would be part of the comment.
+  if (text.slice(text.lastIndexOf('\n', end - 1) + 1, end).includes('//')) return null;
+  const before = text.slice(0, end);
+  return { title: `Add ${name} = ${placeholders[type]}`, path: error.location.file, line: before.split('\n').length,
+    column: end - before.lastIndexOf('\n'), length: 0, replacement: `${end === close && !text.slice(open + 1, close).trim() ? '' : text[end - 1] === ',' ? ' ' : ', '}${name} = ${placeholders[type]}` };
+}
+
 // Every fix on offer for a diagnostic. `check(path, text)` compiles the project with that file replaced and returns
 // the diagnostic that remains, if any.
 export function fixesFor(error, sources, declared, check) {
   if (!(error instanceof Diagnostic) || !error.location || error.location.file.startsWith('@')) return [];
   const text = sources.get(error.location.file);
-  const arm = armFix(error, text);
+  const arm = armFix(error, text) ?? argumentFix(error, text);
   if (!arm) return nameFixes(error, sources, declared, check);
   const offset = offsetOf(text, arm);
   const remaining = check(arm.path, text.slice(0, offset) + arm.replacement + text.slice(offset));
-  if (remaining?.code === 'RG209' && remaining.location?.line === error.location.line && remaining.location.file === arm.path) return [];
+  // A call may lack several arguments: the next one missing from the same call is a step forward, not the same error.
+  if (remaining?.code === error.code && remaining.message === error.message && remaining.location?.line === error.location.line && remaining.location.file === arm.path) return [];
   return [{ ...arm, ...(remaining && { remaining: { code: remaining.code, message: remaining.message, location: remaining.location } }) }];
 }
