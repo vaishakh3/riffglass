@@ -75,7 +75,10 @@ export function createWebPackage(read, core, deflate) {
   const rallyShell = shell('./player.html');
   const authoredShell = shell('./authored-player.html');
 
-  return function webPackage(plan) {
+  // `copyright` is the project's credit line, written into the page's head where a viewer of its source finds it.
+  return function webPackage(plan, copyright) {
+    const credited = page => copyright ? page.replace('<title>', () =>
+      `<meta name="copyright" content="${copyright.replace(/[&<>"]/g, sign => `&#${sign.charCodeAt(0)};`)}">\n<title>`) : page;
     const { value, language, textures, meshes, locales = [] } = plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
@@ -94,12 +97,12 @@ export function createWebPackage(read, core, deflate) {
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
-      return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
+      return credited(authoredShell).replace('/* RIFFGLASS_BOOT */', () =>
         withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
-    return rallyShell.replace('/* RIFFGLASS_BOOT */', () =>
+    return credited(rallyShell).replace('/* RIFFGLASS_BOOT */', () =>
       withAssets(`(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`));
   }
 }

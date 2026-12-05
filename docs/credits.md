@@ -34,9 +34,10 @@ A package's license comes from its own `riffglass.package.json` and is pinned in
 - Every build and delivery manifest gains a `legal` record: the project's `license` and `author`, and a `credits` list of the credited files that target uses. Packages are already listed under `packages` with their licenses.
 - A built GLB carries one line in the glTF `asset.copyright` field, such as `Asha Rao, CC-BY-4.0. Uses Crate by B. Lender (CC0-1.0)`.
 - A delivered MP4 carries the same line in its `copyright` tag.
+- A built game's page carries it in a `copyright` meta tag in its head, and so does the page inside a desktop package.
 - Changing a license or credit rebuilds the outputs it is written into. A game's saves, takes and replays stay valid.
 
-Not written yet: metadata inside a WAV, a credits screen in a built game, and a license file inside a desktop package.
+Not written yet: metadata inside a WAV, a credits screen a player can open in a game, and a license file inside a desktop package.
 
 ## Check them
 

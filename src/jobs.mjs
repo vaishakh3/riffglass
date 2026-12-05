@@ -10,19 +10,13 @@ import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, p
 import { audioRate } from './media-format.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
+import { copyrightLine } from './credits.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { recordAuthoredGame, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng } from './render-quality.mjs';
 
 const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
-// The one line a GLB has room for: the project's author and license, then each credited file it was built from.
-export function copyrightLine(legal) {
-  if (!legal) return undefined;
-  const own = [legal.author, legal.license].filter(Boolean).join(', ');
-  const others = (legal.credits ?? []).map(({ title, path, author, license }) => `${title ?? path}${author ? ` by ${author}` : ''} (${license})`);
-  return [own, others.length && `Uses ${others.join('; ')}`].filter(Boolean).join('. ').slice(0, 2000);
-}
 
 export function build(project, item) {
   if (item.type === 'Video') throw new Diagnostic('RG404', 'Use render for a video target.');
@@ -50,7 +44,7 @@ export function build(project, item) {
   }
 
   const asset = game ? undefined : assetFiles(plan.value, item.name, copyrightLine(plan.legal));
-  const contents = game ? [webPackage(plan)] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
+  const contents = game ? [webPackage(plan, copyrightLine(plan.legal))] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
   const metadata = outputs.map(([name, bytes]) => [name, { size: Buffer.byteLength(bytes), sha256: hash(bytes) }]);
