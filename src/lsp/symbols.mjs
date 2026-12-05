@@ -33,16 +33,18 @@ export class SymbolIndex {
 
   define(node, kind, type) {
     const definition = node.nameLoc ?? node.loc;
-    const symbol = { name: node.name, kind, node, definition, references: [], type };
+    const symbol = { name: node.name, kind, node, definition, references: [], writes: 0, type };
     this.#nodes.set(node, symbol);
     this.#add(definition, { symbol });
   }
 
   // `type` is what the symbol means at this use, when a generic declaration's parameters are filled in there.
-  reference(node, loc, type) {
+  // `write` marks an assignment, which does not count as a use of the name.
+  reference(node, loc, type, write) {
     const symbol = this.#nodes.get(node);
     if (!symbol || this.#files.get(loc.file)?.get(tokenKey(loc))?.symbol === symbol) return;
     symbol.references.push(loc);
+    if (write) symbol.writes++;
     this.#add(loc, { symbol, type });
   }
 

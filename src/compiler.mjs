@@ -672,7 +672,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         case 'assign': {
           if (!writable.has(statement.name)) fail('RG204', `${statement.name} is not a mutable local.`, statement);
           const type = locals.get(statement.name);
-          semantic?.reference(localSymbols.get(statement.name), statement.loc);
+          semantic?.reference(localSymbols.get(statement.name), statement.loc, undefined, true);
           requireType(expression(statement.value, scope, type), type, statement.value);
           break;
         }
