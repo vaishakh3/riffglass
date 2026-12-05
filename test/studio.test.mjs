@@ -504,7 +504,12 @@ export ListeningCut to "film/listening.mp4" at 24fps
     assert.equal(first.rate, 48_000);
     assert.equal(first.length, 96_000);
     assert.ok(second.when > first.when + 2);
-    await field.fill('27');
+    // Typing over the frame number a while after selecting it: taking the field stops playback, so the number
+    // typed replaces the selection and is not added to a newer frame number.
+    await field.focus();
+    await field.evaluate(input => input.select());
+    await page.waitForTimeout(250);
+    await page.keyboard.insertText('27');
     await field.press('Tab');
     await page.getByAltText('ListeningCut, frame 27').waitFor();
     const stopped = await page.evaluate(() => window.playback.stopped);

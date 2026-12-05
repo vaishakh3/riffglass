@@ -1769,6 +1769,8 @@ get('timeline-zoom').addEventListener('change', () => {
   scroller.scrollLeft = Math.max(0, scroller.scrollWidth * time / duration - scroller.clientWidth / 2);
 });
 window.addEventListener('resize', drawRuler);
+// Playback writes each frame number into the field, which would drop a selection about to be typed over.
+frame.addEventListener('focus', () => { if (playing) stop(); });
 frame.addEventListener('input', () => { if (playing) stop(); });
 frame.addEventListener('change', () => { stop(); void showFrame(frame.value); });
 scrub.addEventListener('input', () => { stop(); void showFrame(scrub.value); });
