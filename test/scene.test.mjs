@@ -950,9 +950,14 @@ export Look to "look.mp4" at 30fps
   return at(timeline(root, 'Look'), 0);
 };
 
-test('a see-through part mixes with what is behind it, farthest object first, and casts no shadow', t => {
-  for (const look of [undefined, '', '.lit(point3(1m, 2m, 0.5m)).graded(1, "none").withBloom(0, 1)']) {
-    const options = look === undefined ? {} : { look };
+// Sun, spot and lamp, each casting shadows.
+const veilLooks = ['.lit(point3(1m, 2m, 0.5m), sunStrength = 2, skyStrength = 0.4).withShadows().graded(1, "none")',
+  '.lit(point3(1m, 2m, 0.5m), sunStrength = 0.1, skyStrength = 0.3).withSpot(point3(2m, 4m, -3m), point3(-0.6m, 0m, 2.5m), "#ffffff", 40, 14m, 30deg, 0.3, shadows = 1).graded(1, "none")',
+  '.lit(point3(1m, 2m, 0.5m), sunStrength = 0.1, skyStrength = 0.3).withLamp(point3(1.5m, 3m, -2m), "#ffffff", 20, 14m, shadows = 1).graded(1, "none")'];
+test('a see-through part mixes with what is behind it, farthest object first, and shades by its opacity', t => {
+  // Without shadows, so that the picture behind a pane is the picture with no pane.
+  for (const look of ['.lit(point3(1m, 2m, 0.5m), sunStrength = 2, skyStrength = 0.4).graded(1, "aces")', '', '.lit(point3(1m, 2m, 0.5m)).graded(1, "none").withBloom(0, 1)']) {
+    const options = { look };
     const picture = (more = {}) => softwarePixels(glassScene(t, { ...options, ...more }), 320);
     const [glass, swapped, none, onlyFront, onlyBack] = [picture(), picture({ nodes: 'front, back, ball, floor' }), picture({ nodes: 'floor, ball' }),
       picture({ pane: '', nodes: 'floor, ball, front' }), picture({ pane: '', nodes: 'floor, ball, back' })];
@@ -969,16 +974,23 @@ test('a see-through part mixes with what is behind it, farthest object first, an
     // The order the objects are listed in does not matter.
     for (let y = 0; y < 320; y += 3) for (let x = 0; x < 320; x += 3) assert.deepEqual(swapped(x, y), glass(x, y));
   }
-  // Under the sun the solid panes shade the floor to their right; the see-through ones leave it as lit as with no pane.
-  const [glass, none, solid] = [glassScene(t), glassScene(t, { nodes: 'floor, ball' }), glassScene(t, { pane: '' })].map(scene => softwarePixels(scene, 320));
-  let [darker, same] = [0, 0];
-  for (let y = 170; y < 310; y++) for (let x = 10; x < 310; x++) {
-    if (solid(x, y)[0] < none(x, y)[0] - 30 && solid(x, y)[2] <= solid(x, y)[0] + 2) {
-      darker++;
-      if (Math.abs(glass(x, y)[0] - none(x, y)[0]) <= 1) same++;
+  // A solid pane shades the floor beside it; a see-through one takes its opacity's share of the light the solid one
+  // takes, under the sun, a spot and a lamp alike.
+  for (const look of veilLooks) {
+    const nodes = 'floor, ball, front';
+    const [glass, none, solid] = [glassScene(t, { look, nodes }), glassScene(t, { look, nodes: 'floor, ball' }), glassScene(t, { look, nodes, pane: '' })].map(scene => softwarePixels(scene, 320));
+    let [shaded, right] = [0, 0];
+    for (let y = 170; y < 310; y++) for (let x = 10; x < 310; x++) {
+      const [open, blocked, veiled] = [none, solid, glass].map(pixels => pixels(x, y));
+      // Gray floor that the solid pane darkens and that is not seen through the pane.
+      if (blocked[0] < open[0] - 30 && Math.abs(blocked[2] - blocked[0]) <= 2 && Math.abs(veiled[2] - veiled[0]) <= 2) {
+        shaded++;
+        if (Math.abs(light(veiled[0]) - (light(blocked[0]) + (light(open[0]) - light(blocked[0])) * 0.6)) < 0.012) right++;
+      }
     }
+    // A pixel on the shadow's outline may differ: the veil stands a cell's width farther off the surface.
+    assert.ok(shaded > 30 && right >= shaded * 0.97, `${right} of ${shaded} shaded floor pixels keep 0.6 of the light under glass: ${look}`);
   }
-  assert.ok(darker > 30 && same === darker, `${same} of ${darker} shaded floor pixels are lit under glass`);
   // 1 makes a part solid again; values outside (0, 1] and unknown keys are refused.
   const solidAgain = softwarePixels(glassScene(t, { pane: '.opacity(0.4).opacity(1)', nodes: 'floor, ball, front' }), 320);
   const plain = softwarePixels(glassScene(t, { pane: '', nodes: 'floor, ball, front' }), 320);
@@ -992,7 +1004,8 @@ test('WebGL draws see-through parts as the software renderer does, lit, plain an
   const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());
   const scenes = [glassScene(t), glassScene(t, { nodes: 'front, back, ball, floor' }), glassScene(t, { look: '' }),
-    glassScene(t, { look: '.lit(point3(1m, 2m, 0.5m), sunStrength = 3).withShadows().graded(1, "aces").withBloom(0.6, 0.8)' })];
+    glassScene(t, { look: '.lit(point3(1m, 2m, 0.5m), sunStrength = 3).withShadows().graded(1, "aces").withBloom(0.6, 0.8)' }),
+    ...veilLooks.map(look => glassScene(t, { look, nodes: 'floor, ball, front' }))];
   const frames = await offline.render(scenes);
   for (const [index, scene] of scenes.entries()) {
     const [gpu, soft] = [pngPixels(Buffer.from(frames[index])), softwarePixels(scene, 320)];
@@ -1005,6 +1018,18 @@ test('WebGL draws see-through parts as the software renderer does, lit, plain an
       if (Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel]))) > 3) far++;
     }
     assert.ok(far / (320 * 320) < 0.04, `scene ${index}: ${far} pixels differ by more than 3 code values`);
+  }
+  // The floor a see-through pane shades, under the sun, a spot and a lamp: as dark in both renderers.
+  for (const [index, look] of veilLooks.entries()) {
+    const [gpu, soft, none] = [pngPixels(Buffer.from(frames[index + 4])), softwarePixels(scenes[index + 4], 320), softwarePixels(glassScene(t, { look, nodes: 'floor, ball' }), 320)];
+    let [shaded, close] = [0, 0];
+    for (let y = 170; y < 310; y++) for (let x = 10; x < 310; x++) {
+      if (soft(x, y)[0] < none(x, y)[0] - 12 && Math.abs(soft(x, y)[2] - soft(x, y)[0]) <= 2) {
+        shaded++;
+        if (Math.abs(gpu(x, y)[0] - soft(x, y)[0]) <= 3) close++;
+      }
+    }
+    assert.ok(shaded > 100 && close >= shaded * 0.95, `${close} of ${shaded} shaded floor pixels agree: ${look}`);
   }
 });
 

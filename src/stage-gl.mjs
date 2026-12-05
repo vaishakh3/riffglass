@@ -146,6 +146,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform highp sampler2DShadow spotDepths;
     // The same texture read as plain depths, cell by cell.
     uniform highp sampler2D spotCells;
+    // Where see-through parts stand before the sun (three maps side by side) and before the spots and lamps: each
+    // cell's nearest such part, its depth in the first three channels and the share of light it lets by in the last.
+    uniform highp sampler2D sunVeil;
+    uniform highp sampler2D spotVeil;
+    uniform int veiled;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
     uniform vec3 spotAt[16];
     uniform vec3 spotToward[16];
@@ -182,7 +187,44 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       return 0.25 * (texture(depths, vec3(at.xy, reference)) + texture(depths, vec3(at.zy, reference))
         + texture(depths, vec3(at.xw, reference)) + texture(depths, vec3(at.zw, reference)));
     }
+    // The light nine cells of a veil let by to a point at this depth; cells outside the map let all of it by.
+    float veilNine(highp sampler2D veil, ivec2 corner, ivec2 cell, int size, float reference) {
+      float sum = 0.0;
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          ivec2 at = cell + ivec2(dx, dy);
+          if (any(lessThan(at, ivec2(0))) || any(greaterThanEqual(at, ivec2(size)))) {
+            sum += 1.0;
+            continue;
+          }
+          vec4 stored = texelFetch(veil, corner + at, 0);
+          sum += reference <= dot(stored.rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)) ? 1.0 : stored.a;
+        }
+      }
+      return sum / 9.0;
+    }
+    // Mirrors the veil in shadowMap() in graphics.mjs: the finest map that has all nine cells answers.
+    float sunThrough(vec3 point, vec3 normal) {
+      int size = int(shadowSize);
+      for (int map = 0; map < 3; map++) {
+        if (map == 0 && !focused || map == 1 && !surrounded) continue;
+        vec3 center = map == 0 ? focusCenter : map == 1 ? aroundCenter : shadowCenter;
+        vec2 shape = map == 0 ? focusShape : map == 1 ? aroundShape : vec2(shadowRadius, shadowDeep);
+        vec3 offset = point + normal * (shape.x / shadowSize * 0.5) - center;
+        ivec2 cell = ivec2(floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shape.x * 0.5 + 0.5) * shadowSize));
+        if (map < 2 && (any(lessThan(cell, ivec2(1))) || any(greaterThanEqual(cell, ivec2(size - 1))))) continue;
+        float reference = 0.5 - dot(offset, toSun) / shape.y * 0.5 - 2.0 * shape.x / shape.y / shadowSize;
+        return veilNine(sunVeil, ivec2(map == 2 ? 0 : (map + 1) * size, 0), cell, size, reference);
+      }
+      return 1.0;
+    }
+    float sunSolid(vec3 point, vec3 normal);
     float sunShare(vec3 point, vec3 normal) {
+      float open = sunSolid(point, normal);
+      // A see-through surface takes solid shadows only: its own veil would mark it.
+      return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 ? open * sunThrough(point, normal) : open;
+    }
+    float sunSolid(vec3 point, vec3 normal) {
       // A finer map's shape is its radius and depth range; the finest that has all nine texels answers.
       if (focused) {
         vec3 offset = point + normal * (focusShape.x / shadowSize * 4.0) - focusCenter;
@@ -226,7 +268,29 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       return skyLight * (level < 0.0 ? textureLod(skyMatte, at, 0.0).rgb : textureLod(skyImage, at, level).rgb);
     }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
+    float spotSolid(int i, vec3 point, vec3 normal);
     float spotOpen(int i, vec3 point, vec3 normal) {
+      float left = spotSolid(i, point, normal);
+      if ((veiled & 2) == 0 || opacity < 1.0) return left;
+      int slot = spotSlot(i, point);
+      if (slot < 0) return left;
+      vec4 shape = spotShape[slot];
+      float open = shape.w > 0.0 ? 1.0 - (1.0 - left) / shape.w : 1.0;
+      if (!(open > 0.0)) return left;
+      // Mirrors through() in spotShadowMap() in graphics.mjs.
+      float near = shape.y / 1000.0;
+      float first = dot(point - spotAt[slot], spotToward[slot]);
+      if (first <= near) return left;
+      vec3 offset = point + normal * (first * shape.x / shape.z * 4.0) - spotAt[slot];
+      float along = dot(offset, spotToward[slot]);
+      if (along <= near) return left;
+      int size = int(shape.z);
+      int grid = max(spotGrid, 1);
+      ivec2 cell = ivec2(floor((vec2(dot(offset, spotRight[slot]), dot(offset, spotUp[slot])) / (along * shape.x) * 0.5 + 0.5) * shape.z));
+      float through = veilNine(spotVeil, ivec2(slot % grid, slot / grid) * size, cell, size, along / shape.y * (1.0 - 2.0 / shape.z));
+      return 1.0 - shape.w * (1.0 - open * through);
+    }
+    float spotSolid(int i, vec3 point, vec3 normal) {
       int slot = spotSlot(i, point);
       if (slot < 0) return 1.0;
       vec4 shape = spotShape[slot];
@@ -452,6 +516,27 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     void main() { gl_FragDepth = min(1.0, 1.0 / gl_FragCoord.w / spotShape.y); }
   `;
 
+  // A see-through part before the sun or a spot: the same depth, kept in a color with the light the part lets by.
+  const veilPack = `
+    uniform float pass;
+    out vec4 kept;
+    void keep(float depth) {
+      vec3 parts = fract(min(depth, 0.9999999) * vec3(1.0, 255.0, 65025.0));
+      kept = vec4(parts - vec3(parts.yz, 0.0) / 255.0, pass);
+    }`;
+  const sunVeilFragment = `#version 300 es
+    precision highp float;${veilPack}
+    void main() { keep(gl_FragCoord.z); }
+  `;
+  const spotVeilFragment = `#version 300 es
+    precision highp float;
+    uniform vec4 spotShape;${veilPack}
+    void main() {
+      gl_FragDepth = min(1.0, 1.0 / gl_FragCoord.w / spotShape.y);
+      keep(gl_FragDepth);
+    }
+  `;
+
   function compile(kind, source) {
     const shader = gl.createShader(kind);
     gl.shaderSource(shader, source);
@@ -580,7 +665,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
@@ -626,6 +711,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].shadowDepths, 1);
       gl.uniform1i(variant[1].spotDepths, 11);
       gl.uniform1i(variant[1].spotCells, 2);
+      gl.uniform1i(variant[1].sunVeil, 3);
+      gl.uniform1i(variant[1].spotVeil, 4);
       gl.uniform1i(variant[1].focusDepths, 12);
       gl.uniform1i(variant[1].aroundDepths, 13);
       gl.uniform1i(variant[1].skyShine, 7);
@@ -647,6 +734,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   };
   const shadowPass = later(() => link(shadowVertex, shadowFragment, frameNames));
   const spotPass = later(() => link(spotVertex, spotFragment, spotNames));
+  const sunVeilPass = later(() => link(shadowVertex, sunVeilFragment, [...frameNames, 'pass']));
+  const spotVeilPass = later(() => link(spotVertex, spotVeilFragment, [...spotNames, 'pass']));
   const backdropPass = later(() => {
     const pass = link(screenVertex.replace('0.0, 1.0);', '1.0, 1.0);'), backdropFragment, skyNames);
     gl.useProgram(pass[0]);
@@ -737,6 +826,33 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     shadowTargets.set(key, { size, depths, frame });
     return shadowTargets.get(key);
+  }
+  // The picture a veil is drawn into, kept on its texture unit, with depths of its own to find the nearest part.
+  const veilTargets = new Map();
+  function veilBuffer(width, height, unit) {
+    const key = `${unit}:${width}:${height}`;
+    if (!veilTargets.has(key)) {
+      const cells = gl.createTexture();
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_2D, cells);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+      for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+      const depths = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depths);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, width, height);
+      const frame = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cells, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depths);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      veilTargets.set(key, { cells, frame });
+    }
+    const target = veilTargets.get(key);
+    gl.activeTexture(unit);
+    gl.bindTexture(gl.TEXTURE_2D, target.cells);
+    gl.activeTexture(gl.TEXTURE0);
+    return target;
   }
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
@@ -961,6 +1077,22 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     let triangles = 0;
+    // See-through parts shade what is behind them: each kind of light keeps a veil of them beside its depths.
+    const veils = batches.some(([{ ranges }]) => ranges.some(range => range.opacity));
+    let veiled = 0;
+    const drawVeils = names => {
+      let drawn = 0;
+      for (const [{ vao, ranges }, count] of batches) {
+        gl.bindVertexArray(vao);
+        for (const range of ranges) {
+          if (!range.opacity) continue;
+          gl.uniform1f(names.pass, 1 - range.opacity);
+          gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
+          drawn++;
+        }
+      }
+      return drawn;
+    };
     let calls = light?.image?.shown && !glow ? 1 : 0;
     if (sunFrame) {
       const frame = sunFrame;
@@ -1004,6 +1136,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.bindTexture(gl.TEXTURE_2D, target.depths);
       }
       gl.activeTexture(gl.TEXTURE0);
+      if (veils) {
+        const [veilProgram, veilUniforms] = sunVeilPass();
+        gl.useProgram(veilProgram);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3).frame);
+        gl.viewport(0, 0, frame.size * 3, frame.size);
+        gl.clearColor(1, 1, 1, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        for (const [slot, part] of [frame, frame.focus, frame.around].entries()) {
+          if (!part) continue;
+          place(veilUniforms, part);
+          gl.viewport(slot * frame.size, 0, frame.size, frame.size);
+          calls += drawVeils(veilUniforms);
+        }
+        veiled |= 1;
+      }
       gl.enable(gl.CULL_FACE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1050,6 +1197,27 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           calls++;
         }
       }
+      if (veils) {
+        const [veilProgram, veilUniforms] = spotVeilPass();
+        gl.useProgram(veilProgram);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(size * grid, size * grid, gl.TEXTURE4).frame);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.viewport(0, 0, size * grid, size * grid);
+        gl.clearColor(1, 1, 1, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.SCISSOR_TEST);
+        for (const [slot, frame] of frames.entries()) {
+          gl.uniform3fv(veilUniforms.spotAt, frame.at);
+          gl.uniform3fv(veilUniforms.spotToward, frame.toward);
+          gl.uniform3fv(veilUniforms.spotRight, frame.right);
+          gl.uniform3fv(veilUniforms.spotUp, frame.up);
+          gl.uniform4f(veilUniforms.spotShape, frame.spread, frame.reach, frame.size, 0);
+          gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+          gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+          calls += drawVeils(veilUniforms);
+        }
+        veiled |= 2;
+      }
       gl.disable(gl.SCISSOR_TEST);
       gl.enable(gl.CULL_FACE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
@@ -1061,6 +1229,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       gl.activeTexture(gl.TEXTURE0);
     }
+    if (light) gl.uniform1i(uniforms.veiled, veiled);
     // Sets up one range's maps; the caller draws it.
     const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity }) => {
       wraps = Boolean(repeat);
