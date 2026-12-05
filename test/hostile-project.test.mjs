@@ -6,9 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { png } from '../src/artifacts.mjs';
 import { build } from '../src/jobs.mjs';
 import { installPackages } from '../src/packages.mjs';
 import { loadProject } from '../src/project.mjs';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -285,4 +288,65 @@ test('Studio, with writes and jobs allowed, refuses requests that try to leave t
   assert.deepEqual(readdirSync(join(home, 'outside')), []);
   assert.equal(readFileSync(join(home, 'secret.rg'), 'utf8'), 'const Secret = box(1m, 1m, 1m)\n');
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), source.data.text);
+});
+
+test('MCP, with writes and jobs allowed, refuses calls that try to leave the project', { timeout: 60_000 }, async t => {
+  const { home, root } = stranger(t, 'game');
+  writeFileSync(join(home, 'secret.rg'), 'const Secret = box(1m, 1m, 1m)\n');
+  writeFileSync(join(home, 'secret.png'), png({ width: 1, height: 1, pixels: Uint8Array.from([200, 15, 50, 255]) }));
+  const linked = process.platform !== 'win32';
+  if (linked) symlinkSync(join(home, 'secret.rg'), join(root, 'linked.rg'));
+  const transport = new StdioClientTransport({ command: process.execPath, args: [cli, 'mcp', '--project', root, '--allow-write', '--allow-jobs'], stderr: 'pipe' });
+  const client = new Client({ name: 'riffglass-hostile', version: '1.0.0' });
+  await client.connect(transport);
+  t.after(() => client.close());
+  const call = async (name, args) => {
+    const reply = await client.callTool({ name: `riffglass_${name}`, arguments: args });
+    const text = reply.content?.[0]?.text;
+    return { error: Boolean(reply.isError), code: reply.isError && text?.startsWith('{') ? JSON.parse(text).code : undefined, data: reply.structuredContent?.data, text };
+  };
+  const settled = async id => {
+    for (let tries = 0; tries < 20; tries++) {
+      const { data } = await call('job_wait', { id, waitMs: 5000 });
+      if (!['queued', 'running'].includes(data.status)) return data;
+    }
+    assert.fail(`job ${id} did not finish`);
+  };
+
+  const { data: { sha256 } } = await call('source_read', { path: 'main.rg' });
+  const paths = ['../secret.rg', join(home, 'secret.rg').replace(/\\/g, '/'), 'con.rg', 'build/../../secret.rg', ...(linked ? ['linked.rg'] : [])];
+  for (const path of paths) {
+    const read = await call('source_read', { path });
+    assert.equal(read.code, 'RG401', `read ${path}: ${read.text}`);
+    const write = await call('edit_apply', { path, expectedSha256: sha256, text: 'const X = 1\n' });
+    assert.equal(write.code, 'RG401', `write ${path}: ${write.text}`);
+    await assert.rejects(client.readResource({ uri: `riffglass://project/source/${encodeURIComponent(path)}` }), `resource ${path}`);
+  }
+  await assert.rejects(client.readResource({ uri: 'riffglass://job/..%2F..%2Fsecret/artifact/0' }));
+  assert.ok((await call('reference', { example: '../../package.json' })).error);
+  assert.ok((await call('save_migration_preview', { target: 'Switchyard', path: '../outside/x.save' })).error);
+
+  for (const operation of [
+    { kind: 'ingest', path: '../secret.png' },
+    { kind: 'ingest', path: join(home, 'secret.png').replace(/\\/g, '/') },
+    { kind: 'capture', target: 'Switchyard', path: 'takes/../../outside/run.take', input: 'solve.json' },
+    { kind: 'replay', target: 'Switchyard', path: 'takes/../../outside/run.replay.json' },
+    { kind: 'render-batch', path: '../outside/batch.json' },
+    // Last, after a link has replaced the takes folder.
+    ...(linked ? [{ kind: 'capture', target: 'Switchyard', path: 'takes/run.take', input: 'solve.json' }] : []),
+  ]) {
+    if (operation.path === 'takes/run.take') {
+      rmSync(join(root, 'takes'), { recursive: true, force: true });
+      symlinkSync(join(home, 'outside'), join(root, 'takes'));
+    }
+    const started = await call('job_start', { operation });
+    if (started.error) continue;
+    const job = await settled(started.data.id);
+    assert.equal(job.status, 'failed', JSON.stringify(operation));
+    assert.equal((job.error ?? job.diagnostic).code, 'RG401', JSON.stringify(operation));
+  }
+
+  assert.deepEqual(readdirSync(join(home, 'outside')), []);
+  assert.equal(readFileSync(join(home, 'secret.rg'), 'utf8'), 'const Secret = box(1m, 1m, 1m)\n');
+  assert.deepEqual(readdirSync(home).sort(), ['outside', 'project', 'secret.glb', 'secret.png', 'secret.rg']);
 });
