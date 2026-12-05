@@ -13,7 +13,7 @@ import { initializeProject } from '../src/templates.mjs';
 const three = join(dirname(fileURLToPath(import.meta.url)), '../node_modules/three/build');
 const size = 200;
 
-const source = `
+const source = `HEAD
 const floor = box(6m, 0.2m, 6m).paint("#808080")
 const block = box(1m, 1m, 1m).paint("#ff8040")BLOCK
 const ball = revolve([point2(0m, 0m), point2(0.5m, 0m), point2(0.55m, 0.3m), point2(0.4m, 0.7m), point2(0.2m, 0.9m), point2(0m, 1m)], 48)
@@ -34,7 +34,7 @@ function scene(t, values) {
   initializeProject(root, 'stage');
   let text = source;
   for (const [key, value] of Object.entries(values)) text = text.replace(key, value);
-  writeFileSync(join(root, 'main.rg'), text.replace('BLOCK', ''));
+  writeFileSync(join(root, 'main.rg'), text.replace('BLOCK', '').replace('HEAD', ''));
   const project = loadProject(root);
   return core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
 }
@@ -72,7 +72,27 @@ async function threeFrame(page, frame) {
     renderer.setClearColor(background, 1);
     const sun = new THREE.DirectionalLight(light.sun, Math.PI * light.sunStrength);
     sun.position.set(...light.toSun.map(value => value * 20));
-    stage.add(sun, light.ground ? new THREE.HemisphereLight(light.sky, light.ground, Math.PI * light.skyStrength) : new THREE.AmbientLight(light.sky, Math.PI * light.skyStrength));
+    if (light.image) {
+      // Three.js reads a turn across from +x and its first row as straight down; Riffglass from -z and straight up.
+      const { width, height, pixels } = light.image;
+      const tint = new THREE.Color(light.sky);
+      const data = new Float32Array(width * height * 4).fill(1);
+      for (let row = 0; row < height; row++) {
+        for (let column = 0; column < width; column++) {
+          const from = (row * width + column) * 4;
+          const to = ((height - 1 - row) * width + (column - width / 4 + width) % width) * 4;
+          const linear = new THREE.Color().setRGB(pixels[from] / 255, pixels[from + 1] / 255, pixels[from + 2] / 255, THREE.SRGBColorSpace);
+          data.set([linear.r * tint.r, linear.g * tint.g, linear.b * tint.b], to);
+        }
+      }
+      const sky = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType, THREE.EquirectangularReflectionMapping);
+      sky.magFilter = sky.minFilter = THREE.LinearFilter;
+      sky.wrapS = THREE.RepeatWrapping;
+      sky.needsUpdate = true;
+      stage.environment = sky;
+      stage.environmentIntensity = light.skyStrength * light.strength;
+      stage.add(sun);
+    } else stage.add(sun, light.ground ? new THREE.HemisphereLight(light.sky, light.ground, Math.PI * light.skyStrength) : new THREE.AmbientLight(light.sky, Math.PI * light.skyStrength));
     for (const lamp of light.lamps ?? []) {
       const lit = lamp.toward
         ? new THREE.SpotLight(lamp.color, Math.PI * lamp.strength, lamp.reach, lamp.angle * Math.PI / 180, lamp.soft, 2)
@@ -107,7 +127,7 @@ async function threeFrame(page, frame) {
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       const mesh = new THREE.Mesh(geometry, material
         ? new THREE.MeshStandardMaterial({ color, metalness: material.metallic, roughness: material.roughness, emissive: material.emissive })
-        : new THREE.MeshLambertMaterial({ color }));
+        : light.image ? new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: 1 }) : new THREE.MeshLambertMaterial({ color }));
       if (opacity) Object.assign(mesh.material, { transparent: true, opacity });
       mesh.receiveShadow = casting;
       mesh.castShadow = casting && !opacity;
@@ -123,7 +143,7 @@ async function threeFrame(page, frame) {
     const gl = renderer.getContext();
     gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     return [...pixels];
-  }, { meshes: parts(frame), view: frame.view, light: frame.light, background: frame.background, size });
+  }, { meshes: parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: graphics.mipLevels(frame.light.image.texture, true)[0], strength: frame.light.image.strength } : frame.light, background: frame.background, size });
   return (x, y) => data.slice(((size - 1 - y) * size + x) * 4, ((size - 1 - y) * size + x) * 4 + 3);
 }
 
@@ -155,6 +175,11 @@ const cases = [
   ['a see-through metal block in front of the ball', { BLOCK: '.material(1, 0.35).opacity(0.6)', SURFACE: '', VIEW: 'perspective(point3(-4m, 2m, 0.5m), point3(0m, 0.4m, 0.3m), 40deg)', SUN: '2', SKY: '0', LOOK: '' }, { over2: 0.015, over8: 0.006 }],
   ['matte paint under a sky and a ground color', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1', SKY: '0.6', LOOK: '.withGround("#604020")' }, { over2: 0.005, over8: 0.005 }],
   ['two spots that cast shadows', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withSpot(point3(-2.5m, 4m, 2m), point3(0m, 0.2m, 0m), "#ffc0a0", 14, 12m, 28deg, 0.3, shadows = 1).withSpot(point3(3m, 4m, -1m), point3(0.5m, 0.2m, 0.3m), "#a0c0ff", 14, 12m, 28deg, 0.3, shadows = 1)' }, { over2: 0.01, over8: 0.006 }],
+  // Three.js blurs a sky image by roughness (PMREM) and gives matte paint a faint shine; Riffglass reads smaller
+  // copies. The pictures agree less closely than the cases above: a median of 2 code values, 2% to 3% over 8.
+  ['matte paint under a sky image', { HEAD: 'input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")', SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1', SKY: '0.6', LOOK: '.withSkyImage(clouds, 1.5)' }, { median: 3, over8: 0.05 }],
+  ['a metal ball that mirrors a sky image', { HEAD: 'input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")', SURFACE: '.material(1, 0.2)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1', SKY: '0.6', LOOK: '.withSkyImage(clouds, 1.5)' }, { median: 3, over8: 0.05 }],
+  ['a rough metal ball under a sky image', { HEAD: 'input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")', SURFACE: '.material(1, 0.6)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1', SKY: '0.6', LOOK: '.withSkyImage(clouds, 1.5)' }, { median: 3, over8: 0.05 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 
