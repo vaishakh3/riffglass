@@ -35,6 +35,8 @@ For a film showing a 3D scene, the Inspector’s **Scene** section is a tree of 
 
 When a check stops on an unknown name (`RG205`), the status bar offers up to three names one edit away, such as **Replace pedestl with pedestal**. Each was compiled first; one whose tooltip starts with “Then:” clears the unknown name but leaves another error. Choosing a fix edits the draft in the editor and checks it. Nothing is written until you apply the draft. Only misspelled module-level names and builtins are offered, not local variables, and no other kind of error has a fix yet.
 
+When a check passes but the source declares a local, constant or function nothing uses, or a `use` line that brings in nothing used, the status bar adds the first such warning, such as **RG801 The constant orphan is never used. (and 1 more)**. **Go to source** opens its place, and **Remove orphan** takes the line out of the draft where one line holds the whole declaration.
+
 The tree does not select an object in the picture, jump to its source, or edit it. Scenes inside layered tracks and 3D games are not shown.
 Click **Focus monitor** to hide the project and inspector panes while keeping the timeline and playback controls. With the picture monitor focused, **F** toggles that view, **Space** plays or pauses, and **←** and **→** step one frame. Hold **Shift** to step ten. Use **[** and **]** to jump to the previous or next cut with focus in the monitor or on a timeline button. Both tab bars support arrow-key navigation. **Mute** affects the monitor while delivery uses the authored mix. The software preview shows stereo mix peaks for the first 30 seconds of an edit.
 
