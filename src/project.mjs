@@ -244,7 +244,10 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4) invalid('invalid stage frame.');
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
-      const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value), exposure: value => value > 0 && value <= 64,
+      const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value),
+        image: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,texture' &&
+          textureIds.has(value.texture) && value.strength > 0 && value.strength <= 16,
+        exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
         lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
           Object.keys(lamp).sort().join() === (lamp.toward ? lamp.shadows === undefined ? 'angle,at,color,reach,soft,strength,toward' :
@@ -333,12 +336,23 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
   }
   if (!hydrate) return take;
   let renderedScene = scene;
-  if (textureIds.size && stage) renderedScene = { ...scene, assets: core.hydrateTextureMeshes(scene.assets, take.textures) };
+  let samples = take.samples;
+  if (textureIds.size && stage) {
+    renderedScene = { ...scene, assets: core.hydrateTextureMeshes(scene.assets, take.textures) };
+    // A tick's light names its sky image; the film reads the image itself.
+    const lights = new Map();
+    const withImage = light => {
+      const key = JSON.stringify(light);
+      if (!lights.has(key)) lights.set(key, { ...light, image: { ...light.image, texture: take.textures.find(texture => texture.id === light.image.texture) } });
+      return lights.get(key);
+    };
+    if (samples.some(frame => frame[3]?.image)) samples = samples.map(frame => frame[3]?.image ? [frame[0], frame[1], frame[2], withImage(frame[3])] : frame);
+  }
   if (textureIds.size && !stage) {
     const [mesh, gameMesh, arch] = core.hydrateTextureMeshes([scene.mesh, scene.gameMesh, scene.arch], take.textures);
     renderedScene = { ...scene, mesh, gameMesh, arch };
   }
-  return { ...take, scene: renderedScene, ...(audio && { audio }) };
+  return { ...take, samples, scene: renderedScene, ...(audio && { audio }) };
 }
 
 export function loadProject(directory, sources = new Map(), {

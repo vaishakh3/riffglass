@@ -1866,6 +1866,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         }
         case 'withShadows':
         case 'withGround':
+        case 'withSkyImage':
         case 'withFog':
         case 'withLamp':
         case 'withSpot':
@@ -1908,6 +1909,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withShadows') {
             if (!(a >= 0 && a <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
             return { ...target, light: { ...target.light, shadows: a } };
+          }
+          if (node.name === 'withSkyImage') {
+            if (!(b > 0 && b <= 16)) fault('RG308', 'A sky image needs a strength above 0 and up to 16.', node.loc);
+            if (a.width < 4 || a.height < 4) fault('RG308', 'A sky image needs at least 4 pixels each way.', node.loc);
+            return { ...target, light: { ...target.light, image: { texture: a, strength: b } } };
           }
           if (node.name === 'withGround') {
             if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);

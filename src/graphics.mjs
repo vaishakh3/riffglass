@@ -1525,6 +1525,43 @@ export function createGraphics(shapeFilmText, skyTable) {
   // on a 16 by 16 grid of roughness by cosine to the eye. Each cell integrates the same lobe direct() uses, so sky
   // and lamp light agree; an analytic fit used before this read up to a fifth low.
   let reflected = skyTable;
+  // The light a sky image sheds on matte paint facing each of 16 by 8 directions: every texel of a small copy of the
+  // image, weighted by how squarely the paint faces it and by the patch of sky the texel covers.
+  const glowCache = new WeakMap();
+  function skyGlow(texture) {
+    if (!glowCache.has(texture)) {
+      const levels = mipLevels(texture, true);
+      const from = levels.find(level => level.width <= 32 && level.height <= 16) ?? levels.at(-1);
+      const patches = [];
+      for (let row = 0; row < from.height; row++) {
+        const tilt = (row + 0.5) / from.height * Math.PI;
+        for (let column = 0; column < from.width; column++) {
+          const turn = ((column + 0.5) / from.width - 0.5) * 2 * Math.PI;
+          const at = (row * from.width + column) * 4;
+          patches.push([Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn), Math.sin(tilt),
+            lightOf[from.pixels[at]], lightOf[from.pixels[at + 1]], lightOf[from.pixels[at + 2]]]);
+        }
+      }
+      const [width, height] = [16, 8];
+      const pixels = new Float32Array(width * height * 4).fill(1);
+      for (let row = 0; row < height; row++) {
+        const tilt = (row + 0.5) / height * Math.PI;
+        for (let column = 0; column < width; column++) {
+          const turn = ((column + 0.5) / width - 0.5) * 2 * Math.PI;
+          const [x, y, z] = [Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn)];
+          let [red, green, blue, total] = [0, 0, 0, 0];
+          for (const [px, py, pz, area, r, g, b] of patches) {
+            const share = Math.max(0, x * px + y * py + z * pz) * area;
+            red += r * share; green += g * share; blue += b * share; total += share;
+          }
+          pixels.set([red / total, green / total, blue / total], (row * width + column) * 4);
+        }
+      }
+      glowCache.set(texture, { width, height, pixels });
+    }
+    return glowCache.get(texture);
+  }
+
   function skyReflectance() {
     if (reflected) return reflected;
     const side = 16;
@@ -1584,6 +1621,43 @@ export function createGraphics(shapeFilmText, skyTable) {
     // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
     const ground = light.ground && rgba(light.ground).slice(0, 3).map(code => linear[code] * light.skyStrength);
     const skyFrom = (channel, share) => ground ? ground[channel] + (sky[channel] - ground[channel]) * share : sky[channel];
+    // With a sky image, the sky's light from a direction is the image there: a full turn across, straight up at the
+    // top row and straight down at the bottom. A shine reads a half-size copy `level` steps down (a blurrier sky),
+    // at most three steps above the single texel; matte paint reads skyGlow(). stage-gl.mjs reads the same texels.
+    const image = light.image && mipLevels(light.image.texture, true);
+    const blurriest = image && Math.max(0, image.length - 3);
+    const glow = image && skyGlow(light.image.texture);
+    const skyTexel = [0, 0, 0];
+    const skyRead = (out, { width, height, pixels }, u, v) => {
+      const [x, y] = [u * width - 0.5, v * height - 0.5];
+      const [left, top] = [Math.floor(x), Math.floor(y)];
+      const [fx, fy] = [x - left, y - top];
+      const x0 = (left % width + width) % width, x1 = (left + 1) % width;
+      const y0 = Math.max(0, top) * width, y1 = Math.min(height - 1, top + 1) * width;
+      for (let channel = 0; channel < 3; channel++) {
+        out[channel] = (pixels[(y0 + x0) * 4 + channel] * (1 - fx) + pixels[(y0 + x1) * 4 + channel] * fx) * (1 - fy)
+          + (pixels[(y1 + x0) * 4 + channel] * (1 - fx) + pixels[(y1 + x1) * 4 + channel] * fx) * fy;
+      }
+    };
+    const skyAt = (out, x, y, z, level) => {
+      // Straight up and straight down have no direction across; both renderers read the middle of the row.
+      const u = Math.abs(x) + Math.abs(z) < 1e-6 ? 0.5 : Math.atan2(x, -z) / (2 * Math.PI) + 0.5;
+      const v = Math.acos(Math.max(-1, Math.min(1, y))) / Math.PI;
+      if (level < 0) {
+        skyRead(out, glow, u, v);
+        for (let channel = 0; channel < 3; channel++) out[channel] *= sky[channel] * light.image.strength;
+        return out;
+      }
+      const below = Math.min(image.length - 1, Math.floor(level));
+      skyRead(out, image[below], u, v);
+      if (level > below && below + 1 < image.length) {
+        skyRead(skyTexel, image[below + 1], u, v);
+        for (let channel = 0; channel < 3; channel++) out[channel] += (skyTexel[channel] - out[channel]) * (level - below);
+      }
+      for (let channel = 0; channel < 3; channel++) out[channel] = toLinear(out[channel]) * sky[channel] * light.image.strength;
+      return out;
+    };
+    const [matteSky, shineSky] = [[0, 0, 0], [0, 0, 0]];
     const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
     const exposure = light.exposure ?? 1;
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
@@ -1640,7 +1714,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       let color;
       if (!surface) {
         const above = 0.5 + 0.5 * normal[1];
-        color = albedo.map((value, channel) => value * (skyFrom(channel, above) * open + sun[channel] * facing));
+        if (image) skyAt(matteSky, normal[0], normal[1], normal[2], -1);
+        color = albedo.map((value, channel) => value * ((image ? matteSky[channel] : skyFrom(channel, above)) * open + sun[channel] * facing));
         for (const lamp of lamps) {
           const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
           if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
@@ -1665,8 +1740,13 @@ export function createGraphics(shapeFilmText, skyTable) {
         const above = 0.5 + 0.5 * normal[1];
         const mirrored = 2 * dot(normal, toEye) * normal[1] - toEye[1];
         const shown = 0.5 + 0.5 * Math.max(-1, Math.min(1, mirrored / Math.max(roughness, 0.05)));
-        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * skyFrom(channel, above)
-          + (paint + (bounced(value) - paint) * metallic) * skyFrom(channel, shown)) * open + glow[channel]);
+        if (image) {
+          const twice = 2 * dot(normal, toEye);
+          skyAt(matteSky, normal[0], normal[1], normal[2], -1);
+          skyAt(shineSky, twice * normal[0] - toEye[0], twice * normal[1] - toEye[1], twice * normal[2] - toEye[2], roughness * blurriest);
+        }
+        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
+          + (paint + (bounced(value) - paint) * metallic) * (image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);
@@ -1744,5 +1824,5 @@ export function createGraphics(shapeFilmText, skyTable) {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, spotFrame, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
-    requiresSoftwareRace, skyReflectance, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
+    requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }

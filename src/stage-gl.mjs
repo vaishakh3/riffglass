@@ -116,6 +116,10 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec3 skyLight;
     uniform vec3 groundLight;
     uniform bool grounded;
+    uniform bool imaged;
+    uniform sampler2D skyImage;
+    uniform sampler2D skyMatte;
+    uniform float skyBlur;
     uniform float shadows;
     uniform highp sampler2DShadow shadowDepths;
     uniform vec3 shadowCenter;
@@ -202,6 +206,11 @@ ${conversions}    // The even share of the nine texels around one, in four looku
         }
       }
       return open / 9.0;
+    }
+    // Mirrors skyAt() in graphics.mjs: the sky image's light from a direction, level half-size copies down.
+    vec3 skyAt(vec3 d, float level) {
+      vec2 at = vec2(abs(d.x) + abs(d.z) < 1e-6 ? 0.5 : atan(d.x, -d.z) / 6.283185307179586 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
+      return skyLight * (level < 0.0 ? textureLod(skyMatte, at, 0.0).rgb : toLinear(textureLod(skyImage, at, level).rgb));
     }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
     float spotOpen(int i, vec3 point, vec3 normal) {
@@ -304,7 +313,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
       float seen = mapped.z > 0 ? read(shadeMap, sx, sy).r : 1.0;
-      vec3 openSky = (grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * n.y) : skyLight) * seen;
+      vec3 openSky = (imaged ? skyAt(n, -1.0) : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * n.y) : skyLight) * seen;
       bool matte = surfaceValues.x < 0.0;
       float view = max(1e-4, dot(n, toEye));
       float roughness = 1.0;
@@ -327,7 +336,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        vec3 shine = grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
+        vec3 shine = imaged ? skyAt(2.0 * dot(n, toEye) * n - toEye, roughness * skyBlur) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
         result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
         if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
       }
@@ -499,14 +508,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyBlur', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded, imaged) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded, imaged].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -522,6 +531,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool focused;', `const bool focused = ${focused};`)
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
         .replace('uniform bool grounded;', `const bool grounded = ${grounded};`)
+        .replace('uniform bool imaged;', `const bool imaged = ${imaged};`)
         // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
         .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
         .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
@@ -535,6 +545,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].focusDepths, 12);
       gl.uniform1i(variant[1].aroundDepths, 13);
       gl.uniform1i(variant[1].skyShine, 7);
+      gl.uniform1i(variant[1].skyImage, 14);
+      gl.uniform1i(variant[1].skyMatte, 15);
       gl.uniform1i(variant[1].normalMap, 6);
       gl.uniform1i(variant[1].surfaceMap, 8);
       gl.uniform1i(variant[1].glowMap, 9);
@@ -685,6 +697,44 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     maps.set(id, texture);
   }
 
+  // A sky image goes around: it repeats across and holds its top and bottom rows. Returns its most blurred level in use.
+  const skies = new Map();
+  function bindSky(map) {
+    const levels = graphics.mipLevels(map, true);
+    let pair = skies.get(map.id);
+    if (pair) {
+      skies.delete(map.id);
+    } else {
+      if (skies.size >= 4) {
+        const oldest = skies.keys().next().value;
+        skies.get(oldest).forEach(texture => gl.deleteTexture(texture));
+        skies.delete(oldest);
+      }
+      pair = [gl.createTexture(), gl.createTexture()];
+      for (const [index, texture] of pair.entries()) {
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, index ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, pair[0]);
+      for (const [level, { width, height, pixels }] of levels.entries()) {
+        gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      }
+      const glow = graphics.skyGlow(map);
+      gl.bindTexture(gl.TEXTURE_2D, pair[1]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, glow.width, glow.height, 0, gl.RGBA, gl.FLOAT, glow.pixels);
+    }
+    skies.set(map.id, pair);
+    for (const [index, texture] of pair.entries()) {
+      gl.activeTexture(gl.TEXTURE14 + index);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    return Math.max(0, levels.length - 3);
+  }
+
   function geometry(mesh) {
     if (cache.has(mesh)) {
       const value = cache.get(mesh);
@@ -767,7 +817,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), casters.join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground));
+      light?.shadows > 0, Boolean(light?.fog), casters.join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image));
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -780,7 +830,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (light) {
       gl.uniform3fv(uniforms.toSun, light.toSun);
       gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
-      gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength));
+      gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength * (light.image?.strength ?? 1)));
+      if (light.image) {
+        gl.uniform1f(uniforms.skyBlur, bindSky(light.image.texture));
+        gl.activeTexture(gl.TEXTURE0);
+      }
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
       gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
