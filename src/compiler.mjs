@@ -435,7 +435,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (open) {
           // No type to go by: the payload has to say what the enum's type parameters are.
           const variant = receiver.variants.find(variant => variant.name === node.name);
-          if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node);
+          if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node, [`${name} has: ${receiver.variants.map(({ name }) => name).join(', ')}.`]);
           ctx.decl.refs.add(receiver.id);
           semantic?.reference(receiver, node.target.loc);
           semantic?.reference(variant, node.loc);
@@ -456,7 +456,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           fail('RG203', `Give ${name}.${node.name} an explicit ${name} type.`, node);
         }
         const variant = enumVariants(type).find(variant => variant.name === node.name);
-        if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node);
+        if (!variant) fail('RG205', `${name} has no variant ${node.name}.`, node, [`${name} has: ${enumVariants(type).map(({ name }) => name).join(', ')}.`]);
         if (receiver) {
           ctx.decl.refs.add(receiver.id);
           semantic?.reference(receiver, node.target.loc);
@@ -625,7 +625,10 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (target === 'Entity' && node.name === 'id') result = 'EntityId';
         const fields = own(collisionFields, target);
         if (fields) result = own(fields, node.name);
-        if (!result) fail('RG205', `${display(target)} has no field ${node.name}.`, node);
+        if (!result) {
+          const known = (event ?? record)?.params.map(field => field.name) ?? Object.keys(fields ?? {});
+          fail('RG205', `${display(target)} has no field ${node.name}.`, node, known.length ? [`${display(target)} has: ${known.join(', ')}.`] : undefined);
+        }
         if (!member) semantic?.detail(node.loc, result);
         break;
       }
@@ -704,7 +707,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           let complete = true;
           for (const arm of statement.arms) {
             const variant = variants.find(item => item.name === arm.name);
-            if (!variant) fail('RG205', `${display(type)} has no variant ${arm.name}.`, arm);
+            if (!variant) fail('RG205', `${display(type)} has no variant ${arm.name}.`, arm, [`${display(type)} has: ${variants.map(({ name }) => name).join(', ')}.`]);
             if (seen.has(arm.name)) fail('RG202', `Repeated match arm ${arm.name}.`, arm);
             if (variant.params.length !== arm.bindings.length) {
               fail('RG206', `${arm.name} needs ${variant.params.length} payload binding(s).`, arm);

@@ -12,7 +12,7 @@ import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
 import { SymbolIndex, signature } from './symbols.mjs';
 import { format } from '../format.mjs';
-import { nearby } from '../quick-fixes.mjs';
+import { misspelled, nearby } from '../quick-fixes.mjs';
 
 const keywords = [
   'asset', 'const', 'enum', 'event', 'export', 'fn', 'game', 'input', 'message', 'on', 'pub', 'record', 'rule',
@@ -247,10 +247,12 @@ export function serveLanguage(directory) {
         !params.context.diagnostics.some(diagnostic => diagnostic.code === error.code &&
           diagnostic.range.start.line === error.location.line - 1 &&
           diagnostic.range.start.character === error.location.column - 1)) return [];
-    const typo = /^Unknown name ([A-Za-z_]\w*)\.$/.exec(error.message)?.[1];
+    const { typo, known } = misspelled(error) ?? {};
     if (!typo || typo.length !== error.location.length) return [];
-    const names = (partialIndex?.modules.get(file) ?? lastIndex?.modules.get(file) ?? []).map(symbol => symbol.name);
+    const names = known ?? (partialIndex?.modules.get(file) ?? lastIndex?.modules.get(file) ?? []).map(symbol => symbol.name);
     const document = open.get(file) ?? TextDocument.create(uriFor(file), 'riffglass', 0, sources.get(file));
+    const { line, column, length } = error.location;
+    if (document.getText({ start: { line: line - 1, character: column - 1 }, end: { line: line - 1, character: column - 1 + length } }) !== typo) return [];
     const actions = [];
     for (const name of names.filter(name => name !== typo && nearby(typo, name)).sort().slice(0, 5)) {
       const edits = [textEdit(error.location, name)];

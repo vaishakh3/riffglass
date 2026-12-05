@@ -88,7 +88,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | --- | --- | --- | --- |
 | D01 | Partial | Source, viewport, inspector, timeline, waveform, jobs in [Studio](../../test/studio.test.mjs) | Asset browser, hierarchy, curves, replay view |
 | D02 | Partial | Literal edits with stale-revision rejection, undo and redo | Timeline edits as source changes |
-| D03 | Partial | [LSP](../../test/lsp.test.mjs), VS Code extension | Quick fixes; certified third-party editor |
+| D03 | Partial | [LSP](../../test/lsp.test.mjs), VS Code extension; quick fixes for a misspelled name, method, field or enum variant in the editor, Studio and MCP ([test](../../test/quick-fixes.test.mjs)) | Quick fixes for other diagnostics (a missing argument, a unit mismatch, a missing match arm); certified third-party editor |
 | D04 | Partial | CLI check, format, build, render, package; games package before any take | `test` and `play` workflow equivalence statement |
 | D05 | Partial | Cancellable, resumable jobs; last validated delivery preserved | Hot-reload state rules; recovery of unsaved Studio edits |
 | D06 | Partial | Event and frame inspection | Tick stepping, state diffs, performance traces |
