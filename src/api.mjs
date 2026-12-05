@@ -27,8 +27,9 @@ export function openProject(directory) {
       return {
         positions, normals, ...(uvs && { uvs }), bounds: { min, max },
         groups: groups.map(({ color, key, material, opacity, indices }) => ({
-          color, part: key ?? null, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 1,
-          emissive: material?.emissive ?? 0, opacity: opacity ?? 1, indices,
+          // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
+          color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,
+          emissive: material?.emissive ?? '#000000', opacity: opacity ?? 1, indices,
         })),
       };
     },
