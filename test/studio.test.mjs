@@ -303,6 +303,15 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.getByAltText('DockingBay, initial view').waitFor();
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.locator('#jobs').getByText('succeeded').waitFor();
+  // A trace of the same script lists what each tick changed, without a job.
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  const traceDialog = page.getByRole('dialog', { name: 'Trace of DockingBay' });
+  await traceDialog.waitFor();
+  assert.match(await traceDialog.locator('#trace-range').textContent(), /^ticks 1 to \d+ of \d+$/);
+  assert.match(await traceDialog.locator('#trace-ticks').textContent(), /Tick \d+keys \w+[^]*→/);
+  assert.match(await traceDialog.locator('#trace-timing').textContent(), /^Step time here, not in a browser: median \d/);
+  if (process.env.RIFFGLASS_STUDIO_TRACE_SCREENSHOT) await page.screenshot({ path: process.env.RIFFGLASS_STUDIO_TRACE_SCREENSHOT });
+  await traceDialog.getByRole('button', { name: 'Close trace' }).click();
   await page.locator('#targets').getByRole('button', { name: 'FILM DockReview' }).click();
   await page.getByAltText('DockReview, frame 0').waitFor();
   await page.locator('#waveform').waitFor({ state: 'visible' });

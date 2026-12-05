@@ -333,6 +333,19 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #library-items .thumb {display:grid; place-items:center; color:var(--muted); font-size:.75rem; padding:6px; text-align:center}
 #library-items .caption {display:flex; gap:7px; align-items:center; overflow-wrap:anywhere}
 #library-items .path {color:var(--muted); font-size:.75rem; overflow-wrap:anywhere}
+#trace {width:min(760px,calc(100% - 24px)); max-height:calc(100dvh - 32px); margin:clamp(16px,6dvh,60px) auto auto; padding:0; border:1px solid #686777; border-radius:5px; background:var(--panel); color:var(--ink)}
+#trace::backdrop {background:#0b0b12ae}
+#trace-range {flex:1}
+#trace-ticks {max-height:min(620px,68dvh); overflow:auto; margin:0; padding:8px 12px; list-style:none; font-family:var(--mono,ui-monospace,monospace); font-size:.8rem}
+#trace-ticks li {padding:5px 0; border-bottom:1px solid var(--edge); overflow-wrap:anywhere}
+#trace-ticks li.quiet {color:var(--muted)}
+#trace-ticks .keys {color:var(--muted); margin-inline-start:10px}
+#trace-ticks dl {display:grid; grid-template-columns:minmax(90px,max-content) 1fr; gap:2px 12px; margin:3px 0 0 14px}
+#trace-ticks dt {color:var(--muted)}
+#trace-ticks dd {margin:0}
+#trace-ticks .stopped {color:#ff9d8a}
+#trace-ticks .stopped button {margin-inline-start:8px}
+#trace-timing {margin:0; padding:10px 12px; color:var(--muted); font-size:.8rem}
 #library-empty {padding:14px; color:var(--muted)}
 .switcher-search {display:flex; gap:10px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--edge); color:var(--accent)}
 #switcher-input {flex:1; width:0; padding:8px 5px; border:0; background:transparent; color:var(--ink)}

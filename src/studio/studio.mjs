@@ -814,10 +814,13 @@ function showInspector() {
     linked.append(rows);
     panel.append(linked);
   }
-  get('job-actions').hidden = !project.capabilities.runJobs;
+  // A trace only reads, so its button and the script it plays stay when jobs are off.
+  get('job-actions').hidden = !project.capabilities.runJobs && !(stage || grid);
+  get('job-primary').hidden = !project.capabilities.runJobs;
+  get('job-trace').hidden = !(stage || grid);
   get('job-primary').textContent = type === 'Video' ? 'Render' : 'Build';
   get('job-primary').disabled = type === 'Video' && !targetInfo;
-  get('job-capture').hidden = type !== 'Game';
+  get('job-capture').hidden = type !== 'Game' || !project.capabilities.runJobs;
   get('script-field').hidden = !(stage || grid);
   get('render-field').hidden = type !== 'Video';
   const stems = Boolean(targetInfo?.audioBuses?.length);
@@ -1590,6 +1593,69 @@ async function launchJob(kind) {
   }
 }
 
+const traceWindow = 256;
+const traced = value => value === undefined ? '(absent)' : JSON.stringify(value);
+async function showTrace(first = 1) {
+  if (!selected || actionPending) return;
+  actionPending = true;
+  try {
+    const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, input: get('script').value, first });
+    const rows = [];
+    let quiet = [];
+    const flush = () => {
+      if (quiet.length) rows.push(make('li', quiet.length === 1 ? `Tick ${quiet[0]}: no change` : `Ticks ${quiet[0]} to ${quiet.at(-1)}: no change`, 'quiet'));
+      quiet = [];
+    };
+    const head = (tick, keys) => {
+      const row = make('li');
+      row.append(make('strong', `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
+      return row;
+    };
+    for (const { tick, keys, changes, events } of ticks) {
+      if (!changes.length && !events.length) { quiet.push(tick); continue; }
+      flush();
+      const row = head(tick, keys);
+      const list = make('dl');
+      for (const { field, before, after } of changes) list.append(make('dt', field), make('dd', `${traced(before)} → ${traced(after)}`));
+      for (const { id, fields } of events) list.append(make('dt', 'event'), make('dd', `${id} ${JSON.stringify(fields)}`));
+      row.append(list);
+      rows.push(row);
+    }
+    flush();
+    if (failed) {
+      const row = head(failed.tick, failed.keys);
+      const stopped = make('p', `Stopped: ${failed.code}: ${failed.message}`, 'stopped');
+      if (failed.location?.file) {
+        const jump = make('button', `Go to ${failed.location.file}:${failed.location.line}`, 'plain-button');
+        jump.type = 'button';
+        jump.addEventListener('click', () => { get('trace').close(); void openSource(failed.location.file, failed.location); });
+        stopped.append(jump);
+      }
+      const list = make('dl');
+      list.append(make('dt', 'state given'), make('dd', JSON.stringify(failed.state)));
+      row.append(stopped, list);
+      rows.push(row);
+    }
+    get('trace-title').textContent = `Trace of ${target}`;
+    get('trace-range').textContent = `ticks ${first} to ${failed ? failed.tick : last} of ${total}`;
+    get('trace-ticks').replaceChildren(...rows);
+    const ms = value => `${value.toFixed(3)} ms`;
+    get('trace-timing').textContent = timing ? `Step time here, not in a browser: median ${ms(timing.median)}, 95% within ${ms(timing.p95)}, slowest ${ms(timing.slowest)} at tick ${timing.slowestTick}; a tick has ${ms(timing.allowance)}.` : '';
+    const [earlier, later] = [get('trace-earlier'), get('trace-later')];
+    earlier.hidden = first <= 1;
+    later.hidden = Boolean(failed) || last >= total;
+    earlier.onclick = () => void showTrace(Math.max(1, first - traceWindow));
+    later.onclick = () => void showTrace(last + 1);
+    if (!get('trace').open) get('trace').showModal();
+    get('trace-ticks').scrollTop = 0;
+  } catch (problem) {
+    get('trace').close();
+    error(problem);
+  } finally {
+    actionPending = false;
+  }
+}
+
 async function refresh(first = false) {
   try {
     project = await api('project');
@@ -1782,6 +1848,8 @@ audioMute.addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) stop(); });
 get('job-primary').addEventListener('click', () => void launchJob(selected.type === 'Video' ? 'render' : 'build'));
 get('job-capture').addEventListener('click', () => void launchJob('capture'));
+get('job-trace').addEventListener('click', () => void showTrace());
+get('close-trace').addEventListener('click', () => get('trace').close());
 get('render-profile').addEventListener('change', () => void updateDelivery());
 get('sampling').addEventListener('change', () => void updateDelivery());
 

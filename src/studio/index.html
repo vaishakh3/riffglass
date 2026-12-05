@@ -179,7 +179,7 @@
         </div>
         <p id="render-estimate" class="render-estimate" role="status"></p>
       </div>
-      <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button></div>
+      <div class="action-buttons"><button id="job-primary" class="primary" type="button"></button><button id="job-capture" type="button" hidden>Capture</button><button id="job-trace" type="button" title="Play the input script and list what each tick changed" hidden>Trace</button></div>
     </div>
   </aside>
 
@@ -210,6 +210,17 @@
   </div>
   <ul id="library-items" aria-label="Outputs"></ul>
   <p id="library-empty" role="status" hidden>This project exports nothing yet.</p>
+</dialog>
+<dialog id="trace" aria-labelledby="trace-title">
+  <div class="library-head">
+    <h2 id="trace-title">Trace</h2>
+    <span id="trace-range" class="path"></span>
+    <button type="button" id="trace-earlier" class="plain-button">Earlier ticks</button>
+    <button type="button" id="trace-later" class="plain-button">Later ticks</button>
+    <button type="button" id="close-trace" class="icon-button" aria-label="Close trace" title="Close (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+  </div>
+  <ol id="trace-ticks" aria-label="Ticks" tabindex="0"></ol>
+  <p id="trace-timing" role="status"></p>
 </dialog>
 <dialog id="control-review" aria-labelledby="control-review-title">
   <div class="review-heading">
