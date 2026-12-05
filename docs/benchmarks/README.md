@@ -179,6 +179,23 @@ On an Intel Xeon Platinum 8259CL with Node 24.23.0 and Three.js r187, Riffglass 
 
 Before the ray query was rewritten to keep its segment and nearest hit in plain numbers, the same host measured Riffglass at 0.731 ms for 11 boxes, behind Three.js, and 1.711 ms for 506. The contacts are unchanged: the report's hash of all hits is the same before and after.
 
+## Opening a packaged game
+
+```sh
+npm run benchmark:startup -- --chrome /path/to/chrome --gpu --output /tmp/riffglass-startup.json
+```
+
+The harness builds the Docking Bay template with `riffglass build` and opens the resulting page from disk in a fresh browser context. Beside it, it opens a single-file Three.js page, minified with esbuild, that draws a floor and 11 lit boxes with a sun shadow. A page counts as shown at the first animation frame after its first WebGL draw call. Two warm-up rounds are discarded and 30 are timed, alternating which page goes first. [Harness](../../benchmarks/startup.mjs) · [Raw results](startup.json)
+
+| Page | Shown p50 / p95 | Size | Gzip |
+| --- | ---: | ---: | ---: |
+| Riffglass Docking Bay | 100.0 / 112.7 ms | 562,342 bytes | 125,538 bytes |
+| Three.js r187 scene | 113.7 / 131.0 ms | 539,334 bytes | 135,242 bytes |
+
+Measured on an Intel Xeon Platinum 8259CL with a Tesla T4 through ANGLE Vulkan. The two pages do not draw the same picture, so this compares what a creator ships, not a matched frame: the Riffglass page also carries its menu, HUD, sounds, saves and touch controls, and the Three.js page carries a shadow pass Docking Bay does not use.
+
+Before three changes the same Riffglass page was shown at a median of 147 ms, behind Three.js. A stage page now carries its sky reflection table instead of working it out, links the shadow and bloom shaders only when a frame needs them, and does not load the browser's language names for a game in one language. Earlier the page weighed 695,211 bytes (214,545 gzip): tones and tunes now travel as their notes, and the page makes the samples on first play.
+
 ## Film frame delivery
 
 ```sh

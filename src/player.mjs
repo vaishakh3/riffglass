@@ -373,7 +373,7 @@ export function startPlayer(game, plans, core, graphics, createWebGLBatch, creat
   });
   const picker = get('language');
   get('settings-language').hidden = !locales.length;
-  picker.replaceChildren(...[{ locale: sourceLocale, name: new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) }, ...locales]
+  picker.replaceChildren(...[{ locale: sourceLocale, name: locales.length ? new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) : sourceLocale }, ...locales]
     .map(({ locale, name }) => new Option(name, locale)));
   picker.value = language?.locale ?? sourceLocale;
   picker.addEventListener('change', () => {

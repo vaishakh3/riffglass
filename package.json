@@ -19,6 +19,7 @@
     "benchmark:slant": "node benchmarks/slant.mjs",
     "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
+    "benchmark:startup": "node benchmarks/startup.mjs",
     "benchmark:studio-controls": "node benchmarks/studio-controls.mjs"
   },
   "files": [
