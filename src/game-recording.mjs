@@ -66,9 +66,23 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     return index;
   }
 
+  // A sky image is stored once among the take's textures; each tick's light names it.
+  const skies = new Map();
+  const skyLights = new WeakMap();
+  function packedLight(light) {
+    if (!light?.image) return light;
+    if (!skyLights.has(light)) {
+      const { texture, strength } = light.image;
+      skies.set(texture.id, texture);
+      skyLights.set(light, { ...light, image: { texture: texture.id, strength } });
+    }
+    return skyLights.get(light);
+  }
+
   function record(snapshot) {
     if (stage) {
-      const { view, background, objects, light } = snapshot.scene;
+      const { view, background, objects } = snapshot.scene;
+      const light = packedLight(snapshot.scene.light);
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
       samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, position, yaw, scale, rig }) => {
         // A mesh with keyed shapes is stored once at rest; each tick holds its amounts.
@@ -117,7 +131,10 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     const keys = Object.fromEntries(command.keys.map(key => [key, true]));
     for (let i = 0; i < command.ticks; i++) record(world.step(keys));
   }
-  const { meshes, textures } = core.packTextureMeshes(assets);
+  const packed = core.packTextureMeshes(assets);
+  const { meshes } = packed;
+  const listed = new Map([...(packed.textures ?? []), ...skies.values()].map(texture => [texture.id, texture]));
+  const textures = listed.size ? [...listed.values()] : undefined;
   return {
     take: {
       format: `riffglass.${game.kind}-take/1`, game: game.id, version: game.version, tickRate: game.tickRate,

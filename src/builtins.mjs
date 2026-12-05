@@ -283,6 +283,7 @@ export const methods = {
     ], result: 'Scene3D' },
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withGround: { params: [parameter('color', 'String')], result: 'Scene3D' },
+    withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length')], result: 'Scene3D' },
     withLamp: { params: [
       parameter('at', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1), parameter('reach', 'Length', 10),

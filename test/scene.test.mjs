@@ -513,6 +513,35 @@ test('a 3D game keeps see-through parts and a ground color in its package, its t
   assert.notDeepEqual(film(), solid);
 });
 
+test('a 3D game keeps a sky image in its package, once in its take, and in the film cut from it', t => {
+  const root = workspace(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8');
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  assert.ok(source.includes(plain));
+  const film = () => framePng(at(timeline(root, 'DockReview'), 0.5), 160, 90);
+  writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4)`));
+  capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const even = film();
+  writeFileSync(join(root, 'main.rg'), `input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")\n${source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4).withSkyImage(clouds, 1.5)`)}`);
+  const project = loadProject(root);
+  assert.match(readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8'), /withSkyImage/);
+  const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const text = readFileSync(join(root, recorded.output), 'utf8');
+  const take = JSON.parse(text);
+  const [sky] = take.textures.filter(texture => texture.width === 64);
+  for (const sample of take.samples) assert.deepEqual(sample[3].image, { texture: sky.id, strength: 1.5 });
+  assert.equal(text.split(sky.rgba).length, 2, 'The image is stored once.');
+  validateTake(take, 'takes/final.take');
+  for (const image of [{ texture: 'missing', strength: 1 }, { texture: sky.id, strength: 0 }, { texture: sky.id }]) {
+    const damaged = structuredClone(take);
+    damaged.samples[0][3].image = image;
+    assert.throws(() => validateTake(damaged, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
+  }
+  const scene = at(timeline(root, 'DockReview'), 0.5);
+  assert.equal(scene.light.image.texture.rgba, sky.rgba);
+  assert.notDeepEqual(film(), even);
+});
+
 const litSource = `
 const floor = box(6m, 0.2m, 6m).paint("#808080")
 const block = box(1m, 1m, 1m).paint("#ff8040")
@@ -620,10 +649,14 @@ const nodes = [
 video Look { sequence [sceneShot(scene3d(nodes, view, background = "#000000").lit(point3(1m, 2m, 0m), skyStrength = 0.25)LOOK, 1s)] }
 export Look to "look.mp4" at 30fps
 `;
-const lookScene = (t, { look = '', view = 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)', metal = 1, rough = 0.4, emit = '#000000' } = {}) => {
+const lookScene = (t, { look = '', view = 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)', metal = 1, rough = 0.4, emit = '#000000', sky = '#ffffff', sun = 1 } = {}) => {
+  const inputs = [...look.matchAll(/withSkyImage\((\w+)\(([^)]*)\)/g)].map(([, kind, values], index) => `input sky${index}: Texture = ${kind}(${values})\n`).join('');
+  let index = 0;
+  look = look.replace(/withSkyImage\(\w+\([^)]*\)/g, () => `withSkyImage(sky${index++}`);
   const root = workspace(t);
-  writeFileSync(join(root, 'main.rg'), lookSource.replace('LOOK', look).replace('VIEW', view)
-    .replace('METAL', metal).replace('ROUGH', rough).replace('EMIT', emit));
+  writeFileSync(join(root, 'main.rg'), inputs + lookSource.replace('LOOK', look).replace('VIEW', view)
+    .replace('METAL', metal).replace('ROUGH', rough).replace('EMIT', emit)
+    .replace('skyStrength = 0.25', `sunStrength = ${sun}, sky = "${sky}", skyStrength = 0.25`));
   return at(timeline(root, 'Look'), 0);
 };
 const softwarePixels = (scene, size = 160) => {
@@ -990,6 +1023,65 @@ test('one spot can cast shadows, as strong as asked', t => {
   for (const [look, message] of [[shadowSpot(2), /shadow strength/], [shadowSpot(1, shadowSpot(1) + shadowSpot(1) + shadowSpot(1) + shadowSpot(1)), /Up to four spots/],
     ['.withSpot(point3(0m, 3m, 0m), point3(0m, 0m, 0m), angle = 80deg, shadows = 1)', /75deg/]]) {
     assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
+const skyLook = (image, more = '') => `.withSkyImage(${image}${more}).graded(1, "none")`;
+
+test('a sky image lights and is mirrored as the sky it shows', t => {
+  const frame = (look, options) => softwarePixels(lookScene(t, { look, ...options }));
+  // An image of one color is that color of sky, on matte paint and on metal of any roughness.
+  for (const options of [{ metal: 0, rough: 1 }, { metal: 1, rough: 0.1 }, { metal: 1, rough: 0.7 }]) {
+    const [image, plain] = [frame(skyLook('checker(64, 8, "#c08040", "#c08040")'), options),
+      frame('.graded(1, "none")', options)];
+    const tinted = softwarePixels(lookScene(t, { look: '.graded(1, "none")', ...options, sky: '#c08040' }));
+    let [worst, moved] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      worst = Math.max(worst, ...image(x, y).map((value, channel) => Math.abs(value - tinted(x, y)[channel])));
+      if (String(image(x, y)) !== String(plain(x, y))) moved++;
+    }
+    assert.ok(worst <= 1, `One-color image and that sky differ by ${worst}`);
+    assert.ok(moved > 2000, `The image changed ${moved} pixels`);
+  }
+  // Stripes run across the image, so they are bands of height: a mirror ball shows them, and strength scales them.
+  const banded = 'stripes(64, 16, "#ffffff", "#202020")';
+  const [mirror, strong, rough] = [frame(skyLook(banded), { metal: 1, rough: 0.05, sun: 0 }), frame(skyLook(banded, ', 2'), { metal: 1, rough: 0.05, sun: 0 }),
+    frame(skyLook(banded), { metal: 1, rough: 1, sun: 0 })];
+  const column = pixels => Array.from({ length: 30 }, (_, step) => light(pixels(150, 56 + step * 2)[0]));
+  const spread = values => Math.max(...values) - Math.min(...values);
+  assert.ok(spread(column(mirror)) > 0.1, `A mirror ball shows the bands: ${column(mirror)}`);
+  assert.ok(spread(column(rough)) < spread(column(mirror)) / 3, `A rough ball blurs them: ${column(rough)}`);
+  for (const [index, value] of column(mirror).entries()) {
+    assert.ok(Math.abs(column(strong)[index] - Math.min(1, value * 2)) < 0.02, `Twice the strength at ${index}: ${column(strong)[index]} for ${value}`);
+  }
+  for (const [look, message] of [[skyLook('checker(64)', ', 0'), /strength above 0/], [skyLook('checker(64)', ', 17'), /strength above 0/]]) {
+    assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
+test('WebGL draws a sky image as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const cloudy = 'noise(128, 4, 3, "#203060", "#fff0c0")';
+  const scenes = [
+    lookScene(t, { look: skyLook(cloudy), metal: 1, rough: 0.05 }),
+    lookScene(t, { look: skyLook(cloudy, ', 1.5'), metal: 0.5, rough: 0.5 }),
+    lookScene(t, { look: skyLook(cloudy), metal: 0, rough: 1 }),
+    lookScene(t, { look: `.withShadows().withLamp(point3(-2m, 1m, 2m), "#ffb060", 2, 5m).withSkyImage(stripes(64, 4, "#ffffff", "#202020")).graded(1.2, "aces")`, rough: 0.3,
+      view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+    // Plain sky again after an image.
+    lookScene(t, { look: '.graded(1, "none")' }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(bytes)), softwarePixels(scenes[index])];
+    let [worst, far] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      if (difference > 3) far++;
+      worst = Math.max(worst, difference);
+    }
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
   }
 });
 
