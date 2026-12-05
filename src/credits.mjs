@@ -37,3 +37,11 @@ export function creditText({ license, author, packages, files, uncredited, unuse
     : `Every outside file (${files.length}) has a credit.`);
   return lines.join('\n');
 }
+
+// The one line a GLB has room for: the project's author and license, then each credited file it was built from.
+export function copyrightLine(legal) {
+  if (!legal) return undefined;
+  const own = [legal.author, legal.license].filter(Boolean).join(', ');
+  const others = (legal.credits ?? []).map(({ title, path, author, license }) => `${title ?? path}${author ? ` by ${author}` : ''} (${license})`);
+  return [own, others.length && `Uses ${others.join('; ')}`].filter(Boolean).join('. ').slice(0, 2000);
+}

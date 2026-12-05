@@ -109,3 +109,18 @@ test('a delivered MP4 carries the copyright line', { skip: !process.env.RIFFGLAS
   const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format_tags=copyright', '-of', 'json', join(root, delivered.output)], { encoding: 'utf8' });
   assert.equal(JSON.parse(probe.stdout).format.tags.copyright, 'Asha "Ash" Rao; = x, CC-BY-4.0');
 });
+
+test('a built game page names its credit in its head and rebuilds when the credit changes', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-credits-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'game');
+  const path = join(root, 'riffglass.json');
+  const built = () => { const project = openProject(root); return project.build(project.targets().find(target => target.kind === 'game').name); };
+  const first = built();
+  assert.doesNotMatch(readFileSync(join(root, first.output), 'utf8'), /<meta name="copyright"/);
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), license: 'MIT', author: 'A "<b>" & Co' }));
+  const second = built();
+  assert.equal(second.cached, false);
+  assert.match(readFileSync(join(root, second.output), 'utf8'), /<meta name="copyright" content="A &#34;&#60;b&#62;&#34; &#38; Co, MIT">\n<title>/);
+  assert.equal(built().cached, true);
+});

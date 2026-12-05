@@ -9,6 +9,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { fileInside, hash, json, parseJson, version } from './project.mjs';
 import { webPackage } from './web.mjs';
+import { copyrightLine } from './credits.mjs';
 
 export const electronVersion = '45.5.0';
 export const desktopTargets = {
@@ -137,7 +138,7 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   try {
     const source = join(work, 'game');
     mkdirSync(source);
-    const html = webPackage(plan).replaceAll('\r\n', '\n');
+    const html = webPackage(plan, copyrightLine(plan.legal)).replaceAll('\r\n', '\n');
     const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
     if (!script) throw new Diagnostic('RG427', 'The packaged player is missing its boot script.');
     const scriptHash = 'sha256-' + createHash('sha256').update(script).digest('base64');
