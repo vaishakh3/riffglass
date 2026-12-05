@@ -24,6 +24,7 @@ Usage: riffglass <command> [target] [options]
   package <game>         Build a desktop game ZIP for this host
   capture <game>         Drive a scripted run and write a take and input replay
   replay <game> <path>   Verify a saved input replay
+  trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
@@ -50,12 +51,12 @@ Options:
   --check                Check formatting, render settings or credits without writes
   --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
-  --input <path>         Use a project-relative JSON input script for grid or 3D capture
+  --input <path>         Use a project-relative JSON input script for grid or 3D capture, or for trace
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Set the number of images to import
   --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001
   --frame <index>        Sample one zero-based video frame
-  --range <start:end>    Sample a half-open frame range as PNG
+  --range <start:end>    Sample a half-open frame range as PNG; for trace, print ticks start to end, counted from 1
   --shot <name>          Deliver one named shot as its own MP4 and WAV
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
@@ -132,7 +133,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -147,8 +148,8 @@ try {
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') :
-        command === 'render' || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
+        command === 'render' || (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
@@ -342,6 +343,13 @@ try {
         case 'replay': {
           const result = replay(project, name, path);
           report(result, `Verified ${result.ticks} input ticks (digest ${result.digest})`);
+          break;
+        }
+        case 'trace': {
+          const { trace, traceText } = await import('../src/trace.mjs');
+          const result = trace(project, name, values.input, values.range);
+          report(result, traceText(result));
+          if (result.failed) process.exitCode = 1;
           break;
         }
         case 'migrate-save': {
