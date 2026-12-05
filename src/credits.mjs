@@ -45,3 +45,16 @@ export function copyrightLine(legal) {
   const others = (legal.credits ?? []).map(({ title, path, author, license }) => `${title ?? path}${author ? ` by ${author}` : ''} (${license})`);
   return [own, others.length && `Uses ${others.join('; ')}`].filter(Boolean).join('. ').slice(0, 2000);
 }
+
+// The credits file placed beside a packaged game: the project's own terms, then each outside file and package it was built from.
+export function creditsFile(title, legal, packages = []) {
+  if (!legal && !packages.length) return undefined;
+  const lines = [title, ''];
+  const own = [legal?.author, legal?.license].filter(Boolean).join(', ');
+  if (own) lines.push(own, '');
+  for (const { path, title: name, author, license, source } of legal?.credits ?? []) {
+    lines.push(`${name ?? path}${author ? ` by ${author}` : ''}`, `  License: ${license}`, ...(source ? [`  Source: ${source}`] : []), '');
+  }
+  for (const { name, version, license } of packages) lines.push(`Package ${name} ${version}`, `  License: ${license}`, '');
+  return lines.join('\n');
+}

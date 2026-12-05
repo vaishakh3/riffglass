@@ -35,9 +35,12 @@ A package's license comes from its own `riffglass.package.json` and is pinned in
 - A built GLB carries one line in the glTF `asset.copyright` field, such as `Asha Rao, CC-BY-4.0. Uses Crate by B. Lender (CC0-1.0)`.
 - A delivered MP4 carries the same line in its `copyright` tag.
 - A built game's page carries it in a `copyright` meta tag in its head, and so does the page inside a desktop package.
+- A delivered WAV, master or stem, carries it as the `ICOP` entry of a `LIST INFO` chunk placed after the samples, so the sound still starts at byte 44. A program that assumes a WAV ends with its samples must read the `data` chunk's length instead.
+- A built game shows a **Credits** list under the game: the project's author and license, then each credited file with its author, license and source. A source address is shown as text, not a link.
+- A desktop package has a `CREDITS.txt` beside Electron's `LICENSE` with the same entries and each package's license.
 - Changing a license or credit rebuilds the outputs it is written into. A game's saves, takes and replays stay valid.
 
-Not written yet: metadata inside a WAV, a credits screen a player can open in a game, and a license file inside a desktop package.
+The **Credits** list is in English and is not part of a game's own menu. `CREDITS.txt` names licenses; it does not include their text.
 
 ## Check them
 

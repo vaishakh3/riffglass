@@ -76,9 +76,17 @@ export function createWebPackage(read, core, deflate) {
   const authoredShell = shell('./authored-player.html');
 
   // `copyright` is the project's credit line, written into the page's head where a viewer of its source finds it.
+  // A player finds the same credits under the game, in a list that opens without script. A source address is text, not a link, so the page still leads nowhere.
   return function webPackage(plan, copyright) {
-    const credited = page => copyright ? page.replace('<title>', () =>
-      `<meta name="copyright" content="${copyright.replace(/[&<>"]/g, sign => `&#${sign.charCodeAt(0)};`)}">\n<title>`) : page;
+    const text = string => string.replace(/[&<>"]/g, sign => `&#${sign.charCodeAt(0)};`);
+    const { legal } = plan;
+    const rows = !legal ? [] : [[legal.author, legal.license].filter(Boolean).join(', '),
+      ...(legal.credits ?? []).map(({ path, title, author, license, source }) =>
+        `${title ?? path}${author ? ` by ${author}` : ''}, ${license}${source ? `, ${source}` : ''}`)].filter(Boolean);
+    const credits = rows.length ? `<details id="credits" style="margin-top:12px;font-size:.85rem"><summary style="cursor:pointer;min-height:24px">Credits</summary><ul style="margin:8px 0 0;padding-left:20px;overflow-wrap:anywhere">${
+      rows.map(row => `<li>${text(row)}</li>`).join('')}</ul></details>\n` : '';
+    const credited = page => (copyright ? page.replace('<title>', () => `<meta name="copyright" content="${text(copyright)}">\n<title>`) : page)
+      .replace('</main>', () => `${credits}</main>`);
     const { value, language, textures, meshes, locales = [] } = plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
