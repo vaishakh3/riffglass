@@ -302,8 +302,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float visible = 0.5 / max(1e-6, cosine * sqrt(alpha2 + (1.0 - alpha2) * view * view) + view * sqrt(alpha2 + (1.0 - alpha2) * cosine * cosine));
       float lobe = alpha2 / (spread * spread) * visible;
       float turn = max(0.0, dot(toEye, h));
-      vec3 shine = base + (1.0 - base) * exp2((-5.55473 * turn - 6.98316) * turn);
-      return matte * (1.0 - shine) + lobe * shine * regain;
+      float edge = exp2((-5.55473 * turn - 6.98316) * turn);
+      vec3 shine = base + (1.0 - base) * edge;
+      // The paint under a part-metal surface loses only what bare paint reflects (glTF's mix of the two).
+      return matte * (0.96 - 0.96 * edge) + lobe * shine * regain;
     }
     // Mirrors texelSpread() and readTexel() in graphics.mjs: the level that fits the pixel's short side, and up to 8
     // reads along its long side.

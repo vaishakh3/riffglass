@@ -2003,9 +2003,10 @@ export function createGraphics(shapeFilmText, skyTable) {
           const fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
           for (let channel = 0; channel < 3; channel++) {
             const shine = base[channel] + (1 - base[channel]) * fresnel;
-            // Light reflected at the surface does not reach the paint below; rough surfaces regain light lost between facets.
+            // Light reflected at the surface does not reach the paint below, which under a part-metal surface loses only
+            // what bare paint reflects (glTF's mix of the two); rough surfaces regain light lost between facets.
             const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
-            color[channel] += (albedo[channel] * (1 - metallic) * (1 - shine) + lobe * shine * regain) * radiance[channel] * share;
+            color[channel] += (albedo[channel] * (1 - metallic) * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
         };
         if (facing > 0) direct(light.toSun, dot(normal, light.toSun), sun, facing);

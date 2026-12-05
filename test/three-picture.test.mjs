@@ -7,8 +7,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { core, loadProject } from '../src/project.mjs';
-import { graphics } from '../src/artifacts.mjs';
+import { encodeGlb, graphics, meshBuffers, png } from '../src/artifacts.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { compile } from '../src/compiler.mjs';
+import { textureFromPixels } from '../src/texture-assets.mjs';
 
 const three = join(dirname(fileURLToPath(import.meta.url)), '../node_modules/three/build');
 const size = 200;
@@ -68,8 +70,9 @@ function skyPixels(texture) {
   return { width, height, pixels: [...pixels], linear: true };
 }
 
-async function threeFrame(page, frame) {
-  const data = await page.evaluate(async ({ meshes, view, light, background, size }) => {
+// `model` is a GLB, as base64, that Three.js reads with its own loader in place of the frame's meshes.
+async function threeFrame(page, frame, model) {
+  const data = await page.evaluate(async ({ meshes, view, light, background, size, model }) => {
     const THREE = await import('http://three.test/three.module.js');
     const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
     renderer.setSize(size, size, false);
@@ -141,6 +144,11 @@ async function threeFrame(page, frame) {
       mesh.castShadow = casting && !opacity;
       stage.add(mesh);
     }
+    if (model) {
+      const { GLTFLoader } = await import('http://three.test/jsm/loaders/GLTFLoader.js');
+      const file = await new GLTFLoader().parseAsync(Uint8Array.from(atob(model), letter => letter.charCodeAt(0)).buffer, '');
+      stage.add(file.scene);
+    }
     const camera = view.mode === 'perspective'
       ? new THREE.PerspectiveCamera(view.size, 1, 0.05, 1000)
       : new THREE.OrthographicCamera(-view.size / 2, view.size / 2, view.size / 2, -view.size / 2, 0.05, 1000);
@@ -151,7 +159,7 @@ async function threeFrame(page, frame) {
     const gl = renderer.getContext();
     gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     return [...pixels];
-  }, { meshes: parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: skyPixels(frame.light.image.texture), strength: frame.light.image.strength } : frame.light, background: frame.background, size });
+  }, { model, meshes: model ? [] : parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: skyPixels(frame.light.image.texture), strength: frame.light.image.strength } : frame.light, background: frame.background, size });
   return (x, y) => data.slice(((size - 1 - y) * size + x) * 4, ((size - 1 - y) * size + x) * 4 + 3);
 }
 
@@ -202,15 +210,21 @@ const cases = [
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 
-test('lit frames match Three.js renders of the same scene', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+async function open(t) {
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true, args: process.env.RIFFGLASS_GPU ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'] });
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.route('http://three.test/**', route => {
     const name = new URL(route.request().url()).pathname.slice(1);
-    return name ? route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(three, name)) }) : route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
+    if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"http://three.test/three.module.js"}}</script>' });
+    return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(three, name.startsWith('jsm/') ? `../examples/${name}` : name)) });
   });
   await page.goto('http://three.test/');
+  return page;
+}
+
+test('lit frames match Three.js renders of the same scene', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const page = await open(t);
   const report = [];
   for (const [name, values, limits] of cases) {
     const frame = scene(t, values);
@@ -221,4 +235,66 @@ test('lit frames match Three.js renders of the same scene', { skip: !process.env
     }
   }
   if (process.env.RIFFGLASS_PICTURE_REPORT) writeFileSync(process.env.RIFFGLASS_PICTURE_REPORT, `${JSON.stringify(report, null, 2)}\n`);
+});
+
+// The same GLB read by Riffglass's importer and by Three.js's GLTFLoader: stored normals, a paint image, and normal,
+// surface and glow images, under the sun alone so the two differ only in how they read the file.
+test('an imported GLB matches Three.js reading the same file', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-three-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const bank = {};
+  const picture = (name, color) => {
+    const pixels = Buffer.alloc(32 * 32 * 4, 255);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) pixels.set(color(x / 32 * 2 * Math.PI, y / 32 * 2 * Math.PI), (y * 32 + x) * 4);
+    bank[name] = textureFromPixels(32, 32, pixels);
+  };
+  const code = value => Math.round(Math.min(Math.max(value, 0), 1) * 255);
+  picture('paint.png', (u, v) => [code(0.7 + 0.25 * Math.sin(u)), code(0.5 + 0.3 * Math.cos(v)), code(0.4 + 0.2 * Math.sin(u + v))]);
+  picture('bumps.png', (u, v) => {
+    const [x, y] = [0.35 * Math.cos(2 * u), 0.35 * Math.cos(2 * v)];
+    return [code(0.5 + x / 2), code(0.5 + y / 2), code(0.5 + Math.sqrt(1 - x * x - y * y) / 2)];
+  });
+  picture('finish.png', (u, v) => [255, code(0.45 + 0.25 * Math.sin(u)), code(0.5 + 0.5 * Math.cos(v))]);
+  picture('glow.png', (u, v) => [code(0.3 * Math.max(0, Math.sin(3 * u))), 0, code(0.3 * Math.max(0, Math.sin(3 * v)))]);
+  writeFileSync(join(root, 'main.rg'), `input Model: Mesh = meshFile("model.glb")
+const view = perspective(point3(2.4m, 1.6m, 3m), point3(0m, 0.5m, 0m), 34deg)
+video Look { sequence [sceneShot(scene3d([object3d("model", Model, point3(0m, 0m, 0m))], view, background = "#203040").lit(point3(1m, 2m, 0.5m), sun = "#fff0e0", sunStrength = 2, sky = "#ffffff", skyStrength = 0).graded(1, "aces"), 1s)] }
+export Look to "look.mp4" at 30fps
+`);
+  const frame = () => {
+    const project = loadProject(root);
+    return core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
+  };
+  const authored = compile('main.rg', () => `input paint: Texture = textureFile("paint.png")
+input bumps: Texture = textureFile("bumps.png")
+input finish: Texture = textureFile("finish.png")
+input glow: Texture = textureFile("glow.png")
+const Model = merge([
+  sphere(0.5m, 32).smooth(80deg).unwrap().withTexture(paint).material(1, 1).withSurfaceMap(finish).at(-0.6m, 0.5m, 0m).namedPart("ball"),
+  box(0.8m, 0.8m, 0.8m).unwrap().withTexture(paint).material(0.2, 0.6, "#ffffff").withNormalMap(bumps, 1).withGlowMap(glow).at(0.6m, 0.4m, 0m).namedPart("crate"),
+  box(4m, 0.1m, 4m).paint("#808080").material(0, 0.9).at(0m, -0.05m, 0m).namedPart("floor")
+])`);
+  const bytes = encodeGlb(meshBuffers(core.createEvaluator(JSON.parse(JSON.stringify([...authored.declarations])), { readTexture: path => bank[path] }).evaluate('main.rg#Model')), 'model');
+  writeFileSync(join(root, 'model.glb'), bytes);
+  const read = frame();
+  assert.ok(read.objects[0].mesh.some(part => part.normals), 'The import keeps the ball\'s stored normals.');
+  const other = await threeFrame(await open(t), read, Buffer.from(bytes).toString('base64'));
+  const result = compare(read, other);
+  if (process.env.RIFFGLASS_PICTURE_SHEET) {
+    // Riffglass, Three.js, and their difference four times over, side by side.
+    const surface = graphics.raster(size, size);
+    graphics.draw(surface, read);
+    const sheet = Buffer.alloc(size * 3 * size * 4, 255);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const [ours, theirs] = [[0, 1, 2].map(channel => surface.pixels[(y * size + x) * 4 + channel]), other(x, y)];
+      sheet.set(ours, (y * size * 3 + x) * 4);
+      sheet.set(theirs, (y * size * 3 + size + x) * 4);
+      sheet.set(ours.map((value, channel) => Math.min(255, Math.abs(value - theirs[channel]) * 4)), (y * size * 3 + size * 2 + x) * 4);
+    }
+    writeFileSync(process.env.RIFFGLASS_PICTURE_SHEET, png({ width: size * 3, height: size, pixels: sheet }));
+  }
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify(result));
+  // Before part-metal paint lost only bare paint's reflection, 23% of pixels were over 2.
+  assert.ok(result.over2 <= 0.01 && result.over8 <= 0.006, JSON.stringify(result));
 });
