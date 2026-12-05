@@ -73,6 +73,18 @@ Import normalizes the source and the film then reads only the normalized copy.
 
 Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
 
+## Through Blender and back
+
+A [test](../test/blender.test.mjs) builds three GLBs, opens each in Blender 4.2 and saves it again with Blender's default settings, then reads the result with `meshFile`. The Linux CI job installs Blender's Python module to run it.
+
+| Sent | Comes back the same | Changes |
+| --- | --- | --- |
+| A model of three parts: a paint image with a normal image, a metal part, a see-through part | Bounds, triangle counts, colors, metallic and roughness values, opacity, both images, part keys | Part keys return as material names, which `meshFile` reads where a mesh has several materials. Blender's default export leaves out `extras`, so a part with no `material()` comes back with the roughness 0.8 the file named |
+| A skinned sleeve with three joints and a clip | The skin, its joints, the clip by name | The clip gains translation and scale channels for every joint. A single unnamed part takes the object's name as its key |
+| A ball with a named shape and a shape clip | The shape by name, the clip by name | Vertex counts differ (264 sent, 328 returned) |
+
+Not checked: that the returned rig and shape move to the same points, a model edited in Blender, Blender's other export settings, and other versions of Blender.
+
 ## Damaged inputs
 
 A file that is empty, cut short, filled with random bytes, or carrying a real header followed by random bytes is refused with one diagnostic and exit status 1. The command never reaches the unexpected-error code `RG499`.

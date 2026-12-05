@@ -48,3 +48,10 @@ jobs:
           npx --no-install playwright install --with-deps firefox webkit
           RIFFGLASS_PLAYGROUND_BROWSER=firefox node --test test/playground.test.mjs
           RIFFGLASS_PLAYGROUND_BROWSER=webkit node --test test/playground.test.mjs
+      - name: Round trip through Blender
+        if: matrix.node == 24
+        run: |
+          pipx install uv
+          uv venv --python 3.11 "$RUNNER_TEMP/blender"
+          uv pip install --python "$RUNNER_TEMP/blender/bin/python" bpy==4.2.0
+          RIFFGLASS_BLENDER="$RUNNER_TEMP/blender/bin/python" node --test test/blender.test.mjs

@@ -557,7 +557,10 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         const surface = { metallic: factor(pbr.metallicFactor, 1), roughness: factor(pbr.roughnessFactor, 1), emissive: hex(emissive) };
         // A blended material's base alpha is the part's opacity; images with their own alpha are not read for it.
         const opacity = material.alphaMode === 'BLEND' && base[3] < 1 ? Math.max(base[3], 1 / 255) : undefined;
-        const named = [primitive.extras?.riffglassPart, material.extras?.riffglassPart, node.name, mesh.name, material.name]
+        // Where a mesh has several primitives, its materials tell them apart and the node's name does not. Blender
+        // writes a Riffglass export back this way, with each part key as a material name.
+        const several = mesh.primitives.length > 1;
+        const named = [primitive.extras?.riffglassPart, material.extras?.riffglassPart, ...(several ? [material.name] : []), node.name, mesh.name, material.name]
           .find(name => typeof name === 'string' && name.length <= 100 && partKey.test(name));
         let key = named ?? `part${parts.length + 1}`;
         const same = names.get(key);

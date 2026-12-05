@@ -16,9 +16,12 @@ export interface SurfaceGroup {
   color: string;
   /** The part key given with namedPart(), or null. */
   part: string | null;
+  /** True where the source gave no material(); metallic and roughness are then the values a GLB export writes. */
+  plain: boolean;
   metallic: number;
   roughness: number;
-  emissive: number;
+  /** sRGB hex of the glow color. */
+  emissive: string;
   opacity: number;
   /** Three indices into positions for each triangle. */
   indices: Uint16Array | Uint32Array;
