@@ -40,6 +40,13 @@ function parseArchive(bytes, path, location) {
     !sourcePath(file) || typeof source !== 'string' || Buffer.byteLength(source) > sourceLimit)) {
     bad(`Invalid package source table in ${path}.`, location);
   }
+  // On macOS and Windows two names that differ only by case are one file, so one source would overwrite the other.
+  const folded = new Set();
+  for (const [file] of files) {
+    const key = file.toLowerCase();
+    if (folded.has(key)) bad(`Package ${path} has two sources named ${file} apart from case.`, location);
+    folded.add(key);
+  }
   return data;
 }
 
@@ -83,6 +90,7 @@ export function bundle(directory) {
   const files = Object.fromEntries([...sources].sort(([a], [b]) => a.localeCompare(b)));
   const bytes = json({ format, name, version, license, entry, files });
   if (Buffer.byteLength(bytes) > totalLimit) bad('The packaged archive exceeds 4 MiB.');
+  parseArchive(bytes, 'riffglass.package.json');
   const output = `build/packages/${name}-${version}.rgpack`;
   atomic(fileInside(root, output, { write: true }), bytes);
   return { name, version, license, entry, output, sha256: hash(bytes), modules: sources.size };

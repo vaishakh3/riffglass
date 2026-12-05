@@ -44,9 +44,12 @@ function engineDigest(type) {
   return engineDigests.get(type);
 }
 
+// Names Windows keeps for devices, with any extension: writing "nul.rg" there writes nowhere, and "con.rg" to the console.
+const deviceName = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
+
 export function relativePath(path) {
   return typeof path === 'string' && path.length < 500 &&
-    path.split('/').every(part => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && !part.endsWith('.'));
+    path.split('/').every(part => /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && !part.endsWith('.') && !deviceName.test(part));
 }
 
 function within(root, file) {
