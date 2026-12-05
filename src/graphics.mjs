@@ -1541,11 +1541,40 @@ export function createGraphics(shapeFilmText, skyTable) {
       if (along <= near) return 1;
       const [column, row] = [Math.floor((x / (along * spread) * 0.5 + 0.5) * size), Math.floor((y / (along * spread) * 0.5 + 0.5) * size)];
       const reference = along / reach * (1 - 1 / size);
-      let open = 0;
+      // First each cell as stored: behind the point, in front of it, or in front by a twentieth of the distance or more.
+      let [open, front, far] = [0, 0, 0];
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const [u, v] = [column + dx, row + dy];
           if (u < 0 || v < 0 || u >= size || v >= size || reference <= depths[v * size + u]) open++;
+          else {
+            front |= 1 << (dy + 1) * 3 + dx + 1;
+            if (reference * 0.95 > depths[v * size + u]) far++;
+          }
+        }
+      }
+      // All nine that far in front are another object's: no join between faces stands so far in front of a point on
+      // it, unless seen from the light at under 2 degrees.
+      if (!front) return 1;
+      if (far === 9) return 0;
+      // Depths are compared as 1 / depth, which changes by equal steps from cell to cell across a flat surface.
+      const inverse = (u, v) => 1 / depths[(v < 0 ? 0 : v >= size ? size - 1 : v) * size + (u < 0 ? 0 : u >= size ? size - 1 : u)];
+      const limit = 1 / reference;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!(front & 1 << (dy + 1) * 3 + dx + 1)) continue;
+          const [u, v] = [column + dx, row + dy];
+          const here = inverse(u, v);
+          // A cell holds its surface's depth at the cell's centre; the point lies up to half a cell from the middle
+          // cell's centre, and this cell is |dx|, |dy| cells on. A flat surface stored here differs from itself at the
+          // point by no more than that many of its steps to the next cell, so that much in front is the same surface:
+          // where a wall meets a floor, the floor's cells do not darken the wall. A step counts on a side only as far
+          // as the step after it on that side agrees, so that the jump at an outline is not taken for a slope; where
+          // two faces meet, the steeper side's step is the one that counts.
+          const [left, right, down, up] = [inverse(u - 1, v), inverse(u + 1, v), inverse(u, v - 1), inverse(u, v + 1)];
+          const across = Math.max(Math.min(Math.abs(left - here), Math.abs(inverse(u - 2, v) - left)), Math.min(Math.abs(right - here), Math.abs(inverse(u + 2, v) - right)));
+          const upward = Math.max(Math.min(Math.abs(down - here), Math.abs(inverse(u, v - 2) - down)), Math.min(Math.abs(up - here), Math.abs(inverse(u, v + 2) - up)));
+          if (limit >= here - (Math.abs(dx) + 0.5) * across - (Math.abs(dy) + 0.5) * upward) open++;
         }
       }
       return open / 9;
