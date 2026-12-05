@@ -301,7 +301,7 @@ const Model = merge([
   assert.ok(result.over2 <= 0.01 && result.over8 <= 0.006, JSON.stringify(result));
 
   // The same file with KHR_texture_transform on every image of the ball and the crate: moved, turned and repeated twice.
-  const placedBy = (transform, wrap) => {
+  const placedBy = (transform, wrap, tangents = false) => {
     const length = bytes.readUInt32LE(12);
     const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
     let placed = 0;
@@ -314,7 +314,7 @@ const Model = merge([
     }
     assert.ok(placed >= 4);
     // Without stored tangents both derive the directions a normal image turns in from the transformed layout.
-    for (const mesh of document.meshes) for (const primitive of mesh.primitives) delete primitive.attributes.TANGENT;
+    if (!tangents) for (const mesh of document.meshes) for (const primitive of mesh.primitives) delete primitive.attributes.TANGENT;
     for (const sampler of document.samplers) [sampler.wrapS, sampler.wrapT] = [wrap, wrap];
     document.extensionsUsed = [...document.extensionsUsed ?? [], 'KHR_texture_transform'];
     document.extensionsRequired = ['KHR_texture_transform'];
@@ -342,6 +342,16 @@ const Model = merge([
   if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ changed, again }));
   assert.ok(changed.over8 > 0.05, `The transform changes the picture: ${JSON.stringify(changed)}`);
   assert.ok(again.over2 <= 0.01 && again.over8 <= 0.006, JSON.stringify(again));
+
+  // With the file's tangents kept, Three.js turns a normal image by the directions stored before the transform.
+  // Before the importer turned the image to match, 17% of pixels were over 2.
+  const stored = placedBy({ offset: [0.3, 0.1], rotation: 0.4, scale: [2, 2] }, 10497, true);
+  writeFileSync(join(root, 'model.glb'), stored);
+  const kept = frame();
+  const keptTheirs = await threeFrame(await open(t), kept, stored.toString('base64'));
+  const tangent = compare(kept, keptTheirs);
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ tangent }));
+  assert.ok(tangent.over2 <= 0.015 && tangent.over8 <= 0.006, JSON.stringify(tangent));
 
   // Clamping samplers, with the layout pushed half past the image: every pixel past it holds the image's edge color.
   const held = placedBy({ offset: [-0.5, -0.25], scale: [2, 1.5] }, 33071);

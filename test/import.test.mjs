@@ -804,6 +804,21 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   });
   flat(plain).forEach(([u, v], at) => same(flat(turned)[at], [0.25 * v + 0.25, -0.5 * u + 0.75]));
 
+  // The file stores tangents, which follow the layout before the turn, so the normal image's directions are turned
+  // back by it: under a quarter turn, stored (x, y) is read as (-y, x). Without tangents the image is left alone.
+  const pixels = part => [...Buffer.from(part.normalMap.rgba, 'base64')];
+  const [was, now] = [pixels(plain), pixels(turned)];
+  assert.ok(was.some((value, at) => at % 4 < 2 && Math.abs(value - 127.5) > 20), 'The normal image leans somewhere.');
+  for (let at = 0; at < was.length; at += 4) {
+    assert.ok(Math.abs(now[at] - (255 - was[at + 1])) <= 1 && Math.abs(now[at + 1] - was[at]) <= 1, `${now.slice(at, at + 4)} from ${was.slice(at, at + 4)}`);
+    assert.deepEqual(now.slice(at + 2, at + 4), was.slice(at + 2, at + 4));
+  }
+  const [bare] = read((paint, bumps, document) => {
+    for (const reference of [paint, bumps]) place(reference, { offset: [0.25, 0.75], rotation: Math.PI / 2, scale: [0.5, 0.25] });
+    for (const mesh of document.meshes) for (const primitive of mesh.primitives) delete primitive.attributes.TANGENT;
+  });
+  assert.equal(bare.normalMap.id, plain.normalMap.id);
+
   // Under a clamping sampler coordinates past the image are kept, so a pixel past it reads the edge texel; under a
   // repeating one they are fitted to 0 to 1 with repeat counts.
   const wide = wrap => read((paint, bumps, document) => {

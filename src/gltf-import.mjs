@@ -187,6 +187,25 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
     return faded.get(key);
   }
 
+  // Tangents stored in a file follow the layout before its transform; Riffglass takes them from the layout after it.
+  // Under a turned layout the two differ by that turn, so the directions a normal image stores are turned to match.
+  const spun = new Map();
+  function turnedBy(texture, angle) {
+    if (!texture || !angle) return texture;
+    const key = `${texture.id}:${angle}`;
+    if (!spun.has(key)) {
+      const pixels = Buffer.from(texture.rgba, 'base64');
+      const [cos, sin] = [Math.cos(angle), -Math.sin(angle)];
+      const byte = value => Math.round(Math.min(1, Math.max(-1, value)) * 127.5 + 127.5);
+      for (let at = 0; at < pixels.length; at += 4) {
+        const [x, y] = [pixels[at] / 127.5 - 1, pixels[at + 1] / 127.5 - 1];
+        [pixels[at], pixels[at + 1]] = [byte(cos * x + sin * y), byte(cos * y - sin * x)];
+      }
+      spun.set(key, toTexture(texture.width, texture.height, pixels));
+    }
+    return spun.get(key);
+  }
+
   // A file with a skin imports as one rig: the joints of its first skin in use, parents first, followed by one fixed
   // joint for each unskinned mesh node so that every corner is bound.
   const rowMajor = m => [m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14]];
@@ -548,7 +567,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
         const plain = material.extras?.riffglassPlain === true;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
-        const normalMap = uvs && image(material.normalTexture);
+        const normalMap = uvs && turnedBy(image(material.normalTexture), primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
         const turn = material.normalTexture?.scale ?? 1;
         if (normalMap && !(Number.isFinite(turn) && turn >= 0)) fail('A GLB normal image has a scale that is not zero or more.');
         const normalScale = Math.min(4, turn);
