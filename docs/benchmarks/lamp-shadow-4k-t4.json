@@ -1,0 +1,61 @@
+{
+  "scene": "A 12 m floor with 36 crates, metal drums and balls, lit by a sun, a sky and four spots, ACES tone curve",
+  "width": 3840,
+  "height": 2160,
+  "device": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)",
+  "batches": 50,
+  "framesPerBatch": 50,
+  "note": "Milliseconds per frame, each batch closed by reading a pixel back.",
+  "frameMs": {
+    "none": {
+      "p5": 0.796,
+      "p50": 0.834,
+      "p95": 0.88
+    },
+    "spot": {
+      "p5": 1.182,
+      "p50": 1.214,
+      "p95": 1.272
+    },
+    "two": {
+      "p5": 1.466,
+      "p50": 1.502,
+      "p95": 1.574
+    },
+    "four": {
+      "p5": 2.016,
+      "p50": 2.054,
+      "p95": 2.142
+    },
+    "sun": {
+      "p5": 1.016,
+      "p50": 1.056,
+      "p95": 1.146
+    },
+    "both": {
+      "p5": 1.332,
+      "p50": 1.402,
+      "p95": 1.452
+    },
+    "image": {
+      "p5": 0.878,
+      "p50": 0.898,
+      "p95": 0.97
+    },
+    "shown": {
+      "p5": 1.126,
+      "p50": 1.16,
+      "p95": 1.222
+    },
+    "lampOpen": {
+      "p5": 0.894,
+      "p50": 0.932,
+      "p95": 0.978
+    },
+    "lamp": {
+      "p5": 1.7,
+      "p50": 1.724,
+      "p95": 1.856
+    }
+  }
+}

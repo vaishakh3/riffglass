@@ -1135,7 +1135,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       return;
     }
     const shadow = lit.shadows > 0 && shadowMap(scene);
-    const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && spotShadowMap(scene, lamp)));
+    const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)));
     if (lit.image?.shown) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
       // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
@@ -1480,9 +1480,25 @@ export function createGraphics(shapeFilmText, skyTable) {
       near: lamp.reach / 1000, size: 1024 };
   }
 
+  // The views a lamp's shadows are measured in: a spot's one, or six for a lamp that shines all round, one down each
+  // axis and a little wider than a quarter turn so that the cells read beside a point stay inside its view.
+  const lampAxes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  function lampFrames(lamp) {
+    return lamp.toward ? [spotFrame(lamp)] : lampAxes.map(toward => ({ ...spotFrame({ ...lamp, toward, angle: 45 }), spread: 1.02 }));
+  }
+  // Which of a lamp's six views a direction from it falls in.
+  function lampFace(x, y, z) {
+    const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)];
+    return ax >= ay && ax >= az ? x > 0 ? 0 : 1 : ay >= az ? y > 0 ? 2 : 3 : z > 0 ? 4 : 5;
+  }
+  function lampShadowMap(scene, lamp) {
+    if (lamp.toward) return spotShadowMap(scene, spotFrame(lamp));
+    const faces = lampFrames(lamp).map(frame => spotShadowMap(scene, frame));
+    return { lit: (point, normal) => faces[lampFace(point[0] - lamp.at[0], point[1] - lamp.at[1], point[2] - lamp.at[2])].lit(point, normal) };
+  }
+
   // Distance along a spot's aim to the nearest surface in each cell of its view, as a share of its reach.
-  function spotShadowMap(scene, lamp) {
-    const frame = spotFrame(lamp);
+  function spotShadowMap(scene, frame) {
     const { at, toward, right, up, spread, reach, near, size } = frame;
     const depths = new Float32Array(size * size).fill(1);
     const seen = corner => {
@@ -1719,8 +1735,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       if (lamp.toward) {
         const step = Math.max(0, Math.min(1, (-dot(toLamp, lamp.toward) - lamp.cone) / Math.max(1e-6, lamp.inner - lamp.cone)));
         share *= step * step * (3 - 2 * step);
-        if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet));
       }
+      if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet));
       return share;
     }
     let facet;
@@ -1846,6 +1862,6 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, spotFrame, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }

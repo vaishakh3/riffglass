@@ -138,15 +138,15 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec2 aroundShape;
     uniform int lampCount;
     uniform bool shadowed;
-    uniform int spotCaster;
     uniform highp sampler2DShadow spotDepths;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
-    uniform vec3 spotAt[4];
-    uniform vec3 spotToward[4];
-    uniform vec3 spotRight[4];
-    uniform vec3 spotUp[4];
+    uniform vec3 spotAt[16];
+    uniform vec3 spotToward[16];
+    uniform vec3 spotRight[16];
+    uniform vec3 spotUp[16];
     // spread, reach, size, strength
-    uniform vec4 spotShape[4];
+    uniform vec4 spotShape[16];
+    uniform int spotCaster;
     uniform bool foggy;
     uniform vec3 lampAt[8];
     uniform vec3 lampLight[8];
@@ -214,7 +214,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
     }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
     float spotOpen(int i, vec3 point, vec3 normal) {
-      int slot = spotSlot(i);
+      int slot = spotSlot(i, point);
       if (slot < 0) return 1.0;
       vec4 shape = spotShape[slot];
       float size = shape.z;
@@ -555,8 +555,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int lampCount;', `const int lampCount = ${lamps};`)
         .replace('uniform bool shadowed;', `const bool shadowed = ${shadowed};`)
         // spot: the lamps that cast shadows, as indices joined by '/'. Each gets the next cell of the shared grid.
-        .replace('uniform int spotCaster;', `const int spotGrid = ${spot ? spot.includes('/') ? 2 : 1 : 0};
-          int spotSlot(int i) { return ${spot.split('/').map((lamp, slot) => spot ? `i == ${lamp} ? ${slot} : ` : '').join('')}-1; }`)
+        // A lamp that shines all round is marked 'a' and takes six cells, one for each of its views.
+        .replace('uniform int spotCaster;', (cells => `const int spotGrid = ${Math.ceil(Math.sqrt(cells))};
+          // Mirrors lampFace() in graphics.mjs.
+          int lampFace(vec3 d) {
+            vec3 a = abs(d);
+            return a.x >= a.y && a.x >= a.z ? d.x > 0.0 ? 0 : 1 : a.y >= a.z ? d.y > 0.0 ? 2 : 3 : d.z > 0.0 ? 4 : 5;
+          }
+          int spotSlot(int i, vec3 point) { return ${(slot => spot.split('/').map(lamp => {
+    if (!spot) return '';
+    const first = slot;
+    slot += lamp.endsWith('a') ? 6 : 1;
+    return `i == ${parseInt(lamp, 10)} ? ${lamp.endsWith('a') ? `${first} + lampFace(point - spotAt[${first}])` : first} : `;
+  }).join(''))(0)}-1; }`)(spot ? spot.split('/').reduce((sum, lamp) => sum + (lamp.endsWith('a') ? 6 : 1), 0) : 0))
         .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
         .replace('uniform bool focused;', `const bool focused = ${focused};`)
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
@@ -866,7 +877,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), casters.join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image));
+      light?.shadows > 0, Boolean(light?.fog), casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image));
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -949,11 +960,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.useProgram(program);
     }
     if (casters.length) {
-      const frames = casters.map(index => graphics.spotFrame(light.lamps[index]));
+      const owners = casters.flatMap(index => graphics.lampFrames(light.lamps[index]).map(() => index));
+      const frames = casters.flatMap(index => graphics.lampFrames(light.lamps[index]));
       const { size } = frames[0];
-      // One spot has the texture to itself; two to four share one of twice the side, a quarter each.
-      const grid = casters.length > 1 ? 2 : 1;
-      const target = grid > 1 ? shadowBuffer(size * grid, gl.TEXTURE11, 'spots') : shadowBuffer(size, gl.TEXTURE11);
+      // One spot has the texture to itself; more views share a larger one, in a square grid of cells.
+      const grid = Math.ceil(Math.sqrt(frames.length));
+      const target = grid > 1 ? shadowBuffer(size * grid, gl.TEXTURE11, `spots${grid}`) : shadowBuffer(size, gl.TEXTURE11);
       gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_2D, target.depths);
       gl.activeTexture(gl.TEXTURE0);
@@ -962,7 +974,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform3fv(uniforms.spotToward, frames.flatMap(frame => frame.toward));
       gl.uniform3fv(uniforms.spotRight, frames.flatMap(frame => frame.right));
       gl.uniform3fv(uniforms.spotUp, frames.flatMap(frame => frame.up));
-      gl.uniform4fv(uniforms.spotShape, frames.flatMap((frame, slot) => [frame.spread, frame.reach, frame.size, light.lamps[casters[slot]].shadows]));
+      gl.uniform4fv(uniforms.spotShape, frames.flatMap((frame, slot) => [frame.spread, frame.reach, frame.size, light.lamps[owners[slot]].shadows]));
       const [pass, names] = spotPass();
       gl.useProgram(pass);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);

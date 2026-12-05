@@ -251,12 +251,12 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         tone: value => ['none', 'aces', 'neutral'].includes(value),
         lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
           Object.keys(lamp).sort().join() === (lamp.toward ? lamp.shadows === undefined ? 'angle,at,color,reach,soft,strength,toward' :
-            'angle,at,color,reach,shadows,soft,strength,toward' : 'at,color,reach,strength') &&
-          (lamp.shadows === undefined || (lamp.shadows > 0 && lamp.shadows <= 1 && lamp.angle <= 75)) &&
+            'angle,at,color,reach,shadows,soft,strength,toward' : lamp.shadows === undefined ? 'at,color,reach,strength' : 'at,color,reach,shadows,strength') &&
+          (lamp.shadows === undefined || (lamp.shadows > 0 && lamp.shadows <= 1 && (!lamp.toward || lamp.angle <= 75))) &&
           point(lamp.at) && color(lamp.color) && lamp.strength >= 0 && lamp.strength <= 4096 && lamp.reach > 0 && lamp.reach <= 50_000 &&
           (!lamp.toward || (Array.isArray(lamp.toward) && lamp.toward.length === 3 && lamp.toward.every(Number.isFinite) &&
             Math.abs(Math.hypot(...lamp.toward) - 1) < 1e-6 && lamp.angle > 0 && lamp.angle < 90 && lamp.soft >= 0 && lamp.soft <= 1))) &&
-          value.filter(lamp => lamp.shadows).length <= 4,
+          value.filter(lamp => lamp.shadows && lamp.toward).length <= 4 && value.filter(lamp => lamp.shadows && !lamp.toward).length <= 2,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
         fog: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'color,end,start' &&
