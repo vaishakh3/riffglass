@@ -36,6 +36,7 @@
   ],
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",
+    "axe-core": "4.10.3",
     "gltf-validator": "2.0.0-dev.3.10",
     "three": "0.187.0",
     "vscode-jsonrpc": "10.0.2"

@@ -92,7 +92,7 @@ A graphics card has been used once, by hand and not in CI: the whole suite passe
 | D04 | Partial | CLI check, format, build, render, package; games package before any take | `test` and `play` workflow equivalence statement |
 | D05 | Partial | Cancellable, resumable jobs; last validated delivery preserved | Hot-reload state rules; recovery of unsaved Studio edits |
 | D06 | Partial | Event and frame inspection | Tick stepping, state diffs, performance traces |
-| D07 | Missing | Roles and labels are used by Studio tests | Keyboard, contrast, reduced-motion, and assistive-tool qualification |
+| D07 | Partial | `test/accessibility.test.mjs` runs axe-core 4.10 WCAG 2.2 A and AA rules on Studio, the playground and four packaged template games at the menu and in play with no failures, and tabs through each page: every visible control takes focus and shows a focus mark | axe leaves text over the game picture and two Studio hints for a person to judge contrast; no screen reader was tried; operating each control by keyboard is covered only where other tests do it; games have no reduced-motion setting; one viewport size, Chrome only |
 | P01 | Partial | Lockfile, local packages, archives in [packages](../../test/packages.test.mjs) | Workspaces, registry |
 | P02 | Partial | Delivery manifests with fingerprints | Storage and merge guidance |
 | P03 | Partial | GLB, PNG, JPEG, WAV, MP4, WebVTT, SRT are tested | Published interchange matrix with losses |
