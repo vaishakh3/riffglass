@@ -1,0 +1,120 @@
+{
+  "benchmark": "game-session",
+  "generatedAt": "2026-12-05T14:14:57.409Z",
+  "requestedSeconds": 300,
+  "viewport": [
+    1920,
+    1080
+  ],
+  "engine": {
+    "chrome": "156.0.8078.47",
+    "node": "24.23.0",
+    "headless": true,
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA Tesla T4 (0x00001EB8)), NVIDIA)"
+  },
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+    "cores": 8
+  },
+  "target": {
+    "framesPerSecond": 60,
+    "p95Ms": 20
+  },
+  "met": true,
+  "results": [
+    {
+      "game": "DockingBay",
+      "template": "stage",
+      "canvas": [
+        840,
+        472
+      ],
+      "seconds": 300.6,
+      "frames": 18036,
+      "framesPerSecond": 60,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "worstMs": 16.8,
+      "over20Ms": 0,
+      "over34Ms": 0,
+      "workMedianMs": 0,
+      "workP95Ms": 0.3,
+      "workWorstMs": 3.8,
+      "differentReadouts": 60,
+      "restarts": 0,
+      "pageErrors": []
+    },
+    {
+      "game": "Switchyard",
+      "template": "game",
+      "canvas": [
+        352,
+        288
+      ],
+      "seconds": 300.6,
+      "frames": 18038,
+      "framesPerSecond": 60,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "worstMs": 16.8,
+      "over20Ms": 0,
+      "over34Ms": 0,
+      "workMedianMs": 0,
+      "workP95Ms": 0.8,
+      "workWorstMs": 3,
+      "differentReadouts": 60,
+      "restarts": 0,
+      "pageErrors": []
+    },
+    {
+      "game": "TimeTrial2D",
+      "template": "rover-rally",
+      "canvas": [
+        640,
+        360
+      ],
+      "seconds": 300.6,
+      "frames": 18031,
+      "framesPerSecond": 59.98,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "worstMs": 50.1,
+      "over20Ms": 5,
+      "over34Ms": 2,
+      "workMedianMs": 0.1,
+      "workP95Ms": 0.3,
+      "workWorstMs": 4.5,
+      "differentReadouts": 23,
+      "restarts": 28,
+      "pageErrors": []
+    },
+    {
+      "game": "TimeTrial3D",
+      "template": "rover-rally",
+      "canvas": [
+        640,
+        360
+      ],
+      "seconds": 300.5,
+      "frames": 18033,
+      "framesPerSecond": 60,
+      "medianMs": 16.7,
+      "p95Ms": 16.7,
+      "p99Ms": 16.8,
+      "worstMs": 16.8,
+      "over20Ms": 0,
+      "over34Ms": 0,
+      "workMedianMs": 0.1,
+      "workP95Ms": 0.3,
+      "workWorstMs": 10.7,
+      "differentReadouts": 26,
+      "restarts": 28,
+      "pageErrors": []
+    }
+  ]
+}

@@ -240,6 +240,25 @@ Measured on an Intel Xeon Platinum 8259CL with a Tesla T4 through ANGLE Vulkan. 
 
 Before three changes the same Riffglass page was shown at a median of 147 ms, behind Three.js. A stage page now carries its sky reflection table instead of working it out, links the shadow and bloom shaders only when a frame needs them, and does not load the browser's language names for a game in one language. Earlier the page weighed 695,211 bytes (214,545 gzip): tones and tunes now travel as their notes, and the page makes the samples on first play.
 
+## A five-minute play session
+
+```sh
+npm run benchmark:session -- --chrome /path/to/chrome --gpu --output /tmp/riffglass-session.json
+```
+
+The harness builds the four template games with `riffglass build`, opens each page from disk in Chrome, starts it and plays it for five minutes with scripted keys, while the page records the time between its animation frames. The rally car is held on the throttle, steered both ways, and sent round again each time a race ends; the other two games are walked round with the action key between. The release target is 60 frames a second with 95% of frames within 20 ms.
+
+| Game | Canvas | Frames | Frames a second | Frame p50 / p95 / p99 / worst | Frames over 20 ms | Game's own work p95 / worst | Races restarted |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DockingBay | 840 × 472 | 18,036 | 60 | 16.7 / 16.7 / 16.8 / 16.8 ms | 0 | 0.3 / 3.8 ms | — |
+| Switchyard | 352 × 288 | 18,038 | 60 | 16.7 / 16.7 / 16.8 / 16.8 ms | 0 | 0.8 / 3.0 ms | — |
+| TimeTrial2D | 640 × 360 | 18,031 | 59.98 | 16.7 / 16.7 / 16.8 / 50.1 ms | 5 | 0.3 / 4.5 ms | 28 |
+| TimeTrial3D | 640 × 360 | 18,033 | 60 | 16.7 / 16.7 / 16.8 / 16.8 ms | 0 | 0.3 / 10.7 ms | 28 |
+
+Raw data: [game-session-t4.json](game-session-t4.json). Measured in headless Chrome 156 on an Intel Xeon Platinum 8259CL with a Tesla T4 through ANGLE Vulkan, in a 1920 × 1080 window. One run.
+
+What this does and does not show. Chrome draws at 60 frames a second here, so 16.7 ms is the ceiling and the figure to read is how much room is left: the game's own work in a frame (its step, its draw calls and its HUD, timed inside the page) stays under 11 ms at worst and under 1 ms for 95% of frames. That timer does not include the graphics card finishing the frame. The canvases are the sizes the templates ship with, not full screen. The keys are scripted, the games are the small templates, and nothing here was measured on a laptop, a phone, or macOS or Windows.
+
 ## Film frame delivery
 
 ```sh

@@ -53,7 +53,9 @@ async function tabThrough(page) {
     reached.add(stop.at);
     if (!stop.marked) plain.push(stop.name);
   }
-  const missed = await page.evaluate(reached => [...document.querySelectorAll('[data-stop]')].filter(element => !reached.includes(Number(element.dataset.stop)))
+  const missed = await page.evaluate(reached => [...document.querySelectorAll('[data-stop]')]
+    // The playground swaps its preview between two canvases as frames arrive; one hidden since the walk began is not missed.
+    .filter(element => element.getClientRects().length && !reached.includes(Number(element.dataset.stop)))
     .map(element => element.id || element.textContent.trim().slice(0, 30) || element.tagName), [...reached]);
   return { stops: expected.length, missed, plain };
 }
@@ -111,6 +113,7 @@ test('the playground passes the automated WCAG rules, and every control takes ke
   page.setDefaultTimeout(30_000 * patience);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
+  await page.getByText(/^No problems/).waitFor();
   check('playground', await audit(page), await tabThrough(page));
 });
 
