@@ -11,6 +11,8 @@ What Riffglass 0.1.0 is tested on, and where. "CI" means every push to `main` ru
 | Windows Server 2025 x64 | 24 | Desktop packaging, film, recovery, MCP, Studio, damaged inputs | CI |
 | Linux arm64, macOS x64, Windows arm64 | — | Not tested | — |
 
+`riffglass doctor` checks a machine against this page: Node.js, FFmpeg with its H.264 and AAC encoders, `ffprobe`, a Chrome that can draw WebGL2 films (and which graphics card it draws with), desktop packaging for the host, and whether the project in the folder compiles. A missing optional part is listed with what it is needed for and how to add it; only an old Node.js or a project that does not compile fails the check. `riffglass doctor --out report.json` writes the same findings to attach to a bug report: versions and the host's system, processor and memory, with no source, no environment variables and the home folder written as `~`.
+
 Node.js 22 is the minimum. Desktop packaging needs 22.12 or later. Films and media import need `ffmpeg` and `ffprobe` on `PATH`; CI uses the runner's FFmpeg and no minimum version has been established.
 
 ## Built games and Studio in browsers

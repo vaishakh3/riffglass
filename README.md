@@ -104,6 +104,8 @@ cd riffglass
 npm run demo
 ```
 
+Not sure what your machine has? `node bin/riffglass.mjs doctor` lists what works, what is missing and how to add it.
+
 Use `npm run demo -- --png-only` for a PNG sequence and WAV. The demo writes to `templates/rover-rally/` and prints the output paths.
 
 | Try this | Open this |
