@@ -172,10 +172,12 @@ The flat Three.js adapter uses the stock `Ray.intersectBox` on each eligible `Bo
 
 | Layout | Riffglass p50 / p95 | Three.js flat p50 / p95 | Three.js with bounds filter p50 / p95 |
 | --- | ---: | ---: | ---: |
-| Docking Bay · 11 boxes | 0.326 / 0.709 ms | 0.131 / 0.244 ms | 0.130 / 0.340 ms |
-| Docking Bay ×46 · 506 boxes | 0.647 / 1.034 ms | 2.715 / 2.814 ms | 1.365 / 1.470 ms |
+| Docking Bay · 11 boxes | 0.197 / 0.310 ms | 0.385 / 0.638 ms | 0.364 / 0.961 ms |
+| Docking Bay ×46 · 506 boxes | 0.639 / 0.861 ms | 3.803 / 6.867 ms | 1.995 / 2.826 ms |
 
-On Apple M1 Max with Node 24.15.0 and Three.js r187, the bounds-filtered Three.js adapter led at 11 boxes and Riffglass finished the 506-box batches about 2.1× faster at the median. This profile measures warm finite ray queries against static axis-aligned boxes. [Benchmark implementation](../../benchmarks/collision.mjs)
+On an Intel Xeon Platinum 8259CL with Node 24.23.0 and Three.js r187, Riffglass finished the 11-box batches in about half the time of either Three.js adapter at the median and the 506-box batches in about a third of the bounds-filtered one. Three more runs gave Riffglass medians of 0.170 to 0.176 ms and 0.622 to 0.637 ms. This profile measures warm finite ray queries against static axis-aligned boxes. [Benchmark implementation](../../benchmarks/collision.mjs)
+
+Before the ray query was rewritten to keep its segment and nearest hit in plain numbers, the same host measured Riffglass at 0.731 ms for 11 boxes, behind Three.js, and 1.711 ms for 506. The contacts are unchanged: the report's hash of all hits is the same before and after.
 
 ## Film frame delivery
 
