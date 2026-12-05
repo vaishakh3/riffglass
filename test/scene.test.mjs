@@ -1594,18 +1594,20 @@ test('a running 3D game redraws only when something in view changes', { skip: !p
   assert.deepEqual(errors, []);
 });
 
-test('a running 3D game draws the shadows of a lamp that shines all round, and moves them with the player', { skip: !process.env.RIFFGLASS_CHROME, timeout: 90_000 }, async t => {
+test('a running 3D game draws the shadows of a lamp that shines all round, moves them with the player, and lightens them behind a see-through part', { skip: !process.env.RIFFGLASS_CHROME, timeout: 150_000 }, async t => {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
   const errors = [];
   const plain = 'return scene3d(nodes, bayView, background = "#171121")';
   // The same game twice, the lamp casting and not; each is started, read, moved and read again.
-  const play = async shadows => {
+  const play = async (shadows, glass = false) => {
     const root = workspace(t);
     const source = readFileSync(join(root, 'main.rg'), 'utf8');
     assert.ok(source.includes(plain));
-    writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sunStrength = 0, skyStrength = 0.15)
+    const wall = 'object3d("barricade", barricade,';
+    assert.ok(source.includes(wall));
+    writeFileSync(join(root, 'main.rg'), source.replace(wall, glass ? 'object3d("barricade", barricade.opacity(0.5),' : wall).replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sunStrength = 0, skyStrength = 0.15)
       .withLamp(point3(-3m, 1.2m, 0.5m), "#ffffff", 30, 14m${shadows ? ', 1' : ''})`));
     const project = loadProject(root);
     const game = build(project, project.target('DockingBay'));
@@ -1658,7 +1660,19 @@ test('a running 3D game draws the shadows of a lamp that shines all round, and m
   }
   const shifted = [...afterMove.dark].filter(pixel => !before.dark.has(pixel)).length;
   assert.ok(shifted > 20, `the shadow moved with the player: ${shifted} newly shadowed pixels`);
-  if (process.env.RIFFGLASS_KEEP) console.log('LAMPGAME', width, height, before.dark.size, before.bright, afterMove.dark.size, afterMove.bright, shifted);
+  // With the barricade see-through at 0.5, floor it shaded fully keeps about half the lamp's light. Counted where the
+  // barricade itself is not in the way of the camera: there the picture without shadows is the same solid or not.
+  const [glassOpen, glassCast] = [await play(false, true), await play(true, true)];
+  let [full, half] = [0, 0];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const [lit, solid, clear, veiled] = [open.still, cast.still, glassOpen.still, glassCast.still].map(pixels => pixels(x, y));
+    if (lit[0] - solid[0] <= 10 || Math.max(...[0, 1, 2].map(channel => Math.abs(lit[channel] - clear[channel]))) > 2) continue;
+    const kept = (light(veiled[0]) - light(solid[0])) / (light(lit[0]) - light(solid[0]));
+    if (kept < 0.15) full++;
+    else if (kept > 0.3 && kept < 0.7) half++;
+  }
+  assert.ok(half > 200, `${half} pixels keep about half the light behind the see-through barricade (${full} stay fully shaded)`);
+  if (process.env.RIFFGLASS_KEEP) console.log('LAMPGAME', half, full, width, height, before.dark.size, before.bright, afterMove.dark.size, afterMove.bright, shifted);
   assert.deepEqual(errors, []);
 });
 
