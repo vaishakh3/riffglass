@@ -21,8 +21,6 @@ export function buildPlayground(out) {
     const text = readFileSync(join(repository, 'playground', name), 'utf8');
     writeFileSync(join(out, name), name.endsWith('.mjs') ? text.replaceAll("'../src/", "'./engine/") : text);
   }
-  // GitHub Pages serves the folder as it is, without running Jekyll over it.
-  writeFileSync(join(out, '.nojekyll'), '');
   return out;
 }
 
