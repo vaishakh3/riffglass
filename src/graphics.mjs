@@ -1307,7 +1307,22 @@ export function createGraphics(shapeFilmText, skyTable) {
     const side = cross(Math.abs(toSun[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], toSun);
     const scale = Math.hypot(...side);
     const right = side.map(value => value / scale);
-    return { center, radius, right, up: cross(toSun, right), toSun, size: 2048 };
+    const up = cross(toSun, right);
+    const size = 2048;
+    // A scene much wider than what the camera looks at gets a second, finer map around the view's target, as wide
+    // as the eye is far from it, rounded up to a power of two and placed on whole cells so that it does not
+    // shimmer as the camera moves. Its depths run over the whole scene, since anything sunward may cast into it.
+    const { eye, target } = scene.view ?? {};
+    let focus;
+    if (eye && target) {
+      const near = 2 ** Math.ceil(Math.log2(Math.max(1e-3, Math.hypot(...minus(target, eye)))));
+      if (near * 4 <= radius) {
+        const cell = near * 2 / size;
+        const [u, v] = [Math.round(dot(target, right) / cell) * cell, Math.round(dot(target, up) / cell) * cell];
+        focus = { center: right.map((value, axis) => value * u + up[axis] * v), radius: near, deep: Math.abs(dot(center, toSun)) + radius };
+      }
+    }
+    return { center, radius, deep: radius, right, up, toSun, size, ...focus && { focus } };
   }
 
   // Lowers each cell of a square depth grid that a triangle covers to the triangle's depth there. Corners are
@@ -1338,44 +1353,47 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
   }
 
-  // Depth of the nearest surface to the sun in each cell of the shadow frame.
+  // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer focus where it has one.
   function shadowMap(scene) {
     const frame = shadowFrame(scene);
-    const { center, radius, right, up, toSun, size } = frame;
-    const depths = new Float32Array(size * size).fill(1);
-    const place = corner => {
-      const offset = minus(corner, center);
-      return [(dot(offset, right) / radius * 0.5 + 0.5) * size, (dot(offset, up) / radius * 0.5 + 0.5) * size, 0.5 - dot(offset, toSun) / radius * 0.5];
-    };
-    const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
-    for (const object of scene.objects) {
-      const sine = Math.sin(object.yaw * Math.PI / 180);
-      const cosine = Math.cos(object.yaw * Math.PI / 180);
-      for (const part of object.mesh) for (const face of faces(part)) {
-        const corners = face.points.map(([x, y, z]) => place([
-          (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
-          (z * cosine - x * sine) * object.scale + object.position[2]]));
-        for (let i = 1; i < corners.length - 1; i++) {
-          const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
-          nearest(depths, size, a, b, c);
+    const { right, up, toSun, size } = frame;
+    const maps = [frame.focus, frame].filter(Boolean).map(({ center, radius, deep }) => {
+      const depths = new Float32Array(size * size).fill(1);
+      const place = corner => {
+        const offset = minus(corner, center);
+        return [(dot(offset, right) / radius * 0.5 + 0.5) * size, (dot(offset, up) / radius * 0.5 + 0.5) * size, 0.5 - dot(offset, toSun) / deep * 0.5];
+      };
+      for (const object of scene.objects) {
+        const sine = Math.sin(object.yaw * Math.PI / 180);
+        const cosine = Math.cos(object.yaw * Math.PI / 180);
+        for (const part of object.mesh) for (const face of faces(part)) {
+          const corners = face.points.map(([x, y, z]) => place([
+            (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
+            (z * cosine - x * sine) * object.scale + object.position[2]]));
+          for (let i = 1; i < corners.length - 1; i++) nearest(depths, size, corners[0], corners[i], corners[i + 1]);
         }
       }
-    }
-    // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid self-shadowing.
+      // One cell's width, as a share of the depth range.
+      return { depths, place, offset: radius / size * 4, slack: radius / deep / size };
+    });
+    // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
+    // self-shadowing. The focus answers wherever all nine of its cells exist; the whole frame answers elsewhere.
     function lit(point, normal) {
-      const offset = radius / size * 4;
-      const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
-      const [column, row] = [Math.floor(x), Math.floor(y)];
-      let open = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const [u, v] = [column + dx, row + dy];
-          if (u < 0 || v < 0 || u >= size || v >= size || depth - 1 / size <= depths[v * size + u]) open++;
+      for (const [index, { depths, place, offset, slack }] of maps.entries()) {
+        const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+        const [column, row] = [Math.floor(x), Math.floor(y)];
+        if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
+        let open = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const [u, v] = [column + dx, row + dy];
+            if (u < 0 || v < 0 || u >= size || v >= size || depth - slack <= depths[v * size + u]) open++;
+          }
         }
+        return open / 9;
       }
-      return open / 9;
     }
-    return { ...frame, depths, lit };
+    return { ...frame, depths: maps.at(-1).depths, lit };
   }
 
   // The view from a spot down its aim, as wide as its cone, that its shadows are measured in.

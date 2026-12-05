@@ -13,7 +13,9 @@ export function litFixture(graphics, canvas, meshes, samples, light) {
       capacities.set(mesh, Math.max(capacities.get(mesh) ?? 0, poses.length));
     }
   }
-  const frame = graphics.shadowFrame(layouts[0]);
+  // Three.js gets one shadow map, fitted like Riffglass's finer map where the scene has one and its whole frame otherwise.
+  const whole = graphics.shadowFrame(layouts[0]);
+  const frame = { ...whole, ...whole.focus };
 
   function createRenderer(name, options) {
     const surface = canvas();
@@ -27,7 +29,7 @@ export function litFixture(graphics, canvas, meshes, samples, light) {
     renderer.toneMappingExposure = light.exposure ?? 1;
     const scene = new THREE.Scene();
     const sun = new THREE.DirectionalLight(light.sun, Math.PI * light.sunStrength);
-    sun.position.set(...frame.center.map((value, axis) => value + light.toSun[axis] * frame.radius * 2));
+    sun.position.set(...frame.center.map((value, axis) => value + light.toSun[axis] * frame.deep * 2));
     sun.target.position.set(...frame.center);
     // Riffglass lights every surface, metal included, from an even sky. In Three.js r187 that is an environment of one
     // color, which lights both material kinds; an AmbientLight would leave metal black.
@@ -48,7 +50,7 @@ export function litFixture(graphics, canvas, meshes, samples, light) {
       renderer.shadowMap.type = THREE.PCFShadowMap;
       sun.castShadow = true;
       sun.shadow.mapSize.set(frame.size, frame.size);
-      Object.assign(sun.shadow.camera, { left: -frame.radius, right: frame.radius, top: frame.radius, bottom: -frame.radius, near: frame.radius, far: frame.radius * 3 });
+      Object.assign(sun.shadow.camera, { left: -frame.radius, right: frame.radius, top: frame.radius, bottom: -frame.radius, near: frame.deep, far: frame.deep * 3 });
       sun.shadow.normalBias = 0.02;
     }
     const models = new Map();

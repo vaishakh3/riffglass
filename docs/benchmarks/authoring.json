@@ -15,7 +15,7 @@
   "picture": {
     "width": 640,
     "height": 360,
-    "meanAbsoluteChannelError": 0.4946629050925926,
-    "shareOver8": 0.014861111111111111
+    "meanAbsoluteChannelError": 0.3754890046296296,
+    "shareOver8": 0.011393229166666666
   }
 }

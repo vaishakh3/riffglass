@@ -60,7 +60,7 @@ npm run benchmark -- --view lit --instances 1024 --size 1280x720 --output /tmp/l
 
 The profiles above give Three.js Riffglass's shaders, so they measure submission overhead. This one does not share shaders. A yard of matte crates, smooth metal posts and glowing plastic cones turns under a sun with a 2048-pixel shadow map, an even sky, one lamp and an ACES curve, while the camera circles. Riffglass draws it with its stage renderer. Three.js draws it the way a Three.js project would: `InstancedMesh`, `MeshLambertMaterial` for matte paint and `MeshStandardMaterial` for authored surfaces, a `DirectionalLight` with `PCFShadowMap` fitted to the same bounds, a `PointLight`, a one-color environment for the sky, and `ACESFilmicToneMapping`. Both use 4× MSAA and update every instance each frame.
 
-The pictures are close and not equal: the mean RGB difference over five frames was 1.5 of 255 with 144 props and 1.8 with 1,024, mostly at shadow edges and on the metal posts. The harness refuses a mean above 4.
+The pictures are close and not equal: the mean RGB difference over five frames was 0.5 of 255 with 144 props and 1.8 with 1,024, mostly at shadow edges and on the metal posts. The harness refuses a mean above 4.
 
 Frame time here is wall time: 30 frames are submitted back to back and one pixel is read, which cannot return until all of them are drawn. It covers script, driver and drawing together. Twelve batches per run, two runs per engine in the order Riffglass, Three.js, Three.js, Riffglass, after one unrecorded pass of each. CPU submission is the script time of one frame at display rate.
 
@@ -70,32 +70,34 @@ Add `--gpu` to ask headless Chrome on Linux for the graphics card; without it Ch
 
 | Props | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
 | --- | --- | --- | --- |
-| 144 | Riffglass | 0.13 / 0.19 ms | 0.29 / 0.32 ms |
-| 144 | Three.js r187 | 0.25 / 0.36 ms | 0.36 / 0.48 ms |
-| 1,024 | Riffglass | 0.30 / 0.44 ms | 0.62 / 0.71 ms |
-| 1,024 | Three.js r187 | 0.43 / 0.58 ms | 0.69 / 0.85 ms |
+| 144 | Riffglass | 0.17 / 0.24 ms | 0.38 / 0.49 ms |
+| 144 | Three.js r187 | 0.28 / 0.45 ms | 0.41 / 0.50 ms |
+| 1,024 | Riffglass | 0.38 / 0.53 ms | 0.58 / 0.85 ms |
+| 1,024 | Three.js r187 | 0.58 / 0.79 ms | 0.66 / 0.80 ms |
 
 **Software**, the same Chrome drawing with SwiftShader on the same machine:
 
 | Props | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
 | --- | --- | --- | --- |
-| 144 | Riffglass | 0.22 / 0.34 ms | 95 / 97 ms |
-| 144 | Three.js r187 | 0.42 / 0.63 ms | 109 / 115 ms |
-| 1,024 | Riffglass | 0.38 / 0.58 ms | 170 / 174 ms |
-| 1,024 | Three.js r187 | 0.60 / 0.88 ms | 202 / 211 ms |
+| 144 | Riffglass | 0.23 / 0.38 ms | 118 / 125 ms |
+| 144 | Three.js r187 | 0.41 / 0.63 ms | 129 / 139 ms |
+| 1,024 | Riffglass | 0.39 / 0.59 ms | 178 / 188 ms |
+| 1,024 | Three.js r187 | 0.60 / 0.93 ms | 216 / 228 ms |
 
-On the T4 a Riffglass frame took about 22% less time at the median with 144 props and 10% less with 1,024. Both engines draw this scene in under a millisecond there, so it does not load the card, and most of a frame is script and driver time, where Riffglass submits less. On the software rasterizer, where shading dominates, a Riffglass frame took about 12% less time with 144 props and 16% less with 1,024. Each figure is one run; T4 medians moved by up to 10% between runs on different days.
+On the T4 a Riffglass frame took about 7% less time at the median with 144 props and 13% less with 1,024. Both engines draw this scene in under a millisecond there, so it does not load the card, and most of a frame is script and driver time, where Riffglass submits less. On the software rasterizer, where shading dominates, a Riffglass frame took about 9% less time with 144 props and 18% less with 1,024. Each figure is one run. T4 medians moved by up to 10% between runs on different days, and software medians by more: on the day of this table a second run of the 1,024-prop software row read 189 ms for Riffglass and 290 ms for Three.js.
+
+The 144-prop yard is much smaller than its 60 m floor, so Riffglass draws a second, finer shadow map around what the camera looks at (see [scenes](../scenes.md)), and the Three.js shadow camera is fitted to that finer map. Riffglass therefore draws shadow depths twice in that row and Three.js once. The 1,024-prop yard fills the floor and gets one map in both.
 
 An earlier version of the stage shader was 18 to 32% slower than Three.js in software. Two changes closed that: the shadow lookup now uses the hardware depth-comparison sampler instead of nine fetched texels compared in branches, and switches that hold for a whole frame (lit, projection, tone curve, lamp count, shadows, fog) are compiled into the shader as constants, one linked program per combination met.
 
-A later pass took the T4 figures further. The even share of nine shadow texels is now read in four blended lookups instead of nine, a surface's color is made linear at each corner instead of each pixel, and a frame with no images on any mesh compiles the image switches away. Unthrottled on the T4, a 144-prop frame went from 0.385 ms, behind Three.js at 0.340 ms in that run, to 0.313 ms. Software figures in this table are lower for both engines than in the earlier report; they were taken on a quieter machine, and only the ratio between the engines should be read from them. A third pass found that, in software, a lamp cost 20 ms a frame for a shadow lookup no lamp in the scene asked for; a frame without a shadow-casting spot now leaves that lookup out, which took the 144-prop software frame from 115 ms to 95 ms with the same picture.
+A later pass took the T4 figures further. The even share of nine shadow texels is now read in four blended lookups instead of nine, a surface's color is made linear at each corner instead of each pixel, and a frame with no images on any mesh compiles the image switches away. Unthrottled on the T4, a 144-prop frame went from 0.385 ms, behind Three.js at 0.340 ms in that run, to 0.313 ms. Software figures in this table are lower for both engines than in the earlier report; they were taken on a quieter machine, and only the ratio between the engines should be read from them. A third pass found that, in software, a lamp cost 20 ms a frame for a shadow lookup no lamp in the scene asked for; a frame without a shadow-casting spot now leaves that lookup out, which took the 144-prop software frame from 115 ms to 95 ms with the same picture. The table above was taken after the finer shadow map was added, on a slower day for the software rasterizer: both engines read higher than the 95 ms and 109 ms of that pass.
 
 **Heavier: 4,096 props at 3840×2160 on the T4** (`--gpu --view lit --instances 4096 --size 3840x2160`), where drawing is a larger share of the frame:
 
 | Engine | CPU submission p50 / p95 | Frame time p50 / p95 |
 | --- | --- | --- |
-| Riffglass | 0.99 / 1.24 ms | 2.38 / 2.44 ms |
-| Three.js r187 | 1.08 / 1.22 ms | 2.95 / 3.03 ms |
+| Riffglass | 1.06 / 1.27 ms | 2.38 / 2.49 ms |
+| Three.js r187 | 1.17 / 1.49 ms | 3.00 / 3.13 ms |
 
 A Riffglass frame took about 20% less time. The mean RGB difference was 1.4 of 255. This yard is wider than the 60 m floor, so the outer props stand over the background, and the shadow map covers 90 m at the same 2048 pixels. The camera takes 37 steps round the circle instead of 150 so the fixture stays loadable; 16,384 props did not load in the harness and are not measured. Even here both engines stay far under a 16.7 ms frame, so this is still not a scene the T4 struggles with.
 
@@ -247,13 +249,13 @@ The lit-scene fixture's four objects (a floor, a crate with a lid, a turned meta
 | Characters, without indentation | 1,062 | 2,240 |
 | Words (names, numbers and signs) | 376 | 684 |
 
-The mean difference between the two pictures was 0.49 of 255, and 1.5% of pixels differ by more than 8.
+The mean difference between the two pictures was 0.38 of 255, and 1.1% of pixels differ by more than 8.
 
 What this does and does not show:
 
 - Both sources were written by the author of Riffglass. The Three.js page is ordinary Three.js, but an experienced Three.js author might write it shorter, and no person was timed writing either.
 - The Three.js page is a still picture in a browser. The Riffglass source is a one-second film that `riffglass render` delivers as PNG or MP4; neither is a game.
-- The Three.js shadow camera is fitted to the props by hand (16 m across). Riffglass fits its shadow map to everything in the scene, here a 60 m floor, so its shadows are coarser: in [the picture](authoring.png), Riffglass above and Three.js below, the crate and post have a clear shadow only in the lower half.
+- The Three.js shadow camera is fitted to the props by hand (16 m across). Riffglass does that fitting itself: the floor is 60 m wide, so it adds a finer shadow map around what the camera looks at. Before it did, the crate and post had a clear shadow only in the Three.js half of [the picture](authoring.png) (Riffglass above, Three.js below).
 
 [Report](authoring.json) · [Picture](authoring.png)
 

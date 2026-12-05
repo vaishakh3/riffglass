@@ -120,7 +120,12 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec3 shadowRight;
     uniform vec3 shadowUp;
     uniform float shadowRadius;
+    uniform float shadowDeep;
     uniform float shadowSize;
+    uniform bool focused;
+    uniform highp sampler2DShadow focusDepths;
+    uniform vec3 focusCenter;
+    uniform vec2 focusShape;
     uniform int lampCount;
     uniform bool shadowed;
     uniform int spotCaster;
@@ -159,13 +164,20 @@ ${conversions}    // The even share of the nine texels around one, in four looku
         + texture(depths, vec3(at.xw, reference)) + texture(depths, vec3(at.zw, reference)));
     }
     float sunShare(vec3 point, vec3 normal) {
+      // focusShape is the finer map's radius and depth range; it answers wherever all nine of its texels exist.
+      if (focused) {
+        vec3 offset = point + normal * (focusShape.x / shadowSize * 4.0) - focusCenter;
+        vec2 base = floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / focusShape.x * 0.5 + 0.5) * shadowSize);
+        if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0))))
+          return nine(focusDepths, base, shadowSize, 0.5 - dot(offset, toSun) / focusShape.y * 0.5 - focusShape.x / focusShape.y / shadowSize);
+      }
       vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
       vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
-      float depth = 0.5 - dot(offset, toSun) / shadowRadius * 0.5;
+      float depth = 0.5 - dot(offset, toSun) / shadowDeep * 0.5;
       vec2 base = floor(cell);
-      // The depth texture compares in the sampler: a lookup returns 1 where depth - 1 / shadowSize is at or in
-      // front of the stored depth, and blends the four texels around it.
-      float reference = depth - 1.0 / shadowSize;
+      // The depth texture compares in the sampler: a lookup returns 1 where the depth less one texel's width is at
+      // or in front of the stored depth, and blends the four texels around it.
+      float reference = depth - shadowRadius / shadowDeep / shadowSize;
       if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0)))) return nine(shadowDepths, base, shadowSize, reference);
       float open = 0.0;
       for (int dy = -1; dy <= 1; dy++) {
@@ -327,11 +339,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform vec3 shadowRight;
     uniform vec3 shadowUp;
     uniform float shadowRadius;
+    uniform float shadowDeep;
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
       vec2 rotated = yaw * position.xz;
       vec3 offset = vec3(rotated.x, position.y, rotated.y) * scale + origin - shadowCenter;
-      gl_Position = vec4(dot(offset, shadowRight) / shadowRadius, dot(offset, shadowUp) / shadowRadius, -dot(offset, toSun) / shadowRadius, 1.0);
+      gl_Position = vec4(dot(offset, shadowRight) / shadowRadius, dot(offset, shadowUp) / shadowRadius, -dot(offset, toSun) / shadowDeep, 1.0);
     }
   `;
   const shadowFragment = `#version 300 es
@@ -461,17 +474,17 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       color = vec4(toSRGB(clamp(mix(backdrop + toneMap(added), covered, lit.a), 0.0, 1.0)), 1.0);
     }
   `;
-  const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius'];
+  const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -482,6 +495,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool shadowed;', `const bool shadowed = ${shadowed};`)
         .replace('uniform int spotCaster;', `const int spotCaster = ${spot};`)
         .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
+        .replace('uniform bool focused;', `const bool focused = ${focused};`)
         // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
         .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
         .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
@@ -492,6 +506,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
       gl.uniform1i(variant[1].spotDepths, 11);
+      gl.uniform1i(variant[1].focusDepths, 12);
       gl.uniform1i(variant[1].skyShine, 7);
       gl.uniform1i(variant[1].normalMap, 6);
       gl.uniform1i(variant[1].surfaceMap, 8);
@@ -720,8 +735,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         used[3] ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
     }
+    const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used);
+      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used, Boolean(sunFrame?.focus));
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -751,39 +767,48 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     let triangles = 0;
     let calls = 0;
-    if (light?.shadows > 0) {
-      const frame = graphics.shadowFrame(scene);
-      const target = shadowBuffer(frame.size);
-      const place = (set, names) => {
+    if (sunFrame) {
+      const frame = sunFrame;
+      const place = (names, { center, radius, deep }) => {
         gl.uniform3fv(names.toSun, frame.toSun);
-        gl.uniform3fv(names.shadowCenter, frame.center);
+        gl.uniform3fv(names.shadowCenter, center);
         gl.uniform3fv(names.shadowRight, frame.right);
         gl.uniform3fv(names.shadowUp, frame.up);
-        gl.uniform1f(names.shadowRadius, frame.radius);
+        gl.uniform1f(names.shadowRadius, radius);
+        gl.uniform1f(names.shadowDeep, deep);
       };
-      place(program, uniforms);
+      place(uniforms, frame);
       gl.uniform1f(uniforms.shadowSize, frame.size);
+      if (frame.focus) {
+        gl.uniform3fv(uniforms.focusCenter, frame.focus.center);
+        gl.uniform2f(uniforms.focusShape, frame.focus.radius, frame.focus.deep);
+      }
       const [shadowProgram, shadowUniforms] = shadowPass();
       gl.useProgram(shadowProgram);
-      place(shadowProgram, shadowUniforms);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+      gl.disable(gl.CULL_FACE);
       gl.viewport(0, 0, frame.size, frame.size);
       gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.CULL_FACE);
-      for (const [{ vao, ranges }, count] of batches) {
-        gl.bindVertexArray(vao);
-        const last = ranges.at(-1);
-        gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
-        calls++;
+      // The whole frame's depths are kept on texture unit 1 and the finer focus's on unit 12.
+      for (const [part, unit] of [[frame, gl.TEXTURE1], [frame.focus, gl.TEXTURE12]]) {
+        if (!part) continue;
+        const target = shadowBuffer(frame.size, unit);
+        place(shadowUniforms, part);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        for (const [{ vao, ranges }, count] of batches) {
+          gl.bindVertexArray(vao);
+          const last = ranges.at(-1);
+          gl.drawElementsInstanced(gl.TRIANGLES, last.offset + last.count, gl.UNSIGNED_INT, 0, count);
+          calls++;
+        }
+        gl.activeTexture(unit);
+        gl.bindTexture(gl.TEXTURE_2D, target.depths);
       }
+      gl.activeTexture(gl.TEXTURE0);
       gl.enable(gl.CULL_FACE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, target.depths);
-      gl.activeTexture(gl.TEXTURE0);
     }
     const caster = light?.lamps?.find(lamp => lamp.shadows > 0);
     if (caster) {

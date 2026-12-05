@@ -706,6 +706,41 @@ test('draws shadows, materials, fog and tone curves in WebGL close to the softwa
   }
 });
 
+test('a scene much wider than the view gets a finer shadow map around what the camera looks at, in both renderers', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const wide = floor => {
+    const root = workspace(t);
+    writeFileSync(join(root, 'main.rg'), readFileSync(new URL('../benchmarks/authoring/scene.rg', import.meta.url), 'utf8').replace('60m, 0.2m, 60m', floor));
+    return at(timeline(root, 'Look'), 0);
+  };
+  const [scene, small] = [wide('60m, 0.2m, 60m'), wide('12m, 0.2m, 12m')];
+  // The eye is 6.9 m from its target: the focus is 8 m in radius, on whole cells of its own grid.
+  const frame = graphics.shadowFrame(scene);
+  assert.equal(frame.focus.radius, 8);
+  for (const axis of [frame.right, frame.up]) {
+    const cells = frame.focus.center.reduce((sum, value, index) => sum + value * axis[index], 0) / (16 / frame.size);
+    assert.ok(Math.abs(cells - Math.round(cells)) < 1e-6);
+  }
+  assert.equal(graphics.shadowFrame(small).focus, undefined);
+  // Beside the crate, where its shadow falls, the wide floor is now as dark as the small floor always was.
+  const [soft, reference] = [softwarePixels(scene, 320), softwarePixels(small, 320)];
+  let [shaded, same] = [0, 0];
+  for (let y = 120; y < 200; y++) for (let x = 100; x < 160; x++) {
+    if (reference(x, y)[0] < 150) {
+      shaded++;
+      if (Math.abs(soft(x, y)[0] - reference(x, y)[0]) <= 12) same++;
+    }
+  }
+  assert.ok(shaded > 40 && same / shaded > 0.9, `${same} of ${shaded} shaded pixels agree`);
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const gpu = pngPixels(Buffer.from((await offline.render([scene]))[0]));
+  let far = 0;
+  for (let y = 0; y < 320; y++) for (let x = 0; x < 320; x++) {
+    if (Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel]))) > 3) far++;
+  }
+  assert.ok(far / (320 * 320) < 0.04, `${far} pixels differ by more than 3 code values`);
+});
+
 test('adds lamps, spots and bloom to a lit scene', t => {
   const dark = '.graded(1, "none")';
   const plain = softwarePixels(lookScene(t, { look: dark }));
