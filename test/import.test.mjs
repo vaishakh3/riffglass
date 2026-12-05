@@ -593,3 +593,43 @@ test('a morph-target GLB from another tool reads to the points Three.js gives it
     }
   }
 });
+
+test('a packaged game writes each image of an imported model once, and its parts still carry them', async t => {
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const { initializeProject } = await import('../src/templates.mjs');
+  const { loadProject } = await import('../src/project.mjs');
+  const { build } = await import('../src/jobs.mjs');
+  const image = seed => textureFromPixels(8, 8, Buffer.from(Array.from({ length: 256 }, (_, at) => at % 4 === 3 ? 255 : (at * 37 + seed * 91) % 256)));
+  const bank = { 'bumps.png': image(1), 'finish.png': image(2) };
+  const head = Object.keys(bank).map(name => `input ${name.slice(0, -4)}: Texture = textureFile("${name}")`).join('\n');
+  const part = (x, name) => `box(1m, 1m, 1m).at(${x}m, 0m, 0m).unwrap().material(0.8, 0.9, "#ff80${x}0").withNormalMap(bumps).withSurfaceMap(finish).namedPart("${name}")`;
+  const authored = core.createEvaluator(JSON.parse(JSON.stringify([...compile('main.rg', () =>
+    `${head}\nconst Output = merge([${part(0, 'a')}, ${part(2, 'b')}, ${part(4, 'c')}])`).declarations])), { readTexture: path => bank[path] });
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-model-game-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'crate.glb'), Buffer.from(encodeGlb(meshBuffers(authored.evaluate('main.rg#Output')), 'model')));
+  const text = readFileSync(join(root, 'main.rg'), 'utf8');
+  const dock = '        object3d("dock", dockPad, point3(3m, 0.04m, -2m)),';
+  assert.ok(text.includes(dock));
+  writeFileSync(join(root, 'main.rg'), `input crate: Mesh = meshFile("crate.glb")\n${text.replace(dock, `${dock}\n        object3d("crate", crate, point3(-3m, 0.5m, -2m)),`)}`);
+  const project = loadProject(root);
+  const page = readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8');
+  for (const { rgba } of Object.values(bank)) assert.equal(page.split(rgba).length, 2, 'Three parts share one written image.');
+  // The page's own expression gives every part its images back.
+  const start = page.indexOf('((models, images) =>');
+  assert.ok(start > 0);
+  const from = page.indexOf('(', page.indexOf('return models; })', start) + 16);
+  let depth = 0, end = from, quoted = false;
+  for (; end < page.length; end++) {
+    const mark = page[end];
+    if (quoted) { if (mark === '\\') end++; else if (mark === '"') quoted = false; continue; }
+    if (mark === '"') quoted = true;
+    else if ('([{'.includes(mark)) depth++;
+    else if (')]}'.includes(mark) && --depth === 0) break;
+  }
+  const [[path, parts]] = new Function(`return ${page.slice(start, end + 1)}`)();
+  assert.equal(path, 'crate.glb');
+  assert.equal(parts.length, 3);
+  for (const each of parts) assert.deepEqual([each.normalMap, each.surfaceMap], [bank['bumps.png'], bank['finish.png']]);
+});
