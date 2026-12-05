@@ -720,7 +720,11 @@ test('a scene much wider than the view gets a finer shadow map around what the c
     const cells = frame.focus.center.reduce((sum, value, index) => sum + value * axis[index], 0) / (16 / frame.size);
     assert.ok(Math.abs(cells - Math.round(cells)) < 1e-6);
   }
-  assert.equal(graphics.shadowFrame(small).focus, undefined);
+  // A third map of four times the reach lies around it while the scene is at least twice as wide again.
+  assert.deepEqual([frame.around.radius, frame.around.deep], [32, frame.focus.deep]);
+  const middling = graphics.shadowFrame(wide('40m, 0.2m, 40m'));
+  assert.deepEqual([middling.focus.radius, middling.around], [8, undefined]);
+  assert.equal(graphics.shadowFrame(small).focus ?? graphics.shadowFrame(small).around, undefined);
   // Beside the crate, where its shadow falls, the wide floor is now as dark as the small floor always was.
   const [soft, reference] = [softwarePixels(scene, 320), softwarePixels(small, 320)];
   let [shaded, same] = [0, 0];
@@ -739,6 +743,38 @@ test('a scene much wider than the view gets a finer shadow map around what the c
     if (Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel]))) > 3) far++;
   }
   assert.ok(far / (320 * 320) < 0.04, `${far} pixels differ by more than 3 code values`);
+
+  // A post 10 m behind the target stands outside the finest map and inside the third: its shadow on the floor is
+  // nearly as dark as that of the same post at the target, where before it was a faint smear.
+  const posts = distance => {
+    const root = workspace(t);
+    writeFileSync(join(root, 'main.rg'), `const nodes = [object3d("floor", box(60m, 0.2m, 60m).paint("#808080"), point3(0m, -0.1m, 0m)),
+    object3d("post", box(0.3m, 1.5m, 0.3m).paint("#c0a040"), point3(0m, 0.75m, ${distance}m))]
+video Look { sequence [sceneShot(scene3d(nodes, perspective(point3(0m, 5m, 4.7m), point3(0m, 0m, 0m), 100deg), background = "#203040")
+    .lit(point3(1m, 2m, 0.5m), sunStrength = 2, skyStrength = 0.4).withShadows().graded(1, "none"), 1s)] }
+export Look to "look.mp4" at 30fps
+`);
+    return at(timeline(root, 'Look'), 0);
+  };
+  const darkest = (pixels, size) => {
+    let least = 255;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const [red, green, blue] = pixels(x, y);
+      if (Math.abs(red - green) < 4 && Math.abs(red - blue) < 4) least = Math.min(least, red);
+    }
+    return least;
+  };
+  const [here, there] = [posts(0), posts(-10)];
+  assert.deepEqual([graphics.shadowFrame(there).focus.radius, graphics.shadowFrame(there).around.radius], [8, 32]);
+  const [nearShade, farShade, open] = [darkest(softwarePixels(here, 640), 640), darkest(softwarePixels(there, 640), 640), softwarePixels(here, 640)(40, 600)[0]];
+  assert.ok(open - nearShade > 60 && farShade - nearShade <= 4, `open ${open}, shadow at the target ${nearShade}, 10 m away ${farShade}`);
+  const far3 = pngPixels(Buffer.from((await offline.render([there]))[0]));
+  const soft3 = softwarePixels(there, 320);
+  let apart = 0;
+  for (let y = 0; y < 320; y++) for (let x = 0; x < 320; x++) {
+    if (Math.max(...far3(x, y).map((value, channel) => Math.abs(value - soft3(x, y)[channel]))) > 3) apart++;
+  }
+  assert.ok(apart / (320 * 320) < 0.04, `${apart} pixels differ by more than 3 code values`);
 });
 
 test('adds lamps, spots and bloom to a lit scene', t => {
