@@ -218,6 +218,7 @@ export function describeAudioMeter({ samplePeak, clippedSamples, loudness, betwe
     samplePeak: samplePeak.map(value => Number(value.toFixed(9))),
     peakDbfs: samplePeak.map(value => value > 0 ? Number((20 * Math.log10(value)).toFixed(6)) : null),
     clippedSamples,
+    truePeak: (between?.peak ?? [0, 0]).map(value => Number(value.toFixed(9))),
     truePeakDbtp: (between?.peak ?? [0, 0]).map(value => value > 0 ? Number((20 * Math.log10(value)).toFixed(2)) : null),
     loudnessLufs: programme === null ? null : Number(programme.toFixed(2)),
   };
@@ -244,7 +245,7 @@ function wavHeader(count, sampleRate) {
 const limiterReach = 960;
 const limiterCeiling = 10 ** (-1 / 20);
 
-// How far the limiter turns each sample of first..last down so that the master, after `gain`, stays under -1 dBFS.
+// How far the limiter turns each sample of first..last down so that the master, after `gain`, stays under -1 dBTP, on and between its samples.
 // It depends only on the master within 20 ms of a sample, so a range gets the gains the whole film gets.
 function limiterGains(timeline, sampleRate, first, last, gain) {
   const half = limiterReach / 2;
@@ -252,13 +253,31 @@ function limiterGains(timeline, sampleRate, first, last, gain) {
   const lead = Number(first - from);
   const count = Number(last - first);
   const size = lead + count + limiterReach;
-  const master = mixSamples(timeline, sampleRate, from, from + BigInt(size));
+  // Six samples more each side, to rebuild the sound between the first and last samples as the true-peak meter does.
+  const before = Number(from < 6n ? from : 6n);
+  const master = mixSamples(timeline, sampleRate, from - BigInt(before), from + BigInt(size + 6));
   if (!master) return null;
   const needed = new Float64Array(size).fill(1);
   let any = false;
-  for (let i = 0; i < size; i++) {
-    const level = gain * Math.max(Math.abs(master.left[i]), Math.abs(master.right[i]));
-    if (level > limiterCeiling) { needed[i] = limiterCeiling / level; any = true; }
+  const hold = (i, level) => {
+    if (i >= 0 && i < size && gain * level > limiterCeiling && limiterCeiling / (gain * level) < needed[i]) { needed[i] = limiterCeiling / (gain * level); any = true; }
+  };
+  for (const side of [master.left, master.right]) {
+    let near = 0;
+    for (let newest = 0; newest < side.length; newest++) {
+      const loud = Math.abs(side[newest]);
+      hold(newest - before, loud);
+      if (gain * loud * betweenReach > limiterCeiling) near = 12;
+      if (near === 0) continue;
+      near--;
+      // A level between two samples is held by turning down both.
+      for (const taps of betweenTaps) {
+        let level = 0;
+        for (let back = 0; back < 12 && back <= newest; back++) level += taps[back] * side[newest - back];
+        hold(newest - 6 - before, Math.abs(level));
+        hold(newest - 5 - before, Math.abs(level));
+      }
+    }
   }
   if (!any) return null;
   // The lowest gain needed within 10 ms of each sample, then its average over 10 ms each side.

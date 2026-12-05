@@ -366,7 +366,7 @@ try {
           const set = result.meters?.loudness;
           const change = !set || set.measuredLufs === null ? '' : ` (${set.gainDb >= 0 ? 'raised' : 'lowered'} ${Math.abs(set.gainDb).toFixed(1)} dB`
             + `${set.limiterDb ? `, peaks limited by up to ${set.limiterDb.toFixed(1)} dB` : ''}`
-            + `${set.limited ? `, short of ${set.targetLufs} LUFS to keep peaks under -1 dBFS` : ''})`;
+            + `${set.limited ? `, short of ${set.targetLufs} LUFS to keep peaks under -1 dBTP` : ''})`;
           const sound = heard?.loudnessLufs == null ? [] : [`sound · ${heard.loudnessLufs.toFixed(1)} LUFS, peak ${peak.toFixed(1)} dBFS${change}`
             + (heard.clippedSamples.some(Boolean) ? `, ${Math.max(...heard.clippedSamples)} samples clipped` : '')];
           report(result, [`${result.output ?? result.sequence} · ${info}`, ...sound,

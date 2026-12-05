@@ -230,6 +230,7 @@ test('brings a film to a loudness target with one gain for master, stems and ran
   assert.equal(held.meters.loudness.limited, true);
   assert.ok(Math.abs(Math.max(...held.meters.master.peakDbfs) + 1) <= 0.01, `The peak is ${held.meters.master.peakDbfs}.`);
   assert.deepEqual(held.meters.master.clippedSamples, [0, 0]);
+  assert.ok(Math.max(...held.meters.master.truePeakDbtp) <= -0.95, `Between samples the sound reaches ${held.meters.master.truePeakDbtp} dBTP.`);
   assert.ok(held.meters.master.loudnessLufs < -14);
   // One short loud passage: a limiter turns it down so that the rest can reach the target.
   const before = run('render', 'Peaky', '--audio-only');
@@ -239,6 +240,7 @@ test('brings a film to a loudness target with one gain for master, stems and ran
   assert.ok(peaky.meters.loudness.limiterDb > 2 && peaky.meters.loudness.limiterDb <= 6, `The limiter took ${peaky.meters.loudness.limiterDb} dB.`);
   assert.ok(Math.abs(heard(peaky.output) + 14) <= 0.15, `The file reads ${heard(peaky.output)} LUFS.`);
   assert.ok(Math.max(...peaky.meters.master.peakDbfs) <= -0.99, `The peak is ${peaky.meters.master.peakDbfs}.`);
+  assert.ok(Math.max(...peaky.meters.master.truePeakDbtp) <= -0.95, `Between samples the sound reaches ${peaky.meters.master.truePeakDbtp} dBTP.`);
   const sound = file => readFileSync(join(root, file)).subarray(44);
   const limitedWhole = sound(peaky.output);
   const [direct, loud] = [sound(peaky.stems.direct), sound(peaky.stems.loud)];
