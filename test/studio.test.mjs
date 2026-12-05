@@ -742,5 +742,20 @@ test('offers checked replacements for a misspelled name and applies one to the d
   assert.equal(await editor.inputValue(), saved);
   assert.equal(await page.getByRole('group', { name: 'Quick fixes' }).isVisible(), false);
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved, 'a fix edits the draft, not the file');
+
+  // A fix that adds text rather than replacing a word: a missing unit, then a missing argument.
+  for (const [from, to, problem, title] of [
+    ['box(8m, 0.96m, 6m)', 'box(8, 0.96m, 6m)', 'RG204 · Expected Length, found Int.', 'Write 8 as 8m'],
+    ['box(8m, 0.96m, 6m)', 'box(8m, 0.96m)', 'RG206 · Missing argument depth.', 'Add depth = 1m'],
+  ]) {
+    const draft = saved.replace(from, to);
+    assert.notEqual(draft, saved);
+    await editor.fill(draft);
+    await page.locator('#check').click();
+    await page.getByText(problem).waitFor();
+    await page.getByRole('group', { name: 'Quick fixes' }).getByRole('button', { name: title }).click();
+    await page.getByText('Draft passed compilation').waitFor();
+    assert.equal(await editor.inputValue(), title.startsWith('Write') ? saved : saved.replace(from, 'box(8m, 0.96m, depth = 1m)'));
+  }
   assert.deepEqual(errors, []);
 });

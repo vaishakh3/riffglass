@@ -243,7 +243,7 @@ export function serveLanguage(directory) {
     return workspaceEdit(groups, open);
   }));
   connection.onCodeAction(params => context(params, (file, open, { error, sources, partialIndex }) => {
-    if (!['RG205', 'RG206', 'RG209'].includes(error?.code) || error.location?.file !== file ||
+    if (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(error?.code) || error.location?.file !== file ||
         !params.context.diagnostics.some(diagnostic => diagnostic.code === error.code &&
           diagnostic.range.start.line === error.location.line - 1 &&
           diagnostic.range.start.character === error.location.column - 1)) return [];

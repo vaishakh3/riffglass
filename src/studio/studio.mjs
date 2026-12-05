@@ -137,7 +137,7 @@ async function offerFixes(problem) {
   const holder = get('quick-fixes');
   holder.hidden = true;
   holder.replaceChildren();
-  if (problem?.code !== 'RG205' || !problem.location) return;
+  if (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem?.code) || !problem.location) return;
   try {
     const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
     const { fixes } = await api('fixes', draft ? { draft } : {});
