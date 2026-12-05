@@ -125,6 +125,7 @@ function announce(message, problem) {
   statusDiagnostic = problem;
   status.textContent = problem?.code ? `${problem.code} · ${message}` : message;
   status.classList.toggle('error', Boolean(problem));
+  status.classList.remove('warning');
   get('jump-diagnostic').hidden = !problem?.location;
   void offerFixes(problem);
 }
@@ -137,11 +138,23 @@ async function offerFixes(problem) {
   const holder = get('quick-fixes');
   holder.hidden = true;
   holder.replaceChildren();
-  if (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem?.code) || !problem.location) return;
+  if (problem && (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem.code) || !problem.location)) return;
   try {
     const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
-    const { fixes } = await api('fixes', draft ? { draft } : {});
-    if (request !== fixRequest || !fixes.length) return;
+    const found = await api('fixes', draft ? { draft } : {});
+    if (request !== fixRequest) return;
+    let { fixes } = found;
+    if (!problem) {
+      // With nothing wrong, the bar names the first unused name, where it is, and how many more there are.
+      const [first, ...more] = found.warnings ?? [];
+      if (!first) return;
+      statusDiagnostic = first;
+      status.textContent += ` · ${first.code} ${first.message}${more.length ? ` (and ${more.length} more)` : ''}`;
+      status.classList.add('warning');
+      get('jump-diagnostic').hidden = false;
+      fixes = first.fix ? [first.fix] : [];
+    }
+    if (!fixes.length) return;
     holder.replaceChildren(...fixes.slice(0, 3).map(fix => {
       const button = make('button', fix.title, 'plain-button');
       button.type = 'button';

@@ -766,6 +766,21 @@ test('offers checked replacements for a misspelled name and applies one to the d
     await page.getByText('Draft passed compilation').waitFor();
     assert.equal(await editor.inputValue(), title.startsWith('Write') ? saved : saved.replace(from, 'box(8m, 0.96m, depth = 1m)'));
   }
+
+  // A draft that compiles but declares names nothing uses: the bar names the first, goes to it, and removes it.
+  const spare = saved + '\nconst orphan: Length = 2m\nconst other: Length = 3m\n';
+  const unused = await data('fixes', { draft: { path: 'main.rg', text: spare } });
+  assert.deepEqual(unused.warnings.map(({ code, name, fix }) => [code, name, fix?.title]), [['RG801', 'orphan', 'Remove orphan'], ['RG801', 'other', 'Remove other']]);
+  await editor.fill(spare);
+  await page.locator('#check').click();
+  await page.getByText('Draft passed compilation · RG801 The constant orphan is never used. (and 1 more)').waitFor();
+  await page.getByRole('button', { name: 'Go to source' }).click();
+  assert.equal(await editor.evaluate(area => area.value.slice(area.selectionStart).startsWith('orphan')), true);
+  await page.getByRole('group', { name: 'Quick fixes' }).getByRole('button', { name: 'Remove orphan' }).click();
+  await page.getByText('Draft passed compilation · RG801 The constant other is never used.', { exact: true }).waitFor();
+  await page.getByRole('group', { name: 'Quick fixes' }).getByRole('button', { name: 'Remove other' }).click();
+  await page.getByText('Draft passed compilation', { exact: true }).waitFor();
+  assert.equal(await editor.inputValue(), saved + '\n');
   assert.deepEqual(errors, []);
 });
 

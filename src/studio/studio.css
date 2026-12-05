@@ -169,6 +169,7 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #status::before,.session-access::before {content:""; display:inline-block; width:5px; height:5px; border-radius:50%; margin-right:8px; vertical-align:2px; background:var(--audio)}
 #status.error {color:var(--warn)}
 #status.error::before {background:var(--warn)}
+#status.warning::before {background:var(--accent)}
 .status-bar button {flex:none; font-size:11px; min-height:26px}
 .session-access {margin-left:auto; white-space:nowrap}
 .session-access::before {border-radius:0; background:var(--accent)}

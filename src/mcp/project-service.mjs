@@ -2,6 +2,7 @@ import { lstatSync, realpathSync } from 'node:fs';
 import { SymbolIndex } from '../lsp/symbols.mjs';
 import { fixesFor } from '../quick-fixes.mjs';
 import { trace } from '../trace.mjs';
+import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
@@ -75,8 +76,26 @@ export function projectService(directory) {
     const overlay = draft ? new Map([[draft.path, draft.text]]) : undefined;
     const options = { sourceBudget: 4 * 1024 * 1024, fileBudget: 512 };
     try {
-      loadProject(root, sources, { ...options, overlay, semantic: index });
-      return { fixes: [] };
+      const packagePaths = new Map();
+      loadProject(root, sources, { ...options, overlay, semantic: index, packagePaths });
+      // A project that compiles has no error to fix; what is left is names nothing uses, each with its removal where one line holds it.
+      const unused = unusedNames(index, packagePaths).map(warning => {
+        const { file, line } = warning.location;
+        const text = sources.get(file);
+        const removal = removalFix(warning, text);
+        if (!removal) return warning;
+        const lines = text.split('\n');
+        const length = lines[line - 1].length + (line < lines.length ? 1 : 0);
+        lines.splice(line - 1, 1);
+        try {
+          loadProject(root, new Map(), { ...options, overlay: new Map([...(overlay ?? []), [file, lines.join('\n')]]) });
+        } catch (remaining) {
+          if (!(remaining instanceof Diagnostic)) throw remaining;
+          return warning;
+        }
+        return { ...warning, fix: { title: removal.title, path: file, line, column: 1, length, replacement: '' } };
+      });
+      return { fixes: [], ...(unused.length ? { warnings: unused } : {}) };
     } catch (error) {
       if (!(error instanceof Diagnostic)) throw error;
       const declared = (index.modules.get(error.location?.file) ?? []).map(symbol => symbol.name);
