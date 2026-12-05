@@ -63,3 +63,30 @@ test('the editor marks an unused name as a warning, and drops it once the name i
   assert.deepEqual((await lsp.diagnostics(uri, 2)).map(({ message }) => message), ['The local spare is never used.', 'The local tally is assigned and never read.']);
   await lsp.close();
 });
+
+test('check warns of a use line that brings in nothing used, however the names are used', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'riffglass-lint-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  execFileSync(process.execPath, [cli, 'init', directory, '--template', 'asset']);
+  writeFileSync(join(directory, 'lamp.rg'), 'pub record Lamp(scale: Length)\n');
+  writeFileSync(join(directory, 'mode.rg'), 'pub enum Mode { Waiting, Ready(n: Int) }\n');
+  writeFileSync(join(directory, 'held.rg'), 'use "mode.rg"\npub const held = Mode.Ready(2)\n');
+  writeFileSync(join(directory, 'spare.rg'), 'pub const spare: Length = 1m\n');
+  // lamp.rg is used only as a written type, mode.rg only in match arms, held.rg as a value; spare.rg not at all.
+  writeFileSync(join(directory, 'main.rg'), `use "lamp.rg"
+use "mode.rg"
+use "held.rg"
+use "spare.rg"
+fn width(lamps: List<Lamp>) -> Length { return 1m }
+fn count() -> Int {
+    match held {
+        Waiting { return 1 }
+        Ready(n) { return n }
+    }
+}
+asset Block() -> Mesh { return box(width([]) * count(), 1m, 1m) }
+export Block to "block.glb"
+`);
+  assert.deepEqual(warnings(directory).map(({ code, message, location: { file, line, column, length } }) => [code, message, file, line, column, length]),
+    [['RG802', 'Nothing here uses a name from spare.rg.', 'main.rg', 4, 1, 3]]);
+});

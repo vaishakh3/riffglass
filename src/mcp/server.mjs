@@ -158,7 +158,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       args => result(lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
-    tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used. Video inspection includes nested overlays and mask definitions.',
+    tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',
       z.strictObject({ target: targetName.optional() }), readOnly,
       ({ target }) => {
         if (target) return result(project.inspect(target));

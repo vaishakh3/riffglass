@@ -83,6 +83,7 @@ export function compile(entry, read, semantic, resolvePackage) {
           resolved = resolvePackage(node.path, node.loc);
         } else resolved = localImportPath(file, node);
         const imported = load(resolved, node);
+        semantic?.uses(node, resolved);
         if (!module.imports.includes(imported)) module.imports.push(imported);
       } else if (node.kind === 'export') module.exports.push(node);
       else {
@@ -568,6 +569,10 @@ export function compile(entry, read, semantic, resolvePackage) {
         else {
           const decl = reference(node.name, ctx, node);
           if (!decl.type && decl.kind === 'const') check(decl);
+          if (!decl.type && decl.kind === 'enum') {
+            const bare = decl.variants.find(variant => !variant.params.length) ?? decl.variants[0];
+            fail('RG203', `A variant of ${node.name} is written with parentheses, such as ${node.name}.${bare.name}(${bare.params.length ? '...' : ''}).`, node);
+          }
           if (!decl.type) fail('RG203', `${node.name} needs a call or a typed event query here.`, node);
           node.binding = decl.id;
           result = decl.type;
