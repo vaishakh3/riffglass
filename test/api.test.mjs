@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,4 +84,47 @@ test('hands over a film\'s timing and the frames the MCP preview draws', t => {
     assert.throws(() => film.frame(...bad), error => error.code === 'RG405', String(bad));
   }
   assert.throws(() => api.openProject(root).film('DockingBay'), error => error.code === 'RG404');
+});
+
+test('hands over a film\'s sound as samples, and delivers the film', { timeout: 120_000 }, t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-api-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'motion');
+  // One second of a 440 Hz tone at 3000 of 32768, stored the way `riffglass ingest` stores sound.
+  const payload = Buffer.alloc(48_000 * 4);
+  for (let sample = 0; sample < 48_000; sample++) {
+    const value = Math.round(3000 * Math.sin(2 * Math.PI * 440 * sample / 48_000));
+    payload.writeInt16LE(value, sample * 4);
+    payload.writeInt16LE(value, sample * 4 + 2);
+  }
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const info = { format: 'riffglass.media/1', source: digest(payload), kind: 'audio', frames: 0, samples: 48_000, width: 0, height: 0 };
+  const media = Buffer.concat([Buffer.from(JSON.stringify(info) + '\n'), payload]);
+  mkdirSync(join(root, 'media/objects'), { recursive: true });
+  writeFileSync(join(root, `media/objects/${digest(media)}.rgmedia`), media);
+  writeFileSync(join(root, 'main.rg'), `input hum: Media = mediaFile("media/objects/${digest(media)}.rgmedia")
+video Sung {
+    sequence [card("RIFF", "HUM", 1s).narrate(hum, at = 0s, pan = -1)]
+}
+export Sung to "film/sung.mp4" at 30fps
+`);
+  const film = api.openProject(root).film('Sung');
+  const { sampleRate, left, right } = film.sound();
+  assert.deepEqual([sampleRate, left.length, right.length], [48_000, 48_000, 48_000]);
+  // A quarter of the way through its first cycle the tone stands at its peak, and the pan leaves the right silent.
+  assert.ok(Math.abs(left[27] - 3000 / 32768) < 0.001, String(left[27]));
+  assert.ok(right.every(value => value === 0));
+  assert.equal(film.sound(8000).left.length, 8000);
+  assert.throws(() => film.sound(100), error => error.code === 'RG405');
+
+  const mix = film.deliver({ audioOnly: true });
+  const wav = readFileSync(join(root, mix.output));
+  assert.equal(wav.readInt16LE(44 + 27 * 4) / 32768, left[27]);
+  assert.throws(() => film.deliver({ shot: 'missing' }), error => error instanceof api.Diagnostic);
+  if (process.env.RIFFGLASS_MEDIA_TEST) {
+    const delivered = film.deliver({ size: '128x72' });
+    assert.equal(delivered.output, 'build/film/sung.mp4');
+    assert.ok(readFileSync(join(root, delivered.output)).length > 1000);
+    assert.equal(film.deliver({ size: '128x72' }).reusedDelivery, true);
+  }
 });
