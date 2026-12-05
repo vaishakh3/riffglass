@@ -114,6 +114,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec3 toSun;
     uniform vec3 sunLight;
     uniform vec3 skyLight;
+    uniform vec3 groundLight;
+    uniform bool grounded;
     uniform float shadows;
     uniform highp sampler2DShadow shadowDepths;
     uniform vec3 shadowCenter;
@@ -295,7 +297,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float sunlit = shadowed && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(worldPoint, faceNormal)) : 1.0;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
-      vec3 openSky = mapped.z > 0 ? skyLight * read(shadeMap, sx, sy).r : skyLight;
+      float seen = mapped.z > 0 ? read(shadeMap, sx, sy).r : 1.0;
+      vec3 openSky = (grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * n.y) : skyLight) * seen;
       bool matte = surfaceValues.x < 0.0;
       float view = max(1e-4, dot(n, toEye));
       float roughness = 1.0;
@@ -318,7 +321,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        result = (dull * (1.0 - bounced.a) + mix(bounced.aaa, bounced.rgb, metallic)) * openSky + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
+        vec3 shine = grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
+        result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
         if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
       }
       // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
@@ -488,14 +492,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -508,6 +512,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
         .replace('uniform bool focused;', `const bool focused = ${focused};`)
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
+        .replace('uniform bool grounded;', `const bool grounded = ${grounded};`)
         // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
         .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
         .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
@@ -752,7 +757,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around));
+      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground));
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -766,6 +771,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform3fv(uniforms.toSun, light.toSun);
       gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));
       gl.uniform3fv(uniforms.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength));
+      if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
       gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
       gl.uniform2f(uniforms.fogRange, light.fog?.start ?? 0, light.fog?.end ?? 1);

@@ -72,7 +72,7 @@ async function threeFrame(page, frame) {
     renderer.setClearColor(background, 1);
     const sun = new THREE.DirectionalLight(light.sun, Math.PI * light.sunStrength);
     sun.position.set(...light.toSun.map(value => value * 20));
-    stage.add(sun, new THREE.AmbientLight(light.sky, Math.PI * light.skyStrength));
+    stage.add(sun, light.ground ? new THREE.HemisphereLight(light.sky, light.ground, Math.PI * light.skyStrength) : new THREE.AmbientLight(light.sky, Math.PI * light.skyStrength));
     for (const lamp of light.lamps ?? []) {
       const lit = lamp.toward
         ? new THREE.SpotLight(lamp.color, Math.PI * lamp.strength, lamp.reach, lamp.angle * Math.PI / 180, lamp.soft, 2)
@@ -153,6 +153,7 @@ const cases = [
   ['a spot that casts shadows', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withSpot(point3(-2.5m, 4m, 2m), point3(0m, 0.2m, 0m), "#ffffff", 14, 12m, 28deg, 0.3, shadows = 1)' }, { over2: 0.005, over8: 0.005 }],
   ['a see-through block under sun shadows, ACES', { BLOCK: '.opacity(0.4)', SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0.4', LOOK: '.withShadows().graded(1, "aces")' }, { over2: 0.01, over8: 0.01 }],
   ['a see-through metal block in front of the ball', { BLOCK: '.material(1, 0.35).opacity(0.6)', SURFACE: '', VIEW: 'perspective(point3(-4m, 2m, 0.5m), point3(0m, 0.4m, 0.3m), 40deg)', SUN: '2', SKY: '0', LOOK: '' }, { over2: 0.015, over8: 0.006 }],
+  ['matte paint under a sky and a ground color', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1', SKY: '0.6', LOOK: '.withGround("#604020")' }, { over2: 0.005, over8: 0.005 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 

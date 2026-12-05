@@ -706,6 +706,55 @@ test('draws shadows, materials, fog and tone curves in WebGL close to the softwa
   }
 });
 
+test('a ground color lights surfaces from below and shows in the shine of what mirrors it', t => {
+  const plain = softwarePixels(lookScene(t, { look: '.graded(1, "none")' }));
+  const grounded = softwarePixels(lookScene(t, { look: '.withGround("#402000").graded(1, "none")' }));
+  // Faces that look straight up receive the sky alone: the floor and the block's top are unchanged.
+  for (const [x, y] of [[20, 80], [80, 52]]) assert.deepEqual(grounded(x, y), plain(x, y));
+  // The block's front looks sideways and away from the sun: half sky, half ground, worked by hand.
+  const expected = ['ff', '80', '40'].map((hex, channel) => code(light(parseInt(hex, 16)) * 0.25 * (0.5 + 0.5 * light([0x40, 0x20, 0][channel]))));
+  assert.deepEqual(grounded(80, 80), expected);
+  assert.deepEqual(plain(80, 80), ['ff', '80', '40'].map(hex => code(light(parseInt(hex, 16)) * 0.25)));
+  // The metal drum's side, seen from above, mirrors the ground; its flat top mirrors the sky.
+  const side = [152, 96];
+  const dark = softwarePixels(lookScene(t, { look: '.withGround("#000000").graded(1, "none")', rough: 0.2 }));
+  const even = softwarePixels(lookScene(t, { look: '.graded(1, "none")', rough: 0.2 }));
+  assert.ok(light(dark(...side)[0]) < light(even(...side)[0]) * 0.3, `side ${dark(...side)} for ${even(...side)}`);
+  // A rough surface turns from ground to sky over a wider band, so the same side keeps more sky.
+  const rough = softwarePixels(lookScene(t, { look: '.withGround("#000000").graded(1, "none")', rough: 1 }));
+  const roughEven = softwarePixels(lookScene(t, { look: '.graded(1, "none")', rough: 1 }));
+  assert.ok(light(rough(...side)[0]) / light(roughEven(...side)[0]) > light(dark(...side)[0]) / light(even(...side)[0]) + 0.05,
+    `rough ${rough(...side)} of ${roughEven(...side)}, smooth ${dark(...side)} of ${even(...side)}`);
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), lookSource.replace('LOOK', '.withGround("brown")').replace('VIEW', 'orthographic(point3(0m, 6m, 6m), point3(0m, 0m, 0m), 4m)')
+    .replace('METAL', 1).replace('ROUGH', 0.4).replace('EMIT', '#000000'));
+  assert.throws(() => timeline(root, 'Look'), error => error.code === 'RG308');
+});
+
+test('WebGL draws a ground color as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [
+    lookScene(t, { look: '.withGround("#402000").graded(1, "none")', rough: 0.2 }),
+    lookScene(t, { look: '.withGround("#206040").withShadows().graded(1.4, "aces")', metal: 0, rough: 0.5,
+      view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+    lookScene(t, { look: '.withGround("#804020").graded(1, "none")', rough: 0.8, view: 'perspective(point3(4m, 1m, 3m), point3(1m, 0.4m, 0.3m), 40deg)' }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(bytes)), softwarePixels(scenes[index])];
+    let far = 0;
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      if (Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel]))) > 3) far++;
+    }
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values.`);
+    if (index === 0) for (const [x, y] of [[80, 80], [152, 96], [80, 52]]) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      assert.ok(difference <= 1, `at ${x},${y}: WebGL ${gpu(x, y)}, software ${soft(x, y)}`);
+    }
+  }
+});
+
 test('a scene much wider than the view gets a finer shadow map around what the camera looks at, in both renderers', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const wide = floor => {
     const root = workspace(t);

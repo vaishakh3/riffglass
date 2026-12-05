@@ -1581,6 +1581,9 @@ export function createGraphics(shapeFilmText, skyTable) {
   function surfaceShader(light, covers = []) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
+    // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
+    const ground = light.ground && rgba(light.ground).slice(0, 3).map(code => linear[code] * light.skyStrength);
+    const skyFrom = (channel, share) => ground ? ground[channel] + (sky[channel] - ground[channel]) * share : sky[channel];
     const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
     const exposure = light.exposure ?? 1;
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
@@ -1636,7 +1639,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
       if (!surface) {
-        color = albedo.map((value, channel) => value * (sky[channel] * open + sun[channel] * facing));
+        const above = 0.5 + 0.5 * normal[1];
+        color = albedo.map((value, channel) => value * (skyFrom(channel, above) * open + sun[channel] * facing));
         for (const lamp of lamps) {
           const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
           if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
@@ -1656,7 +1660,13 @@ export function createGraphics(shapeFilmText, skyTable) {
           return once + once * mean / (1 - lost * mean) * lost;
         };
         const paint = bounced(0.04);
-        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) + paint + (bounced(value) - paint) * metallic) * sky[channel] * open + glow[channel]);
+        // The matte share is lit from the side the surface faces. The shine shows the side the mirrored view
+        // direction points to; a rougher surface turns from ground to sky over a wider band.
+        const above = 0.5 + 0.5 * normal[1];
+        const mirrored = 2 * dot(normal, toEye) * normal[1] - toEye[1];
+        const shown = 0.5 + 0.5 * Math.max(-1, Math.min(1, mirrored / Math.max(roughness, 0.05)));
+        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * skyFrom(channel, above)
+          + (paint + (bounced(value) - paint) * metallic) * skyFrom(channel, shown)) * open + glow[channel]);
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);

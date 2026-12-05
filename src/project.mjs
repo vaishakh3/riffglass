@@ -244,7 +244,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       if (!Array.isArray(frame) || frame.length < 3 || frame.length > 4) invalid('invalid stage frame.');
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
-      const optional = { shadows: value => value >= 0 && value <= 1, exposure: value => value > 0 && value <= 64,
+      const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value), exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
         lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
           Object.keys(lamp).sort().join() === (lamp.toward ? lamp.shadows === undefined ? 'angle,at,color,reach,soft,strength,toward' :
