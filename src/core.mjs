@@ -1865,6 +1865,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           return { ...target, light: { toSun: [a.x / length, a.y / length, a.z / length], sun: b, sunStrength: c, sky: d, skyStrength: e } };
         }
         case 'withShadows':
+        case 'withGround':
         case 'withFog':
         case 'withLamp':
         case 'withSpot':
@@ -1907,6 +1908,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withShadows') {
             if (!(a >= 0 && a <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
             return { ...target, light: { ...target.light, shadows: a } };
+          }
+          if (node.name === 'withGround') {
+            if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);
+            return { ...target, light: { ...target.light, ground: a } };
           }
           if (node.name === 'withFog') {
             const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));
