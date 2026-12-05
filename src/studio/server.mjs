@@ -7,6 +7,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
+import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
@@ -79,6 +80,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const key = randomBytes(32).toString('base64url');
   const authorization = Buffer.from('Bearer ' + key);
   const workspaceId = hash(project.root);
+  const drafts = studioDrafts(project.root);
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const assets = new Map([...files].map(([path, [name, type]]) => [
     path, { body: readFileSync(new URL(name, import.meta.url)), type },
@@ -103,6 +105,13 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       }
     }]],
     ['source', [sourceInput, ({ path }) => project.source(path)]],
+    // Drafts are kept under build/ whatever the write permission: they change no source.
+    ['draft_list', [z.strictObject({}), () => ({ drafts: drafts.list() })]],
+    ['draft_keep', [editInput.extend({ expectedSha256: editInput.shape.expectedSha256.unwrap() }), ({ path, text, expectedSha256 }) => {
+      project.source(path);
+      return drafts.keep(path, text, expectedSha256);
+    }]],
+    ['draft_drop', [sourceInput, ({ path }) => drafts.drop(path)]],
     ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
