@@ -47,6 +47,7 @@ export const builtins = {
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
   meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
+  skyFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   occlusion: { params: [parameter('mesh', 'Mesh'), parameter('size', 'Int', 64)], result: 'Texture', effect: 'texture-input' },
   checker: { params: [parameter('size', 'Int', 64), parameter('cells', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
   stripes: { params: [parameter('size', 'Int', 64), parameter('bands', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
