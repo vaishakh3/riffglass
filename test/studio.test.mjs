@@ -768,3 +768,55 @@ test('offers checked replacements for a misspelled name and applies one to the d
   }
   assert.deepEqual(errors, []);
 });
+
+test('pages through a long trace and shows a failing step, with jobs off', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 60_000 * patience,
+}, async t => {
+  const { root, url, data, request } = await workspace(t);
+  const script = JSON.parse(readFileSync(join(root, 'solve.json'), 'utf8'));
+  writeFileSync(join(root, 'long.json'), JSON.stringify({ commands: [{ ticks: 300, keys: [] }, ...script.commands] }));
+  const whole = await data('trace', { target: 'DockingBay', input: 'long.json' });
+  assert.deepEqual([whole.first, whole.last, whole.total, whole.ticks.length], [1, 256, 323, 256]);
+  assert.equal((await (await request('trace', { target: 'DockingBay', input: '../long.json' })).json()).ok, false);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'GAME DockingBay' }).click();
+  await page.getByAltText('DockingBay, initial view').waitFor();
+  // With jobs off, the trace and its script stay and the job buttons go.
+  assert.deepEqual(await page.locator('#job-primary, #job-capture').evaluateAll(buttons => buttons.map(button => button.hidden)), [true, true]);
+  await page.getByLabel('Input script').fill('long.json');
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trace of DockingBay' });
+  await dialog.getByText('ticks 1 to 256 of 323').waitFor();
+  assert.equal(await dialog.locator('#trace-ticks').textContent(), 'Ticks 1 to 256: no change');
+  assert.equal(await dialog.getByRole('button', { name: 'Earlier ticks' }).isVisible(), false);
+  await dialog.getByRole('button', { name: 'Later ticks' }).click();
+  await dialog.getByText('ticks 257 to 323 of 323').waitFor();
+  assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 301keys rightx-3 → -2/);
+  assert.equal(await dialog.getByRole('button', { name: 'Later ticks' }).isVisible(), false);
+  await dialog.getByRole('button', { name: 'Earlier ticks' }).click();
+  await dialog.getByText('ticks 1 to 256 of 323').waitFor();
+  await page.keyboard.press('Escape');
+  // A step that divides by zero ends the list there and leads to its line.
+  const path = join(root, 'main.rg');
+  const source = readFileSync(path, 'utf8');
+  const broken = source.replace('    if state.won { return state }\n', '    if state.won { return state }\n    let bad = 10m / (state.x - 1m)\n');
+  assert.notEqual(broken, source);
+  writeFileSync(path, broken);
+  await page.getByLabel('Input script').fill('solve.json');
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  await dialog.getByText('ticks 1 to 7 of 23').waitFor();
+  await dialog.getByText('Stopped: RG301: Arithmetic result is out of range or divides by zero.').waitFor();
+  assert.match(await dialog.locator('#trace-ticks').textContent(), /state given\{"x":1,/);
+  await dialog.getByRole('button', { name: /^Go to main\.rg:\d+$/ }).click();
+  await page.locator('#source').waitFor({ state: 'visible' });
+  assert.equal(await dialog.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
