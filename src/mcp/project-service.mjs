@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { SymbolIndex } from '../lsp/symbols.mjs';
-import { nameFixes } from '../quick-fixes.mjs';
+import { fixesFor } from '../quick-fixes.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
@@ -87,7 +87,7 @@ export function projectService(directory) {
           return remaining;
         }
       };
-      return { diagnostic: error.toJSON(), fixes: nameFixes(error, sources, declared, check) };
+      return { diagnostic: error.toJSON(), fixes: fixesFor(error, sources, declared, check) };
     }
   }
 

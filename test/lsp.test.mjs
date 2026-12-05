@@ -159,6 +159,15 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   assert.match(method.message, /Mesh has no method piant/);
   const mended = await lsp.request('codeAction', main, { range: method.range, context: { diagnostics: [method] } });
   assert.deepEqual(mended.map(action => action.title), ['Replace piant with paint']);
+  // A match short of an arm is given one.
+  await lsp.change(main, 41, [{ text: `${source}\nenum Coat { Bare, Oiled(coats: Int) }\nfn coats(coat: Coat) -> Int {\n    var total = 0\n    match coat {\n        Bare { total = 0 }\n    }\n    return total\n}\n` }]);
+  const [short] = await lsp.diagnostics(main, 41);
+  assert.equal(short.code, 'RG209');
+  const [arm] = await lsp.request('codeAction', main, { range: short.range, context: { diagnostics: [short] } });
+  assert.equal(arm.title, 'Add an arm for Oiled');
+  const [added] = arm.edit.documentChanges[0].edits;
+  assert.equal(added.newText, '        Oiled(coats) { }\n');
+  assert.deepEqual(added.range.start, added.range.end);
   await lsp.change(main, 4, [{ text: source }]);
   assert.deepEqual(await lsp.diagnostics(main, 4), []);
 
