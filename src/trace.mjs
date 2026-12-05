@@ -26,21 +26,20 @@ export function stateChanges(before, after) {
   return changes;
 }
 
-export function trace(project, name, inputPath, range) {
+// `first` and `last` are ticks counted from 1. With a `limit`, a span left open ends after that many ticks and a longer one is refused.
+export function trace(project, name, inputPath, { first = 1, last, limit } = {}) {
   const { value: game, evaluator } = project.game(name);
   if (game.kind !== 'grid' && game.kind !== 'stage') {
     throw new Diagnostic('RG404', `${name} is a rally game; only a game written with a step rule can be traced.`);
   }
-  if (!inputPath?.endsWith('.json')) throw new Diagnostic('RG405', 'Supply a project-relative JSON input script with --input.');
+  if (!inputPath?.endsWith('.json')) throw new Diagnostic('RG405', 'Supply a project-relative JSON input script.');
   const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
   const total = validateCommands(script?.commands);
-  let [first, last] = [1, total];
-  if (range !== undefined) {
-    const match = /^(\d{1,7}):(\d{1,7})$/.exec(range);
-    if (!match || (first = Number(match[1])) < 1 || (last = Number(match[2])) < first || last > total) {
-      throw new Diagnostic('RG405', `Choose --range first:last, both ticks from 1 to ${total} with first no later than last.`);
-    }
+  last ??= limit ? Math.min(total, first + limit - 1) : total;
+  if (![first, last].every(Number.isSafeInteger) || first < 1 || last < first || last > total) {
+    throw new Diagnostic('RG405', `Choose a first and last tick from 1 to ${total}, the first no later than the last.`);
   }
+  if (limit && last - first >= limit) throw new Diagnostic('RG405', `Ask for at most ${limit} ticks at a time.`);
   const world = core.makeAuthoredGame(game, evaluator);
   let state = plain(world.snapshot().state);
   const ticks = [];
@@ -73,7 +72,7 @@ export function trace(project, name, inputPath, range) {
   }
   const sorted = [...times].sort((a, b) => a - b);
   const slowest = ticks.reduce((worst, item) => item.milliseconds > worst.milliseconds ? item : worst, { milliseconds: 0 });
-  return { target: name, kind: game.kind, tickRate: game.tickRate, input: inputPath, first, last, state: from, ticks, end: state, ...(failed && { failed }),
+  return { target: name, kind: game.kind, tickRate: game.tickRate, input: inputPath, total, first, last, state: from, ticks, end: state, ...(failed && { failed }),
     ...(ticks.length && { timing: { allowance: 1000 / game.tickRate, median: sorted[sorted.length >> 1], p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))],
       slowest: slowest.milliseconds, slowestTick: slowest.tick } }) };
 }

@@ -169,6 +169,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
     tool(server, 'riffglass_fixes', 'List checked replacements for the project’s current unknown-name error. Pass a draft to check unsaved text. Nothing is written.',
       z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), readOnly, args => result(project.fixes(args.draft)));
+    tool(server, 'riffglass_trace', 'Play a grid or stage game through a project JSON input script and return, for up to 256 ticks, the keys held, each state field that changed with its value before and after, the events emitted and the step time. A step that fails ends the trace with its error and the state it was given. Nothing is written.',
+      targetInput.extend({ input: z.string().min(1).max(1024), first: z.number().int().min(1).max(10_000_000).optional(), last: z.number().int().min(1).max(10_000_000).optional() }),
+      readOnly, ({ target, input, first, last }) => result(project.traceGame(target, input, first, last)));
     tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
       controlPreviewInput, readOnly, args => {
         const { details, bytes } = project.editControl(args);
