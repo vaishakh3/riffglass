@@ -141,6 +141,18 @@ Each shadow-casting spot adds about 0.3 ms to a 4K frame of this scene, so four 
 
 [T4, 4K](spot-shadow-4k-t4.json)
 
+### A sky image
+
+The same benchmark also draws the scene, with no shadows, with a 512-pixel sky image for its sky light (`withSkyImage`) and with that image shown behind the scene. Median milliseconds per frame, 5th to 95th percentile in brackets, from a later run of the whole benchmark on the same card:
+
+| Size | Plain sky | Sky image | Sky image, shown |
+|---|---|---|---|
+| 3840×2160 | 0.86 (0.82–0.90) | 0.93 (0.89–0.98) | 1.16 (1.12–1.22) |
+
+Lighting from a sky image adds about 0.07 ms to a 4K frame of this scene, and showing it about 0.23 ms more; the floor and props cover roughly half the picture, and only the uncovered half is filled. One scene, one card, one run; Three.js was not timed on this scene.
+
+[T4, 4K](sky-image-4k-t4.json)
+
 ## Static GLB export
 
 ```sh
