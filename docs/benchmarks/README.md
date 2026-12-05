@@ -234,3 +234,26 @@ npm run benchmark:studio-controls -- --chrome /path/to/chrome --output /tmp/stud
 Open Signal Broadcast at frame 120 in a fresh Stage Workshop. The harness alternates the orthographic height between 3.8 m and 6.4 m, warms up with six proposals, and records 32 more. Timing begins at the inspector form's submit event and ends when the browser has decoded the 480 × 270 preview. It includes the localhost request, checking the draft source, rendering the candidate frame, and decoding the PNG. The browser and project are already open.
 
 Median latency was **27.6 ms**, p95 was **32.4 ms**, and the slowest proposal took **40.3 ms** on Apple M1 Max in Chrome 158. Each height reproduced its own image hash and the source file stayed byte-identical. This measures one compatible camera adjustment through Studio. [Raw samples and image hashes](studio-controls.json) · [Benchmark implementation](../../benchmarks/studio-controls.mjs)
+
+## Authoring: one lit scene written by hand in both
+
+`npm run benchmark:authoring -- --chrome /path/to/chrome --output docs/benchmarks/authoring.json --image docs/benchmarks/authoring.png`
+
+The lit-scene fixture's four objects (a floor, a crate with a lid, a turned metal post, a glowing cone) under its sun, sky, lamp and ACES curve, written twice by hand: [as Riffglass source](../../benchmarks/authoring/scene.rg) and [as a Three.js r187 page](../../benchmarks/authoring/scene.three.html). The harness draws both at 640×360, Riffglass with the film renderer and Three.js in Chrome, and refuses a mean RGB difference above 4 of 255, so the sizes below are known to describe one picture.
+
+| | Riffglass | Three.js r187 |
+| --- | ---: | ---: |
+| Lines that are not blank | 14 | 42 |
+| Characters, without indentation | 1,062 | 2,240 |
+| Words (names, numbers and signs) | 376 | 684 |
+
+The mean difference between the two pictures was 0.49 of 255, and 1.5% of pixels differ by more than 8.
+
+What this does and does not show:
+
+- Both sources were written by the author of Riffglass. The Three.js page is ordinary Three.js, but an experienced Three.js author might write it shorter, and no person was timed writing either.
+- The Three.js page is a still picture in a browser. The Riffglass source is a one-second film that `riffglass render` delivers as PNG or MP4; neither is a game.
+- The Three.js shadow camera is fitted to the props by hand (16 m across). Riffglass fits its shadow map to everything in the scene, here a 60 m floor, so its shadows are coarser: in [the picture](authoring.png), Riffglass above and Three.js below, the crate and post have a clear shadow only in the lower half.
+
+[Report](authoring.json) · [Picture](authoring.png)
+

@@ -307,8 +307,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float reaching = lampShare(i, toLamp, distance);
         if (reaching > 0.0 && lampCosine > 0.0) {
           float open = spotCaster < 0 ? 1.0 : spotOpen(i, worldPoint, faceNormal);
-          result += matte ? albedo * lampLight[i] * (reaching * lampCosine) * open
-            : direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLight[i] * (reaching * open) * lampCosine;
+          vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
+          if (matte) result += albedo * lampLit;
+          else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
         }
       }
       if (foggy) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
