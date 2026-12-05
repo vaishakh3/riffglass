@@ -1899,7 +1899,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               if (!(shadows >= 0 && shadows <= 1)) fault('RG308', 'Spot shadow strength must be between 0 and 1.', node.loc);
               if (shadows > 0) {
                 if (angle > 75) fault('RG308', 'A spot that casts shadows needs an angle of 75deg or less.', node.loc);
-                if (lamps.some(other => other.shadows)) fault('RG308', 'One spot in a scene can cast shadows.', node.loc);
+                if (lamps.filter(other => other.shadows).length === 4) fault('RG308', 'Up to four spots in a scene can cast shadows.', node.loc);
                 lamp.shadows = shadows;
               }
             }

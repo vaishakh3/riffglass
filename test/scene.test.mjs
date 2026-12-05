@@ -475,7 +475,7 @@ test('records the authored light of a 3D game in its take and rejects a damaged 
   const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2, lamps: [spot] };
   for (const sample of take.samples) assert.deepEqual(sample[3], light);
   for (const damage of [{ sunStrength: 17 }, { toSun: [0, 0, 0] }, { sky: 'red' }, { extra: 1 }, { lamps: [{ ...spot, shadows: 2 }] },
-    { lamps: [{ ...spot, shadows: 0 }] }, { lamps: [{ ...spot, angle: 80 }] }, { lamps: [spot, spot] }]) {
+    { lamps: [{ ...spot, shadows: 0 }] }, { lamps: [{ ...spot, angle: 80 }] }, { lamps: [spot, spot, spot, spot, spot] }]) {
     const damaged = structuredClone(take);
     Object.assign(damaged.samples[0][3], damage);
     validateTake(take, 'takes/lit.take');
@@ -987,9 +987,55 @@ test('one spot can cast shadows, as strong as asked', t => {
   }
   assert.ok(darker > 300 && same > 160 * 160 * 0.8, `${darker} pixels darker, ${same} the same`);
   assert.deepEqual(full(80, 52), open(80, 52));
-  for (const [look, message] of [[shadowSpot(2), /shadow strength/], [shadowSpot(1, shadowSpot(1)), /One spot/],
+  for (const [look, message] of [[shadowSpot(2), /shadow strength/], [shadowSpot(1, shadowSpot(1) + shadowSpot(1) + shadowSpot(1) + shadowSpot(1)), /Up to four spots/],
     ['.withSpot(point3(0m, 3m, 0m), point3(0m, 0m, 0m), angle = 80deg, shadows = 1)', /75deg/]]) {
     assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+});
+
+const sideSpot = (side, shadows, color = '#ffffff') => `.withSpot(point3(${2 * side}m, 4m, 0m), point3(${-0.5 * side}m, 0m, 0m), "${color}", 20, 12m, 35deg, 0.3, ${shadows})`;
+
+test('up to four spots cast shadows, each its own', t => {
+  const frame = look => softwarePixels(lookScene(t, { look: `${look}.graded(1, "none")`, metal: 0, rough: 1 }));
+  const [both, right, left, open] = [sideSpot(1, 1) + sideSpot(-1, 1), sideSpot(1, 0), sideSpot(-1, 0), sideSpot(1, 0) + sideSpot(-1, 0)].map(frame);
+  // Left of the block the right spot is blocked, so only the left spot's light is there; and the reverse.
+  for (const [x, alone] of [[50, left], [110, right]]) {
+    assert.ok(Math.abs(light(both(x, 80)[0]) - light(alone(x, 80)[0])) < 0.004, `at ${x}: ${both(x, 80)} for ${alone(x, 80)}`);
+    assert.ok(light(open(x, 80)[0]) > light(both(x, 80)[0]) * 1.3, `at ${x}: open ${open(x, 80)}, shadowed ${both(x, 80)}`);
+  }
+  // The block's top sees both spots.
+  assert.deepEqual(both(80, 52), open(80, 52));
+});
+
+test('WebGL draws the shadows of two and of four spots as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const four = sideSpot(1, 1, '#ff8080') + sideSpot(-1, 0.6, '#8080ff')
+    + '.withSpot(point3(0m, 4m, 3m), point3(0m, 0m, 0m), "#80ff80", 20, 12m, 30deg, 0.3, 1).withLamp(point3(0m, 2m, 2m), "#ffffff", 1, 6m)'
+    + '.withSpot(point3(1.8m, 4m, -2m), point3(1.8m, 0m, 0.5m), "#ffffff", 20, 12m, 30deg, 0.3, 0.8)';
+  const scenes = [
+    lookScene(t, { look: `${sideSpot(1, 1)}${sideSpot(-1, 1)}.graded(1, "none")`, metal: 0, rough: 1 }),
+    lookScene(t, { look: `${four}.graded(1, "none")`, metal: 0, rough: 1 }),
+    lookScene(t, { look: `.withShadows()${four}.graded(1.2, "aces")`, rough: 0.4, view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+    // A floor corner level with the spot, where the distance along its aim is 0.
+    lookScene(t, { look: '.withSpot(point3(-2m, 2m, 2m), point3(0m, 0m, 0m), "#ffffff", 20, 12m, 35deg, 0.3, 1).graded(1, "none")', metal: 0, rough: 1 }),
+    // One caster again after four: the single map must take over from the shared one.
+    lookScene(t, { look: `${sideSpot(-1, 1)}.graded(1, "none")`, metal: 0, rough: 1 }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(bytes)), softwarePixels(scenes[index])];
+    let [worst, far] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      if (difference > 3) far++;
+      worst = Math.max(worst, difference);
+    }
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
+    if (index !== 2 && index !== 3) for (const [x, y] of [[50, 80], [110, 80], [80, 52]]) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      assert.ok(difference <= 2, `Frame ${index} at ${x},${y}: WebGL ${gpu(x, y)}, software ${soft(x, y)}`);
+    }
   }
 });
 
