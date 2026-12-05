@@ -1,5 +1,6 @@
 // Frame time of shadow-casting spots in the stage WebGL renderer: the same lit scene with four spots drawn with no
-// shadows, with one, two and four of the spots casting, with the sun casting, and with the sun and one spot.
+// shadows, with one, two and four of the spots casting, with the sun casting, and with the sun and one spot; and,
+// with no shadows, with a sky image for its sky light and with that image also shown behind the scene.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +20,8 @@ const batches = Number(values.batches);
 assert.ok(width >= 64 && height >= 64 && batches >= 5, 'Choose --size such as 1920x1080 and --batches of 5 or more.');
 const root = resolve(import.meta.dirname, '..');
 // Every variant has the same four spots; what changes is how many of them cast shadows, and whether the sun does.
-const variants = { none: [0, ''], spot: [1, ''], two: [2, ''], four: [4, ''], sun: [0, '.withShadows()'], both: [1, '.withShadows()'] };
+const variants = { none: [0, ''], spot: [1, ''], two: [2, ''], four: [4, ''], sun: [0, '.withShadows()'], both: [1, '.withShadows()'],
+  image: [0, '.withSkyImage(clouds)'], shown: [0, '.withSkyImage(clouds, 1, true)'] };
 const batchFrames = 50;
 
 const directory = mkdtempSync(join(tmpdir(), 'riffglass-spot-'));
@@ -28,6 +30,7 @@ try {
   initializeProject(directory, 'asset');
   for (const [name, [casting, sun]] of Object.entries(variants)) {
     writeFileSync(join(directory, 'main.rg'), `
+input clouds: Texture = noise(512, 8, 3, "#203060", "#fff0c0")
 const crate = box(0.8m, 0.8m, 0.8m).paint("#b06a3c")
 const drum = cylinder(0.35m, 1m).paint("#3c7ab0").material(1, 0.4)
 const ball = sphere(0.4m).paint("#c0a040").material(0, 0.5)

@@ -594,7 +594,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const shadowPass = later(() => link(shadowVertex, shadowFragment, frameNames));
   const spotPass = later(() => link(spotVertex, spotFragment, spotNames));
   const backdropPass = later(() => {
-    const pass = link(screenVertex, backdropFragment, skyNames);
+    const pass = link(screenVertex.replace('0.0, 1.0);', '1.0, 1.0);'), backdropFragment, skyNames);
     gl.useProgram(pass[0]);
     gl.uniform1i(pass[1].skyImage, 14);
     return pass;
@@ -883,16 +883,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (light.image) {
         gl.uniform1f(uniforms.skyBlur, bindSky(light.image.texture));
         gl.activeTexture(gl.TEXTURE0);
-        if (light.image.shown && !glow) {
-          const [backdrop, names] = backdropPass();
-          gl.useProgram(backdrop);
-          showSky(names);
-          gl.bindVertexArray(null);
-          gl.disable(gl.DEPTH_TEST);
-          gl.drawArrays(gl.TRIANGLES, 0, 3);
-          gl.enable(gl.DEPTH_TEST);
-          gl.useProgram(program);
-        }
       }
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
@@ -1036,6 +1026,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         triangles += range.count / 3 * count;
         calls++;
       }
+    }
+    if (light?.image?.shown && !glow) {
+      // The shown sky image, at the farthest depth: only pixels that no solid surface covers are shaded.
+      const [backdrop, names] = backdropPass();
+      gl.useProgram(backdrop);
+      showSky(names);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
+      gl.useProgram(program);
     }
     // Objects with see-through parts follow, the farthest first, each alone: its depths first, so that only its
     // nearest see-through surface shows, then its colors mixed over the picture.
