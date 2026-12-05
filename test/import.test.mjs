@@ -828,6 +828,40 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   assert.ok(other.texture && !other.normalMap);
   assert.deepEqual(flat(other), flat(plain));
 
+  // A second coordinate set, here the first with its axes swapped and halved. Images that all use it are read through
+  // it; where the paint uses one set and the normal image the other, the layout follows the paint.
+  const second = edit => {
+    const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
+    const binary = bytes.subarray(28 + length, 28 + length + document.buffers[0].byteLength);
+    const primitive = document.meshes[0].primitives[0];
+    const stored = document.accessors[primitive.attributes.TEXCOORD_0];
+    const view = document.bufferViews[stored.bufferView];
+    const swapped = Buffer.alloc(stored.count * 8);
+    for (let at = 0; at < stored.count; at++) {
+      const from = (view.byteOffset ?? 0) + (stored.byteOffset ?? 0) + at * (view.byteStride ?? 8);
+      swapped.writeFloatLE(binary.readFloatLE(from + 4) / 2, at * 8);
+      swapped.writeFloatLE(binary.readFloatLE(from) / 2, at * 8 + 4);
+    }
+    primitive.attributes.TEXCOORD_1 = document.accessors.push({ bufferView: document.bufferViews.push({ buffer: 0, byteOffset: binary.length, byteLength: swapped.length }) - 1,
+      componentType: 5126, count: stored.count, type: 'VEC2' }) - 1;
+    document.buffers[0].byteLength = binary.length + swapped.length;
+    edit(document.materials[0].pbrMetallicRoughness.baseColorTexture, document.materials[0].normalTexture);
+    return importGlb(glb(document, Buffer.concat([binary, swapped])), undefined, image => decodeStill(image, 512), textureFromPixels)[0];
+  };
+  const both = second((paint, bumps) => { paint.texCoord = 1; place(bumps, { texCoord: 1 }); });
+  assert.ok(both.texture && both.normalMap);
+  flat(plain).forEach(([u, v], at) => same(flat(both)[at], [v / 2, u / 2]));
+  const paintSecond = second(paint => { paint.texCoord = 1; });
+  assert.ok(paintSecond.texture && !paintSecond.normalMap);
+  flat(plain).forEach(([u, v], at) => same(flat(paintSecond)[at], [v / 2, u / 2]));
+  const paintFirst = second((paint, bumps) => { bumps.texCoord = 1; });
+  assert.ok(paintFirst.texture && !paintFirst.normalMap);
+  assert.deepEqual(flat(paintFirst), flat(plain));
+  // A set the primitive does not have: the image is left out and the first set stays.
+  const absent = second(paint => { paint.texCoord = 5; });
+  assert.ok(!absent.texture && absent.normalMap);
+  assert.deepEqual(flat(absent), flat(plain));
+
   for (const value of [{ scale: [1] }, { rotation: 'half' }, { offset: [0, 1e9] }, 3]) {
     assert.throws(() => read(paint => place(paint, value)), { code: 'RG443' }, JSON.stringify(value));
   }

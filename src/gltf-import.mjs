@@ -156,7 +156,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
   const decoded = new Map();
   function baseTexture(reference) {
     if (reference === undefined || !decodeImage || !toTexture) return undefined;
-    if (!reference || typeof reference !== 'object' || coordinateSet(reference) !== 0) return undefined;
+    if (!reference || typeof reference !== 'object') return undefined;
     const source = index(reference.index, textures, 'texture')?.source;
     if (source === undefined) return undefined;
     if (decoded.has(source)) return decoded.get(source);
@@ -401,8 +401,15 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         const indices = primitive.indices === undefined ? Array.from({ length: count }, (_, at) => at) :
           read(primitive.indices, 'SCALAR', [5121, 5123, 5125], 'indices');
         if (indices.length % 3) fail('A triangle list needs a multiple of three indices.');
-        const coordinates = primitive.attributes.TEXCOORD_0 === undefined ? undefined :
-          read(primitive.attributes.TEXCOORD_0, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
+        // A mesh has one UV layout. It is the coordinate set of the material's first image that the primitive has
+        // (the paint image first), else the first set; an image on another set is not read.
+        const used = list(materials)[primitive.material] ?? {};
+        const first = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
+          used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined &&
+          Number.isInteger(coordinateSet(map)) && primitive.attributes[`TEXCOORD_${coordinateSet(map)}`] !== undefined);
+        const layout = first ? coordinateSet(first) : 0;
+        const coordinates = primitive.attributes[`TEXCOORD_${layout}`] === undefined ? undefined :
+          read(primitive.attributes[`TEXCOORD_${layout}`], 'VEC2', [5121, 5123, 5126], 'texture coordinates');
         if (coordinates && (coordinates.length !== count * 2 || !coordinates.every(Number.isFinite))) fail('The GLB texture coordinates do not match its vertices.');
         const uvs = coordinates && [];
         // Stored normals are kept where the file has no skin and no morph targets; a posed or shaped surface turns.
@@ -415,9 +422,6 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         // Under any other wrap, or past 64 repeats, the coordinates stay as they are and each pixel past the image
         // reads its edge texel.
         let repeat;
-        const used = list(materials)[primitive.material] ?? {};
-        const first = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
-          used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined && coordinateSet(map) === 0);
         // A texture transform moves, turns and scales the coordinates an image is read at. A mesh has one layout for
         // all its images, so the transform of the first image is applied to the layout here, and an image placed
         // differently is not read.
@@ -429,7 +433,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
             [coordinates[at], coordinates[at + 1]] = [cos * u + sin * v + shift[0], cos * v - sin * u + shift[1]];
           }
         }
-        const image = reference => reference !== undefined && placing(reference).every((value, at) => value === shift[at]) ? baseTexture(reference) : undefined;
+        const image = reference => reference !== undefined && coordinateSet(reference) === layout && placing(reference).every((value, at) => value === shift[at]) ? baseTexture(reference) : undefined;
         if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
           const drawn = list(textures)[first?.index];
           const sampler = drawn?.sampler === undefined ? {} : list(document.samplers)[drawn.sampler] ?? {};
