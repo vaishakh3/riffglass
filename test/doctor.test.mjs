@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import test from 'node:test';
@@ -100,5 +100,12 @@ test('doctor lists recent jobs that failed with their errors, and none of their 
   const report = await doctor(root, { tool: tools(), browser: false });
   assert.deepEqual(report.jobs, [{ kind: 'render', target: 'Tour', status: 'failed', createdAt: '2026-01-02T00:00:00.000Z', finishedAt: '2026-01-02T00:01:00.000Z',
     diagnostic: { code: 'RG407', message: `MP4 needs FFmpeg; looked in ~${sep}bin`, location: { file: 'main.rg', line: 3, column: 1 } } }]);
+  // The same list through a link to the project, as a macOS temporary folder is reached.
+  if (process.platform !== 'win32') {
+    const link = `${root}-link`;
+    symlinkSync(root, link);
+    t.after(() => rmSync(link, { force: true }));
+    assert.deepEqual((await doctor(link, { tool: tools(), browser: false })).jobs, report.jobs);
+  }
   assert.match(doctorText(report), /Recent jobs that did not finish:\n {2}2026-01-02T00:01:00\.000Z {2}render Tour {2}failed {2}RG407: MP4 needs FFmpeg/);
 });
