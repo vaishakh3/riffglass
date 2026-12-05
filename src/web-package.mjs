@@ -8,7 +8,7 @@ import { startPlayer } from './player.mjs';
 import { startAuthoredPlayer } from './authored-player.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
-import { createGameAudio } from './web-audio.mjs';
+import { createGameAudio, synthesizeSound } from './web-audio.mjs';
 import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
 import { mountGameControls } from './game-controls.mjs';
 import { rallyWords } from './messages.mjs';
@@ -29,13 +29,14 @@ export function createWebPackage(read, core) {
   const authoredShell = shell('./authored-player.html');
 
   return function webPackage(plan) {
-    const { value, language, sounds, textures, meshes, locales = [] } = plan;
+    const { value, language, textures, meshes, locales = [] } = plan;
+    const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
     const assets = escape(JSON.stringify([...textures])) + ', ' + escape(JSON.stringify([...meshes]));
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-        `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, ${createGameAudio}, (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
+        `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);

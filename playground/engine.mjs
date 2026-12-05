@@ -153,9 +153,10 @@ function evaluate(text, wanted, files = new Map()) {
   if (item.type === 'Game') {
     const authored = ['grid', 'stage'].includes(value.kind);
     if (authored) core.makeAuthoredGame(value, evaluator);
+    const soundRecipes = new Map();
     const page = webPackage({
       value: { ...value, id: item.id, version: 'playground' }, language: JSON.stringify(declarations, (key, entry) => compilerMetadata.has(key) ? undefined : entry),
-      sounds: authored ? bakeGameSounds(declarations, evaluator, core) : undefined, textures: baked, meshes: new Map(),
+      sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: new Map(),
     });
     return { names, name: item.name, page };
   }
