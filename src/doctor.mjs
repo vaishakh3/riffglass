@@ -6,6 +6,7 @@ import { jobHistory } from './mcp/history.mjs';
 import { arch, cpus, homedir, platform, release, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Diagnostic } from './diagnostic.mjs';
+import { ffmpegMinimum, ffmpegRelease } from './render-quality.mjs';
 import { desktopTargets, electronVersion } from './desktop.mjs';
 import { language, loadProject, version } from './project.mjs';
 
@@ -26,12 +27,16 @@ export async function doctor(directory = '.', { chrome, node = process.versions.
   // Films: ffmpeg encodes H.264 with AAC sound, ffprobe checks imported media.
   const ffmpeg = tool('ffmpeg', ['-hide_banner', '-version']);
   const needed = 'MP4 films, and importing video, sound and model images. PNG frames and WAV sound work without it.';
-  if (ffmpeg.error || ffmpeg.status !== 0) add('ffmpeg', 'missing', 'not on PATH', { needed, fix: 'Install FFmpeg with libx264 and put it on PATH.' });
+  if (ffmpeg.error || ffmpeg.status !== 0) add('ffmpeg', 'missing', 'not on PATH', { needed, fix: `Install FFmpeg ${ffmpegMinimum.join('.')} or later with libx264 and put it on PATH.` });
   else {
     const encoders = tool('ffmpeg', ['-hide_banner', '-encoders']).stdout ?? '';
     const lacking = [['libx264', /\blibx264\b/], ['aac', /^\s*A\S*\s+aac\s/m]].filter(([, pattern]) => !pattern.test(encoders)).map(([name]) => name);
-    add('ffmpeg', lacking.length ? 'missing' : 'ok', (ffmpeg.stdout.split('\n')[0] ?? '').replace(/ Copyright.*/, '') + (lacking.length ? `, without ${lacking.join(' and ')}` : ''),
-      { needed, ...(lacking.length && { fix: `Install an FFmpeg build that has ${lacking.join(' and ')}.` }) });
+    const release = ffmpegRelease(ffmpeg.stdout);
+    const old = release !== undefined && !least(release, ffmpegMinimum);
+    const wanted = ffmpegMinimum.join('.');
+    add('ffmpeg', lacking.length || old ? 'missing' : 'ok',
+      (ffmpeg.stdout.split('\n')[0] ?? '').replace(/ Copyright.*/, '') + (old ? `, older than ${wanted}` : '') + (lacking.length ? `, without ${lacking.join(' and ')}` : ''),
+      { needed, ...(old ? { fix: `Install FFmpeg ${wanted} or later with libx264 and AAC.` } : lacking.length && { fix: `Install an FFmpeg build that has ${lacking.join(' and ')}.` }) });
   }
   const ffprobe = tool('ffprobe', ['-hide_banner', '-version']);
   add('ffprobe', ffprobe.error || ffprobe.status !== 0 ? 'missing' : 'ok', ffprobe.error || ffprobe.status !== 0 ? 'not on PATH' : (ffprobe.stdout.split('\n')[0] ?? '').replace(/ Copyright.*/, ''),

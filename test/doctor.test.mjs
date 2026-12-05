@@ -15,10 +15,10 @@ const fresh = t => {
 };
 const find = (report, name) => report.checks.find(check => check.name === name);
 // Stand-ins for ffmpeg and ffprobe on PATH.
-const tools = ({ ffmpeg = true, encoders = ' V..... libx264  H.264\n A....D aac  AAC\n', ffprobe = true } = {}) => (command, flags) => {
+const tools = ({ ffmpeg = true, encoders = ' V..... libx264  H.264\n A....D aac  AAC\n', ffprobe = true, release = '7.1' } = {}) => (command, flags) => {
   if (command === 'ffmpeg' && !ffmpeg) return { error: new Error('ENOENT') };
   if (command === 'ffprobe' && !ffprobe) return { error: new Error('ENOENT') };
-  return { status: 0, stdout: flags.includes('-encoders') ? encoders : `${command} version 7.1 Copyright (c) the developers\nbuilt with gcc` };
+  return { status: 0, stdout: flags.includes('-encoders') ? encoders : `${command} version ${release} Copyright (c) the developers\nbuilt with gcc` };
 };
 
 test('doctor reports a machine with everything, and a project that compiles', async t => {
@@ -50,6 +50,13 @@ test('doctor names each missing part, what it is needed for and how to add it, w
 
   const thin = await doctor(fresh(t), { tool: tools({ encoders: ' A....D aac  AAC\n' }), browser: false });
   assert.deepEqual([find(thin, 'ffmpeg').status, find(thin, 'ffmpeg').detail], ['missing', 'ffmpeg version 7.1, without libx264']);
+
+  // FFmpeg 4.4 is the oldest that passes the media tests; an older one is named with what to install, and a build from git is not judged.
+  const old = find(await doctor(fresh(t), { tool: tools({ release: '4.3.2-static https://example.test/' }), browser: false }), 'ffmpeg');
+  assert.deepEqual([old.status, old.detail, old.fix], ['missing', 'ffmpeg version 4.3.2-static https://example.test/, older than 4.4', 'Install FFmpeg 4.4 or later with libx264 and AAC.']);
+  for (const release of ['4.4.2-0ubuntu0.22.04.1', 'n6.1.1', '10.0', 'N-113456-g1a2b3c4d5e']) {
+    assert.equal(find(await doctor(fresh(t), { tool: tools({ release }), browser: false }), 'ffmpeg').status, 'ok', release);
+  }
 });
 
 test('doctor fails on a Node.js that is too old and on a project that does not compile', async t => {
