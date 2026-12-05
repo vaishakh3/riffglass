@@ -80,13 +80,27 @@ export function fileInside(root, path, { write = false, location } = {}) {
   return filename;
 }
 
+// On Windows a file cannot be replaced while another program has it open: a reader polling a report, a virus scanner
+// or an indexer. Those let go within moments, so the rename is tried again for up to about two seconds.
+export function replace(temporary, file, rename = renameSync) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return rename(temporary, file);
+    } catch (error) {
+      if (process.platform !== 'win32' && rename === renameSync) throw error;
+      if (attempt >= 40 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 export function atomic(file, data, mode, { exclusive = false } = {}) {
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporary, data, { flag: 'wx' });
     if (mode !== undefined) chmodSync(temporary, mode);
     if (exclusive) linkSync(temporary, file);
-    else renameSync(temporary, file);
+    else replace(temporary, file);
   } finally {
     rmSync(temporary, { force: true });
   }

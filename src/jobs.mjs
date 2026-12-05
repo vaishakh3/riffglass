@@ -1,10 +1,10 @@
-import { closeSync, lstatSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { MessageChannel, Worker, isMainThread, receiveMessageOnPort } from 'node:worker_threads';
-import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, validateTake } from './project.mjs';
+import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, replace, validateTake } from './project.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
@@ -280,7 +280,7 @@ function matchesOutput(project, path, entry) {
 // Staged outputs replace the previous delivery only after every new file has been produced,
 // so an interrupted job leaves the last validated delivery intact.
 function commit(staged) {
-  for (const { temporary, filename } of staged) renameSync(temporary, filename);
+  for (const { temporary, filename } of staged) replace(temporary, filename);
   staged.length = 0;
 }
 
@@ -319,7 +319,7 @@ function writeMixedAudio(project, path, timeline, first, last, bus, staged, leve
       }
     } finally { closeSync(descriptor); }
     if (staged) staged.push({ temporary, filename });
-    else renameSync(temporary, filename);
+    else replace(temporary, filename);
     return { filename: staged ? temporary : filename, metadata: { size, sha256: digest.digest('hex') }, meter: describeAudioMeter(meter) };
   } catch (error) {
     rmSync(temporary, { force: true });
