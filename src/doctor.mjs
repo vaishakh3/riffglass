@@ -1,7 +1,7 @@
 // `riffglass doctor`: what this machine can do, what is missing for the rest, and how to add it. The same findings,
 // with no source, no environment variables and the home folder written as ~, make the report to attach to a bug.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { jobHistory } from './mcp/history.mjs';
 import { arch, cpus, homedir, platform, release, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -102,7 +102,8 @@ export async function doctor(directory = '.', { chrome, node = process.versions.
   // The last few jobs that did not finish, as Studio and MCP recorded them: what was asked and the error, not the files.
   let jobs = [];
   try {
-    jobs = jobHistory(root).list().filter(job => ['failed', 'interrupted'].includes(job.status)).slice(0, 5)
+    // The history is read under the folder's real path, as Studio and MCP wrote it; on macOS a temporary folder is reached through a link.
+    jobs = jobHistory(realpathSync(root)).list().filter(job => ['failed', 'interrupted'].includes(job.status)).slice(0, 5)
       .map(({ kind, target, status, createdAt, finishedAt, diagnostic }) => ({ kind, ...(target && { target }), status, createdAt, ...(finishedAt && { finishedAt }),
         ...(diagnostic && { diagnostic: { code: diagnostic.code, message: tidy(diagnostic.message).slice(0, 2000),
           ...(diagnostic.location && { location: { file: diagnostic.location.file, line: diagnostic.location.line, column: diagnostic.location.column } }) } }) }));
