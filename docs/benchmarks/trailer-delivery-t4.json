@@ -1,0 +1,14 @@
+{
+  "what": "riffglass render Trailer on the rover-rally template after riffglass capture TimeTrial3D --input drive.json; wall time and peak memory from /usr/bin/time, one run each, nothing cached",
+  "commit": "8197e50",
+  "host": { "platform": "linux", "arch": "x64", "cpu": "Intel Xeon Platinum 8259CL, 8 threads", "memoryGiB": 31, "gpu": "NVIDIA Tesla T4, driver 580.196.07" },
+  "engine": { "node": "24.23.0", "chrome": "156.0.8078.47", "ffmpeg": "4.4.2" },
+  "film": { "seconds": 30, "frames": 900, "fps": 30, "sound": "AAC stereo 48 kHz, 30 s" },
+  "runs": [
+    { "preset": "1080p", "renderer": "software", "size": "1920x1080", "seconds": 33.98, "peakMemoryMiB": 1456, "bytes": 5088390, "framesDecoded": 900, "decodeErrors": 0 },
+    { "preset": "4k", "renderer": "software", "size": "3840x2160", "seconds": 106.22, "peakMemoryMiB": 2403, "bytes": 10463739, "framesDecoded": 900, "decodeErrors": 0 },
+    { "preset": "1080p", "renderer": "webgl", "size": "1920x1080", "seconds": 147.96, "peakMemoryMiB": 1312, "bytes": 14380311, "framesDecoded": 900, "decodeErrors": 0 },
+    { "preset": "4k", "renderer": "webgl", "size": "3840x2160", "seconds": 558.58, "peakMemoryMiB": 2971, "bytes": 45894634, "framesDecoded": 900, "decodeErrors": 0, "note": "A browser test ran on the same machine for part of this run." }
+  ],
+  "video": "H.264 High, yuv420p, BT.709 primaries, transfer and matrix, 30 fps, in every file"
+}

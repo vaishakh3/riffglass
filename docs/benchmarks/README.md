@@ -283,6 +283,26 @@ Three paired runs use a fresh project and 1080p checkpoint sequence. The cold ru
 
 The earlier single-context and parallel runs used the same host and 1080p workload before explicit BT.709 transfer conversion. [Earlier parallel results](delivery-cache.json) · [Single-context results](delivery-cache-single.json)
 
+## Delivering the 30-second trailer at 1080p and 4K
+
+The Rover Rally trailer (900 frames, 30 seconds with sound) was delivered from a fresh project with `riffglass capture TimeTrial3D --input drive.json` and then `riffglass render Trailer --preset 1080p` or `--preset 4k`, with and without `--renderer webgl`. Each file was then decoded from start to end by FFmpeg, which read 900 frames and reported no error.
+
+| Size | Renderer | Time | Peak memory | File |
+| --- | --- | ---: | ---: | ---: |
+| 1920×1080 | software | 34 s | 1.5 GiB | 5 MB |
+| 3840×2160 | software | 106 s | 2.4 GiB | 10 MB |
+| 1920×1080 | WebGL | 148 s | 1.3 GiB | 14 MB |
+| 3840×2160 | WebGL | 559 s | 3.0 GiB | 46 MB |
+
+What this does and does not show:
+
+- One run each, on one Linux machine with 8 CPU threads and a Tesla T4. A browser test shared the machine for part of the 4K WebGL run, so that figure is high.
+- The two renderers do not draw this film alike: the WebGL film has the lit sky, haze and textured ground; the software film draws flat bands. The times are not a like-for-like comparison of the same picture.
+- No one watched either film from start to end at full size; frames were sampled by eye.
+- Not run on macOS or Windows.
+
+[Report](trailer-delivery-t4.json)
+
 ## Studio edit feedback
 
 ```sh
