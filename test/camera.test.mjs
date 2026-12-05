@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { framePng } from '../src/artifacts.mjs';
 import { execFileSync } from 'node:child_process';
-import { capture, render } from '../src/jobs.mjs';
+import { capture, render, replay } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -176,7 +176,15 @@ test('builds the 30-second Rover Rally trailer from a captured take and decodes 
   assert.equal(core.show(edit.duration), '30');
   // Both camera moves are in the cut: the follow distance differs between the ends of each.
   assert.notEqual(at(edit, 8.1).camera.distance, at(edit, 9.9).camera.distance);
-  assert.notEqual(at(edit, 17.1).camera.distance, at(edit, 20.9).camera.distance);
+  assert.notEqual(at(edit, 19.1).camera.distance, at(edit, 21.4).camera.distance);
+  // The same cut holds for the run the template's script drives, which weaves, boosts and finishes sooner.
+  const driven = capture(loadProject(root), 'TimeTrial3D', 'takes/final.take', undefined, 'drive.json');
+  assert.deepEqual([driven.ticks, driven.finishTick, driven.events], [460, 400, 5]);
+  assert.equal(replay(loadProject(root), 'TimeTrial3D', driven.replay).ticks, 460);
+  const weaving = timeline(root, 'Trailer');
+  assert.equal(core.show(weaving.duration), '30');
+  assert.deepEqual(weaving.shots.map(({ name }) => name), edit.shots.map(({ name }) => name));
+  assert.throws(() => capture(loadProject(root), 'TimeTrial3D', 'takes/final.take', 30, 'drive.json'), { code: 'RG405' });
   const result = render(project, project.target('Trailer'));
   assert.equal(result.frames, 900);
   const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-of', 'json', join(root, result.output)]));
@@ -214,10 +222,10 @@ test('delivers one named shot whose frames and sound equal that stretch of the w
   capture(project, 'TimeTrial3D', 'takes/final.take');
   const target = project.target('Trailer');
   assert.deepEqual(timeline(root, 'Trailer').shots.map(({ name, start, end }) => [name, core.show(start), core.show(end)]),
-    [['run-up', '8', '10'], ['checkpoint', '10', '14'], ['pull-back', '17', '21']]);
+    [['launch', '8', '10'], ['slalom', '10', '13'], ['checkpoint', '13', '16'], ['pull-back', '19', '43/2']]);
   const size = { size: '160x90' };
-  const shot = render(project, target, { ...size, shot: 'run-up' });
-  assert.equal(shot.output, 'build/film/trailer.run-up.mp4');
+  const shot = render(project, target, { ...size, shot: 'launch' });
+  assert.equal(shot.output, 'build/film/trailer.launch.mp4');
   assert.deepEqual(shot.range, [240, 300]);
   // Only the shot's own frames were drawn.
   const frames = readdirSync(join(root, shot.sequence)).filter(name => name.endsWith('.png')).sort();
@@ -229,7 +237,7 @@ test('delivers one named shot whose frames and sound equal that stretch of the w
   assert.equal(video.nb_read_frames, '60');
   const pcm = file => { const bytes = readFileSync(join(root, file)); return bytes.subarray(bytes.indexOf('data') + 8); };
   assert.equal(pcm(shot.audio).length, 2 * 48_000 * 4);
-  assert.equal(render(project, target, { ...size, shot: 'run-up' }).reusedDelivery, true);
+  assert.equal(render(project, target, { ...size, shot: 'launch' }).reusedDelivery, true);
 
   const whole = render(project, target, size);
   assert.equal(whole.reusedFrames, 60);
@@ -252,7 +260,7 @@ test('delivers one named shot whose frames and sound equal that stretch of the w
   // The whole film is still on disk beside the shot.
   assert.equal(probe(whole.output).find(stream => stream.codec_type === 'video').nb_read_frames, '900');
   assert.throws(() => render(project, target, { shot: 'finale' }), { code: 'RG405', message: /no shot named finale/ });
-  assert.throws(() => render(project, target, { shot: 'run-up', frame: '3' }), { code: 'RG405' });
+  assert.throws(() => render(project, target, { shot: 'launch', frame: '3' }), { code: 'RG405' });
 });
 
 test('keeps the camera aimed at a moving object in a scene shot and a captured 3D game clip', t => {

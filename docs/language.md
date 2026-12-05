@@ -418,6 +418,8 @@ For a grid or 3D game, play from the initial state, pause, then open **Recording
 riffglass capture DockingBay --input session.inputs.json --out takes/final.take
 ```
 
+A rally game is captured the same way: `riffglass capture TimeTrial3D --input drive.json` records a run in which `up` and `down` drive, `left` and `right` steer and `action` boosts. Without `--input` the rover is driven straight at full throttle to one second past the finish. The Rover Rally trailer is cut relative to the start, the third gate and the last gate, so it is 30 seconds long from either run.
+
 The capture prints the path to a checkpointed replay. Verify it with `riffglass replay DockingBay <replay-path>`. A Rally run offers **Download take** and **Download replay** directly when paused or finished. Verify `run.replay.json` against the game and build that recorded it. [Agent capture and replay jobs](mcp.md#build-import-capture-and-render)
 
 ### Trace a game tick by tick

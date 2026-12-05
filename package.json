@@ -38,6 +38,7 @@
     "templates/*/*.rg",
     "templates/*/riffglass*.json",
     "templates/*/solve.json",
+    "templates/*/drive.json",
     "templates/*/variants.json",
     "docs/*.md",
     "docs/examples",
