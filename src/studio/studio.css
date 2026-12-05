@@ -337,7 +337,12 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #trace {width:min(760px,calc(100% - 24px)); max-height:calc(100dvh - 32px); margin:clamp(16px,6dvh,60px) auto auto; padding:0; border:1px solid #686777; border-radius:5px; background:var(--panel); color:var(--ink)}
 #trace::backdrop {background:#0b0b12ae}
 #trace-range {flex:1}
-#trace-ticks {max-height:min(620px,68dvh); overflow:auto; margin:0; padding:8px 12px; list-style:none; font-family:var(--mono,ui-monospace,monospace); font-size:.8rem}
+#trace-ticks {max-height:min(420px,46dvh); overflow:auto; margin:0; padding:8px 12px; list-style:none; font-family:var(--mono,ui-monospace,monospace); font-size:.8rem}
+#trace-view {margin:0; padding:10px 12px 0; display:flex; gap:12px; align-items:flex-end}
+#trace-picture {width:min(320px,55%); aspect-ratio:16/9; background:#0b0b12; border:1px solid var(--edge)}
+#trace-picture-caption {color:var(--muted); font-size:.8rem}
+#trace-ticks .tick-look {padding:0; border:0; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; text-decoration:underline dotted}
+#trace-ticks .tick-look[aria-pressed="true"] {color:var(--accent); text-decoration:none}
 #trace-ticks li {padding:5px 0; border-bottom:1px solid var(--edge); overflow-wrap:anywhere}
 #trace-ticks li.quiet {color:var(--muted)}
 #trace-ticks .keys {color:var(--muted); margin-inline-start:10px}

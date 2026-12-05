@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { SymbolIndex } from '../lsp/symbols.mjs';
 import { fixesFor } from '../quick-fixes.mjs';
-import { trace, foldDriving } from '../trace.mjs';
+import { trace, foldDriving, sceneAt } from '../trace.mjs';
 import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
@@ -141,6 +141,15 @@ export function projectService(directory) {
   function traceGame(target, input, first, last, fold) {
     const traced = trace(load(), target, input, { first, last, limit: 256 });
     return fold && traced.kind === 'rally' ? { ...traced, ticks: foldDriving(traced.ticks) } : traced;
+  }
+
+  function tracePicture(target, input, tick, width, height) {
+    const project = load();
+    const item = project.target(target);
+    const scene = sceneAt(project, target, input, tick);
+    const bytes = framePng(scene.kind === 'race' ? { ...scene, game: { ...scene.game, id: item.id } } : scene, width, height);
+    if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
+    return { bytes, meta: { target, frame: tick, time: String(tick), width, height, sha256: hash(bytes) } };
   }
 
   function inspect(target) {
@@ -461,7 +470,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

@@ -102,7 +102,7 @@ async function api(action, input = {}, signal) {
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ action, input }),
   });
-  if (response.ok && (action === 'preview' || action === 'picture')) {
+  if (response.ok && (action === 'preview' || action === 'picture' || action === 'trace_picture')) {
     return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time'),
       sourceImage: response.headers.get('X-Riffglass-Source-Image'),
     };
@@ -1636,20 +1636,57 @@ async function launchJob(kind) {
 
 const traceWindow = 256;
 const traced = value => value === undefined ? '(absent)' : JSON.stringify(value);
+let tracePicture;
+let tracePictureRequest = 0;
+// Draws the game as it stands once `tick` ticks of the script have been played.
+async function showTracePicture(tick, input, button) {
+  const version = ++tracePictureRequest;
+  const caption = get('trace-picture-caption');
+  for (const pressed of get('trace-ticks').querySelectorAll('[aria-pressed="true"]')) pressed.setAttribute('aria-pressed', 'false');
+  button?.setAttribute('aria-pressed', 'true');
+  try {
+    const { image } = await api('trace_picture', { target: selected.name, ...input, tick, width: 640, height: 360 });
+    if (version !== tracePictureRequest) return;
+    if (tracePicture) URL.revokeObjectURL(tracePicture);
+    tracePicture = URL.createObjectURL(image);
+    const picture = get('trace-picture');
+    picture.src = tracePicture;
+    picture.alt = tick ? `${selected.name} after tick ${tick}` : `${selected.name} at the start`;
+    picture.dataset.tick = String(tick);
+    caption.textContent = tick ? `After tick ${tick}` : 'At the start';
+  } catch (problem) {
+    if (version === tracePictureRequest) caption.textContent = `No picture for tick ${tick}: ${problem.message}`;
+  }
+}
+
 async function showTrace(first = 1) {
   if (!selected || actionPending) return;
   actionPending = true;
   try {
-    const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, ...(!get('script-field').hidden && { input: get('script').value }), first });
+    const input = { ...(!get('script-field').hidden && { input: get('script').value }) };
+    const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, ...input, first });
     const rows = [];
     let quiet = [];
     const flush = () => {
-      if (quiet.length) rows.push(make('li', quiet.length === 1 ? `Tick ${quiet[0]}: no change` : `Ticks ${quiet[0]} to ${quiet.at(-1)}: no change`, 'quiet'));
+      if (quiet.length) {
+        const row = make('li', undefined, 'quiet');
+        row.append(look(quiet.at(-1), quiet.length === 1 ? `Tick ${quiet[0]}` : `Ticks ${quiet[0]} to ${quiet.at(-1)}`), ': no change');
+        rows.push(row);
+      }
       quiet = [];
     };
+    // A tick's name is a button that shows the game after it; a run of ticks shows the game after its last.
+    function look(tick, label) {
+      const button = make('button', label, 'tick-look');
+      button.type = 'button';
+      button.title = `Show the game after tick ${tick}`;
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => void showTracePicture(tick, input, button));
+      return button;
+    }
     const head = (tick, keys, through) => {
       const row = make('li');
-      row.append(make('strong', through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
+      row.append(look(through ?? tick, through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
       return row;
     };
     for (const { tick, through, keys, changes, events } of ticks) {
@@ -1664,7 +1701,8 @@ async function showTrace(first = 1) {
     }
     flush();
     if (failed) {
-      const row = head(failed.tick, failed.keys);
+      const row = make('li');
+      row.append(make('strong', `Tick ${failed.tick}`), make('span', failed.keys.length ? `keys ${failed.keys.join(' ')}` : 'no keys', 'keys'));
       const stopped = make('p', `Stopped: ${failed.code}: ${failed.message}`, 'stopped');
       if (failed.location?.file) {
         const jump = make('button', `Go to ${failed.location.file}:${failed.location.line}`, 'plain-button');
@@ -1689,6 +1727,7 @@ async function showTrace(first = 1) {
     later.onclick = () => void showTrace(last + 1);
     if (!get('trace').open) get('trace').showModal();
     get('trace-ticks').scrollTop = 0;
+    void showTracePicture(first - 1, input);
   } catch (problem) {
     get('trace').close();
     error(problem);

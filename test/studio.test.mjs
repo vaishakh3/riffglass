@@ -815,6 +815,10 @@ test('pages through a long trace and shows a failing step, with jobs off', {
   await dialog.getByRole('button', { name: 'Later ticks' }).click();
   await dialog.getByText('ticks 257 to 323 of 323').waitFor();
   assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 301keys rightx-3 → -2/);
+  // A later page opens on the game as its first tick finds it, and a stage game's picture follows a move.
+  const before = await tracePicture(dialog, 256);
+  await dialog.getByRole('button', { name: 'Tick 301', exact: true }).click();
+  assert.notEqual(await tracePicture(dialog, 301), before);
   assert.equal(await dialog.getByRole('button', { name: 'Later ticks' }).isVisible(), false);
   await dialog.getByRole('button', { name: 'Earlier ticks' }).click();
   await dialog.getByText('ticks 1 to 256 of 323').waitFor();
@@ -835,6 +839,21 @@ test('pages through a long trace and shows a failing step, with jobs off', {
   assert.equal(await dialog.isVisible(), false);
   assert.deepEqual(errors, []);
 });
+
+// The picture a trace shows, read once it has drawn for the tick asked: its tick and a digest of its pixels.
+async function tracePicture(dialog, tick) {
+  const picture = dialog.locator(`#trace-picture[data-tick="${tick}"]`);
+  await picture.waitFor();
+  return picture.evaluate(async image => {
+    await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    let sum = 0;
+    for (const [index, value] of context.getImageData(0, 0, canvas.width, canvas.height).data.entries()) sum = (sum + value * (index % 251 + 1)) % 1_000_000_007;
+    return `${image.naturalWidth}x${image.naturalHeight}:${sum}`;
+  });
+}
 
 test('traces a rally game without a script, steady driving folded into runs', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
@@ -860,6 +879,23 @@ test('traces a rally game without a script, steady driving folded into runs', {
   assert.equal(await page.getByLabel('Input script').isVisible(), false);
   const listed = await dialog.locator('#trace-ticks').textContent();
   assert.match(listed, /^Ticks 1 to 74keys upz0 → 2975speed0 → 3000Tick 75keys upz2975 → 3025next1 → 2eventmain\.rg#CheckpointPassed /);
+  // The dialog opens on the game at the start; a tick's name draws the game after it.
+  const start = await tracePicture(dialog, 0);
+  assert.match(start, /^640x360:/);
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'At the start');
+  const run = dialog.getByRole('button', { name: 'Ticks 1 to 74' });
+  await run.click();
+  const moved = await tracePicture(dialog, 74);
+  assert.notEqual(moved, start);
+  assert.equal(await run.getAttribute('aria-pressed'), 'true');
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'After tick 74');
+  assert.equal(await dialog.getByAltText('TimeTrial3D after tick 74').count(), 1);
+  // The same tick asked of the server twice draws the same bytes, and a tick past the script is refused.
+  const bytes = async tick => (await fetch(url.origin + '/api', { method: 'POST', body: JSON.stringify({ action: 'trace_picture', input: { target: 'TimeTrial3D', tick } }),
+    headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) } }));
+  const [one, two] = [Buffer.from(await (await bytes(74)).arrayBuffer()), Buffer.from(await (await bytes(74)).arrayBuffer())];
+  assert.ok(one.equals(two) && one.subarray(1, 4).toString() === 'PNG');
+  assert.equal((await bytes(541)).ok, false);
   await dialog.getByRole('button', { name: 'Later ticks' }).click();
   await dialog.getByText('ticks 257 to 512 of 540').waitFor();
   assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 495keys up[^]*finishTicknull → 495/);

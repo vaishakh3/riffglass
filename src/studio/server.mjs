@@ -129,6 +129,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['fixes', [z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), ({ draft }) => project.fixes(draft)]],
     ['trace', [targetInput.extend({ input: z.string().min(1).max(1024).optional(), first: z.number().int().min(1).max(10_000_000).optional() }),
       ({ target, input, first }) => project.traceGame(target, input, first, undefined, true)]],
+    ['trace_picture', [previewInput.omit({ frame: true }).extend({ input: z.string().min(1).max(1024).optional(), tick: z.number().int().min(0).max(10_000_000) }),
+      ({ target, input, tick, width, height }) => project.tracePicture(target, input, tick, width, height)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
     ['render_estimate', [estimateInput, options => project.renderEstimate(options)]],
     ['waveform', [waveformInput.extend({ fingerprint: revision.optional() }),
@@ -194,7 +196,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (!route) throw new Diagnostic('RG420', 'Unknown Studio request.');
       const [schema, run] = route;
       const result = run(validate(schema, input));
-      if (action === 'preview' || action === 'picture') {
+      if (action === 'preview' || action === 'picture' || action === 'trace_picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
           ...(result.meta.sourceImage !== undefined ? { 'X-Riffglass-Source-Image': result.meta.sourceImage } : {}),
