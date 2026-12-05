@@ -24,6 +24,6 @@ The playground is a web page that compiles and draws Riffglass code as you type,
 
 `npm run playground` writes the site to `dist/playground`: static files, with no server code. Serve that folder from any web host. Opening `index.html` straight from disk does not work, because browsers do not load modules from `file:` addresses.
 
-The [Playground workflow](../.github/workflows/pages.yml) publishes the folder to GitHub Pages when run by hand.
+For a host that builds from the repository, the build command is `npm run playground` and the folder to serve is `dist/playground`. The repository holds no deployment of its own.
 
 [Browser test](../test/playground.test.mjs)
