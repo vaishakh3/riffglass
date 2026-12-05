@@ -101,7 +101,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
     fail('The GLB JSON chunk is not valid JSON.');
   }
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const required = list(document.extensionsRequired);
+  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform');
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
@@ -141,11 +141,22 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
     return out;
   }
 
-  // The base-color image of a material as a texture, decoded once per image.
+  // KHR_texture_transform on an image reference: [offset u, offset v, rotation, scale u, scale v], and the
+  // coordinate set it reads, which the extension can replace.
+  function placing(reference) {
+    const given = reference?.extensions?.KHR_texture_transform;
+    if (given === undefined) return [0, 0, 0, 1, 1];
+    if (!given || typeof given !== 'object') fail('A GLB texture transform must be an object.');
+    const values = [...numbers(given.offset, 2, [0, 0]), given.rotation ?? 0, ...numbers(given.scale, 2, [1, 1])];
+    if (!values.every(value => Number.isFinite(value) && Math.abs(value) <= 4096)) fail('A GLB texture transform needs numbers within 4096.');
+    return values;
+  }
+  const coordinateSet = reference => reference?.extensions?.KHR_texture_transform?.texCoord ?? reference?.texCoord ?? 0;
+  // An image of a material as a texture, decoded once per image.
   const decoded = new Map();
   function baseTexture(reference) {
     if (reference === undefined || !decodeImage || !toTexture) return undefined;
-    if (!reference || typeof reference !== 'object' || (reference.texCoord ?? 0) !== 0) return undefined;
+    if (!reference || typeof reference !== 'object' || coordinateSet(reference) !== 0) return undefined;
     const source = index(reference.index, textures, 'texture')?.source;
     if (source === undefined) return undefined;
     if (decoded.has(source)) return decoded.get(source);
@@ -391,10 +402,23 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         // shrunk by whole counts to fit 0 to 1, and the part repeats its images by those counts: the same picture.
         // Any other wrap, or more than 64 repeats, holds the edge texel.
         let repeat;
+        const used = list(materials)[primitive.material] ?? {};
+        const first = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
+          used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined && coordinateSet(map) === 0);
+        // A texture transform moves, turns and scales the coordinates an image is read at. A mesh has one layout for
+        // all its images, so the transform of the first image is applied to the layout here, and an image placed
+        // differently is not read.
+        const shift = first && coordinates ? placing(first) : [0, 0, 0, 1, 1];
+        if (shift.some((value, at) => value !== [0, 0, 0, 1, 1][at])) {
+          const [cos, sin] = [Math.cos(shift[2]), Math.sin(shift[2])];
+          for (let at = 0; at < coordinates.length; at += 2) {
+            const [u, v] = [coordinates[at] * shift[3], coordinates[at + 1] * shift[4]];
+            [coordinates[at], coordinates[at + 1]] = [cos * u + sin * v + shift[0], cos * v - sin * u + shift[1]];
+          }
+        }
+        const image = reference => reference !== undefined && placing(reference).every((value, at) => value === shift[at]) ? baseTexture(reference) : undefined;
         if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
-          const used = list(materials)[primitive.material] ?? {};
-          const drawn = list(textures)[[used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
-            used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined)?.index];
+          const drawn = list(textures)[first?.index];
           const sampler = drawn?.sampler === undefined ? {} : list(document.samplers)[drawn.sampler] ?? {};
           if (drawn && (sampler.wrapS ?? 10497) === 10497 && (sampler.wrapT ?? 10497) === 10497) {
             const fit = [0, 1].map(axis => {
@@ -502,17 +526,17 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         let key = named ?? `part${parts.length + 1}`;
         const same = names.get(key);
         // Primitives that differ in surface cannot share a key; later ones get a numbered key.
-        const texture = uvs && baseTexture(pbr.baseColorTexture);
+        const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
         const plain = material.extras?.riffglassPlain === true;
-        const surfaceMap = uvs && baseTexture(pbr.metallicRoughnessTexture);
-        const normalMap = uvs && baseTexture(material.normalTexture);
+        const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
+        const normalMap = uvs && image(material.normalTexture);
         const turn = material.normalTexture?.scale ?? 1;
         if (normalMap && !(Number.isFinite(turn) && turn >= 0)) fail('A GLB normal image has a scale that is not zero or more.');
         const normalScale = Math.min(4, turn);
-        const glowMap = uvs && (plain || emissive.some(value => value > 0)) && baseTexture(material.emissiveTexture);
-        const shadeMap = uvs && baseTexture(material.occlusionTexture);
+        const glowMap = uvs && (plain || emissive.some(value => value > 0)) && image(material.emissiveTexture);
+        const shadeMap = uvs && image(material.occlusionTexture);
         const maps = { ...(surfaceMap && { surfaceMap }), ...(normalMap && { normalMap, normalScale }), ...(glowMap && { glowMap }), ...(shadeMap && { shadeMap }) };
         const signature = JSON.stringify([hex(base), plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
