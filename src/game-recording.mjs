@@ -15,6 +15,10 @@ function stateDigest(snapshot) {
   return hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
 }
 
+// What a rally game reads from held keys: up and down drive, right and left steer, action boosts.
+export const rallyInput = held => [(Number(held.has('up')) - Number(held.has('down'))) * 1000,
+  (Number(held.has('right')) - Number(held.has('left'))) * 1000, Number(held.has('action'))];
+
 export function validateCommands(commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > maximumTicks) {
     throw new Diagnostic('RG405', 'A game input script needs a non-empty commands array.');

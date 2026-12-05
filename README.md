@@ -158,7 +158,7 @@ cd rover-rally
 riffglass check
 riffglass build
 riffglass play TimeTrial3D
-riffglass capture TimeTrial3D
+riffglass capture TimeTrial3D --input drive.json
 riffglass render CheckpointShot --frame 30
 riffglass render Trailer
 riffglass render Trailer --portrait

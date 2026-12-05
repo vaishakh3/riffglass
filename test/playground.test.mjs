@@ -46,7 +46,7 @@ test('the built playground compiles, draws, reports problems and shares links in
   const home = `http://127.0.0.1:${server.address().port}/`;
   await page.goto(home);
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
-  const settled = () => page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent));
+  const settled = (timeout = 20_000) => page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent), null, { timeout });
   // The share of the visible canvas that is not its corner color, and a digest of it to tell two pictures apart.
   const picture = async () => {
     // The worker's WebGL frame reaches the page a frame after the status that announces it.
@@ -138,7 +138,8 @@ test('the built playground compiles, draws, reports problems and shares links in
     return { ms: performance.now() - start, compiling: Boolean(document.body.dataset.compiling) };
   });
   assert.ok(waited.compiling && waited.ms < 1000, `Ten frames took ${Math.round(waited.ms)} ms while the engine worked.`);
-  await settled();
+  // The bake takes most of the default wait when the rest of the suite shares the machine.
+  await settled(90_000);
   assert.ok((await picture()).drawn > 0.01);
 
   // A function may call itself 64 deep in this browser, through thirty-two brackets a call, and one deeper is refused by name.

@@ -50,20 +50,27 @@ video CheckpointRefresh {
     sequence [clip.withCamera(follow(racer, distance = 6m, angle = -18deg, socket = "roof"))]
 }
 
+// Cut from whichever run is in takes/final.take. `riffglass capture TimeTrial3D --input drive.json` records the run that weaves and boosts.
 video Trailer {
     let racer = race.entity("Scout")
-    let pass = race.events<CheckpointPassed>().where(e => e.number == 3).exactlyOne()
-    let runUp = race.window(pass.time - 2s, pass.time)
-    let turn = race.window(pass.time, pass.time + 4s)
-    let wide = race.window(pass.time - 1s, pass.time + 2s)
+    let third = race.events<CheckpointPassed>().where(e => e.number == 3).exactlyOne()
+    let last = race.events<CheckpointPassed>().where(e => e.number == 5).exactlyOne()
+    let launch = race.window(0s, 2s)
+    let slalom = race.window(1s, 4s)
+    let gate = race.window(third.time - 0.5s, third.time + 0.5s)
+    let sprint = race.window(third.time + 0.5s, third.time + 2s)
+    let flank = race.window(last.time - 1.5s, last.time)
+    let finish = race.window(last.time, last.time + 1.25s)
     sequence [
         card("Rover Rally", "SCOUT / SUNSET CIRCUIT", 3s),
         showcase(Scout, 5s).withCaption("SCOUT / CINEMATIC MESH"),
-        runUp.withCameras([cameraKey(0s, follow(racer, distance = 8m, angle = 38deg)), cameraKey(2s, follow(racer, distance = 4.2m, angle = 8deg), "out")]).shot("run-up"),
-        turn.withCamera(follow(racer, distance = 3.7m, angle = -30deg)).withCaption("CHECKPOINT THREE / CLEAR").shot("checkpoint"),
-        wide.withCamera(follow(racer, distance = 6m, angle = 25deg)),
-        turn.withCameras([cameraKey(0s, follow(racer, distance = 3.4m, angle = -28deg)), cameraKey(4s, follow(racer, distance = 9m, angle = 24deg))]).shot("pull-back"),
-        showcase(ScoutGame, 5s).withCaption("SCOUT / GAME MESH"),
+        launch.withCameras([cameraKey(0s, follow(racer, distance = 2.6m, angle = 4deg)), cameraKey(2s, follow(racer, distance = 5m, angle = 14deg), "out")]).shot("launch"),
+        slalom.withCameras([cameraKey(0s, follow(racer, distance = 8m, angle = 38deg)), cameraKey(3s, follow(racer, distance = 4.2m, angle = 8deg), "out")]).shot("slalom"),
+        gate.retime(1, 3).withCamera(follow(racer, distance = 3.7m, angle = -30deg)).withCaption("CHECKPOINT THREE / CLEAR").shot("checkpoint"),
+        sprint.withCamera(follow(racer, distance = 3.2m, angle = 10deg)),
+        flank.withCamera(follow(racer, distance = 6m, angle = 25deg)),
+        finish.retime(1, 2).withCameras([cameraKey(0s, follow(racer, distance = 4.8m, angle = -20deg)), cameraKey(2.5s, follow(racer, distance = 9m, angle = 24deg))]).withCaption("FINISH").shot("pull-back"),
+        showcase(ScoutGame, 4.5s).withCaption("SCOUT / GAME MESH"),
         card("One more run?", "RIFFGLASS", 4s)
     ]
 }

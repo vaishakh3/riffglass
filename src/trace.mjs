@@ -3,7 +3,7 @@
 import { performance } from 'node:perf_hooks';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, parseJson } from './project.mjs';
-import { validateCommands } from './game-recording.mjs';
+import { rallyInput, validateCommands } from './game-recording.mjs';
 
 const plain = value => JSON.parse(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() : item));
 
@@ -38,7 +38,7 @@ function rallyWorld(game, evaluator) {
     snapshot,
     step(held) {
       const from = race.events.length;
-      race.step([(Number(Boolean(held.up)) - Number(Boolean(held.down))) * 1000, (Number(Boolean(held.right)) - Number(Boolean(held.left))) * 1000, Number(Boolean(held.action))]);
+      race.step(rallyInput(new Set(Object.keys(held))));
       return snapshot(from);
     },
   };
