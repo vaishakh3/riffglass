@@ -130,7 +130,7 @@ None of the PRD section 14 metrics has been measured to its definition.
 | Cross-output revision time against Three.js with 8–12 users | Missing | A scripted workflow benchmark exists; no people have been timed |
 | First independent delivery within 45 minutes for 80% of participants | Missing | — |
 | Edit feedback at or below 1 second at the 95th percentile | Partial | [Studio controls benchmark](../benchmarks/studio-controls.json) on one machine |
-| 60 fps games with 95th-percentile frame time at or below 20 ms over five minutes | Missing | Short browser benchmarks without a GPU |
+| 60 fps games with 95th-percentile frame time at or below 20 ms over five minutes | Partial | [Five-minute sessions](../benchmarks/game-session-t4.json) of the four template games meet it on one Linux machine with a Tesla T4, scripted keys, shipped canvas sizes. No laptop, phone, macOS or Windows run; no larger game |
 | 1080p delivery on both Studio hosts and 4K on Linux | Partial | Presets are decoded in CI on all three hosts using small fixtures; the 30-second Rover Rally trailer is decoded at its default size only |
 | Repeatability and sync | Partial | Exact PCM and frame tests; no published matrix |
 | Thirty clean end-to-end builds | Partial | [30 clean builds](clean-builds/linux-x64.json) of every template with takes and films are byte-identical on Linux x64 only. One [install test](../../test/install.test.mjs) on Linux CI packs the npm archive, installs it into an empty directory without optional packages, and creates, checks and builds the game template with the installed command. It is not published to npm and builds no film |
