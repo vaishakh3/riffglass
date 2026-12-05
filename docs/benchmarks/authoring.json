@@ -1,0 +1,21 @@
+{
+  "scene": "A floor, a crate with a lid, a turned metal post and a glowing cone under a sun with shadows, a sky, a lamp and an ACES curve.",
+  "source": {
+    "riffglass": {
+      "lines": 14,
+      "characters": 1062,
+      "words": 376
+    },
+    "three": {
+      "lines": 42,
+      "characters": 2240,
+      "words": 684
+    }
+  },
+  "picture": {
+    "width": 640,
+    "height": 360,
+    "meanAbsoluteChannelError": 0.4946629050925926,
+    "shareOver8": 0.014861111111111111
+  }
+}

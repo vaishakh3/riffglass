@@ -14,6 +14,7 @@
     "demo": "node bin/riffglass.mjs demo",
     "playground": "node scripts/build-playground.mjs",
     "benchmark": "node benchmarks/run.mjs",
+    "benchmark:authoring": "node benchmarks/authoring.mjs",
     "benchmark:assets": "node benchmarks/asset-export.mjs",
     "benchmark:delivery": "node benchmarks/delivery-cache.mjs",
     "benchmark:slant": "node benchmarks/slant.mjs",
