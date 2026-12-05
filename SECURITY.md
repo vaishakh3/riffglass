@@ -12,10 +12,10 @@ Riffglass runs on your machine with your user account's permissions. It has no a
 
 | Input | How it is treated |
 | --- | --- |
-| `.rg` source, including packages from others | Evaluated by the Riffglass interpreter, not as JavaScript. The language has no file, network or process access, cannot recurse, and stops with `RG303` when a fixed work budget is spent. Source can still name any project-relative input file for the build to read. |
+| `.rg` source, including packages from others | Evaluated by the Riffglass interpreter, not as JavaScript. The language has no file, network or process access. It stops with `RG303` when a fixed work budget is spent or calls nest more than 64 deep, and lists are held to 4,096 elements. Source can name input files for the build to read and output files to write, but only inside the project folder: a path that climbs out, an absolute path, or a link that leads outside is refused. A [test](test/hostile-project.test.mjs) builds projects that try each of these. |
 | Media, fonts, subtitles, GLB, takes, replays, saves, package archives | Parsed with size limits and digest checks; a damaged file is refused with a diagnostic. See [formats](docs/formats.md) for what the damaged-input tests cover and what they do not. |
 | Media and film jobs | Run the `ffmpeg` and `ffprobe` you installed, as child processes. A decoder flaw in your FFmpeg build is reachable through a media file you import. |
-| A built web game | A single HTML file that runs in the player's browser with that page's ordinary permissions. Whether it makes network requests has not been audited. |
+| A built web game | A single HTML file that runs in the player's browser. It asks the network for nothing, and carries a content security policy under which the browser refuses any request the page tries to make; the same test checks both in Chrome for three template games. The policy does not stop a link or a redirect away from the page. |
 
 ## Local servers
 

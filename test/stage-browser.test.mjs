@@ -50,7 +50,7 @@ test('a packaged 3D game runs every mesh operation in the page', { skip: !proces
       .catch(() => assert.fail(`${name}: the game never advanced. ${errors.join(' ')}`));
     const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
     const count = await page.evaluate(async shot => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), letter => letter.charCodeAt(0))], { type: 'image/png' }));
       const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
       context.drawImage(image, 0, 0);
       const { data } = context.getImageData(0, 0, image.width, image.height);
@@ -92,7 +92,7 @@ test('a packaged 3D game draws the shadow of a spot', { skip: !process.env.RIFFG
     await page.waitForFunction(() => Number(document.querySelector('#ticks')?.textContent.replace(/\D/g, '')) >= 3);
     const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
     shots.push(await page.evaluate(async shot => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), letter => letter.charCodeAt(0))], { type: 'image/png' }));
       const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
       context.drawImage(image, 0, 0);
       return [...context.getImageData(0, 0, image.width, image.height).data];
