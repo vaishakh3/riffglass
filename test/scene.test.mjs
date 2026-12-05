@@ -287,7 +287,7 @@ test('plays sound, mutes, saves, and restores the packaged 3D game in Chromium',
       if (actual.equals(expected)) return;
       const report = await page.evaluate(async ([a, b]) => {
         const pixels = async data => {
-          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))], { type: 'image/png' }));
           const surface = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
           surface.drawImage(bitmap, 0, 0);
           return surface.getImageData(0, 0, bitmap.width, bitmap.height);
