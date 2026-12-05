@@ -43,3 +43,24 @@ export function warnings(root) {
 
 export const warningText = found => found.map(({ code, message, location: { file, line, column } }) =>
   `warning ${code} ${file}:${line}:${column}  ${message}`).join('\n');
+
+// The line a warning's name is declared on, when that line holds the whole declaration and nothing else:
+// a `use`, or a `let` or `const` whose brackets close on the line. A `var` that is assigned is left, since its assignments would remain.
+export function removalFix({ code, name, message, location: { line } }, text) {
+  const lines = text.split('\n');
+  const written = lines[line - 1];
+  if (written === undefined) return;
+  const opening = code === 'RG802' ? /^\s*use\s+"[^"]*"\s*$/ : new RegExp(`^\\s*(let|const)\\s+${name}\\b`);
+  if (!opening.test(written) || message.includes('assigned')) return;
+  let depth = 0;
+  for (const mark of written.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/, '')) {
+    if ('([{'.includes(mark)) depth++;
+    else if (')]}'.includes(mark)) depth--;
+    if (depth < 0) return;
+  }
+  if (depth) return;
+  return {
+    title: code === 'RG802' ? `Remove use "${name}"` : `Remove ${name}`,
+    range: { start: { line: line - 1, character: 0 }, end: line < lines.length ? { line, character: 0 } : { line: line - 1, character: written.length } },
+  };
+}

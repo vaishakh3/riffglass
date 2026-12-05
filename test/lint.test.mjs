@@ -59,6 +59,11 @@ test('the editor marks an unused name as a warning, and drops it once the name i
   ]);
   const line = source.split('\n').findIndex(text => text.includes('let spare'));
   assert.deepEqual(first[0].range, { start: { line, character: 8 }, end: { line, character: 13 } });
+  const fixes = await lsp.request('codeAction', uri, { range: first[0].range, context: { diagnostics: first } });
+  // The function spans no single-line declaration this fix handles, and the assigned var keeps its assignment.
+  assert.deepEqual(fixes.map(({ title }) => title), ['Remove spare', 'Remove orphan']);
+  assert.deepEqual(Object.values(fixes[0].edit.changes ?? {})[0] ?? fixes[0].edit.documentChanges[0].edits,
+    [{ range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } }, newText: '' }]);
   await lsp.change(uri, 2, [{ text: source.replace('const orphan: Length = 2m', 'pub const orphan: Length = helper(2m)') }]);
   assert.deepEqual((await lsp.diagnostics(uri, 2)).map(({ message }) => message), ['The local spare is never used.', 'The local tally is assigned and never read.']);
   await lsp.close();
