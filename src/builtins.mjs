@@ -201,6 +201,8 @@ export const meshMethods = {
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
   material: { params: [parameter('metallic', 'Float', 0), parameter('roughness', 'Float', 0.8), parameter('emissive', 'String', '#000000')], result: 'Mesh' },
+  opacity: { params: [parameter('amount', 'Float')], result: 'Mesh' },
+  opacityPart: { params: [parameter('key', 'String'), parameter('amount', 'Float')], result: 'Mesh' },
   namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },
   paintPart: { params: [parameter('key', 'String'), parameter('hex', 'String')], result: 'Mesh' },

@@ -15,7 +15,7 @@ const size = 200;
 
 const source = `
 const floor = box(6m, 0.2m, 6m).paint("#808080")
-const block = box(1m, 1m, 1m).paint("#ff8040")
+const block = box(1m, 1m, 1m).paint("#ff8040")BLOCK
 const ball = revolve([point2(0m, 0m), point2(0.5m, 0m), point2(0.55m, 0.3m), point2(0.4m, 0.7m), point2(0.2m, 0.9m), point2(0m, 1m)], 48)
   .paint("#c0a040")SURFACE.smooth(80deg)
 const view = VIEW
@@ -34,7 +34,7 @@ function scene(t, values) {
   initializeProject(root, 'stage');
   let text = source;
   for (const [key, value] of Object.entries(values)) text = text.replace(key, value);
-  writeFileSync(join(root, 'main.rg'), text);
+  writeFileSync(join(root, 'main.rg'), text.replace('BLOCK', ''));
   const project = loadProject(root);
   return core.timeline(project.plan(project.target('Look')).value).sample(core.decimal(0));
 }
@@ -55,7 +55,7 @@ function parts(frame) {
           }
         }
       }
-      return { positions, normals, color: part.color, material: part.material };
+      return { positions, normals, color: part.color, material: part.material, opacity: part.opacity };
     });
   });
 }
@@ -101,14 +101,16 @@ async function threeFrame(page, frame) {
       Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 });
       sun.shadow.normalBias = 0.02;
     }
-    for (const { positions, normals, color, material } of meshes) {
+    for (const { positions, normals, color, material, opacity } of meshes) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       const mesh = new THREE.Mesh(geometry, material
         ? new THREE.MeshStandardMaterial({ color, metalness: material.metallic, roughness: material.roughness, emissive: material.emissive })
         : new THREE.MeshLambertMaterial({ color }));
-      mesh.castShadow = mesh.receiveShadow = casting;
+      if (opacity) Object.assign(mesh.material, { transparent: true, opacity });
+      mesh.receiveShadow = casting;
+      mesh.castShadow = casting && !opacity;
       stage.add(mesh);
     }
     const camera = view.mode === 'perspective'
@@ -149,6 +151,8 @@ const cases = [
   ['a lamp and a spot on matte paint', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withLamp(point3(0.4m, 1.5m, 1.5m), "#ffb060", 3, 6m).withSpot(point3(-2m, 3m, 1m), point3(-0.6m, 0m, 0m), "#80a0ff", 12, 12m, 25deg, 0.4)' }, { over2: 0.005, over8: 0.005 }],
   ['a lamp and a spot on metal', { SURFACE: '.material(1, 0.35)', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '0', LOOK: '.withLamp(point3(2.5m, 1.5m, 2.5m), "#ffb060", 6, 8m).withSpot(point3(1.2m, 4m, 0.6m), point3(1.2m, 0m, 0.6m), "#ffffff", 20, 12m, 30deg, 0.2)' }, { over2: 0.015, over8: 0.006 }],
   ['a spot that casts shadows', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0.2', SKY: '0.1', LOOK: '.withSpot(point3(-2.5m, 4m, 2m), point3(0m, 0.2m, 0m), "#ffffff", 14, 12m, 28deg, 0.3, shadows = 1)' }, { over2: 0.005, over8: 0.005 }],
+  ['a see-through block under sun shadows, ACES', { BLOCK: '.opacity(0.4)', SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0.4', LOOK: '.withShadows().graded(1, "aces")' }, { over2: 0.01, over8: 0.01 }],
+  ['a see-through metal block in front of the ball', { BLOCK: '.material(1, 0.35).opacity(0.6)', SURFACE: '', VIEW: 'perspective(point3(-4m, 2m, 0.5m), point3(0m, 0.4m, 0.3m), 40deg)', SUN: '2', SKY: '0', LOOK: '' }, { over2: 0.015, over8: 0.006 }],
   ['sun shadows', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '.withShadows()' }, { over2: 0.01, over8: 0.01 }],
 ];
 

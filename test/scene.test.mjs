@@ -815,6 +815,79 @@ test('adds lamps, spots and bloom to a lit scene', t => {
   }
 });
 
+const glassScene = (t, { pane = '.opacity(0.4)', nodes = 'floor, ball, front, back', look = '.lit(point3(1m, 2m, 0.5m), sunStrength = 2, skyStrength = 0.4).withShadows().graded(1, "aces")' } = {}) => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+const floor = object3d("floor", box(12m, 0.2m, 12m).paint("#808080"), point3(0m, -0.1m, 0m))
+const ball = object3d("ball", sphere(0.5m, 24).paint("#ff5030").smooth(80deg), point3(0m, 0.5m, -1m))
+const sheet = box(2m, 1.6m, 0.1m).paint("#40a0ff").material(0, 0.6)${pane}
+const front = object3d("front", sheet, point3(-0.4m, 0.8m, 1.5m))
+const back = object3d("back", sheet.paint("#ffd040")${pane && '.opacity(0.7)'}, point3(0.4m, 0.8m, 0.5m))
+const view = perspective(point3(0m, 1.2m, 6m), point3(0m, 0.7m, 0m), 40deg)
+video Look { sequence [sceneShot(scene3d([${nodes}], view, background = "#203040")${look}, 1s)] }
+export Look to "look.mp4" at 30fps
+`);
+  return at(timeline(root, 'Look'), 0);
+};
+
+test('a see-through part mixes with what is behind it, farthest object first, and casts no shadow', t => {
+  for (const look of [undefined, '', '.lit(point3(1m, 2m, 0.5m)).graded(1, "none").withBloom(0, 1)']) {
+    const options = look === undefined ? {} : { look };
+    const picture = (more = {}) => softwarePixels(glassScene(t, { ...options, ...more }), 320);
+    const [glass, swapped, none, onlyFront, onlyBack] = [picture(), picture({ nodes: 'front, back, ball, floor' }), picture({ nodes: 'floor, ball' }),
+      picture({ pane: '', nodes: 'floor, ball, front' }), picture({ pane: '', nodes: 'floor, ball, back' })];
+    // Each pixel is the solid pane's own color laid over the picture behind it by its opacity: the back pane (0.7)
+    // first, then the front one (0.4). Without bloom that is done in display values; with bloom in light, before
+    // the tone curve, which this case leaves out.
+    const [into, back] = look?.includes('Bloom') ? [light, value => code(value)] : [value => value, value => value];
+    const mixed = (x, y, layers) => layers.reduce((under, [solid, share]) => under.map((value, channel) => into(solid(x, y)[channel]) * share + value * (1 - share)), none(x, y).map(into)).map(back);
+    for (const [x, y, layers] of [[60, 150, [[onlyFront, 0.4]]], [245, 150, [[onlyBack, 0.7]]], [165, 150, [[onlyBack, 0.7], [onlyFront, 0.4]]], [165, 215, [[onlyBack, 0.7], [onlyFront, 0.4]]]]) {
+      const expected = mixed(x, y, layers);
+      assert.notDeepEqual(glass(x, y), none(x, y));
+      for (const [channel, value] of glass(x, y).entries()) assert.ok(Math.abs(value - expected[channel]) <= 2, `${look} at ${x},${y}: ${glass(x, y)} for ${expected}`);
+    }
+    // The order the objects are listed in does not matter.
+    for (let y = 0; y < 320; y += 3) for (let x = 0; x < 320; x += 3) assert.deepEqual(swapped(x, y), glass(x, y));
+  }
+  // Under the sun the solid panes shade the floor to their right; the see-through ones leave it as lit as with no pane.
+  const [glass, none, solid] = [glassScene(t), glassScene(t, { nodes: 'floor, ball' }), glassScene(t, { pane: '' })].map(scene => softwarePixels(scene, 320));
+  let [darker, same] = [0, 0];
+  for (let y = 170; y < 310; y++) for (let x = 10; x < 310; x++) {
+    if (solid(x, y)[0] < none(x, y)[0] - 30 && solid(x, y)[2] <= solid(x, y)[0] + 2) {
+      darker++;
+      if (Math.abs(glass(x, y)[0] - none(x, y)[0]) <= 1) same++;
+    }
+  }
+  assert.ok(darker > 30 && same === darker, `${same} of ${darker} shaded floor pixels are lit under glass`);
+  // 1 makes a part solid again; values outside (0, 1] and unknown keys are refused.
+  const solidAgain = softwarePixels(glassScene(t, { pane: '.opacity(0.4).opacity(1)', nodes: 'floor, ball, front' }), 320);
+  const plain = softwarePixels(glassScene(t, { pane: '', nodes: 'floor, ball, front' }), 320);
+  for (let y = 0; y < 320; y += 5) for (let x = 0; x < 320; x += 5) assert.deepEqual(solidAgain(x, y), plain(x, y));
+  for (const [pane, message] of [['.opacity(0)', /Opacity must be above 0 and at most 1/], ['.opacity(1.01)', /Opacity must be above 0/], ['.opacityPart("lid", 0.5)', /missing mesh part lid/]]) {
+    assert.throws(() => glassScene(t, { pane }), message);
+  }
+});
+
+test('WebGL draws see-through parts as the software renderer does, lit, plain and with bloom', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [glassScene(t), glassScene(t, { nodes: 'front, back, ball, floor' }), glassScene(t, { look: '' }),
+    glassScene(t, { look: '.lit(point3(1m, 2m, 0.5m), sunStrength = 3).withShadows().graded(1, "aces").withBloom(0.6, 0.8)' })];
+  const frames = await offline.render(scenes);
+  for (const [index, scene] of scenes.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(frames[index])), softwarePixels(scene, 320)];
+    // Inside each pane and where both overlap, away from edges.
+    for (const [x, y] of [[60, 150], [245, 150], [165, 150], [165, 215], [60, 110]]) {
+      for (const [channel, value] of gpu(x, y).entries()) assert.ok(Math.abs(value - soft(x, y)[channel]) <= 2, `scene ${index} at ${x},${y}: ${gpu(x, y)} for ${soft(x, y)}`);
+    }
+    let far = 0;
+    for (let y = 0; y < 320; y++) for (let x = 0; x < 320; x++) {
+      if (Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel]))) > 3) far++;
+    }
+    assert.ok(far / (320 * 320) < 0.04, `scene ${index}: ${far} pixels differ by more than 3 code values`);
+  }
+});
+
 const shadowSpot = (shadows, more = '') => `.withSpot(point3(2m, 4m, 0m), point3(-0.5m, 0m, 0m), "#ffffff", 20, 12m, 35deg, 0.3, ${shadows})${more}.graded(1, "none")`;
 
 test('one spot can cast shadows, as strong as asked', t => {

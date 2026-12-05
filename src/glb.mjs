@@ -59,12 +59,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
-        + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '');
+        + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
         color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
         ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
-        ...(part.material && { material: part.material }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
+        ...(part.material && { material: part.material }), ...(part.opacity && { opacity: part.opacity }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
       });
       const { indices } = groups.get(group);
       for (const [at, face] of graphics.faces(part).entries()) {
@@ -303,7 +303,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped } of groups) {
+    for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, opacity } of groups) {
       // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
       const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
       const slot = map => textureIds.get(`${map.id}:${sampler}`);
@@ -320,13 +320,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       }
       materials.push({
         name: key ?? color,
-        pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), 1],
+        pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), opacity ?? 1],
           metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
           ...(texture && { baseColorTexture: { index: slot(texture) } }),
           ...(surfaceMap && { metallicRoughnessTexture: { index: slot(surfaceMap) } }),
         },
         ...(normalMap && { normalTexture: { index: slot(normalMap), ...(normalScale !== 1 && { scale: normalScale }) } }),
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
+        ...(opacity && { alphaMode: 'BLEND' }),
         ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
         ...(shadeMap && { occlusionTexture: { index: slot(shadeMap) } }),
         // A part with no material() is drawn plainly by Riffglass. The file must still name factors, so this says they were not authored.

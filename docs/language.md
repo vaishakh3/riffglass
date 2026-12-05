@@ -180,6 +180,8 @@ let finished = bridge.paintPart("deck", "#4da98d")
 
 `.paintPart(key, hex)` applies the final sRGB base color to every piece with that exact key. A missing part raises `RG430` at the override. Keep overrides outside the geometry recipe to reuse them across parameter sets. `rig.moveSocket(id, at)` moves a named rigid socket in a variant and reports a missing socket at the call. A changed socket position requires a new capture for an edit that follows that rigid rig's original socket contract. [Take appearance rules](#replace-appearance-in-a-take)
 
+`mesh.opacity(amount)` makes a mesh see-through: `0.4` shows 40% of the surface and 60% of what is behind it. `.opacityPart(key, amount)` does it for one keyed part, and `1` makes a part solid again. The amount must be above 0 and at most 1. [Scenes](scenes.md) says how see-through parts are drawn.
+
 The GLB groups primitives by part key and color and stores `extras.riffglassPart` on their primitives and materials. The collision sidecar stores the same key in each named shape's `part` field. Atlas cells carry their pixel pivot and the atlas records its pixels per meter. Build manifests include reachable controls and their values, output hashes, bounds, and final named materials. `riffglass check CreekCrossing --json` and the Studio inspector expose the same asset dimensions and groups before a build. [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) · [Working bridge fixture](../templates/asset/main.rg)
 
 ## Map a texture to a mesh

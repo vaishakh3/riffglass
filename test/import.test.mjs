@@ -98,6 +98,20 @@ test('re-imports an exported GLB with the same shape, part keys, paint and surfa
   assert.deepEqual(Buffer.from(encodeGlb(meshBuffers(imported(second)), 'model')), second);
 });
 
+test('a see-through part is exported as a blended glTF material and comes back with its opacity', async () => {
+  const body = `merge([box(1m, 1m, 1m).paint("#3366cc").namedPart("frame"), box(2m, 1m, 0.1m).at(0m, 2m, 0m).paint("#99ccff").material(0, 0.2).namedPart("glass").opacity(0.25)]).opacityPart("frame", 1)`;
+  const bytes = exported(body);
+  const report = await validator.validateBytes(new Uint8Array(bytes));
+  assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
+  const { materials } = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  assert.deepEqual(materials.map(material => [material.alphaMode, material.pbrMetallicRoughness.baseColorFactor[3]]), [[undefined, 1], ['BLEND', 0.25]]);
+  assert.deepEqual(imported(bytes).map(part => [part.key, part.opacity]), [['frame', undefined], ['glass', 0.25]]);
+  assert.deepEqual(Buffer.from(encodeGlb(meshBuffers(imported(bytes)), 'model')), bytes);
+  // Another tool's opaque material with a base alpha below one stays solid; a blended alpha of zero is kept just visible.
+  const other = alpha => imported(tetrahedron({}, { materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, alpha[0]] }, ...(alpha[1] && { alphaMode: alpha[1] }) }] }))[0].opacity;
+  assert.deepEqual([other([0.5]), other([0.5, 'BLEND']), other([0, 'BLEND']), other([1, 'BLEND'])], [undefined, 0.5, 1 / 255, undefined]);
+});
+
 test('applies node transforms, strides and mirrored nodes from a GLB written by another tool', async () => {
   const report = await validator.validateBytes(new Uint8Array(tetrahedron()));
   assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));

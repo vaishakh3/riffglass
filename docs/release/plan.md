@@ -13,7 +13,7 @@ A solo creator installs Riffglass with one command and, from one typed source, s
 | One source for assets, game and film | Yes, with typed events kept through takes and edits | Assembled by hand from separate tools | Ahead; this is the reason to exist |
 | Deterministic replay, seekable frames, recoverable renders | Yes, tested on three operating systems | Not provided | Ahead |
 | Type, unit and effect checking | Yes | TypeScript types only, no units or effects | Ahead |
-| Picture quality | One fixed light, flat paint, no shadows, no reflections | Physically based materials, shadows, environment light, post-processing | Far behind; the first thing a viewer sees |
+| Picture quality | Sun and sky, sun shadows on up to three grids, metallic and rough surfaces, normal and surface maps, 8 lamps and spots, fog, tone curves, bloom, see-through parts | The same, plus environment images and reflections, shadows from every lamp, clearcoat, transmission and other material layers, more post-processing | Behind on environment images, lamp shadows and material layers; level on the cases compared in `test/three-picture.test.mjs` |
 | Game framework | Rally, grid and scripted 3D stage games | None built in, large ecosystem | Behind what creators need: no bodies, tilemaps, menus or HUD |
 | Models from other tools | Static GLB only | Full glTF | Behind |
 | Authoring tools | Studio with source, viewport, timeline; LSP; MCP | Editor plus ecosystem | Behind on browsing, hierarchy and curves |

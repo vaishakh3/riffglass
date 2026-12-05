@@ -465,7 +465,9 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
     }
     let depth;
-    function triangle(a, b, c, hex, material, testDepth = true) {
+    // With a pane, the colors go to its own pixels and its opacity to its shares, for blendPane to mix in.
+    function triangle(a, b, c, hex, material, testDepth = true, pane) {
+      const target = pane?.packed ?? packed;
       if (testDepth) depth ??= new Float64Array(width * height).fill(-Infinity);
       const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
       const area = edge(a, b, c[0], c[1]);
@@ -489,6 +491,7 @@ export function createGraphics(shapeFilmText, skyTable) {
             if (z <= depth[index]) continue;
             depth[index] = z;
           }
+          if (pane) pane.shares[index] = pane.opacity;
           if (material) {
             const { width, height, pixels, tint, lighting } = material;
             tiling = material.repeat;
@@ -501,11 +504,23 @@ export function createGraphics(shapeFilmText, skyTable) {
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
             const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
-            packed[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
+            target[index] = 0xff000000 | (blue << 16) | (green << 8) | red;
           } else {
-            packed[index] = value;
+            target[index] = value;
           }
         }
+      }
+    }
+    // Mixes what triangle() drew into a pane over the picture, in display values, and empties the pane.
+    function blendPane(pane) {
+      for (let index = 0; index < pane.shares.length; index++) {
+        const share = pane.shares[index];
+        if (!share) continue;
+        for (let channel = 0; channel < 3; channel++) {
+          pixels[index * 4 + channel] = Math.round((pane.packed[index] >>> channel * 8 & 255) * share + pixels[index * 4 + channel] * (1 - share));
+        }
+        pixels[index * 4 + 3] = 255;
+        pane.shares[index] = 0;
       }
     }
     function text(label, x, y, scale, hex, align = 'left') {
@@ -524,7 +539,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, fillShape, triangle, text, clearDepth: () => depth?.fill(-Infinity) };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, fillShape, triangle, blendPane, text, clearDepth: () => depth?.fill(-Infinity) };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -913,13 +928,16 @@ export function createGraphics(shapeFilmText, skyTable) {
     const ranges = [];
     const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
     const stride = textured ? 17 : 15;
-    for (const part of mesh) {
+    // Solid parts come first, so that one draw of the first `solid` indices leaves the see-through ones out.
+    let solid = 0;
+    for (const part of [...mesh.filter(part => !part.opacity), ...mesh.filter(part => part.opacity)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      if (!range || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
+      if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat)) {
         range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat };
         ranges.push(range);
+        range.opacity = part.opacity;
       }
       for (const face of faces(part)) {
         const start = vertices.length / stride;
@@ -934,8 +952,9 @@ export function createGraphics(shapeFilmText, skyTable) {
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
       }
       range.count = indices.length - range.offset;
+      if (!part.opacity) solid = indices.length;
     }
-    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured };
+    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, solid };
   }
 
   function stageInstances(objects, buffer) {
@@ -1041,6 +1060,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         }
       }
     }
+    const panes = new Map();
     for (const object of scene.objects) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
@@ -1071,7 +1091,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         if (lit) {
           const record = records.length;
           records.push({
-            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part,
+            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
             surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture),
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
@@ -1085,24 +1105,45 @@ export function createGraphics(shapeFilmText, skyTable) {
             const weight = perspective ? 1 / z : 1;
             return [width / 2 + x * factor, height / 2 - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
           });
-          for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
+          // A see-through face waits until everything solid is drawn.
+          if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
+          else for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
           continue;
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
         const material = part.texture && textureStyle(part.texture, face.color, light, part.soft, part.repeat);
-        for (let i = 1; i < projected.length - 1; i++) {
+        if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([projected, color, material, part.opacity]);
+        else for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
         }
       }
     }
-    if (!lit) return;
+    // Objects with see-through parts follow, the farthest first. Of each, only the nearest such surface shows, and
+    // it hides see-through surfaces of later objects behind it.
+    const ahead = object => dot(minus(object.position, eye), forward);
+    const waiting = [...panes].sort(([a], [b]) => ahead(b) - ahead(a));
+    if (!lit) {
+      const pane = waiting.length && { packed: new Uint32Array(width * height), shares: new Float32Array(width * height) };
+      for (const [, faces] of waiting) {
+        for (const [projected, color, material, opacity] of faces) {
+          pane.opacity = opacity;
+          for (let i = 1; i < projected.length - 1; i++) surface.triangle(projected[0], projected[i], projected[i + 1], color, material, true, pane);
+        }
+        surface.blendPane(pane);
+      }
+      return;
+    }
     const shadow = lit.shadows > 0 && shadowMap(scene);
     const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && spotShadowMap(scene, lamp)));
     const glare = lit.bloom && new Float32Array(width * height * 3);
+    // With bloom, how much of each pixel the surfaces drawn so far cover; the background shows through the rest.
+    const cover = glare && new Float32Array(width * height);
     const out = surface.pixels;
     const point = [0, 0, 0];
     const toEye = forward.map(value => -value);
+    // Shades every pixel that has an owner, over what the frame already holds.
+    const shadeOwned = () => {
     for (let index = 0; index < owner.length; index++) {
       if (owner[index] < 0) continue;
       const record = records[owner[index]];
@@ -1177,27 +1218,40 @@ export function createGraphics(shapeFilmText, skyTable) {
         open = texel[0] / 255;
       }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
+      const { opacity } = record;
       if (glare) {
-        glare.set(exposed, index * 3);
+        for (let channel = 0; channel < 3; channel++) glare[index * 3 + channel] = exposed[channel] * opacity + glare[index * 3 + channel] * (1 - opacity);
+        cover[index] = opacity + cover[index] * (1 - opacity);
         continue;
       }
+      // Without bloom a see-through surface mixes with the finished picture behind it, in display values.
       const color = shader.tone(exposed);
-      for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
+      for (let channel = 0; channel < 3; channel++) {
+        const value = Math.max(0, Math.min(255, srgb(color[channel])));
+        out[index * 4 + channel] = Math.round(opacity === 1 ? value : value * opacity + out[index * 4 + channel] * (1 - opacity));
+      }
       out[index * 4 + 3] = 255;
+    }
+    };
+    shadeOwned();
+    // Objects with see-through parts follow, the farthest first. Of each, only the nearest such surface shows, and
+    // it hides see-through surfaces of later objects behind it.
+    for (const [, faces] of waiting) {
+      owner.fill(-1);
+      for (const [corners, record] of faces) for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
+      shadeOwned();
     }
     if (!glare) return;
     const spill = bloom(glare, width, height, lit.bloom.threshold);
     const added = [0, 0, 0];
     for (let index = 0; index < owner.length; index++) {
       for (let channel = 0; channel < 3; channel++) added[channel] = spill[index * 3 + channel] * lit.bloom.strength;
-      let color;
-      if (owner[index] < 0) {
-        color = shader.tone(added);
-        for (let channel = 0; channel < 3; channel++) color[channel] += linear[out[index * 4 + channel]];
-      } else {
-        for (let channel = 0; channel < 3; channel++) added[channel] += glare[index * 3 + channel];
-        color = shader.tone(added);
-      }
+      // Where surfaces cover a pixel only in part, the background and the spill on it show through the rest.
+      const share = cover[index];
+      const bare = share < 1 && shader.tone(added);
+      for (let channel = 0; channel < 3; channel++) added[channel] += share > 0 ? glare[index * 3 + channel] / share : 0;
+      const color = shader.tone(added);
+      if (bare) for (let channel = 0; channel < 3; channel++) color[channel] = color[channel] * share + (bare[channel] + linear[out[index * 4 + channel]]) * (1 - share);
       for (let channel = 0; channel < 3; channel++) out[index * 4 + channel] = Math.max(0, Math.min(255, Math.round(srgb(color[channel]))));
       out[index * 4 + 3] = 255;
     }
@@ -1371,7 +1425,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       for (const object of scene.objects) {
         const sine = Math.sin(object.yaw * Math.PI / 180);
         const cosine = Math.cos(object.yaw * Math.PI / 180);
-        for (const part of object.mesh) for (const face of faces(part)) {
+        for (const part of object.mesh) if (!part.opacity) for (const face of faces(part)) {
           const corners = face.points.map(([x, y, z]) => place([
             (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
             (z * cosine - x * sine) * object.scale + object.position[2]]));
@@ -1424,7 +1478,7 @@ export function createGraphics(shapeFilmText, skyTable) {
     for (const object of scene.objects) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
-      for (const part of object.mesh) for (const face of faces(part)) {
+      for (const part of object.mesh) if (!part.opacity) for (const face of faces(part)) {
         const points = face.points.map(([x, y, z]) => seen([
           (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
           (z * cosine - x * sine) * object.scale + object.position[2]]));
