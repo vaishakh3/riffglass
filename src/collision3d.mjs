@@ -405,54 +405,99 @@ export function createCollision3d(fault) {
     return { low, high, layers, axis, left: rayIndex(colliders.slice(0, middle)), right: rayIndex(colliders.slice(middle)) };
   }
 
+  // A ray is asked for far more often than anything else here, so its slab test keeps the
+  // segment and the latest entry in plain numbers instead of building arrays and objects.
+  // It answers exactly as cast(from, delta, low, high, false) does.
+  let sx = 0, sy = 0, sz = 0, dx = 0, dy = 0, dz = 0;
+  let entryN = 0, entryD = 1, exitN = 1, exitD = 1, faceX = 0, faceY = 0, faceZ = 0;
+
+  function slab(p, d, low, high, axis) {
+    if (!d) return p >= low && p <= high;
+    const forward = d > 0;
+    const denominator = forward ? d : -d;
+    const entry = forward ? low - p : p - high;
+    const exit = forward ? high - p : p - low;
+    const ordering = entry * entryD - entryN * denominator;
+    if (ordering > 0) {
+      entryN = entry;
+      entryD = denominator;
+      faceX = faceY = faceZ = 0;
+    }
+    if (ordering >= 0) {
+      const face = forward ? -1 : 1;
+      if (axis === 0) faceX = face; else if (axis === 1) faceY = face; else faceZ = face;
+    }
+    if (exit * exitD < exitN * denominator) {
+      exitN = exit;
+      exitD = denominator;
+    }
+    return entryN * exitD - exitN * entryD <= 0;
+  }
+
+  function enters(low, high) {
+    entryN = 0;
+    entryD = exitN = exitD = 1;
+    faceX = faceY = faceZ = 0;
+    return slab(sx, dx, low[0], high[0], 0) && slab(sy, dy, low[1], high[1], 1) && slab(sz, dz, low[2], high[2], 2);
+  }
+
   function ray(target, from, to, mask, sensors, loc) {
     checkMask(mask, loc);
-    const start = vector(from);
-    const finish = vector(to);
-    const delta = minus(finish, start);
+    sx = mm(from.x); sy = mm(from.y); sz = mm(from.z);
+    const ex = mm(to.x), ey = mm(to.y), ez = mm(to.z);
+    dx = ex - sx; dy = ey - sy; dz = ez - sz;
     // Most candidates miss the segment's own bounds without requiring a slab test.
-    const minX = Math.min(start[0], finish[0]);
-    const maxX = Math.max(start[0], finish[0]);
-    const minY = Math.min(start[1], finish[1]);
-    const maxY = Math.max(start[1], finish[1]);
-    const minZ = Math.min(start[2], finish[2]);
-    const maxZ = Math.max(start[2], finish[2]);
-    const spans = (low, high) => high[0] >= minX && low[0] <= maxX && high[1] >= minY &&
-      low[1] <= maxY && high[2] >= minZ && low[2] <= maxZ;
-    let nearest;
-    function intersect({ id, low, high, sensor, layer }) {
-      if (!(layer & mask) || sensor && !sensors || !spans(low, high)) return;
-      const hit = cast(start, delta, low, high, false);
-      if (!hit) return;
-      const order = nearest ? compare(hit.first, nearest.first) : -1;
-      if (order < 0 || order === 0 && id < nearest.id) nearest = { id, ...hit };
-    }
-    function visit(node) {
-      if (!(node.layers & mask) || !spans(node.low, node.high)) return;
-      const bounds = cast(start, delta, node.low, node.high, false);
-      if (!bounds || nearest && compare(bounds.first, nearest.first) > 0) return;
-      if (node.colliders) {
-        for (const collider of node.colliders) intersect(collider);
-      } else if (delta[node.axis] >= 0) {
-        visit(node.left);
-        visit(node.right);
-      } else {
-        visit(node.right);
-        visit(node.left);
+    const minX = sx < ex ? sx : ex, maxX = sx < ex ? ex : sx;
+    const minY = sy < ey ? sy : ey, maxY = sy < ey ? ey : sy;
+    const minZ = sz < ez ? sz : ez, maxZ = sz < ez ? ez : sz;
+    let found, nearN = 0, nearD = 1, nearX = 0, nearY = 0, nearZ = 0;
+    const colliders = target.colliders;
+    if (mask && colliders.length < indexedBoxCount) {
+      // A small world is walked in place, with no helper built for the call.
+      for (let index = 0; index < colliders.length; index++) {
+        const collider = colliders[index];
+        const { low, high } = collider;
+        if (!(collider.layer & mask) || collider.sensor && !sensors || high[0] < minX || low[0] > maxX ||
+          high[1] < minY || low[1] > maxY || high[2] < minZ || low[2] > maxZ || !enters(low, high)) continue;
+        const order = found ? entryN * nearD - nearN * entryD : -1;
+        if (order < 0 || order === 0 && collider.id < found.id) {
+          found = collider;
+          nearN = entryN; nearD = entryD; nearX = faceX; nearY = faceY; nearZ = faceZ;
+        }
       }
-    }
-    if (mask && target.colliders.length >= indexedBoxCount) {
-      if (!rayIndexes.has(target)) rayIndexes.set(target, rayIndex(target.colliders.slice()));
-      visit(rayIndexes.get(target));
     } else if (mask) {
-      for (const collider of target.colliders) intersect(collider);
+      const intersect = collider => {
+        const { low, high } = collider;
+        if (!(collider.layer & mask) || collider.sensor && !sensors || high[0] < minX || low[0] > maxX ||
+          high[1] < minY || low[1] > maxY || high[2] < minZ || low[2] > maxZ || !enters(low, high)) return;
+        const order = found ? entryN * nearD - nearN * entryD : -1;
+        if (order < 0 || order === 0 && collider.id < found.id) {
+          found = collider;
+          nearN = entryN; nearD = entryD; nearX = faceX; nearY = faceY; nearZ = faceZ;
+        }
+      };
+      function visit(node) {
+        const { low, high } = node;
+        if (!(node.layers & mask) || high[0] < minX || low[0] > maxX || high[1] < minY || low[1] > maxY ||
+          high[2] < minZ || low[2] > maxZ || !enters(low, high) || found && entryN * nearD - nearN * entryD > 0) return;
+        if (node.colliders) {
+          for (const collider of node.colliders) intersect(collider);
+        } else if ((node.axis === 0 ? dx : node.axis === 1 ? dy : dz) >= 0) {
+          visit(node.left);
+          visit(node.right);
+        } else {
+          visit(node.right);
+          visit(node.left);
+        }
+      }
+      if (!rayIndexes.has(target)) rayIndexes.set(target, rayIndex(colliders.slice()));
+      visit(rayIndexes.get(target));
     }
-    if (!nearest) return { variant: 'None', values: [] };
-    const { id, first, normal: [normalX, normalY, normalZ] } = nearest;
-    const ratio = first.n / first.d;
+    if (!found) return { variant: 'None', values: [] };
+    const ratio = nearN / nearD;
     return { variant: 'Some', values: [{
-      id, at: point(plus(start, delta.map(value => value * ratio))),
-      distance: Math.hypot(...delta) * ratio / scale, normalX, normalY, normalZ,
+      id: found.id, at: { x: (sx + dx * ratio) / scale, y: (sy + dy * ratio) / scale, z: (sz + dz * ratio) / scale },
+      distance: Math.hypot(dx, dy, dz) * ratio / scale, normalX: nearX, normalY: nearY, normalZ: nearZ,
     }] };
   }
 
