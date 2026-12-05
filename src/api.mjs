@@ -1,11 +1,11 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
-import { meshBuffers } from './artifacts.mjs';
+import { framePng, graphics, meshBuffers } from './artifacts.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
 import { build as buildTarget } from './jobs.mjs';
-import { language, loadProject, version } from './project.mjs';
+import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
 
@@ -30,6 +30,31 @@ export function openProject(directory) {
           color, part: key ?? null, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 1,
           emissive: material?.emissive ?? 0, opacity: opacity ?? 1, indices,
         })),
+      };
+    },
+    // A film target's timing, and any of its frames drawn by the software renderer, without sound.
+    film(name) {
+      const target = item(name);
+      if (target.type !== 'Video') throw new Diagnostic('RG404', `${name} is not a film target.`);
+      const plan = project.plan(target);
+      const timeline = core.timeline(plan.value);
+      const frames = Number(core.ceil(core.mul(timeline.duration, plan.fps)));
+      const scene = (index, width, height) => {
+        if (!Number.isInteger(index) || index < 0 || index >= frames) throw new Diagnostic('RG405', `Frame ${index} is outside 0 to ${frames - 1}.`);
+        if (![width, height].every(side => Number.isInteger(side) && side >= 1 && side <= 8192)) throw new Diagnostic('RG405', 'Choose a width and height from 1 to 8192 pixels.');
+        return timeline.sample(core.frameTime(index, plan.fps));
+      };
+      return {
+        frames,
+        fps: Number(plan.fps.n) / Number(plan.fps.d),
+        seconds: Number(timeline.duration.n) / Number(timeline.duration.d),
+        // Straight RGBA, 8 bits a channel, rows from the top.
+        frame(index, width, height) {
+          const surface = graphics.raster(width, height);
+          graphics.draw(surface, scene(index, width, height));
+          return { width, height, pixels: surface.pixels };
+        },
+        framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
       };
     },
     // Writes a model or game target under build/, as `riffglass build` does, and returns what was written.

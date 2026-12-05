@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import * as api from 'riffglass';
+import { projectService } from '../src/mcp/project-service.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const exporter = fileURLToPath(new URL('../docs/examples/tools/to-obj.mjs', import.meta.url));
@@ -65,4 +67,21 @@ test('the example OBJ exporter writes a model another tool can read back face fo
   assert.deepEqual(faces[0].map(index => points[index]), [0, 1, 2].map(corner => [...mesh.positions.subarray(mesh.groups[0].indices[corner] * 3, mesh.groups[0].indices[corner] * 3 + 3)]));
   assert.match(readFileSync(join(root, 'bridge.mtl'), 'utf8'), /^newmtl surface0\nKd 0\.3020 0\.6627 0\.5529\n/);
   assert.ok(obj.includes('g west/posts'));
+});
+
+test('hands over a film\'s timing and the frames the MCP preview draws', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-api-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const film = api.openProject(root).film('KineticSignal');
+  assert.deepEqual([film.frames, film.fps, film.seconds], [150, 30, 5]);
+  const { width, height, pixels } = film.frame(40, 64, 36);
+  assert.equal(pixels.length, width * height * 4);
+  assert.ok(new Set(pixels).size > 8, 'the frame is not one flat color');
+  const preview = projectService(root).frame('KineticSignal', 40, 64, 36);
+  assert.equal(createHash('sha256').update(film.framePng(40, 64, 36)).digest('hex'), preview.meta.sha256);
+  for (const bad of [[150, 64, 36], [-1, 64, 36], [0.5, 64, 36], [0, 0, 36], [0, 64, 9000]]) {
+    assert.throws(() => film.frame(...bad), error => error.code === 'RG405', String(bad));
+  }
+  assert.throws(() => api.openProject(root).film('DockingBay'), error => error.code === 'RG404');
 });
