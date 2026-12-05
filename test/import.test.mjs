@@ -279,10 +279,10 @@ const Output = thing`;
   assert.ok(lit > 2000, `the boxes cover ${lit} pixels`);
   assert.ok(far <= lit * 0.01, `${far} channel values differ by more than 2`);
 
-  // Each edit also drops a material's name, which leaves room in the file for the changed value.
+  // Each edit also drops the materials' names, which leaves room in the file for the changed value.
   const edited = change => {
     const document = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
-    delete document.materials[0].name;
+    for (const material of document.materials) delete material.name;
     change(document.materials);
     const json = Buffer.from(JSON.stringify(document).padEnd(bytes.readUInt32LE(12)));
     assert.equal(json.length, bytes.readUInt32LE(12));
@@ -294,6 +294,16 @@ const Output = thing`;
   // A glow image under a black glow color shows nothing in glTF, so it is not read: Riffglass would glow white.
   assert.equal(read(materials => { delete materials[1].emissiveFactor; })[1].glowMap, undefined);
   assert.equal(read(() => {})[1].glowMap.id, bank['glow.png'].id);
+  // An occlusion strength s is written into the image: red r becomes 1 + s (r - 1), the other channels stay.
+  const red = texture => [...Buffer.from(texture.rgba, 'base64')];
+  const full = red(bank['shade.png']);
+  const half = read(materials => { materials[0].occlusionTexture.strength = 0.25; });
+  red(half[0].shadeMap).forEach((value, at) => assert.equal(value, at % 4 ? full[at] : Math.round(255 + 0.25 * (full[at] - 255))));
+  assert.equal(half[2].shadeMap.id, bank['shade.png'].id, 'another material keeps the image as stored');
+  assert.equal(read(materials => { materials[0].occlusionTexture.strength = 1; })[0].shadeMap.id, bank['shade.png'].id);
+  assert.equal(read(materials => { materials[0].occlusionTexture.strength = 0; })[0].shadeMap, undefined);
+  assert.equal(read(materials => { materials[0].occlusionTexture.strength = 3; })[0].shadeMap.id, bank['shade.png'].id);
+  assert.throws(() => read(materials => { materials[0].occlusionTexture.strength = -1; }), error => error.code === 'RG443' && /occlusion image/.test(error.message));
 });
 
 test('re-imports UV layouts and base-color textures, and scales a large image down', async () => {
@@ -793,6 +803,22 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
     for (const reference of [paint, bumps]) place(reference, { offset: [0.25, 0.75], rotation: Math.PI / 2, scale: [0.5, 0.25] });
   });
   flat(plain).forEach(([u, v], at) => same(flat(turned)[at], [0.25 * v + 0.25, -0.5 * u + 0.75]));
+
+  // Under a clamping sampler coordinates past the image are kept, so a pixel past it reads the edge texel; under a
+  // repeating one they are fitted to 0 to 1 with repeat counts.
+  const wide = wrap => read((paint, bumps, document) => {
+    for (const reference of [paint, bumps]) place(reference, { offset: [-0.5, 0], scale: [2, 1] });
+    for (const sampler of document.samplers) [sampler.wrapS, sampler.wrapT] = [wrap, wrap];
+  })[0];
+  for (const wrap of [33071, 33648]) {
+    const held = wide(wrap);
+    assert.equal(held.repeat, undefined);
+    flat(plain).forEach(([u, v], at) => same(flat(held)[at], [2 * u - 0.5, v]));
+    assert.ok(flat(held).some(([u]) => u < -0.2) && flat(held).some(([u]) => u > 1.2));
+  }
+  const tiled = wide(10497);
+  assert.deepEqual(tiled.repeat, [3, 1]);
+  assert.ok(flat(tiled).every(([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1));
 
   // The layout follows the paint image; a normal image placed another way, or on another coordinate set, is not read.
   const [mixed] = read(paint => place(paint, { scale: [0.5, 0.5] }));

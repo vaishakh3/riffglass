@@ -123,7 +123,7 @@ function validNormals({ normals, polygons }) {
 function validUvs({ uvs, polygons }) {
   return uvs === undefined || Array.isArray(uvs) && uvs.length === polygons.length && uvs.every((corners, index) =>
     Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
-      Array.isArray(corner) && corner.length === 2 && corner.every(value => Number.isFinite(value) && value >= 0 && value <= 1)));
+      Array.isArray(corner) && corner.length === 2 && corner.every(value => Number.isFinite(value) && value >= -64 && value <= 65)));
 }
 
 function validMaterial(material) {

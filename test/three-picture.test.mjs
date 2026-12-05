@@ -301,33 +301,36 @@ const Model = merge([
   assert.ok(result.over2 <= 0.01 && result.over8 <= 0.006, JSON.stringify(result));
 
   // The same file with KHR_texture_transform on every image of the ball and the crate: moved, turned and repeated twice.
-  const length = bytes.readUInt32LE(12);
-  const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
-  let placed = 0;
-  for (const material of document.materials) {
-    for (const reference of [material.pbrMetallicRoughness?.baseColorTexture, material.pbrMetallicRoughness?.metallicRoughnessTexture, material.normalTexture, material.emissiveTexture]) {
-      if (!reference) continue;
-      reference.extensions = { KHR_texture_transform: { offset: [0.3, 0.1], rotation: 0.4, scale: [2, 2] } };
-      placed++;
+  const placedBy = (transform, wrap) => {
+    const length = bytes.readUInt32LE(12);
+    const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
+    let placed = 0;
+    for (const material of document.materials) {
+      for (const reference of [material.pbrMetallicRoughness?.baseColorTexture, material.pbrMetallicRoughness?.metallicRoughnessTexture, material.normalTexture, material.emissiveTexture]) {
+        if (!reference) continue;
+        reference.extensions = { KHR_texture_transform: transform };
+        placed++;
+      }
     }
-  }
-  assert.ok(placed >= 4);
-  // Without stored tangents both derive the directions a normal image turns in from the transformed layout.
-  for (const mesh of document.meshes) for (const primitive of mesh.primitives) delete primitive.attributes.TANGENT;
+    assert.ok(placed >= 4);
+    // Without stored tangents both derive the directions a normal image turns in from the transformed layout.
+    for (const mesh of document.meshes) for (const primitive of mesh.primitives) delete primitive.attributes.TANGENT;
+    for (const sampler of document.samplers) [sampler.wrapS, sampler.wrapT] = [wrap, wrap];
+    document.extensionsUsed = [...document.extensionsUsed ?? [], 'KHR_texture_transform'];
+    document.extensionsRequired = ['KHR_texture_transform'];
+    let json = Buffer.from(JSON.stringify(document));
+    json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)]);
+    const rest = bytes.subarray(20 + length);
+    const header = Buffer.alloc(20);
+    header.writeUInt32LE(0x46546c67, 0);
+    header.writeUInt32LE(2, 4);
+    header.writeUInt32LE(20 + json.length + rest.length, 8);
+    header.writeUInt32LE(json.length, 12);
+    header.writeUInt32LE(0x4e4f534a, 16);
+    return Buffer.concat([header, json, rest]);
+  };
   // Repeating samplers, so coordinates the transform pushes past the image wrap round in both.
-  for (const sampler of document.samplers) [sampler.wrapS, sampler.wrapT] = [10497, 10497];
-  document.extensionsUsed = [...document.extensionsUsed ?? [], 'KHR_texture_transform'];
-  document.extensionsRequired = ['KHR_texture_transform'];
-  let json = Buffer.from(JSON.stringify(document));
-  json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)]);
-  const rest = bytes.subarray(20 + length);
-  const header = Buffer.alloc(20);
-  header.writeUInt32LE(0x46546c67, 0);
-  header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(20 + json.length + rest.length, 8);
-  header.writeUInt32LE(json.length, 12);
-  header.writeUInt32LE(0x4e4f534a, 16);
-  const moved = Buffer.concat([header, json, rest]);
+  const moved = placedBy({ offset: [0.3, 0.1], rotation: 0.4, scale: [2, 2] }, 10497);
   writeFileSync(join(root, 'model.glb'), moved);
   const turned = frame();
   const turnedPixels = graphics.raster(size, size);
@@ -339,4 +342,14 @@ const Model = merge([
   if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ changed, again }));
   assert.ok(changed.over8 > 0.05, `The transform changes the picture: ${JSON.stringify(changed)}`);
   assert.ok(again.over2 <= 0.01 && again.over8 <= 0.006, JSON.stringify(again));
+
+  // Clamping samplers, with the layout pushed half past the image: every pixel past it holds the image's edge color.
+  const held = placedBy({ offset: [-0.5, -0.25], scale: [2, 1.5] }, 33071);
+  writeFileSync(join(root, 'model.glb'), held);
+  const edge = frame();
+  const mine = await threeFrame(await open(t), edge, held.toString('base64'));
+  const clamped = compare(edge, mine);
+  if (process.env.RIFFGLASS_PICTURE_SHEET) sheetOf(process.env.RIFFGLASS_PICTURE_SHEET.replace(/\.png$/, '-held.png'), edge, mine);
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ clamped }));
+  assert.ok(clamped.over2 <= 0.01 && clamped.over8 <= 0.006, JSON.stringify(clamped));
 });
