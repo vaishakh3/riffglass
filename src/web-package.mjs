@@ -24,7 +24,47 @@ function skyTable() {
   return `new Float32Array(Uint8Array.from(atob("${sky}"), letter => letter.charCodeAt(0)).buffer)`;
 }
 
-export function createWebPackage(read, core) {
+// A page opens its packed images before the game starts: inflate, add each pixel's left neighbour back, and put the
+// opaque fourth channel back. The result is the same text a page with unpacked images carries.
+export async function openImages(list) {
+  const open = async image => {
+    if (image.packed === undefined) return image;
+    const stream = new Blob([Uint8Array.from(atob(image.packed), letter => letter.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const colors = new Uint8Array(await new Response(stream).arrayBuffer());
+    const row = image.width * 3;
+    let text = '';
+    for (let from = 0; from < colors.length; from += row) {
+      const pixels = new Uint8Array(image.width * 4);
+      for (let at = 0; at < row; at++) {
+        const to = (at / 3 | 0) * 4 + at % 3;
+        pixels[to] = colors[from + at] + (at < 3 ? 0 : pixels[to - 4]);
+        pixels[to | 3] = 255;
+      }
+      text += String.fromCharCode(...pixels);
+    }
+    return Object.fromEntries(Object.entries(image).map(([name, value]) => name === 'packed' ? ['rgba', btoa(text)] : [name, value]));
+  };
+  return Promise.all(list.map(open));
+}
+
+// An opaque image is written as the zlib stream of its colors, each less the color to its left in its row.
+export function packImage(image, deflate) {
+  if (!deflate || typeof image?.rgba !== 'string' || image.width > 8192) return image;
+  const text = atob(image.rgba);
+  if (text.length !== image.width * image.height * 4) return image;
+  const colors = new Uint8Array(text.length / 4 * 3);
+  for (let at = 0; at < text.length; at++) {
+    const code = text.charCodeAt(at);
+    if (at % 4 === 3) { if (code !== 255) return image; continue; }
+    colors[(at >> 2) * 3 + at % 4] = code - ((at >> 2) % image.width ? text.charCodeAt(at - 4) : 0);
+  }
+  const packed = btoa(Array.from(deflate(colors), code => String.fromCharCode(code)).join(''));
+  if (packed.length >= image.rgba.length) return image;
+  return Object.fromEntries(Object.entries(image).map(([name, value]) => name === 'rgba' ? ['packed', packed] : [name, value]));
+}
+
+// `deflate` returns a zlib stream of its bytes; without one, images are written as they are.
+export function createWebPackage(read, core, deflate) {
   // The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
   const tools = `({${Object.entries(coreTools).map(([file, names]) =>
     `...(() => {\n${read(`./${file}`).replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()`).join(', ')}})`;
@@ -43,17 +83,23 @@ export function createWebPackage(read, core) {
     // split into several parts would otherwise carry a copy of every image in each of them.
     const bank = [...meshes];
     const shared = core.packTextureMeshes(bank.map(([, mesh]) => mesh));
-    const models = !shared.textures ? escape(JSON.stringify(bank)) :
-      `((models, images) => { const by = new Map(images.map(image => [image.id, image])); for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (part[name]) part[name] = by.get(part[name]); return models; })(${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(shared.textures))})`;
-    const assets = escape(JSON.stringify([...textures])) + ', ' + models;
+    const named = [...textures];
+    const images = [...named.map(([, image]) => image), ...shared.textures ?? []].map(image => packImage(image, deflate));
+    const assets = `named.map(([path], at) => [path, images[at]]), models`;
+    const withAssets = start => `(async (named, models, images) => {
+  images = await (${openImages})(images);
+  const by = new Map(images.slice(named.length).map(image => [image.id, image]));
+  for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
+  ${start}
+})(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-        `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
+        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
     return rallyShell.replace('/* RIFFGLASS_BOOT */', () =>
-      `(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`);
+      withAssets(`(${startPlayer})(${escape(JSON.stringify({ ...value, mesh, gameMesh, arch }))}, ${escape(language)}, ${runtime}, (${createGraphics})(), ${createWebGLBatch}, ${viewEngine}, (${createGameInput})(true), ${mountGameControls}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, ui }) => ({ locale, name, ui }))))}, ${JSON.stringify(rallyWords)});`));
   }
 }

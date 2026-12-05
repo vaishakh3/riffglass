@@ -599,7 +599,7 @@ test('a packaged game writes each image of an imported model once, and its parts
   const { initializeProject } = await import('../src/templates.mjs');
   const { loadProject } = await import('../src/project.mjs');
   const { build } = await import('../src/jobs.mjs');
-  const image = seed => textureFromPixels(8, 8, Buffer.from(Array.from({ length: 256 }, (_, at) => at % 4 === 3 ? 255 : (at * 37 + seed * 91) % 256)));
+  const image = seed => textureFromPixels(8, 8, Buffer.from(Array.from({ length: 256 }, (_, at) => at % 4 === 3 ? 255 : ((at >> 4) * 37 + seed * 91) % 256)));
   const bank = { 'bumps.png': image(1), 'finish.png': image(2) };
   const head = Object.keys(bank).map(name => `input ${name.slice(0, -4)}: Texture = textureFile("${name}")`).join('\n');
   const part = (x, name) => `box(1m, 1m, 1m).at(${x}m, 0m, 0m).unwrap().material(0.8, 0.9, "#ff80${x}0").withNormalMap(bumps).withSurfaceMap(finish).namedPart("${name}")`;
@@ -615,21 +615,25 @@ test('a packaged game writes each image of an imported model once, and its parts
   writeFileSync(join(root, 'main.rg'), `input crate: Mesh = meshFile("crate.glb")\n${text.replace(dock, `${dock}\n        object3d("crate", crate, point3(-3m, 0.5m, -2m)),`)}`);
   const project = loadProject(root);
   const page = readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8');
-  for (const { rgba } of Object.values(bank)) assert.equal(page.split(rgba).length, 2, 'Three parts share one written image.');
-  // The page's own expression gives every part its images back.
-  const start = page.indexOf('((models, images) =>');
-  assert.ok(start > 0);
-  const from = page.indexOf('(', page.indexOf('return models; })', start) + 16);
-  let depth = 0, end = from, quoted = false;
-  for (; end < page.length; end++) {
-    const mark = page[end];
-    if (quoted) { if (mark === '\\') end++; else if (mark === '"') quoted = false; continue; }
-    if (mark === '"') quoted = true;
-    else if ('([{'.includes(mark)) depth++;
-    else if (')]}'.includes(mark) && --depth === 0) break;
+  // Each image is written once, packed, however many parts use it; opened, it is the image again.
+  const { packImage, openImages } = await import('../src/web-package.mjs');
+  const { deflateSync } = await import('node:zlib');
+  const packed = Object.values(bank).map(each => packImage(each, deflateSync));
+  for (const [at, each] of Object.values(bank).entries()) {
+    assert.equal(packed[at].rgba, undefined);
+    assert.ok(packed[at].packed.length < each.rgba.length);
+    assert.equal(page.split(JSON.stringify(packed[at])).length, 2);
+    assert.ok(!page.includes(each.rgba));
   }
-  const [[path, parts]] = new Function(`return ${page.slice(start, end + 1)}`)();
-  assert.equal(path, 'crate.glb');
-  assert.equal(parts.length, 3);
-  for (const each of parts) assert.deepEqual([each.normalMap, each.surfaceMap], [bank['bumps.png'], bank['finish.png']]);
+  assert.deepEqual(await openImages(packed), Object.values(bank));
+  assert.deepEqual(Object.keys((await openImages(packed))[0]), Object.keys(bank['bumps.png']));
+  // An image with a see-through pixel, or one that packing would not shorten, is written as it is.
+  const noise = textureFromPixels(8, 8, Buffer.from(Array.from({ length: 256 }, (_, at) => (at * at * 7919 + at * 104729 >> 3) % 256)));
+  assert.equal(packImage(noise, bytes => Buffer.concat([bytes, bytes])), noise);
+  const clear = { ...image(3), rgba: Buffer.alloc(256, 9).toString('base64') };
+  assert.equal(packImage(clear, deflateSync), clear);
+  const plain = image(3);
+  assert.equal(packImage(plain), plain);
+  const sky = { id: 'sky', width: 4, height: 4, rgbe: 'AAAA' };
+  assert.equal(packImage(sky, deflateSync), sky);
 });
