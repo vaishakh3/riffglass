@@ -865,3 +865,83 @@ test('traces a rally game without a script, steady driving folded into runs', {
   assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 495keys up[^]*finishTicknull → 495/);
   assert.deepEqual(errors, []);
 });
+
+test('unsaved edits come back in a new browser on a restarted Studio, stale ones are marked, and saving clears them', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+  timeout: 90_000 * patience,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const saved = readFileSync(join(root, 'main.rg'), 'utf8');
+  const edited = saved.replace('box(8m, 0.96m, 6m)', 'box(8m, 1.2m, 6m)');
+  assert.notEqual(edited, saved);
+  const call = async (studio, action, input = {}) => {
+    const url = new URL(studio.url);
+    const response = await fetch(url.origin + '/api', { method: 'POST', body: JSON.stringify({ action, input }),
+      headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) } });
+    return response.json();
+  };
+  let open = await serveStudio(root, { allowWrite: true });
+  t.after(() => open.close());
+  const base = (await call(open, 'source', { path: 'main.rg' })).data.sha256;
+  // Over the API: a draft is kept without write permission mattering, listed, replaced and dropped; paths that leave the project are refused.
+  assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
+  assert.equal((await call(open, 'draft_keep', { path: 'main.rg', text: 'one', expectedSha256: base })).data.kept, true);
+  assert.equal((await call(open, 'draft_keep', { path: 'main.rg', text: 'two', expectedSha256: base })).data.kept, true);
+  const [kept, ...others] = (await call(open, 'draft_list')).data.drafts;
+  assert.deepEqual([kept.path, kept.text, kept.base, others.length], ['main.rg', 'two', base, 0]);
+  for (const path of ['../outside.rg', '/etc/passwd.rg', 'missing.rg']) {
+    assert.equal((await call(open, 'draft_keep', { path, text: 'x', expectedSha256: base })).ok, false, path);
+  }
+  assert.equal((await call(open, 'draft_drop', { path: 'main.rg' })).ok, true);
+  assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const launch = async studio => {
+    const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(20_000 * patience);
+    await page.goto(studio.url);
+    return { browser, page, editor: page.locator('#editor'), status: page.locator('#status') };
+  };
+  let session = await launch(open);
+  await session.page.getByRole('tab', { name: 'Source' }).click();
+  await session.editor.fill(edited);
+  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'draft_keep');
+  // The browser and Studio both go away without a save.
+  await session.browser.close();
+  await open.close();
+  open = await serveStudio(root, { allowWrite: true });
+  session = await launch(open);
+  await session.status.getByText('Recovered unsaved edits in main.rg', { exact: false }).waitFor();
+  assert.equal(await session.editor.inputValue(), edited);
+  assert.match(await session.page.locator('#source-name').textContent(), /draft/);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+  // The file changes on disk while Studio is shut: the recovered draft is offered as stale, not applied over it.
+  await session.browser.close();
+  await open.close();
+  writeFileSync(join(root, 'main.rg'), saved + '\n// changed elsewhere\n');
+  open = await serveStudio(root, { allowWrite: true });
+  session = await launch(open);
+  await session.page.getByRole('tab', { name: 'Source' }).click();
+  await session.status.getByText('RG411', { exact: false }).waitFor();
+  assert.equal(await session.editor.inputValue(), edited);
+  session.page.once('dialog', dialog => dialog.accept());
+  let dropped = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'draft_drop');
+  await session.page.locator('#discard').click();
+  await dropped;
+  await session.status.getByText('Reloaded source from disk').waitFor();
+  assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
+  // A saved edit leaves no draft behind.
+  await session.editor.fill(edited);
+  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'draft_keep');
+  dropped = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'draft_drop');
+  await session.page.locator('#save').click();
+  await session.status.getByText('Source applied').waitFor();
+  await dropped;
+  assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
+});

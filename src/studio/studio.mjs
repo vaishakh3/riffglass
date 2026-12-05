@@ -457,9 +457,37 @@ function readDraft(path) {
   } catch { /* Browser storage can be unavailable or contain an old draft format. */ }
 }
 
+// The server's copy outlives this tab and this Studio process; it is sent once typing pauses.
+const draftTimers = new Map();
+function keepDraft(path, draft, wait = 400) {
+  clearTimeout(draftTimers.get(path));
+  draftTimers.set(path, setTimeout(() => {
+    draftTimers.delete(path);
+    const sent = draft ? api('draft_keep', { path, text: draft.text, expectedSha256: draft.base }) : api('draft_drop', { path });
+    sent.catch(() => { /* The browser's own copy still holds the draft. */ });
+  }, wait));
+}
+
+async function recoverDrafts() {
+  let kept;
+  try {
+    ({ drafts: kept } = await api('draft_list'));
+  } catch {
+    return [];
+  }
+  const recovered = [];
+  for (const { path, text, base } of kept) {
+    if (readDraft(path)) continue;
+    drafts.set(path, { text, base });
+    recovered.push(path);
+  }
+  return recovered;
+}
+
 function writeDraft(path, draft) {
   if (draft) drafts.set(path, draft);
   else drafts.delete(path);
+  keepDraft(path, draft);
   try {
     if (draft) sessionStorage.setItem(draftKey(path), JSON.stringify(draft));
     else sessionStorage.removeItem(draftKey(path));
@@ -1682,9 +1710,10 @@ async function refresh(first = false) {
     get('webgl-option').hidden = !project.capabilities.webglJobs;
     const target = (selected && project.targets.find(target => target.name === selected.name)) ??
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
+    const recovered = first ? await recoverDrafts() : [];
     if (!currentFile && project.entry) {
       await openSource(project.entry);
-      if (first && !project.diagnostic) useTab('view');
+      if (first && !project.diagnostic) useTab(recovered.includes(project.entry) ? 'source' : 'view');
     }
     nav();
     if (target) await selectTarget(target, { preserve: true });
@@ -1701,6 +1730,11 @@ async function refresh(first = false) {
     }
     if (project.diagnostic) error(project.diagnostic);
     else if (!target) announce('Project checked');
+    if (recovered.length && !project.diagnostic) {
+      const names = recovered.join(', ');
+      if (currentFile?.stale) announce(`Recovered unsaved edits in ${names}. This file has changed on disk since; discard the draft or copy its changes before saving.`, { code: 'RG411' });
+      else announce(`Recovered unsaved edits in ${names}. They stay drafts until you save or discard them.`);
+    }
     void refreshJobs();
   } catch (problem) { error(problem); }
 }
