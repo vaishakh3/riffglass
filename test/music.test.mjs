@@ -181,6 +181,19 @@ export Middle to "middle.mp4" at 30fps
   damaged(audio => { audio.music = {}; });
 });
 
+test('a packaged game carries how to make a tone or tune, not its samples', t => {
+  const { root, run } = project(t, game(adaptive));
+  const page = readFileSync(run('play', 'Jukebox').file, 'utf8');
+  const { sounds, soundRecipes } = loadProject(root).game('Jukebox');
+  assert.equal(sounds.length, 2);
+  for (const [id, sound] of sounds) {
+    assert.ok(!page.includes(sound.pcm.slice(0, 4096)), `${id} is stored as samples`);
+    assert.equal(soundRecipes.get(id).samples, sound.samples);
+  }
+  assert.ok(page.includes('"wave":"square"'));
+  assert.ok(page.length < 600_000, `the page is ${page.length} characters`);
+});
+
 test('loops each layer in the browser at the phase its start tick gives, and resumes it after a pause', {
   skip: !process.env.RIFFGLASS_CHROME, timeout: 90_000,
 }, async t => {

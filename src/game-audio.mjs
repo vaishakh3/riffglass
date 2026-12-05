@@ -1,12 +1,14 @@
 import { audioRate } from './media-format.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { synthesizeSound } from './web-audio.mjs';
 
 const profile = 'riffglass.game-audio/1';
 const soundBytes = 4 * 1024 * 1024;
 const maxSounds = 64;
 export const maxRecordedCues = 4096;
 
-export function bakeGameSounds(declarations, evaluator, core) {
+// `recipes`, when given, collects what a page needs to make each tone and tune itself.
+export function bakeGameSounds(declarations, evaluator, core, recipes) {
   const sounds = [];
   let bytes = 0;
   for (const [id, declaration] of declarations) {
@@ -17,40 +19,17 @@ export function bakeGameSounds(declarations, evaluator, core) {
       throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 4 MiB of stereo PCM.', declaration.loc);
     }
     let pcm = sound.pcm;
-    if (sound.kind === 'tone') {
+    // A tone or tune is made from a few numbers, which a packaged game carries in place of the samples.
+    const made = sound.kind === 'tone' ? { kind: 'tone', hz: sound.hz, endHz: sound.endHz, duration: core.asNumber(sound.duration) } :
+      sound.kind === 'tune' ? { kind: 'tune', tempo: sound.tempo, notes: sound.notes, wave: sound.wave } : undefined;
+    if (made) {
+      const mono = synthesizeSound(made, samples);
       pcm = Buffer.alloc(samples * 4);
-      const duration = core.asNumber(sound.duration);
-      const sweep = (sound.endHz - sound.hz) / duration;
       for (let index = 0; index < samples; index++) {
-        const t = index / audioRate;
-        const phase = 2 * Math.PI * (sound.hz + sweep * t / 2) * t;
-        const envelope = Math.min(1, t / 0.004) * Math.max(0, 1 - t / duration) ** 2;
-        const sample = Math.round(Math.sin(phase) * envelope * 18000);
-        pcm.writeInt16LE(sample, index * 4);
-        pcm.writeInt16LE(sample, index * 4 + 2);
+        pcm.writeInt16LE(mono[index], index * 4);
+        pcm.writeInt16LE(mono[index], index * 4 + 2);
       }
-    }
-    if (sound.kind === 'tune') {
-      pcm = Buffer.alloc(samples * 4);
-      const beat = 60 / sound.tempo * audioRate;
-      let beats = 0;
-      for (const note of sound.notes) {
-        const first = Math.round(beats * beat);
-        const length = Math.round((beats += note.beats) * beat) - first;
-        if (!note.gain) continue;
-        // Every note starts and ends at silence, so the tune loops without a click.
-        const release = Math.min(length / 4, 0.03 * audioRate);
-        for (let index = 0; index < length; index++) {
-          const turn = note.hz * index / audioRate % 1;
-          const wave = sound.wave === 'sine' ? Math.sin(2 * Math.PI * turn) :
-            sound.wave === 'triangle' ? 1 - 4 * Math.abs(turn - 0.5) :
-            sound.wave === 'square' ? (turn < 0.5 ? 0.6 : -0.6) : 0.6 * (2 * turn - 1);
-          const envelope = Math.min(1, index / (0.005 * audioRate), (length - index) / release) * (1 - 0.4 * index / length);
-          const sample = Math.round(wave * envelope * note.gain * 14000);
-          pcm.writeInt16LE(sample, (first + index) * 4);
-          pcm.writeInt16LE(sample, (first + index) * 4 + 2);
-        }
-      }
+      recipes?.set(id, { samples, made });
     }
     sounds.push([id, { samples, pcm: pcm.toString('base64') }]);
   }

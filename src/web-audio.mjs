@@ -1,5 +1,40 @@
-// Serialized into the standalone package. The browser and film use the same baked stereo PCM.
-export function createGameAudio(sounds, reportUnavailable) {
+// The samples of a tone or tune, one per moment, each to be played on both sides. The command bakes them for
+// films and takes; a packaged game carries only the recipe and makes them in the page the first time one plays.
+export function synthesizeSound(made, samples) {
+  const rate = 48000;
+  const output = new Int16Array(samples);
+  if (made.kind === 'tone') {
+    const sweep = (made.endHz - made.hz) / made.duration;
+    for (let index = 0; index < samples; index++) {
+      const t = index / rate;
+      const phase = 2 * Math.PI * (made.hz + sweep * t / 2) * t;
+      const envelope = Math.min(1, t / 0.004) * Math.max(0, 1 - t / made.duration) ** 2;
+      output[index] = Math.round(Math.sin(phase) * envelope * 18000);
+    }
+    return output;
+  }
+  const beat = 60 / made.tempo * rate;
+  let beats = 0;
+  for (const note of made.notes) {
+    const first = Math.round(beats * beat);
+    const length = Math.round((beats += note.beats) * beat) - first;
+    if (!note.gain) continue;
+    // Every note starts and ends at silence, so the tune loops without a click.
+    const release = Math.min(length / 4, 0.03 * rate);
+    for (let index = 0; index < length; index++) {
+      const turn = note.hz * index / rate % 1;
+      const wave = made.wave === 'sine' ? Math.sin(2 * Math.PI * turn) :
+        made.wave === 'triangle' ? 1 - 4 * Math.abs(turn - 0.5) :
+        made.wave === 'square' ? (turn < 0.5 ? 0.6 : -0.6) : 0.6 * (2 * turn - 1);
+      const envelope = Math.min(1, index / (0.005 * rate), (length - index) / release) * (1 - 0.4 * index / length);
+      output[first + index] = Math.round(wave * envelope * note.gain * 14000);
+    }
+  }
+  return output;
+}
+
+// Serialized into the standalone package. The browser and film use the same stereo PCM, baked or made from the same recipe.
+export function createGameAudio(sounds, reportUnavailable, synthesize) {
   const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   const buffers = new Map();
   const active = new Set();
@@ -15,13 +50,21 @@ export function createGameAudio(sounds, reportUnavailable) {
 
   function buffer(id) {
     if (!buffers.has(id)) {
-      const { samples, pcm } = sounds.get(id);
-      const bytes = Uint8Array.from(atob(pcm), char => char.charCodeAt(0));
-      const data = new DataView(bytes.buffer);
+      const { samples, pcm, made: recipe } = sounds.get(id);
       const made = context.createBuffer(2, samples, 48000);
-      for (let channel = 0; channel < 2; channel++) {
-        const channelData = made.getChannelData(channel);
-        for (let sample = 0; sample < samples; sample++) channelData[sample] = data.getInt16(sample * 4 + channel * 2, true) / 32768;
+      if (recipe) {
+        const mono = synthesize(recipe, samples);
+        for (let channel = 0; channel < 2; channel++) {
+          const channelData = made.getChannelData(channel);
+          for (let sample = 0; sample < samples; sample++) channelData[sample] = mono[sample] / 32768;
+        }
+      } else {
+        const bytes = Uint8Array.from(atob(pcm), char => char.charCodeAt(0));
+        const data = new DataView(bytes.buffer);
+        for (let channel = 0; channel < 2; channel++) {
+          const channelData = made.getChannelData(channel);
+          for (let sample = 0; sample < samples; sample++) channelData[sample] = data.getInt16(sample * 4 + channel * 2, true) / 32768;
+        }
       }
       buffers.set(id, made);
     }

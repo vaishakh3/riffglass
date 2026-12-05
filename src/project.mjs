@@ -511,6 +511,7 @@ export function loadProject(directory, sources = new Map(), {
       }
     }
     let sounds;
+    let soundRecipes;
     let collisionWorlds;
     let locales;
     if (item.type === 'Game') {
@@ -538,7 +539,8 @@ export function loadProject(directory, sources = new Map(), {
           throw new Diagnostic(error.code, error.message, error.location ?? program.declarations.get(item.id).grid.saveVersion.loc);
         }
       }
-      sounds = bakeGameSounds(declarations, evaluator, core);
+      soundRecipes = new Map();
+      sounds = bakeGameSounds(declarations, evaluator, core, soundRecipes);
       collisionWorlds = declarations.filter(([, decl]) => decl.kind === 'const' && decl.type === 'CollisionWorld')
         .map(([id]) => [id, evaluator.evaluate(id)]);
     }
@@ -554,7 +556,7 @@ export function loadProject(directory, sources = new Map(), {
       const control = declaration.control;
       return control ? [{ id, type: declaration.type, value: control.value, unit: control.unit }] : [];
     }) : undefined;
-    return { item, value, fps, evaluator, language, sounds, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
+    return { item, value, fps, evaluator, language, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters };
   }
 
   function game(name) {
