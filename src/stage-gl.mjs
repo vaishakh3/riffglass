@@ -28,6 +28,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     flat out vec3 faceNormal;
     out vec3 worldNormal;
     out vec3 worldPoint;
+    // The same point, taken inside the part of the pixel the triangle covers: at a triangle's edge the plain one can
+    // lie beyond it, behind a neighbouring face, in that face's shadow.
+    centroid out vec3 coveredPoint;
     out float viewDepth;
     out vec2 texcoord;
     uniform vec2 tiling;
@@ -46,6 +49,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       worldNormal = n;
       faceNormal = n;
       worldPoint = world;
+      coveredPoint = world;
       texcoord = uv * tiling;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
@@ -103,6 +107,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     flat in vec3 faceNormal;
     in vec3 worldNormal;
     in vec3 worldPoint;
+    centroid in vec3 coveredPoint;
     in float viewDepth;
     in vec2 texcoord;
     uniform bool lit;
@@ -139,6 +144,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform int lampCount;
     uniform bool shadowed;
     uniform highp sampler2DShadow spotDepths;
+    // The same texture read as plain depths, cell by cell.
+    uniform highp sampler2D spotCells;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
     uniform vec3 spotAt[16];
     uniform vec3 spotToward[16];
@@ -228,14 +235,40 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       float reference = along / shape.y * (1.0 - 1.0 / size);
       int grid = max(spotGrid, 1);
       vec2 corner = vec2(slot % grid, slot / grid) * size;
-      float whole = size * float(grid);
-      if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)))) return 1.0 - shape.w * (1.0 - nine(spotDepths, base + corner, whole, reference));
+      // Where all nine cells are behind the point, as the card's own comparison finds them, nothing more is needed.
+      bool inside = all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)));
+      if (inside && nine(spotDepths, base + corner, size * float(grid), reference) > 0.999) return 1.0;
+      // And where all nine are nearer the light by a twentieth of the distance or more, they are another object's:
+      // no join between faces stands that far in front of a point on it, unless seen from the light at under 2 degrees.
+      if (inside && nine(spotDepths, base + corner, size * float(grid), reference * 0.95) < 0.001) return 1.0 - shape.w;
+      // The 49 cells around the point's own, kept inside this view's part of the texture, as 1 / depth: that changes
+      // by equal steps from cell to cell across a flat surface.
+      ivec2 cell = ivec2(base);
+      ivec2 last = ivec2(int(size) - 1);
+      float stored[49];
+      for (int row = 0; row < 7; row++) {
+        for (int column = 0; column < 7; column++) {
+          stored[row * 7 + column] = 1.0 / texelFetch(spotCells, ivec2(corner) + clamp(cell + ivec2(column - 3, row - 3), ivec2(0), last), 0).r;
+        }
+      }
       float open = 0.0;
       for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
-          vec2 at = base + vec2(dx, dy);
-          bool outside = any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(size)));
-          open += outside ? 1.0 : texture(spotDepths, vec3((at + corner + 0.5) / whole, reference));
+          ivec2 at = cell + ivec2(dx, dy);
+          if (any(lessThan(at, ivec2(0))) || any(greaterThan(at, last))) {
+            open += 1.0;
+            continue;
+          }
+          int index = (dy + 3) * 7 + dx + 3;
+          float here = stored[index];
+          // As in graphics.mjs: a step counts on a side as far as the step after it agrees, and the steeper side's
+          // step is the one that counts; that much in front is the same flat surface, seen at this cell's centre.
+          float left = min(abs(stored[index - 1] - here), abs(stored[index - 2] - stored[index - 1]));
+          float right = min(abs(stored[index + 1] - here), abs(stored[index + 2] - stored[index + 1]));
+          float down = min(abs(stored[index - 7] - here), abs(stored[index - 14] - stored[index - 7]));
+          float up = min(abs(stored[index + 7] - here), abs(stored[index + 14] - stored[index + 7]));
+          float same = (abs(float(dx)) + 0.5) * max(left, right) + (abs(float(dy)) + 0.5) * max(down, up);
+          if (1.0 / reference >= here - same) open += 1.0;
         }
       }
       return 1.0 - shape.w * (1.0 - open / 9.0);
@@ -348,7 +381,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float lampCosine = dot(n, toLamp);
         float reaching = lampShare(i, toLamp, distance);
         if (reaching > 0.0 && lampCosine > 0.0) {
-          float open = spotGrid == 0 ? 1.0 : spotOpen(i, worldPoint, faceNormal);
+          float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal);
           vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
           if (matte) result += albedo * lampLit;
           else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
@@ -538,7 +571,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyBlur', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyBlur', 'shadows', 'shadowDepths', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
@@ -583,6 +616,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
       gl.uniform1i(variant[1].spotDepths, 11);
+      gl.uniform1i(variant[1].spotCells, 2);
       gl.uniform1i(variant[1].focusDepths, 12);
       gl.uniform1i(variant[1].aroundDepths, 13);
       gl.uniform1i(variant[1].skyShine, 7);
@@ -670,6 +704,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return glare;
   }
   const shadowTargets = new Map();
+  // Spot and lamp depths are also read cell by cell, without the card's comparison: the same texture is bound to a
+  // second unit, where this sampler sets aside the comparison the texture was made with.
+  const plainDepths = gl.createSampler();
+  for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.NONE]]) gl.samplerParameteri(plainDepths, name, value);
+  gl.bindSampler(2, plainDepths);
   function shadowBuffer(size, unit = gl.TEXTURE1, key = unit) {
     if (shadowTargets.has(key)) return shadowTargets.get(key);
     const depths = gl.createTexture();
@@ -966,8 +1006,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       // One spot has the texture to itself; more views share a larger one, in a square grid of cells.
       const grid = Math.ceil(Math.sqrt(frames.length));
       const target = grid > 1 ? shadowBuffer(size * grid, gl.TEXTURE11, `spots${grid}`) : shadowBuffer(size, gl.TEXTURE11);
-      gl.activeTexture(gl.TEXTURE11);
-      gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      for (const unit of [gl.TEXTURE11, gl.TEXTURE2]) {
+        gl.activeTexture(unit);
+        gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(program);
       gl.uniform3fv(uniforms.spotAt, frames.flatMap(frame => frame.at));
@@ -1003,8 +1045,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program);
-      gl.activeTexture(gl.TEXTURE11);
-      gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      for (const unit of [gl.TEXTURE11, gl.TEXTURE2]) {
+        gl.activeTexture(unit);
+        gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      }
       gl.activeTexture(gl.TEXTURE0);
     }
     // Sets up one range's maps; the caller draws it.

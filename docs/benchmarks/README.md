@@ -135,11 +135,13 @@ Slanted filtering adds about 0.12 ms to a 4K frame of this scene, 15%. This is o
 
 | Size | No shadows | One spot | Two spots | Four spots | Sun | Sun and one spot |
 |---|---|---|---|---|---|---|
-| 3840×2160 | 0.83 (0.81–0.88) | 1.19 (1.17–1.23) | 1.49 (1.46–1.52) | 2.01 (1.97–2.06) | 1.05 (1.02–1.11) | 1.38 (1.33–1.43) |
+| 3840×2160 | 0.82 (0.80–0.89) | 1.34 (1.31–1.41) | 1.76 (1.73–1.80) | 2.55 (2.51–2.61) | 1.02 (0.99–1.08) | 1.54 (1.50–1.59) |
 
-Each shadow-casting spot adds about 0.3 ms to a 4K frame of this scene, so four cost about 1.2 ms; sun shadows add about 0.2 ms. This is one scene on one graphics card, one run; no integrated or mobile graphics were timed, and Three.js was not timed on this scene.
+Each shadow-casting spot adds about 0.4 to 0.5 ms to a 4K frame of this scene, so four cost about 1.7 ms; sun shadows add about 0.2 ms. This is one scene on one graphics card, one run; no integrated or mobile graphics were timed, and Three.js was not timed on this scene.
 
-[T4, 4K](spot-shadow-4k-t4.json)
+A spot added about 0.3 ms, and four about 1.2 ms, before its shadows allowed for the join between two faces (see [scenes](../scenes.md)): a pixel with any cell in front of it now reads up to 49 cells of the shadow grid where it read 4 blended ones. The earlier run is kept.
+
+[T4, 4K](spot-shadow-joins-4k-t4.json) · [T4, 4K, before joins were allowed for](spot-shadow-4k-t4.json)
 
 ### A sky image
 
@@ -155,15 +157,15 @@ Lighting from a sky image adds about 0.07 ms to a 4K frame of this scene, and sh
 
 ### A lamp that casts shadows
 
-The same benchmark also draws the scene, with no other shadows, with one more lamp that shines all round, first without and then with shadows (`withLamp(..., shadows = 1)`). Median milliseconds per frame, 5th to 95th percentile in brackets, from a later run of the whole benchmark on the same card; the one-spot figure is from that same run:
+The same benchmark also draws the scene, with no other shadows, with one more lamp that shines all round, first without and then with shadows (`withLamp(..., shadows = 1)`). Median milliseconds per frame, 5th to 95th percentile in brackets, from the same run as the spots above:
 
 | Size | Lamp, no shadows | Lamp, shadows | No lamp, no shadows | One spot, shadows |
 |---|---|---|---|---|
-| 3840×2160 | 0.93 (0.89–0.98) | 1.72 (1.70–1.86) | 0.83 (0.80–0.88) | 1.21 (1.18–1.27) |
+| 3840×2160 | 0.94 (0.91–0.99) | 1.87 (1.84–2.01) | 0.82 (0.80–0.89) | 1.34 (1.31–1.41) |
 
-A lamp's shadows add about 0.8 ms to a 4K frame of this scene, about twice what one spot's add (0.38 ms in this run). The lamp draws the scene's depths six times, once down each axis. One scene, one card, one run; Three.js was not timed on this scene.
+A lamp's shadows add about 0.9 ms to a 4K frame of this scene, under twice what one spot's add (0.52 ms). The lamp draws the scene's depths six times, once down each axis. One scene, one card, one run; Three.js was not timed on this scene. Before joins were allowed for, the lamp's shadows added about 0.8 ms.
 
-[T4, 4K](lamp-shadow-4k-t4.json)
+[T4, 4K](spot-shadow-joins-4k-t4.json) · [T4, 4K, before joins were allowed for](lamp-shadow-4k-t4.json)
 
 ## Static GLB export
 

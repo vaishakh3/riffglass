@@ -1236,6 +1236,76 @@ test('WebGL draws the shadows of lamps that shine all round as the software rend
   }
 });
 
+// A floor and two walls seen from inside. An optional sheet 2 cm thick hangs over the floor at a height and place.
+// The walls and floor are long boxes that pass through each other, or, fitted, end where they meet.
+const cornerScene = (t, light, sheet = '', fitted = false) => {
+  const root = workspace(t);
+  const [long, place] = fitted ? ['9.9m', '1.05m'] : ['12m', '0m'];
+  writeFileSync(join(root, 'main.rg'), `
+const floor = box(${long}, 0.2m, ${long}).paint("#b0b0a8")
+const wall = box(${long}, 4m, 0.2m).paint("#a8b0c0")
+const side = box(0.2m, 4m, ${long}).paint("#a8b0c0")
+const sheet = box(1m, 0.02m, 1m).paint("#c06030")
+const view = perspective(point3(5m, 4.5m, 7m), point3(0m, 0.6m, 0m), 40deg)
+video Corner { sequence [sceneShot(scene3d([object3d("floor", floor, point3(${place}, -0.1m, ${place})), object3d("wall", wall, point3(${place}, 2m, -4m)),
+  object3d("side", side, point3(-4m, 2m, ${place}))${sheet && `, object3d("sheet", sheet, ${sheet})`}], view, background = "#05060a")
+  .lit(point3(-1m, 3m, 2m), sunStrength = 0, skyStrength = 0.08)${light}.graded(1, "none"), 1s)] }
+export Corner to "corner.mp4" at 30fps
+`);
+  return at(timeline(root, 'Corner'), 0);
+};
+// Lights at four places, two of them low over the floor, where it runs steeply away from the light.
+const cornerLights = [[0, 1.3, 0], [1.5, 0.4, 2], [-2, 3.5, -1], [-3.2, 0.6, 3]].flatMap(([x, y, z]) => [
+  [`a spot at ${x}, ${y}, ${z}`, shadows => `.withSpot(point3(${x}m, ${y}m, ${z}m), point3(-3.5m, 0.8m, -3.5m), "#ffd8a0", 12, 16m, 40deg, 0.3, ${shadows})`],
+  [`a lamp at ${x}, ${y}, ${z}`, shadows => `.withLamp(point3(${x}m, ${y}m, ${z}m), "#ffd8a0", 12, 16m, ${shadows})`]]);
+// Where a light's shadows darken a frame by more than 6 code values, as a set of pixel numbers.
+const darkened = (open, shut, size) => {
+  const found = new Set();
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (shut(x, y)[0] < open(x, y)[0] - 6) found.add(y * size + x);
+  return found;
+};
+const somePlaces = marks => [...marks].slice(0, 8).map(index => `${index % 320},${Math.floor(index / 320)}`).join(' ');
+// Two sheets: one well above the floor, one 3 cm above it near the far wall. Little of the low one's shadow shows
+// past the sheet itself.
+const cornerSheets = [['high', 'point3(-2m, 0.3m, -2m)', 150], ['low', 'point3(-2.6m, 0.04m, -3m)', 25]];
+
+test('where two walls or a wall and the floor meet, a spot or lamp that casts shadows leaves no dark marks', t => {
+  for (const [name, light] of cornerLights) {
+    // With no sheet, nothing in view is behind anything else as the light sees it.
+    const [open, shut] = [0, 1].map(shadows => softwarePixels(cornerScene(t, light(shadows)), 320));
+    const marks = darkened(open, shut, 320);
+    assert.equal(marks.size, 0, `${name}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+  }
+  for (const [name, light] of cornerLights.slice(0, 2)) {
+    for (const [which, place, least] of cornerSheets) {
+      const [bare, shaded] = [0, 1].map(shadows => softwarePixels(cornerScene(t, light(shadows), place), 320));
+      const under = darkened(bare, shaded, 320).size;
+      assert.ok(under > least, `${name}: the ${which} sheet darkens ${under} pixels`);
+    }
+  }
+});
+
+test('WebGL leaves no dark marks where walls and floor meet either, unless they pass through each other', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  for (const [index, [name, light]] of cornerLights.slice(0, 4).entries()) {
+    // The sheets are tried under the first spot and lamp only, as in the software test.
+    const scenes = [cornerScene(t, light(0), '', true), cornerScene(t, light(1), '', true), cornerScene(t, light(0)), cornerScene(t, light(1)),
+      ...(index < 2 ? cornerSheets : []).flatMap(([, place]) => [cornerScene(t, light(0), place, true), cornerScene(t, light(1), place, true)])];
+    const [open, shut, crossOpen, crossShut, ...sheets] = (await offline.render(scenes)).map(bytes => pngPixels(Buffer.from(bytes)));
+    const marks = darkened(open, shut, 320);
+    const crossing = darkened(crossOpen, crossShut, 320);
+    assert.equal(marks.size, 0, `${name}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+    // Where boxes pass through each other, a pixel on the join is shaded once for each box, at a point that can
+    // lie inside the other box, in its shadow. That is a known fault; this only keeps it from growing.
+    assert.ok(crossing.size < 320 * 320 * 0.003, `${name}: ${crossing.size} pixels darkened where boxes pass through each other`);
+    for (const [sheet, [which, , least]] of (index < 2 ? cornerSheets : []).entries()) {
+      const under = [...darkened(sheets[sheet * 2], sheets[sheet * 2 + 1], 320)].filter(pixel => !marks.has(pixel)).length;
+      assert.ok(under > least, `${name}: the ${which} sheet darkens ${under} pixels`);
+    }
+  }
+});
+
 test('a faceted metal drum under a lamp has no bright lines along its facet edges', t => {
   const root = workspace(t);
   writeFileSync(join(root, 'main.rg'), `
