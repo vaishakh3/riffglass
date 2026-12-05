@@ -149,7 +149,10 @@ const answered = ({ data }) => {
   }
   if (data.result) show(data.result);
   if (drawn?.at !== undefined && shown?.duration) clock.textContent = `${drawn.at.toFixed(2)} / ${shown.duration.toFixed(2)} s`;
-  if (data.id === latest) delete document.body.dataset.compiling;
+  // A game counts as answered once its frame holds the new page, not the one from the compile before.
+  const answered = () => { if (data.id === latest) delete document.body.dataset.compiling; };
+  if (data.result?.page) gameFrame.addEventListener('load', answered, { once: true });
+  else answered();
   if (drawn) document.body.dataset.frames = Number(document.body.dataset.frames ?? 0) + 1;
   busy = compiling = false;
   if (queued) {
