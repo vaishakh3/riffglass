@@ -235,7 +235,10 @@ export function createGraphics(shapeFilmText, skyTable) {
         ...((part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
-    if (part.smooth) {
+    if (part.normals?.length === polygons.length) {
+      // An imported part keeps the normals its file stored.
+      for (const [index, face] of result.entries()) face.normals = part.normals[index];
+    } else if (part.smooth) {
       // A corner shares one normal across the faces that meet within the crease angle.
       const limit = Math.cos(part.smooth * Math.PI / 180) - 1e-9;
       const corners = new Map();

@@ -284,7 +284,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
       return skinPoint(point, bound.get(id), transforms);
     };
-    return mesh.map(({ sides, polygons, uvs, skin, bind, ...part }) => {
+    return mesh.map(({ sides, polygons, uvs, skin, bind, normals: _, ...part }) => {
       const triangles = [];
       const corners = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
@@ -466,11 +466,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   }
 
   // `turns` says the move is a turn or stretch about the origin, which the moves of a shape then follow.
-  function transformed(mesh, move, turns = false) {
-    return mesh.map(({ sides, polygons, ...part }) =>
-      solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), !turns || !part.shapes ? part : {
+  // `lean` turns a stored normal the way `move` moves a point; without it stored normals are dropped.
+  function transformed(mesh, move, turns = false, lean) {
+    return mesh.map(({ sides, polygons, normals, ...kept }) => {
+      const part = !normals || !lean ? kept : { ...kept, normals: normals.map(face => face.map(normal => {
+        const turned = lean(normal);
+        const length = Math.hypot(...turned);
+        return turned.map(value => Math.round(value / length * 1e5) / 1e5);
+      })) };
+      return solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), !turns || !part.shapes ? part : {
         ...part, shapes: part.shapes.map(shape => ({ ...shape, moves: shape.moves.map(face => face.map(move)) })),
-      }));
+      });
+    });
   }
 
   // Returns the outline counter-clockwise, or reports why it cannot bound a solid.
@@ -1668,11 +1675,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const [sx, sy, sz] = [a, b, c].map(angle => Math.sin(angle * Math.PI / 180));
           const [cx, cy, cz] = [a, b, c].map(angle => Math.cos(angle * Math.PI / 180));
           // Applied about the mesh origin in X, then Y, then Z order.
-          return transformed(target, ([x, y, z]) => {
+          const turn = ([x, y, z]) => {
             [y, z] = [y * cx - z * sx, y * sx + z * cx];
             [x, z] = [x * cy + z * sy, -x * sy + z * cy];
             return [x * cz - y * sz, x * sz + y * cz, z];
-          }, true);
+          };
+          return transformed(target, turn, true, turn);
         }
         case 'subtract':
         case 'intersect':
@@ -1705,11 +1713,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'union') {
             // The other mesh is fused into the first part; later parts lose what the fusion already covers.
             if (!target.length) return a;
-            const [{ sides: _, polygons: __, uvs: ___, ...first }, ...rest] = target;
+            const [{ sides: _, polygons: __, uvs: ___, normals: ____, ...first }, ...rest] = target;
             let fused = cut(target[0]);
             const parts = [];
             for (const part of rest) {
-              const { sides: _s, polygons: _p, uvs: _u, ...base } = part;
+              const { sides: _s, polygons: _p, uvs: _u, normals: _n, ...base } = part;
               const { triangles } = boolean('subtract', partPolygons(part), fused);
               if (triangles.length > 4096) fault('RG302', 'This union needs more than 4,096 faces in one part. Use simpler shapes.', node.loc);
               if (triangles.length) parts.push(solid(triangles, base));
@@ -1717,7 +1725,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             return [solid(fused, first), ...parts];
           }
           const parts = target.flatMap(part => {
-            const { sides: _, polygons: __, uvs: ___, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, normals: ____, ...base } = part;
             const triangles = cut(part);
             return triangles.length ? [solid(triangles, base)] : [];
           });
@@ -1731,7 +1739,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           return bent(target, a.joints, b, Number(c.n) / Number(c.d), d, node.loc);
         }
         case 'unwrap': {
-          const solids = transformed(target, point => point);
+          const solids = transformed(target, point => point, false, normal => normal);
           const layout = unwrap(solids.map(part => partPolygons(part)));
           if (!layout) fault('RG302', 'This mesh has too many flat regions to unwrap into one image.', node.loc);
           return solids.map(({ wrapped: _, ...part }, index) => ({ ...part, uvs: layout.uvs[index] }));
@@ -1740,7 +1748,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!Number.isFinite(a) || a <= 0 || a > 1) fault('RG302', 'The share of faces to keep must be above 0 and at most 1.', node.loc);
           if (!Number.isFinite(b) || b <= 0 || b > 1000) fault('RG302', 'The tolerance must be above 0m and at most 1000m.', node.loc);
           return target.map(part => {
-            const { sides: _, polygons: __, uvs: ___, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, normals: ____, ...base } = part;
             const polygons = partPolygons(part);
             const count = polygons.reduce((sum, polygon) => sum + polygon.length - 2, 0);
             if (count > 4096) fault('RG302', 'simplify() takes parts of up to 4,096 triangles.', node.loc);
@@ -1754,7 +1762,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if ([a, b, c].some(factor => !Number.isFinite(factor) || factor < 0.001 || factor > 1000)) {
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
-          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true);
+          return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true, normal => normal.map((value, axis) => value / [a, b, c][axis]));
         case 'paint': {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));

@@ -340,6 +340,11 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
           read(primitive.attributes.TEXCOORD_0, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
         if (coordinates && (coordinates.length !== count * 2 || !coordinates.every(Number.isFinite))) fail('The GLB texture coordinates do not match its vertices.');
         const uvs = coordinates && [];
+        // Stored normals are kept where the file has no skin and no morph targets; a posed or shaped surface turns.
+        const stored = primitive.attributes.NORMAL === undefined || rig || primitive.targets !== undefined ? undefined :
+          read(primitive.attributes.NORMAL, 'VEC3', [5126], 'normals');
+        if (stored && stored.length !== count * 3) fail('The GLB normals do not match its vertices.');
+        const leans = stored && [];
         // Coordinates past 0 to 1 repeat the image when its sampler says so (glTF's default). They are moved and
         // shrunk by whole counts to fit 0 to 1, and the part repeats its images by those counts: the same picture.
         // Any other wrap, or more than 64 repeats, holds the edge texel.
@@ -403,6 +408,11 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         // A mirrored node flips triangle winding; flip it back so faces point outward.
         const determinant = matrix[0] * (matrix[5] * matrix[10] - matrix[6] * matrix[9]) -
           matrix[4] * (matrix[1] * matrix[10] - matrix[2] * matrix[9]) + matrix[8] * (matrix[1] * matrix[6] - matrix[2] * matrix[5]);
+        const axes = [0, 1, 2].map(column => [matrix[column * 4], matrix[column * 4 + 1], matrix[column * 4 + 2]]);
+        const product = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const cofactors = [product(axes[1], axes[2]), product(axes[2], axes[0]), product(axes[0], axes[1])];
+        const turnRows = [0, 1, 2].map(row => cofactors.map(column => column[row] * Math.sign(determinant || 1)));
+        let curved = false;
         const polygons = [];
         for (let at = 0; at < indices.length; at += 3) {
           const picked = indices.slice(at, at + 3);
@@ -414,6 +424,19 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
           if (area > 1e-12) {
             polygons.push([a, b, c]);
             uvs?.push(picked.map(item => [coordinates[item * 2], coordinates[item * 2 + 1]].map(value => Math.min(Math.max(value, 0), 1))));
+            if (leans) {
+              const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]].map(value => value / area);
+              leans.push(picked.map(item => {
+                // A normal turns with the node by the transpose of its inverse: the cross products of its other two axes.
+                const [x, y, z] = [stored[item * 3], stored[item * 3 + 1], stored[item * 3 + 2]];
+                const turned = [0, 1, 2].map(row => turnRows[row][0] * x + turnRows[row][1] * y + turnRows[row][2] * z);
+                const length = Math.hypot(...turned);
+                // A missing or backward normal gives way to the face's own.
+                if (!(length > 1e-12) || turned[0] * cross[0] + turned[1] * cross[1] + turned[2] * cross[2] <= 0) return cross.map(value => Math.round(value * 1e5) / 1e5);
+                return turned.map(value => Math.round(value / length * 1e5) / 1e5);
+              }));
+              if (leans.at(-1).some(lean => Math.hypot(lean[0] - cross[0], lean[1] - cross[1], lean[2] - cross[2]) > 1e-3)) curved = true;
+            }
             bind?.push(picked.map(item => influence[item]));
             for (const target of targets) {
               target.faces.push(picked.map(item => [0, 1, 2].map(row =>
@@ -454,7 +477,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }), ...(opacity && { opacity }),
-            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
+            ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
         }
