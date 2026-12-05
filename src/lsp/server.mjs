@@ -7,7 +7,7 @@ import {
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Diagnostic } from '../diagnostic.mjs';
-import { unusedNames } from '../lint.mjs';
+import { removalFix, unusedNames } from '../lint.mjs';
 import { builtins, soundStatements } from '../builtins.mjs';
 import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
@@ -252,7 +252,20 @@ export function serveLanguage(directory) {
     }
     return workspaceEdit(groups, open);
   }));
-  connection.onCodeAction(params => context(params, (file, open, { error, sources, partialIndex }) => {
+  connection.onCodeAction(params => context(params, (file, open, { error, sources, partialIndex, index, packagePaths }) => {
+    if (index) {
+      const document = open.get(file);
+      if (!document) return [];
+      return unusedNames(index, packagePaths).flatMap(warning => {
+        const marked = params.context.diagnostics.filter(({ code, range }) => code === warning.code && warning.location.file === file &&
+          range.start.line === warning.location.line - 1 && range.start.character === warning.location.column - 1);
+        const fix = marked.length && removalFix(warning, document.getText());
+        if (!fix) return [];
+        const edits = [{ range: fix.range, newText: '' }];
+        if (analyze(open, new Map([[file, TextDocument.applyEdits(document, edits)]])).error) return [];
+        return [{ title: fix.title, kind: CodeActionKind.QuickFix, diagnostics: marked, edit: workspaceEdit(new Map([[file, edits]]), open) }];
+      });
+    }
     if (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(error?.code) || error.location?.file !== file ||
         !params.context.diagnostics.some(diagnostic => diagnostic.code === error.code &&
           diagnostic.range.start.line === error.location.line - 1 &&
