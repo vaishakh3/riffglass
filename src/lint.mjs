@@ -11,11 +11,11 @@ export function unusedNames(index, packagePaths = new Map()) {
   for (const { symbol } of index.bindings()) {
     if (seen.has(symbol)) continue;
     seen.add(symbol);
-    const { name, kind, node, definition, references } = symbol;
-    if (!kinds[kind] || references.length || node.pub || name.startsWith('_') || packagePaths.has(definition.file)) continue;
+    const { name, kind, node, definition, references, writes } = symbol;
+    if (!kinds[kind] || references.length > writes || node.pub || name.startsWith('_') || packagePaths.has(definition.file)) continue;
     found.push({
       code: 'RG801', severity: 'warning', name,
-      message: `The ${kinds[kind]} ${name} is never used.`,
+      message: writes ? `The local ${name} is assigned and never read.` : `The ${kinds[kind]} ${name} is never used.`,
       location: { file: definition.file, line: definition.line, column: definition.column, length: definition.length ?? name.length },
     });
   }

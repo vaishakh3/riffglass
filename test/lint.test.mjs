@@ -17,7 +17,7 @@ function project(t) {
   execFileSync(process.execPath, [cli, 'init', directory, '--template', 'asset']);
   const main = join(directory, 'main.rg');
   const source = 'use "lib.rg"\n' + readFileSync(main, 'utf8')
-    .replace('    let side = merge(railParts)\n', '    let side = merge(railParts)\n    let spare = taken(3m)\n    let _kept = 1m\n')
+    .replace('    let side = merge(railParts)\n', '    let side = merge(railParts)\n    let spare = taken(3m)\n    let _kept = 1m\n    var tally = 0\n    tally = 2\n    var count = 0\n    count = count + 1\n')
     + '\nconst orphan: Length = 2m\nfn helper(a: Length) -> Length { return a }\n';
   writeFileSync(main, source);
   // A private name used only by a `pub` function nobody imports is in use; the `pub` function itself is not reported.
@@ -35,6 +35,7 @@ test('check warns of unused locals, constants and functions, and still succeeds'
   const found = warnings(directory);
   assert.deepEqual(found.map(({ code, name, location: { file, line } }) => [code, name, file, line]), [
     ['RG801', 'spare', 'main.rg', source.split('\n').findIndex(line => line.includes('let spare')) + 1],
+    ['RG801', 'tally', 'main.rg', source.split('\n').findIndex(line => line.includes('var tally')) + 1],
     ['RG801', 'orphan', 'main.rg', source.split('\n').findIndex(line => line.startsWith('const orphan')) + 1],
     ['RG801', 'helper', 'main.rg', source.split('\n').findIndex(line => line.startsWith('fn helper')) + 1],
   ]);
@@ -52,12 +53,13 @@ test('the editor marks an unused name as a warning, and drops it once the name i
   const first = await lsp.diagnostics(uri, 1);
   assert.deepEqual(first.map(({ code, severity, tags, message }) => [code, severity, tags, message]), [
     ['RG801', 2, [1], 'The local spare is never used.'],
+    ['RG801', 2, [1], 'The local tally is assigned and never read.'],
     ['RG801', 2, [1], 'The constant orphan is never used.'],
     ['RG801', 2, [1], 'The function helper is never used.'],
   ]);
   const line = source.split('\n').findIndex(text => text.includes('let spare'));
   assert.deepEqual(first[0].range, { start: { line, character: 8 }, end: { line, character: 13 } });
   await lsp.change(uri, 2, [{ text: source.replace('const orphan: Length = 2m', 'pub const orphan: Length = helper(2m)') }]);
-  assert.deepEqual((await lsp.diagnostics(uri, 2)).map(({ message }) => message), ['The local spare is never used.']);
+  assert.deepEqual((await lsp.diagnostics(uri, 2)).map(({ message }) => message), ['The local spare is never used.', 'The local tally is assigned and never read.']);
   await lsp.close();
 });
