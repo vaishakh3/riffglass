@@ -19,7 +19,7 @@ Riffglass runs on your machine with your user account's permissions. It has no a
 
 ## Local servers
 
-`riffglass studio` and `riffglass mcp --http` listen on 127.0.0.1 only and require a token generated at each launch. The MCP HTTP endpoint also checks the Host and Origin headers. Anyone who can read the token, including other programs running as you, can use the server. Neither server has transport encryption, user identity or isolation between tenants; do not expose them beyond your machine.
+`riffglass studio` and `riffglass mcp --http` listen on 127.0.0.1 only and require a token generated at each launch. The MCP HTTP endpoint also checks the Host and Origin headers. Anyone who can read the token, including other programs running as you, can use the server. A [test](test/hostile-project.test.mjs) sends Studio, with writes and jobs allowed, requests that climb out of the project, follow a link outside, use a rebound host name, an empty origin, an oversized or malformed body or out-of-range sizes, and requires each to be refused with nothing outside the project changed. Neither server has transport encryption, user identity or isolation between tenants; do not expose them beyond your machine.
 
 An MCP client can read the project. It can write source files only with `--allow-write`, and start builds, imports and renders only with `--allow-jobs`. See [MCP](docs/mcp.md).
 

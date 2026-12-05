@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +9,7 @@ import test from 'node:test';
 import { build } from '../src/jobs.mjs';
 import { installPackages } from '../src/packages.mjs';
 import { loadProject } from '../src/project.mjs';
+import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
@@ -218,4 +220,67 @@ test('a project path may not use a name Windows keeps for a device', t => {
   const { root, source } = stranger(t);
   assert.equal(refused(root, source, '"assets/creek-crossing.glb"', '"assets/aux.glb"')?.code, 'RG401');
   assert.equal(refused(root, source, '"assets/creek-crossing.glb"', '"com1/creek.glb"')?.code, 'RG401');
+});
+
+test('Studio, with writes and jobs allowed, refuses requests that try to leave the project or outgrow it', { timeout: 30_000 }, async t => {
+  const { home, root } = stranger(t, 'stage');
+  writeFileSync(join(home, 'secret.rg'), 'const Secret = box(1m, 1m, 1m)\n');
+  const linked = process.platform !== 'win32';
+  if (linked) symlinkSync(join(home, 'secret.rg'), join(root, 'linked.rg'));
+  const studio = await serveStudio(root, { allowWrite: true, allowJobs: true });
+  t.after(() => studio.close());
+  const url = new URL(studio.url);
+  const headers = { Origin: url.origin, 'Content-Type': 'application/json', Authorization: `Bearer ${url.hash.slice(1)}` };
+  const post = async (body, extra = {}) => {
+    const response = await fetch(`${url.origin}/api`, { method: 'POST', headers: { ...headers, ...extra }, body });
+    const reply = await response.text();
+    return { status: response.status, code: reply.startsWith('{') ? JSON.parse(reply).diagnostic?.code : undefined };
+  };
+  const call = (action, input, extra) => post(JSON.stringify({ action, input }), extra);
+  // Sent without a shared connection, so that a refused request that closes its socket cannot fail the next one.
+  const raw = (method, path, extra, body) => new Promise(resolve => {
+    const outgoing = httpRequest({ host: '127.0.0.1', port: url.port, method, path, agent: false, headers: { ...headers, ...extra } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    outgoing.on('error', error => resolve(error.code));
+    if (typeof body === 'function') body(outgoing);
+    else outgoing.end(body);
+  });
+
+  const source = await (await fetch(`${url.origin}/api`, {
+    method: 'POST', headers, body: JSON.stringify({ action: 'source', input: { path: 'main.rg' } }),
+  })).json();
+  const revision = source.data.sha256;
+  const paths = ['../secret.rg', join(home, 'secret.rg').replace(/\\/g, '/'), 'riffglass.json', 'con.rg', ...(linked ? ['linked.rg'] : [])];
+  for (const path of paths) {
+    assert.deepEqual(await call('source', { path }), { status: 400, code: 'RG401' }, path);
+    assert.deepEqual(await call('edit_apply', { path, expectedSha256: revision, text: 'const X = 1' }), { status: 400, code: 'RG401' }, path);
+  }
+  for (const [what, action, input] of [
+    ['a huge picture', 'preview', { target: 'KineticSignal', frame: 0, width: 100_000, height: 100_000 }],
+    ['a frame far past the end', 'preview', { target: 'KineticSignal', frame: 1e15, width: 16, height: 16 }],
+    ['a billion waveform bins', 'waveform', { target: 'KineticSignal', bins: 1e9 }],
+    ['an output path of its own', 'job_start', { kind: 'render', target: 'KineticSignal', output: '../outside/film.mp4' }],
+    ['an unknown job', 'job_start', { kind: '../build', target: 'KineticSignal' }],
+  ]) assert.deepEqual(await call(action, input), { status: 400, code: 'RG420' }, what);
+  assert.equal((await post('{')).status, 400);
+  assert.equal((await post('['.repeat(500_000) + ']'.repeat(500_000))).status, 400);
+  assert.equal((await post('{"action":"project","input":{"__proto__":{"admin":true}}}')).code, 'RG420');
+  assert.equal((await call('project', {}, { 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await call('project', {}, { Origin: 'null' })).status, 403);
+  assert.equal((await call('source', { path: 'x'.repeat(3_000_000) })).status, 413);
+  // A page whose name has been pointed at 127.0.0.1 (DNS rebinding) sends its own name as the host.
+  assert.equal(await raw('GET', '/', { Host: `attacker.example:${url.port}` }), 403);
+  assert.equal(await raw('POST', '/api', { Host: `attacker.example:${url.port}` }, '{"action":"project","input":{}}'), 403);
+  const chunked = await raw('POST', '/api', { 'Transfer-Encoding': 'chunked' }, outgoing => {
+    for (let index = 0; index < 30; index++) outgoing.write('x'.repeat(100_000));
+    outgoing.end();
+  });
+  assert.ok([400, 413, 'ECONNRESET', 'EPIPE'].includes(chunked), String(chunked));
+  assert.equal(await raw('GET', '/%2e%2e/%2e%2e/secret.rg', { Host: url.host }), 404);
+
+  assert.deepEqual(readdirSync(join(home, 'outside')), []);
+  assert.equal(readFileSync(join(home, 'secret.rg'), 'utf8'), 'const Secret = box(1m, 1m, 1m)\n');
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), source.data.text);
 });
