@@ -82,6 +82,8 @@ test('supports nested Option and Result plus bounded generic collections', () =>
   assert.deepEqual(evaluate(source, 'Inferred'), { variant: 'Some', values: [7] });
   assert.throws(() => evaluate('const Output = Option.None()'), { code: 'RG203' });
   assert.throws(() => evaluate('const Output: Result<Int> = Result.Ok(1)'), { code: 'RG203' });
+  assert.throws(() => evaluate('enum Mode { Ready(n: Int), Waiting }\nconst Output = Mode.Waiting'),
+    { code: 'RG203', message: 'A variant of Mode is written with parentheses, such as Mode.Waiting().' });
 });
 
 test('requires named gameplay sounds and keeps media reads outside ticks', () => {

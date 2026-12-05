@@ -25,6 +25,7 @@ export class SymbolIndex {
   #nodes = new WeakMap();
   #files = new Map();
   modules = new Map();
+  imports = [];
 
   #add(loc, entry) {
     if (!this.#files.has(loc.file)) this.#files.set(loc.file, new Map());
@@ -46,6 +47,10 @@ export class SymbolIndex {
     symbol.references.push(loc);
     if (write) symbol.writes++;
     this.#add(loc, { symbol, type });
+  }
+
+  uses(node, file) {
+    this.imports.push({ node, file });
   }
 
   detail(loc, type, unit) {
