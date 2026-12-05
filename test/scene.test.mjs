@@ -1429,6 +1429,74 @@ test('a running 3D game redraws only when something in view changes', { skip: !p
   assert.deepEqual(errors, []);
 });
 
+test('a running 3D game draws the shadows of a lamp that shines all round, and moves them with the player', { skip: !process.env.RIFFGLASS_CHROME, timeout: 90_000 }, async t => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const errors = [];
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  // The same game twice, the lamp casting and not; each is started, read, moved and read again.
+  const play = async shadows => {
+    const root = workspace(t);
+    const source = readFileSync(join(root, 'main.rg'), 'utf8');
+    assert.ok(source.includes(plain));
+    writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sunStrength = 0, skyStrength = 0.15)
+      .withLamp(point3(-3m, 1.2m, 0.5m), "#ffffff", 30, 14m${shadows ? ', 1' : ''})`));
+    const project = loadProject(root);
+    const game = build(project, project.target('DockingBay'));
+    const page = await browser.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.goto(pathToFileURL(join(root, game.output)).href);
+    await page.waitForSelector('canvas[data-renderer="webgl2"]');
+    await page.getByRole('button', { name: 'Start' }).click();
+    const after = async ticks => {
+      const tick = () => Number(document.querySelector('#ticks').textContent.replace('Tick ', ''));
+      const from = await page.evaluate(tick);
+      await page.waitForFunction(until => Number(document.querySelector('#ticks').textContent.replace('Tick ', '')) >= until, from + ticks);
+    };
+    const shot = async () => {
+      const png = await page.locator('canvas').screenshot();
+      if (process.env.RIFFGLASS_KEEP) writeFileSync(`${process.env.RIFFGLASS_KEEP}-${shadows ? 'cast' : 'open'}-${shots++}.png`, png);
+      return pngPixels(png);
+    };
+    await after(5);
+    const still = await shot();
+    await page.getByRole('button', { name: 'Right', exact: true }).click();
+    await after(40);
+    const moved = await shot();
+    const size = await page.locator('canvas').evaluate(canvas => [canvas.clientWidth, canvas.clientHeight]);
+    await page.close();
+    return { still, moved, size };
+  };
+  let shots = 0;
+  const [open, cast] = [await play(false), await play(true)];
+  assert.deepEqual(cast.size, open.size);
+  const [width, height] = open.size;
+  // Shadow only takes light away: pixels the casting lamp leaves darker, and none it leaves brighter.
+  const compare = (without, shadowed) => {
+    const dark = new Set();
+    let bright = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const [a, b] = [without(x, y), shadowed(x, y)];
+      const change = Math.max(...[0, 1, 2].map(channel => a[channel] - b[channel]));
+      const gain = Math.max(...[0, 1, 2].map(channel => b[channel] - a[channel]));
+      if (change > 12) dark.add(y * width + x);
+      if (gain > 12) bright++;
+    }
+    return { dark, bright };
+  };
+  const [before, afterMove] = [compare(open.still, cast.still), compare(open.moved, cast.moved)];
+  for (const [name, { dark, bright }] of [['at the start', before], ['after the move', afterMove]]) {
+    assert.ok(dark.size > width * height * 0.002, `${name}: ${dark.size} of ${width * height} pixels are in the lamp's shadow`);
+    assert.ok(bright < width * height * 0.001, `${name}: ${bright} pixels are brighter with the lamp casting`);
+  }
+  const shifted = [...afterMove.dark].filter(pixel => !before.dark.has(pixel)).length;
+  assert.ok(shifted > 20, `the shadow moved with the player: ${shifted} newly shadowed pixels`);
+  if (process.env.RIFFGLASS_KEEP) console.log('LAMPGAME', width, height, before.dark.size, before.bright, afterMove.dark.size, afterMove.bright, shifted);
+  assert.deepEqual(errors, []);
+});
+
 test('shows a lighter mesh beyond each authored distance, by the camera the picture is drawn from', t => {
   const root = workspace(t);
   const scene = (view, node = 'ball') => `scene3d([${node}], ${view}, background = "#000000")`;
