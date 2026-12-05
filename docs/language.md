@@ -113,7 +113,7 @@ fn total(tree: Tree) -> Int {
 }
 ```
 
-At most 64 calls can be running inside one another; one more is `RG303`. That is deep enough for any tree that fits in the evaluation budget, and not for stepping through a long list one call per item: use `for` for that. Every call still spends the evaluation budget, so a recursion that never stops ends with `RG303` as a loop would. A mesh operation spends the budget too, one unit for every 8 faces of the mesh it is called on, so one constant can put about 4 million faces through operations before `RG303`; split a heavier build across constants. A recipe (`asset`) may call itself the same way, and a function and a recipe may call each other. A constant, a video, a game or a system that depends on itself is `RG201`.
+At most 64 calls can be running inside one another; one more is `RG303`. That is deep enough for any tree that fits in the evaluation budget, and not for stepping through a long list one call per item: use `for` for that. Every call still spends the evaluation budget, so a recursion that never stops ends with `RG303` as a loop would. A mesh operation spends the budget too, one unit for every 8 faces of the mesh it is called on, and a built-in that makes a mesh spends the same for the mesh it returns. One export can therefore make and work on about 4 million faces in all before `RG303`; the budget starts again for each export. A recipe (`asset`) may call itself the same way, and a function and a recipe may call each other. A constant, a video, a game or a system that depends on itself is `RG201`.
 
 ### Author inspector controls
 

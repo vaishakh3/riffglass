@@ -31,6 +31,6 @@ An MCP client can read the project. It can write source files only with `--allow
 ## Known gaps
 
 - No independent security review has been done.
-- A project can still use a lot of memory. One constant that builds mesh without end is stopped at about 1 GiB (measured once, on Linux); several such constants in one project add up, and nothing caps the total.
+- A project can still use a lot of memory. The work budget is per export: one export that builds mesh without end was stopped at between 1 and 2.4 GiB (three projects, measured once each on Linux), and a project of twelve heavy exports built to the end at 3 GiB. Nothing caps the total across exports.
 - Package archives given to `riffglass deps` and inputs above the documented size limits are not in the damaged-input tests.
 - Desktop game packages are for development and internal testing: macOS packages carry an ad-hoc signature only, Windows packages are unsigned, and none is notarized.
