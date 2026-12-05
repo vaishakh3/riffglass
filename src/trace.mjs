@@ -44,8 +44,7 @@ function rallyWorld(game, evaluator) {
   };
 }
 
-// `first` and `last` are ticks counted from 1. With a `limit`, a span left open ends after that many ticks and a longer one is refused.
-export function trace(project, name, inputPath, { first = 1, last, limit } = {}) {
+function scripted(project, name, inputPath) {
   const { value: game, evaluator } = project.game(name);
   const rally = game.kind !== 'grid' && game.kind !== 'stage';
   let script;
@@ -57,6 +56,28 @@ export function trace(project, name, inputPath, { first = 1, last, limit } = {})
     script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
   }
   const total = validateCommands(script?.commands);
+  return { game, evaluator, rally, script, total };
+}
+
+// The scene a game shows once `tick` ticks of the script have been played; tick 0 is the start. A failing step is reported as it is in a trace.
+export function sceneAt(project, name, inputPath, tick) {
+  const { game, evaluator, rally, script, total } = scripted(project, name, inputPath);
+  if (!Number.isSafeInteger(tick) || tick < 0 || tick > total) throw new Diagnostic('RG405', `Choose a tick from 0 to ${total}.`);
+  const world = rally ? core.makeRace(game, evaluator) : core.makeAuthoredGame(game, evaluator);
+  let played = 0;
+  for (const { ticks: count, keys } of script.commands) {
+    const input = rally ? rallyInput(new Set(keys)) : Object.fromEntries(keys.map(key => [key, true]));
+    for (let index = 0; index < count && played < tick; index++, played++) world.step(input);
+  }
+  const now = world.snapshot();
+  if (rally) return { kind: 'race', game, state: now };
+  if (game.kind === 'stage') return now.scene;
+  return { kind: 'grid', width: game.width, height: game.height, tiles: now.tiles.map(({ x, y, color }) => [x, y, color]) };
+}
+
+// `first` and `last` are ticks counted from 1. With a `limit`, a span left open ends after that many ticks and a longer one is refused.
+export function trace(project, name, inputPath, { first = 1, last, limit } = {}) {
+  const { game, evaluator, rally, script, total } = scripted(project, name, inputPath);
   last ??= limit ? Math.min(total, first + limit - 1) : total;
   if (![first, last].every(Number.isSafeInteger) || first < 1 || last < first || last > total) {
     throw new Diagnostic('RG405', `Choose a first and last tick from 1 to ${total}, the first no later than the last.`);
