@@ -15,7 +15,7 @@ function stateDigest(snapshot) {
   return hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
 }
 
-function validateCommands(commands) {
+export function validateCommands(commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > maximumTicks) {
     throw new Diagnostic('RG405', 'A game input script needs a non-empty commands array.');
   }

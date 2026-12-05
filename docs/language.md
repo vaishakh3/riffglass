@@ -418,6 +418,28 @@ riffglass capture DockingBay --input session.inputs.json --out takes/final.take
 
 The capture prints the path to a checkpointed replay. Verify it with `riffglass replay DockingBay <replay-path>`. A Rally run offers **Download take** and **Download replay** directly when paused or finished. Verify `run.replay.json` against the game and build that recorded it. [Agent capture and replay jobs](mcp.md#build-import-capture-and-render)
 
+### Trace a game tick by tick
+
+`riffglass trace Switchyard --input solve.json` plays a grid or stage game through an input script without a browser and prints what each tick did:
+
+```text
+tick 8  keys action
+  south  false → true
+  event main.rg#GateOpened {"moves":6}
+tick 9  keys up
+  y  6 → 5
+  moves  6 → 7
+ticks 17 to 24  no change
+Step time: median 1.352 ms, 95% within 2.242 ms, slowest 2.456 ms at tick 16; a tick has 125.000 ms.
+```
+
+- Each state field that changed is named by its path, such as `crew[1].hp`, with its value before and after.
+- `--range 8:9` prints only those ticks, counted from 1; the game still plays from its start to reach them.
+- If a step stops with an error, the trace ends at that tick with the error, where in the source it arose and the state the step was given, and the command exits with status 1.
+- `--json` gives the same as data, with the state before the first printed tick and after the last.
+
+The step time is the time the game's own rule and drawing code took in Node.js on this machine. It varies from run to run and is not the frame time of the game in a browser. A rally game has no step rule and cannot be traced. Sounds played and the HUD are not printed.
+
 ### Save progress
 
 Set `saveVersion = 1` in a grid or 3D game declaration to display **Save progress** in its standalone player. Players can save to the browser or download a portable `.rgsave` file. Restoring pauses at the saved tick with the layout evaluated from the saved state. Each browser save retains the previous valid checkpoint for recovery. Save files also work when a browser blocks local storage.
