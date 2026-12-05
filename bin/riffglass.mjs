@@ -52,7 +52,7 @@ Options:
   --check                Check formatting, render settings or credits without writes
   --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
-  --input <path>         Use a project-relative JSON input script for grid or 3D capture, or for trace
+  --input <path>         Use a project-relative JSON input script for grid or 3D capture, or for trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Set the number of images to import
   --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001

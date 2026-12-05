@@ -828,9 +828,9 @@ function showInspector() {
     panel.append(linked);
   }
   // A trace only reads, so its button and the script it plays stay when jobs are off.
-  get('job-actions').hidden = !project.capabilities.runJobs && !(stage || grid);
+  get('job-actions').hidden = !project.capabilities.runJobs && type !== 'Game';
   get('job-primary').hidden = !project.capabilities.runJobs;
-  get('job-trace').hidden = !(stage || grid);
+  get('job-trace').hidden = type !== 'Game';
   get('job-primary').textContent = type === 'Video' ? 'Render' : 'Build';
   get('job-primary').disabled = type === 'Video' && !targetInfo;
   get('job-capture').hidden = type !== 'Game' || !project.capabilities.runJobs;
@@ -1612,22 +1612,22 @@ async function showTrace(first = 1) {
   if (!selected || actionPending) return;
   actionPending = true;
   try {
-    const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, input: get('script').value, first });
+    const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, ...(!get('script-field').hidden && { input: get('script').value }), first });
     const rows = [];
     let quiet = [];
     const flush = () => {
       if (quiet.length) rows.push(make('li', quiet.length === 1 ? `Tick ${quiet[0]}: no change` : `Ticks ${quiet[0]} to ${quiet.at(-1)}: no change`, 'quiet'));
       quiet = [];
     };
-    const head = (tick, keys) => {
+    const head = (tick, keys, through) => {
       const row = make('li');
-      row.append(make('strong', `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
+      row.append(make('strong', through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
       return row;
     };
-    for (const { tick, keys, changes, events } of ticks) {
+    for (const { tick, through, keys, changes, events } of ticks) {
       if (!changes.length && !events.length) { quiet.push(tick); continue; }
       flush();
-      const row = head(tick, keys);
+      const row = head(tick, keys, through);
       const list = make('dl');
       for (const { field, before, after } of changes) list.append(make('dt', field), make('dd', `${traced(before)} → ${traced(after)}`));
       for (const { id, fields } of events) list.append(make('dt', 'event'), make('dd', `${id} ${JSON.stringify(fields)}`));

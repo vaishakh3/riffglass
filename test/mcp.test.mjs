@@ -671,6 +671,19 @@ test('lets an agent bundle, pin and inspect a reusable source package', async t 
   }
 });
 
+test('lets a read-only agent trace a rally game with no script', async t => {
+  const directory = workspace(t, 'rover-rally');
+  const { success, close } = await connect(modern, directory);
+  try {
+    const traced = await success('trace', { target: 'TimeTrial2D', first: 495, last: 496 });
+    assert.equal(traced.kind, 'rally');
+    assert.deepEqual(traced.ticks.map(({ tick, keys, changes }) => [tick, keys, changes.map(({ field }) => field)]),
+      [[495, ['up'], ['z', 'finishTick', 'speed']], [496, ['up'], []]]);
+  } finally {
+    await close();
+  }
+});
+
 test('lets a read-only agent trace a game tick by tick and refuses a script outside the project', async t => {
   const directory = workspace(t, 'game');
   const { call, success, close } = await connect(modern, directory);

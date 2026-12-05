@@ -70,9 +70,40 @@ test('trace plays a stage game and refuses a rally game, a bad range and a missi
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, new RegExp(code), args.join(' '));
   }
+});
+
+test('trace drives a rally game: its own straight run with no script, or a script of drive, steer and boost keys', t => {
   const rally = fresh(t, 'rover-rally');
-  const refused = run(rally, 'trace', 'TimeTrial3D', '--input', 'solve.json');
-  assert.match(refused.stderr, /RG404/);
+  const straight = JSON.parse(run(rally, 'trace', 'TimeTrial3D', '--json').stdout);
+  assert.equal(straight.kind, 'rally');
+  assert.equal(straight.input, undefined);
+  assert.deepEqual(straight.state, { x: 0, z: 0, next: 1, finishTick: null, speed: 0 });
+  assert.deepEqual(straight.ticks[0].changes, [{ field: 'z', before: 0, after: 2 }, { field: 'speed', before: 0, after: 100 }]);
+  const passed = straight.ticks.flatMap(({ events }) => events);
+  assert.deepEqual(passed.map(({ id, fields }) => [id, fields.number]), [1, 2, 3, 4, 5].map(number => ['main.rg#CheckpointPassed', number]));
+  assert.equal(straight.end.finishTick, 495);
+  // The capture drives the same way, so the take it wrote finishes on the same tick.
+  const captured = JSON.parse(run(rally, 'capture', 'TimeTrial3D', '--out', 'takes/again.take', '--json').stdout);
+  assert.equal(captured.finishTick, straight.end.finishTick);
+
+  const text = run(rally, 'trace', 'TimeTrial3D').stdout.trim().split('\n');
+  assert.equal(text[0], 'TimeTrial3D · rally game · 60 ticks a second · ticks 1 to 540');
+  assert.match(text[1], /^ticks 1 to \d+  keys up$/);
+  assert.equal(text[2], `  z  0 → ${straight.ticks[Number(/to (\d+)/.exec(text[1])[1]) - 1].changes[0].after}`);
+  assert.ok(text.includes('  finishTick  null → 495'));
+  assert.equal(text.length, 40, 'steady driving is folded');
+
+  writeFileSync(join(rally, 'drive.json'), JSON.stringify({ commands: [
+    { ticks: 30, keys: ['up', 'action'] }, { ticks: 20, keys: ['up', 'right'] }, { ticks: 200, keys: ['down'] }, { ticks: 30, keys: [] },
+  ] }));
+  const driven = JSON.parse(run(rally, 'trace', 'TimeTrial2D', '--input', 'drive.json', '--json').stdout);
+  assert.equal(driven.total, 280);
+  assert.equal(driven.ticks[29].changes.find(({ field }) => field === 'speed').after, 3000, 'boost gathers 6 m/s over a second');
+  assert.ok(driven.ticks[49].changes.find(({ field }) => field === 'x').after > 0, 'right steers to +x');
+  assert.equal(driven.end.z, 0, 'reversing stops at the start line');
+  assert.equal(driven.end.speed, 0);
+  const part = JSON.parse(run(rally, 'trace', 'TimeTrial2D', '--input', 'drive.json', '--range', '31:50', '--json').stdout);
+  assert.deepEqual(part.ticks.map(({ changes }) => changes), driven.ticks.slice(30, 50).map(({ changes }) => changes));
 });
 
 test('a step that fails ends the trace at that tick with the error and the state it was given', t => {
