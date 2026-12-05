@@ -478,6 +478,34 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       color = vec4(sum / 256.0, 1.0);
     }
   `;
+  // Mirrors the backdrop fill in drawScene3d(): the displayed color of the sky image along this pixel's line of sight.
+  const skyShown = `
+    uniform sampler2D skyImage;
+    uniform vec3 skyLight;
+    uniform float exposure;
+    uniform vec3 forward;
+    uniform vec3 right;
+    uniform vec3 up;
+    uniform vec2 projection;
+    uniform vec2 frame;
+    uniform bool perspective;
+    vec3 skyShown() {
+      vec2 across = gl_FragCoord.xy / frame * 2.0 - 1.0;
+      vec3 d = perspective ? normalize(forward + right * across.x / projection.x + up * across.y / projection.y) : forward;
+      vec2 at = vec2(abs(d.x) + abs(d.z) < 1e-6 ? 0.5 : atan(d.x, -d.z) / 6.283185307179586 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
+      return clamp(toneMap(skyLight * toLinear(textureLod(skyImage, at, 0.0).rgb) * exposure), 0.0, 1.0);
+    }
+  `;
+  const skyNames = ['skyImage', 'skyLight', 'exposure', 'forward', 'right', 'up', 'projection', 'frame', 'perspective', 'tone'];
+  const backdropFragment = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    out vec4 color;
+    ${conversions}
+    ${toneCurve}
+    ${skyShown}
+    void main() { color = vec4(toSRGB(skyShown()), 1.0); }
+  `;
   const joinFragment = `#version 300 es
     precision highp float;
     precision highp sampler2D;
@@ -485,9 +513,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform sampler2D levels[5];
     uniform float strength;
     uniform vec3 backdrop;
+    uniform bool shown;
     out vec4 color;
     ${conversions}
     ${toneCurve}
+    ${skyShown}
     vec3 spill(sampler2D level, float size) {
       vec2 last = vec2(textureSize(level, 0) - 1);
       vec2 at = clamp(gl_FragCoord.xy / size - 0.5, vec2(0.0), last);
@@ -502,7 +532,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 added = (spill(levels[0], 2.0) + spill(levels[1], 4.0) + spill(levels[2], 8.0) + spill(levels[3], 16.0) + spill(levels[4], 32.0)) / 5.0 * strength;
       vec4 lit = texelFetch(scene, ivec2(gl_FragCoord.xy), 0);
       vec3 covered = lit.a > 0.0 ? toneMap(lit.rgb / lit.a + added) : vec3(0.0);
-      color = vec4(toSRGB(clamp(mix(backdrop + toneMap(added), covered, lit.a), 0.0, 1.0)), 1.0);
+      color = vec4(toSRGB(clamp(mix((shown ? skyShown() : backdrop) + toneMap(added), covered, lit.a), 0.0, 1.0)), 1.0);
     }
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
@@ -563,14 +593,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   };
   const shadowPass = later(() => link(shadowVertex, shadowFragment, frameNames));
   const spotPass = later(() => link(spotVertex, spotFragment, spotNames));
+  const backdropPass = later(() => {
+    const pass = link(screenVertex, backdropFragment, skyNames);
+    gl.useProgram(pass[0]);
+    gl.uniform1i(pass[1].skyImage, 14);
+    return pass;
+  });
   const floats = Boolean(gl.getExtension('EXT_color_buffer_float'));
   const bloomPasses = later(() => {
     const passes = [link(screenVertex, halveFragment, ['source', 'threshold']),
       link(screenVertex, spreadFragment, ['source', 'direction']),
-      link(screenVertex, joinFragment, ['scene', 'levels', 'strength', 'backdrop', 'tone'])];
+      link(screenVertex, joinFragment, ['scene', 'levels', 'strength', 'backdrop', 'shown', ...skyNames])];
     gl.useProgram(passes[2][0]);
     gl.uniform1i(passes[2][1].scene, 0);
     gl.uniform1iv(passes[2][1].levels, [2, 3, 4, 5, 6]);
+    gl.uniform1i(passes[2][1].skyImage, 14);
     return passes;
   });
   let glare;
@@ -789,6 +826,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     const glow = light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
     const sceneFrame = glow?.frame ?? null;
+    // The camera, light and tone a pass needs to show the sky image; the image itself stays bound on unit 14.
+    const showSky = names => {
+      gl.uniform3fv(names.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength * light.image.strength));
+      gl.uniform1f(names.exposure, light.exposure ?? 1);
+      gl.uniform3fv(names.forward, forward);
+      gl.uniform3fv(names.right, right);
+      gl.uniform3fv(names.up, up);
+      gl.uniform2f(names.projection, focal * canvas.height / canvas.width, focal);
+      gl.uniform2f(names.frame, canvas.width, canvas.height);
+      gl.uniform1i(names.perspective, perspective ? 1 : 0);
+      gl.uniform1i(names.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
+    };
     const groups = Map.groupBy(objects, object => object.mesh);
     const batches = [];
     const batchOf = new Map();
@@ -834,6 +883,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (light.image) {
         gl.uniform1f(uniforms.skyBlur, bindSky(light.image.texture));
         gl.activeTexture(gl.TEXTURE0);
+        if (light.image.shown && !glow) {
+          const [backdrop, names] = backdropPass();
+          gl.useProgram(backdrop);
+          showSky(names);
+          gl.bindVertexArray(null);
+          gl.disable(gl.DEPTH_TEST);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.enable(gl.DEPTH_TEST);
+          gl.useProgram(program);
+        }
       }
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
@@ -851,7 +910,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     let triangles = 0;
-    let calls = 0;
+    let calls = light?.image?.shown && !glow ? 1 : 0;
     if (sunFrame) {
       const frame = sunFrame;
       const place = (names, { center, radius, deep }) => {
@@ -1045,6 +1104,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1f(joinUniforms.strength, light.bloom.strength);
       gl.uniform3fv(joinUniforms.backdrop, rgb(background).map(toLinear));
       gl.uniform1i(joinUniforms.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
+      gl.uniform1i(joinUniforms.shown, light.image?.shown ? 1 : 0);
+      if (light.image?.shown) showSky(joinUniforms);
       pass(null, glow.resolved);
       gl.enable(gl.DEPTH_TEST);
       gl.useProgram(program);
