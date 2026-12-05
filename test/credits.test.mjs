@@ -97,3 +97,15 @@ test('a film delivery names the project license in its manifest', t => {
   assert.deepEqual(JSON.parse(readFileSync(join(root, delivered.manifest), 'utf8')).legal, { license: 'CC-BY-SA-4.0' });
   assert.equal(film().deliver({ audioOnly: true }).reusedDelivery, true);
 });
+
+test('a delivered MP4 carries the copyright line', { skip: !process.env.RIFFGLASS_MEDIA_TEST && 'set RIFFGLASS_MEDIA_TEST' }, t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-credits-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'motion');
+  const path = join(root, 'riffglass.json');
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), license: 'CC-BY-4.0', author: 'Asha "Ash" Rao; = x' }));
+  const project = openProject(root);
+  const delivered = project.film(project.targets().find(target => target.kind === 'film').name).deliver({ size: '160x90' });
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format_tags=copyright', '-of', 'json', join(root, delivered.output)], { encoding: 'utf8' });
+  assert.equal(JSON.parse(probe.stdout).format.tags.copyright, 'Asha "Ash" Rao; = x, CC-BY-4.0');
+});

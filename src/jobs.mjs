@@ -507,7 +507,8 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
         '-i', audioFile, '-vf', encodeColorFilter(timeline),
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
         '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-        '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart', temporary,
+        '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart',
+        ...(copyrightLine(plan.legal) ? ['-metadata', `copyright=${copyrightLine(plan.legal)}`] : []), temporary,
       ], { encoding: 'utf8' });
       if (result.error?.code === 'ENOENT') throw new Diagnostic('RG407', 'MP4 needs FFmpeg on PATH. Reuse the frames with render --png-only or install FFmpeg with libx264.');
       if (result.error || result.status !== 0) {
