@@ -3,10 +3,11 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createConnection, TextDocuments, TextDocumentSyncKind, PositionEncodingKind,
-  CompletionItemKind, SymbolKind, DiagnosticSeverity, CodeActionKind, ResponseError, LSPErrorCodes,
+  CompletionItemKind, SymbolKind, DiagnosticSeverity, DiagnosticTag, CodeActionKind, ResponseError, LSPErrorCodes,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Diagnostic } from '../diagnostic.mjs';
+import { unusedNames } from '../lint.mjs';
 import { builtins, soundStatements } from '../builtins.mjs';
 import { parse } from '../parser.mjs';
 import { loadProject, version } from '../project.mjs';
@@ -104,7 +105,7 @@ export function serveLanguage(directory) {
     timer = undefined;
     const open = openSources();
     if (!open.size && !published.size) return;
-    const { error, sources, packagePaths } = analyze(open);
+    const { error, sources, packagePaths, index } = analyze(open);
     const current = new Map();
     const add = (file, diagnostic) => {
       const uri = open.get(file)?.uri ?? uriFor(packagePaths?.get(file) ?? file);
@@ -117,6 +118,15 @@ export function serveLanguage(directory) {
       }]);
     };
     if (error) add(error.location?.file ?? 'riffglass.json', error);
+    // Unused names are reported only for a project that compiles, and only in files open in the editor.
+    for (const { code, message, location } of index ? unusedNames(index, packagePaths) : []) {
+      const document = open.get(location.file);
+      if (!document) continue;
+      current.set(document.uri, [...current.get(document.uri) ?? [], {
+        range: locationRange(location, document), severity: DiagnosticSeverity.Warning,
+        source: 'riffglass', code, message, tags: [DiagnosticTag.Unnecessary],
+      }]);
+    }
     for (const [file, document] of open) {
       if (sources.has(file)) continue;
       try {

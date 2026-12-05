@@ -1,3 +1,4 @@
+import { warnings } from '../lint.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
@@ -157,9 +158,13 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       args => result(lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
-    tool(server, 'riffglass_check', 'Check project source or preflight one target. Video inspection includes nested overlays and mask definitions.',
+    tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used. Video inspection includes nested overlays and mask definitions.',
       z.strictObject({ target: targetName.optional() }), readOnly,
-      ({ target }) => result(target ? project.inspect(target) : project.describe()));
+      ({ target }) => {
+        if (target) return result(project.inspect(target));
+        const unused = warnings(project.root);
+        return result({ ...project.describe(), ...(unused.length ? { warnings: unused } : {}) });
+      });
     tool(server, 'riffglass_subtitles', 'Read a page of exact, timeline-relative subtitle cues for a checked video target.',
       targetInput.extend({ offset: z.number().int().min(0).max(4096).default(0), limit: z.number().int().min(1).max(128).default(64) }),
       readOnly, ({ target, offset, limit }) => result(project.subtitles(target, offset, limit)));

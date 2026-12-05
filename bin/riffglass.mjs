@@ -8,6 +8,7 @@ import { core, loadProject, version } from '../src/project.mjs';
 import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderWebGL, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
 import { creditReport, creditText } from '../src/credits.mjs';
+import { warnings, warningText } from '../src/lint.mjs';
 import { initializeProject, templateDirectory, templateNames } from '../src/templates.mjs';
 
 const template = templateDirectory('rover-rally');
@@ -307,10 +308,11 @@ try {
             shots = core.timeline(plan.value).shots.map(({ name, start, end }) => ({ name, start: core.show(start), end: core.show(end) }));
           }
           const exports = name ? [name] : [...project.program.exports.keys()];
-          report({ exports, ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}),
+          const unused = warnings(project.root);
+          report({ exports, ...(unused.length ? { warnings: unused } : {}), ...(plan ? { inputs: plan.inputs, fingerprint: plan.fingerprint } : {}),
             ...(item?.type === 'Mesh' ? { asset: describeAsset(plan.value), parameters: plan.parameters } : {}),
             ...(shots?.length ? { shots } : {}),
-          }, [`Checked ${exports.join(', ')}`, ...(shots ?? []).map(({ name, start, end }) => `shot ${name}  ${start}s–${end}s`)].join('\n'));
+          }, [...(unused.length ? [warningText(unused)] : []), `Checked ${exports.join(', ')}`, ...(shots ?? []).map(({ name, start, end }) => `shot ${name}  ${start}s–${end}s`)].join('\n'));
           break;
         }
         case 'build': {
