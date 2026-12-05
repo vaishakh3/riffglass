@@ -136,12 +136,13 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform bool shadowed;
     uniform int spotCaster;
     uniform highp sampler2DShadow spotDepths;
-    uniform vec3 spotAt;
-    uniform vec3 spotToward;
-    uniform vec3 spotRight;
-    uniform vec3 spotUp;
+    // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
+    uniform vec3 spotAt[4];
+    uniform vec3 spotToward[4];
+    uniform vec3 spotRight[4];
+    uniform vec3 spotUp[4];
     // spread, reach, size, strength
-    uniform vec4 spotShape;
+    uniform vec4 spotShape[4];
     uniform bool foggy;
     uniform vec3 lampAt[8];
     uniform vec3 lampLight[8];
@@ -204,26 +205,31 @@ ${conversions}    // The even share of the nine texels around one, in four looku
     }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
     float spotOpen(int i, vec3 point, vec3 normal) {
-      if (i != spotCaster) return 1.0;
-      float size = spotShape.z;
-      float near = spotShape.y / 1000.0;
-      float first = dot(point - spotAt, spotToward);
+      int slot = spotSlot(i);
+      if (slot < 0) return 1.0;
+      vec4 shape = spotShape[slot];
+      float size = shape.z;
+      float near = shape.y / 1000.0;
+      float first = dot(point - spotAt[slot], spotToward[slot]);
       if (first <= near) return 1.0;
-      vec3 offset = point + normal * (first * spotShape.x / size * 4.0) - spotAt;
-      float along = dot(offset, spotToward);
+      vec3 offset = point + normal * (first * shape.x / size * 4.0) - spotAt[slot];
+      float along = dot(offset, spotToward[slot]);
       if (along <= near) return 1.0;
-      vec2 base = floor((vec2(dot(offset, spotRight), dot(offset, spotUp)) / (along * spotShape.x) * 0.5 + 0.5) * size);
-      float reference = along / spotShape.y * (1.0 - 1.0 / size);
-      if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)))) return 1.0 - spotShape.w * (1.0 - nine(spotDepths, base, size, reference));
+      vec2 base = floor((vec2(dot(offset, spotRight[slot]), dot(offset, spotUp[slot])) / (along * shape.x) * 0.5 + 0.5) * size);
+      float reference = along / shape.y * (1.0 - 1.0 / size);
+      int grid = max(spotGrid, 1);
+      vec2 corner = vec2(slot % grid, slot / grid) * size;
+      float whole = size * float(grid);
+      if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)))) return 1.0 - shape.w * (1.0 - nine(spotDepths, base + corner, whole, reference));
       float open = 0.0;
       for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
           vec2 at = base + vec2(dx, dy);
           bool outside = any(lessThan(at, vec2(0.0))) || any(greaterThanEqual(at, vec2(size)));
-          open += outside ? 1.0 : texture(spotDepths, vec3((at + 0.5) / size, reference));
+          open += outside ? 1.0 : texture(spotDepths, vec3((at + corner + 0.5) / whole, reference));
         }
       }
-      return 1.0 - spotShape.w * (1.0 - open / 9.0);
+      return 1.0 - shape.w * (1.0 - open / 9.0);
     }
 ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone cosine, inner cosine, 1 for a spot.
     float lampShare(int i, vec3 toLamp, float distance) {
@@ -333,7 +339,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float lampCosine = dot(n, toLamp);
         float reaching = lampShare(i, toLamp, distance);
         if (reaching > 0.0 && lampCosine > 0.0) {
-          float open = spotCaster < 0 ? 1.0 : spotOpen(i, worldPoint, faceNormal);
+          float open = spotGrid == 0 ? 1.0 : spotOpen(i, worldPoint, faceNormal);
           vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
           if (matte) result += albedo * lampLit;
           else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
@@ -391,8 +397,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const spotFragment = `#version 300 es
     precision highp float;
     uniform vec4 spotShape;
-    in float along;
-    void main() { gl_FragDepth = min(1.0, along / spotShape.y); }
+    // The distance along the aim comes from the rasterizer's own 1/w: a varying loses its precision on a
+    // triangle with a corner level with the spot, where w is almost 0.
+    void main() { gl_FragDepth = min(1.0, 1.0 / gl_FragCoord.w / spotShape.y); }
   `;
 
   function compile(kind, source) {
@@ -508,7 +515,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int tone;', `const int tone = ${tone};`)
         .replace('uniform int lampCount;', `const int lampCount = ${lamps};`)
         .replace('uniform bool shadowed;', `const bool shadowed = ${shadowed};`)
-        .replace('uniform int spotCaster;', `const int spotCaster = ${spot};`)
+        // spot: the lamps that cast shadows, as indices joined by '/'. Each gets the next cell of the shared grid.
+        .replace('uniform int spotCaster;', `const int spotGrid = ${spot ? spot.includes('/') ? 2 : 1 : 0};
+          int spotSlot(int i) { return ${spot.split('/').map((lamp, slot) => spot ? `i == ${lamp} ? ${slot} : ` : '').join('')}-1; }`)
         .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
         .replace('uniform bool focused;', `const bool focused = ${focused};`)
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
@@ -601,8 +610,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return glare;
   }
   const shadowTargets = new Map();
-  function shadowBuffer(size, unit = gl.TEXTURE1) {
-    if (shadowTargets.has(unit)) return shadowTargets.get(unit);
+  function shadowBuffer(size, unit = gl.TEXTURE1, key = unit) {
+    if (shadowTargets.has(key)) return shadowTargets.get(key);
     const depths = gl.createTexture();
     gl.activeTexture(unit);
     gl.bindTexture(gl.TEXTURE_2D, depths);
@@ -617,8 +626,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    shadowTargets.set(unit, { size, depths, frame });
-    return shadowTargets.get(unit);
+    shadowTargets.set(key, { size, depths, frame });
+    return shadowTargets.get(key);
   }
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
@@ -756,8 +765,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
+    const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), light?.lamps?.findIndex(lamp => lamp.shadows > 0) ?? -1, used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground));
+      light?.shadows > 0, Boolean(light?.fog), casters.join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground));
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -835,29 +845,45 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(program);
     }
-    const caster = light?.lamps?.find(lamp => lamp.shadows > 0);
-    if (caster) {
-      const frame = graphics.spotFrame(caster);
-      const target = shadowBuffer(frame.size, gl.TEXTURE11);
-      for (const [set, names] of [[program, uniforms], spotPass()]) {
-        gl.useProgram(set);
+    if (casters.length) {
+      const frames = casters.map(index => graphics.spotFrame(light.lamps[index]));
+      const { size } = frames[0];
+      // One spot has the texture to itself; two to four share one of twice the side, a quarter each.
+      const grid = casters.length > 1 ? 2 : 1;
+      const target = grid > 1 ? shadowBuffer(size * grid, gl.TEXTURE11, 'spots') : shadowBuffer(size, gl.TEXTURE11);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, target.depths);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.useProgram(program);
+      gl.uniform3fv(uniforms.spotAt, frames.flatMap(frame => frame.at));
+      gl.uniform3fv(uniforms.spotToward, frames.flatMap(frame => frame.toward));
+      gl.uniform3fv(uniforms.spotRight, frames.flatMap(frame => frame.right));
+      gl.uniform3fv(uniforms.spotUp, frames.flatMap(frame => frame.up));
+      gl.uniform4fv(uniforms.spotShape, frames.flatMap((frame, slot) => [frame.spread, frame.reach, frame.size, light.lamps[casters[slot]].shadows]));
+      const [pass, names] = spotPass();
+      gl.useProgram(pass);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+      gl.viewport(0, 0, size * grid, size * grid);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const [slot, frame] of frames.entries()) {
         gl.uniform3fv(names.spotAt, frame.at);
         gl.uniform3fv(names.spotToward, frame.toward);
         gl.uniform3fv(names.spotRight, frame.right);
         gl.uniform3fv(names.spotUp, frame.up);
-        gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, caster.shadows);
+        gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, 0);
+        gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+        gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+        for (const [{ vao, solid }, count] of batches) {
+          gl.bindVertexArray(vao);
+          if (!solid) continue;
+          gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
+          calls++;
+        }
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
-      gl.viewport(0, 0, frame.size, frame.size);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.CULL_FACE);
-      for (const [{ vao, solid }, count] of batches) {
-        gl.bindVertexArray(vao);
-        if (!solid) continue;
-        gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
-        calls++;
-      }
+      gl.disable(gl.SCISSOR_TEST);
       gl.enable(gl.CULL_FACE);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
       gl.viewport(0, 0, canvas.width, canvas.height);

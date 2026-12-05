@@ -253,7 +253,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           point(lamp.at) && color(lamp.color) && lamp.strength >= 0 && lamp.strength <= 4096 && lamp.reach > 0 && lamp.reach <= 50_000 &&
           (!lamp.toward || (Array.isArray(lamp.toward) && lamp.toward.length === 3 && lamp.toward.every(Number.isFinite) &&
             Math.abs(Math.hypot(...lamp.toward) - 1) < 1e-6 && lamp.angle > 0 && lamp.angle < 90 && lamp.soft >= 0 && lamp.soft <= 1))) &&
-          value.filter(lamp => lamp.shadows).length <= 1,
+          value.filter(lamp => lamp.shadows).length <= 4,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
         fog: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'color,end,start' &&
