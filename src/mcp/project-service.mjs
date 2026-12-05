@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { SymbolIndex } from '../lsp/symbols.mjs';
 import { fixesFor } from '../quick-fixes.mjs';
+import { trace } from '../trace.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
@@ -114,6 +115,11 @@ export function projectService(directory) {
       throw new Diagnostic('RG426', 'The target changed. Reopen it to play the latest edit.');
     }
     return { project, item, plan };
+  }
+
+  // Plays a grid or stage game through a project input script and tells what each tick changed. Nothing is written.
+  function traceGame(target, input, first, last) {
+    return trace(load(), target, input, { first, last, limit: 256 });
   }
 
   function inspect(target) {
@@ -434,7 +440,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

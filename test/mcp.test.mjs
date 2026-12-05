@@ -670,3 +670,20 @@ test('lets an agent bundle, pin and inspect a reusable source package', async t 
     await close();
   }
 });
+
+test('lets a read-only agent trace a game tick by tick and refuses a script outside the project', async t => {
+  const directory = workspace(t, 'game');
+  const { call, success, close } = await connect(modern, directory);
+  try {
+    const traced = await success('trace', { target: 'Switchyard', input: 'solve.json', first: 8, last: 9 });
+    assert.equal(traced.total, 24);
+    assert.deepEqual(traced.ticks.map(({ tick, keys, events }) => [tick, keys, events.map(event => event.id)]),
+      [[8, ['action'], ['main.rg#GateOpened']], [9, ['up'], []]]);
+    assert.deepEqual(traced.ticks[0].changes, [{ field: 'south', before: false, after: true }]);
+    assert.equal((await success('trace', { target: 'Switchyard', input: 'solve.json' })).ticks.length, 24);
+    for (const input of ['../solve.json', '/etc/hosts.json', 'CON.json']) {
+      assert.equal((await call('trace', { target: 'Switchyard', input })).structuredContent.diagnostics[0].code, 'RG401', input);
+    }
+    assert.equal((await call('trace', { target: 'Switchyard', input: 'solve.json', first: 9, last: 8 })).structuredContent.diagnostics[0].code, 'RG405');
+  } finally { await close(); }
+});

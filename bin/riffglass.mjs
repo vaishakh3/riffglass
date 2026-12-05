@@ -347,7 +347,9 @@ try {
         }
         case 'trace': {
           const { trace, traceText } = await import('../src/trace.mjs');
-          const result = trace(project, name, values.input, values.range);
+          const span = values.range === undefined ? [] : /^(\d{1,7}):(\d{1,7})$/.exec(values.range)?.slice(1).map(Number);
+          if (!span) throw new Diagnostic('RG000', 'For trace, --range is first:last, two ticks counted from 1.');
+          const result = trace(project, name, values.input, { first: span[0], last: span[1] });
           report(result, traceText(result));
           if (result.failed) process.exitCode = 1;
           break;
