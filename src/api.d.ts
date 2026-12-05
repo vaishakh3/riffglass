@@ -32,11 +32,20 @@ export interface Mesh {
   groups: SurfaceGroup[];
 }
 export interface BuildResult { target: string; output: string; manifest: string; fingerprint: string; cached: boolean }
+export interface Film {
+  frames: number;
+  fps: number;
+  seconds: number;
+  /** One frame drawn by the software renderer: straight RGBA, 8 bits a channel, rows from the top. No sound. */
+  frame(index: number, width: number, height: number): { width: number; height: number; pixels: Uint8ClampedArray };
+  framePng(index: number, width: number, height: number): Buffer;
+}
 export interface Project {
   root: string;
   name: string | null;
   targets(): Target[];
   mesh(name: string): Mesh;
+  film(name: string): Film;
   build(name: string): BuildResult;
 }
 
