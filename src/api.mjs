@@ -1,10 +1,10 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
-import { framePng, graphics, meshBuffers } from './artifacts.mjs';
+import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
-import { build as buildTarget } from './jobs.mjs';
+import { build as buildTarget, render } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
@@ -56,6 +56,21 @@ export function openProject(directory) {
           return { width, height, pixels: surface.pixels };
         },
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
+        sound(sampleRate = 48_000) {
+          if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192_000) throw new Diagnostic('RG405', 'Choose a sample rate from 8000 to 192000 Hz.');
+          const wav = mixWav(timeline, sampleRate);
+          const count = (wav.length - 44) / 4;
+          const [left, right] = [new Float32Array(count), new Float32Array(count)];
+          for (let index = 0; index < count; index++) {
+            left[index] = wav.readInt16LE(44 + index * 4) / 32768;
+            right[index] = wav.readInt16LE(46 + index * 4) / 32768;
+          }
+          return { sampleRate, left, right };
+        },
+        deliver({ size, portrait, shot, loudness, audioOnly, stems } = {}) {
+          const options = Object.fromEntries(Object.entries({ size, portrait, shot, loudness, audioOnly, stems }).filter(([, value]) => value !== undefined));
+          return render(project, target, options);
+        },
       };
     },
     // Writes a model or game target under build/, as `riffglass build` does, and returns what was written.
