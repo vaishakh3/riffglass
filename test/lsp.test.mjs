@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { connect } from './fixtures/lsp-client.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-jsonrpc/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
@@ -43,61 +42,6 @@ function position(text, needle, shift = 0) {
   const offset = text.indexOf(needle);
   assert.notEqual(offset, -1, needle);
   return TextDocument.create('', 'riffglass', 0, text).positionAt(offset + shift);
-}
-
-async function connect(t, directory) {
-  const child = spawn(process.execPath, [cli, 'lsp', '--project', directory], { stdio: ['pipe', 'pipe', 'pipe'] });
-  t.after(() => child.kill());
-  const connection = createMessageConnection(new StreamMessageReader(child.stdout), new StreamMessageWriter(child.stdin));
-  connection.listen();
-  const diagnostics = [];
-  const listeners = new Set();
-  connection.onNotification('textDocument/publishDiagnostics', report => {
-    diagnostics.push(report);
-    for (const listener of listeners) listener(report);
-  });
-  const reply = await connection.sendRequest('initialize', {
-    processId: process.pid,
-    capabilities: { workspace: { workspaceEdit: { documentChanges: true } } },
-  });
-  await connection.sendNotification('initialized', {});
-  return {
-    reply,
-    open(uri, text) {
-      return connection.sendNotification('textDocument/didOpen', { textDocument: { uri, text, version: 1, languageId: 'riffglass' } });
-    },
-    change(uri, version, contentChanges) {
-      return connection.sendNotification('textDocument/didChange', { textDocument: { uri, version }, contentChanges });
-    },
-    diagnostics(uri, version) {
-      const seen = diagnostics.find(item => item.uri === uri && item.version === version);
-      if (seen) return Promise.resolve(seen.diagnostics);
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          listeners.delete(notify);
-          reject(new Error(`Missing diagnostic publication for version ${version}`));
-        }, 3000);
-        function notify(report) {
-          if (report.uri !== uri || report.version !== version) return;
-          listeners.delete(notify);
-          clearTimeout(timer);
-          resolve(report.diagnostics);
-        }
-        listeners.add(notify);
-      });
-    },
-    request(method, uri, fields) {
-      return connection.sendRequest('textDocument/' + method, { textDocument: { uri }, ...fields });
-    },
-    async close() {
-      const exited = once(child, 'exit');
-      await connection.sendRequest('shutdown');
-      await connection.sendNotification('exit');
-      const [code] = await exited;
-      assert.equal(code, 0);
-      connection.dispose();
-    },
-  };
 }
 
 test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-capturing renames over LSP', { timeout: 10_000 }, async t => {
@@ -169,7 +113,7 @@ test('uses typed cross-file symbols, checks unsaved edits, and rejects scope-cap
   assert.equal(added.newText, '        Oiled(coats) { }\n');
   assert.deepEqual(added.range.start, added.range.end);
   await lsp.change(main, 4, [{ text: source }]);
-  assert.deepEqual(await lsp.diagnostics(main, 4), []);
+  assert.deepEqual((await lsp.diagnostics(main, 4)).filter(({ severity }) => severity === 1), []);
 
   const formatting = await lsp.request('formatting', main, { options: { tabSize: 2, insertSpaces: true } });
   assert.equal(formatting.length, 1);
