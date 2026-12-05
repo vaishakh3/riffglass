@@ -39,7 +39,13 @@ export function createWebPackage(read, core) {
     const { value, language, textures, meshes, locales = [] } = plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
-    const assets = escape(JSON.stringify([...textures])) + ', ' + escape(JSON.stringify([...meshes]));
+    // An imported model's images are written once each and handed back to its parts as the page starts; a model
+    // split into several parts would otherwise carry a copy of every image in each of them.
+    const bank = [...meshes];
+    const shared = core.packTextureMeshes(bank.map(([, mesh]) => mesh));
+    const models = !shared.textures ? escape(JSON.stringify(bank)) :
+      `((models, images) => { const by = new Map(images.map(image => [image.id, image])); for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (part[name]) part[name] = by.get(part[name]); return models; })(${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(shared.textures))})`;
+    const assets = escape(JSON.stringify([...textures])) + ', ' + models;
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>

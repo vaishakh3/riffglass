@@ -2749,6 +2749,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   }
 
   return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+    packTextureMeshes, hydrateTextureMeshes, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
