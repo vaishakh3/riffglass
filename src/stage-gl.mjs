@@ -342,7 +342,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
       float cosine = dot(n, toSun);
-      float sunlit = shadowed && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(worldPoint, faceNormal)) : 1.0;
+      float sunlit = shadowed && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(coveredPoint, faceNormal)) : 1.0;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
       float seen = mapped.z > 0 ? read(shadeMap, sx, sy).r : 1.0;

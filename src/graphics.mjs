@@ -1449,7 +1449,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         }
       }
       // One cell's width, as a share of the depth range.
-      return { depths, place, offset: radius / size * 4, slack: radius / deep / size };
+      return { depths, place, offset: radius / size * 0.5, slack: radius / deep / size };
     });
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
     // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
@@ -1458,11 +1458,23 @@ export function createGraphics(shapeFilmText, skyTable) {
         const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
         const [column, row] = [Math.floor(x), Math.floor(y)];
         if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
+        const stored = (u, v) => depths[(v < 0 ? 0 : v >= size ? size - 1 : v) * size + (u < 0 ? 0 : u >= size ? size - 1 : u)];
         let open = 0;
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
             const [u, v] = [column + dx, row + dy];
-            if (u < 0 || v < 0 || u >= size || v >= size || depth - slack <= depths[v * size + u]) open++;
+            if (u < 0 || v < 0 || u >= size || v >= size || depth - slack <= depths[v * size + u]) {
+              open++;
+              continue;
+            }
+            // As for a spot's shadows: a cell in front by no more than a flat surface changes between its centre and
+            // the point is that same surface, so where two faces meet neither darkens the other. Depth runs evenly
+            // across a flat surface as the sun sees it.
+            const here = depths[v * size + u];
+            const [left, right, down, up] = [stored(u - 1, v), stored(u + 1, v), stored(u, v - 1), stored(u, v + 1)];
+            const across = Math.max(Math.min(Math.abs(left - here), Math.abs(stored(u - 2, v) - left)), Math.min(Math.abs(right - here), Math.abs(stored(u + 2, v) - right)));
+            const upward = Math.max(Math.min(Math.abs(down - here), Math.abs(stored(u, v - 2) - down)), Math.min(Math.abs(up - here), Math.abs(stored(u, v + 2) - up)));
+            if (depth - slack - (Math.abs(dx) + 0.5) * across - (Math.abs(dy) + 0.5) * upward <= here) open++;
           }
         }
         return open / 9;

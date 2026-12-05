@@ -1238,7 +1238,7 @@ test('WebGL draws the shadows of lamps that shine all round as the software rend
 
 // A floor and two walls seen from inside. An optional sheet 2 cm thick hangs over the floor at a height and place.
 // The walls and floor are long boxes that pass through each other, or, fitted, end where they meet.
-const cornerScene = (t, light, sheet = '', fitted = false) => {
+const cornerScene = (t, light, sheet = '', fitted = false, sun = 'point3(-1m, 3m, 2m), sunStrength = 0') => {
   const root = workspace(t);
   const [long, place] = fitted ? ['9.9m', '1.05m'] : ['12m', '0m'];
   writeFileSync(join(root, 'main.rg'), `
@@ -1249,7 +1249,7 @@ const sheet = box(1m, 0.02m, 1m).paint("#c06030")
 const view = perspective(point3(5m, 4.5m, 7m), point3(0m, 0.6m, 0m), 40deg)
 video Corner { sequence [sceneShot(scene3d([object3d("floor", floor, point3(${place}, -0.1m, ${place})), object3d("wall", wall, point3(${place}, 2m, -4m)),
   object3d("side", side, point3(-4m, 2m, ${place}))${sheet && `, object3d("sheet", sheet, ${sheet})`}], view, background = "#05060a")
-  .lit(point3(-1m, 3m, 2m), sunStrength = 0, skyStrength = 0.08)${light}.graded(1, "none"), 1s)] }
+  .lit(${sun}, skyStrength = 0.08)${light}.graded(1, "none"), 1s)] }
 export Corner to "corner.mp4" at 30fps
 `);
   return at(timeline(root, 'Corner'), 0);
@@ -1285,6 +1285,20 @@ test('where two walls or a wall and the floor meet, a spot or lamp that casts sh
   }
 });
 
+test('the sun leaves no dark marks where walls and floor meet, and a thin sheet still casts its shadow', t => {
+  // Suns high, low along each wall, and nearly level with the floor.
+  for (const sun of ['2m, 3m, 1m', '1m, 0.3m, 1m', '2m, 1m, 0.3m', '0.2m, 3m, 1m', '1m, 0.1m, 0.4m']) {
+    const frame = (shadows, sheet) => softwarePixels(cornerScene(t, shadows ? '.withShadows()' : '', sheet, false, `point3(${sun}), sunStrength = 1`), 320);
+    const marks = darkened(frame(false), frame(true), 320);
+    assert.equal(marks.size, 0, `a sun at ${sun}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+  }
+  for (const [which, place, least] of cornerSheets) {
+    const frame = shadows => softwarePixels(cornerScene(t, shadows ? '.withShadows()' : '', place, false, 'point3(2m, 3m, 1m), sunStrength = 1'), 320);
+    const under = darkened(frame(false), frame(true), 320).size;
+    assert.ok(under > least, `the ${which} sheet darkens ${under} pixels`);
+  }
+});
+
 test('WebGL leaves no dark marks where walls and floor meet either, unless they pass through each other', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());
@@ -1302,6 +1316,28 @@ test('WebGL leaves no dark marks where walls and floor meet either, unless they 
     for (const [sheet, [which, , least]] of (index < 2 ? cornerSheets : []).entries()) {
       const under = [...darkened(sheets[sheet * 2], sheets[sheet * 2 + 1], 320)].filter(pixel => !marks.has(pixel)).length;
       assert.ok(under > least, `${name}: the ${which} sheet darkens ${under} pixels`);
+    }
+  }
+});
+
+test('WebGL keeps the sun\'s dark marks where walls and floor meet few, and a thin sheet still casts its shadow', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  for (const [index, sun] of ['2m, 3m, 1m', '1m, 0.3m, 1m', '2m, 1m, 0.3m', '0.2m, 3m, 1m', '1m, 0.1m, 0.4m'].entries()) {
+    const scene = (shadows, sheet, fitted) => cornerScene(t, shadows ? '.withShadows()' : '', sheet, fitted, `point3(${sun}), sunStrength = 1`);
+    const scenes = [scene(false, '', true), scene(true, '', true), scene(false, ''), scene(true, ''),
+      ...(index ? [] : cornerSheets).flatMap(([, place]) => [scene(false, place, true), scene(true, place, true)])];
+    const [open, shut, crossOpen, crossShut, ...sheets] = (await offline.render(scenes)).map(bytes => pngPixels(Buffer.from(bytes)));
+    const marks = darkened(open, shut, 320);
+    const crossing = darkened(crossOpen, crossShut, 320);
+    // WebGL does not yet allow for the join between two faces in the sun's shadows, as the film renderer does and
+    // as it does itself for spots and lamps: that cost more frame time than it was worth. These are known faults,
+    // measured at up to 162 and 273 pixels; the limits only keep them from growing.
+    assert.ok(marks.size < 320 * 320 * 0.002, `a sun at ${sun}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+    assert.ok(crossing.size < 320 * 320 * 0.003, `a sun at ${sun}: ${crossing.size} pixels darkened where boxes pass through each other`);
+    for (const [sheet, [which, , least]] of (index ? [] : cornerSheets).entries()) {
+      const under = darkened(sheets[sheet * 2], sheets[sheet * 2 + 1], 320).size;
+      assert.ok(under > least, `a sun at ${sun}: the ${which} sheet darkens ${under} pixels`);
     }
   }
 });
