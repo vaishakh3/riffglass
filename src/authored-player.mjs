@@ -245,7 +245,8 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   }
   const picker = get('language');
   get('settings-language').hidden = !locales.length;
-  picker.replaceChildren(...[{ locale: sourceLocale, name: new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) }, ...locales]
+  // Naming a language loads the browser's language data, which a game in one language has no use for.
+  picker.replaceChildren(...[{ locale: sourceLocale, name: locales.length ? new Intl.DisplayNames([sourceLocale], { type: 'language' }).of(sourceLocale) : sourceLocale }, ...locales]
     .map(({ locale, name }) => Object.assign(document.createElement('option'), { value: locale, textContent: name, lang: locale })));
   picker.value = language?.locale ?? sourceLocale;
   picker.addEventListener('change', () => {

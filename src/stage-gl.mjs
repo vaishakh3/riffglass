@@ -383,6 +383,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return shader;
   }
 
+  const programs = [];
   function link(vertexSource, fragmentSource, names) {
     const linked = gl.createProgram();
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
@@ -396,6 +397,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.deleteProgram(linked);
       throw new Error(reason);
     }
+    programs.push(linked);
     return [linked, Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)]))];
   }
   // Bloom passes; each mirrors a step of bloom() in graphics.mjs.
@@ -499,12 +501,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     [program, uniforms] = variant;
     gl.useProgram(program);
   }
-  const [shadowProgram, shadowUniforms] = link(shadowVertex, shadowFragment, frameNames);
-  const [spotProgram, spotUniforms] = link(spotVertex, spotFragment, spotNames);
+  // Programs only some scenes use are linked when a frame first needs them, so a page opens without waiting on them.
+  const later = make => {
+    let made;
+    return () => made ??= make();
+  };
+  const shadowPass = later(() => link(shadowVertex, shadowFragment, frameNames));
+  const spotPass = later(() => link(spotVertex, spotFragment, spotNames));
   const floats = Boolean(gl.getExtension('EXT_color_buffer_float'));
-  const [halve, halveUniforms] = link(screenVertex, halveFragment, ['source', 'threshold']);
-  const [spread, spreadUniforms] = link(screenVertex, spreadFragment, ['source', 'direction']);
-  const [join, joinUniforms] = link(screenVertex, joinFragment, ['scene', 'levels', 'strength', 'backdrop', 'tone']);
+  const bloomPasses = later(() => {
+    const passes = [link(screenVertex, halveFragment, ['source', 'threshold']),
+      link(screenVertex, spreadFragment, ['source', 'direction']),
+      link(screenVertex, joinFragment, ['scene', 'levels', 'strength', 'backdrop', 'tone'])];
+    gl.useProgram(passes[2][0]);
+    gl.uniform1i(passes[2][1].scene, 0);
+    gl.uniform1iv(passes[2][1].levels, [2, 3, 4, 5, 6]);
+    return passes;
+  });
   let glare;
   function floatTarget(width, height) {
     const texture = gl.createTexture();
@@ -553,9 +566,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     glare = { width, height, frame, colors, depths, resolved, levels };
     return glare;
   }
-  gl.useProgram(join);
-  gl.uniform1i(joinUniforms.scene, 0);
-  gl.uniform1iv(joinUniforms.levels, [2, 3, 4, 5, 6]);
   const shadowTargets = new Map();
   function shadowBuffer(size, unit = gl.TEXTURE1) {
     if (shadowTargets.has(unit)) return shadowTargets.get(unit);
@@ -743,6 +753,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       };
       place(program, uniforms);
       gl.uniform1f(uniforms.shadowSize, frame.size);
+      const [shadowProgram, shadowUniforms] = shadowPass();
       gl.useProgram(shadowProgram);
       place(shadowProgram, shadowUniforms);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
@@ -768,7 +779,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (caster) {
       const frame = graphics.spotFrame(caster);
       const target = shadowBuffer(frame.size, gl.TEXTURE11);
-      for (const [set, names] of [[program, uniforms], [spotProgram, spotUniforms]]) {
+      for (const [set, names] of [[program, uniforms], spotPass()]) {
         gl.useProgram(set);
         gl.uniform3fv(names.spotAt, frame.at);
         gl.uniform3fv(names.spotToward, frame.toward);
@@ -836,6 +847,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         calls++;
       };
       let source = glow.resolved;
+      const [[halve, halveUniforms], [spread, spreadUniforms], [join, joinUniforms]] = bloomPasses();
       glow.levels.forEach(([half, across, spreadOut], step) => {
         gl.useProgram(halve);
         gl.uniform1f(halveUniforms.threshold, step ? -1 : light.bloom.threshold);
@@ -870,10 +882,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     maps.clear();
     gl.deleteTexture(white);
     gl.deleteTexture(shine);
-    for (const [linked] of variants.values()) gl.deleteProgram(linked);
-    gl.deleteProgram(shadowProgram);
-    gl.deleteProgram(spotProgram);
-    for (const linked of [halve, spread, join]) gl.deleteProgram(linked);
+    for (const linked of programs) gl.deleteProgram(linked);
     discardGlare();
     for (const target of shadowTargets.values()) {
       gl.deleteTexture(target.depths);

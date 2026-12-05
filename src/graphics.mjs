@@ -1,5 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
-export function createGraphics(shapeFilmText) {
+// `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
+export function createGraphics(shapeFilmText, skyTable) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -1446,12 +1447,19 @@ export function createGraphics(shapeFilmText) {
   // How much of an even white sky a surface reflects in its shine, as [scale on the base reflectance, added amount],
   // on a 16 by 16 grid of roughness by cosine to the eye. Each cell integrates the same lobe direct() uses, so sky
   // and lamp light agree; an analytic fit used before this read up to a fifth low.
-  let reflected;
+  let reflected = skyTable;
   function skyReflectance() {
     if (reflected) return reflected;
     const side = 16;
     const samples = 1024;
     reflected = new Float32Array(side * side * 2);
+    // The second coordinate of each sample is the same for every cell.
+    const around = new Float64Array(samples);
+    for (let index = 0; index < samples; index++) {
+      let v = 0;
+      for (let bits = index, part = 0.5; bits; bits >>= 1, part /= 2) if (bits & 1) v += part;
+      around[index] = Math.cos(2 * Math.PI * v);
+    }
     for (let row = 0; row < side; row++) {
       const view = (row + 0.5) / side;
       const lean = Math.sqrt(1 - view * view);
@@ -1462,10 +1470,8 @@ export function createGraphics(shapeFilmText) {
         let added = 0;
         for (let index = 0; index < samples; index++) {
           const u = (index + 0.5) / samples;
-          let v = 0;
-          for (let bits = index, part = 0.5; bits; bits >>= 1, part /= 2) if (bits & 1) v += part;
           const peak = Math.sqrt((1 - u) / (1 + (alpha2 - 1) * u));
-          const across = Math.sqrt(1 - peak * peak) * Math.cos(2 * Math.PI * v);
+          const across = Math.sqrt(1 - peak * peak) * around[index];
           const turn = lean * across + view * peak;
           const cosine = 2 * turn * peak - view;
           if (cosine <= 0 || turn <= 0) continue;

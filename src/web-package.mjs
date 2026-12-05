@@ -17,6 +17,13 @@ import { rallyWords } from './messages.mjs';
 // from disk in the command and from memory in the browser playground.
 export const webFiles = [...Object.keys(coreTools).map(file => `./${file}`), './game-controls.css', './game-controls.html', './player.html', './authored-player.html'];
 
+// The sky table takes a page tens of milliseconds to work out, so a stage game carries the finished one.
+let sky;
+function skyTable() {
+  sky ??= btoa(String.fromCharCode(...new Uint8Array(createGraphics().skyReflectance().buffer)));
+  return `new Float32Array(Uint8Array.from(atob("${sky}"), letter => letter.charCodeAt(0)).buffer)`;
+}
+
 export function createWebPackage(read, core) {
   // The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
   const tools = `({${Object.entries(coreTools).map(([file, names]) =>
@@ -36,7 +43,7 @@ export function createWebPackage(read, core) {
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       return authoredShell.replace('/* RIFFGLASS_BOOT */', () =>
-        `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
+        `(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`);
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
