@@ -229,6 +229,33 @@ test('the built playground compiles, draws, reports problems and shares links in
   await page.fill('#source', 'input block: Mesh = meshFile("broken.glb")\nexport block to "again.glb"');
   await page.waitForFunction(() => /RG443/.test(document.querySelector('#problem').textContent));
   assert.match(await page.textContent('#problem'), /RG443 line 1: The GLB length does not match its header/);
+  // A camera stored in a GLB is read by viewFile(): looking straight at an orange block it fills the middle of the film's picture.
+  const stored = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'Lens', camera: 0, translation: [0, 0, 4] }], cameras: [{ type: 'perspective', perspective: { yfov: 0.7, znear: 0.1 } }] }));
+  const text = Buffer.concat([stored, Buffer.alloc((4 - stored.length % 4) % 4, 32)]);
+  const head = Buffer.alloc(20);
+  head.write('glTF');
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(20 + text.length, 8);
+  head.writeUInt32LE(text.length, 12);
+  head.write('JSON', 16);
+  await page.setInputFiles('#picked', [{ name: 'cam.glb', mimeType: 'model/gltf-binary', buffer: Buffer.concat([head, text]) }]);
+  const through = name => `input shot: View3D = viewFile("cam.glb"${name})
+video Look { sequence [sceneShot(scene3d([object3d("b", box(1m, 1m, 1m).paint("#ff8000"), point3(0m, 0m, 0m))], shot, background = "#000000"), 1s)] }
+export Look to "look.mp4" at 30fps`;
+  await page.fill('#source', through(''));
+  await settled();
+  const seen = await page.evaluate(async () => {
+    const shot = document.querySelector('canvas:not([hidden])');
+    const copy = new OffscreenCanvas(shot.width, shot.height).getContext('2d');
+    copy.drawImage(shot, 0, 0);
+    return [[shot.width >> 1, shot.height >> 1], [2, 2]].map(([x, y]) => [...copy.getImageData(x, y, 1, 1).data]);
+  });
+  assert.ok(seen[0][0] > 150 && seen[0][2] < 60, `The block shows in the middle: ${seen[0]}`);
+  assert.ok(seen[1][0] < 30, `The corner is background: ${seen[1]}`);
+  await page.fill('#source', through(', "Other"'));
+  await page.waitForFunction(() => /RG443/.test(document.querySelector('#problem').textContent));
+  assert.match(await page.textContent('#problem'), /RG443 line 1: No camera in cam\.glb is named "Other"\. It has: "Lens"\./);
+  await page.click('[aria-label="Remove cam.glb"]');
   await page.click('[aria-label="Remove broken.glb"]');
   await page.click('[aria-label="Remove block.glb"]');
 
