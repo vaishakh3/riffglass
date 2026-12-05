@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { SymbolIndex } from '../lsp/symbols.mjs';
 import { fixesFor } from '../quick-fixes.mjs';
-import { trace } from '../trace.mjs';
+import { trace, foldDriving } from '../trace.mjs';
 import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
@@ -136,9 +136,11 @@ export function projectService(directory) {
     return { project, item, plan };
   }
 
-  // Plays a grid or stage game through a project input script and tells what each tick changed. Nothing is written.
-  function traceGame(target, input, first, last) {
-    return trace(load(), target, input, { first, last, limit: 256 });
+  // Plays a game through a project input script and tells what each tick changed. Nothing is written.
+  // With `fold`, a rally game's runs of steady driving come back as one entry each.
+  function traceGame(target, input, first, last, fold) {
+    const traced = trace(load(), target, input, { first, last, limit: 256 });
+    return fold && traced.kind === 'rally' ? { ...traced, ticks: foldDriving(traced.ticks) } : traced;
   }
 
   function inspect(target) {

@@ -422,7 +422,7 @@ The capture prints the path to a checkpointed replay. Verify it with `riffglass 
 
 ### Trace a game tick by tick
 
-`riffglass trace Switchyard --input solve.json` plays a grid or stage game through an input script without a browser and prints what each tick did:
+`riffglass trace Switchyard --input solve.json` plays a game through an input script without a browser and prints what each tick did:
 
 ```text
 tick 8  keys action
@@ -440,7 +440,9 @@ Step time: median 1.352 ms, 95% within 2.242 ms, slowest 2.456 ms at tick 16; a 
 - If a step stops with an error, the trace ends at that tick with the error, where in the source it arose and the state the step was given, and the command exits with status 1.
 - `--json` gives the same as data, with the state before the first printed tick and after the last.
 
-The step time is the time the game's own rule and drawing code took in Node.js on this machine. It varies from run to run and is not the frame time of the game in a browser. A rally game has no step rule and cannot be traced. Sounds played and the HUD are not printed.
+The step time is the time the game's own rule and drawing code took in Node.js on this machine. It varies from run to run and is not the frame time of the game in a browser. Sounds played and the HUD are not printed.
+
+A rally game has no state of its own, so its trace tells the rover's: `x` and `z` in millimetres, `speed` in millimetres a second, the `next` gate and the `finishTick`. In a script `up` and `down` drive, `left` and `right` steer and `action` boosts. With no `--input`, the rover is driven straight at full throttle to one second past the finish, as `riffglass capture` drives it. The printed text tells a run of ticks that hold the same keys and change only `x`, `z` and `speed` as one entry, such as `ticks 1 to 74  keys up`; `--json` keeps every tick.
 
 ### Save progress
 

@@ -2442,7 +2442,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       };
     }
 
-    return { step, snapshot, take, replay, hashState };
+    return { step, snapshot, take, replay, hashState, events };
   }
 
   function firstAfter(items, within) {

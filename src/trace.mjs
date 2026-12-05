@@ -1,4 +1,4 @@
-// Plays a grid or stage game through an input script and tells, tick by tick, which keys were held, which state
+// Plays a game through an input script and tells, tick by tick, which keys were held, which state
 // fields changed and which events were emitted, with the time each tick's step took.
 import { performance } from 'node:perf_hooks';
 import { Diagnostic } from './diagnostic.mjs';
@@ -26,21 +26,43 @@ export function stateChanges(before, after) {
   return changes;
 }
 
+// A rally game has no step rule of its own: its state is the rover's place and speed in millimetres, the next gate and the finish tick,
+// and its keys are the ones the built game reads: up and down drive, left and right steer, action boosts.
+function rallyWorld(game, evaluator) {
+  const race = core.makeRace(game, evaluator);
+  const snapshot = (from = race.events.length) => {
+    const { tick, ...state } = race.snapshot();
+    return { state, events: race.events.slice(from) };
+  };
+  return {
+    snapshot,
+    step(held) {
+      const from = race.events.length;
+      race.step([(Number(Boolean(held.up)) - Number(Boolean(held.down))) * 1000, (Number(Boolean(held.right)) - Number(Boolean(held.left))) * 1000, Number(Boolean(held.action))]);
+      return snapshot(from);
+    },
+  };
+}
+
 // `first` and `last` are ticks counted from 1. With a `limit`, a span left open ends after that many ticks and a longer one is refused.
 export function trace(project, name, inputPath, { first = 1, last, limit } = {}) {
   const { value: game, evaluator } = project.game(name);
-  if (game.kind !== 'grid' && game.kind !== 'stage') {
-    throw new Diagnostic('RG404', `${name} is a rally game; only a game written with a step rule can be traced.`);
+  const rally = game.kind !== 'grid' && game.kind !== 'stage';
+  let script;
+  if (rally && inputPath === undefined) {
+    // With no script a rally game is driven as a capture drives it: full throttle down the middle, to one second past the finish.
+    script = { commands: [{ ticks: Math.min(72_000, Math.ceil(game.course.finish / 3000 * game.tickRate) + game.tickRate), keys: ['up'] }] };
+  } else {
+    if (!inputPath?.endsWith('.json')) throw new Diagnostic('RG405', 'Supply a project-relative JSON input script.');
+    script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
   }
-  if (!inputPath?.endsWith('.json')) throw new Diagnostic('RG405', 'Supply a project-relative JSON input script.');
-  const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
   const total = validateCommands(script?.commands);
   last ??= limit ? Math.min(total, first + limit - 1) : total;
   if (![first, last].every(Number.isSafeInteger) || first < 1 || last < first || last > total) {
     throw new Diagnostic('RG405', `Choose a first and last tick from 1 to ${total}, the first no later than the last.`);
   }
   if (limit && last - first >= limit) throw new Diagnostic('RG405', `Ask for at most ${limit} ticks at a time.`);
-  const world = core.makeAuthoredGame(game, evaluator);
+  const world = rally ? rallyWorld(game, evaluator) : core.makeAuthoredGame(game, evaluator);
   let state = plain(world.snapshot().state);
   const ticks = [];
   const times = [];
@@ -72,9 +94,29 @@ export function trace(project, name, inputPath, { first = 1, last, limit } = {})
   }
   const sorted = [...times].sort((a, b) => a - b);
   const slowest = ticks.reduce((worst, item) => item.milliseconds > worst.milliseconds ? item : worst, { milliseconds: 0 });
-  return { target: name, kind: game.kind, tickRate: game.tickRate, input: inputPath, total, first, last, state: from, ticks, end: state, ...(failed && { failed }),
+  return { target: name, kind: rally ? 'rally' : game.kind, tickRate: game.tickRate, ...(inputPath && { input: inputPath }), total, first, last, state: from, ticks, end: state, ...(failed && { failed }),
     ...(ticks.length && { timing: { allowance: 1000 / game.tickRate, median: sorted[sorted.length >> 1], p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))],
       slowest: slowest.milliseconds, slowestTick: slowest.tick } }) };
+}
+
+// A rover moves on every tick, so a run of ticks that hold the same keys, emit nothing and change only its place and speed
+// is told as one entry from `tick` through `through`, each field from its first value to its last.
+const motion = new Set(['x', 'z', 'speed']);
+export function foldDriving(ticks) {
+  const folded = [];
+  for (const item of ticks) {
+    const steady = !item.events.length && item.changes.length && item.changes.every(({ field }) => motion.has(field));
+    const run = folded.at(-1);
+    if (steady && run?.steady && run.keys.join() === item.keys.join()) {
+      run.through = item.tick;
+      for (const change of item.changes) {
+        const held = run.changes.find(({ field }) => field === change.field);
+        if (held) held.after = change.after;
+        else run.changes.push({ ...change });
+      }
+    } else folded.push({ ...item, changes: item.changes.map(change => ({ ...change })), steady });
+  }
+  return folded.map(({ steady, milliseconds, ...item }) => item);
 }
 
 const shown = value => value === undefined ? '(absent)' : JSON.stringify(value);
@@ -87,10 +129,10 @@ export function traceText({ target, kind, tickRate, first, last, ticks, timing, 
     if (quiet.length) lines.push(quiet.length === 1 ? `tick ${quiet[0]}  no change` : `ticks ${quiet[0]} to ${quiet.at(-1)}  no change`);
     quiet = [];
   };
-  for (const { tick, keys, changes, events } of ticks) {
+  for (const { tick, through, keys, changes, events } of kind === 'rally' ? foldDriving(ticks) : ticks) {
     if (!changes.length && !events.length) { quiet.push(tick); continue; }
     flush();
-    lines.push(`tick ${tick}  keys ${keys.join(' ') || 'none'}`);
+    lines.push(`${through ? `ticks ${tick} to ${through}` : `tick ${tick}`}  keys ${keys.join(' ') || 'none'}`);
     for (const { field, before, after } of changes) lines.push(`  ${field}  ${shown(before)} → ${shown(after)}`);
     for (const { id, fields } of events) lines.push(`  event ${id} ${JSON.stringify(fields)}`);
   }

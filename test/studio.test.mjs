@@ -22,10 +22,10 @@ test('rounds fractional source times and clip-frame boundaries without a floatin
   assert.equal(firstFrameAt('1001001/30000000', '30000/1001'), 2);
 });
 
-async function workspace(t, capabilities = {}) {
+async function workspace(t, capabilities = {}, template = 'stage') {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  initializeProject(root, 'stage');
+  initializeProject(root, template);
   const studio = await serveStudio(root, capabilities);
   t.after(() => studio.close());
   const url = new URL(studio.url);
@@ -833,5 +833,35 @@ test('pages through a long trace and shows a failing step, with jobs off', {
   await dialog.getByRole('button', { name: /^Go to main\.rg:\d+$/ }).click();
   await page.locator('#source').waitFor({ state: 'visible' });
   assert.equal(await dialog.isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('traces a rally game without a script, steady driving folded into runs', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 60_000 * patience,
+}, async t => {
+  const { url, data } = await workspace(t, {}, 'rover-rally');
+  const traced = await data('trace', { target: 'TimeTrial3D' });
+  assert.deepEqual([traced.kind, traced.first, traced.last, traced.total], ['rally', 1, 256, 540]);
+  assert.deepEqual(traced.ticks[0], { tick: 1, through: 74, keys: ['up'],
+    changes: [{ field: 'z', before: 0, after: 2975 }, { field: 'speed', before: 0, after: 3000 }], events: [] });
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'GAME TimeTrial3D' }).click();
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trace of TimeTrial3D' });
+  await dialog.getByText('ticks 1 to 256 of 540').waitFor();
+  assert.equal(await page.getByLabel('Input script').isVisible(), false);
+  const listed = await dialog.locator('#trace-ticks').textContent();
+  assert.match(listed, /^Ticks 1 to 74keys upz0 → 2975speed0 → 3000Tick 75keys upz2975 → 3025next1 → 2eventmain\.rg#CheckpointPassed /);
+  await dialog.getByRole('button', { name: 'Later ticks' }).click();
+  await dialog.getByText('ticks 257 to 512 of 540').waitFor();
+  assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 495keys up[^]*finishTicknull → 495/);
   assert.deepEqual(errors, []);
 });
