@@ -383,6 +383,11 @@ test('Rally settings pause the run, keep the volume across a reload, and the eng
     const seen = window.sample();
     document.getElementById('settings').click();
     return seen;
+  }).catch(async error => {
+    // Say what the page showed, so a host where this never arrives can be told from one where it passed too fast.
+    const shown = await page.evaluate(() => ({ speed: document.getElementById('speed').value, polls: window.pad.polls,
+      buttons: [...document.querySelectorAll('button')].filter(button => button.offsetParent).map(button => button.textContent.trim()) }));
+    throw new Error(`never saw 3.0 m/s: ${JSON.stringify(shown)}`, { cause: error });
   })).jsonValue();
   assert.ok(driving.engine.at(-1) > 0.05, `engine level at full speed ${driving.engine.at(-1)}`);
   // 46 Hz at rest rising 120 Hz over the 6 m/s range: 106 Hz at 3 m/s.
