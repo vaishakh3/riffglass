@@ -245,7 +245,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
       const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value),
-        image: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,texture' &&
+        image: value => value && typeof value === 'object' && ['strength,texture', 'shown,strength,texture'].includes(Object.keys(value).sort().join()) && (value.shown === undefined || value.shown === true) &&
           textureIds.has(value.texture) && value.strength > 0 && value.strength <= 16,
         exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),

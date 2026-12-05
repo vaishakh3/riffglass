@@ -72,9 +72,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
   function packedLight(light) {
     if (!light?.image) return light;
     if (!skyLights.has(light)) {
-      const { texture, strength } = light.image;
+      const { texture } = light.image;
       skies.set(texture.id, texture);
-      skyLights.set(light, { ...light, image: { texture: texture.id, strength } });
+      skyLights.set(light, { ...light, image: { ...light.image, texture: texture.id } });
     }
     return skyLights.get(light);
   }

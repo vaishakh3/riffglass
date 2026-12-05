@@ -1136,6 +1136,22 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
     const shadow = lit.shadows > 0 && shadowMap(scene);
     const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && spotShadowMap(scene, lamp)));
+    if (lit.image?.shown) {
+      // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
+      // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
+      const seen = [0, 0, 0];
+      const pixels = surface.pixels;
+      for (let index = 0; index < width * height; index++) {
+        if (perspective || !index) {
+          const across = perspective ? (index % width + 0.5 - width / 2) / focal : 0;
+          const along = perspective ? (height / 2 - Math.floor(index / width) - 0.5) / focal : 0;
+          const [x, y, z] = [0, 1, 2].map(axis => forward[axis] + right[axis] * across + up[axis] * along);
+          const length = Math.hypot(x, y, z);
+          shader.backdrop(seen, x / length, y / length, z / length);
+        }
+        pixels[index * 4] = seen[0]; pixels[index * 4 + 1] = seen[1]; pixels[index * 4 + 2] = seen[2]; pixels[index * 4 + 3] = 255;
+      }
+    }
     const glare = lit.bloom && new Float32Array(width * height * 3);
     // With bloom, how much of each pixel the surfaces drawn so far cover; the background shows through the rest.
     const cover = glare && new Float32Array(width * height);
@@ -1779,6 +1795,13 @@ export function createGraphics(shapeFilmText, skyTable) {
       return color.map(value => value * exposure);
     };
     shade.tone = tone;
+    // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
+    shade.backdrop = (out, x, y, z) => {
+      skyAt(out, x, y, z, 0);
+      const shown = tone([out[0] * exposure, out[1] * exposure, out[2] * exposure]);
+      for (let channel = 0; channel < 3; channel++) out[channel] = Math.max(0, Math.min(255, Math.round(srgb(shown[channel]))));
+      return out;
+    };
     return shade;
   }
 

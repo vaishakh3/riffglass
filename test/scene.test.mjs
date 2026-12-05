@@ -522,17 +522,17 @@ test('a 3D game keeps a sky image in its package, once in its take, and in the f
   writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4)`));
   capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
   const even = film();
-  writeFileSync(join(root, 'main.rg'), `input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")\n${source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4).withSkyImage(clouds, 1.5)`)}`);
+  writeFileSync(join(root, 'main.rg'), `input clouds: Texture = noise(64, 4, 3, "#203060", "#fff0c0")\n${source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), skyStrength = 0.4).withSkyImage(clouds, 1.5, true)`)}`);
   const project = loadProject(root);
   assert.match(readFileSync(join(root, build(project, project.target('DockingBay')).output), 'utf8'), /withSkyImage/);
   const recorded = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
   const text = readFileSync(join(root, recorded.output), 'utf8');
   const take = JSON.parse(text);
   const [sky] = take.textures.filter(texture => texture.width === 64);
-  for (const sample of take.samples) assert.deepEqual(sample[3].image, { texture: sky.id, strength: 1.5 });
+  for (const sample of take.samples) assert.deepEqual(sample[3].image, { texture: sky.id, strength: 1.5, shown: true });
   assert.equal(text.split(sky.rgba).length, 2, 'The image is stored once.');
   validateTake(take, 'takes/final.take');
-  for (const image of [{ texture: 'missing', strength: 1 }, { texture: sky.id, strength: 0 }, { texture: sky.id }]) {
+  for (const image of [{ texture: 'missing', strength: 1 }, { texture: sky.id, strength: 0 }, { texture: sky.id }, { texture: sky.id, strength: 1, shown: false }]) {
     const damaged = structuredClone(take);
     damaged.samples[0][3].image = image;
     assert.throws(() => validateTake(damaged, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
@@ -1059,6 +1059,31 @@ test('a sky image lights and is mirrored as the sky it shows', t => {
   }
 });
 
+test('a shown sky image is drawn behind the scene along each line of sight', t => {
+  const wide = 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)';
+  const flat = 'checker(64, 8, "#c08040", "#c08040")';
+  const corners = pixels => [[1, 1], [158, 1], [1, 158], [158, 158]].map(([x, y]) => pixels(x, y));
+  const hidden = lookScene(t, { look: skyLook(flat, ', 0.5'), view: wide });
+  const shown = lookScene(t, { look: skyLook(flat, ', 0.5, true'), view: wide });
+  assert.equal(shown.light.image.shown, true);
+  assert.equal('shown' in hidden.light.image, false);
+  // Unshown, the corners keep the background color; shown, they are the image's light: its color times the sky's.
+  const code = value => Math.round((value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055) * 255);
+  const tint = [1, 3, 5].map(at => light(parseInt(shown.light.sky.slice(at, at + 2), 16)) * shown.light.skyStrength * 0.5);
+  const expected = [0xc0, 0x80, 0x40].map((value, channel) => code(Math.min(1, light(value) * tint[channel])));
+  const [open, closed] = [softwarePixels(shown), softwarePixels(hidden)];
+  for (const corner of corners(open)) assert.deepEqual([...corner], expected);
+  for (const corner of corners(closed)) assert.notDeepEqual([...corner], expected);
+  // The scene in front is the same picture either way.
+  assert.deepEqual(open(80, 100), closed(80, 100));
+  // Stripes are bands of height: a perspective view sees different ones up and down the frame, an orthographic view one.
+  const banded = 'stripes(64, 16, "#ffffff", "#202020")';
+  const tall = softwarePixels(lookScene(t, { look: skyLook(banded, ', 1, true'), view: wide }));
+  assert.ok(new Set(Array.from({ length: 40 }, (_, y) => tall(2, y)[0])).size > 1);
+  const level = softwarePixels(lookScene(t, { look: skyLook(banded, ', 1, true') }));
+  assert.equal(new Set(corners(level).map(String)).size, 1);
+});
+
 test('WebGL draws a sky image as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());
@@ -1069,6 +1094,10 @@ test('WebGL draws a sky image as the software renderer does', { skip: !process.e
     lookScene(t, { look: skyLook(cloudy), metal: 0, rough: 1 }),
     lookScene(t, { look: `.withShadows().withLamp(point3(-2m, 1m, 2m), "#ffb060", 2, 5m).withSkyImage(stripes(64, 4, "#ffffff", "#202020")).graded(1.2, "aces")`, rough: 0.3,
       view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+    // Shown behind the scene: through a perspective view, with bloom and a tone curve, and through an orthographic view.
+    lookScene(t, { look: skyLook(cloudy, ', 1.5, true'), metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' }),
+    lookScene(t, { look: `${skyLook(cloudy, ', 4, true')}.graded(1.2, "aces").withBloom(0.8, 0.6)`, metal: 1, rough: 0.05, view: 'perspective(point3(-3m, 1m, 5m), point3(0m, 0.5m, 0m), 70deg)' }),
+    lookScene(t, { look: skyLook(cloudy, ', 1, true'), metal: 0, rough: 1 }),
     // Plain sky again after an image.
     lookScene(t, { look: '.graded(1, "none")' }),
   ];
