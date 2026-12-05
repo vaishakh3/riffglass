@@ -306,7 +306,21 @@ function sweepStaged(filename) {
   }
 }
 
-function writeMixedAudio(project, path, timeline, first, last, bus, staged, level = {}) {
+// A RIFF LIST INFO chunk whose ICOP entry holds the credit line, placed after the samples so the sound still starts at byte 44.
+function wavCredit(copyright) {
+  if (!copyright) return Buffer.alloc(0);
+  const text = Buffer.from(`${copyright}\0`, 'utf8');
+  const padded = text.length + text.length % 2;
+  const chunk = Buffer.alloc(20 + padded);
+  chunk.write('LIST', 0, 'latin1');
+  chunk.writeUInt32LE(12 + padded, 4);
+  chunk.write('INFOICOP', 8, 'latin1');
+  chunk.writeUInt32LE(text.length, 16);
+  text.copy(chunk, 20);
+  return chunk;
+}
+
+function writeMixedAudio(project, path, timeline, first, last, bus, staged, level = {}, copyright) {
   const filename = fileInside(project.root, path, { write: true });
   const temporary = `${filename}.${randomUUID()}.tmp${staged ? '.wav' : ''}`;
   let size = 0;
@@ -315,7 +329,17 @@ function writeMixedAudio(project, path, timeline, first, last, bus, staged, leve
   try {
     const descriptor = openSync(temporary, 'wx');
     try {
-      for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter, ...level })) {
+      const credit = wavCredit(copyright);
+      const blocks = (function* () {
+        let header = true;
+        for (const block of wavBlocks(timeline, audioRate, first, last, { bus, meter, ...level })) {
+          if (header && credit.length) block.writeUInt32LE(block.readUInt32LE(4) + credit.length, 4);
+          header = false;
+          yield block;
+        }
+        if (credit.length) yield credit;
+      })();
+      for (const block of blocks) {
         writeFileSync(descriptor, block);
         digest.update(block);
         size += block.length;
@@ -376,15 +400,15 @@ function wavBlocksPeak(timeline) {
   return describeAudioMeter(meter);
 }
 
-function writeAudioMix(project, audio, timeline, first, last, stems, staged, target) {
+function writeAudioMix(project, audio, timeline, first, last, stems, staged, target, copyright) {
   const loudness = target === undefined ? undefined : { targetLufs: target, ...loudnessGain(timeline, target) };
   const level = loudness ? { gain: 10 ** (loudness.gainDb / 20), limit: loudness.limiterDb > 0 } : {};
-  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged, level);
+  const master = writeMixedAudio(project, audio, timeline, first, last, undefined, staged, level, copyright);
   const outputs = [[audio.slice(6), master.metadata]];
   const meters = { master: master.meter, ...(loudness && { loudness }) };
   if (stems) {
     meters.stems = Object.fromEntries(Object.entries(stems).map(([name, path]) => {
-      const result = writeMixedAudio(project, path, timeline, first, last, name, staged, level);
+      const result = writeMixedAudio(project, path, timeline, first, last, name, staged, level, copyright);
       outputs.push([path.slice(6), result.metadata]);
       return [name, result.meter];
     }));
@@ -412,7 +436,7 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
   };
   const previous = verifiedDelivery(project, manifest, profile, [output, ...Object.values(profile.stems ?? {})], plan);
   if (previous) return { ...delivery, meters: previous.profile.meters, reusedDelivery: true };
-  const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems, undefined, options.loudness);
+  const { outputs, meters } = writeAudioMix(project, output, timeline, begin, end, profile.stems, undefined, options.loudness, copyrightLine(plan.legal));
   project.write(manifest, provenance(plan, outputs, { ...profile, meters }));
   return { ...delivery, meters, reusedDelivery: false };
 }
@@ -487,7 +511,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
   const staged = [];
   try {
     sweepStaged(fileInside(project.root, audio, { write: true }));
-    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, begin, end, profile.stems, staged, options.loudness);
+    const { filename: audioFile, outputs, meters } = writeAudioMix(project, audio, timeline, begin, end, profile.stems, staged, options.loudness, copyrightLine(plan.legal));
     if (!options.pngOnly) {
       const filename = fileInside(project.root, output, { write: true });
       const temporary = `${filename}.${randomUUID()}.tmp.mp4`;

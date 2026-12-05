@@ -92,6 +92,8 @@ test('packages and launches both native game styles, verifies an offline rebuild
   const grid = join(root, 'grid');
   run(stage, 'init', '--template', 'stage');
   run(grid, 'init', '--template', 'game');
+  const stageManifest = join(stage, 'riffglass.json');
+  writeFileSync(stageManifest, JSON.stringify({ ...JSON.parse(readFileSync(stageManifest, 'utf8')), license: 'MIT', author: 'Asha Rao' }));
   const runtime = process.env.RIFFGLASS_DESKTOP_RUNTIME;
   const released = run(stage, 'package', 'DockingBay', ...(runtime ? ['--runtime', runtime, '--offline'] : []));
   assert.equal(released.profile, 'release');
@@ -117,6 +119,7 @@ test('packages and launches both native game styles, verifies an offline rebuild
   const licenses = mac ? join(dirname(dirname(binary)), 'Resources') : dirname(binary);
   assert.match(readFileSync(join(licenses, 'LICENSE'), 'utf8'), /Electron/);
   assert.ok(readFileSync(join(licenses, 'LICENSES.chromium.html')).length > 1_000_000);
+  assert.equal(readFileSync(join(licenses, 'CREDITS.txt'), 'utf8'), 'DockingBay\n\nAsha Rao, MIT\n');
   const stageReport = smoke(root, 'stage-release', binary, true);
   assert.equal(stageReport.renderer, 'software');
   assert.equal(stageReport.profile, 'release');

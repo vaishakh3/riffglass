@@ -117,10 +117,41 @@ test('a built game page names its credit in its head and rebuilds when the credi
   const path = join(root, 'riffglass.json');
   const built = () => { const project = openProject(root); return project.build(project.targets().find(target => target.kind === 'game').name); };
   const first = built();
-  assert.doesNotMatch(readFileSync(join(root, first.output), 'utf8'), /<meta name="copyright"/);
+  assert.doesNotMatch(readFileSync(join(root, first.output), 'utf8'), /<meta name="copyright"|<details id="credits"/);
   writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), license: 'MIT', author: 'A "<b>" & Co' }));
   const second = built();
   assert.equal(second.cached, false);
   assert.match(readFileSync(join(root, second.output), 'utf8'), /<meta name="copyright" content="A &#34;&#60;b&#62;&#34; &#38; Co, MIT">\n<title>/);
+  // A player sees the same credit under the game.
+  assert.match(readFileSync(join(root, second.output), 'utf8'), /<summary[^>]*>Credits<\/summary><ul[^>]*><li>A &#34;&#60;b&#62;&#34; &#38; Co, MIT<\/li><\/ul><\/details>\n<\/main>/);
   assert.equal(built().cached, true);
+});
+
+test('a delivered WAV carries the copyright line after its samples, which are unchanged', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-credits-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'motion');
+  const path = join(root, 'riffglass.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8'));
+  const film = () => { const project = openProject(root); return project.film(project.targets().find(target => target.kind === 'film').name); };
+  const plain = readFileSync(join(root, film().deliver({ audioOnly: true }).output));
+  for (const author of ['Asha Rao', 'Åsha Rao']) {
+    writeFileSync(path, JSON.stringify({ ...manifest, license: 'MIT', author }));
+    const delivered = film().deliver({ audioOnly: true });
+    assert.equal(delivered.reusedDelivery, false);
+    const wav = readFileSync(join(root, delivered.output));
+    assert.equal(wav.readUInt32LE(4), wav.length - 8);
+    assert.equal(wav.length % 2, 0);
+    const samples = wav.readUInt32LE(40);
+    assert.deepEqual(wav.subarray(8, 44 + samples), plain.subarray(8));
+    const list = wav.subarray(44 + samples);
+    assert.equal(list.toString('latin1', 0, 4) + list.toString('latin1', 8, 16), 'LISTINFOICOP');
+    assert.equal(list.readUInt32LE(4), list.length - 8);
+    const text = list.subarray(20, 20 + list.readUInt32LE(16));
+    assert.equal(text.toString('utf8'), `${author}, MIT\0`);
+    if (process.env.RIFFGLASS_MEDIA_TEST) {
+      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format_tags=copyright:format=duration', '-of', 'json', join(root, delivered.output)], { encoding: 'utf8' });
+      assert.equal(JSON.parse(probe.stdout).format.tags.copyright, `${author}, MIT`);
+    }
+  }
 });

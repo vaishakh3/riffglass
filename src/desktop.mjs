@@ -9,7 +9,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { fileInside, hash, json, parseJson, version } from './project.mjs';
 import { webPackage } from './web.mjs';
-import { copyrightLine } from './credits.mjs';
+import { copyrightLine, creditsFile } from './credits.mjs';
 
 export const electronVersion = '45.5.0';
 export const desktopTargets = {
@@ -110,7 +110,8 @@ export async function packageDesktop(project, item, { profile = 'release', runti
   // A Linux package is a gzipped tar, which keeps the executable bits a ZIP written by tar would drop.
   const output = `${destination}.${linux ? 'tar.gz' : 'zip'}`;
   const manifest = `${destination}.manifest.json`;
-  const fingerprint = hash(JSON.stringify([plan.fingerprint, appId, appVersion, companyName, profile, pin, hash(runner), hash(builder), packagingTools]));
+  const credits = creditsFile(item.name, plan.legal, project.packages.map(({ name, version, license }) => ({ name, version, license })));
+  const fingerprint = hash(JSON.stringify([plan.fingerprint, appId, appVersion, companyName, profile, pin, hash(runner), hash(builder), packagingTools, ...(credits ? [hash(credits)] : [])]));
   const result = { target: item.name, platform, profile, electron: electronVersion, appId, appVersion, output, manifest, executable, fingerprint };
   try {
     const saved = parseJson(project.read(manifest, 64_000), manifest);
@@ -165,8 +166,9 @@ export async function packageDesktop(project, item, { profile = 'release', runti
       [fuse.EnableEmbeddedAsarIntegrityValidation]: true,
       [fuse.GrantFileProtocolExtraPrivileges]: false,
     });
+    if (credits) writeFileSync(join(built, 'CREDITS.txt'), credits);
     if (mac) {
-      for (const license of ['LICENSE', 'LICENSES.chromium.html']) {
+      for (const license of ['LICENSE', 'LICENSES.chromium.html', ...(credits ? ['CREDITS.txt'] : [])]) {
         copyFileSync(join(built, license), join(native, 'Contents', 'Resources', license));
       }
       command('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', '--timestamp=none', native]);

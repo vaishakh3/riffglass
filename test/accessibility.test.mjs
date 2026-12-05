@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -123,11 +123,16 @@ test('packaged games pass the automated WCAG rules before and after Start, and e
     const root = mkdtempSync(join(tmpdir(), 'riffglass-access-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     initializeProject(root, template);
+    // A license and author put the Credits list on the page, so it is judged too.
+    const manifest = join(root, 'riffglass.json');
+    writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), license: 'MIT', author: 'Asha Rao' }));
     const project = loadProject(root);
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(30_000 * patience);
     await page.goto(pathToFileURL(join(root, build(project, project.target(name)).output)).href);
     await page.locator('canvas').first().waitFor();
+    await page.locator('#credits summary').click();
+    await page.getByText('Asha Rao, MIT').waitFor();
     check(`${name} at its menu`, await audit(page), await tabThrough(page));
     const start = page.getByRole('button', { name: 'Start' });
     if (await start.count()) {
