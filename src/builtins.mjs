@@ -46,6 +46,7 @@ export const builtins = {
   takeFile: { params: [parameter('path', 'String')], result: 'Take', effect: 'input' },
   mediaFile: { params: [parameter('path', 'String')], result: 'Media', effect: 'input' },
   meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
+  viewFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'View3D', effect: 'view-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   skyFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   occlusion: { params: [parameter('mesh', 'Mesh'), parameter('size', 'Int', 64)], result: 'Texture', effect: 'texture-input' },

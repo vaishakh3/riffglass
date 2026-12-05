@@ -7,7 +7,7 @@ import { compile, reachable } from './compiler.mjs';
 import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
-import { glbLimit, importGlb } from './gltf-import.mjs';
+import { glbLimit, importGlb, importGlbViews } from './gltf-import.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
 import { skyAsset, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
@@ -480,6 +480,17 @@ export function loadProject(directory, sources = new Map(), {
         fonts.set(path, font);
         inputs.set(path, pin[1]);
         return font;
+      },
+      readView(path, name, location) {
+        if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
+        const bytes = get(path, glbLimit, location);
+        inputs.set(path, hash(bytes));
+        const views = importGlbViews(bytes, location);
+        const view = name === '' ? views[0] : views.find(item => item.name === name);
+        if (!view) {
+          throw new Diagnostic('RG443', views.length ? `No camera in ${path} is named ${JSON.stringify(name)}. It has: ${views.map(item => JSON.stringify(item.name)).join(', ').slice(0, 300)}.` : `${path} stores no camera.`, location);
+        }
+        return view;
       },
       readMesh(path, location) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);

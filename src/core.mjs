@@ -1216,6 +1216,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'mediaFile':
           if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
           return host.readMedia(a, loc);
+        case 'viewFile': {
+          if (!host.readView) fault('RG304', 'A view stored in a file can be read for films and assets, not inside a running game.', loc);
+          const { mode, eye, target, size } = host.readView(a, b, loc);
+          const point = ([x, y, z]) => ({ x, y, z });
+          return view3d(mode, point(eye), point(target), size, loc);
+        }
         case 'meshFile':
           if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
           return host.readMesh(a, loc).map(({ polygons, ...part }) => solid(polygons, part));
