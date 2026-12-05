@@ -96,7 +96,7 @@ Each engine draws the same lit scene with its own lights, materials and shadow m
 
 ## Run Rover Rally
 
-You need **Node.js 22+**. MP4 export also needs **FFmpeg with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
+You need **Node.js 22+**. MP4 export also needs **FFmpeg 4.4 or later with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
 
 ```sh
 git clone https://github.com/vaishakh3/riffglass.git

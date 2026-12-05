@@ -14,7 +14,7 @@ import { copyrightLine } from './credits.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
-import { frameExposure, pictureQuality, pictureSize, sampledPng } from './render-quality.mjs';
+import { frameExposure, pictureQuality, pictureSize, sampledPng, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
 const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
 
@@ -543,7 +543,10 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
       ], { encoding: 'utf8' });
       if (result.error?.code === 'ENOENT') throw new Diagnostic('RG407', 'MP4 needs FFmpeg on PATH. Reuse the frames with render --png-only or install FFmpeg with libx264.');
       if (result.error || result.status !== 0) {
-        throw new Diagnostic('RG407', 'FFmpeg could not encode the delivery.', undefined, [result.stderr?.trim() || result.error?.message || 'The encoder exited early.']);
+        const banner = spawnSync('ffmpeg', ['-hide_banner', '-version'], { encoding: 'utf8' }).stdout ?? '';
+        throw new Diagnostic('RG407', ffmpegTooOld(banner)
+          ? `This FFmpeg is ${ffmpegRelease(banner)}; MP4 delivery needs ${ffmpegMinimum.join('.')} or later. Install a newer one, or reuse the frames with render --png-only.`
+          : 'FFmpeg could not encode the delivery.', undefined, [result.stderr?.trim() || result.error?.message || 'The encoder exited early.']);
       }
       const encoded = fileMetadata(temporary);
       if (!encoded) throw new Diagnostic('RG407', 'The encoded MP4 changed before it could be delivered.');

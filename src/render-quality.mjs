@@ -99,3 +99,12 @@ export function sampledPng(timeline, times, width, height, { spatial, rasterSize
   }
   return png({ width, height, pixels });
 }
+
+// The oldest FFmpeg the media tests pass on; 4.3 lacks the linear-light transfer a film with footage or see-through pictures is encoded through.
+export const ffmpegMinimum = [4, 4];
+// A release build says "ffmpeg version 4.4.2-…"; a build from git says "N-…", which names no release and is taken as new enough.
+export const ffmpegRelease = banner => /^ff\w+ version n?(\d+\.\d+)/.exec(banner)?.[1];
+export const ffmpegTooOld = banner => {
+  const [major, minor] = (ffmpegRelease(banner) ?? '').split('.').map(Number);
+  return major < ffmpegMinimum[0] || (major === ffmpegMinimum[0] && minor < ffmpegMinimum[1]);
+};
