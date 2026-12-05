@@ -42,6 +42,13 @@ const directory = mkdtempSync(join(tmpdir(), 'riffglass-startup-'));
 try {
   execFileSync(process.execPath, [cli, 'init', join(directory, 'bay'), '--template', 'stage']);
   execFileSync(process.execPath, [cli, 'build', '--project', join(directory, 'bay')]);
+  // The same game under a sun with shadows, so its first frame also links the lit and shadow shaders, as the Three.js page's does.
+  execFileSync(process.execPath, [cli, 'init', join(directory, 'lit'), '--template', 'stage']);
+  const source = readFileSync(join(directory, 'lit', 'main.rg'), 'utf8');
+  const plain = 'return scene3d(nodes, bayView, background = "#171121")';
+  if (!source.includes(`${plain}\n`)) throw new Error('The stage template no longer has the scene line this benchmark lights.');
+  writeFileSync(join(directory, 'lit', 'main.rg'), source.replace(plain, `${plain}.lit(point3(-3m, 6m, 4m), sunStrength = 2).withShadows()`));
+  execFileSync(process.execPath, [cli, 'build', '--project', join(directory, 'lit')]);
   let bundle = values['three-bundle'] && readFileSync(values['three-bundle'], 'utf8');
   if (!bundle) {
     writeFileSync(join(directory, 'app.js'), threeApp);
@@ -52,16 +59,18 @@ try {
   }
   writeFileSync(join(directory, 'three.html'),
     `<!doctype html><meta charset="utf-8"><body style="margin:0"><script type="module">${bundle}</script>`);
-  const pages = { riffglass: join(directory, 'bay', 'build', 'play', 'docking-bay.html'), three: join(directory, 'three.html') };
+  const pages = { riffglass: join(directory, 'bay', 'build', 'play', 'docking-bay.html'),
+    riffglassLit: join(directory, 'lit', 'build', 'play', 'docking-bay.html'), three: join(directory, 'three.html') };
 
   const browser = await chromium.launch({ executablePath: values.chrome, headless: true,
     args: values.gpu ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
-  const samples = { riffglass: [], three: [] };
+  const samples = { riffglass: [], riffglassLit: [], three: [] };
+  const names = Object.keys(pages);
   let renderer;
   try {
     // Two rounds are thrown away: the first page pays for starting the browser's graphics process.
     for (let round = -2; round < rounds; round++) {
-      for (const name of round % 2 ? ['three', 'riffglass'] : ['riffglass', 'three']) {
+      for (const name of names.map((_, index) => names[(index + round + 3) % 3])) {
         const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
         const page = await context.newPage();
         // The picture is counted as shown at the first animation frame after the page's first draw call.
@@ -105,6 +114,6 @@ try {
     writeFileSync(values.output, `${JSON.stringify(report, null, 2)}\n`);
   }
   for (const [name, page] of Object.entries(report.pages)) {
-    console.log(`${name.padEnd(10)} shown ${page.shownMs.p50} ms (p95 ${page.shownMs.p95})  ${page.bytes} bytes, ${page.gzipBytes} gzip`);
+    console.log(`${name.padEnd(12)} shown ${page.shownMs.p50} ms (p95 ${page.shownMs.p95})  ${page.bytes} bytes, ${page.gzipBytes} gzip`);
   }
 } finally { rmSync(directory, { recursive: true, force: true }); }

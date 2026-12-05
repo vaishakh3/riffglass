@@ -191,8 +191,11 @@ The harness builds the Docking Bay template with `riffglass build` and opens the
 
 | Page | Shown p50 / p95 | Size | Gzip |
 | --- | ---: | ---: | ---: |
-| Riffglass Docking Bay | 100.0 / 112.7 ms | 562,342 bytes | 125,538 bytes |
-| Three.js r187 scene | 113.7 / 131.0 ms | 539,334 bytes | 135,242 bytes |
+| Riffglass Docking Bay | 99.6 / 121.5 ms | 563,433 bytes | 126,002 bytes |
+| Riffglass Docking Bay, sun and shadows | 102.8 / 129.6 ms | 565,281 bytes | 126,131 bytes |
+| Three.js r187 scene | 110.5 / 126.9 ms | 539,334 bytes | 135,242 bytes |
+
+The template draws without lights, so the second row is the same game with `.lit(...).withShadows()` added to its scene: its first frame links the lit and shadow shaders, as the Three.js page's does. At the median it is shown 8 ms before the Three.js page; at the 95th percentile it is 3 ms behind, within what runs move.
 
 Measured on an Intel Xeon Platinum 8259CL with a Tesla T4 through ANGLE Vulkan. The two pages do not draw the same picture, so this compares what a creator ships, not a matched frame: the Riffglass page also carries its menu, HUD, sounds, saves and touch controls, and the Three.js page carries a shadow pass Docking Bay does not use.
 
