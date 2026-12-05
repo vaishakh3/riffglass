@@ -83,7 +83,7 @@ A [test](../test/blender.test.mjs) builds three GLBs, opens each in Blender 4.2 
 | A skinned sleeve with three joints and a clip | The skin, its joints, the clip by name | The clip gains translation and scale channels for every joint. A single unnamed part takes the object's name as its key |
 | A ball with a named shape and a shape clip | The shape by name, the clip by name | Vertex counts differ (264 sent, 328 returned) |
 
-Not checked: that the returned rig and shape move to the same points, a model edited in Blender, Blender's other export settings, and other versions of Blender.
+The elbow's turn and the shape's weight are compared at times between the keys and agree within 0.01. Not checked: the skin weights and the shape's own points, a model edited in Blender, Blender's other export settings, and other versions of Blender.
 
 ## Damaged inputs
 

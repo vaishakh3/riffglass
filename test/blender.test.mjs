@@ -54,7 +54,25 @@ bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB')
 
 function document(path) {
   const bytes = readFileSync(path);
-  return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  const length = bytes.readUInt32LE(12);
+  return { ...JSON.parse(bytes.subarray(20, 20 + length)), bin: bytes.subarray(28 + length) };
+}
+
+// The value a clip gives one node's property at a time, read from the file's keys with straight-line blending.
+function sample(file, clip, node, path, seconds) {
+  const animation = file.animations.find(item => item.name === clip);
+  const channel = animation.channels.find(item => item.target.path === path && file.nodes[item.target.node].name.toLowerCase() === node);
+  const read = index => {
+    const accessor = file.accessors[index], view = file.bufferViews[accessor.bufferView];
+    const width = { SCALAR: 1, VEC3: 3, VEC4: 4 }[accessor.type];
+    const start = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+    return Array.from({ length: accessor.count }, (_, row) => Array.from({ length: width }, (_, column) => file.bin.readFloatLE(start + (row * width + column) * 4)));
+  };
+  const sampler = animation.samplers[channel.sampler];
+  const times = read(sampler.input).flat(), values = read(sampler.output);
+  const next = Math.max(1, times.findIndex(time => time >= seconds));
+  const share = (seconds - times[next - 1]) / (times[next] - times[next - 1]);
+  return values[next].map((value, at) => values[next - 1][at] + (value - values[next - 1][at]) * share);
 }
 
 test('a model, a rig with its clip, and a shape with its clip come back from Blender as they left', { skip: !python && 'set RIFFGLASS_BLENDER', timeout: 240_000 }, t => {
@@ -96,4 +114,15 @@ test('a model, a rig with its clip, and a shape with its clip come back from Ble
   const blob = document(join(home2, 'build', 'blob.glb'));
   assert.deepEqual(blob.meshes[0].extras.targetNames, ['tall']);
   assert.deepEqual(blob.animations.map(clip => [clip.name, clip.channels[0].target.path]), [['grow', 'weights']]);
+
+  // In motion: the elbow turns and the shape grows as they did before Blender, at times between the authored keys.
+  const [armSent, blobSent] = ['arm', 'blob'].map(name => document(join(out, 'build', `${name}.glb`)));
+  const near = (got, want, label) => got.forEach((value, at) => assert.ok(Math.abs(value - want[at]) < 0.01, `${label}: ${got} against ${want}`));
+  for (const seconds of [0.3, 0.5, 1, 1.4, 1.9]) {
+    const turned = sample(arm, 'wave', 'elbow', 'rotation', seconds);
+    near(turned, sample(armSent, 'wave', 'elbow', 'rotation', seconds), `elbow at ${seconds}s`);
+    if (seconds === 1) near(turned, [0, 0, Math.SQRT1_2, Math.SQRT1_2], 'elbow at its key');
+  }
+  for (const seconds of [0.25, 0.5, 0.8]) near(sample(blob, 'grow', 'blob', 'weights', seconds), sample(blobSent, 'grow', 'blob', 'weights', seconds), `shape at ${seconds}s`);
+  near(sample(arm, 'wave', 'wrist', 'translation', 1), [0, 1, 0], 'wrist offset');
 });
