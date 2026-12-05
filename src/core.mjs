@@ -1622,6 +1622,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         Array.isArray(target) && target.some(part => part.shapes)) {
         fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
       }
+      // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
+      if (Array.isArray(target)) {
+        let faces = 0;
+        for (const part of target) faces += part?.polygons?.length ?? 6;
+        charge(faces >> 3, node.loc);
+      }
       switch (node.name) {
         case 'withShape': {
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A shape name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
