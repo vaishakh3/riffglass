@@ -153,6 +153,18 @@ Lighting from a sky image adds about 0.07 ms to a 4K frame of this scene, and sh
 
 [T4, 4K](sky-image-4k-t4.json)
 
+### A lamp that casts shadows
+
+The same benchmark also draws the scene, with no other shadows, with one more lamp that shines all round, first without and then with shadows (`withLamp(..., shadows = 1)`). Median milliseconds per frame, 5th to 95th percentile in brackets, from a later run of the whole benchmark on the same card; the one-spot figure is from that same run:
+
+| Size | Lamp, no shadows | Lamp, shadows | No lamp, no shadows | One spot, shadows |
+|---|---|---|---|---|
+| 3840×2160 | 0.93 (0.89–0.98) | 1.72 (1.70–1.86) | 0.83 (0.80–0.88) | 1.21 (1.18–1.27) |
+
+A lamp's shadows add about 0.8 ms to a 4K frame of this scene, about twice what one spot's add (0.38 ms in this run). The lamp draws the scene's depths six times, once down each axis. One scene, one card, one run; Three.js was not timed on this scene.
+
+[T4, 4K](lamp-shadow-4k-t4.json)
+
 ## Static GLB export
 
 ```sh

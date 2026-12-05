@@ -1,6 +1,7 @@
 // Frame time of shadow-casting spots in the stage WebGL renderer: the same lit scene with four spots drawn with no
 // shadows, with one, two and four of the spots casting, with the sun casting, and with the sun and one spot; and,
-// with no shadows, with a sky image for its sky light and with that image also shown behind the scene.
+// with no shadows, with a sky image for its sky light and with that image also shown behind the scene; and with
+// one more lamp that shines all round, first without and then with shadows.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,8 @@ assert.ok(width >= 64 && height >= 64 && batches >= 5, 'Choose --size such as 19
 const root = resolve(import.meta.dirname, '..');
 // Every variant has the same four spots; what changes is how many of them cast shadows, and whether the sun does.
 const variants = { none: [0, ''], spot: [1, ''], two: [2, ''], four: [4, ''], sun: [0, '.withShadows()'], both: [1, '.withShadows()'],
-  image: [0, '.withSkyImage(clouds)'], shown: [0, '.withSkyImage(clouds, 1, true)'] };
+  image: [0, '.withSkyImage(clouds)'], shown: [0, '.withSkyImage(clouds, 1, true)'],
+  lampOpen: [0, '.withLamp(point3(0m, 3m, 0m), "#ffffff", 20, 14m)'], lamp: [0, '.withLamp(point3(0m, 3m, 0m), "#ffffff", 20, 14m, 1)'] };
 const batchFrames = 50;
 
 const directory = mkdtempSync(join(tmpdir(), 'riffglass-spot-'));

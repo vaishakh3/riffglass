@@ -467,20 +467,27 @@ test('records the authored light of a 3D game in its take and rejects a damaged 
   const plain = 'return scene3d(nodes, bayView, background = "#171121")';
   assert.ok(source.includes(plain));
   writeFileSync(join(root, 'main.rg'), source.replace(plain, `${plain}.lit(point3(0m, 3m, 4m), sun = "#ffe0b0", skyStrength = 0.2)
-      .withSpot(point3(0m, 4m, 0m), point3(0m, 0m, 0m), shadows = 0.8)`));
+      .withSpot(point3(0m, 4m, 0m), point3(0m, 0m, 0m), shadows = 0.8).withLamp(point3(1m, 2m, 0m), shadows = 0.5)`));
   const project = loadProject(root);
   const recorded = capture(project, 'DockingBay', 'takes/lit.take', undefined, 'solve.json');
   const take = JSON.parse(readFileSync(join(root, recorded.output)));
   const spot = { at: [0, 4, 0], color: '#ffffff', strength: 1, reach: 10, toward: [0, -1, 0], angle: 30, soft: 0.2, shadows: 0.8 };
-  const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2, lamps: [spot] };
+  const lamp = { at: [1, 2, 0], color: '#ffffff', strength: 1, reach: 10, shadows: 0.5 };
+  const light = { toSun: [0, 0.6, 0.8], sun: '#ffe0b0', sunStrength: 1, sky: '#ffffff', skyStrength: 0.2, lamps: [spot, lamp] };
   for (const sample of take.samples) assert.deepEqual(sample[3], light);
   for (const damage of [{ sunStrength: 17 }, { toSun: [0, 0, 0] }, { sky: 'red' }, { extra: 1 }, { lamps: [{ ...spot, shadows: 2 }] },
-    { lamps: [{ ...spot, shadows: 0 }] }, { lamps: [{ ...spot, angle: 80 }] }, { lamps: [spot, spot, spot, spot, spot] }]) {
+    { lamps: [{ ...spot, shadows: 0 }] }, { lamps: [{ ...spot, angle: 80 }] }, { lamps: [spot, spot, spot, spot, spot] },
+    // A lamp that shines all round: a shadow share out of range, three of them casting, or a spot's angle without its aim.
+    { lamps: [{ ...lamp, shadows: 2 }] }, { lamps: [{ ...lamp, shadows: 0 }] }, { lamps: [lamp, lamp, lamp] }, { lamps: [{ ...lamp, angle: 30 }] }]) {
     const damaged = structuredClone(take);
     Object.assign(damaged.samples[0][3], damage);
     validateTake(take, 'takes/lit.take');
     assert.throws(() => validateTake(damaged, 'takes/damaged.take'), { code: 'RG305', message: /invalid stage light/ });
   }
+  // Four casting spots and two casting lamps together are a valid light.
+  const most = structuredClone(take);
+  most.samples[0][3].lamps = [spot, spot, spot, spot, lamp, lamp];
+  validateTake(most, 'takes/most.take');
 });
 
 test('a 3D game keeps see-through parts and a ground color in its package, its take and the film cut from it', t => {
@@ -1157,6 +1164,75 @@ test('WebGL draws the shadows of two and of four spots as the software renderer 
       const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
       assert.ok(difference <= 2, `Frame ${index} at ${x},${y}: WebGL ${gpu(x, y)}, software ${soft(x, y)}`);
     }
+  }
+});
+
+const sideLamp = (side, shadows, color = '#ffffff', height = 4) => `.withLamp(point3(${2 * side}m, ${height}m, 0m), "${color}", 20, 12m, ${shadows})`;
+
+test('a lamp that shines all round can cast shadows, as strong as asked', t => {
+  const frame = look => softwarePixels(lookScene(t, { look: `${look}.graded(1, "none")`, metal: 0, rough: 1 }));
+  const [none, open, half, full] = ['', sideLamp(1, 0), sideLamp(1, 0.5), sideLamp(1, 1)].map(frame);
+  const [dark, lit, between, shaded] = [none, open, half, full].map(pixels => light(pixels(50, 80)[0]));
+  assert.ok(lit > dark * 1.5, `The lamp adds too little to test: ${dark} to ${lit}`);
+  assert.ok(Math.abs(shaded - dark) < 0.004, `Full shadow ${shaded}, no lamp ${dark}`);
+  assert.ok(Math.abs(between - (dark + lit) / 2) < 0.006, `Half shadow ${between}, between ${dark} and ${lit}`);
+  let [same, darker] = [0, 0];
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 160; x++) {
+      assert.ok(full(x, y)[0] <= open(x, y)[0] && full(x, y)[0] >= none(x, y)[0], `at ${x},${y}`);
+      if (full(x, y)[0] === open(x, y)[0]) same++;
+      else darker++;
+    }
+  }
+  assert.ok(darker > 300 && same > 160 * 160 * 0.8, `${darker} pixels darker, ${same} the same`);
+  assert.deepEqual(full(80, 52), open(80, 52));
+  // A low lamp beside the block reaches the floor through its side views, across their joins: nothing it lights
+  // gets brighter, and no thin lit or dark line appears where two views meet.
+  const [low, lowOpen] = [sideLamp(1, 1, '#ffffff', 0.6), sideLamp(1, 0, '#ffffff', 0.6)].map(frame);
+  let [lines, shadowed] = [0, 0];
+  for (let y = 1; y < 159; y++) {
+    for (let x = 1; x < 159; x++) {
+      const here = low(x, y)[0];
+      assert.ok(here <= lowOpen(x, y)[0], `at ${x},${y}`);
+      if (here < lowOpen(x, y)[0] - 8) shadowed++;
+      const around = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => low(x + dx, y + dy)[0]);
+      const openAround = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => lowOpen(x + dx, y + dy)[0]);
+      // A pixel unlike all four neighbours where the unshadowed frame is smooth.
+      if (Math.max(...openAround) - Math.min(...openAround) < 6 && Math.abs(lowOpen(x, y)[0] - openAround[0]) < 6
+        && (here > Math.max(...around) + 12 || here < Math.min(...around) - 12)) lines++;
+    }
+  }
+  assert.ok(shadowed > 300, `${shadowed} pixels shadowed by the low lamp`);
+  assert.equal(lines, 0);
+  for (const [look, message] of [[sideLamp(1, 2), /Lamp shadow strength/], [sideLamp(1, 1) + sideLamp(-1, 1) + sideLamp(1, 1), /Up to two lamps/]]) {
+    assert.throws(() => lookScene(t, { look }), { code: 'RG308', message });
+  }
+  // Four spots and two lamps together are allowed.
+  lookScene(t, { look: sideSpot(1, 1) + sideSpot(-1, 1) + sideSpot(1, 1) + sideSpot(-1, 1) + sideLamp(1, 1) + sideLamp(-1, 1) });
+});
+
+test('WebGL draws the shadows of lamps that shine all round as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [
+    lookScene(t, { look: `${sideLamp(1, 1)}.graded(1, "none")`, metal: 0, rough: 1 }),
+    lookScene(t, { look: `${sideLamp(1, 1, '#ffffff', 0.6)}.graded(1, "none")`, metal: 0, rough: 1 }),
+    lookScene(t, { look: `${sideLamp(1, 1, '#ff8080')}${sideLamp(-1, 0.6, '#8080ff', 1)}.graded(1, "none")`, metal: 0, rough: 1 }),
+    lookScene(t, { look: `.withShadows()${sideSpot(1, 1, '#ff8080')}${sideLamp(-1, 1, '#8080ff', 1.5)}${sideSpot(-1, 0.7)}${sideLamp(0.4, 0.8, '#80ff80', 2)}.graded(1.2, "aces")`, rough: 0.4,
+      view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
+    // One spot again after lamps: the single map must take over from the shared one.
+    lookScene(t, { look: `${sideSpot(-1, 1)}.graded(1, "none")`, metal: 0, rough: 1 }),
+  ];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const [gpu, soft] = [pngPixels(Buffer.from(bytes)), softwarePixels(scenes[index])];
+    let [worst, far] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      const difference = Math.max(...gpu(x, y).map((value, channel) => Math.abs(value - soft(x, y)[channel])));
+      if (difference > 3) far++;
+      worst = Math.max(worst, difference);
+    }
+    assert.ok(far / (160 * 160) < 0.04, `Frame ${index}: ${far} pixels differ by more than 3 code values (worst ${worst}).`);
   }
 });
 

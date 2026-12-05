@@ -287,6 +287,7 @@ export const methods = {
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length')], result: 'Scene3D' },
     withLamp: { params: [
       parameter('at', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1), parameter('reach', 'Length', 10),
+      parameter('shadows', 'Float', 0),
     ], result: 'Scene3D' },
     withSpot: { params: [
       parameter('at', 'Point3'), parameter('toward', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1),

@@ -1880,7 +1880,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           if (node.name === 'withLamp' || node.name === 'withSpot') {
             const spot = node.name === 'withSpot';
-            const [color, strength, reachValue, angleValue, soft, shadows] = spot ? [c, d, e, f, g, h] : [b, c, d];
+            const [color, strength, reachValue, angleValue, soft, shadows] = spot ? [c, d, e, f, g, h] : [b, c, d, 0, 0, e];
             const number = value => typeof value === 'number' ? value : asNumber(value);
             const reach = number(reachValue);
             const lamps = target.light.lamps ?? [];
@@ -1900,7 +1900,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               if (!(shadows >= 0 && shadows <= 1)) fault('RG308', 'Spot shadow strength must be between 0 and 1.', node.loc);
               if (shadows > 0) {
                 if (angle > 75) fault('RG308', 'A spot that casts shadows needs an angle of 75deg or less.', node.loc);
-                if (lamps.filter(other => other.shadows).length === 4) fault('RG308', 'Up to four spots in a scene can cast shadows.', node.loc);
+                if (lamps.filter(other => other.shadows && other.toward).length === 4) fault('RG308', 'Up to four spots in a scene can cast shadows.', node.loc);
+                lamp.shadows = shadows;
+              }
+            } else {
+              if (!(shadows >= 0 && shadows <= 1)) fault('RG308', 'Lamp shadow strength must be between 0 and 1.', node.loc);
+              if (shadows > 0) {
+                if (lamps.filter(other => other.shadows && !other.toward).length === 2) fault('RG308', 'Up to two lamps in a scene can cast shadows.', node.loc);
                 lamp.shadows = shadows;
               }
             }
