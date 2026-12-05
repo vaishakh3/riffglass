@@ -758,6 +758,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if ((budget -= cost) < 0) fault('RG303', 'Evaluation budget exhausted.', loc);
     }
 
+    function meshCharge(mesh, loc) {
+      const count = faces(mesh);
+      if ((budget -= count >> 3) < 0) {
+        fault('RG303', 'Evaluation budget exhausted.', loc, [
+          `This mesh has ${count.toLocaleString('en-US')} faces. Mesh work is paid for from the same budget, one unit for every 8 faces made or worked on; split a heavy build across exports.`,
+        ]);
+      }
+    }
+
     // A tilemap is a small immutable grid of one-character symbols with a legend.
     function tilemap(rows, kinds, loc) {
       const bad = message => fault('RG302', message, loc);
@@ -1629,7 +1638,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
       }
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
-      if (Array.isArray(target)) charge(faces(target) >> 3, node.loc);
+      if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
         case 'withShape': {
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A shape name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
@@ -2219,7 +2228,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             const values = args(node, locals);
             result = node.builtin ? builtin(node.builtin, values, node.loc) : invoke(node.binding, values);
             // A mesh that a built-in makes is paid for like one an operation works on.
-            if (node.builtin && node.type === 'Mesh' && Array.isArray(result)) charge(faces(result) >> 3, node.loc);
+            if (node.builtin && node.type === 'Mesh' && Array.isArray(result)) meshCharge(result, node.loc);
             break;
           }
           case 'method':
