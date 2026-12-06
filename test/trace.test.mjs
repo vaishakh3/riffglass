@@ -142,3 +142,15 @@ test('a kept game gives the picture of any tick, in any order, exactly as a game
     assert.notEqual(picture(service, 100).sha256, before.sha256, target);
   }
 });
+
+test('a rally game\'s trace picture tells the clock, the gates cleared and the speed', t => {
+  const root = fresh(t, 'rover-rally');
+  const service = projectService(root);
+  const at = tick => service.tracePicture('TimeTrial3D', 'drive.json', tick, 96, 64).readout;
+  assert.deepEqual(at(0), { seconds: 0, gate: 0, gates: 5, metersPerSecond: 0, finished: false });
+  const [mid, end, later] = [at(200), at(400), at(410)];
+  assert.ok(mid.gate > 0 && mid.gate < 5 && !mid.finished && mid.seconds === 200 / 60);
+  // The clock stops at the finish line.
+  assert.deepEqual([end.finished, end.gate, later.seconds], [true, 5, end.seconds]);
+  assert.equal(projectService(fresh(t, 'game')).tracePicture('Switchyard', 'solve.json', 3, 96, 64).readout, undefined);
+});

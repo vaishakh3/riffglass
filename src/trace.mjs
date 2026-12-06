@@ -94,7 +94,13 @@ export function sceneAt(project, name, inputPath, tick, kept = {}) {
   }
   const now = kept.world.snapshot();
   const hud = plain(now.hud ?? []);
-  if (rally) return { total, hud, scene: { kind: 'race', game, state: now } };
+  // A rally game has no authored HUD; its page shows the clock, the gates cleared and the speed, which are told here.
+  if (rally) {
+    return { total, hud, scene: { kind: 'race', game, state: now }, readout: {
+      seconds: (now.finishTick ?? now.tick) / game.tickRate, gate: now.next - 1, gates: game.course.gates.length,
+      metersPerSecond: now.speed / 1000, finished: now.finishTick !== undefined && now.finishTick !== null,
+    } };
+  }
   if (game.kind === 'stage') return { total, hud, scene: now.scene };
   return { total, hud, scene: { kind: 'grid', width: game.width, height: game.height, tiles: now.tiles.map(({ x, y, color }) => [x, y, color]) } };
 }
