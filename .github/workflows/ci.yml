@@ -43,10 +43,10 @@ jobs:
       - name: 4K delivery memory budget
         if: matrix.node == 24
         run: npm run benchmark:memory -- --check --preset 4k
-      - name: WebGL delivery memory
+      - name: WebGL delivery memory budget
         if: matrix.node == 24
         timeout-minutes: 20
-        run: npm run benchmark:memory -- --renderer webgl
+        run: npm run benchmark:memory -- --check --renderer webgl
       - name: Package and launch desktop games on Linux
         if: matrix.node == 24
         run: |

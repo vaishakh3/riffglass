@@ -1,4 +1,4 @@
-// Delivers the Rover Rally trailer at 1080p, or the size --preset names, with the software renderer and reports the most memory the command and
+// Delivers the Rover Rally trailer at 1080p, or the size --preset names, with the software renderer, or WebGL with --renderer webgl, and reports the most memory the command and
 // every process it started held together, sampled ten times a second from /proc. With --check, more than the budget
 // in memory-budget.json, in MiB by CPU thread count, fails the run. Linux only; needs FFmpeg.
 import { execFileSync, spawn } from 'node:child_process';
