@@ -1,81 +1,100 @@
 {
-  "what": "node benchmarks/stages.mjs: median milliseconds over the rounds for each stage of each template, in one Node.js process, beside the budget it is held to",
+  "what": "node benchmarks/stages.mjs: the fastest round of each stage of each template, in one Node.js process, in milliseconds and in units of the yardstick timed beside it, with the budget in units it is held to",
   "host": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
   "threads": 8,
   "node": "v24.23.0",
-  "rounds": 5,
+  "rounds": 15,
+  "unitMs": 24.666,
   "stages": {
     "rover-rally: compile": {
-      "ms": 3.991,
-      "budgetMs": 17
+      "ms": 2.587,
+      "units": 0.1049,
+      "budgetUnits": 0.3
     },
     "rover-rally: models worked out": {
-      "ms": 6.311,
-      "budgetMs": 33
+      "ms": 5.334,
+      "units": 0.2162,
+      "budgetUnits": 0.6
     },
     "rover-rally: one film frame at 320x180, software": {
-      "ms": 13.938,
-      "budgetMs": 68
+      "ms": 11.224,
+      "units": 0.455,
+      "budgetUnits": 1.3
     },
     "rover-rally: models and games built": {
-      "ms": 44.132,
-      "budgetMs": 225
+      "ms": 36.973,
+      "units": 1.499,
+      "budgetUnits": 4.1
     },
     "rover-rally: one game tick": {
-      "ms": 0.003,
-      "budgetMs": 5
+      "ms": 0.002,
+      "units": 0.0001,
+      "budgetUnits": 0.01
     },
     "asset: compile": {
-      "ms": 0.875,
-      "budgetMs": 5
+      "ms": 0.984,
+      "units": 0.0399,
+      "budgetUnits": 0.11
     },
     "asset: models worked out": {
-      "ms": 3.811,
-      "budgetMs": 18
+      "ms": 2.879,
+      "units": 0.1167,
+      "budgetUnits": 0.33
     },
     "asset: models and games built": {
-      "ms": 15.269,
-      "budgetMs": 79
+      "ms": 14.95,
+      "units": 0.6061,
+      "budgetUnits": 1.7
     },
     "motion: compile": {
-      "ms": 0.929,
-      "budgetMs": 6
+      "ms": 0.861,
+      "units": 0.0349,
+      "budgetUnits": 0.11
     },
     "motion: one film frame at 320x180, software": {
-      "ms": 1.797,
-      "budgetMs": 10
+      "ms": 1.616,
+      "units": 0.0655,
+      "budgetUnits": 0.18
     },
     "game: compile": {
-      "ms": 1.795,
-      "budgetMs": 9
+      "ms": 1.756,
+      "units": 0.0712,
+      "budgetUnits": 0.19
     },
     "game: one film frame at 320x180, software": {
-      "ms": 1.526,
-      "budgetMs": 8
+      "ms": 1.325,
+      "units": 0.0537,
+      "budgetUnits": 0.15
     },
     "game: models and games built": {
-      "ms": 11.228,
-      "budgetMs": 57
+      "ms": 10.109,
+      "units": 0.4099,
+      "budgetUnits": 1.1
     },
     "game: one game tick": {
-      "ms": 1.111,
-      "budgetMs": 6
+      "ms": 0.793,
+      "units": 0.0321,
+      "budgetUnits": 0.09
     },
     "stage: compile": {
-      "ms": 4.518,
-      "budgetMs": 24
+      "ms": 4.055,
+      "units": 0.1644,
+      "budgetUnits": 0.47
     },
     "stage: one film frame at 320x180, software": {
-      "ms": 127.923,
-      "budgetMs": 641
+      "ms": 126.208,
+      "units": 5.1168,
+      "budgetUnits": 14
     },
     "stage: models and games built": {
-      "ms": 13.132,
-      "budgetMs": 66
+      "ms": 12.123,
+      "units": 0.4915,
+      "budgetUnits": 1.4
     },
     "stage: one game tick": {
-      "ms": 0.056,
-      "budgetMs": 5
+      "ms": 0.03,
+      "units": 0.0012,
+      "budgetUnits": 0.01
     }
   }
 }
