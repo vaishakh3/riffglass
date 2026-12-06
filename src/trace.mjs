@@ -45,7 +45,7 @@ function rallyWorld(game, evaluator) {
 }
 
 function scripted(project, name, inputPath) {
-  const { value: game, evaluator } = project.game(name);
+  const { value: game, evaluator, fingerprint } = project.game(name);
   const rally = game.kind !== 'grid' && game.kind !== 'stage';
   let script;
   if (rally && inputPath === undefined) {
@@ -56,20 +56,43 @@ function scripted(project, name, inputPath) {
     script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
   }
   const total = validateCommands(script?.commands);
-  return { game, evaluator, rally, script, total };
+  return { game, evaluator, rally, script, total, fingerprint };
 }
 
 // The scene and HUD a game shows once `tick` ticks of the script have been played; tick 0 is the start. A failing step is reported as it is in a trace.
-export function sceneAt(project, name, inputPath, tick) {
-  const { game, evaluator, rally, script, total } = scripted(project, name, inputPath);
+// `kept` is the caller's own object: the game played so far stays in it, so a later tick of the same game and script is played on from there
+// and an earlier one from the nearest of the states kept every 64 ticks (a rally game, cheap to play, from its start).
+// Any change to the game's sources or to the script starts it afresh.
+export function sceneAt(project, name, inputPath, tick, kept = {}) {
+  const { game, evaluator, rally, script, total, fingerprint } = scripted(project, name, inputPath);
   if (!Number.isSafeInteger(tick) || tick < 0 || tick > total) throw new Diagnostic('RG405', `Choose a tick from 0 to ${total}.`);
-  const world = rally ? core.makeRace(game, evaluator) : core.makeAuthoredGame(game, evaluator);
-  let played = 0;
-  for (const { ticks: count, keys } of script.commands) {
-    const input = rally ? rallyInput(new Set(keys)) : Object.fromEntries(keys.map(key => [key, true]));
-    for (let index = 0; index < count && played < tick; index++, played++) world.step(input);
+  const key = JSON.stringify([name, fingerprint, script.commands]);
+  if (kept.key !== key) Object.assign(kept, { key, played: 0, marks: [], world: rally ? core.makeRace(game, evaluator) : core.makeAuthoredGame(game, evaluator) });
+  else {
+    // A game state is a value no step alters, so a game made from a kept one plays on exactly as the first did.
+    const mark = kept.marks.findLast(mark => mark.tick <= tick);
+    if (kept.played > tick || mark?.tick > kept.played) {
+      Object.assign(kept, { played: mark?.tick ?? 0, world: rally ? core.makeRace(game, evaluator) : core.makeAuthoredGame(game, evaluator, mark) });
+    }
   }
-  const now = world.snapshot();
+  try {
+    let at = 0;
+    for (const { ticks: count, keys } of script.commands) {
+      if (at + count > kept.played && kept.played < tick) {
+        const input = rally ? rallyInput(new Set(keys)) : Object.fromEntries(keys.map(key => [key, true]));
+        while (kept.played < Math.min(tick, at + count)) {
+          const { state } = kept.world.step(input);
+          if (++kept.played % 64 === 0 && !rally && !kept.marks.some(mark => mark.tick === kept.played)) kept.marks.push({ tick: kept.played, state });
+        }
+      }
+      at += count;
+    }
+  } catch (error) {
+    // A step that failed leaves a game that cannot be played on.
+    kept.key = undefined;
+    throw error;
+  }
+  const now = kept.world.snapshot();
   const hud = plain(now.hud ?? []);
   if (rally) return { total, hud, scene: { kind: 'race', game, state: now } };
   if (game.kind === 'stage') return { total, hud, scene: now.scene };

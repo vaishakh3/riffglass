@@ -143,10 +143,11 @@ export function projectService(directory) {
     return fold && traced.kind === 'rally' ? { ...traced, ticks: foldDriving(traced.ticks) } : traced;
   }
 
+  const tracedGame = {};
   function tracePicture(target, input, tick, width, height) {
     const project = load();
     const item = project.target(target);
-    const { scene, hud, total } = sceneAt(project, target, input, tick);
+    const { scene, hud, total } = sceneAt(project, target, input, tick, tracedGame);
     // A grid game's view is its board, which its HUD is laid over, so the picture takes the board's shape at the height asked.
     if (scene.kind === 'grid') width = Math.min(960, Math.max(64, Math.round(height * scene.width / scene.height)));
     const bytes = framePng(scene.kind === 'race' ? { ...scene, game: { ...scene.game, id: item.id } } : scene, width, height);

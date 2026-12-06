@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { initializeProject } from '../src/templates.mjs';
 import { stateChanges } from '../src/trace.mjs';
+import { projectService } from '../src/mcp/project-service.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const run = (root, ...args) => spawnSync(process.execPath, [cli, '--project', root, ...args], { encoding: 'utf8' });
@@ -121,4 +122,23 @@ test('a step that fails ends the trace at that tick with the error and the state
     code: 'RG301', message: 'Arithmetic result is out of range or divides by zero.', location: traced.failed.location });
   assert.deepEqual([traced.failed.location.file, traced.failed.location.line], ['main.rg', 11]);
   assert.match(run(root, 'trace', 'Switchyard', '--input', 'solve.json').stdout, /tick 5 {2}keys down\n {2}stopped at main\.rg:11:18: RG301: /);
+});
+
+test('a kept game gives the picture of any tick, in any order, exactly as a game played from the start does', t => {
+  for (const [template, target, order] of [
+    ['game', 'Switchyard', [200, 201, 140, 0, 64, 300, 129, 128, 300]],
+    ['stage', 'DockingBay', [150, 151, 70, 0, 300, 65]],
+    ['rover-rally', 'TimeTrial3D', [150, 151, 70, 0, 300]],
+  ]) {
+    const root = fresh(t, template);
+    writeFileSync(join(root, 'long.json'), JSON.stringify({ commands: [{ ticks: 7, keys: ['up'] }, { ticks: 140, keys: ['right'] }, { ticks: 3, keys: ['action'] }, { ticks: 150, keys: ['left', 'down'] }] }));
+    const service = projectService(root);
+    const picture = (from, tick) => { const { sha256, hud } = from.tracePicture(target, 'long.json', tick, 96, 64); return { sha256, hud }; };
+    for (const tick of order) assert.deepEqual(picture(service, tick), picture(projectService(root), tick), `${target} tick ${tick}`);
+    // Another script, or the same file rewritten, is played afresh rather than on from the kept game.
+    const before = picture(service, 100);
+    writeFileSync(join(root, 'long.json'), JSON.stringify({ commands: [{ ticks: 300, keys: [] }] }));
+    assert.deepEqual(picture(service, 100), picture(projectService(root), 100));
+    assert.notEqual(picture(service, 100).sha256, before.sha256, target);
+  }
 });
