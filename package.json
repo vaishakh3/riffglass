@@ -29,6 +29,7 @@
     "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
     "benchmark:session": "node benchmarks/game-session.mjs",
+    "benchmark:stages": "node benchmarks/stages.mjs",
     "benchmark:startup": "node benchmarks/startup.mjs",
     "benchmark:studio-controls": "node benchmarks/studio-controls.mjs"
   },

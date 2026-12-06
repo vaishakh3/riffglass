@@ -16,6 +16,26 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Stage budgets
+
+```sh
+npm run benchmark:stages -- --check
+```
+
+This times each stage of the work on every template, in Node.js with no GPU, browser or FFmpeg: compiling the project, working out its models, building its models and games, drawing one film frame with the software renderer at 320×180 (the mean of three frames spread over each film), and one game tick of the template's own input script. Each figure is the median of five rounds, each from an empty `build` folder.
+
+With `--check` the run exits 1 when a stage takes longer than its budget in [budgets.json](../../benchmarks/budgets.json), when a stage has no budget, or when a budget names a stage that no longer exists. CI runs it on Linux with Node.js 24 on every push. A budget is five times the stage's time on the machine below, and at least 5 ms, so it catches a stage that becomes several times slower, not one that becomes 20% slower. [Harness](../../benchmarks/stages.mjs) · [Raw results](stages.json)
+
+| Stage, on an 8-thread Xeon 8259CL with Node.js 24 | Rover Rally | Asset | Motion | Game | Stage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compile | 3.99 ms | 0.875 ms | 0.929 ms | 1.79 ms | 4.52 ms |
+| Models worked out | 6.31 ms | 3.81 ms | – | – | – |
+| Models and games built | 44.1 ms | 15.3 ms | – | 11.2 ms | 13.1 ms |
+| One film frame at 320×180, software | 13.9 ms | – | 1.8 ms | 1.53 ms | 128 ms |
+| One game tick | 0.003 ms | – | – | 1.11 ms | 0.056 ms |
+
+Not covered: WebGL rendering, MP4 encoding, Studio, and memory. Those have the measured runs below but no budget.
+
 ## Renderer comparison
 
 The published run used an Apple M1 Max with 32 GB RAM, macOS 26.5.1, headless Chrome 158.0.8127.88 with ANGLE Metal, and Three.js r187. Both renderers draw one merged batch. The chase view uses 1,450 triangles and 4× MSAA at 640 × 360 and 1920 × 1080. The top-down view uses 552 triangles and the same nearest-sampled sprite atlas at 640 × 360. They share the same interleaved buffer, GLSL shaders, camera and 60 Hz simulation poses. The Three.js adapter uses `WebGLRenderer` and an interleaved `BufferGeometry` with `RawShaderMaterial`. The shader handles projection and clipping in both adapters. The page renders each adapter alone and releases its context before starting the next one. [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)
