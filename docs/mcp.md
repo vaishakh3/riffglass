@@ -89,6 +89,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"bundle"}}
 {"operation":{"kind":"deps"}}
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
+{"operation":{"kind":"capture","target":"TimeTrial3D","input":"drive.json"}}
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
