@@ -964,6 +964,27 @@ test('traces a rally game without a script, steady driving folded into runs', {
   assert.deepEqual(errors, []);
 });
 
+test('a recovered draft in a file other than the entry file is opened on the Source tab', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 60_000 * patience,
+}, async t => {
+  const { root, url, data } = await workspace(t, {}, 'rover-rally');
+  const kit = readFileSync(join(root, 'kit.rg'), 'utf8');
+  const { sha256 } = await data('source', { path: 'kit.rg' });
+  await data('draft_keep', { path: 'kit.rg', text: kit + '\n// an unsaved thought\n', expectedSha256: sha256 });
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  await page.goto(url.href);
+  await page.locator('#status').getByText('Recovered unsaved edits in kit.rg. They stay drafts', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('tab', { name: 'Source' }).getAttribute('aria-selected'), 'true');
+  assert.match(await page.locator('#source-name').textContent(), /kit\.rg.*draft/);
+  assert.equal(await page.locator('#editor').inputValue(), kit + '\n// an unsaved thought\n');
+  assert.equal(readFileSync(join(root, 'kit.rg'), 'utf8'), kit);
+});
+
 test('a rally game is traced and captured from a script of held keys named in Studio', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
   timeout: 90_000 * patience,
