@@ -34,6 +34,9 @@ jobs:
           RIFFGLASS_MCP_HTTP_TEST: '1'
           RIFFGLASS_STUDIO_TEST: '1'
           RIFFGLASS_INSTALL_TEST: '1'
+      - name: Stage budgets
+        if: matrix.node == 24
+        run: npm run benchmark:stages -- --check
       - name: Package and launch desktop games on Linux
         if: matrix.node == 24
         run: |

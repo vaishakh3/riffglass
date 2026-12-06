@@ -1,0 +1,20 @@
+{
+  "rover-rally: compile": 17,
+  "rover-rally: models worked out": 33,
+  "rover-rally: one film frame at 320x180, software": 68,
+  "rover-rally: models and games built": 225,
+  "rover-rally: one game tick": 5,
+  "asset: compile": 5,
+  "asset: models worked out": 18,
+  "asset: models and games built": 79,
+  "motion: compile": 6,
+  "motion: one film frame at 320x180, software": 10,
+  "game: compile": 9,
+  "game: one film frame at 320x180, software": 8,
+  "game: models and games built": 57,
+  "game: one game tick": 6,
+  "stage: compile": 24,
+  "stage: one film frame at 320x180, software": 641,
+  "stage: models and games built": 66,
+  "stage: one game tick": 5
+}

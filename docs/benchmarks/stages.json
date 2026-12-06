@@ -1,0 +1,81 @@
+{
+  "what": "node benchmarks/stages.mjs: median milliseconds over the rounds for each stage of each template, in one Node.js process, beside the budget it is held to",
+  "host": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "threads": 8,
+  "node": "v24.23.0",
+  "rounds": 5,
+  "stages": {
+    "rover-rally: compile": {
+      "ms": 3.991,
+      "budgetMs": 17
+    },
+    "rover-rally: models worked out": {
+      "ms": 6.311,
+      "budgetMs": 33
+    },
+    "rover-rally: one film frame at 320x180, software": {
+      "ms": 13.938,
+      "budgetMs": 68
+    },
+    "rover-rally: models and games built": {
+      "ms": 44.132,
+      "budgetMs": 225
+    },
+    "rover-rally: one game tick": {
+      "ms": 0.003,
+      "budgetMs": 5
+    },
+    "asset: compile": {
+      "ms": 0.875,
+      "budgetMs": 5
+    },
+    "asset: models worked out": {
+      "ms": 3.811,
+      "budgetMs": 18
+    },
+    "asset: models and games built": {
+      "ms": 15.269,
+      "budgetMs": 79
+    },
+    "motion: compile": {
+      "ms": 0.929,
+      "budgetMs": 6
+    },
+    "motion: one film frame at 320x180, software": {
+      "ms": 1.797,
+      "budgetMs": 10
+    },
+    "game: compile": {
+      "ms": 1.795,
+      "budgetMs": 9
+    },
+    "game: one film frame at 320x180, software": {
+      "ms": 1.526,
+      "budgetMs": 8
+    },
+    "game: models and games built": {
+      "ms": 11.228,
+      "budgetMs": 57
+    },
+    "game: one game tick": {
+      "ms": 1.111,
+      "budgetMs": 6
+    },
+    "stage: compile": {
+      "ms": 4.518,
+      "budgetMs": 24
+    },
+    "stage: one film frame at 320x180, software": {
+      "ms": 127.923,
+      "budgetMs": 641
+    },
+    "stage: models and games built": {
+      "ms": 13.132,
+      "budgetMs": 66
+    },
+    "stage: one game tick": {
+      "ms": 0.056,
+      "budgetMs": 5
+    }
+  }
+}
