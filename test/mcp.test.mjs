@@ -367,12 +367,12 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
       const refused = await wait((await start({ kind: 'capture', target: 'TimeTrial3D', ...operation })).id);
       assert.deepEqual([refused.status, refused.diagnostic.code], ['failed', code]);
     }
-    // A path outside the project is a job that fails without reading the file; one that is not JSON never becomes a job.
-    for (const input of ['../drive.json', '/etc/passwd.json']) {
-      const refused = await wait((await start({ kind: 'capture', target: 'TimeTrial3D', input })).id);
-      assert.deepEqual([refused.status, refused.diagnostic.code], ['failed', 'RG401'], input);
+    // A path outside the project, or one that is not JSON, never becomes a job.
+    const queued = (await success('job_list', {})).jobs.length;
+    for (const input of ['../drive.json', '/etc/passwd.json', 'scripts/../../drive.json', '-drive.json', 'drive.txt']) {
+      assert.equal((await call('job_start', { operation: { kind: 'capture', target: 'TimeTrial3D', input } })).isError, true, input);
     }
-    assert.equal((await call('job_start', { operation: { kind: 'capture', target: 'TimeTrial3D', input: 'drive.txt' } })).isError, true);
+    assert.equal((await success('job_list', {})).jobs.length, queued);
     assert.equal(readFileSync(join(directory, 'takes/final.take'), 'utf8'), drivenTake);
     // The straight run again, which the rest of this test reads.
     assert.equal((await wait((await start({ kind: 'capture', target: 'TimeTrial3D' })).id)).status, 'succeeded');

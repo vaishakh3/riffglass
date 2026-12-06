@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
-import { maxVideoFrames } from './project.mjs';
+import { maxVideoFrames, relativePath } from './project.mjs';
 import { audioRate, maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
 import { picturePresets } from './render-quality.mjs';
 
@@ -67,7 +67,7 @@ export const jobInput = z.discriminatedUnion('kind', [
     first: z.number().int().min(0).max(999_999_999).optional(), count: z.number().int().min(1).max(maxSequenceFrames),
     rate: z.string().refine(value => Boolean(sequenceRate(value)), 'Use a positive rational rate up to 120 fps.') }),
   z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
-    ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/\.json$/).optional() }),
+    ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/^(?!-).+\.json$/).refine(relativePath, 'Expected a portable project-relative path.').optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
   batchInput.extend({ kind: z.literal('render-batch') }),
   renderInput.extend({ kind: z.literal('render') }),
