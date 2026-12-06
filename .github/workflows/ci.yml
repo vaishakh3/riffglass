@@ -40,6 +40,9 @@ jobs:
       - name: Delivery memory budget
         if: matrix.node == 24
         run: npm run benchmark:memory -- --check
+      - name: 4K delivery memory budget
+        if: matrix.node == 24
+        run: npm run benchmark:memory -- --check --preset 4k
       - name: Package and launch desktop games on Linux
         if: matrix.node == 24
         run: |
