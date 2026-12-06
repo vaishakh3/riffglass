@@ -355,6 +355,27 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
     const captured = await wait(capture.id, { onprogress: update => progress.push(update.progress) });
     assert.equal(captured.status, 'succeeded');
     assert.equal(captured.result.events, 5);
+    // A rally game also takes a script of held keys: the template's run steers and boosts to the line at tick 400.
+    const straightTake = readFileSync(join(directory, 'takes/final.take'), 'utf8');
+    const driven = await wait((await start({ kind: 'capture', target: 'TimeTrial3D', input: 'drive.json' })).id);
+    assert.deepEqual([driven.status, driven.result.finishTick, driven.result.events], ['succeeded', 400, 5]);
+    const drivenTake = readFileSync(join(directory, 'takes/final.take'), 'utf8');
+    assert.notEqual(drivenTake, straightTake);
+    // A script with a key no game has, one that is not there, and one with a tick count beside it fail and leave the take alone.
+    writeFileSync(join(directory, 'jump.json'), JSON.stringify({ commands: [{ ticks: 5, keys: ['jump'] }] }));
+    for (const [operation, code] of [[{ input: 'jump.json' }, 'RG405'], [{ input: 'absent.json' }, 'RG402'], [{ input: 'drive.json', ticks: 90 }, 'RG405']]) {
+      const refused = await wait((await start({ kind: 'capture', target: 'TimeTrial3D', ...operation })).id);
+      assert.deepEqual([refused.status, refused.diagnostic.code], ['failed', code]);
+    }
+    // A path outside the project is a job that fails without reading the file; one that is not JSON never becomes a job.
+    for (const input of ['../drive.json', '/etc/passwd.json']) {
+      const refused = await wait((await start({ kind: 'capture', target: 'TimeTrial3D', input })).id);
+      assert.deepEqual([refused.status, refused.diagnostic.code], ['failed', 'RG401'], input);
+    }
+    assert.equal((await call('job_start', { operation: { kind: 'capture', target: 'TimeTrial3D', input: 'drive.txt' } })).isError, true);
+    assert.equal(readFileSync(join(directory, 'takes/final.take'), 'utf8'), drivenTake);
+    // The straight run again, which the rest of this test reads.
+    assert.equal((await wait((await start({ kind: 'capture', target: 'TimeTrial3D' })).id)).status, 'succeeded');
     // The server sends the closing update before the result. This client hands notifications to a later microtask, so
     // when both arrive in one read it has already dropped the progress handler and the closing update is not delivered.
     assert.deepEqual(progress.slice(0, 1), [0]);
