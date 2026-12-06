@@ -1,6 +1,9 @@
 // Times each stage of the work on every template: compiling, working out each target, building it, drawing film
 // frames with the software renderer and stepping games. With --check, a stage slower than its budget in
 // budgets.json fails the run. Needs no GPU, browser or FFmpeg.
+//
+// A budget is not in milliseconds, which would hold only on one machine. It is in units of a fixed piece of plain
+// JavaScript work timed in the same process (`yardstick` below), so a machine twice as fast has twice as fast a unit.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
@@ -14,12 +17,23 @@ import { templateNames, initializeProject } from '../src/templates.mjs';
 import { trace } from '../src/trace.mjs';
 
 const { values } = parseArgs({ options: { check: { type: 'boolean' }, output: { type: 'string' }, rounds: { type: 'string' } } });
-const rounds = Number(values.rounds ?? 5);
+const rounds = Number(values.rounds ?? 15);
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
 const budgets = JSON.parse(readFileSync(new URL('budgets.json', import.meta.url), 'utf8'));
-const median = samples => [...samples].sort((a, b) => a - b)[samples.length >> 1];
+// Objects made, keyed, looked up and sorted: the kind of work the compiler and evaluator do. Changing this changes
+// every budget.
+function yardstick() {
+  let seed = 1;
+  const items = Array.from({ length: 40_000 }, (_, index) => ({ index, key: `k${(seed = seed * 48271 % 2147483647) % 9973}`, value: seed / 2147483647 }));
+  const groups = new Map();
+  for (const item of items) groups.set(item.key, [...(groups.get(item.key) ?? []), item]);
+  let sum = 0;
+  for (const group of groups.values()) sum += group.sort((a, b) => a.value - b.value).reduce((total, { value, index }) => total + Math.sqrt(value) * index, 0);
+  return sum;
+}
 const timed = run => { const began = performance.now(); run(); return performance.now() - began; };
-// Each round does the work from nothing: a stage is the median over the rounds of the time its work took.
+// Each round does the work from nothing. A stage's time is the fastest round, the figure other work on the machine
+// disturbs least.
 const stages = {};
 const note = (name, milliseconds) => (stages[name] ??= []).push(milliseconds);
 
@@ -31,6 +45,7 @@ for (const template of templateNames) {
     const played = { game: ['Switchyard', 'solve.json'], stage: ['DockingBay', 'solve.json'], 'rover-rally': ['TimeTrial3D', 'drive.json'] }[template];
     if (played) execFileSync(process.execPath, [cli, '--project', root, 'capture', played[0], '--input', played[1]], { stdio: 'ignore' });
     for (let round = 0; round < rounds; round++) {
+      note('yardstick', timed(yardstick));
       rmSync(join(root, 'build'), { recursive: true, force: true });
       note(`${template}: compile`, timed(() => loadProject(root)));
       const project = openProject(root);
@@ -55,15 +70,18 @@ for (const template of templateNames) {
   }
 }
 
+const fastest = Object.fromEntries(Object.entries(stages).map(([name, samples]) => [name, Math.min(...samples)]));
+const { yardstick: unitMs, ...times } = fastest;
 const report = {
-  what: 'node benchmarks/stages.mjs: median milliseconds over the rounds for each stage of each template, in one Node.js process, beside the budget it is held to',
-  host: cpus()[0].model, threads: cpus().length, node: process.version, rounds,
-  stages: Object.fromEntries(Object.entries(stages).map(([name, samples]) => [name, { ms: Number(median(samples).toFixed(3)), budgetMs: budgets[name] ?? null }])),
+  what: 'node benchmarks/stages.mjs: the fastest round of each stage of each template, in one Node.js process, in milliseconds and in units of the yardstick timed beside it, with the budget in units it is held to',
+  host: cpus()[0].model, threads: cpus().length, node: process.version, rounds, unitMs: Number(unitMs.toFixed(3)),
+  stages: Object.fromEntries(Object.entries(times).map(([name, ms]) => [name, { ms: Number(ms.toFixed(3)), units: Number((ms / unitMs).toFixed(4)), budgetUnits: budgets[name] ?? null }])),
 };
-const over = Object.entries(report.stages).filter(([, { ms, budgetMs }]) => budgetMs === null || ms > budgetMs);
+const over = Object.entries(report.stages).filter(([, { units, budgetUnits }]) => budgetUnits === null || units > budgetUnits);
 const unused = Object.keys(budgets).filter(name => !(name in report.stages));
-for (const [name, { ms, budgetMs }] of Object.entries(report.stages)) {
-  console.log(`${budgetMs !== null && ms <= budgetMs ? 'ok  ' : 'OVER'} ${name}: ${ms} ms${budgetMs === null ? ', no budget' : ` of ${budgetMs} ms`}`);
+console.log(`One unit is ${report.unitMs} ms here.`);
+for (const [name, { ms, units, budgetUnits }] of Object.entries(report.stages)) {
+  console.log(`${budgetUnits !== null && units <= budgetUnits ? 'ok  ' : 'OVER'} ${name}: ${units} units${budgetUnits === null ? ', no budget' : ` of ${budgetUnits}`} (${ms} ms)`);
 }
 for (const name of unused) console.log(`A budget names a stage that was not measured: ${name}`);
 if (values.output) writeFileSync(values.output, JSON.stringify(report, null, 2) + '\n');
