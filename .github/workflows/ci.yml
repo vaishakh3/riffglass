@@ -55,3 +55,26 @@ jobs:
           uv venv --python 3.11 "$RUNNER_TEMP/blender"
           uv pip install --python "$RUNNER_TEMP/blender/bin/python" bpy==4.2.0
           RIFFGLASS_BLENDER="$RUNNER_TEMP/blender/bin/python" node --test test/blender.test.mjs
+
+  oldest-ffmpeg:
+    # The media tests on the oldest FFmpeg the support page names.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install FFmpeg 4.4
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" https://www.johnvansickle.com/ffmpeg/old-releases/ffmpeg-4.4-amd64-static.tar.xz
+          echo "ccac14abf72e8a451d823ed09b1ea953b0bdf2814ab10fc153c753afd5fb0a20  $RUNNER_TEMP/ffmpeg.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ffmpeg-4.4-amd64-static" >> "$GITHUB_PATH"
+      - run: ffmpeg -hide_banner -version | grep -q '^ffmpeg version 4\.4-'
+      - run: node --test --test-concurrency=1 $(grep -l RIFFGLASS_MEDIA_TEST test/*.mjs)
+        env:
+          RIFFGLASS_MEDIA_TEST: '1'
