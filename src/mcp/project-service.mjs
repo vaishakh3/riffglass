@@ -13,6 +13,7 @@ import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
+import { validateCommands } from '../game-recording.mjs';
 import { validateJob } from '../workspace-input.mjs';
 
 const maxSource = 256_000;
@@ -144,9 +145,11 @@ export function projectService(directory) {
     return fold && traced.kind === 'rally' ? { ...traced, ticks: foldDriving(traced.ticks) } : traced;
   }
 
-  // The project's input scripts: JSON files with a `commands` list, by path, with the ticks each plays.
+  // The project's input scripts: JSON files with a playable `commands` list, by path, with the ticks each plays.
+  // With a game named, a recording made of another game or build is left out; a hand-written script names no game.
   // Built files, takes, packages and hidden folders are passed over; the search stops at 4,000 files or 64 scripts.
-  function inputScripts() {
+  function inputScripts(target) {
+    const game = target === undefined ? undefined : load().game(target).value;
     const scripts = [];
     let seen = 0;
     const visit = (folder, depth) => {
@@ -157,10 +160,13 @@ export function projectService(directory) {
           if (depth < 4 && !entry.name.startsWith('.') && !['build', 'takes', 'packages', 'node_modules'].includes(entry.name)) visit(path, depth + 1);
         } else if (entry.isFile() && entry.name.endsWith('.json') && lstatSync(join(root, path)).size <= 128 * 1024) {
           try {
-            const commands = JSON.parse(readFileSync(join(root, path), 'utf8'))?.commands;
-            if (Array.isArray(commands)) scripts.push({ path, ticks: commands.reduce((sum, { ticks } = {}) => sum + (Number.isInteger(ticks) && ticks > 0 ? ticks : 0), 0) });
+            const script = JSON.parse(readFileSync(join(root, path), 'utf8'));
+            if (!Array.isArray(script?.commands)) continue;
+            const ticks = validateCommands(script.commands);
+            if (!game || script.format === undefined ||
+                (script.format === 'riffglass.input/1' && script.game === game.id && script.version === game.version)) scripts.push({ path, ticks });
           } catch {
-            // Not JSON, so not a script.
+            // Not JSON, or commands no game can play: not a script to offer.
           }
         }
       }

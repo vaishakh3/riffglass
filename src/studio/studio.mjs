@@ -867,7 +867,7 @@ function showInspector() {
   get('script-field').hidden = !(stage || grid || rally);
   const script = get('script');
   // The project's scripts are offered under the field; a path can still be typed.
-  if (!get('script-field').hidden) void api('scripts', {}).then(({ scripts }) => get('scripts').replaceChildren(...scripts.map(({ path, ticks }) =>
+  if (!get('script-field').hidden) void api('scripts', { target: selected.name }).then(({ scripts }) => get('scripts').replaceChildren(...scripts.map(({ path, ticks }) =>
     Object.assign(document.createElement('option'), { value: path, label: `${ticks} ticks` }))), () => {});
   if (!get('script-field').hidden && script.dataset.rally !== String(rally)) {
     script.dataset.rally = String(rally);
