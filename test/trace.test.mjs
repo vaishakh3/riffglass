@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,4 +153,15 @@ test('a rally game\'s trace picture tells the clock, the gates cleared and the s
   // The clock stops at the finish line.
   assert.deepEqual([end.finished, end.gate, later.seconds], [true, 5, end.seconds]);
   assert.equal(projectService(fresh(t, 'game')).tracePicture('Switchyard', 'solve.json', 3, 96, 64).readout, undefined);
+});
+
+test('the project\'s input scripts are listed with their ticks, and built files, takes and other JSON are passed over', t => {
+  const root = fresh(t, 'rover-rally');
+  mkdirSync(join(root, 'runs'));
+  writeFileSync(join(root, 'runs/short.json'), JSON.stringify({ commands: [{ ticks: 3, keys: ['up'] }, { ticks: 4, keys: [] }] }));
+  mkdirSync(join(root, 'build'), { recursive: true });
+  writeFileSync(join(root, 'build/hidden.json'), JSON.stringify({ commands: [] }));
+  writeFileSync(join(root, 'notes.json'), '{ not json');
+  assert.deepEqual(projectService(root).inputScripts(), [{ path: 'drive.json', ticks: 460 }, { path: 'runs/short.json', ticks: 7 }]);
+  assert.deepEqual(projectService(fresh(t, 'game')).inputScripts().map(({ path }) => path), ['solve.json']);
 });

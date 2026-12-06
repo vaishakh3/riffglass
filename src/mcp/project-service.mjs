@@ -1,4 +1,5 @@
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { SymbolIndex } from '../lsp/symbols.mjs';
 import { fixesFor } from '../quick-fixes.mjs';
 import { trace, foldDriving, sceneAt } from '../trace.mjs';
@@ -141,6 +142,31 @@ export function projectService(directory) {
   function traceGame(target, input, first, last, fold) {
     const traced = trace(load(), target, input, { first, last, limit: 256 });
     return fold && traced.kind === 'rally' ? { ...traced, ticks: foldDriving(traced.ticks) } : traced;
+  }
+
+  // The project's input scripts: JSON files with a `commands` list, by path, with the ticks each plays.
+  // Built files, takes, packages and hidden folders are passed over; the search stops at 4,000 files or 64 scripts.
+  function inputScripts() {
+    const scripts = [];
+    let seen = 0;
+    const visit = (folder, depth) => {
+      for (const entry of readdirSync(join(root, folder), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) {
+        if (scripts.length >= 64 || ++seen > 4000) return;
+        const path = folder ? `${folder}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+          if (depth < 4 && !entry.name.startsWith('.') && !['build', 'takes', 'packages', 'node_modules'].includes(entry.name)) visit(path, depth + 1);
+        } else if (entry.isFile() && entry.name.endsWith('.json') && lstatSync(join(root, path)).size <= 128 * 1024) {
+          try {
+            const commands = JSON.parse(readFileSync(join(root, path), 'utf8'))?.commands;
+            if (Array.isArray(commands)) scripts.push({ path, ticks: commands.reduce((sum, { ticks } = {}) => sum + (Number.isInteger(ticks) && ticks > 0 ? ticks : 0), 0) });
+          } catch {
+            // Not JSON, so not a script.
+          }
+        }
+      }
+    };
+    visit('', 0);
+    return scripts;
   }
 
   const tracedGame = {};
@@ -473,7 +499,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
