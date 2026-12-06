@@ -1815,8 +1815,10 @@ async function refresh(first = false) {
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
     const recovered = first ? await recoverDrafts() : [];
     if (!currentFile && project.entry) {
-      await openSource(project.entry);
-      if (first && !project.diagnostic) useTab(recovered.includes(project.entry) ? 'source' : 'view');
+      // A recovered draft is opened for you: the entry file's when it has one, else the first other file's.
+      const drafted = recovered.includes(project.entry) ? project.entry : recovered.find(path => project.files.some(file => file.path === path));
+      await openSource(drafted ?? project.entry);
+      if (first && !project.diagnostic) useTab(drafted ? 'source' : 'view');
     }
     nav();
     if (target) await selectTarget(target, { preserve: true });
