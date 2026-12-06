@@ -1642,8 +1642,10 @@ let tracePictureRequest = 0;
 let traceAt = { tick: 0, total: 0, input: {} };
 // The tick last asked for, which a held arrow key moves on from before its picture has come.
 let traceWanted = 0;
+// The ticks the list shows now.
+let tracePage = { first: 1, last: 0, failed: false };
 // Draws the game, with its HUD over it, as it stands once `tick` ticks of the script have been played.
-async function showTracePicture(tick, input) {
+async function showTracePicture(tick, input, follow = false) {
   const version = ++tracePictureRequest;
   traceWanted = tick;
   const caption = get('trace-picture-caption');
@@ -1678,24 +1680,31 @@ async function showTracePicture(tick, input) {
       ? ` · ${readout.finished ? 'finished in ' : ''}${readout.seconds.toFixed(2)} s · gate ${readout.gate} of ${readout.gates} · ${readout.metersPerSecond.toFixed(1)} m/s` : '');
     get('trace-back').disabled = tick <= 0;
     get('trace-forward').disabled = tick >= total;
-    // The entry that tells this tick is marked, when this page lists it.
-    for (const button of get('trace-ticks').querySelectorAll('.tick-look')) {
-      const here = Number(button.dataset.first) <= tick && tick <= Number(button.dataset.last);
-      button.setAttribute('aria-pressed', String(here));
-      if (here) button.closest('li').scrollIntoView({ block: 'nearest' });
-    }
+    // Stepping past the listed ticks turns the list to the page that tells the shown one.
+    const { first, last, failed } = tracePage;
+    if (follow && tick > 0 && !failed && (tick < first || tick > last)) void showTrace(Math.floor((tick - 1) / traceWindow) * traceWindow + 1, tick);
+    else markTraceTick(tick);
   } catch (problem) {
     if (version !== tracePictureRequest) return;
     traceWanted = traceAt.tick;
     caption.textContent = `No picture for tick ${tick}: ${problem.message}`;
   }
 }
+// The entry that tells this tick is marked, when this page lists it.
+function markTraceTick(tick) {
+  for (const button of get('trace-ticks').querySelectorAll('.tick-look')) {
+    const here = Number(button.dataset.first) <= tick && tick <= Number(button.dataset.last);
+    button.setAttribute('aria-pressed', String(here));
+    if (here) button.closest('li').scrollIntoView({ block: 'nearest' });
+  }
+}
 function stepTracePicture(by) {
   const tick = Math.min(traceAt.total, Math.max(0, traceWanted + by));
-  if (tick !== traceWanted) void showTracePicture(tick, traceAt.input);
+  if (tick !== traceWanted) void showTracePicture(tick, traceAt.input, true);
 }
 
-async function showTrace(first = 1) {
+// Lists the ticks from `first`. `shown` is the tick the picture already shows, when stepping brought the list here.
+async function showTrace(first = 1, shown) {
   if (!selected || actionPending) return;
   actionPending = true;
   try {
@@ -1765,7 +1774,13 @@ async function showTrace(first = 1) {
     later.onclick = () => void showTrace(last + 1);
     if (!get('trace').open) get('trace').showModal();
     get('trace-ticks').scrollTop = 0;
-    void showTracePicture(first - 1, input);
+    tracePage = { first, last, failed: Boolean(failed) };
+    if (shown === undefined) void showTracePicture(first - 1, input);
+    else {
+      markTraceTick(shown);
+      // The entry that had the keyboard went with the old page; the one telling the shown tick takes it.
+      if (!get('trace').contains(document.activeElement)) (get('trace-ticks').querySelector('.tick-look[aria-pressed="true"]') ?? get('close-trace')).focus();
+    }
   } catch (problem) {
     get('trace').close();
     error(problem);
