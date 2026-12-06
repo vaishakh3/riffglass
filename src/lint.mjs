@@ -3,7 +3,7 @@ import { loadProject } from './project.mjs';
 
 const kinds = { let: 'local', var: 'local', const: 'constant', fn: 'function' };
 
-// Names the project's own source declares and nothing uses. A name that starts with `_` is left alone,
+// Names the project's own source declares and nothing uses, a function's parameters among them. A name that starts with `_` is left alone,
 // and so is anything `pub`, which another module may import later, and anything inside a package.
 export function unusedNames(index, packagePaths = new Map()) {
   const seen = new Set();
@@ -15,10 +15,11 @@ export function unusedNames(index, packagePaths = new Map()) {
     seen.add(symbol);
     for (const { file } of symbol.references) drawn.add(`${file}\n${symbol.definition.file}`);
     const { name, kind, node, definition, references, writes } = symbol;
-    if (!kinds[kind] || references.length > writes || node.pub || name.startsWith('_') || packagePaths.has(definition.file)) continue;
+    // A function's parameter is the caller's to supply even when the body ignores it; a target's is a control.
+    if (!(kinds[kind] || (kind === 'parameter' && node.ofFunction)) || references.length > writes || node.pub || name.startsWith('_') || packagePaths.has(definition.file)) continue;
     found.push({
       code: 'RG801', severity: 'warning', name,
-      message: writes ? `The local ${name} is assigned and never read.` : `The ${kinds[kind]} ${name} is never used.`,
+      message: writes ? `The local ${name} is assigned and never read.` : `The ${kinds[kind] ?? 'parameter'} ${name} is never used.`,
       location: { file: definition.file, line: definition.line, column: definition.column, length: definition.length ?? name.length },
     });
   }

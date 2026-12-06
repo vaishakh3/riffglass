@@ -187,6 +187,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     for (const parameter of params) {
       parameter.annotation = checkAnnotation(parameter, 'annotation', declaring);
       semantic?.define(parameter, kind === 'event' || kind === 'record' ? 'field' : 'parameter');
+      if (kind === 'fn') parameter.ofFunction = true;
       if (kind === 'event') {
         let type = parameter.annotation;
         let depth = 0;
