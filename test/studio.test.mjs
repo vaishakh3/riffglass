@@ -1128,6 +1128,81 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
 });
 
+test('a text and a checkbox control typed and not applied come back on a restarted Studio and reset to the source', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'motion');
+  const saved = readFileSync(join(root, 'main.rg'), 'utf8')
+    .replace('const creditLine', 'const longEnding: Bool = control(true, label = "Long ending")\nconst creditLine')
+    .replace('fn title(', 'fn hold(long: Bool) -> Time {\n    if long { return 3s }\n    return 2s\n}\n\nfn title(')
+    .replace('Slate("RIFFGLASS", creditLine, 3s)', 'Slate("RIFFGLASS", creditLine, hold(longEnding))');
+  assert.match(saved, /hold\(longEnding\)/);
+  writeFileSync(join(root, 'main.rg'), saved);
+  const kept = async studio => {
+    const url = new URL(studio.url);
+    const response = await fetch(url.origin + '/api', { method: 'POST', body: JSON.stringify({ action: 'control_draft_list', input: {} }),
+      headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) } });
+    return (await response.json()).data.controls.map(({ id, value, from }) => [id.split('#').at(-1), value, from]).sort();
+  };
+  const settled = async (studio, expected) => {
+    for (let tries = 0; tries < 100 && JSON.stringify(await kept(studio)) !== JSON.stringify(expected); tries++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.deepEqual(await kept(studio), expected);
+  };
+  const { chromium } = await import('playwright');
+  const launch = async studio => {
+    const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(20_000 * patience);
+    await page.goto(studio.url);
+    await page.locator('#targets').getByRole('button', { name: 'FILM OrbitStudy' }).click();
+    await page.getByRole('tab', { name: 'Controls' }).click();
+    return { browser, page, title: page.getByRole('textbox', { name: 'Edition title', exact: true }),
+      long: page.getByRole('checkbox', { name: 'Long ending', exact: true }),
+      reset: label => page.getByRole('button', { name: `Reset ${label} to the source value` }) };
+  };
+  let open = await serveStudio(root, { allowWrite: true });
+  t.after(() => open.close());
+  let session = await launch(open);
+  assert.equal(await session.title.inputValue(), 'ORBIT STUDY');
+  assert.equal(await session.long.isChecked(), true);
+  await session.title.fill('Second "cut"\nline two');
+  await session.long.uncheck();
+  await session.page.getByText('Not applied. The source has "ORBIT STUDY".').waitFor();
+  await session.page.getByText('Not applied. The source has true.').waitFor();
+  await settled(open, [['editionTitle', 'Second "cut"\nline two', 'ORBIT STUDY'], ['longEnding', false, true]]);
+  await session.browser.close();
+  await open.close();
+  open = await serveStudio(root, { allowWrite: true });
+  session = await launch(open);
+  assert.equal(await session.title.inputValue(), 'Second "cut"\nline two');
+  assert.equal(await session.long.isChecked(), false);
+  await session.page.getByText('Not applied. The source has "ORBIT STUDY".').waitFor();
+  await session.page.getByText('Not applied. The source has true.').waitFor();
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+  // Reset puts the source's text and tick back, one control at a time.
+  await session.reset('Edition title').click();
+  assert.equal(await session.title.inputValue(), 'ORBIT STUDY');
+  assert.equal(await session.reset('Edition title').isVisible(), false);
+  assert.equal(await session.long.isChecked(), false);
+  await settled(open, [['longEnding', false, true]]);
+  await session.reset('Long ending').click();
+  assert.equal(await session.long.isChecked(), true);
+  assert.equal(await session.page.getByText('Not applied.').count(), 0);
+  await settled(open, []);
+  // Ticked back by hand, a checkbox keeps nothing either.
+  await session.long.uncheck();
+  await settled(open, [['longEnding', false, true]]);
+  await session.long.check();
+  await settled(open, []);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+});
+
 test('a rally game is traced and captured from a script of held keys named in Studio', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
   timeout: 90_000 * patience,
