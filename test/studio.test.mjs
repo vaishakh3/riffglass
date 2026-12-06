@@ -1008,12 +1008,24 @@ test('with recovered drafts in several files, the entry file opens and the messa
   assert.match(await page.locator('#source-name').textContent(), /main\.rg.*draft/);
   assert.equal(await page.locator('#editor').inputValue(), text['main.rg'] + '\n// unsaved in main.rg\n');
   assert.equal(await page.getByRole('button', { name: 'Open main.rg', exact: true }).count(), 0);
+  // Both files carry the mark in the project list.
+  const marked = () => page.locator('#sources button:has(.draft-mark) .file-name').allTextContents();
+  assert.deepEqual(await marked(), ['main.rg', 'kit.rg']);
+  assert.equal(await page.getByRole('button', { name: 'kit.rg draft', exact: true }).count(), 1);
   await page.getByRole('button', { name: 'Open kit.rg', exact: true }).click();
   await page.locator('#source-name').getByText('kit.rg', { exact: false }).waitFor();
   assert.equal(await page.locator('#editor').inputValue(), text['kit.rg'] + '\n// unsaved in kit.rg\n');
   // That draft is stale, and says so once it is the open file.
   await page.locator('#status').getByText('RG411', { exact: false }).waitFor();
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), text['main.rg']);
+  // Discarded, the mark goes; typed again, it comes back.
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#discard').click();
+  await page.locator('#status').getByText('Reloaded source from disk').waitFor();
+  assert.deepEqual(await marked(), ['main.rg']);
+  await page.locator('#editor').press('End');
+  await page.locator('#editor').pressSequentially(' ');
+  assert.deepEqual(await marked(), ['main.rg', 'kit.rg']);
 });
 
 test('a control value typed and not applied comes back on a restarted Studio until the source moves on', {
