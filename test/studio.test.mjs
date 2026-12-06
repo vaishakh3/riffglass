@@ -983,6 +983,37 @@ test('a recovered draft in a file other than the entry file is opened on the Sou
   assert.match(await page.locator('#source-name').textContent(), /kit\.rg.*draft/);
   assert.equal(await page.locator('#editor').inputValue(), kit + '\n// an unsaved thought\n');
   assert.equal(readFileSync(join(root, 'kit.rg'), 'utf8'), kit);
+  assert.equal(await page.getByRole('button', { name: /^Open .*\.rg$/ }).count(), 0);
+});
+
+test('with recovered drafts in several files, the entry file opens and the message offers the others', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 60_000 * patience,
+}, async t => {
+  const { root, url, data } = await workspace(t, {}, 'rover-rally');
+  const text = Object.fromEntries(['main.rg', 'kit.rg'].map(path => [path, readFileSync(join(root, path), 'utf8')]));
+  for (const path of ['main.rg', 'kit.rg']) {
+    const { sha256 } = await data('source', { path });
+    await data('draft_keep', { path, text: text[path] + `\n// unsaved in ${path}\n`, expectedSha256: sha256 });
+  }
+  // The file under the second draft changes on disk while Studio is not looking.
+  appendFileSync(join(root, 'kit.rg'), '\n// changed on disk\n');
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  await page.goto(url.href);
+  await page.locator('#status').getByText('Recovered unsaved edits in', { exact: false }).waitFor();
+  assert.match(await page.locator('#source-name').textContent(), /main\.rg.*draft/);
+  assert.equal(await page.locator('#editor').inputValue(), text['main.rg'] + '\n// unsaved in main.rg\n');
+  assert.equal(await page.getByRole('button', { name: 'Open main.rg', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Open kit.rg', exact: true }).click();
+  await page.locator('#source-name').getByText('kit.rg', { exact: false }).waitFor();
+  assert.equal(await page.locator('#editor').inputValue(), text['kit.rg'] + '\n// unsaved in kit.rg\n');
+  // That draft is stale, and says so once it is the open file.
+  await page.locator('#status').getByText('RG411', { exact: false }).waitFor();
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), text['main.rg']);
 });
 
 test('a control value typed and not applied comes back on a restarted Studio until the source moves on', {
