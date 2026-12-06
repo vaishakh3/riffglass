@@ -942,6 +942,16 @@ test('traces a rally game without a script, steady driving folded into runs', {
   await run.click();
   assert.equal(await tracePicture(dialog, 74), moved);
   assert.equal(await dialog.getByAltText('TimeTrial3D after tick 74').count(), 1);
+  // Stepping past the listed ticks turns the list to the page that tells the shown tick, and back again.
+  for (let step = 0; step < 19; step++) await page.keyboard.press('Shift+ArrowRight');
+  await tracePicture(dialog, 264);
+  await dialog.getByText('ticks 257 to 512 of 540').waitFor();
+  assert.equal(await dialog.locator('.tick-look[aria-pressed="true"]').count(), 1);
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent().then(text => text.split(' · ')[0]), 'After tick 264 of 540');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await tracePicture(dialog, 254);
+  await dialog.getByText('ticks 1 to 256 of 540').waitFor();
+  assert.equal(await dialog.locator('.tick-look[aria-pressed="true"]').count(), 1);
   // The same tick asked of the server twice draws the same bytes, and a tick past the script is refused.
   const [one, two] = [await data('trace_picture', { target: 'TimeTrial3D', tick: 74 }), await data('trace_picture', { target: 'TimeTrial3D', tick: 74 })];
   assert.deepEqual(one, two);
