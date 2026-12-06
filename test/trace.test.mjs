@@ -162,6 +162,12 @@ test('the project\'s input scripts are listed with their ticks, and built files,
   mkdirSync(join(root, 'build'), { recursive: true });
   writeFileSync(join(root, 'build/hidden.json'), JSON.stringify({ commands: [] }));
   writeFileSync(join(root, 'notes.json'), '{ not json');
-  assert.deepEqual(projectService(root).inputScripts(), [{ path: 'drive.json', ticks: 460 }, { path: 'runs/short.json', ticks: 7 }]);
+  writeFileSync(join(root, 'jump.json'), JSON.stringify({ commands: [{ ticks: 5, keys: ['jump'] }] }));
+  // A recording names the game and build it was made of, and is offered only to that game.
+  writeFileSync(join(root, 'other.json'), JSON.stringify({ format: 'riffglass.input/1', game: 'elsewhere', version: 1, commands: [{ ticks: 2, keys: [] }] }));
+  const listed = [{ path: 'drive.json', ticks: 460 }, { path: 'runs/short.json', ticks: 7 }];
+  assert.deepEqual(projectService(root).inputScripts('TimeTrial3D'), listed);
+  assert.deepEqual(projectService(root).inputScripts(), [listed[0], { path: 'other.json', ticks: 2 }, listed[1]]);
+  assert.throws(() => projectService(root).inputScripts('Nowhere'));
   assert.deepEqual(projectService(fresh(t, 'game')).inputScripts().map(({ path }) => path), ['solve.json']);
 });

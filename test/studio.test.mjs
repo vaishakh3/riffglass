@@ -982,10 +982,10 @@ test('a rally game is traced and captured from a script of held keys named in St
   const script = page.getByLabel('Input script');
   await script.waitFor();
   const dialog = page.getByRole('dialog', { name: 'Trace of TimeTrial3D' });
-  // The field offers the project's scripts, the bad one too: only playing it tells that its key is wrong.
+  // The field offers the project's scripts, and not the one whose key no game has.
   await page.locator('#scripts option[value="drive.json"]').waitFor({ state: 'attached' });
   assert.deepEqual(await page.locator('#scripts option').evaluateAll(options => options.map(option => [option.value, option.label])),
-    [['bad.json', '5 ticks'], ['drive.json', '460 ticks']]);
+    [['drive.json', '460 ticks']]);
   // The scripted run steers, so its first entry ends where the straight run's does not, and it is shorter.
   await script.fill('drive.json');
   await page.getByRole('button', { name: 'Trace', exact: true }).click();

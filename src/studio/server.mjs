@@ -127,7 +127,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['motion', [previewInput.pick({ target: true, frame: true }).extend({ node: z.string().min(1).max(64), fingerprint: revision.optional() }),
       ({ target, frame, node, fingerprint }) => project.motion(target, frame, node, fingerprint)]],
     ['fixes', [z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), ({ draft }) => project.fixes(draft)]],
-    ['scripts', [z.strictObject({}), () => ({ scripts: project.inputScripts() })]],
+    ['scripts', [targetInput, ({ target }) => ({ scripts: project.inputScripts(target) })]],
     ['trace', [targetInput.extend({ input: z.string().min(1).max(1024).optional(), first: z.number().int().min(1).max(10_000_000).optional() }),
       ({ target, input, first }) => project.traceGame(target, input, first, undefined, true)]],
     ['trace_picture', [previewInput.omit({ frame: true }).extend({ input: z.string().min(1).max(1024).optional(), tick: z.number().int().min(0).max(10_000_000) }),
