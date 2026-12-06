@@ -59,7 +59,7 @@ function scripted(project, name, inputPath) {
   return { game, evaluator, rally, script, total };
 }
 
-// The scene a game shows once `tick` ticks of the script have been played; tick 0 is the start. A failing step is reported as it is in a trace.
+// The scene and HUD a game shows once `tick` ticks of the script have been played; tick 0 is the start. A failing step is reported as it is in a trace.
 export function sceneAt(project, name, inputPath, tick) {
   const { game, evaluator, rally, script, total } = scripted(project, name, inputPath);
   if (!Number.isSafeInteger(tick) || tick < 0 || tick > total) throw new Diagnostic('RG405', `Choose a tick from 0 to ${total}.`);
@@ -70,9 +70,10 @@ export function sceneAt(project, name, inputPath, tick) {
     for (let index = 0; index < count && played < tick; index++, played++) world.step(input);
   }
   const now = world.snapshot();
-  if (rally) return { kind: 'race', game, state: now };
-  if (game.kind === 'stage') return now.scene;
-  return { kind: 'grid', width: game.width, height: game.height, tiles: now.tiles.map(({ x, y, color }) => [x, y, color]) };
+  const hud = plain(now.hud ?? []);
+  if (rally) return { total, hud, scene: { kind: 'race', game, state: now } };
+  if (game.kind === 'stage') return { total, hud, scene: now.scene };
+  return { total, hud, scene: { kind: 'grid', width: game.width, height: game.height, tiles: now.tiles.map(({ x, y, color }) => [x, y, color]) } };
 }
 
 // `first` and `last` are ticks counted from 1. With a `limit`, a span left open ends after that many ticks and a longer one is refused.

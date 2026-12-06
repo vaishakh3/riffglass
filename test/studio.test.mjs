@@ -840,6 +840,45 @@ test('pages through a long trace and shows a failing step, with jobs off', {
   assert.deepEqual(errors, []);
 });
 
+test('a grid game\'s trace picture carries its HUD, tick by tick', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 60_000 * patience,
+}, async t => {
+  const { url, data } = await workspace(t, {}, 'game');
+  const start = await data('trace_picture', { target: 'Switchyard', input: 'solve.json', tick: 0 });
+  const done = await data('trace_picture', { target: 'Switchyard', input: 'solve.json', tick: 24 });
+  assert.deepEqual([start.total, start.width, start.height, start.hud.map(({ kind, text }) => text ?? kind)], [24, 220, 180, ['Moves 0', 'bar']]);
+  assert.ok(done.hud.some(({ text }) => text === 'Yard clear'));
+  assert.notEqual(start.png, done.png);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'GAME Switchyard' }).click();
+  await page.getByLabel('Input script').fill('solve.json');
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trace of Switchyard' });
+  const first = await tracePicture(dialog, 0);
+  assert.equal(await dialog.locator('#trace-hud').textContent(), 'Moves 0');
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await tracePicture(dialog, 1), first);
+  assert.equal(await dialog.locator('#trace-hud').textContent(), 'Moves 1');
+  // The HUD sits inside the picture: its text at the left edge, its bar within the frame.
+  const [frame, words, bar] = await Promise.all(['#trace-frame', '#trace-hud .hud-text', '#trace-hud .hud-bar'].map(part => dialog.locator(part).boundingBox()));
+  assert.ok(Math.abs(words.x - (frame.x + frame.width * 0.03)) < 2 && words.height > 6);
+  assert.ok(bar.x > frame.x + frame.width * 0.7 && bar.x + bar.width <= frame.x + frame.width + 1 && bar.height > 2);
+  // Presses made before a picture has come still count, and stop at the last tick.
+  for (let step = 0; step < 3; step++) await page.keyboard.press('Shift+ArrowRight');
+  await tracePicture(dialog, 24);
+  assert.match(await dialog.locator('#trace-hud').textContent(), /Yard clear/);
+  assert.equal(await dialog.getByRole('button', { name: 'Next tick' }).isDisabled(), true);
+  assert.deepEqual(errors, []);
+});
+
 // The picture a trace shows, read once it has drawn for the tick asked: its tick and a digest of its pixels.
 async function tracePicture(dialog, tick) {
   const picture = dialog.locator(`#trace-picture[data-tick="${tick}"]`);
@@ -882,20 +921,32 @@ test('traces a rally game without a script, steady driving folded into runs', {
   // The dialog opens on the game at the start; a tick's name draws the game after it.
   const start = await tracePicture(dialog, 0);
   assert.match(start, /^640x360:/);
-  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'At the start');
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'At the start, before tick 1 of 540');
+  assert.equal(await dialog.getByRole('button', { name: 'Previous tick' }).isDisabled(), true);
   const run = dialog.getByRole('button', { name: 'Ticks 1 to 74' });
   await run.click();
   const moved = await tracePicture(dialog, 74);
   assert.notEqual(moved, start);
   assert.equal(await run.getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'After tick 74');
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'After tick 74 of 540');
+  // The arrow keys and the two buttons step the picture a tick at a time, Shift ten, and the entry that tells the tick is marked.
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await tracePicture(dialog, 75), moved);
+  assert.equal(await dialog.getByRole('button', { name: 'Tick 75', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await run.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('Shift+ArrowRight');
+  await tracePicture(dialog, 85);
+  assert.equal(await dialog.getByRole('button', { name: 'Ticks 76 to 134' }).getAttribute('aria-pressed'), 'true');
+  await dialog.getByRole('button', { name: 'Previous tick' }).click();
+  await tracePicture(dialog, 84);
+  await run.click();
+  assert.equal(await tracePicture(dialog, 74), moved);
   assert.equal(await dialog.getByAltText('TimeTrial3D after tick 74').count(), 1);
   // The same tick asked of the server twice draws the same bytes, and a tick past the script is refused.
-  const bytes = async tick => (await fetch(url.origin + '/api', { method: 'POST', body: JSON.stringify({ action: 'trace_picture', input: { target: 'TimeTrial3D', tick } }),
-    headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) } }));
-  const [one, two] = [Buffer.from(await (await bytes(74)).arrayBuffer()), Buffer.from(await (await bytes(74)).arrayBuffer())];
-  assert.ok(one.equals(two) && one.subarray(1, 4).toString() === 'PNG');
-  assert.equal((await bytes(541)).ok, false);
+  const [one, two] = [await data('trace_picture', { target: 'TimeTrial3D', tick: 74 }), await data('trace_picture', { target: 'TimeTrial3D', tick: 74 })];
+  assert.deepEqual(one, two);
+  assert.deepEqual([one.total, one.hud, Buffer.from(one.png, 'base64').subarray(1, 4).toString()], [540, [], 'PNG']);
+  await assert.rejects(data('trace_picture', { target: 'TimeTrial3D', tick: 541 }), /RG405|from 0 to 540/);
   await dialog.getByRole('button', { name: 'Later ticks' }).click();
   await dialog.getByText('ticks 257 to 512 of 540').waitFor();
   assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 495keys up[^]*finishTicknull → 495/);
