@@ -121,8 +121,16 @@ async function api(action, input = {}, signal) {
   return payload.data;
 }
 
-function announce(message, problem) {
+// `actions` are buttons beside the message, each { title, run }; they go when the next message comes.
+let statusActions = [];
+function announce(message, problem, actions = []) {
   statusDiagnostic = problem;
+  statusActions = actions.map(({ title, run }) => {
+    const button = make('button', title, 'plain-button');
+    button.type = 'button';
+    button.addEventListener('click', () => void run());
+    return button;
+  });
   status.textContent = problem?.code ? `${problem.code} · ${message}` : message;
   status.classList.toggle('error', Boolean(problem));
   status.classList.remove('warning');
@@ -136,8 +144,8 @@ let fixRequest = 0;
 async function offerFixes(problem) {
   const request = ++fixRequest;
   const holder = get('quick-fixes');
-  holder.hidden = true;
-  holder.replaceChildren();
+  holder.hidden = !statusActions.length;
+  holder.replaceChildren(...statusActions);
   if (problem && (!['RG204', 'RG205', 'RG206', 'RG207', 'RG209'].includes(problem.code) || !problem.location)) return;
   try {
     const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
@@ -155,7 +163,7 @@ async function offerFixes(problem) {
       fixes = first.fix ? [first.fix] : [];
     }
     if (!fixes.length) return;
-    holder.replaceChildren(...fixes.slice(0, 3).map(fix => {
+    holder.replaceChildren(...statusActions, ...fixes.slice(0, 3).map(fix => {
       const button = make('button', fix.title, 'plain-button');
       button.type = 'button';
       if (fix.remaining) button.title = `Then: ${fix.remaining.message}`;
@@ -1905,8 +1913,11 @@ async function refresh(first = false) {
     else if (!target) announce('Project checked');
     if (recovered.length && !project.diagnostic) {
       const names = recovered.join(', ');
-      if (currentFile?.stale) announce(`Recovered unsaved edits in ${names}. This file has changed on disk since; discard the draft or copy its changes before saving.`, { code: 'RG411' });
-      else announce(`Recovered unsaved edits in ${names}. They stay drafts until you save or discard them.`);
+      // One file is open already; each other file with a draft gets a button that opens it.
+      const others = recovered.filter(path => path !== currentFile?.path && project.files.some(file => file.path === path)).slice(0, 4)
+        .map(path => ({ title: `Open ${path}`, run: async () => { await openSource(path); useTab('source'); } }));
+      if (currentFile?.stale) announce(`Recovered unsaved edits in ${names}. This file has changed on disk since; discard the draft or copy its changes before saving.`, { code: 'RG411' }, others);
+      else announce(`Recovered unsaved edits in ${names}. They stay drafts until you save or discard them.`, undefined, others);
     }
     void refreshJobs();
   } catch (problem) { error(problem); }
