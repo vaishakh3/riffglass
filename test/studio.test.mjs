@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -983,6 +983,87 @@ test('a recovered draft in a file other than the entry file is opened on the Sou
   assert.match(await page.locator('#source-name').textContent(), /kit\.rg.*draft/);
   assert.equal(await page.locator('#editor').inputValue(), kit + '\n// an unsaved thought\n');
   assert.equal(readFileSync(join(root, 'kit.rg'), 'utf8'), kit);
+});
+
+test('a control value typed and not applied comes back on a restarted Studio until the source moves on', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
+  timeout: 90_000 * patience,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-studio-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const saved = readFileSync(join(root, 'main.rg'), 'utf8');
+  const call = async (studio, action, input = {}) => {
+    const url = new URL(studio.url);
+    const response = await fetch(url.origin + '/api', { method: 'POST', body: JSON.stringify({ action, input }),
+      headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) } });
+    return response.json();
+  };
+  // Read-only Studio keeps them too: they change no source.
+  let open = await serveStudio(root);
+  t.after(() => open.close());
+  const entry = { target: 'SignalBroadcast', id: 'camera.height', value: 6.4, from: 5 };
+  assert.deepEqual((await call(open, 'control_draft_keep', entry)).data, { kept: true });
+  assert.deepEqual((await call(open, 'control_draft_keep', { ...entry, id: 'title', value: 'Late', from: 'Early' })).data, { kept: true });
+  await open.close();
+  open = await serveStudio(root);
+  assert.deepEqual((await call(open, 'control_draft_list')).data.controls.map(({ id, value }) => [id, value]), [['camera.height', 6.4], ['title', 'Late']]);
+  // Kept with no value, an entry is dropped; a value that is no scalar, or too long, is refused.
+  assert.deepEqual((await call(open, 'control_draft_keep', { target: 'SignalBroadcast', id: 'title' })).data, { kept: false });
+  for (const value of [{ a: 1 }, 'x'.repeat(5000), null]) {
+    assert.equal((await call(open, 'control_draft_keep', { ...entry, value })).ok, false);
+  }
+  assert.equal((await call(open, 'control_draft_keep', { ...entry, target: '../x' })).ok, false);
+  assert.equal((await call(open, 'control_draft_list')).data.controls.length, 1);
+  assert.deepEqual((await call(open, 'control_draft_keep', { target: 'SignalBroadcast', id: 'camera.height' })).data, { kept: false });
+  assert.equal(existsSync(join(root, 'build/_studio-drafts/controls.json')), false);
+  // A damaged file gives no drafts and does not stop Studio.
+  writeFileSync(join(root, 'build/_studio-drafts/controls.json'), '{');
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
+  rmSync(join(root, 'build/_studio-drafts/controls.json'));
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const launch = async studio => {
+    const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(20_000 * patience);
+    await page.goto(studio.url);
+    await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+    await page.getByRole('tab', { name: 'Controls' }).click();
+    return { browser, page, height: page.getByRole('spinbutton', { name: 'Orthographic height', exact: true }) };
+  };
+  let session = await launch(open);
+  const source = await session.height.inputValue();
+  await session.height.fill('6.4');
+  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
+  await session.page.getByText(`Not applied. The source has ${source}m.`).waitFor();
+  await session.browser.close();
+  await open.close();
+  open = await serveStudio(root, { allowWrite: true });
+  session = await launch(open);
+  assert.equal(await session.height.inputValue(), '6.4');
+  assert.equal(await session.page.getByLabel('Orthographic height slider').inputValue(), '6.4');
+  await session.page.getByText(`Not applied. The source has ${source}m.`).waitFor();
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+  // Applied, the value is the source's and nothing is kept.
+  await session.page.getByRole('button', { name: 'Preview change' }).first().click();
+  const review = session.page.getByRole('dialog', { name: 'Orthographic height' });
+  const dropped = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
+  await review.getByRole('button', { name: 'Apply edit' }).click();
+  await dropped;
+  await review.waitFor({ state: 'hidden' });
+  assert.match(readFileSync(join(root, 'main.rg'), 'utf8'), /control\(6\.4m/);
+  assert.equal(await session.height.inputValue(), '6.4');
+  assert.equal(await session.page.getByText('Not applied.').count(), 0);
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
+  // Typed back to the source's value, a field keeps nothing either.
+  await session.height.fill('7');
+  await session.page.getByText('Not applied. The source has 6.4m.').waitFor();
+  await session.height.fill('6.4');
+  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep' &&
+    response.request().postDataJSON().input.value === undefined);
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
 });
 
 test('a rally game is traced and captured from a script of held keys named in Studio', {

@@ -112,6 +112,9 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       return drafts.keep(path, text, expectedSha256);
     }]],
     ['draft_drop', [sourceInput, ({ path }) => drafts.drop(path)]],
+    ['control_draft_list', [z.strictObject({}), () => ({ controls: drafts.controls() })]],
+    ['control_draft_keep', [controlInput.pick({ target: true, id: true }).extend({ value: controlInput.shape.value.optional(), from: controlInput.shape.value.optional() }),
+      ({ target, id, value, from }) => drafts.keepControl(target, id, from === undefined ? undefined : value, from)]],
     ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
