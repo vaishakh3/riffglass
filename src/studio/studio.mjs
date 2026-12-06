@@ -954,6 +954,31 @@ function syncControlHistory() {
   get('control-redo').disabled = controlWriting || !redoControls.length;
 }
 
+// A value typed into a control and not applied, kept with the source value it was typed over. Once the source holds
+// another value the kept one is dropped: it was an edit of a value that is gone.
+const controlDrafts = new Map();
+const controlDraftTimers = new Map();
+const controlKey = (target, id) => target + '\n' + id;
+function keepControlDraft(target, control, value) {
+  const key = controlKey(target, control.id);
+  const changed = value !== undefined && value !== control.value && !(typeof value === 'number' && !Number.isFinite(value));
+  if (changed) controlDrafts.set(key, { value, from: control.value });
+  else if (!controlDrafts.delete(key)) return false;
+  clearTimeout(controlDraftTimers.get(key));
+  controlDraftTimers.set(key, setTimeout(() => {
+    controlDraftTimers.delete(key);
+    api('control_draft_keep', { target, id: control.id, ...(changed ? { value, from: control.value } : {}) })
+      .catch(() => { /* The value is still in the field. */ });
+  }, 400));
+  return changed;
+}
+
+async function recoverControlDrafts() {
+  try {
+    for (const { target, id, value, from } of (await api('control_draft_list')).controls) controlDrafts.set(controlKey(target, id), { value, from });
+  } catch { /* Controls then show their source values. */ }
+}
+
 function showControls() {
   const container = get('control-fields');
   const controls = targetInfo?.controls ?? [];
@@ -998,6 +1023,24 @@ function showControls() {
       input.value = control.value;
     }
     input.disabled = control.readOnly;
+    const note = make('p', undefined, 'control-description control-unapplied');
+    note.setAttribute('role', 'status');
+    const read = () => control.kind === 'number' ? input.valueAsNumber : control.kind === 'boolean' ? input.checked : input.value;
+    const mark = kept => {
+      note.textContent = kept ? `Not applied. The source has ${control.kind === 'string' ? JSON.stringify(control.value) : control.value}${control.kind === 'number' ? control.unit : ''}.` : '';
+      note.hidden = !kept;
+    };
+    const kept = selected && !control.readOnly ? controlDrafts.get(controlKey(selected.name, control.id)) : undefined;
+    if (kept && kept.from === control.value && typeof kept.value === typeof control.value) {
+      if (control.kind === 'boolean') input.checked = kept.value;
+      else for (const field of form.querySelectorAll('input, textarea')) field.value = kept.value;
+      mark(true);
+    } else {
+      if (kept) keepControlDraft(selected.name, control);
+      mark(false);
+    }
+    form.addEventListener('input', () => mark(keepControlDraft(selected.name, control, read())));
+    form.append(note);
     const actions = make('div', undefined, 'control-actions');
     const link = make('button', 'Source ↗', 'plain-button');
     link.type = 'button';
@@ -1814,6 +1857,7 @@ async function refresh(first = false) {
     const target = (selected && project.targets.find(target => target.name === selected.name)) ??
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
     const recovered = first ? await recoverDrafts() : [];
+    if (first) await recoverControlDrafts();
     if (!currentFile && project.entry) {
       // A recovered draft is opened for you: the entry file's when it has one, else the first other file's.
       const drafted = recovered.includes(project.entry) ? project.entry : recovered.find(path => project.files.some(file => file.path === path));
