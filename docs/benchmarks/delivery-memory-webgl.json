@@ -6,6 +6,6 @@
   "node": "v24.23.0",
   "seconds": 97.2,
   "peakMiB": 2594,
-  "budgetMiB": null,
+  "budgetMiB": 3250,
   "filmBytes": 14380311
 }
