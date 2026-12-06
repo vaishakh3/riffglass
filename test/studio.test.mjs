@@ -915,7 +915,8 @@ test('traces a rally game without a script, steady driving folded into runs', {
   await page.getByRole('button', { name: 'Trace', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Trace of TimeTrial3D' });
   await dialog.getByText('ticks 1 to 256 of 540').waitFor();
-  assert.equal(await page.getByLabel('Input script').isVisible(), false);
+  // The script is optional for a rally game, and empty until one is named.
+  assert.equal(await page.getByLabel('Input script').inputValue(), '');
   const listed = await dialog.locator('#trace-ticks').textContent();
   assert.match(listed, /^Ticks 1 to 74keys upz0 → 2975speed0 → 3000Tick 75keys upz2975 → 3025next1 → 2eventmain\.rg#CheckpointPassed /);
   // The dialog opens on the game at the start; a tick's name draws the game after it.
@@ -960,6 +961,50 @@ test('traces a rally game without a script, steady driving folded into runs', {
   await dialog.getByRole('button', { name: 'Later ticks' }).click();
   await dialog.getByText('ticks 257 to 512 of 540').waitFor();
   assert.match(await dialog.locator('#trace-ticks').textContent(), /Tick 495keys up[^]*finishTicknull → 495/);
+  assert.deepEqual(errors, []);
+});
+
+test('a rally game is traced and captured from a script of held keys named in Studio', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 90_000 * patience,
+}, async t => {
+  const { root, url } = await workspace(t, { allowJobs: true }, 'rover-rally');
+  writeFileSync(join(root, 'bad.json'), JSON.stringify({ commands: [{ ticks: 5, keys: ['jump'] }] }));
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.setDefaultTimeout(20_000 * patience);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'GAME TimeTrial3D' }).click();
+  const script = page.getByLabel('Input script');
+  await script.waitFor();
+  const dialog = page.getByRole('dialog', { name: 'Trace of TimeTrial3D' });
+  // The scripted run steers, so its first entry ends where the straight run's does not, and it is shorter.
+  await script.fill('drive.json');
+  await page.getByRole('button', { name: 'Trace', exact: true }).click();
+  await dialog.getByText(/^ticks 1 to 256 of (?!540)\d+$/).waitFor();
+  assert.match(await dialog.locator('#trace-ticks').textContent(), /^Ticks 1 to 45keys up[^]*Ticks 46 to 70keys up leftx0 → -840/);
+  await dialog.getByRole('button', { name: 'Close trace' }).click();
+  // A script with a key the game does not have, and one outside the project, are refused with no trace or job.
+  for (const [path, message] of [['bad.json', /jump|key/i], ['../drive.json', /RG|project|path/i]]) {
+    await script.fill(path);
+    await page.getByRole('button', { name: 'Trace', exact: true }).click();
+    await page.locator('#status').getByText(message).first().waitFor();
+    assert.equal(await dialog.isVisible(), false);
+  }
+  const takes = () => readFileSync(join(root, 'takes/final.take'), 'utf8');
+  await script.fill('drive.json');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await page.locator('#jobs').getByText('succeeded').waitFor();
+  const scripted = takes();
+  // With the field emptied the rover drives straight again, which is another take.
+  await script.fill('');
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await page.locator('#jobs').getByText('succeeded').nth(1).waitFor();
+  assert.notEqual(takes(), scripted);
   assert.deepEqual(errors, []);
 });
 

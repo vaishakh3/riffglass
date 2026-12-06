@@ -862,7 +862,15 @@ function showInspector() {
   get('job-primary').textContent = type === 'Video' ? 'Render' : 'Build';
   get('job-primary').disabled = type === 'Video' && !targetInfo;
   get('job-capture').hidden = type !== 'Game' || !project.capabilities.runJobs;
-  get('script-field').hidden = !(stage || grid);
+  // A rally game drives straight with no script; a grid or stage game always plays one.
+  const rally = type === 'Game' && Boolean(targetInfo) && !(stage || grid);
+  get('script-field').hidden = !(stage || grid || rally);
+  const script = get('script');
+  if (!get('script-field').hidden && script.dataset.rally !== String(rally)) {
+    script.dataset.rally = String(rally);
+    script.value = rally ? '' : 'solve.json';
+    script.placeholder = rally ? 'none: drive straight' : '';
+  }
   get('render-field').hidden = type !== 'Video';
   const stems = Boolean(targetInfo?.audioBuses?.length);
   get('stems-option').hidden = !stems;
@@ -1620,7 +1628,7 @@ async function launchJob(kind) {
   if (!selected || actionPending) return;
   actionPending = true;
   const operation = { kind, target: selected.name };
-  if (kind === 'capture' && (targetInfo?.grid || targetInfo?.stage)) operation.input = get('script').value;
+  if (kind === 'capture' && !get('script-field').hidden && (targetInfo?.grid || targetInfo?.stage || get('script').value.trim())) operation.input = get('script').value.trim();
   if (kind === 'render') Object.assign(operation, deliverySettings(), get('loudness').value && { loudness: Number(get('loudness').value) });
   try {
     await api('job_start', operation);
@@ -1708,7 +1716,7 @@ async function showTrace(first = 1, shown) {
   if (!selected || actionPending) return;
   actionPending = true;
   try {
-    const input = { ...(!get('script-field').hidden && { input: get('script').value }) };
+    const input = { ...(!get('script-field').hidden && (get('script').dataset.rally !== 'true' || get('script').value.trim()) && { input: get('script').value.trim() }) };
     const { target, total, last, ticks, failed, timing } = await api('trace', { target: selected.name, ...input, first });
     const rows = [];
     let quiet = [];
