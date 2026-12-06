@@ -22,17 +22,19 @@ Pass `--chrome /path/to/chrome` to try the same browser build as the published r
 npm run benchmark:stages -- --check
 ```
 
-This times each stage of the work on every template, in Node.js with no GPU, browser or FFmpeg: compiling the project, working out its models, building its models and games, drawing one film frame with the software renderer at 320×180 (the mean of three frames spread over each film), and one game tick of the template's own input script. Each figure is the median of five rounds, each from an empty `build` folder.
+This times each stage of the work on every template, in Node.js with no GPU, browser or FFmpeg: compiling the project, working out its models, building its models and games, drawing one film frame with the software renderer at 320×180 (the mean of three frames spread over each film), and one game tick of the template's own input script. Each figure is the fastest of 15 rounds, each from an empty `build` folder.
 
-With `--check` the run exits 1 when a stage takes longer than its budget in [budgets.json](../../benchmarks/budgets.json), when a stage has no budget, or when a budget names a stage that no longer exists. CI runs it on Linux with Node.js 24 on every push. A budget is five times the stage's time on the machine below, and at least 5 ms, so it catches a stage that becomes several times slower, not one that becomes 20% slower. [Harness](../../benchmarks/stages.mjs) · [Raw results](stages.json)
+A budget is not in milliseconds, which would hold on one machine only. Each round also times a fixed piece of plain JavaScript work, the yardstick, and a stage is counted in units of it: a stage of 0.5 units takes half as long as the yardstick on the same machine. Across four runs on the machine below (a unit of about 23 ms) and two on GitHub's Linux runners (units of 9 ms and 15 ms), a stage's units differed by at most 1.6 times.
+
+With `--check` the run exits 1 when a stage takes more units than its budget in [budgets.json](../../benchmarks/budgets.json), when a stage has no budget, or when a budget names a stage that no longer exists. CI runs it on Linux with Node.js 24 on every push. A budget is one and a half times the most units the stage took in those six runs, so it catches a stage that becomes about twice as slow, not one that becomes 20% slower. A game tick under 0.01 units has a budget of 0.01. [Harness](../../benchmarks/stages.mjs) · [Raw results](stages.json)
 
 | Stage, on an 8-thread Xeon 8259CL with Node.js 24 | Rover Rally | Asset | Motion | Game | Stage |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compile | 3.99 ms | 0.875 ms | 0.929 ms | 1.79 ms | 4.52 ms |
-| Models worked out | 6.31 ms | 3.81 ms | – | – | – |
-| Models and games built | 44.1 ms | 15.3 ms | – | 11.2 ms | 13.1 ms |
-| One film frame at 320×180, software | 13.9 ms | – | 1.8 ms | 1.53 ms | 128 ms |
-| One game tick | 0.003 ms | – | – | 1.11 ms | 0.056 ms |
+| Compile | 2.65 ms | 1.06 ms | 0.943 ms | 1.7 ms | 4.05 ms |
+| Models worked out | 5.17 ms | 2.98 ms | – | – | – |
+| Models and games built | 37.1 ms | 15.4 ms | – | 10.1 ms | 12.7 ms |
+| One film frame at 320×180, software | 11.4 ms | – | 1.63 ms | 1.37 ms | 127 ms |
+| One game tick | 0.002 ms | – | – | 0.785 ms | 0.03 ms |
 
 Not covered: WebGL rendering, MP4 encoding, Studio, and memory. Those have the measured runs below but no budget.
 
