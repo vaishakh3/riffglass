@@ -921,14 +921,14 @@ test('traces a rally game without a script, steady driving folded into runs', {
   // The dialog opens on the game at the start; a tick's name draws the game after it.
   const start = await tracePicture(dialog, 0);
   assert.match(start, /^640x360:/);
-  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'At the start, before tick 1 of 540');
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'At the start, before tick 1 of 540 · 0.00 s · gate 0 of 5 · 0.0 m/s');
   assert.equal(await dialog.getByRole('button', { name: 'Previous tick' }).isDisabled(), true);
   const run = dialog.getByRole('button', { name: 'Ticks 1 to 74' });
   await run.click();
   const moved = await tracePicture(dialog, 74);
   assert.notEqual(moved, start);
   assert.equal(await run.getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'After tick 74 of 540');
+  assert.equal(await dialog.locator('#trace-picture-caption').textContent(), 'After tick 74 of 540 · 1.23 s · gate 0 of 5 · 3.0 m/s');
   // The arrow keys and the two buttons step the picture a tick at a time, Shift ten, and the entry that tells the tick is marked.
   await page.keyboard.press('ArrowRight');
   assert.notEqual(await tracePicture(dialog, 75), moved);

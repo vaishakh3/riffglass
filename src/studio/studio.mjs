@@ -1648,7 +1648,7 @@ async function showTracePicture(tick, input) {
   traceWanted = tick;
   const caption = get('trace-picture-caption');
   try {
-    const { png, hud, total, width, height } = await api('trace_picture', { target: selected.name, ...input, tick, width: 640, height: 360 });
+    const { png, hud, readout, total, width, height } = await api('trace_picture', { target: selected.name, ...input, tick, width: 640, height: 360 });
     if (version !== tracePictureRequest) return;
     if (tracePicture) URL.revokeObjectURL(tracePicture);
     tracePicture = URL.createObjectURL(new Blob([Uint8Array.from(atob(png), letter => letter.charCodeAt(0))], { type: 'image/png' }));
@@ -1674,7 +1674,8 @@ async function showTracePicture(tick, input) {
       }
       return part;
     }));
-    caption.textContent = tick ? `After tick ${tick} of ${total}` : `At the start, before tick 1 of ${total}`;
+    caption.textContent = (tick ? `After tick ${tick} of ${total}` : `At the start, before tick 1 of ${total}`) + (readout
+      ? ` · ${readout.finished ? 'finished in ' : ''}${readout.seconds.toFixed(2)} s · gate ${readout.gate} of ${readout.gates} · ${readout.metersPerSecond.toFixed(1)} m/s` : '');
     get('trace-back').disabled = tick <= 0;
     get('trace-forward').disabled = tick >= total;
     // The entry that tells this tick is marked, when this page lists it.
