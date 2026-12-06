@@ -973,6 +973,18 @@ function keepControlDraft(target, control, value) {
   return changed;
 }
 
+// A kept value whose target or control the project no longer has can never be shown again, so it is not kept.
+function dropControlDrafts(gone) {
+  for (const key of [...controlDrafts.keys()]) {
+    const [target, id] = key.split('\n');
+    if (!gone(target, id)) continue;
+    controlDrafts.delete(key);
+    clearTimeout(controlDraftTimers.get(key));
+    controlDraftTimers.delete(key);
+    api('control_draft_keep', { target, id }).catch(() => { /* It is asked again on the next Studio. */ });
+  }
+}
+
 async function recoverControlDrafts() {
   try {
     for (const { target, id, value, from } of (await api('control_draft_list')).controls) controlDrafts.set(controlKey(target, id), { value, from });
@@ -982,6 +994,7 @@ async function recoverControlDrafts() {
 function showControls() {
   const container = get('control-fields');
   const controls = targetInfo?.controls ?? [];
+  if (selected && targetInfo) dropControlDrafts((target, id) => target === selected.name && !controls.some(control => control.id === id));
   const fields = controls.map((control, index) => {
     const form = make('form', undefined, 'control-form');
     form.noValidate = true;
@@ -1026,7 +1039,11 @@ function showControls() {
     const note = make('p', undefined, 'control-description control-unapplied');
     note.setAttribute('role', 'status');
     const read = () => control.kind === 'number' ? input.valueAsNumber : control.kind === 'boolean' ? input.checked : input.value;
+    const reset = make('button', 'Reset', 'plain-button');
+    reset.type = 'button';
+    reset.setAttribute('aria-label', `Reset ${control.label} to the source value`);
     const mark = kept => {
+      reset.hidden = !kept;
       note.textContent = kept ? `Not applied. The source has ${control.kind === 'string' ? JSON.stringify(control.value) : control.value}${control.kind === 'number' ? control.unit : ''}.` : '';
       note.hidden = !kept;
     };
@@ -1041,6 +1058,12 @@ function showControls() {
     }
     form.addEventListener('input', () => mark(keepControlDraft(selected.name, control, read())));
     form.append(note);
+    reset.addEventListener('click', () => {
+      if (control.kind === 'boolean') input.checked = control.value;
+      else for (const field of form.querySelectorAll('input, textarea')) field.value = control.value;
+      mark(keepControlDraft(selected.name, control));
+      input.focus();
+    });
     const actions = make('div', undefined, 'control-actions');
     const link = make('button', 'Source ↗', 'plain-button');
     link.type = 'button';
@@ -1049,7 +1072,7 @@ function showControls() {
     const preview = make('button', 'Preview change');
     preview.type = 'submit';
     preview.disabled = control.readOnly;
-    actions.append(link, preview);
+    actions.append(link, reset, preview);
     form.append(actions);
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -1858,6 +1881,7 @@ async function refresh(first = false) {
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
     const recovered = first ? await recoverDrafts() : [];
     if (first) await recoverControlDrafts();
+    if (!project.diagnostic) dropControlDrafts(target => !project.targets.some(({ name }) => name === target));
     if (!currentFile && project.entry) {
       // A recovered draft is opened for you: the entry file's when it has one, else the first other file's.
       const drafted = recovered.includes(project.entry) ? project.entry : recovered.find(path => project.files.some(file => file.path === path));

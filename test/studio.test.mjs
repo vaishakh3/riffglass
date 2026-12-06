@@ -1033,7 +1033,14 @@ test('a control value typed and not applied comes back on a restarted Studio unt
     await page.getByRole('tab', { name: 'Controls' }).click();
     return { browser, page, height: page.getByRole('spinbutton', { name: 'Orthographic height', exact: true }) };
   };
+  // Values kept for a target and a control the project does not have are dropped once Studio sees they are gone.
+  await call(open, 'control_draft_keep', { target: 'Departed', id: 'x', value: 1, from: 2 });
+  await call(open, 'control_draft_keep', { target: 'SignalBroadcast', id: 'departed', value: 1, from: 2 });
   let session = await launch(open);
+  for (let tries = 0; (await call(open, 'control_draft_list')).data.controls.length && tries < 100; tries++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   const source = await session.height.inputValue();
   await session.height.fill('6.4');
   await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
@@ -1058,6 +1065,18 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   assert.equal(await session.page.getByText('Not applied.').count(), 0);
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   // Typed back to the source's value, a field keeps nothing either.
+  const reset = session.page.getByRole('button', { name: 'Reset Orthographic height to the source value' });
+  assert.equal(await reset.isVisible(), false);
+  await session.height.fill('7');
+  await session.page.getByText('Not applied. The source has 6.4m.').waitFor();
+  await reset.click();
+  assert.equal(await session.height.inputValue(), '6.4');
+  assert.equal(await session.page.getByLabel('Orthographic height slider').inputValue(), '6.4');
+  assert.equal(await session.page.getByText('Not applied.').count(), 0);
+  assert.equal(await reset.isVisible(), false);
+  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep' &&
+    response.request().postDataJSON().input.value === undefined);
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   await session.height.fill('7');
   await session.page.getByText('Not applied. The source has 6.4m.').waitFor();
   await session.height.fill('6.4');
