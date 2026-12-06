@@ -36,7 +36,7 @@ With `--check` the run exits 1 when a stage takes more units than its budget in 
 | One film frame at 320×180, software | 11.4 ms | – | 1.63 ms | 1.37 ms | 127 ms |
 | One game tick | 0.002 ms | – | – | 0.785 ms | 0.03 ms |
 
-Not covered: WebGL rendering, MP4 encoding, Studio, and memory. Those have the measured runs below but no budget.
+Not covered: WebGL rendering, MP4 encoding time and Studio. Those have the measured runs below but no budget. Memory has one budget, for [1080p delivery](#delivering-the-30-second-trailer-at-1080p-and-4k).
 
 ## Renderer comparison
 
@@ -315,6 +315,8 @@ The Rover Rally trailer (900 frames, 30 seconds with sound) was delivered from a
 | 3840×2160 | software | 106 s | 2.4 GiB | 10 MB |
 | 1920×1080 | WebGL | 148 s | 1.3 GiB | 14 MB |
 | 3840×2160 | WebGL | 559 s | 3.0 GiB | 46 MB |
+
+`npm run benchmark:memory -- --check` delivers the 1080p software film again and exits 1 when the command and the processes it starts together hold more memory than the [budget](../../benchmarks/memory-budget.json) for the machine's CPU thread count. CI runs it on Linux on every push. The renderer draws on every thread, so memory grows with the count: 821 MiB on 2 threads, 1,247 MiB on 4 and 1,529 to 1,597 MiB on 8, on the machine below with the others masked off. Each budget is about a quarter above those. It samples ten times a second, so it can miss a peak shorter than that. [Harness](../../benchmarks/delivery-memory.mjs) · [Raw result](delivery-memory.json)
 
 What this does and does not show:
 

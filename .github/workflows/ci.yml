@@ -37,6 +37,9 @@ jobs:
       - name: Stage budgets
         if: matrix.node == 24
         run: npm run benchmark:stages -- --check
+      - name: Delivery memory budget
+        if: matrix.node == 24
+        run: npm run benchmark:memory -- --check
       - name: Package and launch desktop games on Linux
         if: matrix.node == 24
         run: |

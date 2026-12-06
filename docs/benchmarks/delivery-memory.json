@@ -1,0 +1,11 @@
+{
+  "what": "node benchmarks/delivery-memory.mjs: riffglass render Trailer --preset 1080p on the Rover Rally template, software renderer; peakMiB is the most resident memory the command and its child processes held together, sampled every 100 ms",
+  "host": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+  "threads": 8,
+  "memoryGiB": 31.3,
+  "node": "v24.23.0",
+  "seconds": 19.7,
+  "peakMiB": 1511,
+  "budgetMiB": 2000,
+  "filmBytes": 5088390
+}
