@@ -102,7 +102,7 @@ async function api(action, input = {}, signal) {
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ action, input }),
   });
-  if (response.ok && (action === 'preview' || action === 'picture' || action === 'trace_picture')) {
+  if (response.ok && (action === 'preview' || action === 'picture')) {
     return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time'),
       sourceImage: response.headers.get('X-Riffglass-Source-Image'),
     };
@@ -1638,25 +1638,60 @@ const traceWindow = 256;
 const traced = value => value === undefined ? '(absent)' : JSON.stringify(value);
 let tracePicture;
 let tracePictureRequest = 0;
-// Draws the game as it stands once `tick` ticks of the script have been played.
-async function showTracePicture(tick, input, button) {
+// The tick the picture shows, the last tick of the script and the script itself, for stepping from the keyboard.
+let traceAt = { tick: 0, total: 0, input: {} };
+// The tick last asked for, which a held arrow key moves on from before its picture has come.
+let traceWanted = 0;
+// Draws the game, with its HUD over it, as it stands once `tick` ticks of the script have been played.
+async function showTracePicture(tick, input) {
   const version = ++tracePictureRequest;
+  traceWanted = tick;
   const caption = get('trace-picture-caption');
-  for (const pressed of get('trace-ticks').querySelectorAll('[aria-pressed="true"]')) pressed.setAttribute('aria-pressed', 'false');
-  button?.setAttribute('aria-pressed', 'true');
   try {
-    const { image } = await api('trace_picture', { target: selected.name, ...input, tick, width: 640, height: 360 });
+    const { png, hud, total, width, height } = await api('trace_picture', { target: selected.name, ...input, tick, width: 640, height: 360 });
     if (version !== tracePictureRequest) return;
     if (tracePicture) URL.revokeObjectURL(tracePicture);
-    tracePicture = URL.createObjectURL(image);
+    tracePicture = URL.createObjectURL(new Blob([Uint8Array.from(atob(png), letter => letter.charCodeAt(0))], { type: 'image/png' }));
+    traceAt = { tick, total, input };
     const picture = get('trace-picture');
     picture.src = tracePicture;
     picture.alt = tick ? `${selected.name} after tick ${tick}` : `${selected.name} at the start`;
     picture.dataset.tick = String(tick);
-    caption.textContent = tick ? `After tick ${tick}` : 'At the start';
+    get('trace-frame').style.aspectRatio = `${width} / ${height}`;
+    // HUD places and sizes are fractions of the view, and a text size is in pixels of a 360-pixel-high view, as the built game draws it.
+    get('trace-hud').replaceChildren(...hud.map(item => {
+      const part = make('span', item.kind === 'text' ? item.text : undefined, `hud-${item.kind}`);
+      part.style.left = `${item.x * 100}%`;
+      part.style.top = `${item.y * 100}%`;
+      if (item.kind === 'text') {
+        part.style.color = item.color;
+        part.style.fontSize = `${item.size / 3.6}cqh`;
+        part.style.translate = { left: '0', center: '-50%', right: '-100%' }[item.align];
+      } else {
+        part.style.width = `${item.width * 100}%`;
+        part.style.height = `${item.height * 100}%`;
+        part.style.background = `linear-gradient(to right, ${item.color} ${item.fill * 100}%, ${item.back} 0)`;
+      }
+      return part;
+    }));
+    caption.textContent = tick ? `After tick ${tick} of ${total}` : `At the start, before tick 1 of ${total}`;
+    get('trace-back').disabled = tick <= 0;
+    get('trace-forward').disabled = tick >= total;
+    // The entry that tells this tick is marked, when this page lists it.
+    for (const button of get('trace-ticks').querySelectorAll('.tick-look')) {
+      const here = Number(button.dataset.first) <= tick && tick <= Number(button.dataset.last);
+      button.setAttribute('aria-pressed', String(here));
+      if (here) button.closest('li').scrollIntoView({ block: 'nearest' });
+    }
   } catch (problem) {
-    if (version === tracePictureRequest) caption.textContent = `No picture for tick ${tick}: ${problem.message}`;
+    if (version !== tracePictureRequest) return;
+    traceWanted = traceAt.tick;
+    caption.textContent = `No picture for tick ${tick}: ${problem.message}`;
   }
+}
+function stepTracePicture(by) {
+  const tick = Math.min(traceAt.total, Math.max(0, traceWanted + by));
+  if (tick !== traceWanted) void showTracePicture(tick, traceAt.input);
 }
 
 async function showTrace(first = 1) {
@@ -1670,23 +1705,25 @@ async function showTrace(first = 1) {
     const flush = () => {
       if (quiet.length) {
         const row = make('li', undefined, 'quiet');
-        row.append(look(quiet.at(-1), quiet.length === 1 ? `Tick ${quiet[0]}` : `Ticks ${quiet[0]} to ${quiet.at(-1)}`), ': no change');
+        row.append(look(quiet[0], quiet.at(-1), quiet.length === 1 ? `Tick ${quiet[0]}` : `Ticks ${quiet[0]} to ${quiet.at(-1)}`), ': no change');
         rows.push(row);
       }
       quiet = [];
     };
     // A tick's name is a button that shows the game after it; a run of ticks shows the game after its last.
-    function look(tick, label) {
+    function look(from, tick, label) {
       const button = make('button', label, 'tick-look');
       button.type = 'button';
       button.title = `Show the game after tick ${tick}`;
+      button.dataset.first = String(from);
+      button.dataset.last = String(tick);
       button.setAttribute('aria-pressed', 'false');
-      button.addEventListener('click', () => void showTracePicture(tick, input, button));
+      button.addEventListener('click', () => void showTracePicture(tick, input));
       return button;
     }
     const head = (tick, keys, through) => {
       const row = make('li');
-      row.append(look(through ?? tick, through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
+      row.append(look(tick, through ?? tick, through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
       return row;
     };
     for (const { tick, through, keys, changes, events } of ticks) {
@@ -1936,6 +1973,13 @@ get('job-primary').addEventListener('click', () => void launchJob(selected.type 
 get('job-capture').addEventListener('click', () => void launchJob('capture'));
 get('job-trace').addEventListener('click', () => void showTrace());
 get('close-trace').addEventListener('click', () => get('trace').close());
+get('trace-back').addEventListener('click', () => stepTracePicture(-1));
+get('trace-forward').addEventListener('click', () => stepTracePicture(1));
+get('trace').addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  stepTracePicture((event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 10 : 1));
+});
 get('render-profile').addEventListener('change', () => void updateDelivery());
 get('sampling').addEventListener('change', () => void updateDelivery());
 

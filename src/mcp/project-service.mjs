@@ -146,10 +146,12 @@ export function projectService(directory) {
   function tracePicture(target, input, tick, width, height) {
     const project = load();
     const item = project.target(target);
-    const scene = sceneAt(project, target, input, tick);
+    const { scene, hud, total } = sceneAt(project, target, input, tick);
+    // A grid game's view is its board, which its HUD is laid over, so the picture takes the board's shape at the height asked.
+    if (scene.kind === 'grid') width = Math.min(960, Math.max(64, Math.round(height * scene.width / scene.height)));
     const bytes = framePng(scene.kind === 'race' ? { ...scene, game: { ...scene.game, id: item.id } } : scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
-    return { bytes, meta: { target, frame: tick, time: String(tick), width, height, sha256: hash(bytes) } };
+    return { target, tick, total, width, height, sha256: hash(bytes), hud, png: Buffer.from(bytes).toString('base64') };
   }
 
   function inspect(target) {

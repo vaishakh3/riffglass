@@ -196,7 +196,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (!route) throw new Diagnostic('RG420', 'Unknown Studio request.');
       const [schema, run] = route;
       const result = run(validate(schema, input));
-      if (action === 'preview' || action === 'picture' || action === 'trace_picture') {
+      if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
           ...(result.meta.sourceImage !== undefined ? { 'X-Riffglass-Source-Image': result.meta.sourceImage } : {}),
