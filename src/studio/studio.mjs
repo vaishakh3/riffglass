@@ -270,6 +270,8 @@ function nav() {
     button.type = 'button';
     button.dataset.nav = path;
     button.append(itemIcon('File'), make('span', path, 'file-name'));
+    // A file with unsaved edits says so, whether or not it is the open one.
+    if (readDraft(path)) button.append(make('span', 'draft', 'draft-mark'));
     button.setAttribute('aria-current', String(activeTab !== 'view' && currentFile?.path === path));
     button.addEventListener('click', () => void openSource(path));
     entries.push(button);
@@ -493,6 +495,7 @@ async function recoverDrafts() {
 }
 
 function writeDraft(path, draft) {
+  const had = Boolean(readDraft(path));
   if (draft) drafts.set(path, draft);
   else drafts.delete(path);
   keepDraft(path, draft);
@@ -500,6 +503,7 @@ function writeDraft(path, draft) {
     if (draft) sessionStorage.setItem(draftKey(path), JSON.stringify(draft));
     else sessionStorage.removeItem(draftKey(path));
   } catch { /* The current tab still retains the draft in memory. */ }
+  if (had !== Boolean(draft) && project) nav();
 }
 
 function sourceControls() {
