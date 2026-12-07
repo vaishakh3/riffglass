@@ -16,7 +16,7 @@ A statically typed creative programming language and toolchain. No Three.js proj
 
 </div>
 
-Every frame above is drawn from a short Riffglass source in this repository: [the sea](docs/examples/ocean.rg), [the hills](docs/examples/terrain.rg), [the pool](docs/examples/pond.rg) and [the Rover Rally sample](templates/rover-rally). The first three are rebuilds of Three.js examples (`webgl_shaders_ocean`, `webgl_geometry_terrain`, `webgl_gpgpu_water`); [how close each comes, and where it falls short](docs/scenes.md), is written down.
+Every frame above is drawn from a short Riffglass source in this repository: [the sea](docs/examples/ocean.rg), [the hills](docs/examples/terrain.rg), [the pool](docs/examples/pond.rg) and [the Rover Rally sample](templates/rover-rally). The first three are rebuilds of Three.js examples (`webgl_shaders_ocean`, `webgl_geometry_terrain`, `webgl_gpgpu_water`); none matches its original yet, and [what each has and lacks](docs/release/evidence.md) is written down.
 
 ## What you write
 
