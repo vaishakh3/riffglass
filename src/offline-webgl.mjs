@@ -3,9 +3,10 @@ import { createChaseEngine } from './chase.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { waveMesh } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
 
-function startOfflinePage(width, height, graphics, createChaseEngine, createWebGLBatch, createStageRenderer) {
+function startOfflinePage(width, height, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
   const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true });
   if (!probe) throw new Error('Chrome could not open a WebGL2 context.');
@@ -147,7 +148,15 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     const captions = await decodeCaptions(tiles);
     const pngs = [];
     for (const { view, background, light, objects, caption, captionTile } of frames) {
-      stage.render({ view, background, light, objects: objects.map(object => ({ ...object, mesh: meshes.get(object.mesh) })) });
+      // A mesh with waves arrives once at rest; its points at this frame's time are worked out here.
+      const waved = new Map();
+      const shown = ({ mesh, wave }) => {
+        const rest = meshes.get(mesh);
+        if (wave === undefined) return rest;
+        if (!waved.has(rest)) waved.set(rest, rest.map(part => part.waves ? waveMesh(part, wave) : part));
+        return waved.get(rest);
+      };
+      stage.render({ view, background, light, objects: objects.map(object => ({ ...object, mesh: shown(object) })) });
       pngs.push(picture(stage, caption, captions.get(captionTile)));
     }
     return Promise.all(pngs);
@@ -169,7 +178,7 @@ export async function openOfflineWebGL(width, height, executablePath) {
     const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
     browser = await chromium.launch({ headless: true, executablePath,
       args: card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
-    const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer});`;
+    const script = `(${startOfflinePage})(${width}, ${height}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {
@@ -222,11 +231,14 @@ export async function openOfflineWebGL(width, height, executablePath) {
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
           view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),
-          objects: scene.objects.map(object => {
-            if (!meshIds.has(object.mesh)) meshIds.set(object.mesh, nextMesh++);
-            const id = meshIds.get(object.mesh);
-            used.set(id, object.mesh);
-            return { ...object, mesh: id };
+          objects: scene.objects.map(({ waved, wave, ...object }) => {
+            // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.
+            const rest = waved?.every(part => !part.waves || part.kind === 'solid') ? waved : undefined;
+            const mesh = rest ?? object.mesh;
+            if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
+            const id = meshIds.get(mesh);
+            used.set(id, mesh);
+            return { ...object, mesh: id, ...(rest && { wave }) };
           }),
         })) : shots.map(scene => {
           const game = scene.game;

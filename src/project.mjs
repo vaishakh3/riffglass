@@ -10,7 +10,7 @@ import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb, importGlbViews } from './gltf-import.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
-import { skyAsset, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
+import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
@@ -27,7 +27,7 @@ export const core = createCore();
 const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'bake.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'waves.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'bake.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs'],
@@ -564,16 +564,17 @@ export function loadProject(directory, sources = new Map(), {
         textures.set(path, texture);
         return texture;
       },
-      bakeTexture(key, size, make, location) {
+      // `skyHeight` makes it a sky of that many rows: light in a sky file's bytes, not display values.
+      bakeTexture(key, size, make, location, skyHeight) {
         if (textures.has(key)) return textures.get(key);
-        textureBytes += size * size * 4;
+        textureBytes += size * (skyHeight ?? size) * 4;
         if (textureBytes > textureBudget || textures.size === 256) {
           throw new Diagnostic('RG435', 'A target supports up to 256 texture inputs and 8 MiB of decoded texture pixels.', location);
         }
         // One bake serves every target of this process that asks for the same geometry.
         if (!baked.has(key)) {
           if (baked.size === 64) baked.delete(baked.keys().next().value);
-          baked.set(key, textureFromPixels(size, size, make()));
+          baked.set(key, skyHeight ? skyFromPixels(size, skyHeight, make()) : textureFromPixels(size, size, make()));
         }
         const texture = baked.get(key);
         textures.set(key, texture);
