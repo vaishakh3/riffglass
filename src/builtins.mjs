@@ -56,6 +56,7 @@ export const builtins = {
   bricks: { params: [parameter('size', 'Int', 128), parameter('rows', 'Int', 8), parameter('first', 'String', '#b5523b'), parameter('second', 'String', '#d8d2c4')], result: 'Texture', effect: 'texture-input' },
   noise: { params: [parameter('size', 'Int', 64), parameter('cells', 'Int', 8), parameter('seed', 'Int', 0), parameter('first', 'String', '#000000'), parameter('second', 'String', '#ffffff'), parameter('layers', 'Int', 1), parameter('ridged', 'Bool', false)], result: 'Texture', effect: 'texture-input' },
   relief: { params: [parameter('texture', 'Texture'), parameter('depth', 'Float', 2)], result: 'Texture', effect: 'texture-input' },
+  ripples: { params: [parameter('size', 'Int', 512), parameter('seed', 'Int', 0), parameter('steep', 'Float', 1)], result: 'Texture', effect: 'texture-input' },
   fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },
   subtitleFile: { params: [parameter('path', 'String')], result: 'SubtitleTrack', effect: 'input' },
   soundFile: { params: [parameter('path', 'String')], result: 'Sound', effect: 'sound-input' },

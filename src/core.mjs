@@ -8,11 +8,11 @@ import * as waving from './waves.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...waving }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, noiseShare, waveMesh } = tools;
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeRipples, noiseShare, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1424,6 +1424,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             for (let at = 0; at < text.length; at++) source[at] = text.charCodeAt(at);
             return bakeRelief(source, a.width, a.height, b);
           }, loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
+        case 'ripples': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          if (![128, 256, 512].includes(a)) fault('RG302', 'A ripples image is 128, 256 or 512 pixels square.', loc);
+          if (!Number.isInteger(b) || b < 0 || b > 0x7fffffff) fault('RG302', 'A ripples seed is a whole number from 0 up.', loc);
+          if (!(c > 0 && c <= 4)) fault('RG302', 'Ripples are from above 0 to 4 times as steep as usual.', loc);
+          const texture = host.bakeTexture(`baked/ripples-${a}-${b}-${Math.round(c * 1000)}`, a, () => bakeRipples(a, b, c), loc);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
         }
