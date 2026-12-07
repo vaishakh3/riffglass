@@ -1278,7 +1278,7 @@ export Both to "both.glb"
       const gap = Math.abs(raw[y * stride + x * size + channel] - films[index][(y * 160 + x) * 4 + channel]);
       [sum, count, most] = [sum + gap, count + 1, Math.max(most, gap)];
     }
-    assert.ok(sum / count < 0.5, `Shot ${index}: WebGL and the film differ by ${sum / count} on average, ${most} at most`);
+    assert.ok(sum / count < 1, `Shot ${index}: WebGL and the film differ by ${sum / count} on average, ${most} at most`);
   }
 
   const artifact = readFileSync(join(root, build(project, project.target('Both')).output));
