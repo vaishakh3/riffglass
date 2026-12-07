@@ -442,3 +442,84 @@ test('ripples() is a repeating normal map of creased water, by its seed and stee
     assert.throws(() => pool(t, { inputs: `input fine: Texture = ${call}\n`, pool: '.mirroring().drifting(fine)' }), { code: 'RG302', message });
   }
 });
+
+test('walled() bounces a ripple off straight walls as the rings of drops seen in them', t => {
+  const drop = 'ripple(point3(6m, 0m, 0m), 0s, 0.4m, 2m, 3, 20s)';
+  const [open, walled] = [`sheet(20m, 20m, 40, 40).waving([${drop}])`, `sheet(20m, 20m, 40, 40).waving([${drop}]).walled(20m, 20m)`].map(source => sea(t, { sea: source }));
+  const water = (at, seconds) => {
+    const mesh = at(seconds).objects[0].mesh;
+    return mesh.flatMap(part => part.polygons.flatMap((polygon, face) => polygon.map((point, corner) => ({ point: point.map((value, axis) => value + part.center[axis]), normal: part.normals[face][corner] }))));
+  };
+  // Far from the walls the water is at first as without them.
+  for (const [index, { point }] of water(walled, 0.5).entries()) if (Math.abs(point[0]) <= 2 && Math.abs(point[2]) <= 2) assert.ok(Math.abs(point[1] - water(open, 0.5)[index].point[1]) < 1e-5);
+  // After 2 s the ring, 6 m wide, has met the wall 4 m from the drop: there the water stands twice as high and does not lean across the wall.
+  const [bounced, passed] = [water(walled, 2), water(open, 2)];
+  let [edge, tall] = [0, 0];
+  for (const [index, { point, normal }] of bounced.entries()) {
+    if (Math.abs(point[0] - 10) > 1e-9 || Math.abs(point[2]) > 3) continue;
+    edge++;
+    assert.ok(Math.abs(point[1] - 2 * passed[index].point[1]) < 1e-6, `${point[1]} at the wall for ${passed[index].point[1]} without`);
+    assert.ok(Math.abs(normal[0]) < 1e-4, `The water leans ${normal[0]} across the wall`);
+    tall = Math.max(tall, Math.abs(point[1]));
+  }
+  assert.ok(edge > 10 && tall > 0.05, `${edge} points at the wall, ${tall} high`);
+  // The ring comes back: 3 m inside the wall the water differs from water without walls.
+  assert.ok(bounced.some(({ point }, index) => Math.abs(point[0] - 7) < 1e-9 && Math.abs(point[1] - passed[index].point[1]) > 0.02));
+  for (const [source, message] of [[`sheet(4m, 4m).waving([wave(2m, 0.1m)]).walled(4m, 4m)`, /follows waving\(\) with a ripple/], [`sheet(20m, 20m).waving([${drop}]).walled(4m, 4m)`, /between the walls/],
+    [`sheet(20m, 20m).waving([${drop}]).walled(20m, 20m, 4)`, /1 to 3 times/], [`sheet(20m, 20m).waving([${drop}]).walled(0m, 20m)`, /apart/], [`sheet(20m, 20m).waving([${drop}]).walled(20m, 20m).walled(20m, 20m)`, /already has walls/]]) {
+    assert.throws(() => sea(t, { sea: source }), { code: 'RG302', message });
+  }
+});
+
+test('a floating object rises with the water under it and leans with its slope', t => {
+  const source = (float, yaw = '0deg', lift = '3m') => `const water = object3d("sea", sheet(40m, 20m, 8, 4).waving([wave(10m, 1m, 0deg, 0, 2)]), point3(0m, 0m, 0m))
+const stage = scene3d([water, object3d("crate", box(4m, 4m, 4m), point3(1m, ${lift}, 0m), yaw = ${yaw})${float}], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
+video Sea { sequence [sceneShot(stage, duration = 4s)] }
+export Sea to "sea.mp4" at 30fps
+`;
+  const made = text => {
+    const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    initializeProject(root, 'stage');
+    writeFileSync(join(root, 'main.rg'), text);
+    const project = loadProject(root);
+    const edit = core.timeline(project.plan(project.target('Sea')).value);
+    return seconds => edit.sample(core.decimal(seconds)).objects[1];
+  };
+  const k = 2 * Math.PI / 10;
+  const up = (crate, yaw) => {
+    // The face that was the box's top, turned by the object's yaw into the scene.
+    const points = corners(crate.mesh);
+    const faces = [];
+    for (let at = 0; at < points.length; at += 4) {
+      const [a, b, c] = [points[at], points[at + 1], points[at + 2]];
+      const [u, v] = [b.map((value, axis) => value - a[axis]), c.map((value, axis) => value - a[axis])];
+      const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const length = Math.hypot(...normal);
+      faces.push(normal.map(value => value / length));
+    }
+    const [x, y, z] = faces.reduce((best, face) => face[1] > best[1] ? face : best);
+    const [cosine, sine] = [Math.cos(yaw * Math.PI / 180), Math.sin(yaw * Math.PI / 180)];
+    return [x * cosine + z * sine, y, -x * sine + z * cosine];
+  };
+  for (const yaw of [0, 90, 30]) {
+    const [floats, level, rests] = [made(source('.floating(water)', `${yaw}deg`)), made(source('.floating(water, 0)', `${yaw}deg`)), made(source('', `${yaw}deg`))];
+    for (const seconds of [0, 0.7, 2.3]) {
+      const phase = k * 1 - 2 * k * seconds;
+      const crate = floats(seconds);
+      assert.ok(Math.abs(crate.position[1] - 3 - 0.5 * Math.sin(phase)) < 1e-9, `The crate stands at ${crate.position[1]} after ${seconds}s`);
+      assert.deepEqual([crate.position[0], crate.position[2]], [1, 0]);
+      const slope = [-k * 0.5 * Math.cos(phase), 1, 0];
+      const length = Math.hypot(...slope);
+      for (const [axis, value] of up(crate, yaw).entries()) assert.ok(Math.abs(value - slope[axis] / length) < 1e-3, `Yaw ${yaw}, ${seconds}s: top faces ${up(crate, yaw)}, water ${slope.map(part => part / length)}`);
+      // With no lean the object only rises; the same time gives the same mesh.
+      assert.equal(level(seconds).position[1], crate.position[1]);
+      assert.deepEqual(level(seconds).mesh, rests(seconds).mesh);
+      assert.equal(floats(seconds).mesh, crate.mesh);
+    }
+  }
+  for (const [float, message] of [['.floating(object3d("dry", sheet(4m, 4m), point3(0m, 0m, 0m)))', /waving\(\) mesh/], ['.floating(water, 2)', /0 to 1/],
+    ['.floating(object3d("far", sheet(4m, 4m).waving([wave(2m, 0.1m)]), point3(0m, 0m, 0m), yaw = 20deg))', /stands still/]]) {
+    assert.throws(() => made(source(float)), { code: 'RG308', message });
+  }
+});

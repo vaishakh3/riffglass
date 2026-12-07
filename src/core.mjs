@@ -498,7 +498,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     const key = `${pitch}/${roll}/${seconds}`;
     if (!made.has(key)) {
       if (made.size >= 8) made.delete(made.keys().next().value);
-      const [sx, cx, sz, cz] = [pitch, roll].flatMap(rate => [Math.sin(rate * seconds * Math.PI / 180), Math.cos(rate * seconds * Math.PI / 180)]);
+      const [sx, cx, sz, cz] = [pitch, roll].flatMap(rate => [Math.sin(rate * seconds * radians), Math.cos(rate * seconds * radians)]);
       const turn = ([x, y, z]) => {
         [x, y] = [x * cz - y * sz, x * sz + y * cz];
         return [x, y * cx - z * sx, y * sx + z * cx];
@@ -539,6 +539,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
+      if (node.float) {
+        // The water's height and slope under the object's own place: it rises by the one and leans by the other.
+        const [x, y, z] = pose.position.map((value, axis) => value - node.float.at[axis]);
+        const under = waveMesh({ waves: node.float.waves, polygons: [[[0, 0, 0], [0, 0, 1e-3], [1e-3, 0, 0]]], center: [x, 0, z] }, asNumber(time));
+        pose = { ...pose, position: [pose.position[0], pose.position[1] + under.center[1] + under.polygons[0][0][1], pose.position[2]] };
+        world.set(node.id, pose);
+        const [nx, ny, nz] = under.normals[0][0];
+        const [cosine, sine] = [Math.cos(pose.yaw * radians), Math.sin(pose.yaw * radians)];
+        // The slope as the object's own axes see it, which its yaw has turned.
+        const [ox, oz] = [nx * cosine - nz * sine, nx * sine + nz * cosine];
+        const [pitch, roll] = [Math.atan2(oz, ny) / radians * node.float.lean, -Math.asin(Math.max(-1, Math.min(1, ox))) / radians * node.float.lean];
+        if (pitch || roll) mesh = tumbledMesh(mesh, { pitch: Math.round(pitch * 100) / 100, roll: Math.round(roll * 100) / 100 }, 1);
+      }
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
       objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && !node.tumble && { waved: node.mesh, wave: asNumber(time) }), ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
@@ -1907,7 +1920,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
           // Each wave pinches toward its crest by its steepness; shared out so that all together never fold the surface.
           const waves = a.map(({ steep, ...wave }) => wave.start !== undefined ? wave : { ...wave, pinch: steep / (wave.k * a.length) });
-          return target.map(part => ({ ...part, waves }));
+          return target.map(({ walls, ...part }) => ({ ...part, waves }));
+        }
+        case 'walled': {
+          const [width, depth] = [a, b].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!target.every(part => part.waves?.some(wave => wave.start !== undefined))) fault('RG302', 'walled() follows waving() with a ripple(): only a ripple bounces off walls.', node.loc);
+          if (target.some(part => part.walls)) fault('RG302', 'This water already has walls.', node.loc);
+          if (![width, depth].every(side => side >= 0.01 && side <= 10_000)) fault('RG302', 'Walls stand 0.01m to 10000m apart.', node.loc);
+          if (!Number.isInteger(c) || c < 1 || c > 3) fault('RG302', 'A ripple bounces 1 to 3 times.', node.loc);
+          // A ring that bounces off a straight wall is the ring of a second drop as far behind the wall, so each
+          // ripple gains the drops seen in the walls as in facing mirrors, up to `bounces` walls deep.
+          const seen = (place, side, index) => index * side + (index & 1 ? -place : place);
+          return target.map(part => ({ ...part, walls: [width, depth, c], waves: part.waves.flatMap(wave => {
+            if (wave.start === undefined) return [wave];
+            if (Math.abs(wave.x) > width / 2 || Math.abs(wave.z) > depth / 2) fault('RG302', 'A ripple starts between the walls.', node.loc);
+            const drops = [];
+            for (let across = -c; across <= c; across++) for (let along = -c; along <= c; along++) {
+              if (Math.abs(across) + Math.abs(along) <= c) drops.push({ ...wave, x: seen(wave.x, width, across), z: seen(wave.z, depth, along) });
+            }
+            return drops;
+          }) }));
         }
         case 'shaped': {
           if (!target.some(part => part.shapes?.some(shape => shape.name === a))) {
@@ -2239,6 +2271,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (target.mesh[0]?.skin) fault('RG308', 'A skinned mesh cannot tumble.', node.loc);
           if (![a, b].every(rate => Math.abs(rate) <= 3600)) fault('RG308', 'An object tumbles by at most 3600 degrees a second.', node.loc);
           return { ...target, tumble: { pitch: a, roll: b } };
+        }
+        case 'floating': {
+          if (!target.mesh) fault('RG308', 'floating() needs an object with a mesh, made by object3d().', node.loc);
+          if (target.mesh[0]?.skin) fault('RG308', 'A skinned mesh cannot float.', node.loc);
+          if (target.parent || a.parent) fault('RG308', 'A floating object and its water stand in the scene itself, not under a parent.', node.loc);
+          const waves = a.mesh?.find(part => part.waves)?.waves;
+          if (!waves) fault('RG308', 'floating() needs the object of a waving() mesh as its water.', node.loc);
+          if (a.keys || a.pose.yaw || a.pose.scale !== 1) fault('RG308', 'Water that carries a floating object stands still, unturned and at scale 1.', node.loc);
+          if (!(b >= 0 && b <= 1)) fault('RG308', 'A floating object leans with the water by 0 to 1.', node.loc);
+          return { ...target, float: { waves, at: a.pose.position, lean: b } };
         }
         case 'shaping': {
           if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
