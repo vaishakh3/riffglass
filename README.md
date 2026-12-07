@@ -2,23 +2,55 @@
 
 # ◈ Riffglass
 
-**Model a rover. Race it. Cut the trailer from the run.**
+**One typed source for procedural assets, playable games, films, and the files you deliver.**
 
-A statically typed creative programming language for procedural assets, games, and films.
+A statically typed creative programming language and toolchain. No Three.js project beside a separate video workflow: the model, the game, the recording and the cut are the same code.
 
 [![Conformance](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml/badge.svg)](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml)
 [![Toolchain](https://img.shields.io/badge/toolchain-0.1.0-caff69)](package.json)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-302343)](package.json)
 
-![Rover Rally title card, rotating procedural Scout rover, and a sunset checkpoint captured from the Riffglass renderer](docs/media/rover-rally.gif)
+![Four frames drawn by Riffglass: a box over a moving sea at sunset, hazy red hills, a pool with colliding ripples and floating balls, and the Scout rover from the Rover Rally sample](docs/media/showcase.png)
 
-[**Run the demo**](#run-rover-rally) · [**Open Studio**](#open-studio) · [**See the benchmark**](#rover-rally-vs-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+[**Run the demo**](#run-the-demo-rover-rally) · [**Open Studio**](#open-studio) · [**Compare with Three.js**](#measured-against-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
 
 </div>
 
-Riffglass treats a lap time, a mesh, and a camera cut as things you can put in source control. **Rover Rally**, the playable reference project, builds a procedural Scout rover and a pair of browser games. The race emits typed checkpoint events. A film can use an event to decide exactly when to cut.
+Every frame above is drawn from a short Riffglass source in this repository: [the sea](docs/examples/ocean.rg), [the hills](docs/examples/terrain.rg), [the pool](docs/examples/pond.rg) and [the Rover Rally sample](templates/rover-rally). The first three are rebuilds of Three.js examples (`webgl_shaders_ocean`, `webgl_geometry_terrain`, `webgl_gpgpu_water`); [how close each comes, and where it falls short](docs/scenes.md), is written down.
 
-## Rover Rally vs Three.js
+## What you write
+
+A sea that moves, mirrors the scene and carries drifting ripples is two declarations:
+
+```riffglass excerpt=docs/examples/ocean.rg
+const water = sheet(1000m, 1000m, 128, 128).paint("#001e0f").material(0.0, 0.08).mirroring().drifting(fine)
+const sea = water.waving([
+    wave(60m, 0.8m, 20deg, 0.6),
+    wave(31m, 0.5m, 65deg, 0.6),
+    wave(18m, 0.3m, 340deg, 0.5),
+    wave(9m, 0.15m, 110deg, 0.5)
+])
+```
+
+Lengths, angles and times are typed, so `30m + 2s` is a compile error with a line number, not a wrong picture.
+
+## What it makes
+
+| From one project | You get |
+| --- | --- |
+| **Assets** | Procedural meshes, materials and textures, exported as validated GLB, sprite atlases and PNG |
+| **Scenes** | Lit 3D scenes with sun shadows, lamps, haze, a computed sky, water that mirrors, ripples and bounces off walls, terrain raised from noise |
+| **Games** | 2D and 3D browser games in WebGL2 with a software fallback, keyboard, gamepad and touch |
+| **Films** | Shots cut on typed events from a recorded game, real footage, subtitles and audio, delivered as H.264/AAC MP4 or PNG and WAV |
+| **Tools** | Studio (a local editor with a timeline), a VS Code extension, a browser playground, and an MCP server for coding agents |
+
+The software renderer and WebGL draw the same picture from the same source, so a film frame is reproducible on a machine without a graphics card.
+
+**Rover Rally** is the sample project that exercises all of it: it builds a procedural rover and a pair of browser games, the race emits typed checkpoint events, and a film uses an event to decide exactly when to cut. It is one example, not what the language is for.
+
+## Measured against Three.js
+
+These benchmarks use the Rover Rally sample and matched Three.js r187 fixtures.
 
 ### Browser games
 
@@ -94,7 +126,7 @@ All **20,736,000** sampled RGB pixels matched. Both engines had a 16.670 ms p95 
 
 Each engine draws the same lit scene with its own lights, materials and shadow map: a sun with shadows, sky light, a lamp, metal and matte props. On an NVIDIA Tesla T4, 4,096 props at 3840×2160 took Riffglass **2.45 ms** a frame at the median against 2.97 ms for Three.js r187, and the pictures differ by 1.5 of 255 on average. On a software rasterizer the two are level. This is one card and one scene family; no integrated, mobile, AMD, Intel or Apple graphics has been measured. [Methodology and limits](docs/benchmarks/README.md) · [Raw data](docs/benchmarks/lit-scene-4096-4k-t4.json)
 
-## Run Rover Rally
+## Run the demo: Rover Rally
 
 You need **Node.js 22+**. MP4 export also needs **FFmpeg 4.4 or later with libx264 and AAC**. You can build, play, and export PNG and WAV without FFmpeg.
 
