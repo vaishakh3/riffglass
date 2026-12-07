@@ -282,3 +282,26 @@ export function bakeRelief(source, width, height, depth) {
   }
   return pixels;
 }
+
+// Paints an image of heights as land the sun shines on, the way Three.js's terrain example bakes its light: each
+// texel takes `shade` where its slope lies along the sun's rays and `light` where it faces them squarely, going on past
+// `shade` toward black where it faces away, and is darkened toward low land.
+// `depth` is the height of full white over full black, in texels; x runs across the image and z down its rows, as a sheet lies.
+export function bakeSunlit(source, width, height, depth, sun, shade, light, low) {
+  const level = (x, y) => {
+    const at = (Math.min(Math.max(y, 0), height - 1) * width + Math.min(Math.max(x, 0), width - 1)) * 4;
+    return (source[at] * 0.2126 + source[at + 1] * 0.7152 + source[at + 2] * 0.0722) / 255;
+  };
+  const [from, to] = [shade, light].map(color => [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)));
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [across, down] = [(level(x - 2, y) - level(x + 2, y)) / 4 * depth, (level(x, y - 2) - level(x, y + 2)) / 4 * depth];
+      const facing = (across * sun[0] + sun[1] + down * sun[2]) / Math.hypot(across, 1, down);
+      const dim = 1 - low + low * level(x, y);
+      for (let channel = 0; channel < 3; channel++) pixels[(y * width + x) * 4 + channel] = Math.max(0, Math.min(255, Math.round((from[channel] + (to[channel] - from[channel]) * facing) * dim)));
+      pixels[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  return pixels;
+}

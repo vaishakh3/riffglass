@@ -1089,6 +1089,10 @@ input other: Texture = noise(64, 8, 4)
 input coarse: Texture = noise(64, 4, 3)
 input layered: Texture = noise(64, 4, 3, "#000000", "#ffffff", 4)
 input bumps: Texture = relief(bands, 2)
+input step: Texture = stripes(64, 2, "#ffffff", "#000000")
+input toward: Texture = sunlit(step, point3(0m, 1m, 1m), "#000000", "#ffffff", 8, 0.5)
+input away: Texture = sunlit(step, point3(0m, 1m, -1m), "#000000", "#ffffff", 8, 0.5)
+input tinted: Texture = sunlit(step, point3(0m, 1m, 0m), "#602000", "#e08060", 8, 0)
 const slab = box(1m, 1m, 1m).paint("#ffffff")
 const Tiles = slab.withTexture(tiles)
 const Bands = slab.withTexture(bands)
@@ -1098,7 +1102,10 @@ const Other = slab.withTexture(other)
 const Coarse = slab.withTexture(coarse)
 const Layered = slab.withTexture(layered)
 const Bumps = slab.withTexture(bumps)
-${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Coarse', 'Layered', 'Bumps'].map(name => `export ${name} to "${name}.glb"`).join('\n')}
+const Toward = slab.withTexture(toward)
+const Away = slab.withTexture(away)
+const Tinted = slab.withTexture(tinted)
+${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Coarse', 'Layered', 'Bumps', 'Toward', 'Away', 'Tinted'].map(name => `export ${name} to "${name}.glb"`).join('\n')}
 `;
   writeFileSync(join(root, 'main.rg'), source);
   const project = loadProject(root);
@@ -1146,12 +1153,20 @@ ${['Tiles', 'Bands', 'Wall', 'Cloud', 'Other', 'Coarse', 'Layered', 'Bumps'].map
   const [falling, rising] = [at(bumps, 5, 3), at(bumps, 5, 8)];
   assert.ok(falling[0] === 128 && falling[1] < 60 && rising[1] > 195, `Edges lean ${falling} and ${rising}.`);
 
+  // sunlit(): high level land takes the sun's height, low land is dimmed, a slope facing the sun is brighter and one
+  // facing away goes black; rows run toward +z.
+  const [toward, away, tinted] = [image('Toward'), image('Away'), image('Tinted')];
+  assert.deepEqual([at(toward, 9, 10), at(toward, 9, 50)], [[180, 180, 180], [90, 90, 90]]);
+  assert.deepEqual([at(toward, 9, 31), at(away, 9, 31), at(away, 9, 10)], [[242, 242, 242], [0, 0, 0], [180, 180, 180]]);
+  assert.deepEqual([at(tinted, 9, 10), at(tinted, 9, 50)], [[224, 128, 96], [224, 128, 96]]);
+  assert.equal(hash(toward.pixels), hash(image('Toward').pixels));
+
   const mistake = body => () => {
     writeFileSync(join(root, 'main.rg'), `${body}\nconst Out = box(1m, 1m, 1m).withTexture(made)\nexport Out to "out.glb"\n`);
     const next = loadProject(root);
     next.plan(next.target('Out'));
   };
-  for (const body of ['checker(100, 4)', 'checker(64, 5)', 'checker(64, 64)', 'bricks(64, 1)', 'noise(64, 8, -1)', 'noise(64, 8, 0, "#000000", "#ffffff", 0)', 'noise(64, 8, 0, "#000000", "#ffffff", 7)', 'noise(64, 8, 0, "#000000", "#ffffff", 4)', 'checker(64, 8, "red")', 'relief(checker(64, 8), 0)']) {
+  for (const body of ['checker(100, 4)', 'checker(64, 5)', 'checker(64, 64)', 'bricks(64, 1)', 'noise(64, 8, -1)', 'noise(64, 8, 0, "#000000", "#ffffff", 0)', 'noise(64, 8, 0, "#000000", "#ffffff", 7)', 'noise(64, 8, 0, "#000000", "#ffffff", 4)', 'checker(64, 8, "red")', 'relief(checker(64, 8), 0)', 'sunlit(checker(64, 8), point3(1m, 0m, 0m))', 'sunlit(checker(64, 8), point3(0m, 1m, 0m), "red")', 'sunlit(checker(64, 8), point3(0m, 1m, 0m), "#602000", "#e08060", 0)', 'sunlit(checker(64, 8), point3(0m, 1m, 0m), "#602000", "#e08060", 8, 2)']) {
     assert.throws(mistake(`input made: Texture = ${body}`), error => error.code === 'RG302', body);
   }
   assert.throws(mistake('const made = checker(64, 8)'), error => error.code === 'RG208');
