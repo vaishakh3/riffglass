@@ -1941,6 +1941,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!colorPattern.test(c)) fault('RG302', 'Glitter needs a six-digit hex color.', node.loc);
           return target.map(part => ({ ...part, normalMap: a, normalScale: 0, mirror: { ...part.mirror, drift: { speed: b, glitter: c } } }));
         }
+        case 'clear': {
+          if (!target.every(part => part.mirror)) fault('RG302', 'clear() follows mirroring(): only a mirroring mesh is water to see into.', node.loc);
+          const sight = typeof a === 'number' ? a : asNumber(a);
+          if (!(sight >= 0.01 && sight <= 10_000)) fault('RG302', 'Clear water is seen into for 0.01m to 10000m.', node.loc);
+          return target.map(part => ({ ...part, mirror: { ...part.mirror, clear: sight } }));
+        }
         case 'waving': {
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);

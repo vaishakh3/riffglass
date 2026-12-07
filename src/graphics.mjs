@@ -971,7 +971,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = part.opacity;
@@ -1005,28 +1005,109 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
   }
 
+  // How the surface of water to see into gathers and spreads the sun's light below it: over the level rectangle the
+  // water's parts cover, a grid of how fast the surface's slope changes from place to place (per meter; below 0
+  // on a crest, which gathers light as a lens does), and the height of the water's top. Taken from the parts' smoothed
+  // normals (a size of 0 where they have none); an object turned about the upright axis is read as if it were not.
+  const lenses = new WeakMap();
+  function waterLens(object) {
+    if (lenses.has(object.mesh)) return lenses.get(object.mesh);
+    const faces = [];
+    let top = -Infinity;
+    const low = [Infinity, Infinity];
+    const high = [-Infinity, -Infinity];
+    for (const part of object.mesh) {
+      if (!part.mirror?.clear) continue;
+      top = Math.max(top, (part.center[1] + part.size[1] / 2) * object.scale + object.position[1]);
+      if (part.normals?.length !== part.polygons?.length) continue;
+      for (const [index, polygon] of part.polygons.entries()) {
+        const corners = polygon.map(([x, , z], corner) => {
+          const [nx, ny, nz] = part.normals[index][corner];
+          const up = Math.max(ny, 0.05);
+          return [(x + part.center[0]) * object.scale + object.position[0], (z + part.center[2]) * object.scale + object.position[2], -nx / up, -nz / up];
+        });
+        for (const [x, z] of corners) {
+          low[0] = Math.min(low[0], x); low[1] = Math.min(low[1], z);
+          high[0] = Math.max(high[0], x); high[1] = Math.max(high[1], z);
+        }
+        faces.push(corners);
+      }
+    }
+    const size = 128;
+    const lens = { top, x: low[0], z: low[1], width: high[0] - low[0], depth: high[1] - low[1], size, values: new Float32Array(size * size) };
+    if (!(lens.width > 0 && lens.depth > 0)) {
+      lenses.set(object.mesh, { top, size: 0 });
+      return lenses.get(object.mesh);
+    }
+    const counts = new Uint16Array(size * size);
+    for (const corners of faces) {
+      // The slope's flow out of the face over its area (Green's theorem), and the cells whose middles it covers.
+      let [flow, area] = [0, 0];
+      const [from, to] = [[Infinity, Infinity], [-Infinity, -Infinity]];
+      for (let index = 0; index < corners.length; index++) {
+        const [a, b] = [corners[index], corners[(index + 1) % corners.length]];
+        flow += (a[2] + b[2]) / 2 * (b[1] - a[1]) - (a[3] + b[3]) / 2 * (b[0] - a[0]);
+        area += (a[0] * b[1] - b[0] * a[1]) / 2;
+        from[0] = Math.min(from[0], a[0]); from[1] = Math.min(from[1], a[1]);
+        to[0] = Math.max(to[0], a[0]); to[1] = Math.max(to[1], a[1]);
+      }
+      if (Math.abs(area) < 1e-12) continue;
+      const cell = value => Math.max(0, Math.min(size - 1, value));
+      let [c0, c1] = [Math.ceil((from[0] - lens.x) / lens.width * size - 0.5), Math.floor((to[0] - lens.x) / lens.width * size - 0.5)];
+      let [r0, r1] = [Math.ceil((from[1] - lens.z) / lens.depth * size - 0.5), Math.floor((to[1] - lens.z) / lens.depth * size - 0.5)];
+      if (c1 < c0) c0 = c1 = Math.floor(((from[0] + to[0]) / 2 - lens.x) / lens.width * size);
+      if (r1 < r0) r0 = r1 = Math.floor(((from[1] + to[1]) / 2 - lens.z) / lens.depth * size);
+      for (let row = cell(r0); row <= cell(r1); row++) for (let column = cell(c0); column <= cell(c1); column++) {
+        lens.values[row * size + column] += flow / area;
+        counts[row * size + column]++;
+      }
+    }
+    for (let index = 0; index < counts.length; index++) if (counts[index]) lens.values[index] /= counts[index];
+    lenses.set(object.mesh, lens);
+    return lens;
+  }
+  // How many times the sun's light a point `deep` meters under that water receives: the light that reaches it
+  // entered the water toward the sun from it, bent to 3/4 of its lean, and a quarter of the surface's change of
+  // slope over the depth narrows or widens the beam (no more than to four times, or a quarter).
+  function lensLight(lens, point, deep, toSun) {
+    const lean = Math.hypot(toSun[0], toSun[2]) * 0.75;
+    const along = deep / Math.sqrt(1 - lean * lean) * 0.75;
+    const u = (point[0] + toSun[0] * along - lens.x) / lens.width * lens.size - 0.5;
+    const v = (point[2] + toSun[2] * along - lens.z) / lens.depth * lens.size - 0.5;
+    if (u < -0.5 || v < -0.5 || u > lens.size - 0.5 || v > lens.size - 0.5) return 1;
+    const [c0, r0] = [Math.max(0, Math.min(lens.size - 1, Math.floor(u))), Math.max(0, Math.min(lens.size - 1, Math.floor(v)))];
+    const [c1, r1] = [Math.min(lens.size - 1, c0 + 1), Math.min(lens.size - 1, r0 + 1)];
+    const [fu, fv] = [Math.max(0, Math.min(1, u - c0)), Math.max(0, Math.min(1, v - r0))];
+    const at = (row, column) => lens.values[row * lens.size + column];
+    const change = (at(r0, c0) * (1 - fu) + at(r0, c1) * fu) * (1 - fv) + (at(r1, c0) * (1 - fu) + at(r1, c1) * fu) * fv;
+    return 1 / Math.max(0.25, Math.abs(1 + deep * 0.25 * change));
+  }
   // With `mirrorLevel`, nothing is drawn: the scene's light is returned as a mirror lying level at that height shows
   // it from the view, pixel for pixel, with how much of each pixel its surfaces cover.
-  function drawScene3d(surface, scene, mirrorLevel) {
+  // With `sight` too, the light is instead what shows through water lying at that height: only what is below it,
+  // from the view itself, fading with the way through the water (to 1/e over `sight` meters).
+  function drawScene3d(surface, scene, mirrorLevel, sight, lens) {
     const { width, height } = surface;
     const { mode, size } = scene.view;
     let { eye } = scene.view;
     let { forward, right, up } = cameraBasis(scene.view);
     const capture = mirrorLevel !== undefined;
-    if (capture) {
+    if (capture && !sight) {
       // The view from below the mirror, turned over: each pixel looks along its own line of sight mirrored.
       eye = [eye[0], 2 * mirrorLevel - eye[1], eye[2]];
       [forward, right, up] = [forward, right, up].map(([x, y, z]) => [x, -y, z]);
     }
-    // Keeps the part of a face above the mirror; each corner's last value is its height.
+    // Keeps the part of a face above the mirror (below it, for what shows through water); each corner's last value is its height.
+    // What shows through water is kept up to the water's top: a crest stands before things above its level.
+    const cut = sight ? lens.top : mirrorLevel;
     function clipLevel(points) {
       const result = [];
       for (let i = 0; i < points.length; i++) {
         const [a, b] = [points[i], points[(i + 1) % points.length]];
         const [ha, hb] = [a[a.length - 1], b[b.length - 1]];
-        if (ha >= mirrorLevel) result.push(a);
-        if ((ha >= mirrorLevel) !== (hb >= mirrorLevel)) {
-          const phase = (mirrorLevel - ha) / (hb - ha);
+        if (sight ? ha <= cut : ha >= cut) result.push(a);
+        if ((ha >= cut) !== (hb >= cut)) {
+          const phase = (cut - ha) / (hb - ha);
           result.push(a.map((value, slot) => value + (b[slot] - value) * phase));
         }
       }
@@ -1059,7 +1140,11 @@ export function createGraphics(shapeFilmText, skyTable) {
     const lit = scene.light;
     // A mirroring part shows the other objects as a level mirror through its object's place would.
     const glass = !capture && lit && scene.objects.find(object => object.mesh.some(part => part.mirror));
-    const mirrored = glass && drawScene3d(surface, { ...scene, objects: scene.objects.filter(object => !object.mesh.some(part => part.mirror)) }, glass.position[1]);
+    const others = glass && { ...scene, objects: scene.objects.filter(object => !object.mesh.some(part => part.mirror)) };
+    const mirrored = glass && drawScene3d(surface, others, glass.position[1]);
+    // Water to see into also shows what lies under it.
+    const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
+    const under = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass));
     const records = [];
     let nearest;
     let owner;
@@ -1272,7 +1357,9 @@ export function createGraphics(shapeFilmText, skyTable) {
       // dims it there, and its own shadow would only cut that into facets.
       const edgeOn = dot(record.normal, lit.toSun);
       // Within about 12 degrees of edge-on no allowance is enough, so shadows fade out over that last stretch.
-      const sunlit = shadow && dot(normal, lit.toSun) > 0 && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
+      let sunlit = shadow && dot(normal, lit.toSun) > 0 && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
+      // Under water to see into, the surface gathers the sun's light into bright lines and spreads it between them.
+      if (lens?.size && point[1] < mirrorLevel) sunlit *= lensLight(lens, point, mirrorLevel - point[1], lit.toSun);
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;
       if (record.surface) {
@@ -1360,8 +1447,28 @@ export function createGraphics(shapeFilmText, skyTable) {
         const scale = 1 / (lit.exposure ?? 1);
         shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
       }
+      // Water to see into: what lies under it shows where the water is seen squarely, read pushed aside the other
+      // way from the mirror's picture, and takes the place of that much of the water's own color.
+      let through;
+      if (record.mirror?.clear && under) {
+        const reach = (0.001 + 1 / (perspective ? Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : z)) * record.mirror.ripple;
+        const [column, row] = [index % width, Math.floor(index / width)];
+        let at = Math.max(0, Math.min(height - 1, Math.floor(row + 0.5 - normal[2] * reach * height))) * width + Math.max(0, Math.min(width - 1, Math.floor(column + 0.5 - normal[0] * reach * width)));
+        if (under.cover[at] === 0) at = index;
+        const passed = 0.98 - 0.98 * (1 - Math.max(0, dot(toEye, normal))) ** 5;
+        through = [under.light[at * 3] * passed, under.light[at * 3 + 1] * passed, under.light[at * 3 + 2] * passed];
+        const kept = 1 - under.cover[at] * passed;
+        albedo = albedo.map(value => value * kept);
+      }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
-      const { opacity } = record;
+      if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
+      let { opacity } = record;
+      if (sight) {
+        // The way through the water to this point, along the line of sight.
+        const steep = perspective ? Math.abs(point[1] - eye[1]) / Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : Math.abs(forward[1]);
+        const left = Math.exp(-Math.max(0, mirrorLevel - point[1]) / Math.max(steep, 0.05) / sight);
+        opacity *= left;
+      }
       if (glare) {
         for (let channel = 0; channel < 3; channel++) glare[index * 3 + channel] = exposed[channel] * opacity + glare[index * 3 + channel] * (1 - opacity);
         cover[index] = opacity + cover[index] * (1 - opacity);
@@ -2235,6 +2342,6 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
 }

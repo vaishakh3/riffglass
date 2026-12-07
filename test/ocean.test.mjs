@@ -231,6 +231,88 @@ test('WebGL draws a mirror as the software renderer does, frame after frame', { 
   }
 });
 
+test('clear() water shows what lies under it, fainter the deeper it lies', t => {
+  const redness = picture => {
+    let most = 0;
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) most = Math.max(most, picture(x, y)[0] - picture(x, y)[1]);
+    return most;
+  };
+  // A red post stands wholly under the water: its top is 1 m down.
+  const [mirror, clear, clearer, deeper] = [{ pool: '.mirroring(0)' }, { pool: '.mirroring(0).clear(4m)' }, { pool: '.mirroring(0).clear(40m)' }, { pool: '.mirroring(0).clear(4m)', lift: '-8m' }]
+    .map(options => redness(drawn(pool(t, { lift: '-4m', ...options })(0))));
+  assert.ok(mirror < 10, `A mirror hides the post (${mirror})`);
+  assert.ok(clear > 40, `Clear water shows it (${clear})`);
+  assert.ok(clearer > clear + 20, `Clearer water shows it better (${clearer} against ${clear})`);
+  assert.ok(deeper < clear - 20 && deeper > mirror, `Four meters further down it is fainter (${deeper} against ${clear})`);
+  // Away from the post, where nothing lies under the water, it is the mirror it was.
+  const [plain, seen] = [drawn(pool(t, { lift: '-4m' })(0)), drawn(pool(t, { lift: '-4m', pool: '.mirroring(0).clear(4m)' })(0))];
+  assert.deepEqual(seen(10, 150), plain(10, 150));
+  assert.throws(() => pool(t, { pool: '.clear(4m)' }), { code: 'RG302', message: /mirroring/ });
+  assert.throws(() => pool(t, { pool: '.mirroring(0).clear(0m)' }), { code: 'RG302', message: /0\.01m/ });
+});
+
+test('the surface of clear water is a lens: crests gather the sun below them and troughs spread it', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const source = (water, sun = '.lit(point3(0m, 1m, 0m), "#ffffff", 1, "#ffffff", 0.1)') => `const water = sheet(24m, 24m, 96, 96).paint("#102030").mirroring(0).clear(100m)${water}
+const stage = scene3d([object3d("water", water, point3(2m, 1m, 0m)), object3d("floor", box(24m, 1m, 24m).paint("#808080"), point3(2m, -2m, 0m))], perspective(point3(2m, 25m, 18m), point3(2m, 0m, 0m), 30deg))
+    ${sun}
+video Sea { sequence [sceneShot(stage, duration = 1s)] }
+export Sea to "sea.mp4" at 30fps
+`;
+  const scene = water => {
+    writeFileSync(join(root, 'main.rg'), source(water));
+    const project = loadProject(root);
+    return core.timeline(project.plan(project.target('Sea')).value).sample(core.decimal(0));
+  };
+  const waved = scene('.waving([wave(6m, 0.4m, 0deg, 0)])');
+  const lens = graphics.waterLens(waved.objects[0]);
+  assert.equal(lens.size, 128);
+  assert.ok(Math.abs(lens.top - 1.2) < 0.01, `The water's top is at ${lens.top}`);
+  assert.deepEqual([lens.x, lens.z, lens.width, lens.depth].map(value => Math.round(value * 100) / 100), [-10, -12, 24, 24]);
+  // A wave 6 m long and 0.2 m either way: its slope changes by -(2π/6)² times its height.
+  let worst = 0;
+  for (const part of waved.objects[0].mesh) for (const polygon of part.polygons) {
+    const middle = [0, 1, 2].map(axis => polygon.reduce((sum, point) => sum + point[axis], 0) / polygon.length + part.center[axis]);
+    const [column, row] = [Math.floor((middle[0] + 12) / 24 * 128), Math.floor((middle[2] + 12) / 24 * 128)];
+    if (column < 2 || column > 125 || row < 2 || row > 125) continue;
+    worst = Math.max(worst, Math.abs(lens.values[row * 128 + column] + (2 * Math.PI / 6) ** 2 * middle[1]));
+  }
+  assert.ok(worst < 0.04, `The lens is off by ${worst} of 0.22 a meter`);
+  // Still water has no lens, only a top (a flat part counts as a millimeter thick).
+  assert.deepEqual(graphics.waterLens(scene('').objects[0]), { top: 1.0005, size: 0 });
+  // Seen from above, the floor 2.5 m under the waves is striped: brighter under crests than under troughs.
+  const lit = water => {
+    const picture = drawn(scene(water));
+    return Array.from({ length: 100 }, (_, step) => picture(30 + step, 80)[0]);
+  };
+  const [striped, even] = [lit('.waving([wave(3m, 0.4m, 0deg, 0)])'), lit('')];
+  const [spread, steady] = [Math.max(...striped) - Math.min(...striped), Math.max(...even) - Math.min(...even)];
+  assert.ok(spread > steady + 40, `Waves stripe the floor: its light spans ${spread} code values, ${steady} under still water`);
+});
+
+test('WebGL draws clear water as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const at = pool(t, { pool: '.mirroring(3.7).clear(6m).waving([wave(10m, 0.4m)])', post: 'box(6m, 6m, 6m).paint("#ff4020").material(0.0, 0.3)', lift: '-4m' });
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [at(0), at(0.5), at(0.9)];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(bytes);
+    const soft = drawn(scenes[index]);
+    let [worst, red] = [0, 0];
+    for (let y = 2; y < 158; y++) for (let x = 2; x < 158; x++) {
+      const flat = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => soft(x + dx, y + dy).every((value, channel) => Math.abs(value - soft(x, y)[channel]) <= 2));
+      if (!flat) continue;
+      worst = Math.max(worst, ...soft(x, y).map((value, channel) => Math.abs(value - gpu(x, y)[channel])));
+      if (soft(x, y)[0] > soft(x, y)[1] + 20) red++;
+    }
+    assert.ok(worst <= 2, `Frame ${index}: WebGL and software differ by ${worst}`);
+    assert.ok(red > 50, `Frame ${index} shows the sunk box at ${red} pixels`);
+  }
+});
+
 const fine = 'input fine: Texture = relief(noise(64, 8, 3, "#000000", "#ffffff", 3), 2)\n';
 
 test('drifting ripples move over a mirror and glint toward the sun', t => {

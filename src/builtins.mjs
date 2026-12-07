@@ -216,6 +216,7 @@ export const meshMethods = {
   walled: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('bounces', 'Int', 1)], result: 'Mesh' },
   raised: { params: [parameter('height', 'Length'), parameter('cells', 'Int', 4), parameter('seed', 'Int', 0), parameter('layers', 'Int', 4), parameter('ridged', 'Bool', false)], result: 'Mesh' },
   mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },
+  clear: { params: [parameter('sight', 'Length', 3)], result: 'Mesh' },
   drifting: { params: [parameter('normals', 'Texture'), parameter('speed', 'Float', 1), parameter('glitter', 'String', '#ffffff')], result: 'Mesh' },
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
