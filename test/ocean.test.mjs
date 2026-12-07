@@ -330,3 +330,32 @@ test('haze thickens with the square of distance, the same in WebGL', { skip: !pr
     assert.ok(toward(gpu(x, y), soft[0](x, y)) <= 6, `At ${x},${y}: WebGL ${gpu(x, y)}, software ${soft[0](x, y)}`);
   }
 });
+
+test('a ripple is a ring that leaves its place at its start, runs outward and dies away', t => {
+  // One ripple from the middle at 1 s: 0.4 m high, 2 m from crest to crest, 3 m/s, fading over 2 s.
+  const at = sea(t, { sea: 'sheet(40m, 2m, 80, 1).waving([ripple(point3(0m, 0m, 0m), 1s, 0.4m, 2m, 3, 2s)])' });
+  const heights = seconds => new Map(corners(at(seconds).objects[0].mesh).filter(point => point[2] === -1).map(([x, y]) => [x, y]));
+  // Before its start the water is still.
+  assert.ok([...heights(0.5).values()].every(y => y === 0));
+  for (const seconds of [1.5, 2, 3]) {
+    const age = seconds - 1;
+    for (const [x, y] of heights(seconds)) {
+      const behind = Math.hypot(x, 1) - 3 * age;
+      const expected = 0.2 * Math.exp(-age / 2 - (behind / 3) ** 2) * Math.cos(Math.PI * behind);
+      assert.ok(Math.abs(y - expected) < 1e-9, `Height ${y} at ${x} after ${seconds}s, for ${expected}`);
+    }
+    // The highest water stands on the ring, 3 m further out each second, and lower as the ripple fades.
+    const [peakAt, peak] = [...heights(seconds)].filter(([x]) => x >= 0).reduce((best, entry) => entry[1] > best[1] ? entry : best);
+    assert.ok(Math.abs(peakAt - 3 * age) <= 0.5, `The crest stands at ${peakAt} after ${seconds}s`);
+    assert.ok(Math.abs(peak - 0.2 * Math.exp(-age / 2)) < 0.02, `The crest is ${peak} high after ${seconds}s`);
+  }
+  // Ripples and waves add up on one mesh.
+  const both = sea(t, { sea: 'sheet(40m, 2m, 80, 1).waving([wave(10m, 1m, 0deg, 0, 2), ripple(point3(0m, 0m, 0m), 1s, 0.4m, 2m, 3, 2s)])' });
+  const [sum, waves] = [corners(both(2).objects[0].mesh), corners(sea(t, { sea: 'sheet(40m, 2m, 80, 1).waving([wave(10m, 1m, 0deg, 0, 2)])' })(2).objects[0].mesh)];
+  const ring = heights(2);
+  for (const [index, [x, y, z]] of sum.entries()) if (z === -1) assert.ok(Math.abs(y - waves[index][1] - ring.get(x)) < 1e-9);
+  for (const [source, message] of [['ripple(point3(0m, 0m, 0m), 0s, 0m)', /above 0m/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 0m)', /0.01m to 10000m/],
+    ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 0)', /speed/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 1, 0s)', /fades/]]) {
+    assert.throws(() => sea(t, { sea: `sheet(4m, 4m).waving([${source}])` }), { code: 'RG302', message });
+  }
+});
