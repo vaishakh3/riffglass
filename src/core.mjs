@@ -4,14 +4,15 @@ import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
 import * as baking from './bake.mjs';
+import * as waving from './waves.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief } = tools;
+export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...waving }) {
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -380,6 +381,63 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return made.get(id);
   }
 
+  // Daylight for a sun direction: the Preetham model as the Three.js `Sky` object computes it, sun disc included, one
+  // pixel per direction of a full turn across and straight up to straight down, in a sky file's bytes.
+  function bakeSky(width, height, sun, turbidity, rayleigh, haze) {
+    const pixels = new Uint8Array(width * height * 4);
+    const cutoff = 1.6110731556870734;
+    const sunLight = 1000 * Math.max(0, 1 - Math.exp(-((cutoff - Math.acos(Math.max(-1, Math.min(1, sun[1])))) / 1.5)));
+    const fade = 1 - Math.max(0, Math.min(1, 1 - Math.exp(sun[1] / 450000)));
+    const betaR = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5].map(value => value * (rayleigh - (1 - fade)));
+    const betaM = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14].map(value => 0.434 * 0.2 * turbidity * 10e-18 * value * haze);
+    const g = 0.8;
+    const low = Math.max(0, Math.min(1, (1 - sun[1]) ** 5));
+    // The sun's disc is about half a pixel wide here, so it is drawn a pixel wide with the same light in all.
+    const rim = Math.cos(1.5 * Math.PI / height);
+    const core = Math.cos(0.5 * Math.PI / height);
+    const power = 1 / (1.2 + 1.2 * fade);
+    for (let row = 0; row < height; row++) {
+      const lift = (0.5 - (row + 0.5) / height) * Math.PI;
+      for (let column = 0; column < width; column++) {
+        const turn = ((column + 0.5) / width - 0.5) * 2 * Math.PI;
+        const direction = [Math.sin(turn) * Math.cos(lift), Math.sin(lift), -Math.cos(turn) * Math.cos(lift)];
+        const zenith = Math.acos(Math.max(0, direction[1]));
+        const inverse = 1 / (Math.cos(zenith) + 0.15 * (93.885 - zenith * 180 / Math.PI) ** -1.253);
+        const toward = direction[0] * sun[0] + direction[1] * sun[1] + direction[2] * sun[2];
+        const rayleighPhase = 0.05968310365946075 * (1 + (toward * 0.5 + 0.5) ** 2);
+        const hazePhase = 0.07957747154594767 * (1 - g * g) / (1 - 2 * g * toward + g * g) ** 1.5;
+        const disc = Math.max(0, Math.min(1, (toward - rim) / (core - rim)));
+        const at = (row * width + column) * 4;
+        const light = [0, 1, 2].map(channel => {
+          const through = Math.exp(-(betaR[channel] * 8400 * inverse + betaM[channel] * 1250 * inverse));
+          const share = sunLight * (betaR[channel] * rayleighPhase + betaM[channel] * hazePhase) / (betaR[channel] + betaM[channel]);
+          const scattered = (share * (1 - through)) ** 1.5 * (1 + low * ((share * through) ** 0.5 - 1));
+          const seen = 0.1 * through + sunLight * 19000 * through * disc * disc * (3 - 2 * disc);
+          return ((scattered + seen) * 0.04 + [0, 0.0003, 0.00075][channel]) ** power;
+        });
+        const most = Math.max(...light);
+        if (!(most > 1e-32)) continue;
+        const exponent = Math.floor(Math.log2(most)) + 1;
+        const scale = 2 ** (8 - exponent);
+        for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.min(255, Math.floor(light[channel] * scale));
+        pixels[at + 3] = exponent + 128;
+      }
+    }
+    return pixels;
+  }
+
+  // A mesh given waves shows them at the scene time; a part of another kind becomes a solid first.
+  const wavedAt = new WeakMap();
+  function wavedMesh(mesh, seconds) {
+    if (!wavedAt.has(mesh)) wavedAt.set(mesh, new Map());
+    const made = wavedAt.get(mesh);
+    if (!made.has(seconds)) {
+      if (made.size >= 8) made.delete(made.keys().next().value);
+      made.set(seconds, mesh.map(part => !part.waves ? part : waveMesh(part.kind === 'solid' ? part : (({ sides, polygons, ...kept }) => solid(partPolygons(part), kept))(part), seconds)));
+    }
+    return made.get(seconds);
+  }
+
   // `world`, when given, receives every node's world pose, including groups that draw nothing.
   // Levels of detail are chosen against `view`, the camera the picture is drawn from.
   function sampleScene(scene, time, world = new Map(), view = scene.view) {
@@ -405,13 +463,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (!node.mesh) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
+      const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
+      if (waved) mesh = wavedMesh(mesh, asNumber(time));
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...pose, ...(node.rig && { rig: node.rig }) });
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && { waved: node.mesh, wave: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -1301,6 +1361,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'textureFile':
           if (!host.readTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return host.readTexture(a, loc);
+        case 'daylight': {
+          const length = Math.hypot(a.x, a.y, a.z);
+          if (!(length > 1e-6) || !Number.isFinite(length)) fault('RG308', 'The sun needs a direction: a point away from the origin.', loc);
+          if (!(b >= 1 && b <= 20)) fault('RG308', 'Sky turbidity must be from 1 to 20.', loc);
+          if (!(c >= 0 && c <= 4)) fault('RG308', 'Sky rayleigh must be from 0 to 4.', loc);
+          if (!(d >= 0 && d <= 0.1)) fault('RG308', 'Sky haze must be from 0 to 0.1.', loc);
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          const sun = [a.x / length, a.y / length, a.z / length];
+          const texture = host.bakeTexture(`baked/daylight-${[b, c, d, ...sun].map(value => Math.round(value * 1e4)).join('-')}`, 512, () => bakeSky(512, 256, sun, b, c, d), loc, 256);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
         case 'skyFile':
           if (!host.readSky) fault('RG304', 'This sky file was not materialized for the target.', loc);
           return host.readSky(a, loc);
@@ -1482,6 +1554,34 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
+        case 'sheet': {
+          if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 128)) fault('RG302', 'A sheet has 1 to 128 faces each way.', loc);
+          if (![a, b].every(size => size >= 0.001 && size <= 1000)) fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.', loc);
+          // Rows are split over parts so that none passes the face limit of a solid.
+          const rows = Math.max(1, Math.floor(4096 / c));
+          const parts = [];
+          for (let first = 0; first < d; first += rows) {
+            const polygons = [];
+            const uvs = [];
+            for (let row = first; row < Math.min(d, first + rows); row++) for (let column = 0; column < c; column++) {
+              const [u0, u1, v0, v1] = [column / c, (column + 1) / c, row / d, (row + 1) / d];
+              const [x0, x1, z0, z1] = [(u0 - 0.5) * a, (u1 - 0.5) * a, (v0 - 0.5) * b, (v1 - 0.5) * b];
+              polygons.push([[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]]);
+              uvs.push([[u0, v0], [u0, v1], [u1, v1], [u1, v0]]);
+            }
+            parts.push(solid(polygons, { color: defaultColor, uvs }));
+          }
+          return parts;
+        }
+        case 'wave': {
+          if (!(a >= 0.01 && a <= 10_000)) fault('RG302', 'A wave is 0.01m to 10000m long.', loc);
+          if (!(b >= 0 && b <= a / 4)) fault('RG302', 'A wave is at most a quarter as high as it is long.', loc);
+          if (!(d >= 0 && d <= 1)) fault('RG302', 'Wave steepness must be from 0 to 1.', loc);
+          if (!(e >= 0 && e <= 1000)) fault('RG302', 'Wave speed must be from 0 to 1000 meters a second; 0 takes the speed of deep water.', loc);
+          const k = 2 * Math.PI / a;
+          // Deep water carries a wave at the square root of gravity over its wavenumber.
+          return { k, amplitude: b / 2, steep: d, rate: (e || Math.sqrt(9.81 / k)) * k, x: Math.cos(c * radians), z: Math.sin(c * radians) };
+        }
         case 'shapeKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', loc);
@@ -1655,6 +1755,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               moves: rest[index].map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => moved[index][face][corner][axis] - value))),
             }],
           }));
+        }
+        case 'waving': {
+          if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
+          if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
+          // Each wave pinches toward its crest by its steepness; shared out so that all together never fold the surface.
+          const waves = a.map(({ steep, ...wave }) => ({ ...wave, pinch: steep / (wave.k * a.length) }));
+          return target.map(part => ({ ...part, waves }));
         }
         case 'shaped': {
           if (!target.some(part => part.shapes?.some(shape => shape.name === a))) {
@@ -2723,7 +2830,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         };
         return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
-            id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
+            id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh].some(part => part.waves) ? wavedMesh(take.scene.assets[mesh], asNumber(takeTime)) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);

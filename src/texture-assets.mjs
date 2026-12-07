@@ -75,6 +75,12 @@ export function skyAsset(bytes, location) {
 }
 
 // A texture from decoded RGBA pixels; transparency is discarded.
+// Light worked out by the compiler, already in the four bytes a sky file keeps for each pixel.
+export function skyFromPixels(width, height, pixels) {
+  const bytes = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  return { id: textureId(width, height, bytes), width, height, rgbe: bytes.toString('base64') };
+}
+
 export function textureFromPixels(width, height, pixels) {
   const solid = Buffer.from(pixels);
   for (let at = 3; at < solid.length; at += 4) solid[at] = 255;

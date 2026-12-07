@@ -88,9 +88,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       const { view, background, objects } = snapshot.scene;
       const light = packedLight(snapshot.scene.light);
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, position, yaw, scale, rig }) => {
+      samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, waved, position, yaw, scale, rig }) => {
         // A mesh with keyed shapes is stored once at rest; each tick holds its amounts.
-        const mesh = shaped?.rest ?? full ?? shown;
+        const mesh = shaped?.rest ?? waved ?? full ?? shown;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {
