@@ -251,6 +251,38 @@ test('clear() water shows what lies under it, fainter the deeper it lies', t => 
   assert.throws(() => pool(t, { pool: '.mirroring(0).clear(0m)' }), { code: 'RG302', message: /0\.01m/ });
 });
 
+test('clear() water bends the line of sight by Snell\'s law, so what lies under it looks shallower', t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  // A red stripe 1 m deep (z from -0.5 m to 0.5 m) lies on a grey floor 3 m under level water.
+  writeFileSync(join(root, 'main.rg'), `const water = sheet(40m, 40m, 4, 4).paint("#102030").mirroring(0).clear(100m)
+const stage = scene3d([object3d("water", water, point3(0m, 0m, 0m)), object3d("floor", box(40m, 1m, 40m).paint("#808080"), point3(0m, -3.5m, 0m)), object3d("stripe", box(40m, 0.02m, 1m).paint("#ff2010"), point3(0m, -3m, 0m))], perspective(point3(0m, 6m, 20m), point3(0m, 1m, 0m), 50deg))
+    .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#8090a0", 1)
+video Sea { sequence [sceneShot(stage, duration = 1s)] }
+export Sea to "sea.mp4" at 30fps
+`);
+  const project = loadProject(root);
+  const size = 320;
+  const picture = drawn(core.timeline(project.plan(project.target('Sea')).value).sample(core.decimal(0)), size);
+  const rows = Array.from({ length: size }, (_, y) => y).filter(y => picture(size / 2, y)[0] > picture(size / 2, y)[1] + 40);
+  // Where each row's line of sight meets the floor, bent at the water (sines 4 to 3) or going straight on.
+  const focal = size / (2 * Math.tan(25 * Math.PI / 180));
+  const long = Math.hypot(5, 20);
+  const [forward, up] = [[-5 / long, -20 / long], [20 / long, -5 / long]];
+  const floor = (y, bends) => {
+    const lean = (size / 2 - y - 0.5) / focal;
+    const [dy, dz] = [forward[0] + up[0] * lean, forward[1] + up[1] * lean].map(value => value / Math.hypot(forward[0] + up[0] * lean, forward[1] + up[1] * lean));
+    const met = 20 + dz * 6 / -dy;
+    const sine = bends ? Math.abs(dz) * 0.75 : Math.abs(dz) / Math.hypot(dy, dz);
+    return met - 2.99 * sine / Math.sqrt(1 - sine * sine);
+  };
+  const expected = bends => Array.from({ length: size }, (_, y) => y).filter(y => Math.abs(floor(y, bends)) <= 0.5);
+  const [bent, straight] = [expected(true), expected(false)];
+  assert.ok(Math.abs(rows[0] - bent[0]) <= 1 && Math.abs(rows.at(-1) - bent.at(-1)) <= 1, `The stripe shows on rows ${rows[0]} to ${rows.at(-1)}; Snell's law puts it on ${bent[0]} to ${bent.at(-1)}`);
+  assert.ok(bent[0] < straight[0] - 3, `A straight line of sight would put it on ${straight[0]} to ${straight.at(-1)}`);
+});
+
 test('the surface of clear water is a lens: crests gather the sun below them and troughs spread it', t => {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
