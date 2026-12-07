@@ -1447,14 +1447,34 @@ export function createGraphics(shapeFilmText, skyTable) {
         const scale = 1 / (lit.exposure ?? 1);
         shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
       }
-      // Water to see into: what lies under it shows where the water is seen squarely, read pushed aside the other
-      // way from the mirror's picture, and takes the place of that much of the water's own color.
+      // Water to see into: what lies under it shows where the water is seen squarely, and takes the place of that
+      // much of the water's own color. The line of sight bends into the water by Snell's law (air to water, 3 to 4):
+      // the picture's cover at this pixel tells how deep the floor lies straight ahead, the bent line is followed
+      // down to that depth, and the picture is read where that place is seen. stage-gl.mjs mirrors this.
       let through;
       if (record.mirror?.clear && under) {
-        const reach = (0.001 + 1 / (perspective ? Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : z)) * record.mirror.ripple;
-        const [column, row] = [index % width, Math.floor(index / width)];
-        let at = Math.max(0, Math.min(height - 1, Math.floor(row + 0.5 - normal[2] * reach * height))) * width + Math.max(0, Math.min(width - 1, Math.floor(column + 0.5 - normal[0] * reach * width)));
-        if (under.cover[at] === 0) at = index;
+        let at = index;
+        if (under.cover[index] > 0 && record.mirror.ripple >= 0) {
+          const cosine = Math.max(0, dot(toEye, normal));
+          const bend = 0.75 * cosine - Math.sqrt(1 - 0.5625 * (1 - cosine * cosine));
+          const turned = [0, 1, 2].map(axis => -0.75 * toEye[axis] + bend * normal[axis]);
+          const level = glass.position[1];
+          const steep = record.mirror.clear * Math.max(Math.abs(toEye[1]), 0.05);
+          // Where the place `deep` under the level on the bent line is seen in the picture.
+          const seen = deep => {
+            const reach = Math.max(0, point[1] - level + deep) / Math.max(-turned[1], 0.05);
+            const delta = [0, 1, 2].map(axis => point[axis] + turned[axis] * reach - eye[axis]);
+            const factor = perspective ? focal / Math.max(dot(forward, delta), near) : focal;
+            return Math.max(0, Math.min(height - 1, Math.floor(height / 2 - dot(up, delta) * factor))) * width
+              + Math.max(0, Math.min(width - 1, Math.floor(width / 2 + dot(right, delta) * factor)));
+          };
+          const deep = -Math.log(Math.max(under.cover[index], 1e-4)) * steep;
+          let found = seen(deep);
+          // Something far shallower there stands in front of that place: the line is followed to its depth instead.
+          const shallow = -Math.log(Math.max(under.cover[found], 1e-4)) * steep;
+          if (under.cover[found] > 0 && shallow < deep * 0.6) found = seen(shallow);
+          if (under.cover[found] > 0) at = found;
+        }
         const passed = 0.98 - 0.98 * (1 - Math.max(0, dot(toEye, normal))) ** 5;
         through = [under.light[at * 3] * passed, under.light[at * 3 + 1] * passed, under.light[at * 3 + 2] * passed];
         const kept = 1 - under.cover[at] * passed;

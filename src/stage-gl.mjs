@@ -428,6 +428,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       for (int tap = 0; tap < taps; tap++) sum += textureLod(normalMap, at + stretch * ((float(tap) + 0.5) / float(taps) - 0.5), level);
       return sum / float(taps);
     }
+    // Mirrors seen() in drawScene3d(): where the place deep under the water's level on a bent line of sight is seen in the picture of what lies under.
+    ivec2 seenUnder(vec3 turned, float deep, ivec2 size) {
+      float reach = max(0.0, worldPoint.y - mirrorLevel + deep) / max(-turned.y, 0.05);
+      vec3 delta = worldPoint + turned * reach - eye;
+      vec2 spot = vec2(dot(right, delta), dot(up, delta)) * projection / (perspective ? max(dot(forward, delta), 0.05) : 1.0);
+      return ivec2(size.x + clamp(int(floor((spot.x * 0.5 + 0.5) * float(size.x))), 0, size.x - 1), size.y - 1 - clamp(int(floor((0.5 - spot.y * 0.5) * float(size.y))), 0, size.y - 1));
+    }
     void main() {
       if (glassy == 1 && worldPoint.y < mirrorLevel) discard;
       if (glassy == 3 && worldPoint.y > lensTop) discard;
@@ -464,13 +471,22 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       // Water to see into; mirrors the read of what lies under it in drawScene3d() in graphics.mjs.
       vec3 through = vec3(0.0);
       if (glassy == 4 && mirrorRipple >= 0.0 && seeInto > 0.0) {
-        float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
         ivec2 size = textureSize(mirrorPicture, 0);
         size.x /= 2;
-        int column = clamp(int(floor(gl_FragCoord.x - n.x * reach * float(size.x))), 0, size.x - 1);
-        int row = clamp(int(floor(float(size.y) - gl_FragCoord.y - n.z * reach * float(size.y))), 0, size.y - 1);
-        vec4 held = texelFetch(mirrorPicture, ivec2(size.x + column, size.y - 1 - row), 0);
-        if (held.a == 0.0) held = texelFetch(mirrorPicture, ivec2(size.x + int(gl_FragCoord.x), int(gl_FragCoord.y)), 0);
+        ivec2 own = ivec2(size.x + int(gl_FragCoord.x), int(gl_FragCoord.y));
+        vec4 held = texelFetch(mirrorPicture, own, 0);
+        if (held.a > 0.0) {
+          // The line of sight bent into the water by Snell's law, followed down to the depth the picture's cover tells.
+          float cosine = max(0.0, dot(toEye, n));
+          vec3 turned = -0.75 * toEye + (0.75 * cosine - sqrt(1.0 - 0.5625 * (1.0 - cosine * cosine))) * n;
+          float steep = seeInto * max(abs(toEye.y), 0.05);
+          float deep = -log(max(held.a, 1e-4)) * steep;
+          vec4 bent = texelFetch(mirrorPicture, seenUnder(turned, deep, size), 0);
+          // Something far shallower there stands in front of that place: the line is followed to its depth instead.
+          float shallow = -log(max(bent.a, 1e-4)) * steep;
+          if (bent.a > 0.0 && shallow < deep * 0.6) bent = texelFetch(mirrorPicture, seenUnder(turned, shallow, size), 0);
+          if (bent.a > 0.0) held = bent;
+        }
         float passed = 0.98 - 0.98 * pow(1.0 - max(0.0, dot(toEye, n)), 5.0);
         through = held.rgb * passed;
         albedo *= 1.0 - held.a * passed;
@@ -1152,7 +1168,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       draw(others, glass.position[1], false, clear ? 0 : undefined);
       if (clear) draw(others, glass.position[1], false, clear, graphics.waterLens(glass));
     }
-    draw(scene, undefined, Boolean(glass), clear);
+    draw(scene, undefined, Boolean(glass), clear, glass ? glass.position[1] : 0);
   }
   // With `mirrorLevel`, draws the scene's light into the mirror's picture as a level mirror at that height shows it
   // (drawScene3d() in graphics.mjs does the same); with `mirrored`, mirroring parts read that picture.
@@ -1469,6 +1485,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     if (mirrored) {
+      // The water's level, for following a bent line of sight down from it.
+      gl.uniform1f(uniforms.mirrorLevel, lens);
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, mirrorTarget.texture);
       gl.activeTexture(gl.TEXTURE0);
