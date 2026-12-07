@@ -41,7 +41,7 @@ test('a sheet is a flat grid of faces, split into parts a solid can hold', t => 
   const large = sea(t, { sea: 'sheet(40m, 40m, 128, 128)' })(0).objects[0].mesh;
   assert.equal(large.reduce((count, part) => count + part.polygons.length, 0), 128 * 128);
   assert.ok(large.every(part => part.polygons.length <= 4096));
-  for (const [source, message] of [['sheet(40m, 20m, 0, 4)', /1 to 128 faces/], ['sheet(40m, 20m, 8, 129)', /1 to 128 faces/], ['sheet(0m, 20m)', /Mesh dimensions/]]) {
+  for (const [source, message] of [['sheet(40m, 20m, 0, 4)', /1 to 256 faces/], ['sheet(40m, 20m, 8, 257)', /1 to 256 faces/], ['sheet(0m, 20m)', /Mesh dimensions/]]) {
     assert.throws(() => sea(t, { sea: source }), { code: 'RG302', message });
   }
 });
@@ -260,4 +260,73 @@ test('WebGL delivery sends a mesh once and again after the page has let it go', 
   assert.notDeepEqual(frames[150], first);
   const again = await offline.render([scenes[299], scenes[0], scenes[150]]);
   assert.deepEqual(again, [frames[299], first, frames[150]]);
+});
+
+const landSource = ({ land = 'sheet(100m, 100m, 16, 16).raised(20m, 2, 3, 3)', look = '.withHaze("#efd1b5", 0.02)' } = {}) => `input rock: Texture = noise(64, 2, 3, "#000000", "#ffffff", 3)
+const land = ${land}
+const view = perspective(point3(0m, 60m, 90m), point3(0m, 10m, 0m), 50deg)
+const stage = scene3d([object3d("land", land.withTexture(rock), point3(0m, 0m, 0m))], view, "#efd1b5").lit(point3(1m, 1m, 1m), "#ffffff", 1, "#ffffff", 0.3)${look}
+video Sea { sequence [sceneShot(stage, duration = 1s)] }
+export Sea to "sea.mp4" at 30fps
+`;
+function land(t, options) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), landSource(options));
+  const project = loadProject(root);
+  return core.timeline(project.plan(project.target('Sea')).value).sample(core.decimal(0));
+}
+
+test('a raised mesh stands as high as noise() is bright at each point', t => {
+  const scene = land(t);
+  const [{ mesh }] = scene.objects;
+  // Each face is cut into triangles, and a part still holds no more than a solid can.
+  assert.equal(mesh.reduce((count, part) => count + part.polygons.length, 0), 16 * 16 * 2);
+  assert.ok(mesh.every(part => part.polygons.every(polygon => polygon.length === 3)));
+  const pixels = Buffer.from(mesh[0].texture.rgba, 'base64');
+  let [low, high] = [Infinity, -Infinity];
+  for (const part of mesh) for (const [face, polygon] of part.polygons.entries()) for (const [corner, point] of polygon.entries()) {
+    const [x, y, z] = point.map((value, axis) => value + part.center[axis]);
+    const [u, v] = part.uvs[face][corner];
+    assert.ok(Math.abs(u - (x / 100 + 0.5)) < 1e-9 && Math.abs(v - (z / 100 + 0.5)) < 1e-9);
+    // The image's pixel there holds the same value, rounded to a 255th.
+    const [column, row] = [Math.min(63, Math.round(u * 64)), Math.min(63, Math.round(v * 64))];
+    if (u < 1 && v < 1) assert.ok(Math.abs(y / 20 - pixels[(row * 64 + column) * 4] / 255) < 0.003, `Height ${y} at ${u},${v} for pixel ${pixels[(row * 64 + column) * 4]}`);
+    [low, high] = [Math.min(low, y), Math.max(high, y)];
+  }
+  assert.ok(low >= 0 && high <= 20 && high - low > 5, `Heights run from ${low} to ${high}`);
+  // A corner's normal leans against the slope there.
+  const part = mesh[0];
+  const [a, b, c] = part.polygons[0];
+  const flat = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+  const size = Math.hypot(...flat);
+  const mean = [0, 1, 2].map(axis => (part.normals[0][0][axis] + part.normals[0][1][axis] + part.normals[0][2][axis]) / 3);
+  assert.ok(flat.reduce((sum, value, axis) => sum + value / size * mean[axis], 0) > 0.95, `Normals ${part.normals[0]} for a face toward ${flat.map(value => value / size)}`);
+  // Ridged land creases where the noise crosses its middle, and the ridged image keeps step with it.
+  const ridged = land(t, { land: 'sheet(100m, 100m, 16, 16).raised(20m, 2, 3, 3, true)' }).objects[0].mesh;
+  assert.notDeepEqual(corners(ridged), corners(mesh));
+  for (const [source, message] of [['sheet(10m, 10m).raised(0m)', /0.001m to 1000m/], ['sheet(10m, 10m).raised(1m, 0)', /1 to 64 cells/], ['sheet(10m, 10m).raised(1m, 2, 0, 7)', /1 to 6 layers/]]) {
+    assert.throws(() => land(t, { land: source }), { code: 'RG302', message });
+  }
+});
+
+test('haze thickens with the square of distance, the same in WebGL', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const [hazy, clear, thick] = [land(t), land(t, { look: '' }), land(t, { look: '.withHaze("#efd1b5", 0.2)' })];
+  const [near, far] = [[80, 150], [80, 60]];
+  const soft = [hazy, clear, thick].map(scene => drawn(scene));
+  const toward = (pixel, other) => pixel.reduce((sum, value, channel) => sum + Math.abs(value - other[channel]), 0);
+  const haze = [0xef, 0xd1, 0xb5];
+  // Far land moves further toward the haze color than near land; thick haze leaves only its color.
+  assert.ok(toward(soft[0](...far), haze) < toward(soft[1](...far), haze));
+  assert.ok(toward(soft[0](...near), soft[1](...near)) < toward(soft[0](...far), soft[1](...far)));
+  assert.ok(toward(soft[2](...far), haze) <= 3);
+  assert.throws(() => land(t, { look: '.withHaze("#efd1b5", 0)' }), { code: 'RG308', message: /density/ });
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const [frame] = await offline.render([hazy]);
+  const gpu = pngPixels(frame);
+  for (const [x, y] of [near, far, [40, 100], [120, 120]]) {
+    assert.ok(toward(gpu(x, y), soft[0](x, y)) <= 6, `At ${x},${y}: WebGL ${gpu(x, y)}, software ${soft[0](x, y)}`);
+  }
 });

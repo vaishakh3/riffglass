@@ -167,7 +167,28 @@ function latticeValue(x, y, seed) {
 // Returns size × size RGBA bytes of a repeating pattern between two colors, each [red, green, blue] in 0..255.
 // `count` is cells per side for a checker and noise, bands for stripes, rows for bricks. Every pattern tiles.
 // Noise with `layers` above 1 adds finer layers, each with twice the cells and half the weight of the one before.
-export function bakePattern(kind, size, count, first, second, seed = 0, layers = 1) {
+// The value noise() paints at a place in its image, from 0 to 1, with (u, v) each a share of the image's side:
+// bakePattern() below at any place, not only at a pixel.
+export function noiseShare(u, v, count, seed = 0, layers = 1, ridged = false) {
+  let [sum, weights] = [0, 0];
+  [u, v] = [u - Math.floor(u), v - Math.floor(v)];
+  for (let layer = 0; layer < layers; layer++) {
+    const [cells, weight] = [count << layer, 1 / (1 << layer)];
+    const [column, row] = [Math.floor(u * cells), Math.floor(v * cells)];
+    const [across, down] = [u * cells - column, v * cells - row];
+    const [easeX, easeY] = [across * across * (3 - 2 * across), down * down * (3 - 2 * down)];
+    const corner = (dx, dy) => latticeValue((column + dx) % cells, (row + dy) % cells, seed + layer);
+    const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * easeX;
+    const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * easeX;
+    const value = top + (bottom - top) * easeY;
+    // Ridged, a layer is how far it stands from its middle: creased valleys where it crosses, as land has.
+    sum += (ridged ? Math.abs(2 * value - 1) : value) * weight;
+    weights += weight;
+  }
+  return sum / weights;
+}
+
+export function bakePattern(kind, size, count, first, second, seed = 0, layers = 1, ridged = false) {
   const pixels = new Uint8Array(size * size * 4);
   const cell = size / count;
   for (let y = 0; y < size; y++) {
@@ -192,7 +213,8 @@ export function bakePattern(kind, size, count, first, second, seed = 0, layers =
           const corner = (dx, dy) => latticeValue((column + dx) % cells, (row + dy) % cells, seed + layer);
           const top = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * easeX;
           const bottom = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * easeX;
-          sum += (top + (bottom - top) * easeY) * weight;
+          const value = top + (bottom - top) * easeY;
+          sum += (ridged ? Math.abs(2 * value - 1) : value) * weight;
           weights += weight;
         }
         share = sum / weights;

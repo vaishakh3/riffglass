@@ -8,11 +8,11 @@ import * as waving from './waves.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief'], 'waves.mjs': ['waveMesh'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...waving }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, waveMesh } = tools;
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, noiseShare, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1398,7 +1398,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         }
         case 'checker': case 'stripes': case 'bricks': case 'noise': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
-          const [count, seed, first, second, layers] = name === 'noise' ? [b, c, d, e, f] : [b, 0, c, d, 1];
+          const [count, seed, first, second, layers, ridged] = name === 'noise' ? [b, c, d, e, f, g] : [b, 0, c, d, 1, false];
           if (![16, 32, 64, 128, 256, 512].includes(a)) fault('RG302', `A ${name} image is 16, 32, 64, 128, 256 or 512 pixels square.`, loc);
           if (!Number.isInteger(count) || count < 1 || count > a / 2 || a % count) {
             fault('RG302', `${name}() needs a count that divides its ${a} pixels evenly and leaves 2 pixels or more each.`, loc);
@@ -1409,8 +1409,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!Number.isInteger(layers) || layers < 1 || layers > 6 || count * 2 ** (layers - 1) > a / 2) {
             fault('RG302', `noise() takes 1 to 6 layers, and its finest layer (${count * 2 ** (layers - 1)} cells here) needs 2 pixels or more per cell.`, loc);
           }
-          const key = `baked/${name}-${a}-${count}-${seed}-${meshColor(first, loc).slice(1)}-${meshColor(second, loc).slice(1)}${layers > 1 ? `-${layers}` : ''}`;
-          const texture = host.bakeTexture(key, a, () => bakePattern(name, a, count, ...colors, seed, layers), loc);
+          const key = `baked/${name}-${a}-${count}-${seed}-${meshColor(first, loc).slice(1)}-${meshColor(second, loc).slice(1)}${layers > 1 ? `-${layers}` : ''}${ridged ? '-ridged' : ''}`;
+          const texture = host.bakeTexture(key, a, () => bakePattern(name, a, count, ...colors, seed, layers, ridged), loc);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
         }
@@ -1625,7 +1625,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
         case 'sheet': {
-          if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 128)) fault('RG302', 'A sheet has 1 to 128 faces each way.', loc);
+          if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 256)) fault('RG302', 'A sheet has 1 to 256 faces each way.', loc);
           if (![a, b].every(size => size >= 0.001 && size <= 1000)) fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.', loc);
           // Rows are split over parts so that none passes the face limit of a solid.
           const rows = Math.max(1, Math.floor(4096 / c));
@@ -1825,6 +1825,54 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
               moves: rest[index].map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => moved[index][face][corner][axis] - value))),
             }],
           }));
+        }
+        case 'raised': {
+          if (!(Math.abs(a) >= 0.001 && Math.abs(a) <= 1000)) fault('RG302', 'A mesh is raised by 0.001m to 1000m, up or down.', node.loc);
+          if (!Number.isInteger(b) || b < 1 || b > 64) fault('RG302', 'raised() takes 1 to 64 cells.', node.loc);
+          if (!Number.isInteger(c) || c < 0 || c > 0x7fffffff) fault('RG302', 'A noise seed is a whole number from 0 up.', node.loc);
+          if (!Number.isInteger(d) || d < 1 || d > 6) fault('RG302', 'raised() takes 1 to 6 layers.', node.loc);
+          if (target.some(part => part.skin || part.shapes)) fault('RG302', 'A skinned mesh or one with shapes cannot be raised.', node.loc);
+          if (target.some(part => !part.uvs)) fault('RG302', 'raised() needs a mesh with a texture layout, such as a sheet().', node.loc);
+          const lift = (u, v) => a * noiseShare(u, v, b, c, d, e);
+          return target.flatMap(({ sides, polygons, normals: _, ...part }) => {
+            const rest = partPolygons({ ...part, sides, polygons });
+            // Where a face lies level with its texture running along x and z, as a sheet's does, the slope of the
+            // noise there gives each corner its normal; elsewhere faces stay flat.
+            let smooth = true;
+            const leans = [];
+            const moved = rest.map((polygon, face) => {
+              const uvs = part.uvs[face];
+              const [x0, , z0] = polygon[0];
+              const far = polygon.findIndex(([x, , z], index) => x !== x0 && z !== z0 && uvs[index][0] !== uvs[0][0] && uvs[index][1] !== uvs[0][1]);
+              const level = far > 0 && polygon.every(([x, y, z], index) => y === polygon[0][1]
+                && Math.abs((x - x0) * (uvs[far][0] - uvs[0][0]) - (uvs[index][0] - uvs[0][0]) * (polygon[far][0] - x0)) < 1e-9
+                && Math.abs((z - z0) * (uvs[far][1] - uvs[0][1]) - (uvs[index][1] - uvs[0][1]) * (polygon[far][2] - z0)) < 1e-9);
+              smooth &&= level;
+              if (level) {
+                const [perU, perV] = [(polygon[far][0] - x0) / (uvs[far][0] - uvs[0][0]), (polygon[far][2] - z0) / (uvs[far][1] - uvs[0][1])];
+                const step = 1 / 4096;
+                leans.push(uvs.map(([u, v]) => {
+                  const normal = [-(lift(u + step, v) - lift(u - step, v)) / (2 * step * perU), 1, -(lift(u, v + step) - lift(u, v - step)) / (2 * step * perV)];
+                  const length = Math.hypot(...normal);
+                  return normal.map(value => Math.round(value / length * 1e5) / 1e5);
+                }));
+              }
+              return polygon.map(([x, y, z], index) => [x, y + lift(...uvs[index]), z]);
+            });
+            // A raised face is no longer flat, so each is cut into triangles: a bent face seen edge-on would be judged by one corner.
+            const [faces, uvs, normals] = [[], [], []];
+            for (const [face, polygon] of moved.entries()) for (let index = 1; index < polygon.length - 1; index++) {
+              const corners = [0, index, index + 1];
+              faces.push(corners.map(corner => polygon[corner]));
+              uvs.push(corners.map(corner => part.uvs[face][corner]));
+              if (smooth) normals.push(corners.map(corner => leans[face][corner]));
+            }
+            const parts = [];
+            for (let from = 0; from < faces.length; from += 4096) {
+              parts.push(solid(faces.slice(from, from + 4096), { ...part, uvs: uvs.slice(from, from + 4096), ...(smooth && { normals: normals.slice(from, from + 4096) }) }));
+            }
+            return parts;
+          });
         }
         case 'mirroring': {
           if (!(a >= 0 && a <= 100)) fault('RG302', 'A mirror\'s ripple must be from 0 to 100.', node.loc);
@@ -2085,6 +2133,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'withGround':
         case 'withSkyImage':
         case 'withFog':
+        case 'withHaze':
         case 'withLamp':
         case 'withSpot':
         case 'withBloom':
@@ -2142,6 +2191,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withGround') {
             if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);
             return { ...target, light: { ...target.light, ground: a } };
+          }
+          if (node.name === 'withHaze') {
+            if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);
+            if (!(b > 0 && b <= 10)) fault('RG308', 'Haze density must be above 0 and at most 10 a meter.', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, density: b } } };
           }
           if (node.name === 'withFog') {
             const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));

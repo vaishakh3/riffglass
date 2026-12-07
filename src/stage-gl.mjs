@@ -479,7 +479,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
         }
       }
-      if (foggy) result = mix(result, fog.rgb, clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
+      // A range that ends at 0 is haze: its start is the density.
+      if (foggy) result = mix(result, fog.rgb, fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
       color = raw ? vec4(result * exposure, opacity) : vec4(toSRGB(toneMap(result * exposure)), opacity);
     }
   `;
@@ -1115,7 +1116,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
       gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
-      gl.uniform2f(uniforms.fogRange, light.fog?.start ?? 0, light.fog?.end ?? 1);
+      gl.uniform2f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1);
       gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
       const lamps = light.lamps ?? [];
       if (lamps.length) {
