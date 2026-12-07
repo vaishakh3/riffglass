@@ -2293,7 +2293,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             if (!(b > 0 && b <= 16)) fault('RG308', 'A sky image needs a strength above 0 and up to 16.', node.loc);
             if (a.width < 4 || a.height < 4) fault('RG308', 'A sky image needs at least 4 pixels each way.', node.loc);
             if (a.rgbe !== undefined && b > 4) fault('RG308', 'A sky file needs a strength above 0 and up to 4.', node.loc);
-            return { ...target, light: { ...target.light, image: { texture: a, strength: b, ...(c && { shown: true }) } } };
+            if (!(d >= 0 && d <= 1)) fault('RG308', 'A shown sky image is blurred by 0 to 1.', node.loc);
+            if (d > 0 && !c) fault('RG308', 'Only a shown sky image can be blurred.', node.loc);
+            return { ...target, light: { ...target.light, image: { texture: a, strength: b, ...(c && { shown: true }), ...(d > 0 && { blur: d }) } } };
           }
           if (node.name === 'withGround') {
             if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);
