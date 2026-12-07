@@ -1233,3 +1233,66 @@ export Tiled to "tiled.glb"
   writeFileSync(join(root, 'main.rg'), source.replace('repeatTextures(3)', 'repeatTextures(65)'));
   assert.throws(() => { const broken = loadProject(root); broken.plan(broken.target('Repeated')); }, error => error.code === 'RG302' && /up to 64/.test(error.message));
 });
+
+test('withNormalMap() repeats its own image across a part while the part\'s other images lie once', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = reliefFixture(t);
+  const source = readFileSync(join(root, 'main.rg'), 'utf8') + `
+input wall: Texture = checker(64, 2, "#ffffff", "#808080")
+const Whole = plain.material(0.6, 0.5).withNormalMap(dents).repeatTextures(3)
+const Fine = plain.material(0.6, 0.5).withNormalMap(dents, 1, 3)
+const Both = plain.material(0.6, 0.5).withTexture(wall).withNormalMap(dents, 1, 3)
+const SoftBoth = Both.smoothTextures()
+video Grained { sequence [sceneShot(scene(Whole, 15deg), 1s), sceneShot(scene(Fine, 15deg), 1s), sceneShot(scene(Both, 15deg), 1s), sceneShot(scene(SoftBoth, 15deg), 1s)] }
+export Grained to "grained.mp4" at 30fps
+export Both to "both.glb"
+`;
+  writeFileSync(join(root, 'main.rg'), source);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Grained')).value);
+  const film = time => {
+    const surface = graphics.raster(160, 120);
+    graphics.draw(surface, edit.sample(core.decimal(time)));
+    return surface.pixels;
+  };
+  const times = [0.5, 1.5, 2.5, 3.5];
+  const films = times.map(film);
+  // The normal map alone repeated is the picture of every image repeated, when the part has no other image.
+  assert.deepEqual(films[1], films[0]);
+  // With a checker lying once, the same dents show: where the checker is white the pixels are those of Fine.
+  let [white, same] = [0, 0];
+  for (let at = 0; at < films[1].length; at += 4) {
+    if (films[1][at] < 8) continue;
+    const ratio = films[2][at] / films[1][at];
+    if (ratio > 0.97) [white, same] = [white + 1, same + Number(Math.abs(films[2][at] - films[1][at]) <= 1)];
+  }
+  assert.ok(white > 1000 && same === white, `${same} of ${white} white pixels match`);
+  assert.notDeepEqual(films[2], films[1]);
+
+  const offline = await openOfflineWebGL(160, 120, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const frames = await offline.render(times.map(time => edit.sample(core.decimal(time))));
+  for (const [index, picture] of frames.entries()) {
+    const { raw, stride, size } = decoded(Buffer.from(picture));
+    let [sum, count, most] = [0, 0, 0];
+    for (let y = 0; y < 120; y++) for (let x = 0; x < 160; x++) for (let channel = 0; channel < 3; channel++) {
+      const gap = Math.abs(raw[y * stride + x * size + channel] - films[index][(y * 160 + x) * 4 + channel]);
+      [sum, count, most] = [sum + gap, count + 1, Math.max(most, gap)];
+    }
+    assert.ok(sum / count < 0.5, `Shot ${index}: WebGL and the film differ by ${sum / count} on average, ${most} at most`);
+  }
+
+  const artifact = readFileSync(join(root, build(project, project.target('Both')).output));
+  const validation = await validator.validateBytes(artifact);
+  assert.equal(validation.issues.numErrors, 0, JSON.stringify(validation.issues.messages));
+  const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
+  assert.deepEqual(document.extensionsUsed, ['KHR_texture_transform']);
+  const material = document.materials.find(material => material.normalTexture);
+  assert.deepEqual(material.normalTexture.extensions, { KHR_texture_transform: { scale: [3, 3] } });
+  assert.equal(document.samplers[document.textures[material.normalTexture.index].sampler].wrapS, 10497);
+  assert.equal(document.samplers[document.textures[material.pbrMetallicRoughness.baseColorTexture.index].sampler].wrapS, 33071);
+
+  for (const count of ['0.5', '257']) {
+    writeFileSync(join(root, 'main.rg'), source.replace('withNormalMap(dents, 1, 3)\nconst Both', `withNormalMap(dents, 1, ${count})\nconst Both`));
+    assert.throws(() => { const broken = loadProject(root); broken.plan(broken.target('Grained')); }, error => error.code === 'RG302' && /1 to 256/.test(error.message));
+  }
+});

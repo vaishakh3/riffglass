@@ -182,6 +182,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform sampler2D materialMap;
     uniform sampler2D normalMap;
     uniform float normalScale;
+    uniform float normalTiling;
     uniform sampler2D surfaceMap;
     uniform sampler2D glowMap;
     uniform sampler2D shadeMap;
@@ -381,7 +382,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     // Mirrors texelSpread() and readTexel() in graphics.mjs: the level that fits the pixel's short side, and up to 8
     // reads along its long side.
-    vec4 read(sampler2D map, vec2 sx, vec2 sy) {
+    vec4 readAt(sampler2D map, vec2 texcoord, vec2 sx, vec2 sy) {
       if (!softMaps) return texture(map, texcoord);
       vec2 size = vec2(textureSize(map, 0));
       vec2 px = sx * size, py = sy * size;
@@ -396,6 +397,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       for (int tap = 0; tap < taps; tap++) sum += textureLod(map, texcoord + stretch * ((float(tap) + 0.5) / float(taps) - 0.5), level);
       return sum / float(taps);
     }
+    vec4 read(sampler2D map, vec2 sx, vec2 sy) { return readAt(map, texcoord, sx, sy); }
     // One of a drifting mirror's four reads of its normal image, at a place on the ground; mirrors the drifting read in
     // drawScene3d() in graphics.mjs. Three.js holds an image's first row at the bottom, so the image is read turned over.
     vec4 drifted(vec2 at, vec2 sx, vec2 sy) {
@@ -439,7 +441,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec3 other = crossY * sx.y + crossX * sy.y;
         float size = max(dot(tangent, tangent), dot(other, other));
         if (size > 0.0) {
-          vec3 value = read(normalMap, sx, sy).xyz * 2.0 - 1.0;
+          vec3 value = readAt(normalMap, texcoord * normalTiling, sx * normalTiling, sy * normalTiling).xyz * 2.0 - 1.0;
           float scale = inversesqrt(size);
           n = normalize(tangent * scale * value.x * normalScale - other * scale * value.y * normalScale + n * value.z);
         }
@@ -732,7 +734,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
+  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
     'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -1332,7 +1334,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     // Sets up one range's maps; the caller draws it.
-    const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror }) => {
+    const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror }) => {
       const drifts = mirrored && mirror?.drift;
       if (mirrored) {
         gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);
@@ -1359,8 +1361,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (texture) bindMap(texture, soft, true);
       gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
       if (light && normalMap && normalScale > 0) {
+        gl.uniform1f(uniforms.normalTiling, normalRepeat ?? 1);
         gl.activeTexture(gl.TEXTURE6);
+        wraps ||= Boolean(normalRepeat);
         bindMap(normalMap, soft);
+        wraps = Boolean(repeat);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.uniform1f(uniforms.opacity, opacity ?? 1);

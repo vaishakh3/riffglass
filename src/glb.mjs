@@ -58,11 +58,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const base = part.key ? `${part.key}:${part.color}` : part.color;
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
-      const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}` : mapped)
+      const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
         color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
-        ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale }),
+        ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale, normalRepeat: part.normalRepeat }),
         ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
         ...(part.material && { material: part.material }), ...(part.opacity && { opacity: part.opacity }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
       });
@@ -303,10 +303,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, opacity } of groups) {
+    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, opacity } of groups) {
       // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
       const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
-      const slot = map => textureIds.get(`${map.id}:${sampler}`);
+      // A normal map with its own repeats runs past its edge, whatever the part's other images do.
+      const samplerOf = map => map === normalMap && normalRepeat ? sampler | 2 : sampler;
+      const slot = map => textureIds.get(`${map.id}:${samplerOf(map)}`);
       const extras = key ? { extras: { riffglassPart: key } } : {};
       for (const map of [texture, normalMap, surfaceMap, glowMap, shadeMap]) {
         if (!map || slot(map) !== undefined) continue;
@@ -315,8 +317,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
           images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
         }
-        textureIds.set(`${map.id}:${sampler}`, textures.length);
-        textures.push({ source: imageIds.get(map.id), sampler });
+        textureIds.set(`${map.id}:${samplerOf(map)}`, textures.length);
+        textures.push({ source: imageIds.get(map.id), sampler: samplerOf(map) });
       }
       materials.push({
         name: key ?? color,
@@ -325,7 +327,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           ...(texture && { baseColorTexture: { index: slot(texture) } }),
           ...(surfaceMap && { metallicRoughnessTexture: { index: slot(surfaceMap) } }),
         },
-        ...(normalMap && { normalTexture: { index: slot(normalMap), ...(normalScale !== 1 && { scale: normalScale }) } }),
+        ...(normalMap && { normalTexture: { index: slot(normalMap), ...(normalScale !== 1 && { scale: normalScale }),
+          ...(normalRepeat && { extensions: { KHR_texture_transform: { scale: [normalRepeat, normalRepeat] } } }) } }),
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
         ...(opacity && { alphaMode: 'BLEND' }),
         ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
@@ -345,6 +348,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       asset: { version: '2.0', generator: `Riffglass ${version}`, ...(copyright && { copyright }) },
       scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) }],
       ...(skins && { skins }), ...(animations && { animations }),
+      ...(materials.some(material => material.normalTexture?.extensions) && { extensionsUsed: ['KHR_texture_transform'] }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
       ...(images.length && { images, textures,
         // Sharp or blended texels, and held at the edge or repeated; only as many as the file uses.

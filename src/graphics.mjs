@@ -970,9 +970,9 @@ export function createGraphics(shapeFilmText, skyTable) {
     for (const part of [...mesh.filter(part => !part.opacity), ...mesh.filter(part => part.opacity)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
+      if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = part.opacity;
       }
@@ -1080,7 +1080,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         return {
           alongU: e1.map((value, axis) => (value * v2 - e2[axis] * v1) / area),
           alongV: e1.map((value, axis) => (e2[axis] * u1 - value * u2) / area),
-          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft,
+          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft, repeat: part.normalRepeat,
         };
       }
       return undefined;
@@ -1261,7 +1261,13 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
-      if (record.relief) bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
+      if (record.relief) {
+        // A normal map with its own repeats is read that many times across the part's own.
+        const times = record.relief.repeat;
+        if (times) tiling = [times * (tiling?.[0] ?? 1), times * (tiling?.[1] ?? 1)];
+        bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
+        tiling = record.part.repeat;
+      }
       const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;

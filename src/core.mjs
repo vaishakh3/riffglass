@@ -2112,7 +2112,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'normalPart': {
           const [map, strength] = node.name === 'withNormalMap' ? [a, b] : [b, c];
           if (!Number.isFinite(strength) || strength < 0 || strength > 4) fault('RG302', 'A normal map strength must be from 0 to 4.', node.loc);
-          if (node.name === 'withNormalMap') return target.map(part => ({ ...part, normalMap: map, normalScale: strength }));
+          if (node.name === 'withNormalMap') {
+            if (!(c >= 1 && c <= 256)) fault('RG302', 'A normal map repeats from 1 to 256 times across the mesh.', node.loc);
+            return target.map(({ normalRepeat, ...part }) => ({ ...part, normalMap: map, normalScale: strength, ...(c !== 1 && { normalRepeat: c }) }));
+          }
           if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
           if (!target.some(part => part.key === a)) {
             const keys = [...new Set(target.map(part => part.key).filter(Boolean))];
