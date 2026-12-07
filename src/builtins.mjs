@@ -140,6 +140,9 @@ export const builtins = {
   ], result: 'PoseKey' },
   shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float')], result: 'ShapeKey' },
   sheet: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('across', 'Int', 32), parameter('along', 'Int', 32)], result: 'Mesh' },
+  ripple: { params: [
+    parameter('at', 'Point3'), parameter('start', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2), parameter('speed', 'Float', 2), parameter('fade', 'Time', 3),
+  ], result: 'Wave' },
   wave: { params: [
     parameter('length', 'Length'), parameter('height', 'Length'), parameter('toward', 'Angle', 0), parameter('steep', 'Float', 0.5), parameter('speed', 'Float', 0),
   ], result: 'Wave' },

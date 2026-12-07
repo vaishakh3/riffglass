@@ -1643,6 +1643,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           return parts;
         }
+        case 'ripple': {
+          const [start, fade] = [b, f].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!(c > 0 && c <= 100)) fault('RG302', 'A ripple is above 0m and at most 100m high.', loc);
+          if (!(d >= 0.01 && d <= 10_000)) fault('RG302', 'A ripple is 0.01m to 10000m long.', loc);
+          if (!(e > 0 && e <= 1000)) fault('RG302', 'Ripple speed must be above 0 and at most 1000 meters a second.', loc);
+          if (!(start >= 0)) fault('RG302', 'A ripple starts at 0s or later.', loc);
+          if (!(fade > 0 && fade <= 3600)) fault('RG302', 'A ripple fades over more than 0s and at most an hour.', loc);
+          return { k: 2 * Math.PI / d, amplitude: c / 2, x: a.x, z: a.z, start, speed: e, width: d * 1.5, fade };
+        }
         case 'wave': {
           if (!(a >= 0.01 && a <= 10_000)) fault('RG302', 'A wave is 0.01m to 10000m long.', loc);
           if (!(b >= 0 && b <= a / 4)) fault('RG302', 'A wave is at most a quarter as high as it is long.', loc);
@@ -1882,7 +1891,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
           // Each wave pinches toward its crest by its steepness; shared out so that all together never fold the surface.
-          const waves = a.map(({ steep, ...wave }) => ({ ...wave, pinch: steep / (wave.k * a.length) }));
+          const waves = a.map(({ steep, ...wave }) => wave.start !== undefined ? wave : { ...wave, pinch: steep / (wave.k * a.length) });
           return target.map(part => ({ ...part, waves }));
         }
         case 'shaped': {
