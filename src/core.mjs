@@ -540,7 +540,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       }
       if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && !node.tumble && { waved: node.mesh, wave: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && !node.tumble && { waved: node.mesh, wave: asNumber(time) }), ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -1886,6 +1886,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'mirroring': {
           if (!(a >= 0 && a <= 100)) fault('RG302', 'A mirror\'s ripple must be from 0 to 100.', node.loc);
           return target.map(part => ({ ...part, mirror: { ripple: a }, material: part.material ?? { metallic: 0, roughness: 0.05, emissive: '#000000' } }));
+        }
+        case 'drifting': {
+          if (!target.every(part => part.mirror)) fault('RG302', 'drifting() follows mirroring(): only a mirroring mesh has drifting ripples.', node.loc);
+          if (!(b >= 0 && b <= 100)) fault('RG302', 'Drifting ripples move at 0 to 100 times their usual speed.', node.loc);
+          if (!colorPattern.test(c)) fault('RG302', 'Glitter needs a six-digit hex color.', node.loc);
+          return target.map(part => ({ ...part, normalMap: a, normalScale: 0, mirror: { ...part.mirror, drift: { speed: b, glitter: c } } }));
         }
         case 'waving': {
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);

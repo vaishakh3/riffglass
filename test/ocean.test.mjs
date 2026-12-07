@@ -154,7 +154,7 @@ function pngPixels(bytes) {
   return (x, y) => [...raw.subarray((y * width + x) * size, (y * width + x) * size + 3)];
 }
 
-const poolSource = ({ pool = '.mirroring(0)', post = 'box(2m, 6m, 2m).paint("#ff4020")', lift = '2m', tumble = '' } = {}) => `const pool = sheet(40m, 40m, 4, 4).paint("#102030").material(0.0, 0.05)${pool}
+const poolSource = ({ pool = '.mirroring(0)', post = 'box(2m, 6m, 2m).paint("#ff4020")', lift = '2m', tumble = '', inputs = '' } = {}) => `${inputs}const pool = sheet(40m, 40m, 4, 4).paint("#102030").material(0.0, 0.05)${pool}
 const view = perspective(point3(0m, 6m, 20m), point3(0m, 1m, 0m), 50deg)
 const stage = scene3d([object3d("pool", pool, point3(0m, 0m, 0m)), object3d("post", ${post}, point3(0m, ${lift}, 0m))${tumble}.motion([poseKey(0s, at = point3(0m, ${lift}, 0m)), poseKey(1s, at = point3(4m, ${lift}, 0m))])], view)
     .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#8090a0", 1)
@@ -227,6 +227,56 @@ test('WebGL draws a mirror as the software renderer does, frame after frame', { 
     }
     assert.ok(worst <= 2, `Frame ${index}: WebGL and software differ by ${worst}`);
     assert.ok(red > 50, `Frame ${index} shows the post's image at ${red} pixels`);
+  }
+});
+
+const fine = 'input fine: Texture = relief(noise(64, 8, 3, "#000000", "#ffffff", 3), 2)\n';
+
+test('drifting ripples move over a mirror and glint toward the sun', t => {
+  const at = pool(t, { inputs: fine, pool: '.mirroring(3.7).drifting(fine, 4)' });
+  const [first, later, still] = [drawn(at(0)), drawn(at(0.5)), drawn(pool(t, { inputs: fine, pool: '.mirroring(3.7).drifting(fine, 0)' })(0.5))];
+  // The object tells the scene's time; the mesh itself is the same at every time.
+  assert.equal(at(0.5).objects[0].drift, 0.5);
+  assert.equal(at(0).objects[0].mesh, at(0.5).objects[0].mesh);
+  const flat = drawn(pool(t, { pool: '.mirroring(3.7)' })(0));
+  let [moved, held, rough] = [0, 0, 0];
+  for (let y = 110; y < 160; y++) for (let x = 0; x < 50; x++) {
+    if (first(x, y).some((value, channel) => Math.abs(value - later(x, y)[channel]) > 1)) moved++;
+    if (first(x, y).some((value, channel) => Math.abs(value - still(x, y)[channel]) > 1)) held++;
+    if (first(x, y).some((value, channel) => Math.abs(value - flat(x, y)[channel]) > 1)) rough++;
+  }
+  assert.ok(moved > 500, `The ripples changed ${moved} pixels in half a second`);
+  assert.equal(held, 0, 'At speed 0 the ripples stay.');
+  assert.ok(rough > 500, `The ripples change the still mirror at ${rough} pixels`);
+  // The post still shows in the water.
+  const foot = Array.from({ length: 160 }, (_, y) => y).findLast(y => first(80, y)[0] > 200);
+  // Seen from above, water mirrors little: the post's image is faint, and redder than the water beside it.
+  const rows = Array.from({ length: 159 - foot }, (_, step) => foot + 1 + step);
+  const tinted = rows.filter(y => first(80, y)[0] - first(80, y)[2] > first(40, y)[0] - first(40, y)[2] + 4).length;
+  assert.ok(tinted > 10, `The post's image shows on ${tinted} rows`);
+  assert.throws(() => pool(t, { inputs: fine, pool: '.drifting(fine)' }), { code: 'RG302', message: /mirroring/ });
+  assert.throws(() => pool(t, { inputs: fine, pool: '.mirroring().drifting(fine, 101)' }), { code: 'RG302', message: /speed/ });
+  assert.throws(() => pool(t, { inputs: fine, pool: '.mirroring().drifting(fine, 1, "red")' }), { code: 'RG302', message: /hex/ });
+});
+
+test('WebGL draws drifting water as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const at = pool(t, { inputs: fine, pool: '.mirroring(3.7).drifting(fine, 2).waving([wave(10m, 0.2m)])', post: 'box(2m, 6m, 2m).paint("#ff4020").material(0.0, 0.3)' });
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [at(0), at(0.9)];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(bytes);
+    const soft = drawn(scenes[index]);
+    let [far, sum, count] = [0, 0, 0];
+    for (let y = 2; y < 158; y++) for (let x = 2; x < 158; x++) {
+      const gap = Math.max(...soft(x, y).map((value, channel) => Math.abs(value - gpu(x, y)[channel])));
+      if (gap > 4) far++;
+      sum += gap;
+      count++;
+    }
+    // Edges differ by antialiasing; elsewhere the two agree.
+    assert.ok(sum / count < 1 && far < count / 50, `Frame ${index}: mean difference ${sum / count}, ${far} pixels apart`);
   }
 });
 

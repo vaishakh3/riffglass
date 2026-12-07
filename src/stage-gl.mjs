@@ -117,6 +117,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float mirrorLevel;
     uniform float mirrorRipple;
     uniform sampler2D mirrorPicture;
+    uniform vec2 projection;
+    // A drifting mirror: its glitter's light, and its ripples' time (below 0 where the part has none).
+    uniform vec4 drift;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
@@ -393,6 +396,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       for (int tap = 0; tap < taps; tap++) sum += textureLod(map, texcoord + stretch * ((float(tap) + 0.5) / float(taps) - 0.5), level);
       return sum / float(taps);
     }
+    // One of a drifting mirror's four reads of its normal image, at a place on the ground; mirrors the drifting read in
+    // drawScene3d() in graphics.mjs. Three.js holds an image's first row at the bottom, so the image is read turned over.
+    vec4 drifted(vec2 at, vec2 sx, vec2 sy) {
+      at.y = -at.y; sx.y = -sx.y; sy.y = -sy.y;
+      vec2 size = vec2(textureSize(normalMap, 0));
+      vec2 px = sx * size, py = sy * size;
+      float across = dot(px, px), down = dot(py, py);
+      float wide = sqrt(max(across, down));
+      if (!(wide > 1.0)) return textureLod(normalMap, at, 0.0);
+      float ratio = min(8.0, wide / max(1e-6, sqrt(min(across, down))));
+      float level = max(0.0, log2(wide / ratio));
+      int taps = int(ceil(ratio - 1e-3));
+      vec2 stretch = across >= down ? sx : sy;
+      vec4 sum = vec4(0.0);
+      for (int tap = 0; tap < taps; tap++) sum += textureLod(normalMap, at + stretch * ((float(tap) + 0.5) / float(taps) - 0.5), level);
+      return sum / float(taps);
+    }
     void main() {
       if (glassy == 1 && worldPoint.y < mirrorLevel) discard;
       // Opacity 0 is the depth-only draw of a see-through object: mixed over the picture it changes no color.
@@ -401,6 +421,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         return;
       }
       vec2 sx = dFdx(texcoord), sy = dFdy(texcoord);
+      vec2 wx = dFdx(worldPoint.xz), wy = dFdy(worldPoint.xz);
       if (!lit) {
         vec3 tint = textured ? toSRGB(toLinear(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
         color = vec4(tint * lighting, opacity);
@@ -453,17 +474,43 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
         vec3 shine = imaged ? skyAt(2.0 * dot(n, toEye) * n - toEye, shineLevel(roughness)) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
-        if (glassy == 2 && mirrorRipple >= 0.0) {
-          // Mirrors the mirror read in drawScene3d() in graphics.mjs.
+        if (glassy == 2 && mirrorRipple >= 0.0 && drift.w >= 0.0) {
+          // Three.js's Water: four reads of one normal image, each at its own size and drift, make the fine surface;
+          // the mirror's picture is read pushed aside by its lean. The mesh's own lean (its waves) is added to it.
+          // Mirrors the drifting read in drawScene3d() and the water in surfaceShader() in graphics.mjs.
+          float time = drift.w;
+          vec2 uv = worldPoint.xz;
+          vec4 noise = drifted(uv / 103.0 + vec2(time / 17.0, time / 29.0), wx / 103.0, wy / 103.0) + drifted(uv / 107.0 - vec2(time / -19.0, time / 31.0), wx / 107.0, wy / 107.0)
+            + drifted(uv / vec2(8907.0, 9803.0) + vec2(time / 101.0, time / 97.0), wx / vec2(8907.0, 9803.0), wy / vec2(8907.0, 9803.0)) + drifted(uv / vec2(1091.0, 1027.0) - vec2(time / 109.0, time / -113.0), wx / vec2(1091.0, 1027.0), wy / vec2(1091.0, 1027.0));
+          noise = noise * 0.5 - 1.0;
+          vec3 sn = normalize(noise.xzy * vec3(1.5, 1.0, 1.5) + plain - vec3(0.0, 1.0, 0.0));
           float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
           ivec2 size = textureSize(mirrorPicture, 0);
-          int column = clamp(int(floor(gl_FragCoord.x + n.x * reach * float(size.x))), 0, size.x - 1);
-          int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + n.z * reach * float(size.y))), 0, size.y - 1);
+          int column = clamp(int(floor(gl_FragCoord.x + sn.x * reach * float(size.x))), 0, size.x - 1);
+          int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + sn.z * reach * float(size.y))), 0, size.y - 1);
           vec4 held = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
-          shine = mix(shine, held.rgb / exposure * seen, held.a);
+          // Where the picture holds no surface, the sky along the mirrored line of sight shows.
+          vec3 ray = perspective ? (worldPoint - eye) / viewDepth + right * (2.0 * sn.x * reach / projection.x) - up * (2.0 * sn.z * reach / projection.y) : forward;
+          ray.y = abs(ray.y);
+          vec3 shown = mix(imaged ? skyAt(normalize(ray), 0.0) : skyLight, held.rgb / exposure, held.a);
+          float spark = pow(max(0.0, dot(toEye, reflect(-toSun, sn))), 100.0) * 2.0;
+          float matte = max(dot(toSun, sn), 0.0) * 0.5;
+          float theta = max(dot(toEye, sn), 0.0);
+          float mirrored = 0.02 + 0.98 * pow(1.0 - theta, 5.0);
+          result = mix(drift.rgb * matte * 0.3 + theta * albedo, shown + drift.rgb * spark, mirrored);
+        } else {
+          if (glassy == 2 && mirrorRipple >= 0.0) {
+            // Mirrors the mirror read in drawScene3d() in graphics.mjs.
+            float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
+            ivec2 size = textureSize(mirrorPicture, 0);
+            int column = clamp(int(floor(gl_FragCoord.x + n.x * reach * float(size.x))), 0, size.x - 1);
+            int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + n.z * reach * float(size.y))), 0, size.y - 1);
+            vec4 held = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
+            shine = mix(shine, held.rgb / exposure * seen, held.a);
+          }
+          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
+          if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
         }
-        result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
-        if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
       }
       // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
       for (int i = 0; i < lampCount; i++) {
@@ -686,7 +733,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'mirrorRipple', 'mirrorPicture', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
@@ -1053,6 +1100,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const perspective = view.mode === 'perspective';
     const focal = perspective ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
     const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    // Every drifting part in a scene tells the same time.
+    const driftTime = objects.find(object => object.drift !== undefined)?.drift ?? 0;
     const glow = !capture && light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
     const sceneFrame = capture ? mirrorBuffer(canvas.width, canvas.height).frame : glow?.frame ?? null;
     // The camera, light and tone a pass needs to show the sky image; the image itself stays bound on unit 14.
@@ -1284,8 +1333,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     // Sets up one range's maps; the caller draws it.
     const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror }) => {
+      const drifts = mirrored && mirror?.drift;
+      if (mirrored) {
+        gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);
+        gl.uniform4f(uniforms.drift, ...(drifts ? [...rgb(drifts.glitter).map(toLinear), driftTime * drifts.speed] : [0, 0, 0, -1]));
+      }
+      if (drifts) {
+        // The drifting image is read at places on the ground, far past its edges, and always smoothed.
+        wraps = true;
+        gl.activeTexture(gl.TEXTURE6);
+        bindMap(normalMap, true);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       wraps = Boolean(repeat);
-      if (mirrored) gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);
       gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
       gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
       for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
