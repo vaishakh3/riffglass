@@ -42,7 +42,7 @@ test('a sheet is a flat grid of faces, split into parts a solid can hold', t => 
   const large = sea(t, { sea: 'sheet(40m, 40m, 128, 128)' })(0).objects[0].mesh;
   assert.equal(large.reduce((count, part) => count + part.polygons.length, 0), 128 * 128);
   assert.ok(large.every(part => part.polygons.length <= 4096));
-  for (const [source, message] of [['sheet(40m, 20m, 0, 4)', /1 to 256 faces/], ['sheet(40m, 20m, 8, 257)', /1 to 256 faces/], ['sheet(0m, 20m)', /Mesh dimensions/]]) {
+  for (const [source, message] of [['sheet(40m, 20m, 0, 4)', /1 to 512 faces/], ['sheet(40m, 20m, 8, 513)', /1 to 512 faces/], ['sheet(0m, 20m)', /Mesh dimensions/]]) {
     assert.throws(() => sea(t, { sea: source }), { code: 'RG302', message });
   }
 });

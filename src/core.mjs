@@ -1665,7 +1665,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
         case 'sheet': {
-          if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 256)) fault('RG302', 'A sheet has 1 to 256 faces each way.', loc);
+          if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 512)) fault('RG302', 'A sheet has 1 to 512 faces each way.', loc);
           if (![a, b].every(size => size >= 0.001 && size <= 1000)) fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.', loc);
           // Rows are split over parts so that none passes the face limit of a solid.
           const rows = Math.max(1, Math.floor(4096 / c));

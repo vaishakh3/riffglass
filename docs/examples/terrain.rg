@@ -6,7 +6,7 @@ input rock: Texture = sunlit(noise(512, 2, 7, "#000000", "#ffffff", 6, true), po
 input grain: Texture = relief(noise(512, 8, 11, "#000000", "#ffffff", 6, true), 40)
 
 // The same cells, seed, layers and ridges as the image, so the painted light lies on the slopes it was worked out from.
-const land = sheet(1000m, 1000m, 256, 256).raised(400m, 2, 7, 6, true).withTexture(rock).withNormalMap(grain, 0.6, 48).smoothTextures()
+const land = sheet(1000m, 1000m, 512, 512).raised(400m, 2, 7, 6, true).withTexture(rock).withNormalMap(grain, 0.6, 48).smoothTextures()
 const peak = point3(190m, 62m, 140m)
 const stage = scene3d([object3d("land", land, at = point3(0m, 0m, 0m))], perspective(point3(275m, 96m, 148m), peak, 60deg), "#efd1b5")
     .lit(point3(-1m, 0.7m, 0.6m), "#ffffff", 1.2, "#ffffff", 0.55)
