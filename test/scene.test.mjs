@@ -1115,6 +1115,14 @@ test('a shown sky image is drawn behind the scene along each line of sight', t =
   assert.ok(new Set(Array.from({ length: 40 }, (_, y) => tall(2, y)[0])).size > 1);
   const level = softwarePixels(lookScene(t, { look: skyLook(banded, ', 1, true') }));
   assert.equal(new Set(corners(level).map(String)).size, 1);
+  // Blurred, the bands run into each other: the column spans fewer code values, and a flat image is unchanged.
+  const span = pixels => { const column = Array.from({ length: 60 }, (_, y) => pixels(2, y)[0]); return Math.max(...column) - Math.min(...column); };
+  const soft = lookScene(t, { look: skyLook(banded, ', 1, true, 0.6'), view: wide });
+  assert.equal(soft.light.image.blur, 0.6);
+  assert.ok(span(softwarePixels(soft)) < span(tall) / 2, `Blur 0.6 spans ${span(softwarePixels(soft))} against ${span(tall)}`);
+  assert.deepEqual(corners(softwarePixels(lookScene(t, { look: skyLook(flat, ', 0.5, true, 1'), view: wide }))).map(corner => [...corner]), corners(open).map(corner => [...corner]));
+  assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, true, 1.5') }), { code: 'RG308', message: /blurred by 0 to 1/ });
+  assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, false, 0.5') }), { code: 'RG308', message: /Only a shown/ });
 });
 
 test('WebGL draws a sky image as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
@@ -1131,6 +1139,8 @@ test('WebGL draws a sky image as the software renderer does', { skip: !process.e
     lookScene(t, { look: skyLook(cloudy, ', 1.5, true'), metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' }),
     lookScene(t, { look: `${skyLook(cloudy, ', 4, true')}.graded(1.2, "aces").withBloom(0.8, 0.6)`, metal: 1, rough: 0.05, view: 'perspective(point3(-3m, 1m, 5m), point3(0m, 0.5m, 0m), 70deg)' }),
     lookScene(t, { look: skyLook(cloudy, ', 1, true'), metal: 0, rough: 1 }),
+    // Shown blurred.
+    lookScene(t, { look: skyLook(cloudy, ', 1.5, true, 0.4'), metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' }),
     // Plain sky again after an image.
     lookScene(t, { look: '.graded(1, "none")' }),
   ];
