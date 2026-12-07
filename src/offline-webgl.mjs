@@ -217,6 +217,8 @@ export async function openOfflineWebGL(width, height, executablePath) {
     const imageFields = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
     let nextScene = 0;
     let nextMesh = 0;
+    let nextParcel = 0;
+    const turns = new Map();
     return {
       profile: { backend: 'webgl2', chrome: browser.version(), ...profile },
       async render(shots) {
@@ -264,6 +266,13 @@ export async function openOfflineWebGL(width, height, executablePath) {
             ...captionData(scene), eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };
         });
         try {
+          const parcelled = async (destination, text) => {
+            const parcel = nextParcel++;
+            for (let from = 0; from < text.length || from === 0; from += 16_000_000) {
+              await destination.evaluate(({ parcel, piece }) => ((window.parcels ??= {})[parcel] ??= []).push(piece), { parcel, piece: text.slice(from, from + 16_000_000) });
+            }
+            return parcel;
+          };
           const capture = async (destination, frames) => {
             const held = heldMeshes.get(destination) ?? heldMeshes.set(destination, new Map()).get(destination);
             const needed = stage ? new Set(frames.flatMap(({ objects }) => objects.map(({ mesh }) => mesh))) : undefined;
@@ -293,10 +302,19 @@ export async function openOfflineWebGL(width, height, executablePath) {
             }
             let pngs;
             try {
-              pngs = await destination.evaluate(
-                ({ used, frames, stage, tiles, textures }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames, tiles, textures),
-                { used: sent, frames, stage, tiles: [...tiles], textures },
-              );
+              // One batch at a time to a page, so a mesh sent in pieces is there before a later batch that names it.
+              const turn = (turns.get(destination) ?? Promise.resolve()).then(async () => destination.evaluate(
+                // Meshes travel as text, 16 million characters at a time: handed over value by value, a quarter of a
+                // million triangles took gigabytes, and one message of over about 100 million characters closes the page.
+                ({ parcel, frames, stage, tiles, textures }) => {
+                  const used = JSON.parse(window.parcels[parcel].join(''));
+                  delete window.parcels[parcel];
+                  return (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames, tiles, textures);
+                },
+                { parcel: await parcelled(destination, JSON.stringify(sent)), frames, stage, tiles: [...tiles], textures },
+              ));
+              turns.set(destination, turn.catch(() => {}));
+              pngs = await turn;
             } catch (error) {
               heldMeshes.delete(destination);
               heldTextures.delete(destination);
