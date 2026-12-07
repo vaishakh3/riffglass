@@ -234,18 +234,21 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 ? open * sunThrough(point, normal) : open;
     }
     float sunSolid(vec3 point, vec3 normal) {
+      // As in shadowMap(): the allowance grows with the surface's slope to the sun, up to 10 to 1.
+      float facing = abs(dot(normal, toSun));
+      float steep = 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(facing, 1e-6));
       // A finer map's shape is its radius and depth range; the finest that has all nine texels answers.
       if (focused) {
         vec3 offset = point + normal * (focusShape.x / shadowSize * 4.0) - focusCenter;
         vec2 base = floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / focusShape.x * 0.5 + 0.5) * shadowSize);
         if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0))))
-          return nine(focusDepths, base, shadowSize, 0.5 - dot(offset, toSun) / focusShape.y * 0.5 - focusShape.x / focusShape.y / shadowSize);
+          return nine(focusDepths, base, shadowSize, 0.5 - dot(offset, toSun) / focusShape.y * 0.5 - steep * focusShape.x / focusShape.y / shadowSize);
       }
       if (surrounded) {
         vec3 offset = point + normal * (aroundShape.x / shadowSize * 4.0) - aroundCenter;
         vec2 base = floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / aroundShape.x * 0.5 + 0.5) * shadowSize);
         if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0))))
-          return nine(aroundDepths, base, shadowSize, 0.5 - dot(offset, toSun) / aroundShape.y * 0.5 - aroundShape.x / aroundShape.y / shadowSize);
+          return nine(aroundDepths, base, shadowSize, 0.5 - dot(offset, toSun) / aroundShape.y * 0.5 - steep * aroundShape.x / aroundShape.y / shadowSize);
       }
       vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
       vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
@@ -253,7 +256,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       vec2 base = floor(cell);
       // The depth texture compares in the sampler: a lookup returns 1 where the depth less one texel's width is at
       // or in front of the stored depth, and blends the four texels around it.
-      float reference = depth - shadowRadius / shadowDeep / shadowSize;
+      float reference = depth - steep * shadowRadius / shadowDeep / shadowSize;
       if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0)))) return nine(shadowDepths, base, shadowSize, reference);
       float open = 0.0;
       for (int dy = -1; dy <= 1; dy++) {
@@ -448,7 +451,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
       float cosine = dot(n, toSun);
-      float sunlit = shadowed && cosine > 0.0 ? 1.0 - shadows * (1.0 - sunShare(coveredPoint, faceNormal)) : 1.0;
+      // As in graphics.mjs: no shadow on a face turned from the sun, and shadows fade out over the last stretch to edge-on.
+      // The face's own normal: on a smoothed mesh faceNormal is one corner's, which leans toward its neighbors.
+      vec3 flatNormal = cross(dFdx(worldPoint), dFdy(worldPoint));
+      flatNormal = dot(flatNormal, flatNormal) > 0.0 ? normalize(flatNormal) * (dot(flatNormal, faceNormal) < 0.0 ? -1.0 : 1.0) : faceNormal;
+      float edgeOn = dot(flatNormal, toSun);
+      float sunlit = shadowed && cosine > 0.0 && edgeOn > 0.0 ? 1.0 - shadows * min(1.0, edgeOn * 5.0) * (1.0 - sunShare(coveredPoint, flatNormal)) : 1.0;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
       float seen = mapped.z > 0 ? read(shadeMap, sx, sy).r : 1.0;

@@ -1463,6 +1463,37 @@ test('the sun leaves no dark marks where walls and floor meet, and a thin sheet 
   }
 });
 
+// A smooth ball alone, which nothing shades: whatever shadows darken on it is a fault. Near where its lit side ends
+// the sun grazes its faces, and each could shade itself in stripes.
+const rollingScene = (t, shadows, sun) => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+const ball = sphere(40m, 24).smooth().paint("#b0b0b0")
+video Rolling { sequence [sceneShot(scene3d([object3d("ball", ball, point3(0m, 0m, 0m))], perspective(point3(40m, 30m, 60m), point3(0m, 4m, 0m), 50deg), background = "#05060a")
+  .lit(point3(${sun}), sunStrength = 3, skyStrength = 0.2)${shadows ? '.withShadows()' : ''}.graded(1, "none"), 1s)] }
+export Rolling to "rolling.mp4" at 30fps
+`);
+  return at(timeline(root, 'Rolling'), 0);
+};
+const rollingSuns = ['-1m, 0.7m, 0.6m', '1m, 0.5m, 0.2m', '0.3m, 0.45m, -1m'];
+
+test('the sun leaves no stripes where it grazes a smooth ball', t => {
+  for (const sun of rollingSuns) {
+    const marks = darkened(softwarePixels(rollingScene(t, false, sun), 320), softwarePixels(rollingScene(t, true, sun), 320), 320);
+    assert.equal(marks.size, 0, `a sun at ${sun}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+  }
+});
+
+test('WebGL leaves no stripes where the sun grazes a smooth ball either', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const frames = (await offline.render(rollingSuns.flatMap(sun => [rollingScene(t, false, sun), rollingScene(t, true, sun)]))).map(bytes => pngPixels(Buffer.from(bytes)));
+  for (const [index, sun] of rollingSuns.entries()) {
+    const marks = darkened(frames[index * 2], frames[index * 2 + 1], 320);
+    assert.equal(marks.size, 0, `a sun at ${sun}: ${marks.size} pixels darkened with nothing to shadow them, at ${somePlaces(marks)}`);
+  }
+});
+
 test('WebGL leaves no dark marks where walls and floor meet either, unless they pass through each other', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
   t.after(() => offline.close());

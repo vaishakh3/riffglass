@@ -1268,7 +1268,11 @@ export function createGraphics(shapeFilmText, skyTable) {
         bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
         tiling = record.part.repeat;
       }
-      const sunlit = shadow && dot(normal, lit.toSun) > 0 ? 1 - lit.shadows * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
+      // A face turned from the sun whose smoothed normal still catches it lies where the lit side ends: the smoothing
+      // dims it there, and its own shadow would only cut that into facets.
+      const edgeOn = dot(record.normal, lit.toSun);
+      // Within about 12 degrees of edge-on no allowance is enough, so shadows fade out over that last stretch.
+      const sunlit = shadow && dot(normal, lit.toSun) > 0 && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
       let curve = 0;
       if (record.surface) {
@@ -1588,7 +1592,12 @@ export function createGraphics(shapeFilmText, skyTable) {
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
     // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
     function lit(point, normal, pane) {
-      for (const [index, { depths, veil, place, offset, slack }] of maps.entries()) {
+      // A surface the sun grazes changes depth quickly from one cell to the next, so its allowance grows with its
+      // slope to the sun (up to 10 to 1): without it such a surface shades itself in stripes.
+      const facing = Math.abs(dot(normal, toSun));
+      const steep = Math.min(10, Math.sqrt(1 - Math.min(1, facing * facing)) / Math.max(facing, 1e-6));
+      for (const [index, { depths, veil, place, offset, slack: level }] of maps.entries()) {
+        const slack = level * (1 + 1.5 * steep);
         const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
         const [column, row] = [Math.floor(x), Math.floor(y)];
         if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
