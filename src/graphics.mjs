@@ -971,7 +971,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple) {
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = part.opacity;
@@ -1301,11 +1301,51 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       shader.pane = record.opacity < 1;
       shader.mirror = undefined;
+      shader.water = undefined;
       if (record.mirror) {
-        // The mirror's picture is read at this pixel, pushed aside by how far the surface leans, less with distance (as Three.js's Water does).
+        let lean = normal;
         const reach = (0.001 + 1 / (perspective ? Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : z)) * record.mirror.ripple;
-        const column = Math.max(0, Math.min(width - 1, Math.floor(index % width + 0.5 + normal[0] * reach * width)));
-        const row = Math.max(0, Math.min(height - 1, Math.floor(Math.floor(index / width) + 0.5 + normal[2] * reach * height)));
+        if (record.mirror.drift) {
+          // Three.js's Water: four reads of one normal image, each at its own size and drift, make the fine surface,
+          // and the mesh's own lean (its waves) is added to it. stage-gl.mjs does the same in drifted().
+          const column = index % width;
+          const beside = column & 1 ? index - 1 : index + 1;
+          const under = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
+          const steps = [0, 0, 0, 0];
+          if ((column & 1 || column + 1 < width) && under >= 0 && under < owner.length && owner[beside] >= 0 && owner[under] >= 0
+            && records[owner[beside]].part === record.part && records[owner[under]].part === record.part) {
+            for (const [slot, other] of [[0, beside], [2, under]]) {
+              const depth = perspective ? 1 / nearest[other] : -nearest[other];
+              const scale = perspective ? focal / depth : focal;
+              const [dx, dy] = [(other % width + 0.5 - width / 2) / scale, (height / 2 - Math.floor(other / width) - 0.5) / scale];
+              steps[slot] = eye[0] + right[0] * dx + up[0] * dy + forward[0] * depth - point[0];
+              steps[slot + 1] = eye[2] + right[2] * dx + up[2] * dy + forward[2] * depth - point[2];
+            }
+          }
+          const time = (scene.objects.find(object => object.drift !== undefined)?.drift ?? 0) * record.mirror.drift.speed;
+          const sum = [0, 0, 0];
+          const kept = tiling;
+          tiling = [1, 1];
+          const map = record.part.normalMap;
+          const pixels = texturePixels(map);
+          for (const [su, sv, du, dv] of [[103, 103, time / 17, time / 29], [107, 107, time / 19, -time / 31], [8907, 9803, time / 101, time / 97], [1091, 1027, -time / 109, time / 113]]) {
+            // Three.js holds an image's first row at the bottom, so the image is read turned over.
+            readTexel(texel, map, pixels, point[0] / su + du, -(point[2] / sv + dv), true, texelSpread(map, steps[0] / su, -steps[1] / sv, steps[2] / su, -steps[3] / sv));
+            for (let channel = 0; channel < 3; channel++) sum[channel] += texel[channel] / 255;
+          }
+          tiling = kept;
+          lean = [(sum[0] * 0.5 - 1) * 1.5 + normal[0], sum[2] * 0.5 - 1 + normal[1] - 1, (sum[1] * 0.5 - 1) * 1.5 + normal[2]];
+          const size = Math.hypot(...lean);
+          lean = lean.map(value => value / size);
+          // Where the mirror's picture holds no surface, the sky along the mirrored line of sight shows.
+          const ray = perspective ? [0, 1, 2].map(axis => (point[axis] - eye[axis]) / z + right[axis] * lean[0] * reach * width / focal - up[axis] * lean[2] * reach * height / focal) : [...forward];
+          ray[1] = Math.abs(ray[1]);
+          const long = Math.hypot(...ray);
+          shader.water = { lean, ray: ray.map(value => value / long), glitter: rgba(record.mirror.drift.glitter).slice(0, 3).map(code => linear[code]) };
+        }
+        // The mirror's picture is read at this pixel, pushed aside by how far the surface leans, less with distance (as Three.js's Water does).
+        const column = Math.max(0, Math.min(width - 1, Math.floor(index % width + 0.5 + lean[0] * reach * width)));
+        const row = Math.max(0, Math.min(height - 1, Math.floor(Math.floor(index / width) + 0.5 + lean[2] * reach * height)));
         const at = row * width + column;
         const scale = 1 / (lit.exposure ?? 1);
         shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
@@ -2076,8 +2116,24 @@ export function createGraphics(shapeFilmText, skyTable) {
           skyAt(matteSky, normal[0], normal[1], normal[2], -1);
           skyAt(shineSky, twice * normal[0] - toEye[0], twice * normal[1] - toEye[1], twice * normal[2] - toEye[2], shineLevel(roughness));
         }
-        color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
-          + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
+        if (shade.water) {
+          // Three.js's Water: a matte share lit by the glitter's light and the water's own color seen from above, and a
+          // mirrored share with a tight glint of the sun, mixed by how squarely the fine surface is seen.
+          const { lean, ray, glitter } = shade.water;
+          if (image) skyAt(shineSky, ray[0], ray[1], ray[2], 0);
+          const turn = 2 * dot(light.toSun, lean);
+          const spark = Math.max(0, dot(toEye, [0, 1, 2].map(axis => turn * lean[axis] - light.toSun[axis]))) ** 100 * 2;
+          const matte = Math.max(0, dot(light.toSun, lean)) * 0.5;
+          const theta = Math.max(0, dot(toEye, lean));
+          const mirrored = 0.02 + 0.98 * (1 - theta) ** 5;
+          color = albedo.map((value, channel) => {
+            const dull = glitter[channel] * matte * 0.3 + theta * value;
+            return dull + (reflected(channel, image ? shineSky[channel] : sky[channel]) + glitter[channel] * spark - dull) * mirrored;
+          });
+        } else {
+          color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
+            + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
+        }
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);
@@ -2097,7 +2153,7 @@ export function createGraphics(shapeFilmText, skyTable) {
             color[channel] += (albedo[channel] * (1 - metallic) * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
         };
-        if (facing > 0) direct(light.toSun, dot(normal, light.toSun), sun, facing);
+        if (facing > 0 && !shade.water) direct(light.toSun, dot(normal, light.toSun), sun, facing);
         for (const lamp of lamps) {
           const reaching = lampLight(lamp, point);
           const cosine = dot(normal, toLamp);

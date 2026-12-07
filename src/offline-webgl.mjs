@@ -252,7 +252,7 @@ export async function openOfflineWebGL(width, height, executablePath) {
             if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
             const id = meshIds.get(mesh);
             used.set(id, mesh);
-            return { id: name, mesh: id, position, yaw, scale, ...(rest && { wave }) };
+            return { id: name, mesh: id, position, yaw, scale, ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
           }),
         })) : shots.map(scene => {
           const game = scene.game;
