@@ -1123,6 +1123,13 @@ test('a shown sky image is drawn behind the scene along each line of sight', t =
   assert.deepEqual(corners(softwarePixels(lookScene(t, { look: skyLook(flat, ', 0.5, true, 1'), view: wide }))).map(corner => [...corner]), corners(open).map(corner => [...corner]));
   assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, true, 1.5') }), { code: 'RG308', message: /blurred by 0 to 1/ });
   assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, false, 0.5') }), { code: 'RG308', message: /Only a shown/ });
+  // Shown at its own strength: the backdrop is that of the image lit at that strength, the scene in front is unchanged.
+  const [apart, dim, bright] = [', 2, true, 0, 0.5', ', 0.5, true', ', 2, true'].map(look => softwarePixels(lookScene(t, { look: skyLook(banded, look), view: wide })));
+  for (const y of [2, 20, 40]) assert.deepEqual(apart(2, y), dim(2, y));
+  assert.notDeepEqual(dim(2, 2), bright(2, 2));
+  assert.deepEqual(apart(80, 100), bright(80, 100));
+  assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, false, 0, 0.5') }), { code: 'RG308', message: /Only a shown/ });
+  assert.throws(() => lookScene(t, { look: skyLook(banded, ', 1, true, 0, 17') }), { code: 'RG308', message: /shown at/ });
 });
 
 test('WebGL draws a sky image as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
@@ -1137,6 +1144,7 @@ test('WebGL draws a sky image as the software renderer does', { skip: !process.e
       view: 'perspective(point3(3m, 4m, 6m), point3(0m, 0m, 0m), 45deg)' }),
     // Shown behind the scene: through a perspective view, with bloom and a tone curve, and through an orthographic view.
     lookScene(t, { look: skyLook(cloudy, ', 1.5, true'), metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' }),
+    lookScene(t, { look: skyLook(cloudy, ', 1.5, true, 0, 0.6'), metal: 1, rough: 0.05, view: 'perspective(point3(3m, 1.5m, 6m), point3(0m, 0.5m, 0m), 60deg)' }),
     lookScene(t, { look: `${skyLook(cloudy, ', 4, true')}.graded(1.2, "aces").withBloom(0.8, 0.6)`, metal: 1, rough: 0.05, view: 'perspective(point3(-3m, 1m, 5m), point3(0m, 0.5m, 0m), 70deg)' }),
     lookScene(t, { look: skyLook(cloudy, ', 1, true'), metal: 0, rough: 1 }),
     // Shown blurred.
