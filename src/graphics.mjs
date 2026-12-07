@@ -2314,7 +2314,8 @@ export function createGraphics(shapeFilmText, skyTable) {
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
     shade.backdrop = (out, x, y, z) => {
       skyAt(out, x, y, z, light.image.blur ? shineLevel(light.image.blur) : 0);
-      const shown = tone([out[0] * exposure, out[1] * exposure, out[2] * exposure]);
+      const lift = exposure * (light.image.shownAt ?? light.image.strength) / light.image.strength;
+      const shown = tone([out[0] * lift, out[1] * lift, out[2] * lift]);
       for (let channel = 0; channel < 3; channel++) out[channel] = Math.max(0, Math.min(255, Math.round(srgb(shown[channel]))));
       return out;
     };

@@ -758,15 +758,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform vec2 frame;
     uniform bool perspective;
     uniform float skyBlur;
+    uniform float skyShownAt;
     vec3 skyShown() {
       vec2 across = gl_FragCoord.xy / frame * 2.0 - 1.0;
       vec3 d = perspective ? normalize(forward + right * across.x / projection.x + up * across.y / projection.y) : forward;
       vec2 at = vec2(abs(d.x) + abs(d.z) < 1e-6 ? 0.5 : atan(d.x, -d.z) / 6.283185307179586 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
       vec3 seen = textureLod(skyImage, at, skyBlur).rgb;
-      return clamp(toneMap(skyLight * seen * exposure), 0.0, 1.0);
+      return clamp(toneMap(skyLight * seen * exposure * skyShownAt), 0.0, 1.0);
     }
   `;
-  const skyNames = ['skyImage', 'skyLight', 'exposure', 'forward', 'right', 'up', 'projection', 'frame', 'perspective', 'tone', 'skyBlur'];
+  const skyNames = ['skyImage', 'skyLight', 'exposure', 'forward', 'right', 'up', 'projection', 'frame', 'perspective', 'tone', 'skyBlur', 'skyShownAt'];
   const backdropFragment = `#version 300 es
     precision highp float;
     precision highp sampler2D;
@@ -1201,6 +1202,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform2f(names.frame, canvas.width, canvas.height);
       gl.uniform1i(names.perspective, perspective ? 1 : 0);
       gl.uniform1i(names.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
+      gl.uniform1f(names.skyShownAt, (light.image.shownAt ?? light.image.strength) / light.image.strength);
       // Mirrors shineLevel() in graphics.mjs: a blurred backdrop reads the level a surface that rough would.
       const at = (light.image.blur ?? 0) * 16;
       const step = Math.min(15, Math.floor(at));

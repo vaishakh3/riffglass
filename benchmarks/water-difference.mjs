@@ -15,7 +15,7 @@ const [width, height] = [1280, 720];
 mkdirSync(out, { recursive: true });
 // Three.js reads the sky's middle toward +x and Riffglass toward -z, so the scene stands a quarter turn round: Three.js's (x, y, z) is (z, y, -x) here.
 // Its sun of 4 is 4/π here, its water (metalness 0.9, roughness 0, opacity 0.8) and border (a ring of four round bars) are as there.
-// Its sky lights at 1.25 and is shown at 1; here one strength does both, so the backdrop is a quarter brighter than Three.js's.
+// Its sky lights at 1.25 and is shown at 1, as here.
 const source = `input sky: Texture = skyFile("sky.hdr")
 const water = sheet(6m, 6m, 8, 8).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)
 const bar = extrude([point2(0.1000m, 0.0000m), point2(0.0866m, 0.0500m), point2(0.0500m, 0.0866m), point2(0.0000m, 0.1000m), point2(-0.0500m, 0.0866m), point2(-0.0866m, 0.0500m), point2(-0.1000m, 0.0000m), point2(-0.0866m, -0.0500m), point2(-0.0500m, -0.0866m), point2(-0.0000m, -0.1000m), point2(0.0500m, -0.0866m), point2(0.0866m, -0.0500m)], 5.94m).smooth().paint("#908877").material(0.0, 0.2)
@@ -28,7 +28,7 @@ const stage = scene3d([
     object3d("e", bar, at = point3(0m, 0m, 2.97m), yaw = 90deg)
 ], view)
     .lit(point3(1.4m, 2.6m, 1m), "#ffffff", 1.2732, "#ffffff", 1)
-    .withSkyImage(sky, 1.25, true, 0.3)
+    .withSkyImage(sky, 1.25, true, 0.3, 1)
     .graded(0.5, "aces")
 video Pool { sequence [sceneShot(stage, duration = 1s)] }
 export Pool to "pool.mp4" at 30fps

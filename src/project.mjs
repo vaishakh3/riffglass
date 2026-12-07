@@ -272,8 +272,8 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
       const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value),
-        image: value => value && typeof value === 'object' && ['strength,texture', 'shown,strength,texture', 'blur,shown,strength,texture'].includes(Object.keys(value).sort().join()) && (value.shown === undefined || value.shown === true) &&
-          (value.blur === undefined || value.blur > 0 && value.blur <= 1) &&
+        image: value => value && typeof value === 'object' && ['strength,texture', 'shown,strength,texture', 'blur,shown,strength,texture', 'shown,shownAt,strength,texture', 'blur,shown,shownAt,strength,texture'].includes(Object.keys(value).sort().join()) && (value.shown === undefined || value.shown === true) &&
+          (value.blur === undefined || value.blur > 0 && value.blur <= 1) && (value.shownAt === undefined || value.shownAt > 0 && value.shownAt <= (skyIds.has(value.texture) ? 4 : 16)) &&
           allTextureIds.has(value.texture) && value.strength > 0 && value.strength <= (skyIds.has(value.texture) ? 4 : 16),
         exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
