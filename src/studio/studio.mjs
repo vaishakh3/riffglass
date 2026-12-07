@@ -1054,7 +1054,11 @@ function showControls() {
     const reset = make('button', 'Reset', 'plain-button');
     reset.type = 'button';
     reset.setAttribute('aria-label', `Reset ${control.label} to the source value`);
+    // Reset sits beside the note it answers; in the row of actions it pushed their names onto two lines.
+    const unapplied = make('div', undefined, 'control-unapplied-row');
+    unapplied.append(note, reset);
     const mark = kept => {
+      unapplied.hidden = !kept;
       reset.hidden = !kept;
       note.textContent = kept ? `Not applied. The source has ${control.kind === 'string' ? JSON.stringify(control.value) : control.value}${control.kind === 'number' ? control.unit : ''}.` : '';
       note.hidden = !kept;
@@ -1069,7 +1073,7 @@ function showControls() {
       mark(false);
     }
     form.addEventListener('input', () => mark(keepControlDraft(selected.name, control, read())));
-    form.append(note);
+    form.append(unapplied);
     reset.addEventListener('click', () => {
       if (control.kind === 'boolean') input.checked = control.value;
       else for (const field of form.querySelectorAll('input, textarea')) field.value = control.value;
@@ -1084,7 +1088,7 @@ function showControls() {
     const preview = make('button', 'Preview change');
     preview.type = 'submit';
     preview.disabled = control.readOnly;
-    actions.append(link, reset, preview);
+    actions.append(link, preview);
     form.append(actions);
     form.addEventListener('submit', event => {
       event.preventDefault();

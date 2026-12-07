@@ -285,6 +285,9 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .control-label,.control-value,.control-actions {display:flex; gap:8px; align-items:center; justify-content:space-between}
 .control-label label {font-weight:650; overflow-wrap:anywhere}
 .control-description {color:var(--muted)}
+.control-unapplied-row:not([hidden]) {display:flex; gap:8px; align-items:center; justify-content:space-between}
+.control-unapplied-row p {margin:0; overflow-wrap:anywhere}
+.control-unapplied-row button {flex:none; min-height:29px}
 .control-value input:not([type="checkbox"]),.control-value textarea {width:100%; min-width:0; padding:5px 7px; background:var(--base); border:1px solid var(--edge); border-radius:4px}
 .control-value textarea {min-height:70px; resize:vertical}
 .control-form input[type="range"] {width:100%; margin:3px 0; accent-color:var(--accent)}
