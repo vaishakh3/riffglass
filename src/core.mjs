@@ -383,19 +383,45 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
   // Daylight for a sun direction: the Preetham model as the Three.js `Sky` object computes it, sun disc included, one
   // pixel per direction of a full turn across and straight up to straight down, in a sky file's bytes.
-  function bakeSky(width, height, sun, turbidity, rayleigh, haze) {
+  // The sky Three.js's Sky object draws (examples/jsm/objects/Sky.js, r187), as light for each direction of a full turn.
+  function bakeSky(width, height, sun, turbidity, rayleigh, haze, coverage) {
     const pixels = new Uint8Array(width * height * 4);
-    const cutoff = 1.6110731556870734;
-    const sunLight = 1000 * Math.max(0, 1 - Math.exp(-((cutoff - Math.acos(Math.max(-1, Math.min(1, sun[1])))) / 1.5)));
+    const sunLight = 1000 * Math.max(0, 1 - Math.exp(-((1.6110731556870734 - Math.acos(Math.max(-1, Math.min(1, sun[1])))) / 1.5)));
     const fade = 1 - Math.max(0, Math.min(1, 1 - Math.exp(sun[1] / 450000)));
     const betaR = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5].map(value => value * (rayleigh - (1 - fade)));
     const betaM = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14].map(value => 0.434 * 0.2 * turbidity * 10e-18 * value * haze);
     const g = 0.8;
     const low = Math.max(0, Math.min(1, (1 - sun[1]) ** 5));
-    // The sun's disc is about half a pixel wide here, so it is drawn a pixel wide with the same light in all.
-    const rim = Math.cos(1.5 * Math.PI / height);
-    const core = Math.cos(0.5 * Math.PI / height);
-    const power = 1 / (1.2 + 1.2 * fade);
+    // The sun's disc is half a degree across, less than a pixel here: it is drawn a pixel and a half wide and that much dimmer.
+    const pixel = Math.PI / height;
+    const [rim, core] = [Math.cos(1.25 * pixel), Math.cos(0.25 * pixel)];
+    const dimmed = Math.min(1, (0.00930842 / (0.75 * pixel)) ** 2);
+    const fract = value => value - Math.floor(value);
+    const clamp = value => Math.max(0, Math.min(1, value));
+    const smooth = (from, to, value) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
+    const gradient = (x, y) => {
+      let [a, b, c] = [fract(x * 0.1031), fract(y * 0.103), fract(x * 0.0973)];
+      const dot = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+      [a, b, c] = [a + dot, b + dot, c + dot];
+      return [fract((a + b) * c) * 2 - 1, fract((a + c) * b) * 2 - 1];
+    };
+    const noise = (x, y) => {
+      const [ix, iy] = [Math.floor(x), Math.floor(y)];
+      const [fx, fy] = [x - ix, y - iy];
+      const [ux, uy] = [fx, fy].map(f => f * f * f * (f * (f * 6 - 15) + 10));
+      const corner = (cx, cy) => { const [gx, gy] = gradient(ix + cx, iy + cy); return gx * (fx - cx) + gy * (fy - cy); };
+      const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
+      return (a + (b - a) * ux + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy) * 1.6;
+    };
+    const billows = (x, y) => {
+      let [result, amplitude] = [0, 1];
+      for (let octave = 0; octave < 4; octave++) {
+        result += amplitude * noise(x, y);
+        amplitude *= 0.5;
+        [x, y] = [x * 2, y * 2];
+      }
+      return result;
+    };
     for (let row = 0; row < height; row++) {
       const lift = (0.5 - (row + 0.5) / height) * Math.PI;
       for (let column = 0; column < width; column++) {
@@ -406,14 +432,38 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const toward = direction[0] * sun[0] + direction[1] * sun[1] + direction[2] * sun[2];
         const rayleighPhase = 0.05968310365946075 * (1 + (toward * 0.5 + 0.5) ** 2);
         const hazePhase = 0.07957747154594767 * (1 - g * g) / (1 - 2 * g * toward + g * g) ** 1.5;
-        const disc = Math.max(0, Math.min(1, (toward - rim) / (core - rim)));
+        const disc = clamp((toward - rim) / (core - rim)) * dimmed;
+        // Clouds lie on a plane overhead; where the noise rises above the coverage, the sky's own light shades them.
+        let [cloud, alpha, shade, silver, edge] = [false, 0, 0, 0, 0];
+        if (coverage > 0 && direction[1] > 0) {
+          const [cx, cz] = [direction[0] / (direction[1] * 0.55) * 0.0002, direction[2] / (direction[1] * 0.55) * 0.0002];
+          const density = clamp(billows(cx * 1000, cz * 1000) * 0.7 + 0.5);
+          const threshold = 1 - clamp(coverage + (noise(cx * 300, cz * 300) * 0.37) * 0.6);
+          const mask = smooth(threshold, threshold + 0.3, density);
+          const horizon = smooth(0, 0.06, direction[1]);
+          const depth = Math.max(0, density - threshold);
+          const beer = Math.exp(depth * -4);
+          cloud = true;
+          shade = 0.45 + 0.55 * clamp(beer * (1 - beer * beer) * 2.6);
+          silver = Math.max(0, Math.min(3, 0.51 / (1.49 - toward * 1.4) ** 1.5));
+          edge = mask * horizon * (1 - mask * horizon) * 4;
+          alpha = (1 - Math.exp(depth * 0.4 * -12)) * horizon;
+        }
+        const day = Math.max(smooth(-0.08, 0.3, sun[1]), 0.03);
         const at = (row * width + column) * 4;
         const light = [0, 1, 2].map(channel => {
           const through = Math.exp(-(betaR[channel] * 8400 * inverse + betaM[channel] * 1250 * inverse));
           const share = sunLight * (betaR[channel] * rayleighPhase + betaM[channel] * hazePhase) / (betaR[channel] + betaM[channel]);
           const scattered = (share * (1 - through)) ** 1.5 * (1 + low * ((share * through) ** 0.5 - 1));
-          const seen = 0.1 * through + sunLight * 19000 * through * disc * disc * (3 - 2 * disc);
-          return ((scattered + seen) * 0.04 + [0, 0.0003, 0.00075][channel]) ** power;
+          const tint = [0, 0.0003, 0.00075][channel];
+          let seen = (scattered + 0.1 * through) * 0.04 + 760 * disc * Math.min(sunLight * through, 80) + tint;
+          if (cloud) {
+            const lit = sunLight * through * 0.22 * 0.04;
+            const colored = (scattered * 0.04 + tint + lit * shade + lit * silver * edge * 0.6) * day;
+            seen -= 0.1 * through * 0.04 * alpha;
+            seen += (seen + (colored - seen) * through - seen) * alpha;
+          }
+          return Math.max(0, seen);
         });
         const most = Math.max(...light);
         if (!(most > 1e-32)) continue;
@@ -1367,9 +1417,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(b >= 1 && b <= 20)) fault('RG308', 'Sky turbidity must be from 1 to 20.', loc);
           if (!(c >= 0 && c <= 4)) fault('RG308', 'Sky rayleigh must be from 0 to 4.', loc);
           if (!(d >= 0 && d <= 0.1)) fault('RG308', 'Sky haze must be from 0 to 0.1.', loc);
+          if (!(e >= 0 && e <= 1)) fault('RG308', 'Sky clouds must be from 0 to 1.', loc);
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           const sun = [a.x / length, a.y / length, a.z / length];
-          const texture = host.bakeTexture(`baked/daylight-${[b, c, d, ...sun].map(value => Math.round(value * 1e4)).join('-')}`, 512, () => bakeSky(512, 256, sun, b, c, d), loc, 256);
+          const texture = host.bakeTexture(`baked/daylight-${[b, c, d, e, ...sun].map(value => Math.round(value * 1e4)).join('-')}`, 1024, () => bakeSky(1024, 512, sun, b, c, d, e), loc, 512);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
         }

@@ -48,7 +48,7 @@ export const builtins = {
   meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
   viewFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'View3D', effect: 'view-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
-  daylight: { params: [parameter('sunFrom', 'Point3'), parameter('turbidity', 'Float', 10), parameter('rayleigh', 'Float', 2), parameter('haze', 'Float', 0.005)], result: 'Texture', effect: 'texture-input' },
+  daylight: { params: [parameter('sunFrom', 'Point3'), parameter('turbidity', 'Float', 10), parameter('rayleigh', 'Float', 2), parameter('haze', 'Float', 0.005), parameter('clouds', 'Float', 0)], result: 'Texture', effect: 'texture-input' },
   skyFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   occlusion: { params: [parameter('mesh', 'Mesh'), parameter('size', 'Int', 64)], result: 'Texture', effect: 'texture-input' },
   checker: { params: [parameter('size', 'Int', 64), parameter('cells', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
