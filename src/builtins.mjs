@@ -145,6 +145,9 @@ export const builtins = {
   ripple: { params: [
     parameter('at', 'Point3'), parameter('start', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2), parameter('speed', 'Float', 2), parameter('fade', 'Time', 3),
   ], result: 'Wave' },
+  wake: { params: [
+    parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('start', 'Time'), parameter('duration', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2),
+  ], result: 'Wave' },
   wave: { params: [
     parameter('length', 'Length'), parameter('height', 'Length'), parameter('toward', 'Angle', 0), parameter('steep', 'Float', 0.5), parameter('speed', 'Float', 0),
   ], result: 'Wave' },
@@ -209,6 +212,7 @@ export const meshMethods = {
   withShape: { params: [parameter('name', 'String'), parameter('shape', 'Mesh')], result: 'Mesh' },
   shaped: { params: [parameter('name', 'String'), parameter('amount', 'Float', 1)], result: 'Mesh' },
   waving: { params: [parameter('waves', 'List<Wave>')], result: 'Mesh' },
+  stepped: { params: [parameter('drops', 'List<Wave>'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('speed', 'Float', 2), parameter('fade', 'Time', 4)], result: 'Mesh' },
   walled: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('bounces', 'Int', 1)], result: 'Mesh' },
   raised: { params: [parameter('height', 'Length'), parameter('cells', 'Int', 4), parameter('seed', 'Int', 0), parameter('layers', 'Int', 4), parameter('ridged', 'Bool', false)], result: 'Mesh' },
   mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },

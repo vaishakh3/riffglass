@@ -1692,6 +1692,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(fade > 0 && fade <= 3600)) fault('RG302', 'A ripple fades over more than 0s and at most an hour.', loc);
           return { k: 2 * Math.PI / d, amplitude: c / 2, x: a.x, z: a.z, start, speed: e, width: d * 1.5, fade };
         }
+        case 'wake': {
+          const [start, lasts] = [c, d].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!(start >= 0)) fault('RG302', 'A wake starts at 0s or later.', loc);
+          if (!(lasts > 0 && lasts <= 3600)) fault('RG302', 'A wake lasts more than 0s and at most an hour.', loc);
+          if (!(e > 0 && e <= 100)) fault('RG302', 'A wake is above 0m and at most 100m high.', loc);
+          if (!(f >= 0.01 && f <= 10_000)) fault('RG302', 'A wake is 0.01m to 10000m long.', loc);
+          return { x: a.x, z: a.z, toX: b.x, toZ: b.z, start, lasts, amplitude: e / 2, reach: f / 2 };
+        }
         case 'wave': {
           if (!(a >= 0.01 && a <= 10_000)) fault('RG302', 'A wave is 0.01m to 10000m long.', loc);
           if (!(b >= 0 && b <= a / 4)) fault('RG302', 'A wave is at most a quarter as high as it is long.', loc);
@@ -1936,12 +1944,28 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'waving': {
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
+          if (a.some(wave => wave.lasts !== undefined)) fault('RG302', 'A wake() is left on stepped water only: give it to stepped().', node.loc);
           // Each wave pinches toward its crest by its steepness; shared out so that all together never fold the surface.
           const waves = a.map(({ steep, ...wave }) => wave.start !== undefined ? wave : { ...wave, pinch: steep / (wave.k * a.length) });
           return target.map(({ walls, ...part }) => ({ ...part, waves }));
         }
+        case 'stepped': {
+          const [width, depth, fade] = [b, c, e].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (a.length < 1 || a.length > 16) fault('RG302', 'Stepped water takes 1 to 16 drops and wakes.', node.loc);
+          if (a.some(wave => wave.start === undefined)) fault('RG302', 'Stepped water takes ripple() drops and wake() only; a wave() belongs to waving().', node.loc);
+          if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
+          if (target.some(part => part.waves)) fault('RG302', 'This mesh already has waves.', node.loc);
+          if (![width, depth].every(side => side >= 0.01 && side <= 10_000) || Math.max(width, depth) > Math.min(width, depth) * 64) fault('RG302', 'Stepped water is 0.01m to 10000m each way, and at most 64 times as long as it is wide.', node.loc);
+          if (!(d > 0 && d <= 1000)) fault('RG302', 'Stepped water carries its waves at above 0 and at most 1000 meters a second.', node.loc);
+          if (!(fade > 0 && fade <= 3600)) fault('RG302', 'Stepped water calms over more than 0s and at most an hour.', node.loc);
+          if (a.some(({ x, z, toX = x, toZ = z }) => Math.max(Math.abs(x), Math.abs(toX)) > width / 2 || Math.max(Math.abs(z), Math.abs(toZ)) > depth / 2)) fault('RG302', 'A drop falls, and a wake runs, between the walls.', node.loc);
+          // A drop is a bump as wide as its ripple is long; its own speed and fade give way to the water's.
+          const drops = a.map(({ x, z, start, amplitude, toX, toZ, lasts, reach, k }) => lasts !== undefined ? { x, z, toX, toZ, start, lasts, amplitude, reach } : { x, z, start, amplitude: amplitude * 2, reach: Math.PI / k });
+          return target.map(part => ({ ...part, waves: [{ pool: { width, depth, speed: d, fade } }, ...drops] }));
+        }
         case 'walled': {
           const [width, depth] = [a, b].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (target.some(part => part.waves?.[0]?.pool)) fault('RG302', 'Stepped water has its walls already.', node.loc);
           if (!target.every(part => part.waves?.some(wave => wave.start !== undefined))) fault('RG302', 'walled() follows waving() with a ripple(): only a ripple bounces off walls.', node.loc);
           if (target.some(part => part.walls)) fault('RG302', 'This water already has walls.', node.loc);
           if (![width, depth].every(side => side >= 0.01 && side <= 10_000)) fault('RG302', 'Walls stand 0.01m to 10000m apart.', node.loc);
