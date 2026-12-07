@@ -37,10 +37,10 @@ jobs:
       - name: Stage budgets
         if: matrix.node == 24
         run: npm run benchmark:stages -- --check
-      - name: Delivery memory budget
+      - name: Delivery memory and time budget
         if: matrix.node == 24
         run: npm run benchmark:memory -- --check
-      - name: 4K delivery memory budget
+      - name: 4K delivery memory and time budget
         if: matrix.node == 24
         run: npm run benchmark:memory -- --check --preset 4k
       - name: WebGL delivery memory and time budget
