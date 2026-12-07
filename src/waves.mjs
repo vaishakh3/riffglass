@@ -1,5 +1,8 @@
 // A solid part given waves, as it stands at a time: a ripple lifts points in a spreading ring; each wave moves a point up and down by half its height and, by
 // its steepness, toward the crest (a Gerstner wave). A part that lies flat and faces up gets the waves' own normals.
+// Stepped water (a first wave holding `pool`) is instead a grid of heights stepped through time from 0 by the wave equation:
+// each drop is laid on it at its start, a wake along its path, and the grid's edges are walls the water bounces off.
+// The last grid reached is kept, so a later time steps on from it and an earlier one starts again.
 // Self-contained, so the WebGL delivery page can run it on the mesh at rest instead of receiving every frame's points.
 export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shapeClips: ___, ...part }, seconds) {
   const flat = polygons.every(polygon => polygon.every(point => Math.abs(point[1] - polygon[0][1]) < 1e-9) &&
@@ -7,13 +10,93 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
   const low = [Infinity, Infinity, Infinity];
   const high = [-Infinity, -Infinity, -Infinity];
   const normals = [];
+  const pool = waves[0]?.pool;
+  let level;
+  if (pool) {
+    const { width, depth, speed, fade } = pool;
+    const cell = Math.max(width, depth) / 256;
+    const [across, along] = [Math.max(2, Math.round(width / cell)), Math.max(2, Math.round(depth / cell))];
+    // Half a cell a step: well inside what keeps the stepping stable.
+    const tick = cell / speed / 2;
+    const kept = globalThis.riffglassPools ??= new Map();
+    const key = JSON.stringify(waves);
+    let state = kept.get(key);
+    const wanted = Math.max(0, seconds) / tick;
+    if (!state || state.steps > Math.floor(wanted) + 1) {
+      state = { steps: 0, now: new Float64Array(across * along), before: new Float64Array(across * along), next: new Float64Array(across * along) };
+      if (kept.size >= 4) kept.delete(kept.keys().next().value);
+      kept.set(key, state);
+    }
+    const hold = Math.exp(-2 * tick / fade);
+    // A round bump of water `amount` high at its middle and `reach` wide from there, added without any motion of its own.
+    const bump = (bx, bz, reach, amount) => {
+      const [c0, c1, r0, r1] = [(bx - reach + width / 2) / cell - 0.5, (bx + reach + width / 2) / cell - 0.5, (bz - reach + depth / 2) / cell - 0.5, (bz + reach + depth / 2) / cell - 0.5];
+      for (let row = Math.max(0, Math.ceil(r0)); row <= Math.min(along - 1, Math.floor(r1)); row++) {
+        for (let column = Math.max(0, Math.ceil(c0)); column <= Math.min(across - 1, Math.floor(c1)); column++) {
+          const far = Math.hypot((column + 0.5) * cell - width / 2 - bx, (row + 0.5) * cell - depth / 2 - bz) / reach;
+          if (far >= 1) continue;
+          const more = amount * (Math.cos(far * Math.PI) + 1) / 2;
+          state.now[row * across + column] += more;
+          state.before[row * across + column] += more;
+        }
+      }
+    };
+    while (state.steps < Math.floor(wanted) + 1) {
+      const [from, to] = [state.steps * tick, (state.steps + 1) * tick];
+      const { now, before, next } = state;
+      for (let row = 0; row < along; row++) {
+        for (let column = 0; column < across; column++) {
+          const at = row * across + column;
+          const [up, down, left, right] = [row > 0 ? across : 0, row < along - 1 ? across : 0, column > 0 ? 1 : 0, column < across - 1 ? 1 : 0];
+          // The nine cells about this one, weighed so that waves run alike in every direction.
+          const around = grid => (4 * (grid[at - up] + grid[at + down] + grid[at - left] + grid[at + right]) + grid[at - up - left] + grid[at - up + right] + grid[at + down - left] + grid[at + down + right] - 20 * grid[at]) / 6;
+          const bend = around(now);
+          // Its motion is evened out a little with its neighbors', which calms the ripples a cell or two long that the grid cannot carry.
+          next[at] = now[at] + (now[at] - before[at]) * hold + bend / 4 + (bend - around(before)) * 0.08;
+        }
+      }
+      [state.now, state.before, state.next] = [next, now, before];
+      state.steps++;
+      for (let index = 1; index < waves.length; index++) {
+        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts } = waves[index];
+        if (lasts === undefined) {
+          if (start >= from && start < to) bump(wx, wz, reach, amplitude);
+        } else if (to > start && from < start + lasts) {
+          // A wake: its maker presses a hollow into the water where it comes to and fills the one where it was, so no water is gained or lost.
+          const place = time => {
+            const share = Math.min(1, Math.max(0, (time - start) / lasts));
+            return [wx + (toX - wx) * share, wz + (toZ - wz) * share];
+          };
+          if (from > start) bump(...place(from), reach, amplitude);
+          if (to < start + lasts) bump(...place(to), reach, -amplitude);
+        }
+      }
+    }
+    // Between the two last grids for the time between their steps, and between cells for the place between their middles.
+    const between = wanted - (state.steps - 1);
+    level = (x, z) => {
+      // A place past a wall reads the water as far inside it, so the water does not lean across the wall.
+      const inside = (place, side) => Math.abs(place) > side / 2 ? Math.sign(place) * Math.max(0, side - Math.abs(place)) : place;
+      const [gx, gz] = [Math.min(across - 1, Math.max(0, (inside(x, width) + width / 2) / cell - 0.5)), Math.min(along - 1, Math.max(0, (inside(z, depth) + depth / 2) / cell - 0.5))];
+      const [column, row] = [Math.min(across - 2, Math.floor(gx)), Math.min(along - 2, Math.floor(gz))];
+      const [fx, fz, at] = [gx - column, gz - row, row * across + column];
+      const read = grid => (grid[at] * (1 - fx) + grid[at + 1] * fx) * (1 - fz) + (grid[at + across] * (1 - fx) + grid[at + across + 1] * fx) * fz;
+      return read(state.before) * (1 - between) + read(state.now) * between;
+    };
+    level.cell = cell;
+  }
   const moved = polygons.map(polygon => {
     const turned = [];
     normals.push(turned);
     return polygon.map(point => {
       const [x, y, z] = point.map((value, axis) => value + center[axis]);
       let [dx, dy, dz, nx, ny, nz] = [0, 0, 0, 0, 1, 0];
-      for (const { k, amplitude, pinch, rate, x: wx, z: wz, start, speed, width, fade } of waves) {
+      if (level) {
+        dy = level(x, z);
+        nx = (level(x - level.cell, z) - level(x + level.cell, z)) / (2 * level.cell);
+        nz = (level(x, z - level.cell) - level(x, z + level.cell)) / (2 * level.cell);
+      }
+      for (const { k, amplitude, pinch, rate, x: wx, z: wz, start, speed, width, fade } of level ? [] : waves) {
         if (start !== undefined) {
           // A ripple: a ring of crests `width` deep that leaves (wx, wz) at `start`, runs outward at `speed` and dies away over `fade`.
           const age = seconds - start;

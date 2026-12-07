@@ -471,6 +471,78 @@ test('walled() bounces a ripple off straight walls as the rings of drops seen in
   }
 });
 
+test('stepped() works water out step by step: a drop spreads, bounces off the walls, and a wake stirs it', t => {
+  const water = (source, seconds) => {
+    const mesh = sea(t, { sea: source })(seconds).objects[0].mesh;
+    return mesh.flatMap(part => part.polygons.flatMap((polygon, face) => polygon.map((point, corner) => ({ point: point.map((value, axis) => value + part.center[axis]), normal: part.normals[face][corner] }))));
+  };
+  const drop = 'sheet(20m, 20m, 40, 40).stepped([ripple(point3(0m, 0m, 0m), 0s, 0.4m, 2m)], 20m, 20m, 4, 100s)';
+  const height = (points, x, z) => points.find(({ point }) => Math.abs(point[0] - x) < 1e-9 && Math.abs(point[2] - z) < 1e-9).point[1];
+  // At its start the drop is a bump as high as the ripple and as wide as it is long.
+  const first = water(drop, 0);
+  assert.ok(Math.abs(height(first, 0, 0) - 0.4) < 0.01 && height(first, 1.5, 0) === 0, `${height(first, 0, 0)} at the drop`);
+  // After 1.5 s at 4 m/s the ring is 6 m out, the same on every side, and the water beyond it is still.
+  const spread = water(drop, 1.5);
+  let ring = 0;
+  for (const { point: [x, y, z] } of spread) {
+    const reach = Math.hypot(x, z);
+    if (reach > 5 && reach < 7) ring = Math.max(ring, Math.abs(y));
+    if (reach > 8) assert.ok(Math.abs(y) < 2e-3, `${y} at ${reach}m`);
+    assert.ok(Math.abs(y - height(spread, -x, z)) < 1e-9 && Math.abs(y - height(spread, z, x)) < 1e-9, `Not alike on every side at ${x}, ${z}`);
+  }
+  assert.ok(ring > 0.02 && Math.abs(height(spread, 0, 0)) < ring, `The ring stands ${ring} high`);
+  // After 3 s it has met the walls: the water there moves and does not lean across them.
+  const met = water(drop, 3);
+  let tall = 0;
+  for (const { point, normal } of met) {
+    if (Math.abs(point[0] - 10) > 1e-9) continue;
+    tall = Math.max(tall, Math.abs(point[1]));
+    assert.ok(Math.abs(normal[0]) < 1e-9, `The water leans ${normal[0]} across the wall`);
+  }
+  assert.ok(tall > 0.01, `${tall} high at the wall`);
+  // An earlier time after a later one starts again and gives the same water.
+  water(drop, 0.5);
+  assert.deepEqual(water(drop, 1.5), spread);
+  // A wake's maker pushes the water about it as it goes, and leaves none behind or missing once it has stopped.
+  const boat = 'sheet(20m, 20m, 40, 40).stepped([wake(point3(-6m, 0m, 0m), point3(6m, 0m, 0m), 0s, 3s, 0.4m, 2m)], 20m, 20m, 8, 100s)';
+  const stirred = water(boat, 1.5).filter(({ point }) => Math.hypot(point[0], point[2]) < 3).map(({ point }) => Math.abs(point[1]));
+  assert.ok(Math.max(...stirred) > 0.02, `${Math.max(...stirred)} about the maker`);
+  assert.ok(water(boat, 0).every(({ point }) => Math.hypot(point[0] + 6, point[2]) < 1.5 || point[1] === 0));
+  const after = water(boat, 3.5);
+  const mean = after.reduce((sum, { point }) => sum + point[1], 0) / after.length;
+  assert.ok(Math.abs(mean) < 2e-3 && after.some(({ point }) => Math.abs(point[1]) > 0.01), `The water stands ${mean} on average after the wake`);
+  // A floating object rides stepped water: it stands as high as the water under it.
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-stepped-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), `const water = object3d("water", ${drop}, point3(0m, 0m, 0m))
+const stage = scene3d([water, object3d("crate", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0)], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
+video Sea { sequence [sceneShot(stage, duration = 4s)] }
+export Sea to "sea.mp4" at 30fps
+`);
+  const project = loadProject(root);
+  const crate = core.timeline(project.plan(project.target('Sea')).value).sample(core.decimal(1.5)).objects[1];
+  assert.ok(Math.abs(crate.position[1] - 3 - height(spread, 6, 0)) < 1e-9 && Math.abs(crate.position[1] - 3) > 0.01, `The crate stands at ${crate.position[1]}`);
+  for (const [source, message] of [['sheet(4m, 4m).stepped([wave(2m, 0.1m)], 4m, 4m)', /ripple\(\) drops and wake\(\) only/], ['sheet(4m, 4m).stepped([ripple(point3(3m, 0m, 0m), 0s)], 4m, 4m)', /between the walls/],
+    ['sheet(4m, 4m).waving([wake(point3(0m, 0m, 0m), point3(1m, 0m, 0m), 0s, 1s)])', /stepped water only/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m).walled(4m, 4m)', /walls already/],
+    ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m, 0)', /meters a second/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 400m)', /64 times/],
+    ['sheet(4m, 4m).stepped([wake(point3(0m, 0m, 0m), point3(1m, 0m, 0m), 0s, 0s)], 4m, 4m)', /lasts more than 0s/]]) {
+    assert.throws(() => sea(t, { sea: source }), { code: 'RG302', message });
+  }
+});
+
+test('WebGL delivery steps the water in the page and draws the frame the sampled mesh gives', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const at = sea(t, { sea: 'sheet(20m, 20m, 16, 16).stepped([ripple(point3(2m, 0m, 1m), 0s, 1m, 4m), wake(point3(-6m, 0m, 4m), point3(6m, 0m, 2m), 0s, 3s, 1m, 3m)], 20m, 20m, 4)', view: 'perspective(point3(6m, 12m, 22m), point3(0m, 0m, 0m), 55deg)' });
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  // The later time first, so the page must start its water again for the earlier one.
+  const scenes = [at(2.5), at(1)];
+  const inPage = await offline.render(scenes);
+  const sent = await offline.render(scenes.map(scene => ({ ...scene, objects: scene.objects.map(({ waved, wave, ...object }) => object) })));
+  assert.deepEqual(inPage, sent);
+  assert.notDeepEqual(inPage[0], inPage[1]);
+});
+
 test('a floating object rises with the water under it and leans with its slope', t => {
   const source = (float, yaw = '0deg', lift = '3m') => `const water = object3d("sea", sheet(40m, 20m, 8, 4).waving([wave(10m, 1m, 0deg, 0, 2)]), point3(0m, 0m, 0m))
 const stage = scene3d([water, object3d("crate", box(4m, 4m, 4m), point3(1m, ${lift}, 0m), yaw = ${yaw})${float}], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
