@@ -490,6 +490,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
   // `world`, when given, receives every node's world pose, including groups that draw nothing.
   // Levels of detail are chosen against `view`, the camera the picture is drawn from.
+  // A tumbling object's mesh as it stands at a time: turned about its own z axis, then its own x axis.
+  const tumbledAt = new WeakMap();
+  function tumbledMesh(mesh, { pitch, roll }, seconds) {
+    if (!tumbledAt.has(mesh)) tumbledAt.set(mesh, new Map());
+    const made = tumbledAt.get(mesh);
+    const key = `${pitch}/${roll}/${seconds}`;
+    if (!made.has(key)) {
+      if (made.size >= 8) made.delete(made.keys().next().value);
+      const [sx, cx, sz, cz] = [pitch, roll].flatMap(rate => [Math.sin(rate * seconds * Math.PI / 180), Math.cos(rate * seconds * Math.PI / 180)]);
+      const turn = ([x, y, z]) => {
+        [x, y] = [x * cz - y * sz, x * sz + y * cz];
+        return [x, y * cx - z * sx, y * sx + z * cx];
+      };
+      made.set(key, transformed(mesh, turn, true, turn));
+    }
+    return made.get(key);
+  }
+
   function sampleScene(scene, time, world = new Map(), view = scene.view) {
     const objects = [];
     for (const node of scene.nodes) {
@@ -520,8 +538,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
+      if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
       // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && { waved: node.mesh, wave: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
+      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && !node.tumble && { waved: node.mesh, wave: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -2133,6 +2152,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(a > 0 && a <= 64)) fault('RG308', 'Exposure must be above 0 and at most 64.', node.loc);
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);
           return { ...target, light: { ...target.light, exposure: a, tone: b } };
+        }
+        case 'tumbling': {
+          if (!target.mesh) fault('RG308', 'tumbling() needs an object with a mesh, made by object3d().', node.loc);
+          if (target.mesh[0]?.skin) fault('RG308', 'A skinned mesh cannot tumble.', node.loc);
+          if (![a, b].every(rate => Math.abs(rate) <= 3600)) fault('RG308', 'An object tumbles by at most 3600 degrees a second.', node.loc);
+          return { ...target, tumble: { pitch: a, roll: b } };
         }
         case 'shaping': {
           if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);

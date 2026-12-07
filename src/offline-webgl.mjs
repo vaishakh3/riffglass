@@ -136,15 +136,19 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
     return Promise.all(pngs);
   };
 
-  window.renderStageFrames = async (definitions, frames, tiles) => {
+  // Images arrive once, apart from the meshes and lights that use them, which name them by ID.
+  const stageTextures = new Map();
+  const imageFields = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
+  window.renderStageFrames = async (definitions, frames, tiles, textures) => {
+    for (const texture of textures) stageTextures.set(texture.id, texture);
+    for (const [, mesh] of definitions) for (const part of mesh) for (const field of imageFields) if (part[field]) part[field] = stageTextures.get(part[field].ref);
+    for (const { light } of frames) if (light?.image) light.image.texture = stageTextures.get(light.image.texture.ref);
     stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true });
     if (!stage || stage.gl.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
-    const meshes = new Map(definitions.map(([id, mesh]) => [id, stageMeshes.get(id) ?? mesh]));
-    for (const [id, mesh] of meshes) {
-      stageMeshes.delete(id);
-      stageMeshes.set(id, mesh);
-    }
-    while (stageMeshes.size > 256) stageMeshes.delete(stageMeshes.keys().next().value);
+    // A mesh arrives once and is kept while it is among the 256 last used; heldMeshes() below keeps the same list.
+    for (const [id, mesh] of definitions) if (!stageMeshes.has(id)) stageMeshes.set(id, mesh);
+    const meshes = stageMeshes;
+    for (const { objects } of frames) for (const { mesh } of objects) if (!meshes.has(mesh)) throw new Error('The render batch omitted a mesh after it left the page.');
     const captions = await decodeCaptions(tiles);
     const pngs = [];
     for (const { view, background, light, objects, caption, captionTile } of frames) {
@@ -159,6 +163,12 @@ function startOfflinePage(width, height, graphics, createChaseEngine, createWebG
       stage.render({ view, background, light, objects: objects.map(object => ({ ...object, mesh: shown(object) })) });
       pngs.push(picture(stage, caption, captions.get(captionTile)));
     }
+    for (const { objects } of frames) for (const { mesh } of objects) {
+      const kept = stageMeshes.get(mesh);
+      stageMeshes.delete(mesh);
+      stageMeshes.set(mesh, kept);
+    }
+    while (stageMeshes.size > 256) stageMeshes.delete(stageMeshes.keys().next().value);
     return Promise.all(pngs);
   };
 }
@@ -201,6 +211,10 @@ export async function openOfflineWebGL(width, height, executablePath) {
     const definitions = new WeakMap();
     const meshIds = new WeakMap();
     const captionImages = new WeakMap();
+    // The meshes each page holds, as renderStageFrames keeps them: the 256 last used.
+    const heldMeshes = new WeakMap();
+    const heldTextures = new WeakMap();
+    const imageFields = ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
     let nextScene = 0;
     let nextMesh = 0;
     return {
@@ -231,14 +245,14 @@ export async function openOfflineWebGL(width, height, executablePath) {
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
           view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),
-          objects: scene.objects.map(({ waved, wave, ...object }) => {
+          objects: scene.objects.map(({ waved, wave, id: name, position, yaw, scale, ...object }) => {
             // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.
             const rest = waved?.every(part => !part.waves || part.kind === 'solid') ? waved : undefined;
             const mesh = rest ?? object.mesh;
             if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
             const id = meshIds.get(mesh);
             used.set(id, mesh);
-            return { ...object, mesh: id, ...(rest && { wave }) };
+            return { id: name, mesh: id, position, yaw, scale, ...(rest && { wave }) };
           }),
         })) : shots.map(scene => {
           const game = scene.game;
@@ -250,10 +264,46 @@ export async function openOfflineWebGL(width, height, executablePath) {
             ...captionData(scene), eventAge: Number.isFinite(scene.eventAge) ? scene.eventAge : null };
         });
         try {
-          const capture = (destination, frames) => destination.evaluate(
-            ({ used, frames, stage, tiles }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames, tiles),
-            { used: [...used], frames, stage, tiles: [...tiles] },
-          );
+          const capture = async (destination, frames) => {
+            const held = heldMeshes.get(destination) ?? heldMeshes.set(destination, new Map()).get(destination);
+            const needed = stage ? new Set(frames.flatMap(({ objects }) => objects.map(({ mesh }) => mesh))) : undefined;
+            let sent = stage ? [...used].filter(([id]) => needed.has(id) && !held.has(id)) : [...used];
+            // An image goes to a page once; a sky image would otherwise travel with every frame's light.
+            const images = heldTextures.get(destination) ?? heldTextures.set(destination, new Set()).get(destination);
+            const textures = [];
+            const named = texture => {
+              if (!images.has(texture.id)) {
+                images.add(texture.id);
+                textures.push(texture);
+              }
+              return { ref: texture.id };
+            };
+            if (stage) {
+              sent = sent.map(([id, mesh]) => [id, mesh.map(part => imageFields.some(field => part[field])
+                ? { ...part, ...Object.fromEntries(imageFields.filter(field => part[field]).map(field => [field, named(part[field])])) } : part)]);
+              frames = frames.map(frame => frame.light?.image ? { ...frame, light: { ...frame.light, image: { ...frame.light.image, texture: named(frame.light.image.texture) } } } : frame);
+            }
+            // Batches reach a page in the order they are sent, so its list is brought up to date here, before the page answers.
+            if (stage) {
+              for (const { objects } of frames) for (const { mesh } of objects) {
+                held.delete(mesh);
+                held.set(mesh, true);
+              }
+              while (held.size > 256) held.delete(held.keys().next().value);
+            }
+            let pngs;
+            try {
+              pngs = await destination.evaluate(
+                ({ used, frames, stage, tiles, textures }) => (stage ? window.renderStageFrames : window.renderRaceFrames)(used, frames, tiles, textures),
+                { used: sent, frames, stage, tiles: [...tiles], textures },
+              );
+            } catch (error) {
+              heldMeshes.delete(destination);
+              heldTextures.delete(destination);
+              throw error;
+            }
+            return pngs;
+          };
           let pngs;
           if (width * height >= 1280 * 720 && frames.length > 4) {
             if (secondary === undefined) {

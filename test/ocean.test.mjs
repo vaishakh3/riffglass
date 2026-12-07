@@ -154,9 +154,9 @@ function pngPixels(bytes) {
   return (x, y) => [...raw.subarray((y * width + x) * size, (y * width + x) * size + 3)];
 }
 
-const poolSource = ({ pool = '.mirroring(0)', post = 'box(2m, 6m, 2m).paint("#ff4020")', lift = '2m' } = {}) => `const pool = sheet(40m, 40m, 4, 4).paint("#102030").material(0.0, 0.05)${pool}
+const poolSource = ({ pool = '.mirroring(0)', post = 'box(2m, 6m, 2m).paint("#ff4020")', lift = '2m', tumble = '' } = {}) => `const pool = sheet(40m, 40m, 4, 4).paint("#102030").material(0.0, 0.05)${pool}
 const view = perspective(point3(0m, 6m, 20m), point3(0m, 1m, 0m), 50deg)
-const stage = scene3d([object3d("pool", pool, point3(0m, 0m, 0m)), object3d("post", ${post}, point3(0m, ${lift}, 0m)).motion([poseKey(0s, at = point3(0m, ${lift}, 0m)), poseKey(1s, at = point3(4m, ${lift}, 0m))])], view)
+const stage = scene3d([object3d("pool", pool, point3(0m, 0m, 0m)), object3d("post", ${post}, point3(0m, ${lift}, 0m))${tumble}.motion([poseKey(0s, at = point3(0m, ${lift}, 0m)), poseKey(1s, at = point3(4m, ${lift}, 0m))])], view)
     .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#8090a0", 1)
 video Sea { sequence [sceneShot(stage, duration = 1s)] }
 export Sea to "sea.mp4" at 30fps
@@ -228,4 +228,36 @@ test('WebGL draws a mirror as the software renderer does, frame after frame', { 
     assert.ok(worst <= 2, `Frame ${index}: WebGL and software differ by ${worst}`);
     assert.ok(red > 50, `Frame ${index} shows the post's image at ${red} pixels`);
   }
+});
+
+test('a tumbling object turns about its own axes over scene time', t => {
+  const at = pool(t, { pool: '', post: 'box(2m, 6m, 2m).paint("#ff4020")', tumble: '.tumbling(90deg, 0deg)' });
+  const points = seconds => corners(at(seconds).objects[1].mesh);
+  const reach = list => [0, 1, 2].map(axis => Math.max(...list.map(point => Math.abs(point[axis]))));
+  // Upright, the post reaches 3 m up; a quarter turn about its x axis lays it along z.
+  for (const [seconds, expected] of [[0, [1, 3, 1]], [0.5, [1, Math.SQRT2 * 2, Math.SQRT2 * 2]]]) {
+    for (const [axis, value] of reach(points(seconds)).entries()) assert.ok(Math.abs(value - expected[axis]) < 1e-9, `After ${seconds}s: ${reach(points(seconds))}`);
+  }
+  const rolled = pool(t, { pool: '', tumble: '.tumbling(0deg, 180deg)' });
+  for (const [axis, value] of reach(corners(rolled(0.5).objects[1].mesh)).entries()) assert.ok(Math.abs(value - [3, 1, 1][axis]) < 1e-9);
+  // The object's place and yaw are as before, and the same time gives the same mesh.
+  assert.deepEqual(at(0.5).objects[1].position, pool(t, { pool: '' })(0.5).objects[1].position);
+  assert.equal(at(0.5).objects[1].mesh, at(0.5).objects[1].mesh);
+  assert.throws(() => pool(t, { tumble: '.tumbling(4000deg)' }), { code: 'RG308', message: /3600/ });
+});
+
+test('WebGL delivery sends a mesh once and again after the page has let it go', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  // A tumbling object is a new mesh at every time, so 300 frames pass the 256 meshes a page keeps.
+  const at = pool(t, { pool: '.mirroring(0)', tumble: '.tumbling(90deg, 40deg)' });
+  const offline = await openOfflineWebGL(64, 64, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = Array.from({ length: 300 }, (_, index) => at(index / 301));
+  const [first] = await offline.render([scenes[0]]);
+  const batches = [];
+  for (let from = 0; from < scenes.length; from += 50) batches.push(offline.render(scenes.slice(from, from + 50)));
+  const frames = (await Promise.all(batches)).flat();
+  assert.deepEqual(frames[0], first);
+  assert.notDeepEqual(frames[150], first);
+  const again = await offline.render([scenes[299], scenes[0], scenes[150]]);
+  assert.deepEqual(again, [frames[299], first, frames[150]]);
 });

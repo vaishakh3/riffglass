@@ -309,6 +309,7 @@ export const methods = {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
     playing: { params: [parameter('clip', 'String'), parameter('from', 'Time', 0)], result: 'Node3D' },
+    tumbling: { params: [parameter('pitch', 'Angle'), parameter('roll', 'Angle', 0)], result: 'Node3D' },
     shaping: { params: [parameter('shape', 'String'), parameter('keys', 'List<ShapeKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withDetail: { params: [parameter('beyond', 'Length'), parameter('mesh', 'Mesh')], result: 'Node3D' },
   },
