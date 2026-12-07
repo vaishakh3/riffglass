@@ -971,8 +971,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat)) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat };
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple) {
+        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = part.opacity;
       }
@@ -1005,10 +1005,33 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
   }
 
-  function drawScene3d(surface, scene) {
+  // With `mirrorLevel`, nothing is drawn: the scene's light is returned as a mirror lying level at that height shows
+  // it from the view, pixel for pixel, with how much of each pixel its surfaces cover.
+  function drawScene3d(surface, scene, mirrorLevel) {
     const { width, height } = surface;
-    const { mode, eye, size } = scene.view;
-    const { forward, right, up } = cameraBasis(scene.view);
+    const { mode, size } = scene.view;
+    let { eye } = scene.view;
+    let { forward, right, up } = cameraBasis(scene.view);
+    const capture = mirrorLevel !== undefined;
+    if (capture) {
+      // The view from below the mirror, turned over: each pixel looks along its own line of sight mirrored.
+      eye = [eye[0], 2 * mirrorLevel - eye[1], eye[2]];
+      [forward, right, up] = [forward, right, up].map(([x, y, z]) => [x, -y, z]);
+    }
+    // Keeps the part of a face above the mirror; each corner's last value is its height.
+    function clipLevel(points) {
+      const result = [];
+      for (let i = 0; i < points.length; i++) {
+        const [a, b] = [points[i], points[(i + 1) % points.length]];
+        const [ha, hb] = [a[a.length - 1], b[b.length - 1]];
+        if (ha >= mirrorLevel) result.push(a);
+        if ((ha >= mirrorLevel) !== (hb >= mirrorLevel)) {
+          const phase = (mirrorLevel - ha) / (hb - ha);
+          result.push(a.map((value, slot) => value + (b[slot] - value) * phase));
+        }
+      }
+      return result;
+    }
     const perspective = mode === 'perspective';
     const focal = perspective ? height / (2 * Math.tan(size * Math.PI / 360)) : height / size;
     const near = 0.05;
@@ -1029,9 +1052,14 @@ export function createGraphics(shapeFilmText, skyTable) {
       return result;
     }
 
-    surface.rect(0, 0, width, height, scene.background);
-    surface.clearDepth();
+    if (!capture) {
+      surface.rect(0, 0, width, height, scene.background);
+      surface.clearDepth();
+    }
     const lit = scene.light;
+    // A mirroring part shows the other objects as a level mirror through its object's place would.
+    const glass = !capture && lit && scene.objects.find(object => object.mesh.some(part => part.mirror));
+    const mirrored = glass && drawScene3d(surface, { ...scene, objects: scene.objects.filter(object => !object.mesh.some(part => part.mirror)) }, glass.position[1]);
     const records = [];
     let nearest;
     let owner;
@@ -1111,9 +1139,10 @@ export function createGraphics(shapeFilmText, skyTable) {
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
           else if (face.uvs) cameraPoint.push(...face.uvs[index]);
+          if (capture) cameraPoint.push(point[1]);
           return cameraPoint;
         });
-        const clipped = clipPlane(clipPlane(view, near, true), far, false);
+        const clipped = clipPlane(clipPlane(capture ? clipLevel(view).map(point => point.slice(0, -1)) : view, near, true), far, false);
         if (clipped.length < 3) continue;
         const projected = clipped.map(([x, y, z, u, v]) => {
           const factor = perspective ? focal / z : focal;
@@ -1130,7 +1159,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           records.push({
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
             surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
-            texture: part.texture, pixels: part.texture && texturePixels(part.texture),
+            texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
             ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
             ...(face.uvs && part.shadeMap && { shadeMap: part.shadeMap, shadePixels: texturePixels(part.shadeMap) }),
@@ -1173,7 +1202,7 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
     const shadow = lit.shadows > 0 && shadowMap(scene);
     const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)));
-    if (lit.image?.shown) {
+    if (lit.image?.shown && !capture) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
       // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
       const seen = [0, 0, 0];
@@ -1189,7 +1218,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         pixels[index * 4] = seen[0]; pixels[index * 4 + 1] = seen[1]; pixels[index * 4 + 2] = seen[2]; pixels[index * 4 + 3] = 255;
       }
     }
-    const glare = lit.bloom && new Float32Array(width * height * 3);
+    const glare = (capture || lit.bloom) && new Float32Array(width * height * 3);
     // With bloom, how much of each pixel the surfaces drawn so far cover; the background shows through the rest.
     const cover = glare && new Float32Array(width * height);
     const out = surface.pixels;
@@ -1271,6 +1300,16 @@ export function createGraphics(shapeFilmText, skyTable) {
         open = texel[0] / 255;
       }
       shader.pane = record.opacity < 1;
+      shader.mirror = undefined;
+      if (record.mirror) {
+        // The mirror's picture is read at this pixel, pushed aside by how far the surface leans, less with distance (as Three.js's Water does).
+        const reach = (0.001 + 1 / (perspective ? Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : z)) * record.mirror.ripple;
+        const column = Math.max(0, Math.min(width - 1, Math.floor(index % width + 0.5 + normal[0] * reach * width)));
+        const row = Math.max(0, Math.min(height - 1, Math.floor(Math.floor(index / width) + 0.5 + normal[2] * reach * height)));
+        const at = row * width + column;
+        const scale = 1 / (lit.exposure ?? 1);
+        shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
+      }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
       const { opacity } = record;
       if (glare) {
@@ -1295,6 +1334,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       for (const [corners, record] of faces) for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
       shadeOwned();
     }
+    if (capture) return { light: glare, cover };
     if (!glare) return;
     const spill = bloom(glare, width, height, lit.bloom.threshold);
     const added = [0, 0, 0];
@@ -1997,6 +2037,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       return share;
     }
     let facet;
+    // What a shine shows: the sky, or where a mirror's picture has a surface, that surface's light.
+    const reflected = (channel, sky) => shade.mirror ? sky + (shade.mirror[channel] - sky) * shade.mirror[3] : sky;
     const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal) => {
       facet = flat;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
@@ -2035,7 +2077,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           skyAt(shineSky, twice * normal[0] - toEye[0], twice * normal[1] - toEye[1], twice * normal[2] - toEye[2], shineLevel(roughness));
         }
         color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
-          + (paint + (bounced(value) - paint) * metallic) * (image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
+          + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
         const direct = (from, cosine, radiance, share) => {
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);

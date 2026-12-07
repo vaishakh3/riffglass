@@ -204,6 +204,7 @@ export const meshMethods = {
   withShape: { params: [parameter('name', 'String'), parameter('shape', 'Mesh')], result: 'Mesh' },
   shaped: { params: [parameter('name', 'String'), parameter('amount', 'Float', 1)], result: 'Mesh' },
   waving: { params: [parameter('waves', 'List<Wave>')], result: 'Mesh' },
+  mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },

@@ -112,6 +112,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     in vec2 texcoord;
     uniform bool lit;
     uniform bool perspective;
+    // 0: no mirror. 1: this is a mirror's picture, and nothing below its level is drawn. 2: mirroring parts read that picture.
+    uniform int glassy;
+    uniform float mirrorLevel;
+    uniform float mirrorRipple;
+    uniform sampler2D mirrorPicture;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
@@ -389,6 +394,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       return sum / float(taps);
     }
     void main() {
+      if (glassy == 1 && worldPoint.y < mirrorLevel) discard;
       // Opacity 0 is the depth-only draw of a see-through object: mixed over the picture it changes no color.
       if (opacity == 0.0) {
         color = vec4(0.0);
@@ -447,6 +453,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
         vec3 shine = imaged ? skyAt(2.0 * dot(n, toEye) * n - toEye, shineLevel(roughness)) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
+        if (glassy == 2 && mirrorRipple >= 0.0) {
+          // Mirrors the mirror read in drawScene3d() in graphics.mjs.
+          float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
+          ivec2 size = textureSize(mirrorPicture, 0);
+          int column = clamp(int(floor(gl_FragCoord.x + n.x * reach * float(size.x))), 0, size.x - 1);
+          int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + n.z * reach * float(size.y))), 0, size.y - 1);
+          vec4 held = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
+          shine = mix(shine, held.rgb / exposure * seen, held.a);
+        }
         result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
         if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
       }
@@ -670,14 +685,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'mirrorRipple', 'mirrorPicture', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded, imaged) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded, imaged].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded, imaged, glassy) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded, imaged, glassy].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -705,6 +720,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
         .replace('uniform bool grounded;', `const bool grounded = ${grounded};`)
         .replace('uniform bool imaged;', `const bool imaged = ${imaged};`)
+        .replace('uniform int glassy;', `const int glassy = ${glassy};`)
         // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
         .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
         .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
@@ -727,6 +743,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].surfaceMap, 8);
       gl.uniform1i(variant[1].glowMap, 9);
       gl.uniform1i(variant[1].shadeMap, 10);
+      gl.uniform1i(variant[1].mirrorPicture, 5);
       variants.set(key, variant);
     }
     [program, uniforms] = variant;
@@ -758,6 +775,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.uniform1i(passes[2][1].skyImage, 14);
     return passes;
   });
+  // Where a mirror's picture is drawn: light and cover for each pixel, one sample each as graphics.mjs keeps them.
+  let mirrorTarget;
+  function mirrorBuffer(width, height) {
+    if (mirrorTarget?.width === width && mirrorTarget.height === height) return mirrorTarget;
+    if (mirrorTarget) {
+      gl.deleteTexture(mirrorTarget.texture);
+      gl.deleteFramebuffer(mirrorTarget.frame);
+      gl.deleteRenderbuffer(mirrorTarget.depths);
+    }
+    mirrorTarget = floatTarget(width, height);
+    mirrorTarget.depths = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, mirrorTarget.depths);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, width, height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, mirrorTarget.depths);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return mirrorTarget;
+  }
   let glare;
   function floatTarget(width, height) {
     const texture = gl.createTexture();
@@ -1000,14 +1034,26 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   let metrics;
+  const mirrors = object => object.mesh.some(part => part.mirror);
   function render(scene) {
-    const { view, objects, background, light } = scene;
-    const { forward, right, up } = graphics.cameraBasis(view);
+    const glass = scene.light && floats && scene.objects.find(mirrors);
+    if (glass) draw({ ...scene, objects: scene.objects.filter(object => !mirrors(object)) }, glass.position[1]);
+    draw(scene, undefined, Boolean(glass));
+  }
+  // With `mirrorLevel`, draws the scene's light into the mirror's picture as a level mirror at that height shows it
+  // (drawScene3d() in graphics.mjs does the same); with `mirrored`, mirroring parts read that picture.
+  function draw(scene, mirrorLevel, mirrored) {
+    const { objects, background, light } = scene;
+    const capture = mirrorLevel !== undefined;
+    const turned = ([x, y, z]) => capture ? [x, -y, z] : [x, y, z];
+    const basis = graphics.cameraBasis(scene.view);
+    const [forward, right, up] = [turned(basis.forward), turned(basis.right), turned(basis.up)];
+    const view = capture ? { ...scene.view, eye: [scene.view.eye[0], 2 * mirrorLevel - scene.view.eye[1], scene.view.eye[2]] } : scene.view;
     const perspective = view.mode === 'perspective';
     const focal = perspective ? 1 / Math.tan(view.size * Math.PI / 360) : 2 / view.size;
     const toLinear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    const glow = light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
-    const sceneFrame = glow?.frame ?? null;
+    const glow = !capture && light?.bloom && floats ? glareBuffers(canvas.width, canvas.height) : undefined;
+    const sceneFrame = capture ? mirrorBuffer(canvas.width, canvas.height).frame : glow?.frame ?? null;
     // The camera, light and tone a pass needs to show the sky image; the image itself stays bound on unit 14.
     const showSky = names => {
       gl.uniform3fv(names.skyLight, rgb(light.sky).map(value => toLinear(value) * light.skyStrength * light.image.strength));
@@ -1047,11 +1093,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
-    choose(Boolean(light), perspective, Boolean(glow), light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image));
+    choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
+      light?.shadows > 0, Boolean(light?.fog), casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), capture ? 1 : mirrored ? 2 : 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(...(glow ? [0, 0, 0, 0] : [...rgb(background), 1]));
+    gl.clearColor(...(glow || capture ? [0, 0, 0, 0] : [...rgb(background), 1]));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform3fv(uniforms.eye, view.eye);
     gl.uniform3fv(uniforms.forward, forward);
@@ -1236,8 +1282,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     // Sets up one range's maps; the caller draws it.
-    const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity }) => {
+    const prepare = ({ texture, normalMap, normalScale, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror }) => {
       wraps = Boolean(repeat);
+      if (mirrored) gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);
       gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
       gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
       for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
@@ -1257,6 +1304,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       gl.uniform1f(uniforms.opacity, opacity ?? 1);
     };
+    if (capture) {
+      // The turned-over view winds every face the other way round.
+      gl.frontFace(gl.CW);
+      gl.uniform1f(uniforms.mirrorLevel, mirrorLevel);
+    }
+    if (mirrored) {
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, mirrorTarget.texture);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
       for (const range of ranges) {
@@ -1267,7 +1324,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         calls++;
       }
     }
-    if (light?.image?.shown && !glow) {
+    if (light?.image?.shown && !glow && !capture) {
       // The shown sky image, at the farthest depth: only pixels that no solid surface covers are shaded.
       const [backdrop, names] = backdropPass();
       gl.useProgram(backdrop);
@@ -1319,6 +1376,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (current) point(current[0].instances, 0);
       gl.depthFunc(gl.LESS);
       gl.disable(gl.BLEND);
+    }
+    if (capture) gl.frontFace(gl.CCW);
+    if (mirrored) {
+      // The picture leaves its unit, so the next frame can draw into it.
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
     }
     if (glow) {
       const { width, height } = canvas;
@@ -1374,6 +1438,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.deleteTexture(shine);
     for (const linked of programs) gl.deleteProgram(linked);
     discardGlare();
+    if (mirrorTarget) {
+      gl.deleteTexture(mirrorTarget.texture);
+      gl.deleteFramebuffer(mirrorTarget.frame);
+      gl.deleteRenderbuffer(mirrorTarget.depths);
+    }
     for (const target of shadowTargets.values()) {
       gl.deleteTexture(target.depths);
       gl.deleteFramebuffer(target.frame);

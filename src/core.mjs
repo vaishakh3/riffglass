@@ -1807,6 +1807,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             }],
           }));
         }
+        case 'mirroring': {
+          if (!(a >= 0 && a <= 100)) fault('RG302', 'A mirror\'s ripple must be from 0 to 100.', node.loc);
+          return target.map(part => ({ ...part, mirror: { ripple: a }, material: part.material ?? { metallic: 0, roughness: 0.05, emissive: '#000000' } }));
+        }
         case 'waving': {
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
