@@ -55,6 +55,7 @@ export const builtins = {
   stripes: { params: [parameter('size', 'Int', 64), parameter('bands', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
   bricks: { params: [parameter('size', 'Int', 128), parameter('rows', 'Int', 8), parameter('first', 'String', '#b5523b'), parameter('second', 'String', '#d8d2c4')], result: 'Texture', effect: 'texture-input' },
   noise: { params: [parameter('size', 'Int', 64), parameter('cells', 'Int', 8), parameter('seed', 'Int', 0), parameter('first', 'String', '#000000'), parameter('second', 'String', '#ffffff'), parameter('layers', 'Int', 1), parameter('ridged', 'Bool', false)], result: 'Texture', effect: 'texture-input' },
+  sunlit: { params: [parameter('heights', 'Texture'), parameter('sun', 'Point3'), parameter('shade', 'String', '#602000'), parameter('light', 'String', '#e08060'), parameter('height', 'Float', 8), parameter('low', 'Float', 0.5)], result: 'Texture', effect: 'texture-input' },
   relief: { params: [parameter('texture', 'Texture'), parameter('depth', 'Float', 2)], result: 'Texture', effect: 'texture-input' },
   ripples: { params: [parameter('size', 'Int', 512), parameter('seed', 'Int', 0), parameter('steep', 'Float', 1)], result: 'Texture', effect: 'texture-input' },
   fontFile: { params: [parameter('path', 'String')], result: 'Font', effect: 'input' },

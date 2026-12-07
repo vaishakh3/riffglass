@@ -8,11 +8,11 @@ import * as waving from './waves.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...waving }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeRipples, noiseShare, waveMesh } = tools;
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1436,6 +1436,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             const source = new Uint8Array(text.length);
             for (let at = 0; at < text.length; at++) source[at] = text.charCodeAt(at);
             return bakeRelief(source, a.width, a.height, b);
+          }, loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
+        case 'sunlit': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          if (a.width !== a.height) fault('RG302', 'sunlit() needs a square image.', loc);
+          const length = Math.hypot(b.x, b.y, b.z);
+          if (!(length > 1e-6) || !Number.isFinite(length) || b.y <= 0) fault('RG302', 'The sun of sunlit() stands above the land: a point with y above 0.', loc);
+          if (![c, d].every(color => colorPattern.test(color))) fault('RG302', 'sunlit() needs six-digit hex colors for shade and light.', loc);
+          if (!(e > 0 && e <= 4096)) fault('RG302', 'The height of sunlit() land is above 0 and at most 4096 texels.', loc);
+          if (!(f >= 0 && f <= 1)) fault('RG302', 'sunlit() darkens low land by 0 to 1.', loc);
+          const sun = [b.x, b.y, b.z].map(value => Math.round(value / length * 1e4) / 1e4);
+          const texture = host.bakeTexture(`baked/sunlit-${sun.join('_')}-${c.slice(1)}-${d.slice(1)}-${Math.round(e * 1000)}-${Math.round(f * 1000)}-${a.id}`, a.width, () => {
+            const text = atob(a.rgba);
+            const source = new Uint8Array(text.length);
+            for (let at = 0; at < text.length; at++) source[at] = text.charCodeAt(at);
+            return bakeSunlit(source, a.width, a.height, e, sun, c, d, f);
           }, loc);
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
