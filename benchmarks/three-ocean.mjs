@@ -1,0 +1,60 @@
+// Draws one frame of Three.js's webgl_shaders_ocean example (Water + Sky) one second in, for a picture beside docs/examples/ocean.rg.
+// node benchmarks/three-ocean.mjs waternormals.jpg three.png, with RIFFGLASS_CHROME set; waternormals.jpg comes from three.js/examples/textures.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '../node_modules');
+const { chromium } = await import(join(root, 'playwright-core/index.mjs')).catch(() => import(join(root, 'playwright/index.mjs')));
+const browser = await chromium.launch({ headless: true, executablePath: process.env.RIFFGLASS_CHROME });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.on('console', m => console.log(m.text())); page.on('pageerror', e => console.log(String(e)));
+await page.route('http://three.test/**', route => {
+  const name = new URL(route.request().url()).pathname.slice(1);
+  if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"http://three.test/build/three.module.js"}}</script><body style="margin:0">' });
+  if (name === 'waternormals.jpg') return route.fulfill({ contentType: 'image/jpeg', body: readFileSync(process.argv[2]) });
+  return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'three', name)) });
+});
+await page.goto('http://three.test/');
+const data = await page.evaluate(async seconds => {
+  const THREE = await import('three');
+  const { Water } = await import('http://three.test/examples/jsm/objects/Water.js');
+  const { Sky } = await import('http://three.test/examples/jsm/objects/Sky.js');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(1280, 720);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.5;
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1280 / 720, 1, 20000);
+  camera.position.set(30, 30, 100);
+  camera.lookAt(0, 10, 0);
+  const sun = new THREE.Vector3();
+  const normals = await new THREE.TextureLoader().loadAsync('http://three.test/waternormals.jpg');
+  normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
+  const water = new Water(new THREE.PlaneGeometry(10000, 10000), { textureWidth: 512, textureHeight: 512, waterNormals: normals,
+    sunDirection: new THREE.Vector3(), sunColor: 0xffffff, waterColor: 0x001e0f, distortionScale: 3.7, fog: false });
+  water.rotation.x = -Math.PI / 2;
+  scene.add(water);
+  const sky = new Sky();
+  sky.scale.setScalar(10000);
+  scene.add(sky);
+  const u = sky.material.uniforms;
+  u.turbidity.value = 10; u.rayleigh.value = 2; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.8;
+  sun.setFromSphericalCoords(1, THREE.MathUtils.degToRad(88), THREE.MathUtils.degToRad(180));
+  u.sunPosition.value.copy(sun);
+  water.material.uniforms.sunDirection.value.copy(sun).normalize();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = new THREE.Scene();
+  env.add(sky);
+  scene.environment = pmrem.fromScene(env).texture;
+  scene.add(sky);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(30, 30, 30), new THREE.MeshStandardMaterial({ roughness: 0 }));
+  mesh.position.y = Math.sin(seconds) * 20 + 5;
+  mesh.rotation.x = seconds * 0.5; mesh.rotation.z = seconds * 0.51;
+  scene.add(mesh);
+  water.material.uniforms.time.value = seconds;
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+}, 1);
+writeFileSync(process.argv[3], Buffer.from(data.split(',')[1], 'base64'));
+await browser.close();

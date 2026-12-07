@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { inflateSync } from 'node:zlib';
 import { graphics } from '../src/artifacts.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -122,4 +123,109 @@ test('WebGL delivery waves the mesh in the page and draws the frame the sampled 
   const sent = await offline.render(scenes.map(scene => ({ ...scene, objects: scene.objects.map(({ waved, wave, ...object }) => object) })));
   assert.deepEqual(inPage, sent);
   assert.notDeepEqual(inPage[0], inPage[1]);
+});
+
+function pngPixels(bytes) {
+  const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  assert.equal(bytes[24], 8);
+  const size = { 2: 3, 6: 4 }[bytes[25]];
+  const data = [];
+  for (let at = 8; at < bytes.length;) {
+    const length = bytes.readUInt32BE(at);
+    if (bytes.toString('ascii', at + 4, at + 8) === 'IDAT') data.push(bytes.subarray(at + 8, at + 8 + length));
+    at += length + 12;
+  }
+  const rows = inflateSync(Buffer.concat(data));
+  const stride = width * size;
+  const raw = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = rows[(stride + 1) * y];
+    for (let x = 0; x < stride; x++) {
+      const left = x >= size ? raw[y * stride + x - size] : 0;
+      const above = y ? raw[(y - 1) * stride + x] : 0;
+      const corner = x >= size && y ? raw[(y - 1) * stride + x - size] : 0;
+      const guess = left + above - corner;
+      const [dl, da, dc] = [Math.abs(guess - left), Math.abs(guess - above), Math.abs(guess - corner)];
+      const predicted = [0, left, above, (left + above) >> 1, dl <= da && dl <= dc ? left : da <= dc ? above : corner][filter];
+      raw[y * stride + x] = rows[(stride + 1) * y + 1 + x] + predicted;
+    }
+  }
+  // Returns the three color channels of a pixel.
+  return (x, y) => [...raw.subarray((y * width + x) * size, (y * width + x) * size + 3)];
+}
+
+const poolSource = ({ pool = '.mirroring(0)', post = 'box(2m, 6m, 2m).paint("#ff4020")', lift = '2m' } = {}) => `const pool = sheet(40m, 40m, 4, 4).paint("#102030").material(0.0, 0.05)${pool}
+const view = perspective(point3(0m, 6m, 20m), point3(0m, 1m, 0m), 50deg)
+const stage = scene3d([object3d("pool", pool, point3(0m, 0m, 0m)), object3d("post", ${post}, point3(0m, ${lift}, 0m)).motion([poseKey(0s, at = point3(0m, ${lift}, 0m)), poseKey(1s, at = point3(4m, ${lift}, 0m))])], view)
+    .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#8090a0", 1)
+video Sea { sequence [sceneShot(stage, duration = 1s)] }
+export Sea to "sea.mp4" at 30fps
+`;
+
+function pool(t, options) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), poolSource(options));
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Sea')).value);
+  return seconds => edit.sample(core.decimal(seconds));
+}
+const drawn = (scene, size = 160) => {
+  const surface = graphics.raster(size, size);
+  graphics.draw(surface, scene);
+  return (x, y) => [...surface.pixels.subarray((y * size + x) * 4, (y * size + x) * 4 + 3)];
+};
+
+test('a mirroring mesh shows the other objects as a level mirror would', t => {
+  const [mirror, plain] = [drawn(pool(t)(0)), drawn(pool(t, { pool: '' })(0))];
+  // The post stands on the water at the middle column; the view looks down on it, so its image hangs below its foot.
+  const red = ([r, g, b]) => r > g + 20 && r > b + 20;
+  const foot = Array.from({ length: 160 }, (_, y) => y).findLast(y => mirror(80, y)[0] > 200);
+  assert.ok(foot > 40 && foot < 120, `The post ends at row ${foot}`);
+  const image = Array.from({ length: 159 - foot }, (_, step) => foot + 1 + step).filter(y => red(mirror(80, y)));
+  assert.ok(image.length > 15, `The post's image covers ${image.length} rows below it`);
+  assert.equal(image[0], foot + 1, 'The image starts at the foot.');
+  // Without mirroring() the water shows the sky there, and away from the image both pictures are the same.
+  assert.ok(!red(plain(80, foot + 5)));
+  assert.deepEqual(mirror(20, 140), plain(20, 140));
+  assert.deepEqual(mirror(80, 20), plain(80, 20));
+  // The image is as tall as the post is seen from below the mirror: a post lifted off the water leaves a gap of sky.
+  const lifted = drawn(pool(t, { lift: '6m' })(0));
+  const base = Array.from({ length: 160 }, (_, y) => y).findLast(y => lifted(80, y)[0] > 200);
+  assert.ok(!red(lifted(80, base + 3)), 'Sky shows between a lifted post and its image.');
+  assert.ok(Array.from({ length: 159 - base }, (_, step) => base + 1 + step).some(y => red(lifted(80, y))));
+  // What lies below the mirror is not shown in it.
+  const sunk = drawn(pool(t, { lift: '-4m' })(0));
+  assert.ok(!Array.from({ length: 160 }, (_, y) => y).some(y => red(sunk(80, y))));
+  // Ripple pushes the image aside where the surface leans, so waves bend it.
+  const waves = '.mirroring(20).waving([wave(3m, 0.1m, 0deg, 0)])';
+  const still = '.mirroring(0).waving([wave(3m, 0.1m, 0deg, 0)])';
+  const [bent, straight] = [drawn(pool(t, { pool: waves })(0)), drawn(pool(t, { pool: still })(0))];
+  let moved = 0;
+  for (let y = 100; y < 160; y++) for (let x = 40; x < 120; x++) if (red(bent(x, y)) !== red(straight(x, y))) moved++;
+  assert.ok(moved > 20, `Ripple moved the image at ${moved} pixels`);
+  assert.throws(() => pool(t, { pool: '.mirroring(101)' }), { code: 'RG302', message: /ripple/ });
+});
+
+test('WebGL draws a mirror as the software renderer does, frame after frame', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const at = pool(t, { pool: '.mirroring(3.7).waving([wave(10m, 0.2m)])', post: 'box(2m, 6m, 2m).paint("#ff4020").material(0.0, 0.3)' });
+  const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const scenes = [at(0), at(0.5), at(0.9)];
+  const frames = await offline.render(scenes);
+  for (const [index, bytes] of frames.entries()) {
+    const gpu = pngPixels(bytes);
+    const soft = drawn(scenes[index]);
+    let [worst, red] = [0, 0];
+    for (let y = 2; y < 158; y++) for (let x = 2; x < 158; x++) {
+      // Compare inside faces and inside the image: edges differ by antialiasing.
+      const flat = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => soft(x + dx, y + dy).every((value, channel) => Math.abs(value - soft(x, y)[channel]) <= 2));
+      if (!flat) continue;
+      worst = Math.max(worst, ...soft(x, y).map((value, channel) => Math.abs(value - gpu(x, y)[channel])));
+      if (y > 100 && soft(x, y)[0] > soft(x, y)[1] + 20) red++;
+    }
+    assert.ok(worst <= 2, `Frame ${index}: WebGL and software differ by ${worst}`);
+    assert.ok(red > 50, `Frame ${index} shows the post's image at ${red} pixels`);
+  }
 });
