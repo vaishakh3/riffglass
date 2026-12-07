@@ -286,8 +286,9 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           value.filter(lamp => lamp.shadows && lamp.toward).length <= 4 && value.filter(lamp => lamp.shadows && !lamp.toward).length <= 2,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
-        fog: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'color,end,start' &&
-          color(value.color) && value.start >= 0 && value.end > value.start && value.end <= 50_000 };
+        fog: value => value && typeof value === 'object' && color(value.color) && (Object.keys(value).sort().join() === 'color,density'
+          ? value.density > 0 && value.density <= 10
+          : Object.keys(value).sort().join() === 'color,end,start' && value.start >= 0 && value.end > value.start && value.end <= 50_000) };
       if (frame.length === 4 && !(light && typeof light === 'object' && !Array.isArray(light) &&
           Object.keys(light).filter(key => !Object.hasOwn(optional, key)).sort().join() === 'sky,skyStrength,sun,sunStrength,toSun' &&
           Object.keys(optional).every(key => !Object.hasOwn(light, key) || optional[key](light[key])) &&

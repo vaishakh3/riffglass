@@ -2105,7 +2105,9 @@ export function createGraphics(shapeFilmText, skyTable) {
         }
       }
       if (haze) {
-        const amount = Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
+        // Haze thickens with the square of distance (Three.js's FogExp2); fog runs straight between two distances.
+        const amount = light.fog.density ? 1 - Math.exp(-((light.fog.density * depth) ** 2))
+          : Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
         color = color.map((value, channel) => value + (haze[channel] - value) * amount);
       }
       return color.map(value => value * exposure);
