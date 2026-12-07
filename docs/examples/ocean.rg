@@ -1,9 +1,9 @@
 // The scene of Three.js's webgl_shaders_ocean example: a box over a moving sea under a low sun.
 input sky: Texture = daylight(point3(0m, 0.0349m, -0.9994m), 10, 2, 0.005, 0.4)
-input ripples: Texture = relief(noise(512, 32, 3, "#000000", "#ffffff", 4), 4)
+input fine: Texture = ripples()
 
 // Fine ripples drift over the swell: the normal image is read four times at different sizes and speeds, as Three.js's Water reads its own.
-const water = sheet(1000m, 1000m, 128, 128).paint("#001e0f").material(0.0, 0.08).mirroring().drifting(ripples)
+const water = sheet(1000m, 1000m, 128, 128).paint("#001e0f").material(0.0, 0.08).mirroring().drifting(fine)
 const sea = water.waving([
     wave(60m, 0.8m, 20deg, 0.6),
     wave(31m, 0.5m, 65deg, 0.6),
@@ -11,7 +11,7 @@ const sea = water.waving([
     wave(9m, 0.15m, 110deg, 0.5)
 ])
 // Beyond the waves a still sheet twenty times the size carries the sea to the horizon, below the lowest trough.
-const far = sheet(1000m, 1000m, 8, 8).paint("#001e0f").material(0.0, 0.08).mirroring().drifting(ripples)
+const far = sheet(1000m, 1000m, 8, 8).paint("#001e0f").material(0.0, 0.08).mirroring().drifting(fine)
 const crate = box(30m, 30m, 30m).paint("#ffffff").material(0.0, 0.05)
 
 const view = perspective(point3(30m, 30m, 100m), point3(0m, 10m, 0m), 55deg)

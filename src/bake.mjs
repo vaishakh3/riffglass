@@ -227,6 +227,43 @@ export function bakePattern(kind, size, count, first, second, seed = 0, layers =
   return pixels;
 }
 
+// A normal map of open water's fine ripples, size × size RGBA bytes, that repeats. Five layers of crossing sine waves,
+// each layer twice as fine and half as high as the one before, are each creased where they cross their middle, as
+// wind ripples crest; `steep` scales the slopes, which at 1 stand about 6° from level on average.
+export function bakeRipples(size, seed = 0, steep = 1) {
+  const [layers, waves] = [5, 16];
+  const turn = 2 * Math.PI / size;
+  const heights = new Float64Array(size * size);
+  const field = new Float64Array(size * size);
+  let draw = 0;
+  const random = () => latticeValue(draw++, 977, seed);
+  for (let layer = 0; layer < layers; layer++) {
+    field.fill(0);
+    for (let wave = 0; wave < waves; wave++) {
+      const [length, toward, phase] = [(3 << layer) * (0.7 + 0.7 * random()), 2 * Math.PI * random(), 2 * Math.PI * random()];
+      // Whole numbers of waves across the image, so it repeats.
+      const [across, down] = [Math.round(length * Math.cos(toward)), Math.round(length * Math.sin(toward))];
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) field[y * size + x] += Math.cos((across * x + down * y) * turn + phase);
+    }
+    const [even, weight] = [Math.sqrt(waves / 2), 1 / (1 << layer)];
+    for (let at = 0; at < field.length; at++) heights[at] += weight * (1 - Math.abs(field[at] / even)) ** 2;
+  }
+  const lean = (x, y, dx, dy) => (heights[((y + dy + size) % size) * size + (x + dx + size) % size] - heights[((y - dy + size) % size) * size + (x - dx + size) % size]) / 2;
+  let spread = 0;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) spread += lean(x, y, 1, 0) ** 2 + lean(x, y, 0, 1) ** 2;
+  const scale = 0.11 * steep / Math.sqrt(spread / (2 * size * size));
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const [sx, sy] = [-lean(x, y, 1, 0) * scale, -lean(x, y, 0, 1) * scale];
+      const long = Math.hypot(sx, sy, 1);
+      pixels.set([sx / long, sy / long, 1 / long].map(value => Math.round(value * 127.5 + 127.5)), (y * size + x) * 4);
+      pixels[(y * size + x) * 4 + 3] = 255;
+    }
+  }
+  return pixels;
+}
+
 // Turns an image's brightness into a normal map of the same size: light stands up, dark lies low, edges wrap.
 // `depth` is the height of full white over full black, in texels.
 export function bakeRelief(source, width, height, depth) {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { inflateSync } from 'node:zlib';
 import { graphics } from '../src/artifacts.mjs';
+import * as bake from '../src/bake.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
@@ -407,5 +408,37 @@ test('a ripple is a ring that leaves its place at its start, runs outward and di
   for (const [source, message] of [['ripple(point3(0m, 0m, 0m), 0s, 0m)', /above 0m/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 0m)', /0.01m to 10000m/],
     ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 0)', /speed/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 1, 0s)', /fades/]]) {
     assert.throws(() => sea(t, { sea: `sheet(4m, 4m).waving([${source}])` }), { code: 'RG302', message });
+  }
+});
+
+test('ripples() is a repeating normal map of creased water, by its seed and steepness', t => {
+  const { bakeRipples } = bake;
+  const size = 128;
+  const [made, again, other, steeper] = [bakeRipples(size, 3), bakeRipples(size, 3), bakeRipples(size, 4), bakeRipples(size, 3, 2)];
+  assert.deepEqual(made, again);
+  assert.notDeepEqual(made, other);
+  const lean = pixels => {
+    let sum = 0;
+    for (let at = 0; at < pixels.length; at += 4) {
+      const [x, y, z] = [0, 1, 2].map(channel => pixels[at + channel] / 127.5 - 1);
+      assert.ok(z > 0.5 && Math.abs(Math.hypot(x, y, z) - 1) < 0.02 && pixels[at + 3] === 255);
+      sum += (x / z) ** 2 + (y / z) ** 2;
+    }
+    return Math.sqrt(sum / (pixels.length / 2));
+  };
+  assert.ok(Math.abs(lean(made) - 0.11) < 0.005, `Slopes spread by ${lean(made)}`);
+  assert.ok(Math.abs(lean(steeper) - 0.22) < 0.01);
+  // It repeats: the step over the image's edge is no larger than the steps within it.
+  const step = (a, b) => Math.abs(made[a] - made[b]) + Math.abs(made[a + 1] - made[b + 1]);
+  let [within, over] = [0, 0];
+  for (let y = 0; y < size; y++) {
+    over = Math.max(over, step(y * size * 4, (y * size + size - 1) * 4), step(y * 4, ((size - 1) * size + y) * 4));
+    for (let x = 1; x < size; x++) within = Math.max(within, step((y * size + x) * 4, (y * size + x - 1) * 4));
+  }
+  assert.ok(over <= within, `Over the edge ${over}, within ${within}`);
+  const at = pool(t, { inputs: 'input fine: Texture = ripples(128, 3)\n', pool: '.mirroring(3.7).drifting(fine)' });
+  assert.equal(at(0).objects.length > 0, true);
+  for (const [call, message] of [['ripples(100)', /128, 256 or 512/], ['ripples(128, -1)', /seed/], ['ripples(128, 0, 0)', /steep/], ['ripples(128, 0, 5)', /steep/]]) {
+    assert.throws(() => pool(t, { inputs: `input fine: Texture = ${call}\n`, pool: '.mirroring().drifting(fine)' }), { code: 'RG302', message });
   }
 });

@@ -62,7 +62,7 @@ const against = (a, b) => ({ frame: difference(a, b), water: difference(a, b, 25
 const reference = join(out, 'three.png');
 node(join(here, 'three-ocean.mjs'), normals, reference);
 const matched = riffglass('matched', (text, pinned) => text
-  .replace(/^input ripples: Texture = .*$/m, `input ripples: Texture = textureFile("${pinned}")`)
+  .replace(/^input fine: Texture = .*$/m, `input fine: Texture = textureFile("${pinned}")`)
   .replace(/^const sea = water\.waving\(\[[^\]]*\]\)$/m, 'const sea = water'));
 const example = riffglass('example');
 const result = { size: [width, height], seconds: 1, unit: 'mean absolute difference in 8-bit code values', matched: against(reference, matched), example: against(reference, example) };
