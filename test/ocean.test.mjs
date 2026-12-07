@@ -8,9 +8,9 @@ import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 
-const seaSource = ({ sea = 'sheet(40m, 20m, 8, 4).waving([wave(10m, 1m, 0deg, 0, 2)])', sky = 'daylight(point3(-0.3m, 0.12m, -1m))', look = '.graded(0.3, "aces")' } = {}) => `input sky: Texture = ${sky}
+const seaSource = ({ sea = 'sheet(40m, 20m, 8, 4).waving([wave(10m, 1m, 0deg, 0, 2)])', sky = 'daylight(point3(-0.3m, 0.12m, -1m))', look = '.graded(0.3, "aces")', view = 'perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg)' } = {}) => `input sky: Texture = ${sky}
 const sea = ${sea}
-const view = perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg)
+const view = ${view}
 const stage = scene3d([object3d("sea", sea.paint("#0a2f3c").material(0.0, 0.1), point3(0m, 0m, 0m)), object3d("crate", box(4m, 4m, 4m), point3(0m, 3m, 0m))], view)
     .lit(point3(-0.3m, 0.12m, -1m), "#fff4e0", 3, "#ffffff", 1).withSkyImage(sky, 1, true)${look}
 video Sea { sequence [sceneShot(stage, duration = 4s)] }
@@ -83,6 +83,7 @@ test('a waving mesh stands where its waves put it at the scene time', t => {
 
 test('daylight is a sky worked out from where the sun stands', t => {
   const size = 160;
+  const up = 'perspective(point3(0m, 5m, 30m), point3(0m, 60m, 0m), 70deg)';
   const frame = options => {
     const surface = graphics.raster(size, size);
     graphics.draw(surface, sea(t, options)(0));
@@ -98,8 +99,15 @@ test('daylight is a sky worked out from where the sun stands', t => {
   assert.ok(behind(140, 60).reduce((sum, value) => sum + value) < horizon.reduce((sum, value) => sum + value));
   assert.notDeepEqual(frame({ sky: 'daylight(point3(-0.3m, 0.12m, -1m), 2, 1)' })(140, 4), top);
   assert.deepEqual(frame()(140, 4), top);
+  // Clouds change the sky overhead and leave the same clouds each time.
+  const cloudy = 'daylight(point3(-0.3m, 0.12m, -1m), 10, 2, 0.005, 0.9)';
+  const [clear, clouded] = [frame({ view: up }), frame({ view: up, sky: cloudy })];
+  let changed = 0;
+  for (let y = 0; y < size; y += 4) for (let x = 0; x < size; x += 4) if (String(clear(x, y)) !== String(clouded(x, y))) changed++;
+  assert.ok(changed > 200, `Clouds changed ${changed} of 1600 samples`);
+  assert.deepEqual(frame({ view: up, sky: cloudy })(80, 40), clouded(80, 40));
   for (const [sky, message] of [['daylight(point3(0m, 0m, 0m))', /direction/], ['daylight(point3(0m, 1m, 0m), 0)', /turbidity/],
-    ['daylight(point3(0m, 1m, 0m), 10, 5)', /rayleigh/], ['daylight(point3(0m, 1m, 0m), 10, 2, 1)', /haze/]]) {
+    ['daylight(point3(0m, 1m, 0m), 10, 5)', /rayleigh/], ['daylight(point3(0m, 1m, 0m), 10, 2, 1)', /haze/], ['daylight(point3(0m, 1m, 0m), 10, 2, 0.005, 2)', /clouds/]]) {
     assert.throws(() => sea(t, { sky }), { code: 'RG308', message });
   }
 });
