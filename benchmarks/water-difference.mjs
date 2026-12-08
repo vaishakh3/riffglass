@@ -12,7 +12,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, '../bin/riffglass.mjs');
 const [sky, out] = [resolve(process.argv[2]), resolve(process.argv[3])];
 // With a last word `drops`, the water moves: three drops fall in both, at the same places and times, and the frame is the one 26 steps (at 30 a second) on.
-// Three.js presses its pointer into its water for four steps at each; Riffglass lays a ripple() on stepped() water run at Three.js's wave speed and calming.
+// Three.js presses its pointer into its water for four steps at each; Riffglass presses a ripple() into stepped() water, its depth, width, lateness, speed and calming
+// those that best fit Three.js's own stepping of one drop worked out apart (a least-squares fit of heights along a line through it at five times).
 // Each steps its own water, so the rings are alike in place and size, not point for point.
 const moving = process.argv[4] === 'drops';
 const drops = [{ x: -1, z: 0.5, from: 0, steps: 4 }, { x: 1.2, z: -0.3, from: 8, steps: 4 }, { x: 0.2, z: 1.4, from: 16, steps: 4 }];
@@ -23,7 +24,7 @@ mkdirSync(out, { recursive: true });
 // Its sun of 4 is 4/π here, its water (metalness 0.9, roughness 0, opacity 0.8) and border (a ring of four round bars) are as there.
 // Its sky lights at 1.25 and is shown at 1, as here.
 const source = `input sky: Texture = skyFile("sky.hdr")
-const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 2) / 30}s, 0.5m, 0.3m)`).join(', ')}], 6m, 6m, 0.994, 0.46s)` : ''}
+const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 4) / 30}s, -0.085m, 0.5m)`).join(', ')}], 6m, 6m, 1.1, 3s)` : ''}
 const bar = extrude([point2(0.1000m, 0.0000m), point2(0.0866m, 0.0500m), point2(0.0500m, 0.0866m), point2(0.0000m, 0.1000m), point2(-0.0500m, 0.0866m), point2(-0.0866m, 0.0500m), point2(-0.1000m, 0.0000m), point2(-0.0866m, -0.0500m), point2(-0.0500m, -0.0866m), point2(-0.0000m, -0.1000m), point2(0.0500m, -0.0866m), point2(0.0866m, -0.0500m)], 5.94m).smooth().paint("#908877").material(0.0, 0.2)
 const view = perspective(point3(4m, 2m, 0m), point3(0m, 0m, 0m), 75deg)
 const stage = scene3d([

@@ -1685,7 +1685,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         }
         case 'ripple': {
           const [start, fade] = [b, f].map(value => typeof value === 'number' ? value : asNumber(value));
-          if (!(c > 0 && c <= 100)) fault('RG302', 'A ripple is above 0m and at most 100m high.', loc);
+          if (!(c !== 0 && Math.abs(c) <= 100)) fault('RG302', 'A ripple is up to 100m high, or as deep where it presses the water down, and not 0m.', loc);
           if (!(d >= 0.01 && d <= 10_000)) fault('RG302', 'A ripple is 0.01m to 10000m long.', loc);
           if (!(e > 0 && e <= 1000)) fault('RG302', 'Ripple speed must be above 0 and at most 1000 meters a second.', loc);
           if (!(start >= 0)) fault('RG302', 'A ripple starts at 0s or later.', loc);
