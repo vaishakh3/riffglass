@@ -369,6 +369,22 @@ test('drifting ripples move over a mirror and glint toward the sun', t => {
   const rows = Array.from({ length: 159 - foot }, (_, step) => foot + 1 + step);
   const tinted = rows.filter(y => first(80, y)[0] - first(80, y)[2] > first(40, y)[0] - first(40, y)[2] + 4).length;
   assert.ok(tinted > 10, `The post's image shows on ${tinted} rows`);
+  // Drifting water can be clear() too: a red post 1 m under it shows through, under ripples that still drift over it.
+  const redness = picture => {
+    let [most, count] = [0, 0];
+    for (let y = 0; y < 160; y++) for (let x = 0; x < 160; x++) {
+      const red = picture(x, y)[0] - picture(x, y)[1];
+      most = Math.max(most, red);
+      if (red > 30) count += x + 160 * y;
+    }
+    return [most, count];
+  };
+  const sunk = options => pool(t, { inputs: fine, lift: '-4m', ...options });
+  const through = sunk({ pool: '.mirroring(3.7).drifting(fine, 4).clear(4m)' });
+  const [hidden, shown, shifted] = [redness(drawn(sunk({ pool: '.mirroring(3.7).drifting(fine, 4)' })(0))), redness(drawn(through(0))), redness(drawn(through(0.5)))];
+  assert.ok(hidden[0] < 10, `Drifting water that is not clear hides the post (${hidden[0]})`);
+  assert.ok(shown[0] > 40, `Clear drifting water shows it (${shown[0]})`);
+  assert.notEqual(shifted[1], shown[1], 'The ripples over the post still drift');
   assert.throws(() => pool(t, { inputs: fine, pool: '.drifting(fine)' }), { code: 'RG302', message: /mirroring/ });
   assert.throws(() => pool(t, { inputs: fine, pool: '.mirroring().drifting(fine, 101)' }), { code: 'RG302', message: /speed/ });
   assert.throws(() => pool(t, { inputs: fine, pool: '.mirroring().drifting(fine, 1, "red")' }), { code: 'RG302', message: /hex/ });
