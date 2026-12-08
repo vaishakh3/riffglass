@@ -1,7 +1,7 @@
 // After Three.js's webgl_gpgpu_water example: drops spread rings that meet and bounce off the pool's walls, balls ride them, and one crosses the pool leaving a wake.
 input sky: Texture = daylight(point3(1m, 0.5m, -1m), 4, 1.5)
 
-// The water is stepped through time on a grid, so rings meet, bounce off the walls and pass on what they carry.
+// The water is stepped through time on a grid by the "plain" rule, which keeps its rings crisp: they meet, bounce off the walls and pass on what they carry.
 // It is clear: the tiled floor 2.5 m down shows through it, fainter where the way through the water is longer.
 const water = sheet(24m, 24m, 256, 256).paint("#0b3a5a").material(0.0, 0.06).mirroring(1.5).clear(4m).stepped([
     ripple(point3(-4m, 0m, 2m), 0s, 0.7m, 2.4m),
@@ -11,7 +11,7 @@ const water = sheet(24m, 24m, 256, 256).paint("#0b3a5a").material(0.0, 0.06).mir
     ripple(point3(3m, 0m, 3m), 4s, 0.7m, 2.4m),
     // The wake of the white ball, along the path it is moved on below.
     wake(point3(-10m, 0m, 9m), point3(8m, 0m, 5m), 0.5s, 5.5s, 0.6m, 2m)
-], 24m, 24m, 2.4, 6s)
+], 24m, 24m, 2.4, 6s, 256, "plain")
 const pool = object3d("water", water, at = point3(0m, 0m, 0m))
 // The pool: a tiled floor, where the ripples gather the sun into bright lines, and four walls that stand 0.6 m over the water.
 input tiles: Texture = checker(256, 8, "#e8eef0", "#9fc4cc")
