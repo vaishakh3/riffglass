@@ -13,11 +13,11 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
   const pool = waves[0]?.pool;
   let level;
   if (pool) {
-    const { width, depth, speed, fade } = pool;
-    const cell = Math.max(width, depth) / 256;
+    const { width, depth, speed, fade, cells = 256, plain } = pool;
+    const cell = Math.max(width, depth) / cells;
     const [across, along] = [Math.max(2, Math.round(width / cell)), Math.max(2, Math.round(depth / cell))];
-    // Half a cell a step: well inside what keeps the stepping stable.
-    const tick = cell / speed / 2;
+    // Half a cell a step: well inside what keeps the stepping stable. Plain water goes as far a step as stays stable, as Three.js's does.
+    const tick = cell / speed * (plain ? Math.SQRT1_2 : 0.5);
     const kept = globalThis.riffglassPools ??= new Map();
     const key = JSON.stringify(waves);
     let state = kept.get(key);
@@ -27,7 +27,8 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
       if (kept.size >= 4) kept.delete(kept.keys().next().value);
       kept.set(key, state);
     }
-    const hold = Math.exp(-2 * tick / fade);
+    // Even water loses its speed by a share every step; plain water its height, as Three.js's does.
+    const hold = Math.exp(-(plain ? 1 : 2) * tick / fade);
     // A round bump of water `amount` high at its middle and `reach` wide from there, added without any motion of its own.
     const bump = (bx, bz, reach, amount) => {
       const [c0, c1, r0, r1] = [(bx - reach + width / 2) / cell - 0.5, (bx + reach + width / 2) / cell - 0.5, (bz - reach + depth / 2) / cell - 0.5, (bz + reach + depth / 2) / cell - 0.5];
@@ -48,6 +49,11 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
         for (let column = 0; column < across; column++) {
           const at = row * across + column;
           const [up, down, left, right] = [row > 0 ? across : 0, row < along - 1 ? across : 0, column > 0 ? 1 : 0, column < across - 1 ? 1 : 0];
+          // Plain water is stepped from its four neighbors only, with no evening out: crisper rings, a little unlike along the grid and across it.
+          if (plain) {
+            next[at] = ((now[at - up] + now[at + down] + now[at - left] + now[at + right]) / 2 - before[at]) * hold;
+            continue;
+          }
           // The nine cells about this one, weighed so that waves run alike in every direction.
           const around = grid => (4 * (grid[at - up] + grid[at + down] + grid[at - left] + grid[at + right]) + grid[at - up - left] + grid[at - up + right] + grid[at + down - left] + grid[at + down + right] - 20 * grid[at]) / 6;
           const bend = around(now);
@@ -58,8 +64,18 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
       [state.now, state.before, state.next] = [next, now, before];
       state.steps++;
       for (let index = 1; index < waves.length; index++) {
-        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts } = waves[index];
-        if (lasts === undefined) {
+        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts, push, press } = waves[index];
+        if (push !== undefined) {
+          // A splash: the water under it is pushed down through its time, gaining speed and not yet depth, and all the pool rises by as much as that takes, so no water is lost.
+          const share = (Math.min(to, start + press) - Math.max(from, start)) / press;
+          if (share > 0) {
+            const [was, level] = [state.before.slice(), state.now.reduce((sum, value) => sum + value, 0)];
+            bump(wx, wz, reach, -push * share * tick);
+            state.before = was;
+            const lift = (level - state.now.reduce((sum, value) => sum + value, 0)) / state.now.length;
+            for (let at = 0; at < state.now.length; at++) state.now[at] += lift;
+          }
+        } else if (lasts === undefined) {
           if (start >= from && start < to) bump(wx, wz, reach, amplitude);
         } else if (to > start && from < start + lasts) {
           // A wake: its maker presses a hollow into the water where it comes to and fills the one where it was, so no water is gained or lost.

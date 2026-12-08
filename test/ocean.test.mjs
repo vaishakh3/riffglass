@@ -659,13 +659,13 @@ export Sea to "sea.mp4" at 30fps
   // A drifting floater slides down the water's slope: it keeps its place until the ring reaches it, then moves along the line from the drop,
   // stays between the walls, stands on the water where it has come to, and is at the same place when an earlier time is asked again.
   writeFileSync(join(root, 'main.rg'), `const water = object3d("water", ${drop}, point3(0m, 0m, 0m))
-const stage = scene3d([water, object3d("crate", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0, 20), object3d("far", box(1m, 1m, 1m), point3(0m, 3m, -9m)).floating(water, 0, 20), object3d("held", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0)], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
+const stage = scene3d([water, object3d("crate", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0, 20), object3d("far", box(1m, 1m, 1m), point3(0m, 3m, -9m)).floating(water, 0, 20), object3d("held", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0), object3d("turner", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0, 20, 3)], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
 video Sea { sequence [sceneShot(stage, duration = 4s)] }
 export Sea to "sea.mp4" at 30fps
 `);
   const drifting = loadProject(root);
   const timeline = core.timeline(drifting.plan(drifting.target('Sea')).value);
-  const places = seconds => timeline.sample(core.decimal(seconds)).objects.slice(1).map(object => object.position);
+  const places = seconds => timeline.sample(core.decimal(seconds)).objects.slice(1, 4).map(object => object.position);
   assert.deepEqual(places(0.2).map(([x, , z]) => [x, z]), [[6, 0], [0, -9], [6, 0]]);
   const [later, early] = [places(3), places(1.5)];
   assert.ok(Math.abs(later[0][0] - 6) > 0.005 && Math.abs(later[0][2]) < 1e-6 && Math.abs(later[1][2] + 9) > 0.005 && Math.abs(later[1][0]) < 1e-6, `Drifted to ${later[0]} and ${later[1]}`);
@@ -675,13 +675,73 @@ export Sea to "sea.mp4" at 30fps
   const near = under.reduce((best, point) => Math.hypot(point[0] - later[0][0], point[2]) < Math.hypot(best[0] - later[0][0], best[2]) ? point : best);
   assert.ok(Math.abs(later[0][1] - 3 - near[1]) < 0.05, `The crate stands at ${later[0][1] - 3} over water at ${near[1]}`);
   assert.deepEqual(places(1.5), early);
+  // A turning floater goes where the unturning one goes, and brings its front, its +z side, round toward the way it moves: along +x is a yaw of 90 degrees.
+  const turned = seconds => timeline.sample(core.decimal(seconds)).objects.map(({ position, yaw }) => ({ position, yaw }));
+  const [still, pushed] = [turned(0.2), turned(1.7)];
+  assert.deepEqual([still[1].yaw, still[4].yaw, pushed[1].yaw], [0, 0, 0]);
+  assert.deepEqual(pushed[4].position, pushed[1].position);
+  const [moved, way] = [pushed[4].position[0] - 6, pushed[4].yaw];
+  assert.ok(Math.abs(moved) > 1e-4 && Math.sign(way) === Math.sign(moved) && Math.abs(way) > 0.5 && Math.abs(way) < 90, `Moved ${moved}m and turned ${way} degrees`);
   assert.deepEqual(places(3), later);
-  for (const [source, message] of [['sheet(4m, 4m).stepped([wave(2m, 0.1m)], 4m, 4m)', /ripple\(\) drops and wake\(\) only/], ['sheet(4m, 4m).stepped([ripple(point3(3m, 0m, 0m), 0s)], 4m, 4m)', /between the walls/],
+  for (const [source, message] of [['sheet(4m, 4m).stepped([wave(2m, 0.1m)], 4m, 4m)', /ripple\(\) drops, wake\(\) and splash\(\) only/], ['sheet(4m, 4m).stepped([ripple(point3(3m, 0m, 0m), 0s)], 4m, 4m)', /between the walls/],
     ['sheet(4m, 4m).waving([wake(point3(0m, 0m, 0m), point3(1m, 0m, 0m), 0s, 1s)])', /stepped water only/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m).walled(4m, 4m)', /walls already/],
     ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m, 0)', /meters a second/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 400m)', /64 times/],
     ['sheet(4m, 4m).stepped([wake(point3(0m, 0m, 0m), point3(1m, 0m, 0m), 0s, 0s)], 4m, 4m)', /lasts more than 0s/]]) {
     assert.throws(() => sea(t, { sea: source }), { code: 'RG302', message });
   }
+});
+
+test('stepped() by the "plain" rule steps water from four neighbors, and a splash() pushes it without losing any', t => {
+  const heights = (source, seconds) => {
+    const mesh = sea(t, { sea: source })(seconds).objects[0].mesh;
+    const found = new Map();
+    for (const part of mesh) for (const polygon of part.polygons) for (const point of polygon) found.set(`${Math.round((point[0] + part.center[0]) * 16)},${Math.round((point[2] + part.center[2]) * 16)}`, point[1] + part.center[1]);
+    return found;
+  };
+  // 32 cells over 8 m, a quarter meter each, and at speed 1 a step of a quarter meter over the square root of 2. Each point of the sheet stands between four cells, at their mean.
+  const pool = (drops, rest = '8m, 8m, 1, 3600s, 32, "plain"') => `sheet(8m, 8m, 32, 32).stepped([${drops}], ${rest})`;
+  const tick = 0.25 * Math.SQRT1_2;
+  // The same grid stepped here by Three.js's rule: each cell goes to half the sum of its four neighbors less what it was a step before, calmed a little. The drop lies still through the first step. A wall cell's outer neighbor is itself.
+  let [before, now] = [new Float64Array(1024), new Float64Array(1024)];
+  const cell = (x, z) => Math.max(0, Math.min(31, z)) * 32 + Math.max(0, Math.min(31, x));
+  for (let z = 0; z < 32; z++) for (let x = 0; x < 32; x++) {
+    const reach = Math.hypot(x - 15.5, z - 15.5) * 0.25;
+    if (reach < 1) before[cell(x, z)] = now[cell(x, z)] = 0.4 * (Math.cos(Math.PI * reach) + 1) / 2;
+  }
+  const dropped = pool('ripple(point3(0m, 0m, 0m), 0s, 0.4m, 2m)');
+  const alike = (found, when) => {
+    for (let z = 1; z < 32; z++) for (let x = 1; x < 32; x++) {
+      const [got, mean] = [found.get(`${(x - 16) * 4},${(z - 16) * 4}`), (now[cell(x - 1, z - 1)] + now[cell(x, z - 1)] + now[cell(x - 1, z)] + now[cell(x, z)]) / 4];
+      assert.ok(Math.abs(got - mean) < 1e-6, `${when} at ${x}, ${z}: ${got} for ${mean}`);
+    }
+  };
+  alike(heights(dropped, 0), 'The drop');
+  for (let step = 0; step < 20; step++) {
+    const next = new Float64Array(1024);
+    for (let z = 0; z < 32; z++) for (let x = 0; x < 32; x++) next[cell(x, z)] = ((now[cell(x - 1, z)] + now[cell(x + 1, z)] + now[cell(x, z - 1)] + now[cell(x, z + 1)]) / 2 - before[cell(x, z)]) * Math.exp(-tick / 3600);
+    [before, now] = [now, next];
+  }
+  const later = heights(dropped, 21 * tick);
+  alike(later, 'After 20 steps');
+  assert.ok(Math.max(...now.map(Math.abs)) > 0.02);
+  // The "even" rule gives other water from the same drop.
+  const even = heights(pool('ripple(point3(0m, 0m, 0m), 0s, 0.4m, 2m)', '8m, 8m, 1, 3600s, 32'), 21 * tick);
+  assert.ok([...later].some(([place, y]) => Math.abs(y - even.get(place)) > 0.01));
+  // A splash pushes the water under it down through its time and lifts the rest: as much water after as before, a hollow where it fell, and the same water upside down when it pulls.
+  const splashed = heights(pool('splash(point3(0m, 0m, 0m), 0s, 1, 2m, 0.5s)'), 0.6);
+  assert.ok(splashed.get('0,0') < -0.05, `${splashed.get('0,0')} under the splash`);
+  assert.ok(splashed.get('60,60') > 0, 'The rest of the pool rises');
+  const pulled = heights(pool('splash(point3(0m, 0m, 0m), 0s, -1, 2m, 0.5s)'), 0.6);
+  for (const [place, y] of splashed) assert.ok(Math.abs(y + pulled.get(place)) < 1e-9, `Not upside down at ${place}`);
+  // A step before its start a splash has done nothing.
+  assert.ok([...heights(pool('splash(point3(0m, 0m, 0m), 1s, 1, 2m, 0.5s)'), 0.8).values()].every(y => y === 0));
+  for (const [source, message] of [
+    [pool('splash(point3(0m, 0m, 0m), 0s, 0, 2m, 0.5s)'), /not at 0/],
+    [pool('splash(point3(0m, 0m, 0m), 0s, 1, 2m, 0s)'), /lasts more than 0s/],
+    [pool('ripple(point3(0m, 0m, 0m), 0s)', '8m, 8m, 1, 4s, 8'), /16 to 512 cells/],
+    [pool('ripple(point3(0m, 0m, 0m), 0s)', '8m, 8m, 1, 4s, 32, "odd"'), /"even" or "plain"/],
+    ['sheet(8m, 8m, 8, 8).waving([splash(point3(0m, 0m, 0m), 0s)])', /stepped water only/]
+  ]) assert.throws(() => sea(t, { sea: source })(0), message);
 });
 
 test('WebGL delivery steps the water in the page and draws the frame the sampled mesh gives', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
@@ -743,7 +803,7 @@ export Sea to "sea.mp4" at 30fps
       assert.equal(floats(seconds).mesh, crate.mesh);
     }
   }
-  for (const [float, message] of [['.floating(object3d("dry", sheet(4m, 4m), point3(0m, 0m, 0m)))', /waving\(\) mesh/], ['.floating(water, 2)', /0 to 1/], ['.floating(water, 1, 101)', /0 to 100/],
+  for (const [float, message] of [['.floating(object3d("dry", sheet(4m, 4m), point3(0m, 0m, 0m)))', /waving\(\) mesh/], ['.floating(water, 2)', /0 to 1/], ['.floating(water, 1, 101)', /0 to 100/], ['.floating(water, 1, 0, 1)', /Only a drifting object turns/], ['.floating(water, 1, 1, 101)', /turns toward/],
     ['.floating(object3d("far", sheet(4m, 4m).waving([wave(2m, 0.1m)]), point3(0m, 0m, 0m), yaw = 20deg))', /stands still/]]) {
     assert.throws(() => made(source(float)), { code: 'RG308', message });
   }

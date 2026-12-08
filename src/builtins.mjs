@@ -145,6 +145,9 @@ export const builtins = {
   ripple: { params: [
     parameter('at', 'Point3'), parameter('start', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2), parameter('speed', 'Float', 2), parameter('fade', 'Time', 3),
   ], result: 'Wave' },
+  splash: { params: [
+    parameter('at', 'Point3'), parameter('start', 'Time'), parameter('speed', 'Float', 1), parameter('width', 'Length', 0.5), parameter('duration', 'Time', 0.1),
+  ], result: 'Wave' },
   wake: { params: [
     parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('start', 'Time'), parameter('duration', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2),
   ], result: 'Wave' },
@@ -212,7 +215,7 @@ export const meshMethods = {
   withShape: { params: [parameter('name', 'String'), parameter('shape', 'Mesh')], result: 'Mesh' },
   shaped: { params: [parameter('name', 'String'), parameter('amount', 'Float', 1)], result: 'Mesh' },
   waving: { params: [parameter('waves', 'List<Wave>')], result: 'Mesh' },
-  stepped: { params: [parameter('drops', 'List<Wave>'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('speed', 'Float', 2), parameter('fade', 'Time', 4)], result: 'Mesh' },
+  stepped: { params: [parameter('drops', 'List<Wave>'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('speed', 'Float', 2), parameter('fade', 'Time', 4), parameter('cells', 'Int', 256), parameter('rule', 'String', 'even')], result: 'Mesh' },
   walled: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('bounces', 'Int', 1)], result: 'Mesh' },
   raised: { params: [parameter('height', 'Length'), parameter('cells', 'Int', 4), parameter('seed', 'Int', 0), parameter('layers', 'Int', 4), parameter('ridged', 'Bool', false)], result: 'Mesh' },
   mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },
@@ -324,7 +327,7 @@ export const methods = {
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
     playing: { params: [parameter('clip', 'String'), parameter('from', 'Time', 0)], result: 'Node3D' },
     tumbling: { params: [parameter('pitch', 'Angle'), parameter('roll', 'Angle', 0)], result: 'Node3D' },
-    floating: { params: [parameter('water', 'Node3D'), parameter('lean', 'Float', 1), parameter('drift', 'Float', 0)], result: 'Node3D' },
+    floating: { params: [parameter('water', 'Node3D'), parameter('lean', 'Float', 1), parameter('drift', 'Float', 0), parameter('turn', 'Float', 0)], result: 'Node3D' },
     shaping: { params: [parameter('shape', 'String'), parameter('keys', 'List<ShapeKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withDetail: { params: [parameter('beyond', 'Length'), parameter('mesh', 'Mesh')], result: 'Node3D' },
   },

@@ -12,9 +12,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, '../bin/riffglass.mjs');
 const [sky, out] = [resolve(process.argv[2]), resolve(process.argv[3])];
 // With a last word `drops`, the water moves: three drops fall in both, at the same places and times, and the frame is the one 26 steps (at 30 a second) on.
-// Three.js presses its pointer into its water for four steps at each; Riffglass presses a ripple() into stepped() water, its depth, width, lateness, speed and calming
-// those that best fit Three.js's own stepping of one drop worked out apart (a least-squares fit of heights along a line through it at five times).
-// Each steps its own water, so the rings are alike in place and size, not point for point.
+// Three.js presses its pointer into its water for four steps at each; Riffglass lays a splash() as long on stepped() water of 128 cells stepped by the "plain" rule,
+// Three.js's own, at the speed and calming that make its step and loss Three.js's. The splash is twice as strong as the pointer: Three.js draws its slopes twice as steep as its heights are.
+// Stepped apart from the page, one drop's heights agree with Three.js's to a hundredth of its height before that doubling.
 // With `ducks duck.glb` instead (three.js/examples/models/gltf/duck.glb, its Draco packing undone first, as by `gltf-transform copy`), six of Three.js's ducks ride the same water in both, stood at the same places as the first drop falls.
 // Three.js pulls each duck down the water's slope by 0.02 a step and keeps 0.998 of its speed: 18 a second squared and 6% lost a second, which floating()'s drift is.
 // Its ducks also turn as they go, toward a heading that a duck at rest does not have; Riffglass's keep the way they face.
@@ -28,12 +28,12 @@ mkdirSync(out, { recursive: true });
 // Its sun of 4 is 4/π here, its water (metalness 0.9, roughness 0, opacity 0.8) and border (a ring of four round bars) are as there.
 // Its sky lights at 1.25 and is shown at 1, as here.
 const source = `input sky: Texture = skyFile("sky.hdr")
-${ducks ? 'input duck: Mesh = meshFile("duck.glb")\n' : ''}const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 4) / 30}s, -0.085m, 0.5m)`).join(', ')}], 6m, 6m, 1.1, 3s)` : ''}
+${ducks ? 'input duck: Mesh = meshFile("duck.glb")\n' : ''}const water = sheet(6m, 6m, ${moving ? process.env.SEG ?? '128, 128' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from, steps }) => `splash(point3(${z}m, 0m, ${-x}m), ${from / 30}s, 4.8, 0.4m, ${steps / 30}s)`).join(', ')}], 6m, 6m, 0.99437, 0.4593s, 128, "plain")` : ''}
 const bar = extrude([point2(0.1000m, 0.0000m), point2(0.0866m, 0.0500m), point2(0.0500m, 0.0866m), point2(0.0000m, 0.1000m), point2(-0.0500m, 0.0866m), point2(-0.0866m, 0.0500m), point2(-0.1000m, 0.0000m), point2(-0.0866m, -0.0500m), point2(-0.0500m, -0.0866m), point2(-0.0000m, -0.1000m), point2(0.0500m, -0.0866m), point2(0.0866m, -0.0500m)], 5.94m).smooth().paint("#908877").material(0.0, 0.2)
 const view = perspective(point3(4m, 2m, 0m), point3(0m, 0m, 0m), 75deg)
 const pool = object3d("water", water, at = point3(0m, 0m, 0m))
 const stage = scene3d([
-    pool,${ducks ? ducks.map(({ x, z }, index) => `\n    object3d("duck${index}", duck, at = point3(${z}m, 0m, ${-x}m), yaw = 90deg).floating(pool, 1, 18),`).join('') : ''}
+    pool,${ducks ? ducks.map(({ x, z }, index) => `\n    object3d("duck${index}", duck, at = point3(${z}m, 0m, ${-x}m), yaw = 90deg).floating(pool, 1, 18, 1),`).join('') : ''}
     object3d("n", bar, at = point3(-2.97m, 0m, 0m)),
     object3d("s", bar, at = point3(2.97m, 0m, 0m)),
     object3d("w", bar, at = point3(0m, 0m, -2.97m), yaw = 90deg),
