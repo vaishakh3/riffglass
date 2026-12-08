@@ -8,6 +8,7 @@ import { createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb, importGlbViews } from './gltf-import.mjs';
+import { unpackDraco } from './draco.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
 import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
@@ -27,7 +28,7 @@ export const core = createCore();
 const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'csg.mjs', 'waves.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'bake.mjs'];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'draco.mjs', 'csg.mjs', 'waves.mjs', 'unwrap.mjs', 'simplify.mjs', 'skeleton.mjs', 'bake.mjs'];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs'],
@@ -538,7 +539,7 @@ export function loadProject(directory, sources = new Map(), {
         if (meshes.has(path)) return meshes.get(path);
         const bytes = get(path, glbLimit, location);
         if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported meshes.', location);
-        const mesh = importGlb(bytes, location, image => decodeStill(image, 512), textureFromPixels);
+        const mesh = importGlb(bytes, location, image => decodeStill(image, 512), textureFromPixels, unpackDraco);
         inputs.set(path, hash(bytes));
         meshes.set(path, mesh);
         return mesh;

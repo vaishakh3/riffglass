@@ -15,9 +15,9 @@ const [sky, out] = [resolve(process.argv[2]), resolve(process.argv[3])];
 // Three.js presses its pointer into its water for four steps at each; Riffglass lays a splash() as long on stepped() water of 128 cells stepped by the "plain" rule,
 // Three.js's own, at the speed and calming that make its step and loss Three.js's. The splash is twice as strong as the pointer: Three.js draws its slopes twice as steep as its heights are.
 // Stepped apart from the page, one drop's heights agree with Three.js's to a hundredth of its height before that doubling.
-// With `ducks duck.glb` instead (three.js/examples/models/gltf/duck.glb, its Draco packing undone first, as by `gltf-transform copy`), six of Three.js's ducks ride the same water in both, stood at the same places as the first drop falls.
+// With `ducks duck.glb` instead (three.js/examples/models/gltf/duck.glb, Draco-compressed as it is), six of Three.js's ducks ride the same water in both, stood at the same places as the first drop falls.
 // Three.js pulls each duck down the water's slope by 0.02 a step and keeps 0.998 of its speed: 18 a second squared and 6% lost a second, which floating()'s drift is.
-// Its ducks also turn as they go, toward a heading that a duck at rest does not have; Riffglass's keep the way they face.
+// Both turn their ducks toward the way they go; the headings in the frame are not the same.
 const ducks = process.argv[4] === 'ducks' && [{ x: 1.5, z: 1.2 }, { x: 0.3, z: -1.5 }, { x: -0.5, z: -0.4 }, { x: 1.9, z: -1.4 }, { x: -1.6, z: 1.7 }, { x: 0.9, z: 0.4 }];
 const moving = process.argv[4] === 'drops' || !!ducks;
 const drops = [{ x: -1, z: 0.5, from: 0, steps: 4 }, { x: 1.2, z: -0.3, from: 8, steps: 4 }, { x: 0.2, z: 1.4, from: 16, steps: 4 }];

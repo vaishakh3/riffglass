@@ -10,6 +10,8 @@ import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
 import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { importGlb } from '../src/gltf-import.mjs';
+import { unpackDraco } from '../src/draco.mjs';
+import { createRequire } from 'node:module';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cli = join(repository, 'bin', 'riffglass.mjs');
@@ -880,4 +882,51 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   for (const value of [{ scale: [1] }, { rotation: 'half' }, { offset: [0, 1e9] }, 3]) {
     assert.throws(() => read(paint => place(paint, value)), { code: 'RG443' }, JSON.stringify(value));
   }
+});
+
+test('reads a Draco-compressed GLB to the shape it had before it was packed', () => {
+  const require = createRequire(import.meta.url);
+  const draco = {
+    wasmBinary: readFileSync(require.resolve('draco3d/draco_encoder.wasm')),
+    instantiateWasm(imports, done) {
+      const instance = new WebAssembly.Instance(new WebAssembly.Module(draco.wasmBinary), imports);
+      done(instance);
+      return instance.exports;
+    },
+  };
+  require('draco3d/draco_encoder_nodejs.js')(draco);
+  // A box with a hole through it, packed by Google's encoder: positions to 14 bits, with a second primitive left plain beside it.
+  const { positions, groups, min, max } = meshBuffers(source('box(2m, 1m, 3m).subtract(cylinder(0.3m, 2m, 16))'));
+  const indices = Uint32Array.from(groups.flatMap(group => [...group.indices]));
+  const [builder, mesh, encoder, out] = [new draco.MeshBuilder(), new draco.Mesh(), new draco.Encoder(), new draco.DracoInt8Array()];
+  builder.AddFacesToMesh(mesh, indices.length / 3, indices);
+  const id = builder.AddFloatAttributeToMesh(mesh, draco.POSITION, positions.length / 3, 3, Float32Array.from(positions));
+  encoder.SetAttributeQuantization(draco.POSITION, 14);
+  const length = encoder.EncodeMeshToDracoBuffer(mesh, out);
+  assert.ok(length > 0);
+  const packed = Buffer.from(Int8Array.from({ length }, (_, at) => out.GetValue(at)).buffer);
+  const plain = Buffer.concat([Buffer.from(Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]).buffer), Buffer.from(Uint16Array.from([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]).buffer)]);
+  const document = (bufferView = 0) => ({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0, 1] }], nodes: [{ mesh: 0 }, { mesh: 1, translation: [10, 0, 0] }],
+    extensionsUsed: ['KHR_draco_mesh_compression'], extensionsRequired: ['KHR_draco_mesh_compression'],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, extensions: { KHR_draco_mesh_compression: { bufferView, attributes: { POSITION: id } } } }] }, { primitives: [{ attributes: { POSITION: 2 }, indices: 3 }] }],
+    accessors: [{ componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max }, { componentType: 5123, count: indices.length, type: 'SCALAR' },
+      { bufferView: 1, componentType: 5126, count: 4, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 1] }, { bufferView: 2, componentType: 5123, count: 12, type: 'SCALAR' }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: packed.length }, { buffer: 0, byteOffset: packed.length + (4 - packed.length % 4) % 4, byteLength: 48 }, { buffer: 0, byteOffset: packed.length + (4 - packed.length % 4) % 4 + 48, byteLength: 24 }],
+    buffers: [{ byteLength: packed.length + (4 - packed.length % 4) % 4 + 72 }],
+  });
+  const binary = Buffer.concat([packed, Buffer.alloc((4 - packed.length % 4) % 4), plain]);
+  const { declarations } = compile('main.rg', () => 'input model: Mesh = meshFile("m.glb")\nconst Output = model');
+  const read = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readMesh: () => importGlb(glb(document(), binary), undefined, undefined, undefined, unpackDraco) }).evaluate('main.rg#Output');
+  const [was, now] = [shape(source('box(2m, 1m, 3m).subtract(cylinder(0.3m, 2m, 16))')), shape(read)];
+  assert.equal(now.triangles, was.triangles + 4);
+  near(now.volume, was.volume + 1 / 6, 2e-3);
+  for (let axis = 0; axis < 3; axis++) near(now.min[axis], was.min[axis], 1e-3);
+  near(now.max[0], 11, 1e-3);
+  // Without the unpacker the file is refused as before, and damaged packed data is answered, not thrown through.
+  assert.throws(() => importGlb(glb(document(), binary)), { code: 'RG443', message: /KHR_draco_mesh_compression/ });
+  const broken = Buffer.from(binary);
+  broken.fill(7, 12, packed.length);
+  assert.throws(() => importGlb(glb(document(), broken), undefined, undefined, undefined, unpackDraco), { code: 'RG443', message: /Draco/ });
+  assert.throws(() => importGlb(glb(document(9), binary), undefined, undefined, undefined, unpackDraco), { code: 'RG443', message: /damaged Draco/ });
 });

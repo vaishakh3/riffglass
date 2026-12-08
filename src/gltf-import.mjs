@@ -82,7 +82,8 @@ export function importGlbViews(bytes, location) {
 // JPEG bytes into { width, height, pixels }; without it base-color textures are left out.
 // docs/formats.md lists what is read and what is dropped.
 // `decodeImage` turns an embedded image's bytes into pixels and `toTexture` turns pixels into a texture; without both, images are left out.
-export function importGlb(bytes, location, decodeImage, toTexture) {
+// `unpack(document, binary, limit, fail)` undoes Draco compression (src/draco.mjs); without it such a file is refused.
+export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const fail = message => { throw new Diagnostic('RG443', message, location); };
   const list = value => value === undefined ? [] : Array.isArray(value) ? value : fail('The GLB document has an invalid table.');
   const index = (value, table, what) => Number.isInteger(value) && value >= 0 && value < table.length ? table[value] : fail(`The GLB refers to a missing ${what}.`);
@@ -101,7 +102,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
     fail('The GLB JSON chunk is not valid JSON.');
   }
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform');
+  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && !(unpack && name === 'KHR_draco_mesh_compression'));
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
@@ -111,6 +112,7 @@ export function importGlb(bytes, location, decodeImage, toTexture) {
     }
     binary = bytes.subarray(chunk + 8, chunk + 8 + bytes.readUInt32LE(chunk));
   }
+  if (unpack) binary = unpack(document, binary, 3 * glbTriangleLimit, fail);
   const [buffers, views, accessors, meshes, nodes, materials, scenes] =
     ['buffers', 'bufferViews', 'accessors', 'meshes', 'nodes', 'materials', 'scenes'].map(name => list(document[name]));
   const [textures, images] = ['textures', 'images'].map(name => list(document[name]));
