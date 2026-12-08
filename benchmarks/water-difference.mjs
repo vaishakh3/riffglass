@@ -15,7 +15,11 @@ const [sky, out] = [resolve(process.argv[2]), resolve(process.argv[3])];
 // Three.js presses its pointer into its water for four steps at each; Riffglass presses a ripple() into stepped() water, its depth, width, lateness, speed and calming
 // those that best fit Three.js's own stepping of one drop worked out apart (a least-squares fit of heights along a line through it at five times).
 // Each steps its own water, so the rings are alike in place and size, not point for point.
-const moving = process.argv[4] === 'drops';
+// With `ducks duck.glb` instead (three.js/examples/models/gltf/duck.glb, its Draco packing undone first, as by `gltf-transform copy`), six of Three.js's ducks ride the same water in both, stood at the same places as the first drop falls.
+// Three.js pulls each duck down the water's slope by 0.02 a step and keeps 0.998 of its speed: 18 a second squared and 6% lost a second, which floating()'s drift is.
+// Its ducks also turn as they go, toward a heading that a duck at rest does not have; Riffglass's keep the way they face.
+const ducks = process.argv[4] === 'ducks' && [{ x: 1.5, z: 1.2 }, { x: 0.3, z: -1.5 }, { x: -0.5, z: -0.4 }, { x: 1.9, z: -1.4 }, { x: -1.6, z: 1.7 }, { x: 0.9, z: 0.4 }];
+const moving = process.argv[4] === 'drops' || !!ducks;
 const drops = [{ x: -1, z: 0.5, from: 0, steps: 4 }, { x: 1.2, z: -0.3, from: 8, steps: 4 }, { x: 0.2, z: 1.4, from: 16, steps: 4 }];
 const stop = 26;
 const [width, height] = [1280, 720];
@@ -24,11 +28,12 @@ mkdirSync(out, { recursive: true });
 // Its sun of 4 is 4/π here, its water (metalness 0.9, roughness 0, opacity 0.8) and border (a ring of four round bars) are as there.
 // Its sky lights at 1.25 and is shown at 1, as here.
 const source = `input sky: Texture = skyFile("sky.hdr")
-const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 4) / 30}s, -0.085m, 0.5m)`).join(', ')}], 6m, 6m, 1.1, 3s)` : ''}
+${ducks ? 'input duck: Mesh = meshFile("duck.glb")\n' : ''}const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 4) / 30}s, -0.085m, 0.5m)`).join(', ')}], 6m, 6m, 1.1, 3s)` : ''}
 const bar = extrude([point2(0.1000m, 0.0000m), point2(0.0866m, 0.0500m), point2(0.0500m, 0.0866m), point2(0.0000m, 0.1000m), point2(-0.0500m, 0.0866m), point2(-0.0866m, 0.0500m), point2(-0.1000m, 0.0000m), point2(-0.0866m, -0.0500m), point2(-0.0500m, -0.0866m), point2(-0.0000m, -0.1000m), point2(0.0500m, -0.0866m), point2(0.0866m, -0.0500m)], 5.94m).smooth().paint("#908877").material(0.0, 0.2)
 const view = perspective(point3(4m, 2m, 0m), point3(0m, 0m, 0m), 75deg)
+const pool = object3d("water", water, at = point3(0m, 0m, 0m))
 const stage = scene3d([
-    object3d("water", water, at = point3(0m, 0m, 0m)),
+    pool,${ducks ? ducks.map(({ x, z }, index) => `\n    object3d("duck${index}", duck, at = point3(${z}m, 0m, ${-x}m), yaw = 90deg).floating(pool, 1, 18),`).join('') : ''}
     object3d("n", bar, at = point3(-2.97m, 0m, 0m)),
     object3d("s", bar, at = point3(2.97m, 0m, 0m)),
     object3d("w", bar, at = point3(0m, 0m, -2.97m), yaw = 90deg),
@@ -41,12 +46,13 @@ video Pool { sequence [sceneShot(stage, duration = 1s)] }
 export Pool to "pool.mp4" at 30fps
 `;
 const reference = join(out, 'three.png');
-execFileSync(process.execPath, [join(here, 'three-water.mjs'), reference, ...(moving ? ['drops', JSON.stringify(drops), String(stop)] : ['still'])], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(here, 'three-water.mjs'), reference, ...(moving ? ['drops', JSON.stringify(drops), String(stop), ...(ducks ? [JSON.stringify(ducks)] : [])] : ['still'])], { stdio: 'inherit' });
 const matched = join(out, 'matched.png');
 const root = mkdtempSync(join(tmpdir(), 'riffglass-water-difference-'));
 try {
   execFileSync(process.execPath, [cli, 'init', root, '--template', 'motion']);
   cpSync(sky, join(root, 'sky.hdr'));
+  if (ducks) cpSync(resolve(process.argv[5]), join(root, 'duck.glb'));
   writeFileSync(join(root, 'main.rg'), source);
   execFileSync(process.execPath, [cli, 'render', 'Pool', '--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', `${width}x${height}`, '--frame', String(moving ? stop : 0), '--png-only'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   const frames = join(root, 'build/_frames');
