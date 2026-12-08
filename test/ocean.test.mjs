@@ -535,7 +535,7 @@ test('a ripple is a ring that leaves its place at its start, runs outward and di
   const [sum, waves] = [corners(both(2).objects[0].mesh), corners(sea(t, { sea: 'sheet(40m, 2m, 80, 1).waving([wave(10m, 1m, 0deg, 0, 2)])' })(2).objects[0].mesh)];
   const ring = heights(2);
   for (const [index, [x, y, z]] of sum.entries()) if (z === -1) assert.ok(Math.abs(y - waves[index][1] - ring.get(x)) < 1e-9);
-  for (const [source, message] of [['ripple(point3(0m, 0m, 0m), 0s, 0m)', /above 0m/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 0m)', /0.01m to 10000m/],
+  for (const [source, message] of [['ripple(point3(0m, 0m, 0m), 0s, 0m)', /not 0m/], ['ripple(point3(0m, 0m, 0m), 0s, -101m)', /100m/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 0m)', /0.01m to 10000m/],
     ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 0)', /speed/], ['ripple(point3(0m, 0m, 0m), 0s, 1m, 1m, 1, 0s)', /fades/]]) {
     assert.throws(() => sea(t, { sea: `sheet(4m, 4m).waving([${source}])` }), { code: 'RG302', message });
   }
@@ -621,6 +621,9 @@ test('stepped() works water out step by step: a drop spreads, bounces off the wa
     assert.ok(Math.abs(y - height(spread, -x, z)) < 1e-9 && Math.abs(y - height(spread, z, x)) < 1e-9, `Not alike on every side at ${x}, ${z}`);
   }
   assert.ok(ring > 0.02 && Math.abs(height(spread, 0, 0)) < ring, `The ring stands ${ring} high`);
+  // A ripple with a height below 0 presses the water down: the same water upside down.
+  const pressed = water(drop.replace('0.4m', '-0.4m'), 1.5);
+  for (const { point: [x, y, z] } of spread) assert.ok(Math.abs(y + height(pressed, x, z)) < 1e-9, `Not the same water upside down at ${x}, ${z}`);
   // After 3 s it has met the walls: the water there moves and does not lean across them.
   const met = water(drop, 3);
   let tall = 0;
