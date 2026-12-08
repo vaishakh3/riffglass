@@ -508,6 +508,39 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return made.get(key);
   }
 
+  // Where a drifting floater stands at a time: every floater that drifts on the same water is stepped together from 0s, sixty times a second,
+  // so the water is stepped through once. Each is pulled down the water's slope under it, loses 6% of its speed a second,
+  // and comes back from a pool wall with three tenths of its speed. The last step reached is kept, as stepped water keeps its grid.
+  function driftedPlace(scene, node, seconds) {
+    const all = scene.nodes.filter(other => other.float?.drift && other.float.waves === node.float.waves);
+    const kept = globalThis.riffglassDrifts ??= new Map();
+    const key = JSON.stringify([node.float.waves, node.float.at, all.map(other => [other.pose.position, other.float.drift])]);
+    const wanted = Math.max(0, Math.round(seconds * 60));
+    let state = kept.get(key);
+    if (!state || state.steps > wanted) {
+      state = { steps: 0, places: all.map(other => [other.pose.position[0], other.pose.position[2], 0, 0]) };
+      if (kept.size >= 4) kept.delete(kept.keys().next().value);
+      kept.set(key, state);
+    }
+    const pool = node.float.waves[0]?.pool;
+    const [ox, , oz] = node.float.at;
+    for (; state.steps < wanted; state.steps++) {
+      state.places.forEach((place, index) => {
+        const [nx, ny, nz] = waveMesh({ waves: node.float.waves, polygons: [[[0, 0, 0], [0, 0, 1e-3], [1e-3, 0, 0]]], center: [place[0] - ox, 0, place[1] - oz] }, state.steps / 60).normals[0][0];
+        const pull = all[index].float.drift / 60;
+        [place[2], place[3]] = [(place[2] + nx / ny * pull) * 0.94 ** (1 / 60), (place[3] + nz / ny * pull) * 0.94 ** (1 / 60)];
+        place[0] += place[2] / 60;
+        place[1] += place[3] / 60;
+        if (pool) [[0, ox, pool.width / 2], [1, oz, pool.depth / 2]].forEach(([axis, middle, half]) => {
+          if (Math.abs(place[axis] - middle) <= half) return;
+          place[axis] = middle + Math.sign(place[axis] - middle) * half;
+          place[axis + 2] *= -0.3;
+        });
+      });
+    }
+    return state.places[all.indexOf(node)];
+  }
+
   function sampleScene(scene, time, world = new Map(), view = scene.view) {
     const objects = [];
     for (const node of scene.nodes) {
@@ -540,6 +573,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       }
       if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
       if (node.float) {
+        if (node.float.drift) {
+          const [x, z] = driftedPlace(scene, node, asNumber(time));
+          pose = { ...pose, position: [x, pose.position[1], z] };
+        }
         // The water's height and slope under the object's own place: it rises by the one and leans by the other.
         const [x, y, z] = pose.position.map((value, axis) => value - node.float.at[axis]);
         const under = waveMesh({ waves: node.float.waves, polygons: [[[0, 0, 0], [0, 0, 1e-3], [1e-3, 0, 0]]], center: [x, 0, z] }, asNumber(time));
@@ -2332,7 +2369,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!waves) fault('RG308', 'floating() needs the object of a waving() mesh as its water.', node.loc);
           if (a.keys || a.pose.yaw || a.pose.scale !== 1) fault('RG308', 'Water that carries a floating object stands still, unturned and at scale 1.', node.loc);
           if (!(b >= 0 && b <= 1)) fault('RG308', 'A floating object leans with the water by 0 to 1.', node.loc);
-          return { ...target, float: { waves, at: a.pose.position, lean: b } };
+          if (!(c >= 0 && c <= 100)) fault('RG308', 'A floating object drifts down the water\'s slope by 0 to 100.', node.loc);
+          if (c && target.keys) fault('RG308', 'A drifting object has no keyed motion of its own.', node.loc);
+          return { ...target, float: { waves, at: a.pose.position, lean: b, ...(c && { drift: c }) } };
         }
         case 'shaping': {
           if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);

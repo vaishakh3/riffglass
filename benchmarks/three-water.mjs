@@ -10,11 +10,13 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', error => console.error(String(error)));
 // node benchmarks/three-water.mjs three.png drops '[{"x":0,"z":0,"from":0,"steps":3}]' 26: no ducks, the water left to calm, then the page's own stepping run for that many
 // steps with its pointer held at each drop's place (Three.js's x and z) for its steps, one step a frame, and stopped. The page's script is changed on its way in to do so.
-const drops = process.argv[3] === 'drops' && { drops: JSON.parse(process.argv[4]), stop: Number(process.argv[5]) };
+// With a last list of places, '[{"x":1,"z":-1}]', the page's ducks stay: as many as the list holds are stood there, at rest and unturned, as the first drop falls.
+const drops = process.argv[3] === 'drops' && { drops: JSON.parse(process.argv[4]), stop: Number(process.argv[5]), ...(process.argv[6] && { ducks: JSON.parse(process.argv[6]) }) };
 if (drops) await page.route('**/webgl_gpgpu_water.html', async route => {
   const response = await route.fetch();
   const body = (await response.text()).replace(/raycast\(\);(\s*)frame \+\+;/, `if ( window.riffDrops ) {
     const r = window.riffDrops; r.step ??= 0; const u = heightmapVariable.material.uniforms;
+    if ( r.step === 0 && r.ducks ) ducks.forEach( ( duck, i ) => { const d = r.ducks[ i ]; duck.visible = !! d; if ( d ) { duck.position.set( d.x, 0, d.z ); duck.userData.velocity.set( 0, 0, 0 ); duck.quaternion.identity(); } else duck.position.set( 0, - 100, 0 ); } );
     if ( r.step < r.stop ) { const d = r.drops.find( d => r.step >= d.from && r.step < d.from + d.steps ); u.mousePos.value.set( d ? d.x : 10000, d ? d.z : 10000 ); frame = 7; r.step ++; }
     else { u.mousePos.value.set( 10000, 10000 ); frame = - 1000; }
   } else raycast();$1frame ++;`);
@@ -25,7 +27,7 @@ await page.goto('https://threejs.org/examples/webgl_gpgpu_water.html', { waitUnt
 await page.waitForTimeout(3000);
 // node benchmarks/three-water.mjs three.png still: no ducks and no strokes, the water left to calm, for benchmarks/water-difference.mjs.
 if (process.argv[3] === 'still' || drops) {
-  await page.evaluate(() => [...document.querySelectorAll('.lil-gui .controller')].find(row => row.textContent.includes('ducksEnabled')).querySelector('input').click());
+  if (!drops?.ducks) await page.evaluate(() => [...document.querySelectorAll('.lil-gui .controller')].find(row => row.textContent.includes('ducksEnabled')).querySelector('input').click());
   await page.waitForTimeout(8000);
   if (drops) {
     await page.evaluate(run => { window.riffDrops = run; }, drops);

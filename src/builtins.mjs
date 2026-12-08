@@ -324,7 +324,7 @@ export const methods = {
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
     playing: { params: [parameter('clip', 'String'), parameter('from', 'Time', 0)], result: 'Node3D' },
     tumbling: { params: [parameter('pitch', 'Angle'), parameter('roll', 'Angle', 0)], result: 'Node3D' },
-    floating: { params: [parameter('water', 'Node3D'), parameter('lean', 'Float', 1)], result: 'Node3D' },
+    floating: { params: [parameter('water', 'Node3D'), parameter('lean', 'Float', 1), parameter('drift', 'Float', 0)], result: 'Node3D' },
     shaping: { params: [parameter('shape', 'String'), parameter('keys', 'List<ShapeKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withDetail: { params: [parameter('beyond', 'Length'), parameter('mesh', 'Mesh')], result: 'Node3D' },
   },

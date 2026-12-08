@@ -656,6 +656,26 @@ export Sea to "sea.mp4" at 30fps
   const project = loadProject(root);
   const crate = core.timeline(project.plan(project.target('Sea')).value).sample(core.decimal(1.5)).objects[1];
   assert.ok(Math.abs(crate.position[1] - 3 - height(spread, 6, 0)) < 1e-9 && Math.abs(crate.position[1] - 3) > 0.01, `The crate stands at ${crate.position[1]}`);
+  // A drifting floater slides down the water's slope: it keeps its place until the ring reaches it, then moves along the line from the drop,
+  // stays between the walls, stands on the water where it has come to, and is at the same place when an earlier time is asked again.
+  writeFileSync(join(root, 'main.rg'), `const water = object3d("water", ${drop}, point3(0m, 0m, 0m))
+const stage = scene3d([water, object3d("crate", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0, 20), object3d("far", box(1m, 1m, 1m), point3(0m, 3m, -9m)).floating(water, 0, 20), object3d("held", box(1m, 1m, 1m), point3(6m, 3m, 0m)).floating(water, 0)], perspective(point3(6m, 5m, 30m), point3(0m, 1m, 0m), 55deg))
+video Sea { sequence [sceneShot(stage, duration = 4s)] }
+export Sea to "sea.mp4" at 30fps
+`);
+  const drifting = loadProject(root);
+  const timeline = core.timeline(drifting.plan(drifting.target('Sea')).value);
+  const places = seconds => timeline.sample(core.decimal(seconds)).objects.slice(1).map(object => object.position);
+  assert.deepEqual(places(0.2).map(([x, , z]) => [x, z]), [[6, 0], [0, -9], [6, 0]]);
+  const [later, early] = [places(3), places(1.5)];
+  assert.ok(Math.abs(later[0][0] - 6) > 0.005 && Math.abs(later[0][2]) < 1e-6 && Math.abs(later[1][2] + 9) > 0.005 && Math.abs(later[1][0]) < 1e-6, `Drifted to ${later[0]} and ${later[1]}`);
+  assert.deepEqual(later[2].filter((_, axis) => axis !== 1), [6, 0]);
+  assert.ok(later.every(([x, , z]) => Math.abs(x) <= 10 && Math.abs(z) <= 10));
+  const under = core.timeline(drifting.plan(drifting.target('Sea')).value).sample(core.decimal(3)).objects[0].mesh.flatMap(part => part.polygons.flat());
+  const near = under.reduce((best, point) => Math.hypot(point[0] - later[0][0], point[2]) < Math.hypot(best[0] - later[0][0], best[2]) ? point : best);
+  assert.ok(Math.abs(later[0][1] - 3 - near[1]) < 0.05, `The crate stands at ${later[0][1] - 3} over water at ${near[1]}`);
+  assert.deepEqual(places(1.5), early);
+  assert.deepEqual(places(3), later);
   for (const [source, message] of [['sheet(4m, 4m).stepped([wave(2m, 0.1m)], 4m, 4m)', /ripple\(\) drops and wake\(\) only/], ['sheet(4m, 4m).stepped([ripple(point3(3m, 0m, 0m), 0s)], 4m, 4m)', /between the walls/],
     ['sheet(4m, 4m).waving([wake(point3(0m, 0m, 0m), point3(1m, 0m, 0m), 0s, 1s)])', /stepped water only/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m).walled(4m, 4m)', /walls already/],
     ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 4m, 0)', /meters a second/], ['sheet(4m, 4m).stepped([ripple(point3(0m, 0m, 0m), 0s)], 4m, 400m)', /64 times/],
@@ -723,7 +743,7 @@ export Sea to "sea.mp4" at 30fps
       assert.equal(floats(seconds).mesh, crate.mesh);
     }
   }
-  for (const [float, message] of [['.floating(object3d("dry", sheet(4m, 4m), point3(0m, 0m, 0m)))', /waving\(\) mesh/], ['.floating(water, 2)', /0 to 1/],
+  for (const [float, message] of [['.floating(object3d("dry", sheet(4m, 4m), point3(0m, 0m, 0m)))', /waving\(\) mesh/], ['.floating(water, 2)', /0 to 1/], ['.floating(water, 1, 101)', /0 to 100/],
     ['.floating(object3d("far", sheet(4m, 4m).waving([wave(2m, 0.1m)]), point3(0m, 0m, 0m), yaw = 20deg))', /stands still/]]) {
     assert.throws(() => made(source(float)), { code: 'RG308', message });
   }
