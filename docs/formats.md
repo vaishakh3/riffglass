@@ -69,7 +69,8 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Up to 8 morph targets (positions) as shapes for `.shaped(name)`, named from the mesh's `extras.targetNames`, else `shape-1`, `shape-2`, … Up to 16 animations of the morph weights as shape clips for `.playing(name)`. | Morph targets of a file with a skin, target normals and tangents, targets after the eighth, and the mesh's starting weights. A file with more than 8 differently named targets is refused. Weights outside -1 to 2 are clamped. Step keys are joined by straight lines; a spline that is not straight eases between the keys where it is level and loses its other keys. Imported shape clips play once, not in a loop. |
 | Cameras, each read on its own with `viewFile` (see the language guide). | Lights are ignored without a message, and `meshFile` reads no camera. |
 | | Zero-area triangles are removed. |
-| | Files that require any other extension (for example Draco compression), sparse accessors, external buffers and `.gltf` text files are refused. |
+| Draco-compressed triangle primitives (`KHR_draco_mesh_compression`), unpacked by Google's decoder, the `draco3d` package installed with Riffglass: positions, normals, UVs, joints and weights, each as its accessor declares it. | A packed primitive that is not a triangle list, or holds more than an imported mesh can, is refused. Not available where the importer runs without that package. |
+| | Files that require any other extension (for example meshopt compression), sparse accessors, external buffers and `.gltf` text files are refused. |
 
 Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
 

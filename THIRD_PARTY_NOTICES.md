@@ -16,6 +16,7 @@ npm installs these alongside the `riffglass` package. Each package carries its o
 | bidi-js | 1.1.0 | MIT |
 | canvaskit-wasm | 0.42.0 | BSD-3-Clause |
 | cross-spawn | 7.1.2 | MIT |
+| draco3d | 1.5.7 | Apache-2.0 |
 | hono | 4.13.23 | MIT |
 | isexe | 2.0.0 | ISC |
 | path-key | 3.1.1 | MIT |
