@@ -514,11 +514,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   function driftedPlace(scene, node, seconds) {
     const all = scene.nodes.filter(other => other.float?.drift && other.float.waves === node.float.waves);
     const kept = globalThis.riffglassDrifts ??= new Map();
-    const key = JSON.stringify([node.float.waves, node.float.at, all.map(other => [other.pose.position, other.float.drift])]);
+    const key = JSON.stringify([node.float.waves, node.float.at, all.map(other => [other.pose.position, other.float.drift, other.pose.yaw, other.float.turn])]);
     const wanted = Math.max(0, Math.round(seconds * 60));
     let state = kept.get(key);
     if (!state || state.steps > wanted) {
-      state = { steps: 0, places: all.map(other => [other.pose.position[0], other.pose.position[2], 0, 0]) };
+      state = { steps: 0, places: all.map(other => [other.pose.position[0], other.pose.position[2], 0, 0, other.pose.yaw]) };
       if (kept.size >= 4) kept.delete(kept.keys().next().value);
       kept.set(key, state);
     }
@@ -530,6 +530,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const pull = all[index].float.drift / 60;
         [place[2], place[3]] = [(place[2] + nx / ny * pull) * 0.94 ** (1 / 60), (place[3] + nz / ny * pull) * 0.94 ** (1 / 60)];
         place[0] += place[2] / 60;
+        // A turning floater brings its front, its +z side, round toward the way it moves, by the same share of what is left every step.
+        const turn = all[index].float.turn;
+        if (turn && Math.hypot(place[2], place[3]) > 1e-9) {
+          const aside = Math.atan2(place[2], place[3]) / radians - place[4];
+          place[4] += (aside - 360 * Math.round(aside / 360)) * (1 - Math.exp(-turn / 60));
+        }
         place[1] += place[3] / 60;
         if (pool) [[0, ox, pool.width / 2], [1, oz, pool.depth / 2]].forEach(([axis, middle, half]) => {
           if (Math.abs(place[axis] - middle) <= half) return;
@@ -574,8 +580,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
       if (node.float) {
         if (node.float.drift) {
-          const [x, z] = driftedPlace(scene, node, asNumber(time));
-          pose = { ...pose, position: [x, pose.position[1], z] };
+          const [x, z, , , yaw] = driftedPlace(scene, node, asNumber(time));
+          pose = { ...pose, position: [x, pose.position[1], z], yaw };
         }
         // The water's height and slope under the object's own place: it rises by the one and leans by the other.
         const [x, y, z] = pose.position.map((value, axis) => value - node.float.at[axis]);
@@ -1729,6 +1735,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(fade > 0 && fade <= 3600)) fault('RG302', 'A ripple fades over more than 0s and at most an hour.', loc);
           return { k: 2 * Math.PI / d, amplitude: c / 2, x: a.x, z: a.z, start, speed: e, width: d * 1.5, fade };
         }
+        case 'splash': {
+          const [start, press] = [b, e].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!(start >= 0)) fault('RG302', 'A splash starts at 0s or later.', loc);
+          if (!(c !== 0 && Math.abs(c) <= 100)) fault('RG302', 'A splash pushes the water down at up to 100 meters a second, or up as fast, and not at 0.', loc);
+          if (!(d >= 0.01 && d <= 10_000)) fault('RG302', 'A splash is 0.01m to 10000m wide.', loc);
+          if (!(press > 0 && press <= 60)) fault('RG302', 'A splash lasts more than 0s and at most a minute.', loc);
+          return { x: a.x, z: a.z, start, push: c, press, reach: d / 2 };
+        }
         case 'wake': {
           const [start, lasts] = [c, d].map(value => typeof value === 'number' ? value : asNumber(value));
           if (!(start >= 0)) fault('RG302', 'A wake starts at 0s or later.', loc);
@@ -1987,7 +2001,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'waving': {
           if (a.length < 1 || a.length > 16) fault('RG302', 'A mesh takes 1 to 16 waves.', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
-          if (a.some(wave => wave.lasts !== undefined)) fault('RG302', 'A wake() is left on stepped water only: give it to stepped().', node.loc);
+          if (a.some(wave => wave.lasts !== undefined || wave.push !== undefined)) fault('RG302', 'A wake() or splash() belongs to stepped water only: give it to stepped().', node.loc);
           // Each wave pinches toward its crest by its steepness; shared out so that all together never fold the surface.
           const waves = a.map(({ steep, ...wave }) => wave.start !== undefined ? wave : { ...wave, pinch: steep / (wave.k * a.length) });
           return target.map(({ walls, ...part }) => ({ ...part, waves }));
@@ -1995,7 +2009,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'stepped': {
           const [width, depth, fade] = [b, c, e].map(value => typeof value === 'number' ? value : asNumber(value));
           if (a.length < 1 || a.length > 16) fault('RG302', 'Stepped water takes 1 to 16 drops and wakes.', node.loc);
-          if (a.some(wave => wave.start === undefined)) fault('RG302', 'Stepped water takes ripple() drops and wake() only; a wave() belongs to waving().', node.loc);
+          if (a.some(wave => wave.start === undefined)) fault('RG302', 'Stepped water takes ripple() drops, wake() and splash() only; a wave() belongs to waving().', node.loc);
           if (target.some(part => part.skin)) fault('RG302', 'A skinned mesh cannot have waves.', node.loc);
           if (target.some(part => part.waves)) fault('RG302', 'This mesh already has waves.', node.loc);
           if (![width, depth].every(side => side >= 0.01 && side <= 10_000) || Math.max(width, depth) > Math.min(width, depth) * 64) fault('RG302', 'Stepped water is 0.01m to 10000m each way, and at most 64 times as long as it is wide.', node.loc);
@@ -2003,8 +2017,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(fade > 0 && fade <= 3600)) fault('RG302', 'Stepped water calms over more than 0s and at most an hour.', node.loc);
           if (a.some(({ x, z, toX = x, toZ = z }) => Math.max(Math.abs(x), Math.abs(toX)) > width / 2 || Math.max(Math.abs(z), Math.abs(toZ)) > depth / 2)) fault('RG302', 'A drop falls, and a wake runs, between the walls.', node.loc);
           // A drop is a bump as wide as its ripple is long; its own speed and fade give way to the water's.
-          const drops = a.map(({ x, z, start, amplitude, toX, toZ, lasts, reach, k }) => lasts !== undefined ? { x, z, toX, toZ, start, lasts, amplitude, reach } : { x, z, start, amplitude: amplitude * 2, reach: Math.PI / k });
-          return target.map(part => ({ ...part, waves: [{ pool: { width, depth, speed: d, fade } }, ...drops] }));
+          if (!Number.isInteger(f) || f < 16 || f > 512) fault('RG302', 'Stepped water is 16 to 512 cells along its longer side.', node.loc);
+          if (!['even', 'plain'].includes(g)) fault('RG302', 'Stepped water is stepped by the rule "even" or "plain".', node.loc);
+          const drops = a.map(({ x, z, start, amplitude, toX, toZ, lasts, reach, k, push, press }) => push !== undefined ? { x, z, start, push, press, reach } : lasts !== undefined ? { x, z, toX, toZ, start, lasts, amplitude, reach } : { x, z, start, amplitude: amplitude * 2, reach: Math.PI / k });
+          return target.map(part => ({ ...part, waves: [{ pool: { width, depth, speed: d, fade, ...(f !== 256 && { cells: f }), ...(g === 'plain' && { plain: true }) } }, ...drops] }));
         }
         case 'walled': {
           const [width, depth] = [a, b].map(value => typeof value === 'number' ? value : asNumber(value));
@@ -2371,7 +2387,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(b >= 0 && b <= 1)) fault('RG308', 'A floating object leans with the water by 0 to 1.', node.loc);
           if (!(c >= 0 && c <= 100)) fault('RG308', 'A floating object drifts down the water\'s slope by 0 to 100.', node.loc);
           if (c && target.keys) fault('RG308', 'A drifting object has no keyed motion of its own.', node.loc);
-          return { ...target, float: { waves, at: a.pose.position, lean: b, ...(c && { drift: c }) } };
+          if (!(d >= 0 && d <= 100)) fault('RG308', 'A drifting object turns toward the way it moves by 0 to 100.', node.loc);
+          if (d && !c) fault('RG308', 'Only a drifting object turns: give floating() a drift above 0.', node.loc);
+          return { ...target, float: { waves, at: a.pose.position, lean: b, ...(c && { drift: c }), ...(d && { turn: d }) } };
         }
         case 'shaping': {
           if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
