@@ -11,13 +11,19 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, '../bin/riffglass.mjs');
 const [sky, out] = [resolve(process.argv[2]), resolve(process.argv[3])];
+// With a last word `drops`, the water moves: three drops fall in both, at the same places and times, and the frame is the one 26 steps (at 30 a second) on.
+// Three.js presses its pointer into its water for four steps at each; Riffglass lays a ripple() on stepped() water run at Three.js's wave speed and calming.
+// Each steps its own water, so the rings are alike in place and size, not point for point.
+const moving = process.argv[4] === 'drops';
+const drops = [{ x: -1, z: 0.5, from: 0, steps: 4 }, { x: 1.2, z: -0.3, from: 8, steps: 4 }, { x: 0.2, z: 1.4, from: 16, steps: 4 }];
+const stop = 26;
 const [width, height] = [1280, 720];
 mkdirSync(out, { recursive: true });
 // Three.js reads the sky's middle toward +x and Riffglass toward -z, so the scene stands a quarter turn round: Three.js's (x, y, z) is (z, y, -x) here.
 // Its sun of 4 is 4/π here, its water (metalness 0.9, roughness 0, opacity 0.8) and border (a ring of four round bars) are as there.
 // Its sky lights at 1.25 and is shown at 1, as here.
 const source = `input sky: Texture = skyFile("sky.hdr")
-const water = sheet(6m, 6m, 8, 8).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)
+const water = sheet(6m, 6m, ${moving ? '256, 256' : '8, 8'}).paint("#9bd2ec").material(0.9, 0.0).opacity(0.8)${moving ? `.stepped([${drops.map(({ x, z, from }) => `ripple(point3(${z}m, 0m, ${-x}m), ${(from + 2) / 30}s, 0.5m, 0.3m)`).join(', ')}], 6m, 6m, 0.994, 0.46s)` : ''}
 const bar = extrude([point2(0.1000m, 0.0000m), point2(0.0866m, 0.0500m), point2(0.0500m, 0.0866m), point2(0.0000m, 0.1000m), point2(-0.0500m, 0.0866m), point2(-0.0866m, 0.0500m), point2(-0.1000m, 0.0000m), point2(-0.0866m, -0.0500m), point2(-0.0500m, -0.0866m), point2(-0.0000m, -0.1000m), point2(0.0500m, -0.0866m), point2(0.0866m, -0.0500m)], 5.94m).smooth().paint("#908877").material(0.0, 0.2)
 const view = perspective(point3(4m, 2m, 0m), point3(0m, 0m, 0m), 75deg)
 const stage = scene3d([
@@ -34,16 +40,16 @@ video Pool { sequence [sceneShot(stage, duration = 1s)] }
 export Pool to "pool.mp4" at 30fps
 `;
 const reference = join(out, 'three.png');
-execFileSync(process.execPath, [join(here, 'three-water.mjs'), reference, 'still'], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(here, 'three-water.mjs'), reference, ...(moving ? ['drops', JSON.stringify(drops), String(stop)] : ['still'])], { stdio: 'inherit' });
 const matched = join(out, 'matched.png');
 const root = mkdtempSync(join(tmpdir(), 'riffglass-water-difference-'));
 try {
   execFileSync(process.execPath, [cli, 'init', root, '--template', 'motion']);
   cpSync(sky, join(root, 'sky.hdr'));
   writeFileSync(join(root, 'main.rg'), source);
-  execFileSync(process.execPath, [cli, 'render', 'Pool', '--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', `${width}x${height}`, '--frame', '0', '--png-only'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, [cli, 'render', 'Pool', '--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', `${width}x${height}`, '--frame', String(moving ? stop : 0), '--png-only'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   const frames = join(root, 'build/_frames');
-  cpSync(readdirSync(frames).map(folder => join(frames, folder, 'frame-000000.png')).find(file => existsSync(file)), matched);
+  cpSync(readdirSync(frames).map(folder => join(frames, folder, `frame-${String(moving ? stop : 0).padStart(6, '0')}.png`)).find(file => existsSync(file)), matched);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

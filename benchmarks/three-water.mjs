@@ -8,12 +8,29 @@ const { chromium } = await import(join(root, 'playwright-core/index.mjs')).catch
 const browser = await chromium.launch({ headless: true, executablePath: process.env.RIFFGLASS_CHROME, args: ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', error => console.error(String(error)));
+// node benchmarks/three-water.mjs three.png drops '[{"x":0,"z":0,"from":0,"steps":3}]' 26: no ducks, the water left to calm, then the page's own stepping run for that many
+// steps with its pointer held at each drop's place (Three.js's x and z) for its steps, one step a frame, and stopped. The page's script is changed on its way in to do so.
+const drops = process.argv[3] === 'drops' && { drops: JSON.parse(process.argv[4]), stop: Number(process.argv[5]) };
+if (drops) await page.route('**/webgl_gpgpu_water.html', async route => {
+  const response = await route.fetch();
+  const body = (await response.text()).replace(/raycast\(\);(\s*)frame \+\+;/, `if ( window.riffDrops ) {
+    const r = window.riffDrops; r.step ??= 0; const u = heightmapVariable.material.uniforms;
+    if ( r.step < r.stop ) { const d = r.drops.find( d => r.step >= d.from && r.step < d.from + d.steps ); u.mousePos.value.set( d ? d.x : 10000, d ? d.z : 10000 ); frame = 7; r.step ++; }
+    else { u.mousePos.value.set( 10000, 10000 ); frame = - 1000; }
+  } else raycast();$1frame ++;`);
+  if (!body.includes('riffDrops')) throw new Error('The Three.js example no longer has the lines this script changes.');
+  await route.fulfill({ response, body });
+});
 await page.goto('https://threejs.org/examples/webgl_gpgpu_water.html', { waitUntil: 'networkidle' });
 await page.waitForTimeout(3000);
 // node benchmarks/three-water.mjs three.png still: no ducks and no strokes, the water left to calm, for benchmarks/water-difference.mjs.
-if (process.argv[3] === 'still') {
+if (process.argv[3] === 'still' || drops) {
   await page.evaluate(() => [...document.querySelectorAll('.lil-gui .controller')].find(row => row.textContent.includes('ducksEnabled')).querySelector('input').click());
   await page.waitForTimeout(8000);
+  if (drops) {
+    await page.evaluate(run => { window.riffDrops = run; }, drops);
+    await page.waitForFunction(() => window.riffDrops.step >= window.riffDrops.stop);
+  }
 } else for (const [x, y] of [[500, 420], [800, 380], [640, 520], [420, 330]]) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y + 20, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(500);
