@@ -1441,9 +1441,28 @@ export function createGraphics(shapeFilmText, skyTable) {
           shader.water = { lean, ray: ray.map(value => value / long), glitter: rgba(record.mirror.drift.glitter).slice(0, 3).map(code => linear[code]) };
         }
         // The mirror's picture is read at this pixel, pushed aside by how far the surface leans, less with distance (as Three.js's Water does).
-        const column = Math.max(0, Math.min(width - 1, Math.floor(index % width + 0.5 + lean[0] * reach * width)));
-        const row = Math.max(0, Math.min(height - 1, Math.floor(Math.floor(index / width) + 0.5 + lean[2] * reach * height)));
-        const at = row * width + column;
+        // The picture is of a level mirror: where the surface stands over that level, the mirrored line of sight is followed back
+        // to the level and the picture read where that place is seen, so a crest against a wall still shows the wall. Under the level
+        // the picture holds nothing of what the line would meet first, so a trough reads it at its own pixel. stage-gl.mjs mirrors this.
+        let [across, down] = [index % width + 0.5, Math.floor(index / width) + 0.5];
+        const rise = point[1] - glass.position[1];
+        if (rise > 1e-6) {
+          const sight = perspective ? [0, 1, 2].map(axis => point[axis] - eye[axis]) : forward;
+          const back = rise / Math.min(sight[1], -0.05 * Math.hypot(...sight));
+          const delta = [point[0] + sight[0] * back - eye[0], glass.position[1] - eye[1], point[2] + sight[2] * back - eye[2]];
+          const factor = perspective ? focal / Math.max(dot(forward, delta), near) : focal;
+          [across, down] = [width / 2 + dot(right, delta) * factor, height / 2 - dot(up, delta) * factor];
+        }
+        const read = (share, lower = 0) => Math.max(0, Math.min(height - 1, Math.floor(down + lean[2] * reach * height * share) + lower)) * width
+          + Math.max(0, Math.min(width - 1, Math.floor(across + lean[0] * reach * width * share)));
+        let at = read(1);
+        // Water close under a wall leans its read past the wall's top, where the picture holds only what stands far behind:
+        // a read that finds nothing is pulled halfway back, then all the way, then one and two rows down past the wall's foot,
+        // while something is mirrored there. Drifting water keeps Three.js's read.
+        if (!record.mirror.drift && mirrored.cover[at] === 0) for (const [share, lower] of [[0.5, 0], [0, 0], [0, 1], [0, 2]]) {
+          const nearer = read(share, lower);
+          if (mirrored.cover[nearer] > 0) { at = nearer; break; }
+        }
         const scale = 1 / (lit.exposure ?? 1);
         shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
       }

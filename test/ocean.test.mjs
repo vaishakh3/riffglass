@@ -324,6 +324,46 @@ export Sea to "sea.mp4" at 30fps
   assert.ok(spread > steady + 40, `Waves stripe the floor: its light spans ${spread} code values, ${steady} under still water`);
 });
 
+const walledPondSource = `const pool = sheet(24m, 24m, 128, 128).paint("#102030").material(0.0, 0.05).mirroring(1.5).stepped([
+    ripple(point3(-4m, 0m, -6m), 0s, 0.7m, 2.4m), ripple(point3(5m, 0m, -8m), 0.5s, 0.7m, 2.4m)], 24m, 24m, 2.4, 6s, 128, "plain")
+const view = perspective(point3(0m, 9m, 17m), point3(0m, 0m, 0m), 50deg)
+const stage = scene3d([object3d("pool", pool, point3(0m, 0m, 0m)), object3d("wall", box(26m, 4m, 1m).paint("#ff4020"), point3(0m, -1.4m, -12.45m))], view)
+    .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#ffffff", 3)
+video Sea { sequence [sceneShot(stage, duration = 4s)] }
+export Sea to "sea.mp4" at 30fps
+`;
+
+// Every pixel of water that touches the wall's foot from below, and how many of them do not show the red wall.
+function wallFoot(picture, size) {
+  const red = ([r, g, b]) => r > g + 20 && r > b + 20;
+  let [water, bare] = [0, 0];
+  for (let x = size / 4; x < size * 3 / 4; x++) {
+    const foot = Array.from({ length: size / 2 }, (_, y) => y).findLast(y => red(picture(x, y)) && picture(x, y)[1] > 105 && picture(x, y)[2] < 80);
+    if (foot === undefined) continue;
+    water++;
+    for (const below of [1, 2]) if (!red(picture(x, foot + below))) bare++;
+  }
+  return [water, bare];
+}
+
+test('rippling water at the foot of a low wall mirrors the wall, not the sky over it', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-ocean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), walledPondSource);
+  const project = loadProject(root);
+  const edit = core.timeline(project.plan(project.target('Sea')).value);
+  const scenes = [1.5, 2.5, 3.5].map(seconds => edit.sample(core.decimal(seconds)));
+  const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME);
+  t.after(() => offline.close());
+  const frames = await offline.render(scenes);
+  for (const [index, scene] of scenes.entries()) for (const [name, picture] of [['software', drawn(scene, 320)], ['WebGL', pngPixels(frames[index])]]) {
+    const [water, bare] = wallFoot(picture, 320);
+    assert.ok(water > 100, `Frame ${index} in ${name}: the wall's foot shows in ${water} columns`);
+    assert.equal(bare, 0, `Frame ${index} in ${name}: ${bare} pixels at the wall's foot show the sky`);
+  }
+});
+
 test('WebGL draws clear water as the software renderer does', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
   const at = pool(t, { pool: '.mirroring(3.7).clear(6m).waving([wave(10m, 0.4m)])', post: 'box(6m, 6m, 6m).paint("#ff4020").material(0.0, 0.3)', lift: '-4m' });
   const offline = await openOfflineWebGL(160, 160, process.env.RIFFGLASS_CHROME);
