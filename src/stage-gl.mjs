@@ -435,6 +435,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec2 spot = vec2(dot(right, delta), dot(up, delta)) * projection / (perspective ? max(dot(forward, delta), 0.05) : 1.0);
       return ivec2(size.x + clamp(int(floor((spot.x * 0.5 + 0.5) * float(size.x))), 0, size.x - 1), size.y - 1 - clamp(int(floor((0.5 - spot.y * 0.5) * float(size.y))), 0, size.y - 1));
     }
+    // Mirrors the mirror read in drawScene3d() in graphics.mjs: where this pixel's place is seen in the level mirror's picture, in pixels from its left and top.
+    vec2 seenMirrored(ivec2 size) {
+      float rise = worldPoint.y - mirrorLevel;
+      if (rise <= 1e-6) return vec2(gl_FragCoord.x, float(size.y) - gl_FragCoord.y);
+      vec3 sight = perspective ? worldPoint - eye : forward;
+      float back = rise / min(sight.y, -0.05 * length(sight));
+      vec3 delta = vec3(worldPoint.x + sight.x * back, mirrorLevel, worldPoint.z + sight.z * back) - eye;
+      vec2 spot = vec2(dot(right, delta), dot(up, delta)) * projection / (perspective ? max(dot(forward, delta), 0.05) : 1.0);
+      return vec2(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5) * vec2(size);
+    }
     void main() {
       if (glassy == 1 && worldPoint.y < mirrorLevel) discard;
       if (glassy == 3 && worldPoint.y > lensTop) discard;
@@ -554,8 +564,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
           ivec2 size = textureSize(mirrorPicture, 0);
           if (glassy == 4) size.x /= 2;
-          int column = clamp(int(floor(gl_FragCoord.x + sn.x * reach * float(size.x))), 0, size.x - 1);
-          int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + sn.z * reach * float(size.y))), 0, size.y - 1);
+          vec2 base = seenMirrored(size);
+          int column = clamp(int(floor(base.x + sn.x * reach * float(size.x))), 0, size.x - 1);
+          int row = clamp(int(floor(base.y + sn.z * reach * float(size.y))), 0, size.y - 1);
           vec4 held = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
           // Where the picture holds no surface, the sky along the mirrored line of sight shows.
           vec3 ray = perspective ? (worldPoint - eye) / viewDepth + right * (2.0 * sn.x * reach / projection.x) - up * (2.0 * sn.z * reach / projection.y) : forward;
@@ -572,9 +583,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             float reach = (0.001 + 1.0 / (perspective ? length(worldPoint - eye) : viewDepth)) * mirrorRipple;
             ivec2 size = textureSize(mirrorPicture, 0);
             if (glassy == 4) size.x /= 2;
-            int column = clamp(int(floor(gl_FragCoord.x + n.x * reach * float(size.x))), 0, size.x - 1);
-            int row = clamp(int(floor(float(size.y) - gl_FragCoord.y + n.z * reach * float(size.y))), 0, size.y - 1);
-            vec4 held = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
+            vec2 base = seenMirrored(size);
+            vec4 held = vec4(0.0);
+            // Mirrors drawScene3d(): a read that finds nothing is pulled halfway back to the pixel, then all the way, then one and two rows down.
+            for (int pull = 0; pull < 5 && held.a == 0.0; pull++) {
+              float share = max(1.0 - 0.5 * float(pull), 0.0);
+              int column = clamp(int(floor(base.x + n.x * reach * float(size.x) * share)), 0, size.x - 1);
+              int row = clamp(int(floor(base.y + n.z * reach * float(size.y) * share)) + max(pull - 2, 0), 0, size.y - 1);
+              vec4 found = texelFetch(mirrorPicture, ivec2(column, size.y - 1 - row), 0);
+              if (pull == 0 || found.a > 0.0) held = found;
+            }
             shine = mix(shine, held.rgb / exposure * seen, held.a);
           }
           result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
