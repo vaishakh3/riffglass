@@ -6,9 +6,9 @@ import { Diagnostic } from './diagnostic.mjs';
 import { waveMesh } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
 
-function startOfflinePage(width, height, spatial, temporal, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh) {
+function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
-  const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true });
+  const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer: true });
   if (!probe) throw new Error('Chrome could not open a WebGL2 context.');
   const debug = probe.getExtension('WEBGL_debug_renderer_info');
   window.rendererProfile = {
@@ -44,7 +44,7 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
       evicted.gl.getExtension('WEBGL_lose_context')?.loseContext();
       scenes.delete(oldest);
     }
-    const renderer = createWebGLBatch(makeCanvas(), engine, engine.geometry(game), { preserveDrawingBuffer: true });
+    const renderer = createWebGLBatch(makeCanvas(), engine, engine.geometry(game), { preserveDrawingBuffer: true, antialias });
     if (!renderer) throw new Error('Chrome could not initialize the chase renderer.');
     scenes.set(id, renderer);
     return renderer;
@@ -169,7 +169,7 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
     for (const texture of textures) stageTextures.set(texture.id, texture);
     for (const [, mesh] of definitions) for (const part of mesh) for (const field of imageFields) if (part[field]) part[field] = stageTextures.get(part[field].ref);
     for (const { light } of frames) if (light?.image) light.image.texture = stageTextures.get(light.image.texture.ref);
-    stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true });
+    stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true, antialias });
     if (!stage || stage.gl.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
     // A mesh arrives once and is kept while it is among the 256 last used; heldMeshes() below keeps the same list.
     for (const [id, mesh] of definitions) if (!stageMeshes.has(id)) stageMeshes.set(id, mesh);
@@ -213,7 +213,7 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
   };
 }
 
-export async function openOfflineWebGL(outputWidth, outputHeight, executablePath, { spatial = 1, temporal = 1 } = {}) {
+export async function openOfflineWebGL(outputWidth, outputHeight, executablePath, { spatial = 1, temporal = 1, antialias = true } = {}) {
   const width = outputWidth * spatial;
   const height = outputHeight * spatial;
   const { requiresSoftwareRace } = createGraphics();
@@ -230,7 +230,7 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
     const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
     browser = await chromium.launch({ headless: true, executablePath,
       args: card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
-    const script = `(${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
+    const script = `(${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {

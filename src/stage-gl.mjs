@@ -1,6 +1,6 @@
 // This factory is serialized into web and offline players.
-export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = false } = {}) {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer });
+export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = false, antialias = true } = {}) {
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer });
   if (!gl) return undefined;
 
   // Attribute 9 is disabled on compact yaw-only batches. Its default (0,0,0,1) is the identity.
@@ -1147,7 +1147,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   function glareBuffers(width, height) {
     if (glare?.width === width && glare.height === height) return glare;
     discardGlare();
-    const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+    const samples = antialias ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES)) : 0;
     const frame = gl.createFramebuffer();
     const [colors, depths] = [gl.createRenderbuffer(), gl.createRenderbuffer()];
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);

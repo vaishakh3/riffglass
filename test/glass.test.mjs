@@ -123,6 +123,21 @@ test('raster glass follows the analytical displacement, absorbs linearly in worl
   assert.ok(see('0m', 45)[0] > 220);
 });
 
+// The display framebuffer resolves edge coverage in display values. Approximate
+// its four sample locations using a rotated grid. Keep the original focal
+// length and pixel footprint, particularly for the rough refraction kernel.
+function covered(scene, samples) {
+  if (samples < 2) return render(scene);
+  const view = scene.view;
+  const focal = view.mode === 'perspective' ? height / (2 * Math.tan(view.size * Math.PI / 360)) : height / view.size;
+  const offsets = samples === 2 ? [[-2, -2], [2, 2]] : [[1, 3], [-3, 1], [3, -1], [-1, -3]];
+  const pictures = offsets.map(offset => {
+    const shift = offset.map((value, axis) => (view.shift?.[axis] ?? 0) + value / (8 * focal));
+    return render({ ...scene, view: { ...view, shift } });
+  });
+  return pictures[0].map((_, i) => pictures.reduce((sum, picture) => sum + picture[i], 0) / pictures.length);
+}
+
 test('WebGL and CPU agree on tilted and curved glass, roughness, dispersion, shadows, water, bloom and reuse', {
   skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
@@ -143,14 +158,26 @@ test('WebGL and CPU agree on tilted and curved glass, roughness, dispersion, sha
     scene,
     { ...scene, objects: [board, slab] },
   ];
-  const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME);
-  t.after(() => renderer.close());
-  const images = await renderer.render(scenes);
-  for (const [i, image] of images.entries()) {
-    const delta = pictureDifference(decodeStill(image, width).pixels, render(scenes[i]));
-    assert.ok(delta.meanRGB < 2 && delta.shareOver8 < 0.075, `scene ${i}: ${JSON.stringify(delta)}`);
+  // A separate, stricter pixel-center run isolates optics from differences
+  // in how drivers cover a high-contrast edge. Check both paths in full.
+  for (const antialias of [false, true]) {
+    const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME, { antialias });
+    try {
+      const { samples, device } = renderer.profile;
+      if (!antialias) assert.equal(samples, 0);
+      const images = await renderer.render(scenes);
+      const limits = antialias ? [2, 0.075] : [1, 0.025];
+      const measured = [];
+      for (const [i, image] of images.entries()) {
+        const delta = pictureDifference(decodeStill(image, width).pixels, covered(scenes[i], samples));
+        measured.push(delta.meanRGB.toFixed(3));
+        assert.ok(delta.meanRGB < limits[0] && delta.shareOver8 < limits[1],
+          `scene ${i}, ${device} MSAA ${samples}: ${JSON.stringify(delta)}`);
+      }
+      t.diagnostic(`${device} MSAA ${samples}, mean errors ${measured.join(', ')}`);
+      assert.deepEqual(images[0], images.at(-1));
+    } finally { await renderer.close(); }
   }
-  assert.deepEqual(images[0], images.at(-1));
 });
 
 test('directional light loses the right three channel amounts through a tinted volume and stops at an opaque one', () => {
