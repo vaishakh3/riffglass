@@ -18,18 +18,21 @@ export function bakeGameSounds(declarations, evaluator, core, recipes) {
     if (sounds.length >= maxSounds || (bytes += samples * 4) > soundBytes) {
       throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 4 MiB of stereo PCM.', declaration.loc);
     }
-    let pcm = sound.pcm;
-    // A synthesized sound is made from a few numbers, which a packaged game carries in place of the samples.
-    if (made) {
+    if (made) recipes?.set(id, { samples, made });
+    // Pages embed the recipe. A take or an imported sound actually needs PCM.
+    // Check the full decoded size above even when the samples are never read.
+    let encoded;
+    sounds.push([id, { samples, get pcm() {
+      if (encoded !== undefined) return encoded;
+      if (!made) return encoded = sound.pcm.toString('base64');
       const mono = synthesizeSound(made, samples);
-      pcm = Buffer.alloc(samples * 4);
+      const bytes = Buffer.alloc(samples * 4);
       for (let index = 0; index < samples; index++) {
-        pcm.writeInt16LE(mono[index], index * 4);
-        pcm.writeInt16LE(mono[index], index * 4 + 2);
+        bytes.writeInt16LE(mono[index], index * 4);
+        bytes.writeInt16LE(mono[index], index * 4 + 2);
       }
-      recipes?.set(id, { samples, made });
-    }
-    sounds.push([id, { samples, pcm: pcm.toString('base64') }]);
+      return encoded = bytes.toString('base64');
+    } }]);
   }
   return sounds;
 }

@@ -3,7 +3,7 @@ import {
 } from 'node:fs';
 import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { compile, reachable } from './compiler.mjs';
+import { compile, encodeProgram, reachable } from './compiler.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
@@ -706,9 +706,7 @@ export function loadProject(directory, sources = new Map(), {
         .map(([id]) => [id, evaluator.evaluate(id)]);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
-    const encode = (key, entry) => compilerMetadata.has(key) ? undefined : entry;
-    const language = JSON.stringify(declarations, encode);
+    const { language, usedNames } = encodeProgram(declarations);
     const engine = engineDigest(item.type);
     const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
     // Translations change the built page but not the game: takes, replays and saves stay valid when wording changes.
@@ -721,7 +719,7 @@ export function loadProject(directory, sources = new Map(), {
     const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
     const legal = credits.license || credits.author || used.length
       ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
-    return { item, value, fps, evaluator, language, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
+    return { item, value, fps, evaluator, language, usedNames, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

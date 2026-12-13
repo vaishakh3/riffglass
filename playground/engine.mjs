@@ -1,4 +1,4 @@
-import { compile, reachable } from '../src/compiler.mjs';
+import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createGlb } from '../src/glb.mjs';
@@ -73,7 +73,6 @@ let stage;
 const engineFolder = new URL('../src/', import.meta.url);
 const pageFiles = new Map(await Promise.all(webFiles.map(async file => [file, await (await fetch(new URL(file, engineFolder))).text()])));
 const webPackage = createWebPackage(file => pageFiles.get(file), core);
-const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
 
 // What is on screen: a film with a clock, or a mesh the pointer turns.
 let shown;
@@ -165,7 +164,7 @@ function evaluate(text, wanted, files = new Map()) {
     if (authored) core.makeAuthoredGame(value, evaluator);
     const soundRecipes = new Map();
     const page = webPackage({
-      value: { ...value, id: item.id, version: 'playground' }, language: JSON.stringify(declarations, (key, entry) => compilerMetadata.has(key) ? undefined : entry),
+      value: { ...value, id: item.id, version: 'playground' }, ...encodeProgram(declarations),
       sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: new Map(),
     });
     return { names, name: item.name, page };

@@ -135,12 +135,7 @@ export function createWebPackage(read, core, deflate) {
   for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
   ${start}
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
-    const names = new Set();
-    JSON.parse(language, (key, value) => {
-      if (key === 'name' && typeof value === 'string') names.add(value);
-      return value;
-    });
-    const uses = list => !list || list.some(name => names.has(name));
+    const uses = list => !list || !plan.usedNames || list.some(name => plan.usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {

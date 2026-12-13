@@ -4,6 +4,19 @@ import { parseMessage } from './messages.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { builtins, collisionFields, methods, soundStatements } from './builtins.mjs';
 
+// Serialize the executable declarations once. Both the CLI and the playground
+// can select the runtime modules from the same walk, including dormant branches.
+const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
+export function encodeProgram(declarations) {
+  const usedNames = new Set();
+  const language = JSON.stringify(declarations, (key, entry) => {
+    if (compilerMetadata.has(key)) return undefined;
+    if (key === 'name' && typeof entry === 'string') usedNames.add(entry);
+    return entry;
+  });
+  return { language, usedNames };
+}
+
 const scalars = ['Int', 'Float'];
 const quantities = ['Length', 'Time', 'Angle', 'Pixels'];
 const units = { m: 'Length', s: 'Time', ms: 'Time', deg: 'Angle', px: 'Pixels', fps: 'Fps' };
