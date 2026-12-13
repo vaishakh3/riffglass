@@ -22,6 +22,20 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec2 lensShift;
     uniform bool perspective;
     uniform bool lit;
+    uniform bool vertexLight;
+    uniform bool grounded;
+    uniform bool shadowed;
+    uniform vec3 toSun;
+    uniform vec3 skyLight;
+    uniform vec3 groundLight;
+    uniform vec3 sunLight;
+    uniform float shadows;
+    uniform vec3 shadowCenter;
+    uniform vec3 shadowRight;
+    uniform vec3 shadowUp;
+    uniform float shadowRadius;
+    uniform float shadowDeep;
+    uniform float shadowSize;
     flat out vec3 baseTint;
     flat out float lighting;
     flat out vec3 surfaceValues;
@@ -52,6 +66,22 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       faceNormal = n;
       worldPoint = world;
       coveredPoint = world;
+      if (vertexLight) {
+        // On faceted diffuse geometry every point on a face sees the same lighting
+        // apart from shadow visibility. Interpolate the projected shadow coordinates.
+        vec3 unit = normalize(n);
+        vec3 sky = grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * unit.y) : skyLight;
+        float facing = dot(n, toSun);
+        vec3 direct = baseTint * sunLight * max(0.0, dot(unit, toSun));
+        baseTint = baseTint * sky + direct;
+        if (shadowed) {
+          glowLight = direct * shadows * clamp(facing * 5.0, 0.0, 1.0);
+          float steep = 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(abs(facing), 1e-6));
+          vec3 offset = world + n * (shadowRadius / shadowSize * 4.0) - shadowCenter;
+          coveredPoint.xy = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
+          coveredPoint.z = 0.5 - dot(offset, toSun) / shadowDeep * 0.5 - steep * shadowRadius / shadowDeep / shadowSize;
+        }
+      }
       texcoord = uv * tiling;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
@@ -173,6 +203,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform highp sampler2D spotVeil;
     uniform int veiled;
     uniform bool varyingNormals;
+    uniform bool vertexLight;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
     uniform vec3 spotAt[16];
     uniform vec3 spotToward[16];
@@ -242,6 +273,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       }
       return 1.0;
     }
+    float wholeSun(vec2 base, float reference);
     float sunSolid(vec3 point, vec3 normal);
     float sunShare(vec3 point, vec3 normal) {
       float open = sunSolid(point, normal);
@@ -272,6 +304,9 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       // The depth texture compares in the sampler: a lookup returns 1 where the depth less one texel's width is at
       // or in front of the stored depth, and blends the four texels around it.
       float reference = depth - steep * shadowRadius / shadowDeep / shadowSize;
+      return wholeSun(base, reference);
+    }
+    float wholeSun(vec2 base, float reference) {
       if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0)))) return nine(shadowDepths, base, shadowSize, reference);
       float open = 0.0;
       for (int dy = -1; dy <= 1; dy++) {
@@ -450,6 +485,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec2 spot = (vec2(dot(right, delta), dot(up, delta)) / (perspective ? max(dot(forward, delta), 0.05) : 1.0) + lensShift) * projection;
       return vec2(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5) * vec2(size);
     }
+    void finishColor(vec3 result, vec3 through) {
+      // A range that ends at 0 is haze: its start is the density.
+      float amount = 0.0;
+      if (fogMode > 0) {
+        amount = fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
+        if (fogRange.z > 0.0) amount = amount * amount * (3.0 - 2.0 * amount);
+        if (fogMode == 1) result = mix(result, fog.rgb, amount);
+        if (fogMode == 2) result = toLinear(mix(toSRGB(result), fog.rgb, amount));
+      }
+      color = raw ? vec4(result * exposure + through, opacity) : vec4(toSRGB(toneMap(result * exposure + through)), opacity);
+      if (fogMode == 3) color.rgb = mix(color.rgb, raw ? toLinear(fog.rgb) : fog.rgb, amount);
+    }
     void main() {
       if (glassy == 1 && worldPoint.y < mirrorLevel) discard;
       if (glassy == 3 && worldPoint.y > lensTop) discard;
@@ -463,6 +510,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (!lit) {
         vec3 tint = textured ? toSRGB(toLinear(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
         color = vec4(tint * lighting, opacity);
+        return;
+      }
+      if (vertexLight) {
+        vec3 result = baseTint;
+        if (shadowed && any(greaterThan(glowLight, vec3(0.0)))) {
+          result -= glowLight * (1.0 - wholeSun(floor(coveredPoint.xy), coveredPoint.z));
+        }
+        if (textured) result *= toLinear(read(materialMap, sx, sy).rgb);
+        finishColor(result, vec3(0.0));
         return;
       }
       vec3 albedo = baseTint;
@@ -646,16 +702,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float edge = exp2((-5.55473 * coatView - 6.98316) * coatView);
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
-      // A range that ends at 0 is haze: its start is the density.
-      float amount = 0.0;
-      if (fogMode > 0) {
-        amount = fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
-        if (fogRange.z > 0.0) amount = amount * amount * (3.0 - 2.0 * amount);
-        if (fogMode == 1) result = mix(result, fog.rgb, amount);
-        if (fogMode == 2) result = toLinear(mix(toSRGB(result), fog.rgb, amount));
-      }
-      color = raw ? vec4(result * exposure + through, opacity) : vec4(toSRGB(toneMap(result * exposure + through)), opacity);
-      if (fogMode == 3) color.rgb = mix(color.rgb, raw ? toLinear(fog.rgb) : fog.rgb, amount);
+      finishColor(result, through);
       if (glassy == 3) {
         // As in drawScene3d(): the light fades with the way through the water along the line of sight.
         float left = exp(-max(0.0, mirrorLevel - worldPoint.y) / max(perspective ? abs(toEye.y) : abs(forward.y), 0.05) / sight);
@@ -878,6 +925,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy].join();
     let variant = variants.get(key);
     if (!variant) {
+      const vertexLight = lit && !lamps && !imaged && !glassy && !focused && !surrounded &&
+        !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
         .replace('uniform bool raw;', `const bool raw = ${raw};`)
@@ -908,6 +957,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         // even if every visible surface is opaque.
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
+        .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
         .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
         .replace('bool matte = surfaceValues.x < 0.0;', used.material ? '$&' : 'const bool matte = true;')

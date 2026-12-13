@@ -220,3 +220,41 @@ test('cached sun and lamp maps follow changes in geometry, poses, lighting and c
   assert.ok(results[0].shadowCalls > 0 && results[6].shadowCalls > 0);
   assert.ok(results[7].sum > results[8].sum, 'a denser veil darkens its shadow');
 });
+
+test('vertex lighting agrees with per-pixel diffuse shading on both sides of shader changes', browser, async t => {
+  const page = await browserScene(t);
+  const results = await page.evaluate(scene => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 96 });
+    const renderer = stage(canvas, graphics);
+    const { gl } = renderer;
+    const render = frame => {
+      renderer.render(frame);
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      if (gl.getError()) throw new Error('WebGL error');
+      return pixels;
+    };
+    const dark = { color: '#fc5d11', strength: 0, at: [3, 4, 1], reach: 8 };
+    scene.objects.push({ ...scene.objects[1], position: [0.6, 0, 0], yaw: -38 });
+    const results = [];
+    for (const mode of ['perspective', 'orthographic']) {
+      for (const shadows of [0, 0.8]) {
+        for (const tone of ['none', 'aces', 'neutral']) {
+          const view = { ...scene.view, mode, size: mode === 'perspective' ? 45 : 5 };
+          const light = { ...scene.light, tone, shadows, sky: '#abdcea', sun: '#ff9838', ground: '#ff8734',
+            fog: { color: '#23384e', start: 1, end: 11, space: 'display', falloff: 'smooth' } };
+          const frame = { ...scene, view, light };
+          const fast = render(frame);
+          // A zero-strength lamp selects the per-fragment path with identical lighting.
+          const full = render({ ...frame, light: { ...light, lamps: [dark] } });
+          const again = render(frame);
+          const error = fast.reduce((sum, p, i) => sum + Math.abs(full[i] - p), 0);
+          results.push({ mode, shadows, tone, mean: error / (canvas.width * canvas.height * 3),
+            stable: fast.every((p, i) => p === again[i]) });
+        }
+      }
+    }
+    return results;
+  }, shadowScene());
+  for (const result of results) assert.ok(result.stable && result.mean < 0.08, JSON.stringify(result));
+});
