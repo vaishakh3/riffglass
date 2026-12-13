@@ -1,0 +1,173 @@
+// Run the authored Saffron Court moving-camera profile against the installed Three.js revision.
+// No network assets. Every measured frame includes a synchronous, full RGBA8 readback.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus, platform, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { chromium } from 'playwright';
+import { graphics, png } from '../src/artifacts.mjs';
+import { decodeStill } from '../src/ingest.mjs';
+import { core, loadProject } from '../src/project.mjs';
+import { initializeProject } from '../src/templates.mjs';
+import { pictureDifference } from './picture-difference.mjs';
+import { order, paired, percentile } from './paired-samples.mjs';
+
+const { values } = parseArgs({ options: {
+  size: { type: 'string', default: '640x360' }, blocks: { type: 'string', default: '5' },
+  frames: { type: 'string', default: '48' }, out: { type: 'string', default: 'build/court' },
+  smoke: { type: 'boolean' }, chrome: { type: 'string' }, gpu: { type: 'boolean' },
+  pictures: { type: 'boolean' }, 'fixed-bias': { type: 'string' }, 'pre-grade': { type: 'boolean' },
+} });
+const root = resolve(import.meta.dirname, '..'), out = resolve(values.out);
+assert.match(values.size, /^\d+x\d+$/);
+const [width, height] = values.size.split('x').map(Number);
+const blockCount = values.smoke ? 1 : Number(values.blocks), count = values.smoke ? 6 : Number(values.frames);
+assert.ok(width >= 320 && width <= 3840 && width / height === 16 / 9);
+assert.ok(Number.isInteger(blockCount) && (values.smoke || blockCount >= 5));
+assert.ok(Number.isInteger(count) && (values.smoke || count >= 24) && count <= 240);
+mkdirSync(out, { recursive: true });
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const source = readFileSync(join(root, 'docs/examples/court.rg'));
+function fixture() {
+  const project = mkdtempSync(join(tmpdir(), 'riffglass-court-'));
+  try {
+    initializeProject(project, 'stage');
+    writeFileSync(join(project, 'main.rg'), source);
+    const built = loadProject(project);
+    const edit = core.timeline(built.plan(built.target('SaffronCourt')).value);
+    const initial = edit.sample(core.zero);
+    const meshes = [...new Set(initial.objects.map(object => object.mesh))];
+    const objects = initial.objects.map(({ mesh, ...rest }) => ({ ...rest, mesh: meshes.indexOf(mesh) }));
+    assert.equal(objects.length, 233);
+    assert.equal(meshes.length, 6);
+    const views = Array.from({ length: 240 }, (_, i) => {
+      const frame = edit.sample(core.fraction(BigInt(i), 30n));
+      assert.deepEqual(frame.objects.map(({ mesh, ...rest }) => ({ ...rest, mesh: meshes.indexOf(mesh) })), objects);
+      assert.deepEqual(frame.light, initial.light);
+      assert.equal(frame.view.size, initial.view.size);
+      assert.equal(graphics.shadowFrame(frame).focus, undefined);
+      return frame.view;
+    });
+    return { width, height, views, objects, meshes, background: initial.background, light: initial.light };
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+}
+const layout = fixture();
+if (values['pre-grade']) layout.light.fog = { color: layout.light.fog.color, start: 11, end: 48, space: 'srgb' };
+if (values['fixed-bias']) {
+  layout.normalBias = Number(values['fixed-bias']);
+  assert.ok(Number.isFinite(layout.normalBias) && layout.normalBias >= 0);
+}
+const packed = JSON.stringify(layout);
+const origin = 'http://127.0.0.1:8129';
+const routes = new Map([
+  ['/', ['text/html', '<!doctype html><script type="importmap">{"imports":{"three":"/three.module.js"}}</script>']],
+  ['/fixture.json', ['application/json', packed]],
+  ...['src/graphics.mjs', 'src/stage-gl.mjs', 'benchmarks/court-page.mjs']
+    .map(file => ['/' + file, ['text/javascript', readFileSync(join(root, file))]]),
+  ...['three.core.js', 'three.module.js'].map(file => ['/' + file, ['text/javascript', readFileSync(join(root, 'node_modules/three/build', file))]]),
+]);
+const indices = Array.from({ length: count }, (_, i) => Math.round(i * 239 / (count - 1)));
+const blocks = [], pictures = [], failures = [];
+const report = { command: 'node benchmarks/court.mjs', smoke: Boolean(values.smoke), picturesOnly: Boolean(values.pictures),
+  width, height, node: process.version, fog: layout.light.fog, normalBias: layout.normalBias ?? '1 texel',
+  moduleSHA256: Object.fromEntries([...routes].filter(([, [type]]) => type === 'text/javascript').map(([file, [, bytes]]) => [file, hash(bytes)])),
+  host: platform(), cpu: cpus()[0].model, sourceSHA256: hash(source), fixtureSHA256: hash(packed), order,
+  columns: ['submitMs', 'completeMs', 'colorTriangles', 'calls', 'visibleInstances', 'transformBytes', 'shadowCalls'],
+  instances: layout.objects.length, parts: layout.objects.reduce((sum, item) => sum + layout.meshes[item.mesh].length, 0),
+  indices, pictures, blocks, failures };
+const save = () => writeFileSync(join(out, 'court.json'), JSON.stringify(report, null, 2)
+  .replace(/\[\n\s+(-?[\d.e+-]+(?:,\n\s+-?[\d.e+-]+)+)\n\s*\]/g, (_, row) => '[' + row.replace(/\s+/g, '') + ']') + '\n');
+
+async function checkFrames(page) {
+  for (const index of [0, 59, 119, 179, 239]) {
+    const [a, b] = await Promise.all(['riffglass', 'three'].map(async name => {
+      const { png, stats } = await page.evaluate(([name, index]) => window.court.picture(name, index), [name, index]);
+      const buffer = Buffer.from(png, 'base64');
+      const image = decodeStill(buffer, width);
+      assert.deepEqual([image.width, image.height], [width, height]);
+      return { pixels: image.pixels, digest: hash(buffer), stats };
+    }));
+    assert.equal(a.stats.visibleInstances, b.stats.visibleInstances);
+    assert.equal(a.stats.triangles, b.stats.triangles);
+    assert.ok(a.stats.visibleInstances > 0 && a.stats.culled >= 100);
+    const errors = pictureDifference(a.pixels, b.pixels);
+    pictures.push({ index, ...errors, riffglass: { png: a.digest, ...a.stats }, three: { png: b.digest, ...b.stats } });
+    if (index === 0) {
+      const pair = graphics.raster(width * 2, height);
+      for (const [column, frame] of [b, a].entries()) for (let y = 0; y < height; y++) {
+        pair.pixels.set(frame.pixels.subarray(y * width * 4, (y + 1) * width * 4), (y * 2 + column) * width * 4);
+      }
+      writeFileSync(join(out, 'court.png'), png(pair));
+    }
+    console.log('Frame', index, 'MAE', errors.meanRGB.toFixed(3), 'p95', errors.p95MaxRGB);
+  }
+  report.passed = pictures.every(item => item.meanRGB <= 4);
+  if (!values.pictures) assert.ok(report.passed, 'Picture comparison failed. Timing withheld.');
+}
+
+async function run(block) {
+  const browser = await chromium.launch({ executablePath: values.chrome ?? process.env.RIFFGLASS_CHROME,
+    args: values.gpu ? ['--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  try {
+    const page = await browser.newPage({ deviceScaleFactor: 1 });
+    page.on('pageerror', error => failures.push(String(error)));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      const entry = routes.get(url.pathname);
+      if (!entry || url.origin !== origin) return route.abort();
+      return route.fulfill({ contentType: entry[0], body: entry[1], headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
+      } });
+    });
+    await page.goto(origin);
+    await page.evaluate(async () => { await import('/benchmarks/court-page.mjs'); });
+    const profile = await page.evaluate(() => window.court.profile);
+    assert.equal(profile.isolated, true);
+    assert.equal(profile.dpr, 1);
+    assert.deepEqual(profile.riffglass, profile.three);
+    if (!block) {
+      report.profile = profile;
+      report.chromium = browser.version();
+      await checkFrames(page);
+    } else assert.deepEqual(profile, report.profile);
+    if (values.pictures) return;
+    const measure = (name, indices) => page.evaluate(([name, indices]) => window.court.measure(name, indices), [name, indices]);
+    for (const name of ['riffglass', 'three']) await measure(name, indices.filter((_, i) => !(i % 4)));
+    const rows = [];
+    for (const name of order) rows.push(await measure(name, indices));
+    for (const data of rows) {
+      assert.deepEqual(data.map(row => [row[2], row[4]]), rows[0].map(row => [row[2], row[4]]));
+      assert.ok(data.every(row => row[6] === 0), 'A static shadow was redrawn during timing.');
+    }
+    assert.deepEqual(failures, []);
+    blocks.push(rows);
+    console.log('Block', block + 1, 'median completed ms', rows.map(rows => percentile(rows.map(r => r[1]), 0.5).toFixed(3)));
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  if (values.pictures) await run(0);
+  else for (let block = 0; block < blockCount; block++) {
+    await run(block);
+    save();
+  }
+  const summaries = {};
+  if (blocks.length) for (const [column, label] of ['submit', 'complete'].entries()) {
+    for (const p of [50, 95, 99]) summaries[label + 'P' + p] = paired(blocks, rows => percentile(rows.map(r => r[column]), p / 100));
+  }
+  report.summaries = summaries;
+  console.table(Object.entries(summaries).map(([metric, { riffglass, three, ratio, interval }]) => ({
+    metric, riffglass, three, ratio, low: interval?.[0], high: interval?.[1],
+  })));
+} catch (error) {
+  failures.push(error.message);
+  throw error;
+} finally {
+  save();
+}
