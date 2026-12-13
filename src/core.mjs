@@ -1,4 +1,5 @@
 import { createCollision3d } from './collision3d.mjs';
+import * as loft from './loft.mjs';
 import * as csg from './csg.mjs';
 import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
@@ -10,12 +11,12 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'terrain.mjs': ['heightAt', 'terrainMesh'],
+  'loft.mjs': ['loftGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
+export function createCore(collisionFactory = createCollision3d, tools = { ...loft, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
+  const { loftGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1449,6 +1450,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             fault('RG308', 'Point coordinates must be finite and inside ±10,000m.', loc);
           }
           return { x: a, y: b };
+        case 'section':
+          if (![a, d, e].every(value => Number.isFinite(value) && Math.abs(value) <= 10_000) ||
+              ![b, c].every(value => value >= 0.001 && value <= 1000)) {
+            fault('RG302', 'A section needs a center within 10000m and width and height from 0.001m to 1000m.', loc);
+          }
+          if (!(f >= 1 && f <= 8)) fault('RG302', 'A section exponent must be from 1 to 8.', loc);
+          return { z: a, width: b, height: c, x: d, y: e, exponent: f };
+        case 'loft': {
+          if (a.length < 2 || a.length > 128 || a.some((section, i) => i && section.z - a[i - 1].z < 0.001 - 1e-10)) {
+            fault('RG302', 'loft() needs 2 to 128 sections in increasing Z order, at least 0.001m apart.', loc);
+          }
+          if (b < 4 || b > 64 || c < 1 || c > 16) fault('RG302', 'loft() needs 4 to 64 sides and 1 to 16 steps per span.', loc);
+          const faces = 2 * b * ((a.length - 1) * c + 1);
+          if (faces > 4096) fault('RG302', `This loft has ${faces} triangles. Reduce sides or steps to fit 4,096.`, loc);
+          charge(faces >> 3, loc);
+          const { polygons, uvs } = loftGeometry(a, b, c);
+          return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
+        }
         case 'extrude': {
           if (!Number.isFinite(b) || b < 0.001 || b > 1000) fault('RG302', 'Extrusion depth must be between 0.001m and 1000m.');
           const { points, turn } = outline(a, 'extrude()');

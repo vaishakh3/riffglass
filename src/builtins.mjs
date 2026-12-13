@@ -15,6 +15,11 @@ export const builtins = {
   cone: { params: [parameter('radius', 'Length'), parameter('height', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   torus: { params: [parameter('radius', 'Length'), parameter('tube', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   point2: { params: [parameter('x', 'Length'), parameter('y', 'Length')], result: 'Point2' },
+  section: { params: [
+    parameter('z', 'Length'), parameter('width', 'Length'), parameter('height', 'Length'),
+    parameter('x', 'Length', 0), parameter('y', 'Length', 0), parameter('exponent', 'Float', 2),
+  ], result: 'Section' },
+  loft: { params: [parameter('sections', 'List<Section>'), parameter('sides', 'Int', 24), parameter('steps', 'Int', 1)], result: 'Mesh' },
   extrude: { params: [parameter('profile', 'List<Point2>'), parameter('depth', 'Length')], result: 'Mesh' },
   revolve: { params: [parameter('profile', 'List<Point2>'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   merge: { params: [parameter('meshes', 'List<Mesh>')], result: 'Mesh' },
