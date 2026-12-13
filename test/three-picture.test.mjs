@@ -137,7 +137,10 @@ async function threeFrame(page, frame, model) {
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       const mesh = new THREE.Mesh(geometry, material
-        ? new THREE.MeshStandardMaterial({ color, metalness: material.metallic, roughness: material.roughness, emissive: material.emissive })
+        ? new (material.clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
+          color, metalness: material.metallic, roughness: material.roughness, emissive: material.emissive,
+          ...(material.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),
+        })
         : light.image ? new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: 1 }) : new THREE.MeshLambertMaterial({ color }));
       if (opacity) Object.assign(mesh.material, { transparent: true, opacity });
       mesh.receiveShadow = casting;
@@ -163,23 +166,38 @@ async function threeFrame(page, frame, model) {
   return (x, y) => data.slice(((size - 1 - y) * size + x) * 4, ((size - 1 - y) * size + x) * 4 + 3);
 }
 
-function compare(frame, other) {
+function compare(frame, other, histogram = false) {
   const surface = graphics.raster(size, size);
   graphics.draw(surface, frame);
   const differences = [];
+  let absoluteRGB = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const theirs = other(x, y);
-      differences.push(Math.max(...theirs.map((value, channel) => Math.abs(value - surface.pixels[(y * size + x) * 4 + channel]))));
+      const rgb = theirs.map((value, channel) => Math.abs(value - surface.pixels[(y * size + x) * 4 + channel]));
+      absoluteRGB += rgb[0] + rgb[1] + rgb[2];
+      differences.push(Math.max(...rgb));
     }
   }
   differences.sort((a, b) => a - b);
   const share = limit => differences.filter(value => value > limit).length / differences.length;
-  return { median: differences[differences.length >> 1], p95: differences[Math.floor(differences.length * 0.95)], over2: share(2), over8: share(8), worst: differences.at(-1) };
+  const counts = {};
+  if (histogram) for (const delta of differences) counts[delta] = (counts[delta] ?? 0) + 1;
+  return { meanRGB: absoluteRGB / (differences.length * 3), ...(histogram && { maxChannelHistogram: counts }),
+    median: differences[differences.length >> 1], p95: differences[Math.floor(differences.length * 0.95)], over2: share(2), over8: share(8), worst: differences.at(-1) };
 }
 
 const photographed = join(import.meta.dirname, 'fixtures', 'sky-kloofendal.hdr');
 const cases = [
+  ['clear coat over metal under a sun and two lamps', {
+    SURFACE: '.material(0.8, 0.5).clearcoat(1, 0.19)', BLOCK: '.material(0.1, 0.4).clearcoat(0.7, 0.33)',
+    VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '1.5', SKY: '0',
+    LOOK: '.withLamp(point3(2.5m, 1.5m, 2.5m), "#ffb060", 6, 8m).withSpot(point3(1.2m, 4m, 0.6m), point3(1.2m, 0m, 0.6m), "#ffffff", 20, 12m, 30deg, 0.2)',
+  }, { over2: 0.015, over8: 0.006 }],
+  ['a close view of clear coat over glowing paint, ACES', {
+    SURFACE: '.material(0, 0.8, "#300800").clearcoat(0.85, 0.32)',
+    VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '2', SKY: '0', LOOK: '.graded(1, "aces")',
+  }, { over2: 0.015, over8: 0.006 }],
   ['matte paint under sun and sky, orthographic', { SURFACE: '', VIEW: 'orthographic(point3(4m, 5m, 6m), point3(0m, 0m, 0m), 5m)', SUN: '0.8', SKY: '0.25', LOOK: '' }, { over2: 0.005, over8: 0.005 }],
   ['matte paint, perspective, ACES at 1.3 exposure', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '2', SKY: '0.4', LOOK: '.graded(1.3, "aces")' }, { over2: 0.005, over8: 0.005 }],
   ['neutral tone curve', { SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '3', SKY: '0.4', LOOK: '.graded(1, "neutral")' }, { over2: 0.005, over8: 0.005 }],
@@ -229,7 +247,7 @@ test('lit frames match Three.js renders of the same scene', { skip: !process.env
   const report = [];
   for (const [name, values, limits] of cases) {
     const frame = scene(t, values);
-    const result = compare(frame, await threeFrame(page, frame));
+    const result = compare(frame, await threeFrame(page, frame), values.SURFACE.includes('.clearcoat('));
     report.push({ name, ...result });
     for (const [key, limit] of Object.entries(limits)) {
       assert.ok(result[key] <= limit, `${name}: ${key} is ${result[key]} (limit ${limit}); ${JSON.stringify(result)}`);
@@ -272,13 +290,14 @@ input bumps: Texture = textureFile("bumps.png")
 input finish: Texture = textureFile("finish.png")
 input glow: Texture = textureFile("glow.png")
 const Model = merge([
-  sphere(0.5m, 32).smooth(80deg).unwrap().withTexture(paint).material(1, 1).withSurfaceMap(finish).at(-0.6m, 0.5m, 0m).namedPart("ball"),
+  sphere(0.5m, 32).smooth(80deg).unwrap().withTexture(paint).material(1, 1).clearcoat(0.75, 0.3).withSurfaceMap(finish).at(-0.6m, 0.5m, 0m).namedPart("ball"),
   box(0.8m, 0.8m, 0.8m).unwrap().withTexture(paint).material(0.2, 0.6, "#ffffff").withNormalMap(bumps, 1).withGlowMap(glow).at(0.6m, 0.4m, 0m).namedPart("crate"),
   box(4m, 0.1m, 4m).paint("#808080").material(0, 0.9).at(0m, -0.05m, 0m).namedPart("floor")
 ])`);
   const bytes = encodeGlb(meshBuffers(core.createEvaluator(JSON.parse(JSON.stringify([...authored.declarations])), { readTexture: path => bank[path] }).evaluate('main.rg#Model')), 'model');
   writeFileSync(join(root, 'model.glb'), bytes);
   const read = frame();
+  assert.ok(read.objects[0].mesh.some(part => part.material?.clearcoat === 0.75));
   assert.ok(read.objects[0].mesh.some(part => part.normals), 'The import keeps the ball\'s stored normals.');
   const other = await threeFrame(await open(t), read, Buffer.from(bytes).toString('base64'));
   const result = compare(read, other);

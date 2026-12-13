@@ -379,3 +379,19 @@ Mean absolute error across all RGB channels at 1280 × 720, including edges, in 
 | −80, 565, −710 | 5.653 | 0.007 | 0.015 |
 
 [Raw report](terrain-difference.json) includes per-frame PNG hashes, the 95th percentile of the largest channel error per pixel and the fraction above eight. Both WebGL paths used Chromium 156 and SwiftShader on Linux. The largest fraction above eight was 0.00033% in matched WebGL and 0.104% in software. This measures geometry, texture filtering, projection and haze with shared paint. It excludes lighting, procedural paint generation, animation and speed. The standalone [terrain example](../examples/terrain.rg) uses its own terrain and lighting.
+
+## Clear coat and environment lighting
+
+```sh
+RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_PICTURE_REPORT=/tmp/picture-errors.json node --test test/three-picture.test.mjs
+```
+
+The [25-view report](r187-picture-errors.json) compares the software renderer with Three.js r187 on Chromium 159, Linux, SwiftShader. Each comparison uses all 40,000 pixels of a 200 × 200 picture. Mean error is the absolute difference per sRGB channel on a 0–255 scale. Other statistics use the largest channel difference per pixel. The two clear coat cases include that full histogram and use Three.js `MeshPhysicalMaterial`.
+
+| Fixture | Mean error | p95 | Pixels over 8 | Worst |
+| --- | ---: | ---: | ---: | ---: |
+| Coated metal, sun, point and spot lights | 0.079 | 0 | 0.195% | 220 |
+| Coated glowing paint, ACES | 0.048 | 0 | 0.0875% | 223 |
+| Metal with roughness 0.75, photographed sky | 6.225 | 29 | 32.810% | 175 |
+
+24 of the 25 fixtures meet the proposed mean error budget of four. Photographed environment lighting on rough metal misses it. A zero p95 can hide large errors at individual silhouettes. The GLB test separately loads a coated, textured sphere with Three.js GLTFLoader and Riffglass, including a check that the extension survives. These are limited picture tests, with no timing or artistic preference measurement.
