@@ -249,3 +249,25 @@ test('mixed delivery uses WebGL only after the cut to a raster clip', {
   assert.deepEqual(readFileSync(join(root, pair.sequence, 'frame-000001.png')), readFileSync(join(root, traced.output)));
   assert.equal(join(root, pair.sequence, 'frame-000002.png'), join(root, raster.output));
 });
+
+test('sharing a still across cores preserves posed geometry, fog and the full-frame filter', async t => {
+  const { pathConcurrency } = await import('../src/path-workers.mjs');
+  const { prepare } = example(t);
+  const scene = prepare('Traced').timeline.sample(core.decimal(0.33));
+  const prop = scene.objects[0];
+  const mesh = prop.mesh;
+  Object.defineProperty(prop, 'instance', { value: { mesh, spin: [0.6, 0, 0, 0.8] } });
+  Object.defineProperty(prop, 'mesh', { enumerable: true, get() { throw new Error('Do not bake the pose twice'); } });
+  scene.tracing.samples = 12;
+  scene.light = { ...scene.light, fog: { color: '#7c9113', start: 1.8, end: 4.2, space: 'display' } };
+  const asked = process.env.RIFFGLASS_RENDER_WORKERS;
+  t.after(() => {
+    if (asked === undefined) delete process.env.RIFFGLASS_RENDER_WORKERS;
+    else process.env.RIFFGLASS_RENDER_WORKERS = asked;
+  });
+  process.env.RIFFGLASS_RENDER_WORKERS = '1';
+  const one = framePng(scene, 128, 72);
+  process.env.RIFFGLASS_RENDER_WORKERS = '2';
+  assert.equal(pathConcurrency(scene, 128 * 72), 2);
+  assert.deepEqual(framePng(scene, 128, 72), one);
+});

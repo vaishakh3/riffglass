@@ -130,53 +130,68 @@ function integrator(scene, tools, forward, sequence) {
   };
 }
 
-export function transport(scene, width, height, tools) {
+const floats = size => new Float32Array(size);
+export function pathBuffer(scene, count, allocate = floats) {
+  return {
+    rgb: allocate(count * 3), coverage: allocate(count),
+    guides: scene.tracing.denoise ? guideBuffer(count, allocate) : undefined,
+    displayFog: scene.light.fog?.space === 'display' ? allocate(count) : undefined,
+  };
+}
+
+// Build the index once for the frame, then process any disjoint set of
+// pixels. Index-based randomness preserves the exact sequence for a tile.
+export function pathSampler(scene, width, height, tools, { rgb, coverage, guides, displayFog }) {
   const { view, tracing, light } = scene;
   const basis = tools.cameraBasis(view);
   const sequence = samples(tracing);
   const primary = camera(view, basis, width, height);
   const path = integrator(scene, tools, basis.forward, sequence);
-  const count = width * height;
-  const rgb = new Float32Array(count * 3), coverage = new Float32Array(count);
-  const guides = tracing.denoise ? guideBuffer(count) : undefined;
-  const displayFog = light.fog?.space === 'display' && new Float32Array(count);
   const { haze, fogAmount } = tools.shader.rays;
   const guide = {};
-  for (let i = 0; i < count; i++) {
-    const x = i % width, y = Math.floor(i / width);
-    let hits = 0;
-    for (let k = 0; k < tracing.samples; k++) {
-      sequence.begin(i, k);
-      guide.depth = 0;
-      const ray = primary(x, y, sequence, tracing.samples === 1);
-      const color = path(ray, guide);
-      if (!color) continue;
-      hits++;
-      if (tracing.clamp) {
-        const brightest = Math.max(color[0], color[1], color[2]);
-        if (brightest > tracing.clamp) for (let c = 0; c < 3; c++) color[c] *= tracing.clamp / brightest;
+  return function sample(first, last) {
+    for (let i = first; i < last; i++) {
+      const x = i % width, y = Math.floor(i / width);
+      let hits = 0;
+      for (let k = 0; k < tracing.samples; k++) {
+        sequence.begin(i, k);
+        guide.depth = 0;
+        const ray = primary(x, y, sequence, tracing.samples === 1);
+        const color = path(ray, guide);
+        if (!color) continue;
+        hits++;
+        if (tracing.clamp) {
+          const brightest = Math.max(color[0], color[1], color[2]);
+          if (brightest > tracing.clamp) for (let c = 0; c < 3; c++) color[c] *= tracing.clamp / brightest;
+        }
+        if (haze && guide.depth) {
+          const amount = fogAmount(guide.depth);
+          if (displayFog) displayFog[i] += amount;
+          else if (light.fog.space === 'srgb') {
+            for (let c = 0; c < 3; c++) color[c] = tools.toLinear(tools.srgb(color[c]) * (1 - amount) + haze[c] * amount);
+          } else for (let c = 0; c < 3; c++) color[c] += (haze[c] - color[c]) * amount;
+        }
+        for (let c = 0; c < 3; c++) rgb[3 * i + c] += color[c];
+        if (guides) record(guides, i, guide, luminance(color), hits);
       }
-      if (haze && guide.depth) {
-        const amount = fogAmount(guide.depth);
-        if (displayFog) displayFog[i] += amount;
-        else if (light.fog.space === 'srgb') {
-          for (let c = 0; c < 3; c++) color[c] = tools.toLinear(tools.srgb(color[c]) * (1 - amount) + haze[c] * amount);
-        } else for (let c = 0; c < 3; c++) color[c] += (haze[c] - color[c]) * amount;
-      }
-      for (let c = 0; c < 3; c++) rgb[3 * i + c] += color[c];
-      if (guides) record(guides, i, guide, luminance(color), hits);
+      coverage[i] = hits / tracing.samples;
+      if (!hits) continue;
+      if (displayFog) displayFog[i] /= hits;
+      for (let c = 0; c < 3; c++) rgb[3 * i + c] /= hits;
     }
-    coverage[i] = hits / tracing.samples;
-    if (!hits) continue;
-    if (displayFog) displayFog[i] /= hits;
-    for (let c = 0; c < 3; c++) rgb[3 * i + c] /= hits;
-  }
-  return { rgb: guides ? denoise(rgb, guides, coverage, width, height) : rgb, coverage, displayFog };
+  };
 }
 
-export function traceScene({ width, height, pixels }, scene, tools) {
+function sequential(scene, width, height, tools) {
+  const target = pathBuffer(scene, width * height);
+  pathSampler(scene, width, height, tools, target)(0, width * height);
+  return target;
+}
+
+export function traceScene({ width, height, pixels }, scene, tools, render = sequential) {
   const { light } = scene;
-  const { rgb, coverage, displayFog } = transport(scene, width, height, tools);
+  const { rgb: raw, coverage, displayFog, guides } = render(scene, width, height, tools);
+  const rgb = guides ? denoise(raw, guides, coverage, width, height) : raw;
   const background = tools.rgba(scene.background).slice(0, 3).map(code => tools.linear[code]);
   const exposure = light.exposure ?? 1;
   const glare = light.bloom && new Float32Array(rgb.length);

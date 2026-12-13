@@ -1,9 +1,9 @@
 // The guides live only for the current frame. No history is read, including
 // across cuts, so a seek and a sequential render see the same neighbourhood.
-export function guideBuffer(count) {
+export function guideBuffer(count, allocate) {
   return {
-    normal: new Float32Array(count * 3), albedo: new Float32Array(count * 3),
-    inverseDepth: new Float32Array(count), mean: new Float32Array(count), variance: new Float32Array(count),
+    normal: allocate(count * 3), albedo: allocate(count * 3),
+    inverseDepth: allocate(count), mean: allocate(count), variance: allocate(count),
   };
 }
 

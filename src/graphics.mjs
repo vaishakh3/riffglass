@@ -2671,6 +2671,22 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     return shade;
   }
 
+  function rayTools(scene) {
+    return {
+      faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
+      sample(out, map, u, v, part) {
+        tiling = part.repeat;
+        readTexel(out, map, texturePixels(map), u, v, part.soft);
+      },
+      reliefFrame,
+      relief(normal, frame, u, v, part) {
+        const times = frame.repeat;
+        tiling = times ? [times * (part.repeat?.[0] ?? 1), times * (part.repeat?.[1] ?? 1)] : part.repeat;
+        bend(normal, frame, u, v, still);
+      },
+    };
+  }
+
   function draw(surface, scene, omitCaption = false) {
     if (scene.kind === 'layered') {
       draw(surface, scene.base, omitCaption || Boolean(scene.timedSubtitle));
@@ -2695,19 +2711,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     else if (scene.kind === 'scene3d') {
       if (scene.tracing) {
         if (!traceScene) throw new Error('Path tracing needs the film renderer.');
-        traceScene(surface, scene, {
-          faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
-          sample(out, map, u, v, part) {
-            tiling = part.repeat;
-            readTexel(out, map, texturePixels(map), u, v, part.soft);
-          },
-          reliefFrame,
-          relief(normal, frame, u, v, part) {
-            const times = frame.repeat;
-            tiling = times ? [times * (part.repeat?.[0] ?? 1), times * (part.repeat?.[1] ?? 1)] : part.repeat;
-            bend(normal, frame, u, v, still);
-          },
-        });
+        traceScene(surface, scene, rayTools(scene));
       } else if (scene.view.lens) {
         const frame = exposure(surface.width, surface.height);
         const lighting = {};
@@ -2738,5 +2742,5 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
-    requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, exposure, linear, srgb };
+    requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

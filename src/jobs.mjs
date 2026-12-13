@@ -642,7 +642,7 @@ function drawTogether(project, prepared, missing, write) {
   const asked = process.env.RIFFGLASS_RENDER_WORKERS;
   const count = Math.min(missing.length >> 1, asked === undefined ? Math.min(8, availableParallelism() - 1) : Number(asked) || 0);
   if (count < 2 || !isMainThread) return done;
-  // [0] counts messages sent, [1] is the next position in `missing` to take, [2] is set to stop the workers.
+  // [0] counts progress updates and messages sent, [1] is the next position in `missing` to take, [2] is set to stop the workers.
   const shared = new Int32Array(new SharedArrayBuffer(12));
   const workers = [];
   const ports = [];
@@ -650,7 +650,7 @@ function drawTogether(project, prepared, missing, write) {
     const { port1, port2 } = new MessageChannel();
     ports.push(port1);
     workers.push(new Worker(new URL('./render-worker.mjs', import.meta.url), {
-      workerData: { root: project.root, target: prepared.details.target, options: prepared.options, identity: renderIdentity(prepared),
+      workerData: { kind: 'riffglass.frame-worker', root: project.root, target: prepared.details.target, options: prepared.options, identity: renderIdentity(prepared),
         missing, shared, port: port2 },
       transferList: [port2],
     }));
