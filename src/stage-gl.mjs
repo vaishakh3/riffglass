@@ -1061,7 +1061,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cells, 0);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depths);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      veilTargets.set(key, { cells, frame });
+      veilTargets.set(key, { cells, depths, frame });
     }
     const target = veilTargets.get(key);
     gl.activeTexture(unit);
@@ -1171,11 +1171,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       cache.set(mesh, value);
       return value;
     }
-    if (cache.size >= 64) {
-      const oldest = cache.keys().next().value;
-      discard(cache.get(oldest));
-      cache.delete(oldest);
-    }
     const { vertices: packed, indices, ranges, stride, textured, solid } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
@@ -1261,19 +1256,38 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       const rough = light.image.blur ? graphics.skyLevels(light.image.texture).byRoughness : undefined;
       gl.uniform1f(names.skyBlur, rough ? rough[step] + (rough[step + 1] - rough[step]) * (at - step) : 0);
     };
-    const groups = Map.groupBy(objects, object => object.mesh);
+    const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
+    const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
+    const needsShadows = sunFrame || casters.length;
+    const inView = graphics.frustum(view, canvas.width / canvas.height, { forward, right, up });
+    const visible = objects.filter(inView);
     const batches = [];
     const batchOf = new Map();
-    for (const [mesh, poses] of groups) {
-      const batch = geometry(mesh);
-      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
+    const shadowBatches = [];
+    let uploads = 0, uploadedBytes = 0;
+    const upload = (batch, poses) => {
       const components = poses.length * 6;
-      if (batch.transforms.length < components) {
-        batch.transforms = new Float32Array(components);
-        gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
-      }
-      graphics.stageInstances(poses, batch.transforms);
+      const grow = batch.transforms.length < components;
+      if (grow) batch.transforms = new Float32Array(components);
+      const changed = graphics.stageInstances(poses, batch.transforms);
+      if (!grow && !changed) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
+      if (grow) gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.transforms, 0, components);
+      uploads++;
+      uploadedBytes += components * 4;
+    };
+    // Keep the original order for translucent surfaces, including their shadows. A shared
+    // mesh with only some visible instances gets a compact transform list for its color pass.
+    if (needsShadows) {
+      for (const [mesh, poses] of Map.groupBy(objects, object => object.mesh)) {
+        const batch = geometry(mesh);
+        upload(batch, poses);
+        shadowBatches.push([batch, poses.length]);
+      }
+    }
+    for (const [mesh, poses] of Map.groupBy(visible, object => object.mesh)) {
+      const batch = geometry(mesh);
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }
@@ -1287,8 +1301,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         used[3] ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
     }
-    const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
-    const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
       light?.shadows > 0, Boolean(light?.fog), casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
@@ -1333,22 +1345,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     let triangles = 0;
     // See-through parts shade what is behind them: each kind of light keeps a veil of them beside its depths.
-    const veils = batches.some(([{ ranges }]) => ranges.some(range => range.opacity));
-    let veiled = 0;
+    const veils = shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity));
+    let veiled = 0, shadowTriangles = 0;
     const drawVeils = names => {
       let drawn = 0;
-      for (const [{ vao, ranges }, count] of batches) {
+      for (const [{ vao, ranges }, count] of shadowBatches) {
         gl.bindVertexArray(vao);
         for (const range of ranges) {
           if (!range.opacity) continue;
           gl.uniform1f(names.pass, 1 - range.opacity);
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
+          shadowTriangles += count * range.count / 3;
           drawn++;
         }
       }
       return drawn;
     };
-    let calls = light?.image?.shown && !glow ? 1 : 0;
+    let calls = 0;
     if (sunFrame) {
       const frame = sunFrame;
       const place = (names, { center, radius, deep }) => {
@@ -1381,10 +1394,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         place(shadowUniforms, part);
         gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
         gl.clear(gl.DEPTH_BUFFER_BIT);
-        for (const [{ vao, solid }, count] of batches) {
+        for (const [{ vao, solid }, count] of shadowBatches) {
           gl.bindVertexArray(vao);
           if (!solid) continue;
           gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
+          shadowTriangles += count * solid / 3;
           calls++;
         }
         gl.activeTexture(unit);
@@ -1445,10 +1459,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, 0);
         gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
         gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
-        for (const [{ vao, solid }, count] of batches) {
+        for (const [{ vao, solid }, count] of shadowBatches) {
           gl.bindVertexArray(vao);
           if (!solid) continue;
           gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
+          shadowTriangles += count * solid / 3;
           calls++;
         }
       }
@@ -1484,7 +1499,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       gl.activeTexture(gl.TEXTURE0);
     }
+    const shadowCalls = calls;
     if (light) gl.uniform1i(uniforms.veiled, veiled);
+    for (const [batch, , poses] of batches) upload(batch, poses);
     // Sets up one range's maps; the caller draws it.
     const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror, clearcoat, clearcoatRoughness }) => {
       if (used[4]) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
@@ -1568,6 +1585,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      calls++;
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
       gl.useProgram(program);
@@ -1575,7 +1593,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     // Objects with see-through parts follow, the farthest first, each alone: its depths first, so that only its
     // nearest see-through surface shows, then its colors mixed over the picture.
     const ahead = ({ position }) => position.reduce((sum, value, axis) => sum + (value - view.eye[axis]) * forward[axis], 0);
-    const panes = objects.filter(object => batchOf.get(object.mesh)[0].ranges.some(range => range.opacity)).sort((a, b) => ahead(b) - ahead(a));
+    const panes = visible.filter(object => batchOf.get(object.mesh)[0].ranges.some(range => range.opacity)).sort((a, b) => ahead(b) - ahead(a));
     if (panes.length) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1601,12 +1619,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         const seen = current.seen;
         gl.uniform1f(uniforms.opacity, 0);
         gl.drawElementsInstanced(gl.TRIANGLES, seen.at(-1).offset + seen.at(-1).count - seen[0].offset, gl.UNSIGNED_INT, seen[0].offset * 4, 1);
+        calls++;
         for (const range of seen) {
           if (range !== prepared) prepare(prepared = range);
           else gl.uniform1f(uniforms.opacity, range.opacity);
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
           triangles += range.count / 3;
-          calls += 2;
+          calls++;
         }
       }
       if (current) point(current[0].instances, 0);
@@ -1662,7 +1681,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.enable(gl.DEPTH_TEST);
       gl.useProgram(program);
     }
-    metrics = { calls, triangles, instances: objects.length };
+    metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length,
+      culled: objects.length - visible.length, shadowCalls, shadowTriangles, uploads, uploadedBytes };
+    // Evict only after the pass. A scene with more than 64 meshes can still be using
+    // the earliest VAOs right up to the last transparent draw.
+    while (cache.size > 64) {
+      const oldest = cache.keys().next().value;
+      discard(cache.get(oldest));
+      cache.delete(oldest);
+    }
   }
 
   function dispose() {
@@ -1681,6 +1708,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     for (const target of shadowTargets.values()) {
       gl.deleteTexture(target.depths);
+      gl.deleteFramebuffer(target.frame);
+    }
+    gl.deleteSampler(plainDepths);
+    if (lensTexture) gl.deleteTexture(lensTexture);
+    for (const target of veilTargets.values()) {
+      gl.deleteTexture(target.cells);
+      gl.deleteRenderbuffer(target.depths);
       gl.deleteFramebuffer(target.frame);
     }
   }

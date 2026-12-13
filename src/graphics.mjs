@@ -310,12 +310,63 @@ export function createGraphics(shapeFilmText, skyTable) {
     return result;
   }
 
+  // Evaluated meshes are immutable. A new deformation or LOD supplies a new array.
+  const volumes = new WeakMap();
+  function volume(mesh) {
+    let result = volumes.get(mesh);
+    if (result) return result;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const part of mesh) for (const face of faces(part)) for (const point of face.points) {
+      for (let axis = 0; axis < 3; axis++) {
+        if (point[axis] < min[axis]) min[axis] = point[axis];
+        if (point[axis] > max[axis]) max[axis] = point[axis];
+      }
+    }
+    const center = min.map((value, axis) => (value + max[axis]) * 0.5);
+    const half = min.map((value, axis) => (max[axis] - value) * 0.5);
+    result = { min, max, center, half };
+    volumes.set(mesh, result);
+    return result;
+  }
+
   function bounds(mesh) {
-    const all = mesh.flatMap(part => faces(part).flatMap(face => face.points));
-    return [0, 1, 2].map(axis => [
-      all.reduce((min, point) => Math.min(min, point[axis]), Infinity),
-      all.reduce((max, point) => Math.max(max, point[axis]), -Infinity),
-    ]);
+    const { min, max } = volume(mesh);
+    return min.map((value, axis) => [value, max[axis]]);
+  }
+
+  // Six inward planes in coordinates relative to the eye. Test the support of each
+  // oriented box along the plane normal. Keep intersecting and borderline cases.
+  // Reflect the basis with the camera for a mirror pass. Shadow maps have their own view.
+  function frustum(view, aspect, { forward, right, up } = cameraBasis(view)) {
+    const { eye, size } = view;
+    const perspective = view.mode === 'perspective';
+    const h = perspective ? Math.tan(size * Math.PI / 360) : size / 2;
+    const planes = [[...forward, -0.05], [...forward.map(v => -v), 50000]];
+    for (const [axis, side, extent] of [[0, right, h * aspect], [1, up, h]]) {
+      for (const sign of [-1, 1]) {
+        const along = perspective ? extent + sign * (view.shift?.[axis] ?? 0) : 0;
+        const normal = side.map((v, i) => sign * v + along * forward[i]);
+        planes.push([...normal, perspective ? 0 : extent]);
+      }
+    }
+    const magnitude = Math.max(1, Math.abs(eye[0]), Math.abs(eye[1]), Math.abs(eye[2]));
+    return ({ mesh, position, yaw, scale }) => {
+      const { center, half } = volume(mesh);
+      const angle = yaw * Math.PI / 180;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const x = position[0] - eye[0] + scale * (c * center[0] + s * center[2]);
+      const y = position[1] - eye[1] + scale * center[1];
+      const z = position[2] - eye[2] + scale * (c * center[2] - s * center[0]);
+      // Account for float32 projection, including translations far from the world origin.
+      const pad = 2e-6 * Math.max(magnitude, Math.abs(x), Math.abs(y), Math.abs(z),
+        Math.abs(position[0]), Math.abs(position[1]), Math.abs(position[2]));
+      for (const plane of planes) {
+        const a = plane[0], b = plane[1], d = plane[2];
+        const radius = scale * (half[0] * Math.abs(a * c - d * s) + half[1] * Math.abs(b) + half[2] * Math.abs(a * s + d * c));
+        if (a * x + b * y + d * z + plane[3] + radius < -pad * (Math.abs(a) + Math.abs(b) + Math.abs(d))) return false;
+      }
+      return true;
+    };
   }
 
   const font = {
@@ -1161,14 +1212,24 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   function stageInstances(objects, buffer) {
-    for (const [index, { position, yaw, scale }] of objects.entries()) {
+    let changed = false;
+    for (let index = 0; index < objects.length; index++) {
+      const { position, yaw, scale } = objects[index];
       const angle = yaw * Math.PI / 180;
       const offset = index * 6;
-      buffer.set(position, offset);
-      buffer[offset + 3] = Math.cos(angle);
-      buffer[offset + 4] = Math.sin(angle);
-      buffer[offset + 5] = scale;
+      const x = Math.fround(position[0]), y = Math.fround(position[1]), z = Math.fround(position[2]);
+      const c = Math.fround(Math.cos(angle)), s = Math.fround(Math.sin(angle)), size = Math.fround(scale);
+      if (buffer[offset] === x && buffer[offset + 1] === y && buffer[offset + 2] === z &&
+        buffer[offset + 3] === c && buffer[offset + 4] === s && buffer[offset + 5] === size) continue;
+      changed = true;
+      buffer[offset] = x;
+      buffer[offset + 1] = y;
+      buffer[offset + 2] = z;
+      buffer[offset + 3] = c;
+      buffer[offset + 4] = s;
+      buffer[offset + 5] = size;
     }
+    return changed;
   }
 
   // How the surface of water to see into gathers and spreads the sun's light below it: over the level rectangle the
@@ -1379,7 +1440,9 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
     }
     const panes = new Map();
+    const visible = frustum({ ...scene.view, eye }, width / height, { forward, right, up });
     for (const object of scene.objects) {
+      if (!visible(object)) continue;
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
       const rotate = ([x, y, z]) => [x * cosine + z * sine, y, z * cosine - x * sine];
@@ -2599,6 +2662,6 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, exposure, linear, srgb };
 }

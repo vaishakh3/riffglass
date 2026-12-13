@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createGraphics } from '../src/graphics.mjs';
+import { createStageRenderer } from '../src/stage-gl.mjs';
+
+const graphics = createGraphics();
+const box = (size, color = '#ffffff', center = [0, 0, 0]) => [{ kind: 'box', size, color, center }];
+const object = (mesh, position, yaw = 0, scale = 1) => ({ mesh, position, yaw, scale });
+const eye = [0, 0, 6], target = [0, 0, 0];
+const orthographic = { mode: 'orthographic', eye, target, size: 4 };
+const perspective = { ...orthographic, mode: 'perspective', size: 40 };
+
+test('rotated bounds agree with a corner oracle for orthographic, shifted, pitched and reflected views', () => {
+  let seed = 462;
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+  const mesh = box([2.8, 0.2, 0.7], '#fff000', [3, -1, 0.7]);
+  const corners = graphics.faces(mesh[0]).flatMap(face => face.points);
+  for (const view of [orthographic, perspective, { ...perspective, eye: [2, -3, 7], shift: [-0.3, 0.09] },
+    { ...perspective, eye: [0, 8, 0], shift: [0.06, -0.07] }]) {
+    const aspect = 0.45 + random() * 2;
+    for (const reflect of [true, false]) {
+      const basis = graphics.cameraBasis(view);
+      if (reflect) for (const axis of Object.values(basis)) axis[1] *= -1;
+      const inView = graphics.frustum(view, aspect, basis);
+      for (let i = 0; i < 300; i++) {
+        const item = object(mesh, [0, 1, 2].map(() => 24 * random() - 12), 720 * random(), 3 * random() + 0.01);
+        const angle = item.yaw * Math.PI / 180;
+        const s = Math.sin(angle), c = Math.cos(angle);
+        const margins = corners.map(([x, y, z]) => {
+          const delta = [x * c + z * s, y, z * c - x * s].map((v, k) => v * item.scale + item.position[k] - view.eye[k]);
+          const project = axis => axis.reduce((sum, v, k) => sum + v * delta[k], 0);
+          const depth = project(basis.forward);
+          const h = view.mode === 'perspective' ? depth * Math.tan(view.size * Math.PI / 360) : view.size / 2;
+          const u = project(basis.right) + (view.shift?.[0] ?? 0) * depth;
+          const v = project(basis.up) + (view.shift?.[1] ?? 0) * depth;
+          return [depth - 0.05, 50000 - depth, h * aspect + u, h * aspect - u, h + v, h - v];
+        });
+        const minimum = Math.min(...margins[0].map((_, k) => Math.max(...margins.map(p => p[k]))));
+        if (Math.abs(minimum) > 0.001) assert.equal(inView(item), minimum > 0);
+      }
+    }
+  }
+  const visible = graphics.frustum(orthographic, 1);
+  assert.ok(visible(object(box([6, 6, 1]), target)), 'a box can cover the view without having any visible corners');
+  assert.ok(visible(object(box([1, 1, 1]), [2.5, 0, 0])), 'touching the viewport is a conservative hit');
+  assert.ok(!visible(object(box([1, 1, 1]), [0, 0, -50001])));
+  assert.ok(!visible(object(box([1, 1, 1]), [0, 0, 7])));
+});
+
+function shadowScene() {
+  const wall = box([5, 5, 0.2]);
+  const caster = box([0.7, 1.2, 0.8], '#ff0000');
+  const objects = [object(wall, [0, 0, -2]), object(caster, [3, 0, 1])];
+  const light = { toSun: [Math.SQRT1_2, 0, Math.SQRT1_2], sun: '#ffffff', sky: '#ffffff', sunStrength: 1, skyStrength: 0.1, shadows: 1 };
+  return { kind: 'scene3d', view: orthographic, light, objects, background: '#0a0b0c' };
+}
+
+test('a culled caster still shadows the visible wall in the software renderer', () => {
+  const scene = shadowScene();
+  const frame = graphics.raster(80, 80);
+  const at = () => frame.pixels[(40 * 80 + 40) * 4];
+  assert.equal(graphics.frustum(scene.view, 1)(scene.objects[1]), false);
+  graphics.draw(frame, scene);
+  const dark = at();
+  scene.objects.pop();
+  graphics.draw(frame, scene);
+  assert.ok(at() > dark + 70);
+});
+
+test('instance uploads use the float32 transforms seen by the GPU', () => {
+  const instance = object(box([1, 1, 1]), [0.3, 1, 0], 42);
+  const buffer = new Float32Array(6);
+  assert.equal(graphics.stageInstances([instance], buffer), true);
+  assert.equal(graphics.stageInstances([instance], buffer), false);
+  instance.position[0] += 1e-10;
+  assert.equal(graphics.stageInstances([instance], buffer), false);
+  instance.yaw += 1;
+  assert.equal(graphics.stageInstances([instance], buffer), true);
+});
+
+async function browserScene(t) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, args: ['--enable-unsafe-swiftshader'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: `const graphics = (${createGraphics})(); const stage = ${createStageRenderer};` });
+  return page;
+}
+
+const browser = { skip: !process.env.RIFFGLASS_CHROME, timeout: 180_000 };
+
+test('offscreen casters, mixed batches, near clipping and more than 64 visible meshes match unculled WebGL', browser, async t => {
+  const page = await browserScene(t);
+  const results = await page.evaluate(scene => {
+    const draw = (graphics, cull) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 96 });
+      const renderer = stage(canvas, cull ? graphics : { ...graphics, frustum: () => () => true });
+      const { gl } = renderer;
+      return frame => {
+        renderer.render(frame);
+        const pixels = new Uint8Array(96 * 96 * 4);
+        gl.readPixels(0, 0, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        if (gl.getError()) throw new Error('WebGL error');
+        return { pixels, stats: renderer.stats() };
+      };
+    };
+    const fast = draw(graphics, true), full = draw(graphics, false);
+    const output = [];
+    const compare = frame => {
+      const { pixels, stats } = fast(frame);
+      const control = full(frame);
+      output.push({ ...stats, different: pixels.filter((p, i) => p !== control.pixels[i]).length,
+        middle: pixels[(48 * 96 + 48) * 4], controlTriangles: control.stats.triangles });
+    };
+    compare(scene);
+    const [wall, red] = scene.objects;
+    const glass = [{ ...red.mesh[0], color: '#0033cc', opacity: 0.4 }];
+    const objects = [wall, red, { ...red, position: [0.4, 0.2, 0] },
+      ...[-5, -0.7, 0.7, 8].map(x => ({ ...red, mesh: glass, position: [x, 0, 2] }))];
+    const mixed = { ...scene, objects };
+    compare(mixed);
+    const unlit = { ...mixed, light: undefined };
+    compare(unlit);
+    compare(unlit);
+    const view = { ...scene.view, mode: 'perspective', size: 40, shift: [-0.65, 0.15] };
+    compare({ ...unlit, view });
+    compare({ ...unlit, view: { ...view, eye: [0, 0, 0.05], target: [0, 0, -5] } });
+    compare({ ...unlit, objects: [red] });
+    compare({ ...unlit, objects: Array.from({ length: 81 }, (_, i) => ({
+      ...red, mesh: [{ ...red.mesh[0] }], position: [(i % 9 - 4) * 0.44, (Math.floor(i / 9) - 4) * 0.44, 0], scale: 0.29,
+    })) });
+    return output;
+  }, shadowScene());
+  for (const view of results) assert.equal(view.different, 0, JSON.stringify(view));
+  assert.equal(results[0].culled, 1);
+  assert.equal(results[0].shadowTriangles, 24);
+  assert.ok(results[0].middle < 130);
+  assert.equal(results[1].culled, 3);
+  assert.ok(results[1].triangles < results[1].controlTriangles);
+  assert.equal(results[3].uploads, 0);
+  assert.equal(results[6].calls, 0);
+  assert.equal(results[7].calls, 81);
+});
