@@ -482,6 +482,14 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .scene-lights {margin:6px 0 0; font-size:.75rem}
 .scene-tree [role="treeitem"][aria-selected="true"]>.scene-row {background:var(--raised)}
 .scene-row {cursor:pointer; padding-inline-end:6px}
+.camera-curves summary {font-size:12px; font-weight:650; cursor:pointer; padding-block:4px}
+.camera-curves summary:focus-visible {outline:2px solid var(--signal); outline-offset:2px}
+.camera-header {display:flex; gap:8px; align-items:center; margin:8px 0; overflow-wrap:anywhere}
+.camera-header select {font-size:12px; min-height:31px; padding:0 5px}
+.camera-keys {display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; max-height:132px; overflow:auto}
+.camera-keys button {min-height:29px; padding:3px 6px; font-size:11px; font-variant-numeric:tabular-nums}
+.camera-curves .motion-legend li {flex-wrap:wrap; gap:4px; overflow-wrap:anywhere}
+.camera-curves .motion-now {white-space:nowrap}
 .motion {margin-top:10px; padding-inline:12px}
 .motion h4 {margin:0 0 6px; font-size:.8rem; font-weight:600}
 .motion-plot {position:relative; height:110px; border:1px solid var(--hair); border-radius:3px; background:var(--base)}

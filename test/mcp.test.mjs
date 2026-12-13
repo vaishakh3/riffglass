@@ -743,6 +743,10 @@ export Plates to "plates.mp4" at 4fps
     assert.deepEqual(info.shots.map(({ name, range }) => [name, range]), [['opening', [0, 1]], ['close', [1, 3]]]);
     assert.equal(info.segments[0].tracing.samples, 8);
     const at = { target: request.target, frame: 0, width: 96, height: 64, fingerprint: info.fingerprint };
+    const camera = await success('camera', { target: at.target, frame: 0 });
+    assert.equal(camera.current.height, 3);
+    assert.equal(camera.current.projection, 'orthographic');
+    assert.deepEqual(camera.samples, [camera.current]);
     const layout = await success('preview_frame', { ...at, quality: 'layout' });
     assert.equal(layout.quality, 'layout');
     assert.notEqual(layout.sha256, (await success('preview_frame', at)).sha256);

@@ -10,7 +10,7 @@ import { hash, json, version } from '../project.mjs';
 import { studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -25,6 +25,7 @@ const files = new Map([
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
   ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
+  ['/curves.mjs', ['curves.mjs', 'text/javascript; charset=utf-8']],
   ['/timing.mjs', ['timing.mjs', 'text/javascript; charset=utf-8']],
   ['/fonts/geist.woff2', ['fonts/geist.woff2', 'font/woff2']],
   ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
@@ -124,6 +125,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
     ['preview', [filmPreviewInput,
       monitor.read('frame', ({ target, frame, width, height, fingerprint, quality }) => [target, frame, width, height, fingerprint, quality])]],
+    ['camera', [cameraInput,
+      monitor.read('camera', ({ target, frame, fingerprint, currentOnly }) => [target, frame, fingerprint, currentOnly])]],
     ['hierarchy', [previewInput.pick({ target: true, frame: true }).extend({ fingerprint: revision.optional() }),
       monitor.read('hierarchy', ({ target, frame, fingerprint }) => [target, frame, fingerprint])]],
     ['motion', [previewInput.pick({ target: true, frame: true }).extend({ node: z.string().min(1).max(64), fingerprint: revision.optional() }),

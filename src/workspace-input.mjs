@@ -38,6 +38,9 @@ export const previewInput = targetInput.extend({
   height: z.number().int().min(64).max(540).default(180),
 });
 export const filmPreviewInput = previewInput.extend({ quality, fingerprint: digest.optional() });
+export const cameraInput = filmPreviewInput.pick({ target: true, frame: true, fingerprint: true }).extend({
+  currentOnly: z.boolean().optional(),
+});
 const audioBusName = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/);
 export const waveformInput = targetInput.extend({ bins: z.number().int().min(32).max(512).default(192), bus: audioBusName.optional() });
 export const audioMeterInput = targetInput.extend({

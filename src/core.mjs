@@ -675,7 +675,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   }
 
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
-  function sampleScene(scene, time, world = new Map(), view = scene.view) {
+  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
@@ -700,14 +700,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       }
       world.set(node.id, pose);
       if (!node.mesh) continue;
-      const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
-      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
-      const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
-      if (node.detail && view.mode === 'perspective') {
-        // An object twice the size reads as one at half the distance.
-        const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
-        for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
-      }
       let lean;
       if (node.float) {
         if (node.float.drift) {
@@ -725,6 +717,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
         const [ox, oz] = [nx * cosine - nz * sine, nx * sine + nz * cosine];
         const [pitch, roll] = [Math.atan2(oz, ny) / radians * node.float.lean, -Math.asin(Math.max(-1, Math.min(1, ox))) / radians * node.float.lean];
         if (pitch || roll) lean = [Math.round(pitch * 100) / 100, Math.round(roll * 100) / 100];
+      }
+      // Tracking and inspection only need world coordinates. Avoid deforming,
+      // skinning or baking the entire shot just to read a subject position.
+      if (posesOnly) continue;
+      const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
+      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
+      const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
+      if (node.detail && view.mode === 'perspective') {
+        // An object twice the size reads as one at half the distance.
+        const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
+        for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       const { tilt, ...placement } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
@@ -3581,21 +3584,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       return [view, background, poses, light];
     }
 
-    function sampleLeaf({ clip, start }, time) {
+    function sampleLeaf({ clip, start }, time, cameraOnly = false) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
         const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const world = new Map();
-        const sampled = sampleScene(clip.scene, sceneTime, world, view);
+        const tracked = clip.aim || clip.travel || clip.lens?.subject;
+        const sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly);
         const place = (name, back) => {
           if (!back.n) return world.get(name)?.position;
           const earlier = new Map();
           const past = sub(sceneTime, back);
-          sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view);
+          sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view, true);
           return earlier.get(name)?.position;
         };
-        return { ...sampled, view: aimed(view, clip, place, sceneTime), caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
+        const camera = aimed(view, clip, place, sceneTime);
+        if (cameraOnly) return camera;
+        return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -3623,9 +3629,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
           return past.find(([id]) => id === name)?.slice(2, 5);
         };
+        const camera = aimed(moved || (clip.view ?? view), clip, place, takeTime);
+        if (cameraOnly) return camera;
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
-        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
+        return { kind: 'scene3d', view: camera, background, ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
           objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];
@@ -3684,6 +3692,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
       shots: shots.sort((a, b) => compare(a.start, b.start)),
       audioBuses: [...buses.keys()].sort().map(name => buses.get(name)),
+      // Sample the base clip with the same interpolation, subject tracking,
+      // focus and retiming as the picture, without preparing mesh data.
+      cameraAt(time) {
+        const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
+        if (!segment || compare(time, segment.start) < 0) return;
+        const { clip } = segment;
+        if (clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1') {
+          return sampleLeaf(segment, time, true);
+        }
+      },
       sample(time) {
         const scene = sampleTrack(output, time, { active: 0 });
         const subtitle = subtitleAt(time);

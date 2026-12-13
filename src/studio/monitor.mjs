@@ -8,7 +8,7 @@ if (workerData?.kind === 'riffglass.monitor') {
   const project = projectService(workerData.root);
   const reads = new Map([
     ['inspect', project.inspect], ['frame', project.frame], ['hierarchy', project.hierarchy],
-    ['motion', project.motion], ['renderEstimate', project.renderEstimate],
+    ['motion', project.motion], ['camera', project.camera], ['renderEstimate', project.renderEstimate],
     ['waveform', project.waveform], ['audioPreview', project.audioPreview],
     ['controlPreview', options => {
       const { details, bytes } = project.editControl({ ...options, apply: false });

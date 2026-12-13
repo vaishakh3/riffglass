@@ -12,6 +12,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
+import { cameraCurve } from './camera.mjs';
 import { previewScene } from '../film-preview.mjs';
 import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
@@ -340,6 +341,10 @@ export function projectService(directory) {
   }
 
   // The scene at one film frame as a tree: every object and group with its parent and its world position at that frame.
+  function camera(target, frame, fingerprint, currentOnly) {
+    return cameraCurve(findTarget(target, fingerprint), frame, currentOnly);
+  }
+
   function hierarchy(target, index, fingerprint) {
     const { item, plan } = findTarget(target, fingerprint);
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
@@ -352,7 +357,7 @@ export function projectService(directory) {
     const { clip } = segment;
     const sceneTime = core.add(clip.start, core.mul(core.sub(time, segment.start), clip.speed));
     const world = new Map();
-    core.sampleScene(clip.scene, sceneTime, world);
+    core.sampleScene(clip.scene, sceneTime, world, undefined, true);
     const round = value => Number(value.toFixed(4));
     const light = clip.scene.light;
     return { ...output, sceneTime: core.show(sceneTime),
@@ -548,7 +553,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, hierarchy, motion, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }

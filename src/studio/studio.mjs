@@ -1,3 +1,4 @@
+import { make, motionPlot, cameraPanel } from './curves.mjs';
 import { previewAudio } from './preview-audio.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from './timing.mjs';
 
@@ -79,13 +80,6 @@ let switcherMatches = [];
 let switcherIndex = -1;
 const drafts = new Map();
 const draftKey = path => `riffglass:draft:${project.workspaceId}:${path}`;
-
-function make(tag, value, className) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (value !== undefined) element.textContent = value;
-  return element;
-}
 
 function itemIcon(kind) {
   const icon = make('span', undefined, kind === 'File' ? 'file-symbol' : 'target-symbol');
@@ -690,24 +684,13 @@ function sceneTree(nodes) {
   let motionRequest = 0;
   const channels = [['X', 'm', pose => pose.position[0]], ['Y', 'm', pose => pose.position[1]], ['Z', 'm', pose => pose.position[2]],
     ['Turn', '°', pose => pose.yaw], ['Scale', '×', pose => pose.scale]];
-  const hues = ['#ff9db0', '#def878', '#7bdcc1', '#c3b5fa', '#8ab4ff'];
-  const playhead = () => {
-    const line = graph.querySelector('.motion-playhead');
-    if (!line || !drawnMotion) return;
-    const { firstFrame, lastFrame, samples } = drawnMotion;
-    const at = Number(frame.value);
-    line.style.insetInlineStart = (lastFrame === firstFrame ? 0 : Math.min(1, Math.max(0, (at - firstFrame) / (lastFrame - firstFrame))) * 100) + '%';
-    const near = samples.reduce((best, sample) => Math.abs(sample.frame - at) < Math.abs(best.frame - at) ? sample : best);
-    for (const value of graph.querySelectorAll('[data-channel]')) {
-      const [, unit, read] = channels[Number(value.dataset.channel)];
-      value.textContent = Number(read(near).toFixed(2)) + (unit === '×' ? '' : ' ' + unit);
-    }
-  };
+  const playhead = () => drawnMotion?.place(Number(frame.value));
   function chooseNode(node) {
     for (const [id, { item }] of rows) item.setAttribute('aria-selected', String(id === node.id));
     if (chosen === node.id) return;
     chosen = node.id;
     chosenNodes.set(target, node.id);
+    const request = ++motionRequest;
     drawnMotion = undefined;
     graph.hidden = false;
     if (!node.keys) {
@@ -715,46 +698,12 @@ function sceneTree(nodes) {
       return;
     }
     graph.replaceChildren(make('p', 'Reading motion…', 'muted'));
-    const request = ++motionRequest;
     api('motion', { target, frame: Number(frame.value), node: node.id, fingerprint: targetInfo?.fingerprint }).then(info => {
       if (request !== motionRequest || built !== hierarchyRequest) return;
-      drawnMotion = info;
-      const { firstFrame, lastFrame, samples, keys } = info;
-      const across = value => lastFrame === firstFrame ? 0 : (value - firstFrame) / (lastFrame - firstFrame) * 100;
+      drawnMotion = motionPlot(node.id, info, channels);
+      const { keys } = info;
+      const { across, legend, moving, plot } = drawnMotion;
       const heading = make('h4', `${node.id} motion`);
-      const legend = make('ul', undefined, 'motion-legend');
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 100 100');
-      svg.setAttribute('preserveAspectRatio', 'none');
-      svg.setAttribute('role', 'img');
-      const moving = [];
-      channels.forEach(([name, unit, read], index) => {
-        const values = samples.map(read);
-        const low = Math.min(...values);
-        const high = Math.max(...values);
-        if (high - low < 1e-9) return;
-        moving.push(`${name} ${Number(low.toFixed(2))} to ${Number(high.toFixed(2))}${unit === '×' ? '' : ' ' + unit}`);
-        // A turn that passes 360° is drawn as two pieces, not as a line across the graph.
-        let path = '';
-        values.forEach((value, step) => {
-          const jump = name === 'Turn' && step > 0 && Math.abs(value - values[step - 1]) > 180;
-          path += `${step === 0 || jump ? 'M' : 'L'}${across(samples[step].frame).toFixed(2)} ${(96 - (value - low) / (high - low) * 92).toFixed(2)}`;
-        });
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        line.setAttribute('d', path);
-        line.setAttribute('stroke', hues[index]);
-        svg.append(line);
-        const entry = make('li');
-        const swatch = make('span', '', 'motion-swatch');
-        swatch.style.background = hues[index];
-        const now = make('span', '', 'motion-now');
-        now.dataset.channel = String(index);
-        entry.append(swatch, make('span', `${name} ${Number(low.toFixed(2))} – ${Number(high.toFixed(2))}`), now);
-        legend.append(entry);
-      });
-      svg.setAttribute('aria-label', moving.length ? `${node.id} over this clip: ${moving.join('; ')}` : `${node.id} does not move in this clip`);
-      const plot = make('div', undefined, 'motion-plot');
-      plot.append(svg, make('div', undefined, 'motion-playhead'));
       const marks = make('div', undefined, 'motion-keys');
       keys.forEach((key, index) => {
         if (key.frame === undefined) return;
@@ -820,7 +769,10 @@ function sceneTree(nodes) {
   return section;
 }
 
+const cameraState = { open: false, track: 'Lens' };
+let placeCamera;
 function showInspector() {
+  placeCamera = undefined;
   const panel = get('target-inspector');
   get('target-kind').textContent = selected?.type ?? '';
   if (!selected) {
@@ -861,6 +813,16 @@ function showInspector() {
       if (masks.length) properties.push(['Masks', masks.join(', ')]);
       summary.append(propertyList(properties));
       panel.append(summary);
+    }
+    if (segment?.kind === 'scene3d' || segment?.media === 'stage') {
+      const { target, fingerprint } = targetInfo;
+      const camera = cameraPanel({
+        state: cameraState, frame: Number(frame.value),
+        read: (frame, currentOnly) => api('camera', { target, fingerprint, frame, currentOnly }),
+        jump: index => { stop(); void showFrame(index); },
+      });
+      panel.append(camera.section);
+      placeCamera = camera.place;
     }
     if (segment?.nodes?.length) panel.append(sceneTree(segment.nodes));
     else { hierarchyRequest++; placeScene = () => {}; }
@@ -1542,7 +1504,10 @@ async function showFrame(requested) {
     if (detailsFrameKey !== frameKey) {
       detailsFrameKey = frameKey;
       showInspector();
-    } else placeScene(Number(frame.value));
+    } else {
+      placeScene(Number(frame.value));
+      void placeCamera?.(Number(frame.value));
+    }
   } catch (problem) {
     if (problem.name !== 'AbortError') stop();
     error(problem);

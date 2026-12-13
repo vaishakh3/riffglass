@@ -7,6 +7,7 @@ import { compareStudy, renderStudy } from '../benchmarks/lens-quality.mjs';
 import { framePng, graphics } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { capture, estimateRender, prepareRender } from '../src/jobs.mjs';
+import { projectService } from '../src/mcp/project-service.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -241,5 +242,67 @@ test('the WebGL lens resolves before the caption, follows the same focus planes 
     let error = 0;
     for (let at = 0; at < expected.length; at++) error += Math.abs(expected[at] - bytes[index][at]);
     assert.ok(error / expected.length < 2, `RGB and alpha error ${error / expected.length}`);
+  }
+});
+
+test('camera curves map view and focus keys back to the trimmed picture and match the rendered pose', t => {
+  const { root, edit } = workspace(t, `
+video Trimmed {
+    let motion = optical.withViews([viewKey(0s, optics.rolled(170deg)),
+        viewKey(2s, optics.rolled(-170deg), "linear"), viewKey(4s, optics)], "curved")
+        .withFocus([focusKey(1s, 3m), focusKey(2.5s, 6m, "linear"), focusKey(3s, 4m)])
+    sequence [card("Chapter", "A", 500ms), motion.trim(1s, 3s).retime(2), shotTest]
+}
+video Long { sequence [optical.retime(1, 2)] }
+`);
+  const service = projectService(root);
+  const { fingerprint } = service.inspect('Trimmed');
+  const data = service.camera('Trimmed', 18, fingerprint);
+  assert.deepEqual([data.firstFrame, data.lastFrame, data.path], [12, 35, 'curved']);
+  assert.deepEqual(data.keys.map(({ track, frame }) => [track, frame]),
+    [['view', undefined], ['view', 24], ['view', undefined], ['focus', 12], ['focus', 30], ['focus', undefined]]);
+  assert.equal(data.current.focus, 4);
+  assert.equal(data.current.roll, -175);
+  assert.equal(data.current.fov, 50);
+  const timeline = edit('Trimmed');
+  for (const { frame, focus, roll } of data.samples) {
+    const time = core.frameTime(frame, core.decimal(24));
+    const view = timeline.sample(time).view;
+    assert.deepEqual(timeline.cameraAt(time), view);
+    assert.ok(Math.abs(focus - view.lens.focus) < 1e-6);
+    assert.ok(Math.abs(roll - view.roll) < 1e-6);
+  }
+  assert.throws(() => service.camera('Trimmed', 0), { code: 'RG404' });
+  assert.throws(() => service.camera('Trimmed', 132), { code: 'RG405' });
+  assert.throws(() => service.camera('Trimmed', 18, '0'.repeat(64)), { code: 'RG426' });
+  const long = service.camera('Long', 56);
+  assert.equal(long.samples.length, 120);
+  const now = service.camera('Long', 56, undefined, true);
+  assert.equal(now.samples, undefined);
+  assert.deepEqual(now.current, long.current);
+});
+
+test('camera-only sampling follows captured interpolation, lag and focus with the original window clock', t => {
+  const { project, root, edit } = workspace(t, `
+video Trip {
+    let clip = docking.window(250ms, 1250ms).interpolated()
+        .withViews([viewKey(0s, optics), viewKey(750ms, optics.rolled(22deg))])
+        .withLens(0.08m).travelingWith("cargo").aimedAt("cargo", 0.2m, 100ms)
+    let pull = clip.withFocus([focusKey(0s, 2m), focusKey(750ms, 5m, "linear")])
+    sequence [pull.trim(500ms, 1s), clip.focusedOn("cargo")]
+}
+`);
+  capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const timeline = edit('Trip');
+  const service = projectService(root);
+  const curve = service.camera('Trip', 0);
+  assert.deepEqual(curve.keys.map(key => key.frame), [undefined, 6, undefined, 6]);
+  assert.equal(curve.current.focus, 4);
+  assert.equal(curve.travel, 'cargo');
+  assert.deepEqual(curve.aim, { object: 'cargo', lift: 0.2, lag: '1/10' });
+  assert.equal(service.camera('Trip', 12).focus.object, 'cargo');
+  for (let frame = 0; frame < 36; frame++) {
+    const time = core.frameTime(frame, core.decimal(24));
+    assert.deepEqual(timeline.cameraAt(time), timeline.sample(time).view);
   }
 });

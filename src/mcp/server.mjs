@@ -13,7 +13,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, filmPreviewInput, sourceInput, targetInput, targetName,
+  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, sourceInput, targetInput, targetName,
   waveformInput,
 } from '../workspace-input.mjs';
 
@@ -188,6 +188,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const preview = project.frame(target, frame, width, height, fingerprint, quality);
         return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
       });
+    tool(server, 'riffglass_camera', 'Read the active 3D camera after tracking and retiming. Includes up to 120 film samples and view and focus keys. Use currentOnly for just the selected frame.',
+      cameraInput, readOnly, ({ target, frame, fingerprint, currentOnly }) => result(project.camera(target, frame, fingerprint, currentOnly)));
     tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix or one audio bus.',
       waveformInput, readOnly, ({ target, bins, bus }) => result(project.waveform(target, bins, undefined, bus)));
     tool(server, 'riffglass_audio_meter', 'Read sample peaks and clipping counts for up to 30 seconds of a master mix or named bus.',

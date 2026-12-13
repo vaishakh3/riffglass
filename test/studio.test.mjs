@@ -1428,3 +1428,54 @@ export Plates to "plates.mp4" at 4fps
   assert.equal(Buffer.from(await replacement.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
   assert.equal((await data('hierarchy', at)).nodes[0].id, 'cube');
 });
+
+test('the camera graph follows a retimed lens and jumps to view and focus keys', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 75_000 * patience,
+}, async t => {
+  const { root, url, data } = await workspace(t);
+  writeFileSync(join(root, 'main.rg'), `
+const a = perspective(point3(0m, 0m, 5m), point3(0m, 0m, 0m), 39deg).rolled(170deg)
+const b = perspective(point3(1m, 0m, 5m), point3(0m, 0m, 0m), 51deg).rolled(-170deg)
+const tile = object3d("tile", box(1m, 1m, 1m), point3(0m, 0m, 0m))
+const set = scene3d([tile], a)
+video Pull {
+    let move = sceneShot(set, 4s).withViews([viewKey(0s, a), viewKey(2s, b, "linear")])
+        .withLens(0.04m, samples = 4)
+        .withFocus([focusKey(0s, 2m), focusKey(1s, 3m, "linear"), focusKey(3s, 6m, "linear")])
+    sequence [move.retime(2), sceneShot(set, 1s)]
+}
+export Pull to "pull.mp4" at 24fps
+`);
+  const target = 'Pull';
+  assert.equal((await data('camera', { target, frame: 12 })).current.focus, 3);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(15_000 * patience);
+  await page.goto(url.href);
+  await page.getByAltText('Pull, frame 0').waitFor();
+  const section = page.locator('.camera-curves');
+  await section.getByText('Camera path').click();
+  await section.getByRole('button', { name: 'Go to focus key 2, frame 12' }).click();
+  await page.getByAltText('Pull, frame 12').waitFor();
+  assert.equal(await section.locator('.motion-now').first().textContent(), '3 m');
+  assert.equal(await section.locator('.motion-plot path').count(), 3);
+  assert.equal((await section.locator('.motion-plot path').last().getAttribute('d')).split('M').length, 3);
+  await section.getByLabel('Camera curves').selectOption('Eye');
+  assert.equal(await section.locator('.motion-now').first().textContent(), '0.5 m');
+  await section.getByRole('button', { name: 'Go to view key 2, frame 24' }).click();
+  await page.getByAltText('Pull, frame 24').waitFor();
+  assert.equal(await section.locator('.motion-now').first().textContent(), '1 m');
+  await page.locator('#frame').fill('49');
+  await page.locator('#frame').press('Enter');
+  await page.locator('#frame').blur();
+  await page.getByAltText('Pull, frame 49').waitFor();
+  await section.getByText('Fixed view').waitFor();
+  assert.equal(await section.getByLabel('Camera curves').inputValue(), 'Eye');
+  assert.equal(await section.locator('.motion-now').first().textContent(), '0 m');
+  assert.deepEqual(errors, []);
+});
