@@ -2742,7 +2742,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
 
   function rayTools(scene) {
     return {
-      faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
+      forScene: rayTools, faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
       sample(out, map, u, v, part) {
         tiling = part.repeat;
         readTexel(out, map, texturePixels(map), u, v, part.soft);

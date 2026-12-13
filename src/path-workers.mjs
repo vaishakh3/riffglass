@@ -32,8 +32,8 @@ export function pathConcurrency(scene, size) {
   return Math.min(workers, 1 + Math.floor(spare / (80_000_000 + triangles * 1600 + (scene.tracing.photons ?? 0) * 144)));
 }
 
-function takeTiles({ width, height, scene, target, control, span }, tools) {
-  const sample = pathSampler(scene, width, height, tools, target);
+function takeTiles({ width, height, scene, target, control, span, slot, slots }, tools) {
+  const sample = pathSampler(scene, width, height, tools, target, slot, slots);
   while (!Atomics.load(control, stop)) {
     const first = Atomics.add(control, next, span);
     if (first >= width * height) return;
@@ -55,8 +55,7 @@ if (workerData?.kind === 'riffglass.path-worker') {
   }
 }
 
-function parallel(scene, width, height, tools, count) {
-  const target = pathBuffer(scene, width * height, sharedFloats);
+function parallel(scene, width, height, tools, count, target, slot, slots) {
   const control = new Int32Array(new SharedArrayBuffer(12));
   const span = Math.ceil(8192 / scene.tracing.samples);
   // The normal structured clone would read each posed mesh getter and
@@ -65,7 +64,7 @@ function parallel(scene, width, height, tools, count) {
     const { id, position, scale, yaw, instance } = object;
     return { id, position, scale, yaw, ...(instance ? { instance } : { mesh: object.mesh }) };
   });
-  const work = { kind: 'riffglass.path-worker', width, height, span, target, control,
+  const work = { kind: 'riffglass.path-worker', width, height, span, target, control, slot, slots,
     scene: { objects, view: scene.view, light: scene.light, tracing: scene.tracing } };
   const workers = [];
   try {
@@ -95,13 +94,32 @@ function parallel(scene, width, height, tools, count) {
   return undefined;
 }
 
-export function traceFilm(surface, scene, tools) {
-  const { width, height } = surface;
-  if (workerData?.kind === 'riffglass.frame-worker') {
-    // A single large frame can exceed the frame pool's silence limit.
-    // Signal progress without posting a partial image or nesting workers.
-    const target = pathBuffer(scene, width * height);
-    const sample = pathSampler(scene, width, height, tools, target);
+// The raw buffer is scene linear. A slot borrows the accumulated image only
+// when all workers on the previous slot have finished writing to it.
+export function traceExposure(scenes, width, height, rayTools, first = rayTools(scenes[0])) {
+  const slots = scenes.length;
+  const count = Math.min(...scenes.map(scene => pathConcurrency(scene, width * height)));
+  if (count > 1) {
+    const target = pathBuffer(scenes[0], width * height, sharedFloats);
+    for (let slot = 0; slot < slots; slot++) {
+      const tools = slot ? rayTools(scenes[slot]) : first;
+      if (!parallel(scenes[slot], width, height, tools, count, target, slot, slots)) break;
+      if (slot + 1 === slots) return target;
+    }
+    // A failed tile could already have contributed a partial sum. Rebuild
+    // all slots from zero in private memory, outside those workers' reach.
+  }
+  const target = pathBuffer(scenes[0], width * height);
+  const worker = workerData?.kind === 'riffglass.frame-worker';
+  for (let slot = 0; slot < slots; slot++) {
+    const scene = scenes[slot];
+    const tools = slot ? rayTools(scene) : first;
+    const sample = pathSampler(scene, width, height, tools, target, slot, slots);
+    if (!worker) {
+      sample(0, width * height);
+      continue;
+    }
+    // Keep long-running film workers alive without sending a partial frame.
     const step = Math.ceil(65536 / scene.tracing.samples);
     for (let start = 0; start < width * height; start += step) {
       sample(start, Math.min(width * height, start + step));
@@ -109,12 +127,11 @@ export function traceFilm(surface, scene, tools) {
       Atomics.notify(workerData.shared, 0);
       if (Atomics.load(workerData.shared, 2)) throw new Error('Film render stopped.');
     }
-    return traceScene(surface, scene, tools, () => target);
   }
-  const count = pathConcurrency(scene, width * height);
-  if (count > 1) {
-    const result = parallel(scene, width, height, tools, count);
-    if (result) return traceScene(surface, scene, tools, () => result);
-  }
-  return traceScene(surface, scene, tools);
+  return target;
+}
+
+export function traceFilm(surface, scene, tools) {
+  const samples = traceExposure(scene.shutter ?? [scene], surface.width, surface.height, tools.forScene, tools);
+  return traceScene(surface, scene, tools, () => samples);
 }

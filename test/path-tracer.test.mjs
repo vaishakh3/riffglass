@@ -3,11 +3,15 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createGraphics } from '../src/graphics.mjs';
+import { traceScene } from '../src/path-tracer.mjs';
 import { graphics, framePng } from '../src/artifacts.mjs';
 import { capture, estimateRender, prepareRender, render, renderWebGL } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { environment } from '../src/path-lights.mjs';
+import { sampledPng, sharedExposure } from '../src/render-quality.mjs';
+import { traceExposure } from '../src/path-workers.mjs';
 import { samples } from '../src/path-sampling.mjs';
 
 const matte = { kind: 'box', size: [8, 8, 0.05], center: [0, 0, -0.025], color: '#ffffff' };
@@ -280,9 +284,48 @@ test('sharing a still across cores preserves posed geometry, fog and the full-fr
   });
   process.env.RIFFGLASS_RENDER_WORKERS = '1';
   const one = framePng(scene, 128, 72);
+  const shutter = { ...scene, shutter: [scene, { ...scene, objects: scene.objects.slice(1) }] };
+  const moving = framePng(shutter, 128, 72);
+  assert.notDeepEqual(moving, one);
   process.env.RIFFGLASS_RENDER_WORKERS = '2';
   assert.equal(pathConcurrency(scene, 128 * 72), 2);
   assert.deepEqual(framePng(scene, 128, 72), one);
+  assert.deepEqual(framePng(shutter, 128, 72), moving);
+});
+
+test('a shutter accumulates bright paths before tone and skips incompatible grades', () => {
+  const bright = frame([matte], { skyStrength: 4, tone: 'aces' });
+  const dim = frame([matte], { skyStrength: 0, tone: 'aces' });
+  const half = frame([matte], { skyStrength: 2, tone: 'aces' });
+  const picture = (scenes, spatial = 1) => sampledPng({ sample: i => scenes[i] },
+    scenes.map((_, i) => i), 16, 8, { spatial, rasterSize: [16 * spatial, 8 * spatial] });
+  assert.ok(sharedExposure([dim, bright]));
+  const browser = createGraphics(undefined, undefined, traceScene);
+  const surface = browser.raster(16, 8);
+  browser.draw(surface, { ...dim, shutter: [dim, bright] });
+  const reference = graphics.raster(16, 8);
+  graphics.draw(reference, half);
+  assert.deepEqual(surface.pixels, reference.pixels);
+  for (const spatial of [1, 2]) {
+    assert.deepEqual(picture([dim, bright], spatial), picture([half], spatial));
+    assert.deepEqual(picture([bright, dim], spatial), picture([half], spatial));
+  }
+  const other = { ...dim, light: { ...dim.light, exposure: 2 } };
+  assert.equal(sharedExposure([bright, other]), false);
+  assert.notDeepEqual(picture([bright, other]), picture([half]));
+  assert.equal(sharedExposure([dim, { ...dim, kind: 'layered' }]), false);
+  assert.equal(sharedExposure([dim, { ...dim, background: '#00ff00' }]), false);
+  assert.equal(sharedExposure([dim, { ...dim, light: { ...dim.light, bloom: { strength: 1, threshold: 1 } } }]), false);
+});
+
+test('a stationary shutter gives exactly the same rays, coverage and guides as one longer exposure', () => {
+  const scene = frame([{ ...matte, size: [0.0071, 0.0056, 0.05] }, panel], {
+    skyStrength: 0.1, sunStrength: 0.7, fog: { color: '#ffeecc', start: 0.1, end: 3, space: 'display' },
+  }, { samples: 1, denoise: true, sunAngle: 2 });
+  const image = scenes => traceExposure(scenes, 23, 17, graphics.rayTools);
+  const combined = image(Array(8).fill(scene));
+  assert.ok(combined.coverage.some(c => c > 0 && c < 1));
+  assert.deepEqual(combined, image([{ ...scene, tracing: { ...scene.tracing, samples: 8 } }]));
 });
 
 test('variance guidance removes noise on flat surfaces without crossing an albedo or depth edge', async () => {

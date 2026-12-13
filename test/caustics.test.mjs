@@ -3,6 +3,7 @@ import test from 'node:test';
 import { graphics } from '../src/artifacts.mjs';
 import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
+import { traceExposure } from '../src/path-workers.mjs';
 import { pathBuffer, pathSampler } from '../src/path-tracer.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
 import { caustics } from '../src/path-caustics.mjs';
@@ -37,6 +38,8 @@ test('glass, shadow and indirect paths stay bit-exact with and without WebAssemb
   const native = sample(true);
   assert.ok(native.rgb.some(c => c > 0));
   assert.deepEqual(native, sample(false));
+  const short = { ...scene, tracing: { ...scene.tracing, samples: 2 } };
+  assert.deepEqual(traceExposure(Array(4).fill(short), 28, 16, graphics.rayTools), native);
 });
 
 // Probe only reflected photon energy, suppressing the direct sun path.

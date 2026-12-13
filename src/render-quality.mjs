@@ -64,12 +64,38 @@ export function frameExposure(timeline, fps, { temporal, shutterDegrees }) {
   };
 }
 
+// When the display transform stays fixed, expose all paths together before
+// denoising, grading, bloom or captions. A moving lamp or environment is
+// fine. Layers and changing display transforms use the composited shutter.
+export function sharedExposure(scenes) {
+  if (!scenes.length || scenes.some(scene => scene.kind !== 'scene3d' || !scene.tracing)) return false;
+  const profile = ({ tracing, background, light }) => JSON.stringify([
+    tracing, background, light.exposure, light.tone, light.bloom,
+    light.fog?.space === 'display' ? light.fog : null,
+  ]);
+  const first = profile(scenes[0]);
+  return scenes.every(scene => profile(scene) === first);
+}
+
 export function sampledPng(timeline, times, width, height, { spatial, rasterSize }) {
   const [rasterWidth, rasterHeight] = rasterSize;
+  const first = timeline.sample(times[0]);
+  let scenes;
+  if (times.length > 1 && first.kind === 'scene3d' && first.tracing) {
+    scenes = [first, ...times.slice(1).map(time => timeline.sample(time))];
+    if (sharedExposure(scenes)) {
+      const surface = graphics.raster(rasterWidth, rasterHeight);
+      graphics.draw(surface, { ...first, shutter: scenes });
+      if (spatial === 1) return png(surface);
+      const frame = graphics.exposure(width, height, spatial);
+      frame.add(surface.pixels);
+      return png({ width, height, pixels: frame.resolve() });
+    }
+  }
   const frame = graphics.exposure(width, height, spatial);
-  for (const time of times) {
+  for (let i = 0; i < times.length; i++) {
     const surface = graphics.raster(rasterWidth, rasterHeight);
-    graphics.draw(surface, timeline.sample(time));
+    graphics.draw(surface, i ? scenes?.[i] ?? timeline.sample(times[i]) : first);
     frame.add(surface.pixels);
   }
   return png({ width, height, pixels: frame.resolve() });

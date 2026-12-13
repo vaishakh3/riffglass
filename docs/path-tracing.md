@@ -35,7 +35,7 @@ Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = fals
 
 | Argument | Range and effect |
 | --- | --- |
-| `samples` | 1–1024 paths per raster pixel. With one path the ray starts at the pixel center. More samples integrate subpixel coverage. |
+| `samples` | 1–1024 paths per raster pixel. With one path over the entire shutter the ray starts at the pixel center. More samples integrate subpixel coverage. |
 | `bounces` | 0–12 indirect reflections beyond the first surface. At zero, direct light includes visibility, emission, the sky and highlights from light sources. Set at least 1 to see other objects in a mirror. |
 | `seed` | 0–4294967295. The same seed gives the same sample pattern on every frame. Worker scheduling, retries and the direction of playback do not enter the key. |
 | `clamp` | 0 disables the limit. A positive value through 65504 limits each path's brightest linear channel before exposure and scales the other channels in proportion. It can suppress bright outliers at the expense of lost highlight energy. |
@@ -51,6 +51,8 @@ let review = run.window(2s, 4s).interpolated()
     .withView(close).withLens(0.058m, blades = 6).focusedOn("hull")
     .pathTraced(samples = 24, bounces = 2, denoise = true)
 ```
+
+When a shutter contains just one traced shot and its display settings stay fixed, all poses share one pixel accumulator. `--temporal 4` with `samples = 6` traces 24 paths per pixel with six paths at each of four poses. The film resolves coverage, variance, filtering and the display transform once per frame. This preserves short, bright glints and avoids sampling the same point on a lens four times. Visible layers or changing backgrounds, grades, glow settings or display fog use the ordinary composited shutter. Cuts and burned subtitle boundaries still limit the exposure.
 
 A traced clip is drawn in software. With `--renderer webgl`, other eligible shots can use WebGL. A range consisting entirely of traced shots uses the software frame cache and starts no browser. The same frame can be requested by itself or in an edit. Large stills share pixels across up to eight local CPU workers, subject to memory and scene size. Each pixel has one owner and the spatial filter runs on the assembled frame. Set `RIFFGLASS_RENDER_WORKERS=1` for single-thread delivery. A film worker processes one full frame at a time. Captions, masks, layers and audio stay in the regular delivery pipeline.
 

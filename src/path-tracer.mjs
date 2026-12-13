@@ -20,7 +20,7 @@ function accumulate(result, throughput, source, f, gain) {
   for (let i = 0; i < 3; i++) result[i] += throughput[i] * source[i] * (f ? f[i] : 1) * gain;
 }
 
-function integrator(scene, tools, forward, sequence) {
+function integrator(scene, tools, forward, sequence, total) {
   const { light, tracing } = scene;
   const index = rayScene(scene.objects, tools.faces, geometry, tools.accelerate);
   const { cast, instances } = index;
@@ -135,7 +135,7 @@ function integrator(scene, tools, forward, sequence) {
         // can pass a direct ray even at a zero indirect-light budget.
         optics ??= { crossings: 0, media: [] };
         if (optics.crossings >= 16) break;
-        direction = crossGlass(optics, s, hit.front, direction, throughput, sequence, tracing.samples);
+        direction = crossGlass(optics, s, hit.front, direction, throughput, sequence, total);
         origin = p;
         near = epsilon;
         far = Infinity;
@@ -207,22 +207,27 @@ export function pathBuffer(scene, count, allocate = floats) {
 
 // Build the index once for the frame, then process any disjoint set of
 // pixels. Index-based randomness preserves the exact sequence for a tile.
-export function pathSampler(scene, width, height, tools, { rgb, coverage, guides, displayFog }) {
+// An exposure can span several poses. Carry sums and the guide statistics
+// in the same buffers across shutter slots. Normalise only after the last
+// slot so bright lights, glow and the tone curve resolve once per exposure.
+export function pathSampler(scene, width, height, tools, { rgb, coverage, guides, displayFog }, slot = 0, slots = 1) {
   const { view, tracing, light } = scene;
   const basis = tools.cameraBasis(view);
-  const sequence = samples(tracing);
+  const total = tracing.samples * slots;
+  const offset = slot * tracing.samples;
+  const sequence = samples({ ...tracing, samples: total });
   const primary = camera(view, basis, width, height);
-  const path = integrator(scene, tools, basis.forward, sequence);
+  const path = integrator(scene, tools, basis.forward, sequence, total);
   const { haze, fogAmount } = tools.shader.rays;
   const guide = {};
   return function sample(first, last) {
     for (let i = first; i < last; i++) {
       const x = i % width, y = Math.floor(i / width);
-      let hits = 0;
+      let hits = slot ? coverage[i] : 0;
       for (let k = 0; k < tracing.samples; k++) {
-        sequence.begin(i, k);
+        sequence.begin(i, offset + k);
         guide.depth = 0;
-        const ray = primary(x, y, sequence, tracing.samples === 1);
+        const ray = primary(x, y, sequence, total === 1);
         const color = path(ray, guide);
         if (!color) continue;
         hits++;
@@ -240,7 +245,11 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
         for (let c = 0; c < 3; c++) rgb[3 * i + c] += color[c];
         if (guides) record(guides, i, guide, luminance(color), hits);
       }
-      coverage[i] = hits / tracing.samples;
+      if (slot + 1 < slots) {
+        coverage[i] = hits;
+        continue;
+      }
+      coverage[i] = hits / total;
       if (!hits) continue;
       if (displayFog) displayFog[i] /= hits;
       for (let c = 0; c < 3; c++) rgb[3 * i + c] /= hits;
@@ -250,7 +259,11 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
 
 function sequential(scene, width, height, tools) {
   const target = pathBuffer(scene, width * height);
-  pathSampler(scene, width, height, tools, target)(0, width * height);
+  const poses = scene.shutter ?? [scene];
+  for (let i = 0; i < poses.length; i++) {
+    const lighting = i ? tools.forScene(poses[i]) : tools;
+    pathSampler(poses[i], width, height, lighting, target, i, poses.length)(0, width * height);
+  }
   return target;
 }
 
