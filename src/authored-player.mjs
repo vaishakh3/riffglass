@@ -1,6 +1,27 @@
+// Meshes and textures are immutable. Never read their bytes (or bake a tilted mesh)
+// when deciding whether an idle turn needs another frame. A new instance array can
+// still describe the exact same view.
+export function createGamePictureKey() {
+  const assets = new WeakMap();
+  let count = 0;
+  function asset(value) {
+    if (!assets.has(value)) assets.set(value, ++count);
+    return assets.get(value);
+  }
+  return scene => {
+    if (Array.isArray(scene)) return JSON.stringify(scene);
+    const { view, background, light, objects } = scene;
+    const lighting = light?.image ? { ...light, image: { ...light.image, texture: asset(light.image.texture) } } : light;
+    return JSON.stringify([view, background, lighting, objects.map(object => [
+      asset(object.instance?.mesh ?? object.mesh), object.instance?.spin,
+      object.position, object.yaw, object.scale, object.drift,
+    ])]);
+  };
+}
+
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, locales = []) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, locales = []) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -156,27 +177,14 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     canvas.setAttribute('aria-label', spoken.length ? `Game viewport. ${spoken.join('. ')}` : 'Game viewport');
   }
 
-  // What was last drawn, as text: a mesh stands for itself by identity, so a tick that changes nothing in view costs one comparison
-  // instead of a redraw. During play most ticks of a turn-based game are like that.
-  const meshNames = new WeakMap();
-  let meshCount = 0;
-  const pictured = (key, value) => {
-    if (key === 'objects' && Array.isArray(value)) {
-      // Compare drawing inputs only. A promoted instance keeps its mesh unturned until software requests it.
-      return value.map(object => ({ mesh: object.instance?.mesh ?? object.mesh, spin: object.instance?.spin,
-        position: object.position, yaw: object.yaw, scale: object.scale, drift: object.drift }));
-    }
-    if (key !== 'mesh' || value === null || typeof value !== 'object') return value;
-    if (!meshNames.has(value)) meshNames.set(value, ++meshCount);
-    return meshNames.get(value);
-  };
+  const pictureKey = createPictureKey();
   let drawnView;
   let drawnHud;
   function paint({ tick, tiles, scene, events, hud }, unchangedMaySkip = false) {
     const hudNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${JSON.stringify(hud ?? null)}` : undefined;
     if (hudNow === undefined || hudNow !== drawnHud) paintHud(hud);
     drawnHud = hudNow;
-    const viewNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${JSON.stringify(scene ?? tiles, pictured)}` : undefined;
+    const viewNow = unchangedMaySkip ? `${canvas.width}x${canvas.height}:${pictureKey(scene ?? tiles)}` : undefined;
     const same = viewNow !== undefined && viewNow === drawnView;
     drawnView = viewNow;
     if (same) {

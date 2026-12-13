@@ -5,7 +5,7 @@ import { createChaseEngine } from './chase.mjs';
 import { createTopEngine } from './top.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
 import { startPlayer } from './player.mjs';
-import { startAuthoredPlayer } from './authored-player.mjs';
+import { createGamePictureKey, startAuthoredPlayer } from './authored-player.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio, synthesizeSound } from './web-audio.mjs';
@@ -110,7 +110,7 @@ export function createWebPackage(read, core, deflate) {
       // and the precomputed sky reflectance table out of its offline page.
       const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}` : 'undefined, undefined';
       return credited(authoredShell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
+        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);
