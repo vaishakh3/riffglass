@@ -142,8 +142,16 @@ test('offline WebGL replay solves the recorded wake in either order', {
   t.after(() => renderer.close());
   const film = edit('Premiere');
   const scenes = [0.75, 0.125, 0.5, 0.75].map(t => sample(film, t));
+  let reads = 0;
+  for (const { objects: [pond] } of scenes) {
+    const { get } = Object.getOwnPropertyDescriptor(pond, 'mesh');
+    assert.ok(get, 'the rest mesh and time are available without a second grid solve in Node');
+    Object.defineProperty(pond, 'mesh', { get() { reads++; return get(); } });
+  }
   const rendered = await renderer.render(scenes);
+  assert.equal(reads, 0);
   const baked = await renderer.render(scenes.map(scene => ({ ...scene, objects: scene.objects.map(({ waved, wave, ...o }) => o) })));
+  assert.ok(reads >= scenes.length);
   assert.deepEqual(rendered, baked);
   assert.deepEqual(rendered[0], rendered[3]);
   assert.notDeepEqual(rendered[0], rendered[1]);

@@ -595,7 +595,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
   // inspection and the replay digest can still request the fully posed geometry.
   function posedObject(object, turns, seconds) {
-    if (!turns) return object;
+    if (!turns) {
+      // Offline WebGL steps this mesh in its own page from the shared rest pose.
+      // A recording or a camera query also needs only the rest pose and time.
+      if (object.waved) {
+        let result;
+        Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= wavedMesh(object.waved, object.wave) });
+      }
+      return object;
+    }
     const source = object.mesh;
     if (!source.some(part => part.mirror)) {
       const { tumble, lean, tilt } = turns;
@@ -694,7 +702,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
-      if (waved) mesh = wavedMesh(mesh, asNumber(time));
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
@@ -722,8 +729,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
       // Store the full-resolution source before applying rotations. Skinning is already baked by the game.
+      if (waved && turns) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.play ? mesh : node.mesh;
-      objects.push(posedObject({ id: node.id, mesh, ...((turns || mesh !== full) && !amounts && { full }),
+      objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
         ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
@@ -3540,7 +3548,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
             const rest = replacement ?? take.scene.assets[asset];
             const shaped = amounts && !replacement;
             const waved = !shaped && rest.some(part => part.waves);
-            const mesh = shaped ? shapedMesh(rest, amounts) : waved ? wavedMesh(rest, seconds) : rest;
+            const mesh = shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
             return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
               ...(waved && !turns && { waved: rest, wave: seconds }),
               ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime);
