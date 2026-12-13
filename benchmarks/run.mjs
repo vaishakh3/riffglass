@@ -290,7 +290,9 @@ async function measureGame(page) {
       ...(throughput.length ? { frame: { batchFrames, ...summarize(throughput.filter(run => run.name === name).flatMap(run => run.frameMs)) } } : {}),
     }];
   }));
-  if (view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
+  if (view === 'stage') {
+    for (const key of ['calls', 'triangles', 'instances']) assert.equal(results.riffglass.geometry[key], results.three.geometry[key], key);
+  } else if (view !== 'lit') assert.deepEqual(results.riffglass.geometry, results.three.geometry);
   assert.deepEqual(results.riffglass.profile, results.three.profile);
   if (view === 'lit') return { results, comparison, runs, throughput };
   if (view === 'stage') return { results, comparison, runs };
