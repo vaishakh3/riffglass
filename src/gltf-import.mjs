@@ -440,8 +440,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const indices = primitive.indices === undefined ? Array.from({ length: count }, (_, at) => at) :
           read(primitive.indices, 'SCALAR', [5121, 5123, 5125], 'indices');
         if (indices.length % 3) fail('A triangle list needs a multiple of three indices.');
-        // Keep the first two referenced coordinate sets in order of use.
-        // Paint remains the primary layout for paint edits and unlit views.
+        // Keep the standard set numbers, even when only the second atlas
+        // has an image today. Other pairs are packed in order of use.
         const used = list(materials)[primitive.material] ?? {};
         const mapsInFile = { texture: used.pbrMetallicRoughness?.baseColorTexture,
           surfaceMap: used.pbrMetallicRoughness?.metallicRoughnessTexture, normalMap: used.normalTexture,
@@ -450,6 +450,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           Number.isInteger(coordinateSet(map)) && primitive.attributes[`TEXCOORD_${coordinateSet(map)}`] !== undefined);
         const sets = [...new Set(references.map(coordinateSet))];
         if (sets.length > 2) fail('A GLB material can read up to two texture coordinate sets.');
+        if (sets.every(set => set === 0 || set === 1) &&
+            primitive.attributes.TEXCOORD_0 !== undefined && primitive.attributes.TEXCOORD_1 !== undefined) {
+          sets.splice(0, sets.length, 0, 1);
+        }
         const first = references[0];
         const layout = sets[0] ?? 0;
         const readLayout = set => {

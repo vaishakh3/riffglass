@@ -246,20 +246,21 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
   const detailMaps = ['normalMap', 'surfaceMap', 'glowMap', 'shadeMap'];
   const wrapOnce = [1, 1];
   const mapRepeat = (part, name) => part.placements ?
-    (part.repeat || part.placements[name]?.wrap ? wrapOnce : undefined) : part.repeat;
-  function mapUvs(part, index, name) {
+    ((part.repeat && part.placements[name]?.set !== 1) || part.placements[name]?.wrap ? wrapOnce : undefined) : part.repeat;
+  function mapUvs(part, index, name, primary) {
     const placement = part.placements[name];
-    const layout = (placement?.set === 1 ? part.uvs1 : part.uvs)[index];
+    const layout = placement?.set === 1 ? part.uvs1[index] : primary;
     if (!placement && !part.repeat) return layout;
     const [x, y, angle, su, sv] = placement?.shift ?? [0, 0, 0, 1, 1];
-    const [ru, rv] = part.repeat ?? wrapOnce;
+    const [ru, rv] = placement?.set === 1 ? wrapOnce : part.repeat ?? wrapOnce;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     return layout.map(([u, v]) => [x + cos * u * ru * su + sin * v * rv * sv, y + cos * v * rv * sv - sin * u * ru * su]);
   }
-  function layouts(part, index) {
+  function layouts(part, index, primary) {
+    if (!part.placements) return { uvs: primary };
     const channels = {};
-    for (const name of detailMaps) if (part[name]) channels[name] = mapUvs(part, index, name);
-    return { uvs: mapUvs(part, index, 'texture'), channels };
+    for (const name of detailMaps) if (part[name]) channels[name] = mapUvs(part, index, name, primary);
+    return { primary, uvs: mapUvs(part, index, 'texture', primary), channels };
   }
 
   const faceCache = new WeakMap();
@@ -295,7 +296,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
         ...(part.tangents && { tangents: part.tangents[index] }),
-        ...(part.placements ? layouts(part, index) : (part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
+        ...((part.uvs1 || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
+          layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
       };
     });
     if (part.normals?.length === polygons.length) {

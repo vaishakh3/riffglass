@@ -1797,6 +1797,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.activeTexture(gl.TEXTURE0);
       }
       const { placements } = range;
+      const wrapsMap = name => Boolean((repeat && placements?.[name]?.set !== 1) || placements?.[name]?.wrap);
       if (used.independent) gl.uniform1i(uniforms.independentMaps, Number(Boolean(placements)));
       const scale = placements ? undefined : repeat;
       gl.uniform2f(uniforms.tiling, scale?.[0] ?? 1, scale?.[1] ?? 1);
@@ -1804,19 +1805,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       for (const [unit, map, name] of [[8, surfaceMap, 'surfaceMap'], [9, glowMap, 'glowMap'], [10, shadeMap, 'shadeMap']]) {
         if (!light || !map) continue;
         gl.activeTexture(gl.TEXTURE0 + unit);
-        wraps = Boolean(repeat || placements?.[name]?.wrap);
+        wraps = wrapsMap(name);
         bindMap(map, soft, unit === 9);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
       gl.uniform1i(uniforms.softMaps, Number(Boolean(soft)));
-      wraps = Boolean(repeat || placements?.texture?.wrap);
+      wraps = wrapsMap('texture');
       if (texture) bindMap(texture, soft, true);
       gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
       if (light && normalMap && normalScale > 0) {
         gl.uniform1f(uniforms.normalTiling, normalRepeat ?? 1);
         gl.activeTexture(gl.TEXTURE6);
-        wraps = Boolean(repeat || normalRepeat || placements?.normalMap?.wrap);
+        wraps = Boolean(normalRepeat) || wrapsMap('normalMap');
         bindMap(normalMap, soft);
         wraps = Boolean(repeat);
         gl.activeTexture(gl.TEXTURE0);

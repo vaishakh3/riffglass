@@ -851,8 +851,8 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   assert.ok(other.texture && !other.normalMap);
   assert.deepEqual(flat(other), flat(plain));
 
-  // A second coordinate set, here the first with its axes swapped and halved. Images that all use it are read through
-  // it; where the paint uses one set and the normal image the other, the layout follows the paint.
+  // A second coordinate set, here the first with its axes swapped and halved.
+  // Replacing one image after import must not change the numbering.
   const second = edit => {
     const document = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
     const binary = bytes.subarray(28 + length, 28 + length + document.buffers[0].byteLength);
@@ -873,16 +873,20 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   };
   const both = second((paint, bumps) => { paint.texCoord = 1; place(bumps, { texCoord: 1 }); });
   assert.ok(both.texture && both.normalMap);
-  flat(plain).forEach(([u, v], at) => same(flat(both)[at], [v / 2, u / 2]));
+  assert.equal(both.placements.texture.set, 1);
+  assert.equal(both.placements.normalMap.set, 1);
+  assert.deepEqual(flat(both), flat(plain));
+  flat(plain).forEach(([u, v], at) => same(both.uvs1.flat()[at], [v / 2, u / 2]));
   const paintSecond = second(paint => { paint.texCoord = 1; });
   assert.ok(paintSecond.texture && paintSecond.normalMap);
-  assert.equal(paintSecond.placements.normalMap.set, 1);
-  assert.deepEqual(paintSecond.uvs1.flat(), flat(plain));
-  flat(plain).forEach(([u, v], at) => same(flat(paintSecond)[at], [v / 2, u / 2]));
+  assert.equal(paintSecond.placements.normalMap.set, 0);
+  assert.equal(paintSecond.placements.texture.set, 1);
+  assert.deepEqual(paintSecond.uvs1, both.uvs1);
+  assert.deepEqual(flat(paintSecond), flat(plain));
   const paintFirst = second((paint, bumps) => { bumps.texCoord = 1; });
   assert.ok(paintFirst.texture && paintFirst.normalMap);
   assert.equal(paintFirst.placements.normalMap.set, 1);
-  assert.deepEqual(paintFirst.uvs1, paintSecond.uvs);
+  assert.deepEqual(paintFirst.uvs1, paintSecond.uvs1);
   assert.deepEqual(flat(paintFirst), flat(plain));
   // A set the primitive does not have: the image is left out and the first set stays.
   const absent = second(paint => { paint.texCoord = 5; });

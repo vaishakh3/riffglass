@@ -38,7 +38,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const vertices = new Map();
     const positions = [];
     const normals = [];
-    const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
+    const uvs = mesh.some(part => part.uvs1 || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
     const uvs1 = mesh.some(part => part.uvs1) ? [] : undefined;
     const normalUvs = mesh.some(part => part.placements && part.normalMap && !part.tangents) ? [] : undefined;
     const defaultUv = [0, 0];
@@ -85,11 +85,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             max[axis] = Math.max(max[axis], point[axis]);
           }
           const position = point.map(Math.fround);
-          const flat = part.uvs?.[at]?.[index] ?? face.uvs?.[index] ?? defaultUv;
+          const flat = part.uvs?.[at]?.[index] ?? face.primary?.[index] ?? face.uvs?.[index] ?? defaultUv;
           // repeatTextures() is written into the coordinates, which then run past 1; the sampler repeats the image.
           const uv = part.repeat ? [flat[0] * part.repeat[0], flat[1] * part.repeat[1]] : flat;
-          const next = part.uvs1?.[at][index] ?? defaultUv;
-          const uv1 = part.repeat && uvs1 ? [next[0] * part.repeat[0], next[1] * part.repeat[1]] : next;
+          const uv1 = part.uvs1?.[at][index] ?? defaultUv;
           // Generate a missing tangent using the actual normal coordinates.
           // Keep the untransformed coordinates in their glTF accessors.
           const detail = face.channels?.normalMap?.[index] ?? uv;
@@ -341,7 +340,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       function reference(map, name) {
         const placement = placements?.[name];
         const times = name === 'normalMap' && normalRepeat || 1;
-        const sampler = (soft ? 1 : 0) + (repeat || times !== 1 || placement?.wrap ? 2 : 0);
+        const sampler = (soft ? 1 : 0) + ((repeat && placement?.set !== 1) || times !== 1 || placement?.wrap ? 2 : 0);
         const id = `${map.id}:${sampler}`;
         if (!textureIds.has(id)) {
           if (!imageIds.has(map.id)) {
@@ -404,7 +403,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       primitives.push({
         attributes: {
           ...attributes,
-          ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped) && { TEXCOORD_0: texcoord }),
+          ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped || secondary) && { TEXCOORD_0: texcoord }),
           ...(secondary && { TEXCOORD_1: texcoord1 }),
           ...((normalMap || storedBasis) && { TANGENT: tangent }),
         },

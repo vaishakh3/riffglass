@@ -1635,8 +1635,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
         case 'occlusion': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           if (![64, 128, 256, 512].includes(b)) fault('RG302', 'An occlusion image is 64, 128, 256 or 512 pixels square.', loc);
-          if (!a.every(part => part.uvs && !part.wrapped)) fault('RG308', 'occlusion() needs a mesh laid out by unwrap().', loc, ['Call .unwrap() last on the mesh, then pass it here and to .withShadeMap().']);
-          const parts = a.map(part => ({ polygons: partPolygons(part), uvs: part.uvs }));
+          const parts = a.map(part => {
+            const atlas = part.placements?.shadeMap;
+            const secondary = atlas?.set === 1;
+            const uvs = secondary ? part.uvs1 : part.uvs;
+            if (!uvs || (!secondary && part.wrapped) || atlas && (atlas.wrap || atlas.shift.join() !== '0,0,0,1,1')) {
+              fault('RG308', 'occlusion() needs a mesh laid out by unwrapShade() or unwrap().', loc,
+                ['Call .unwrapShade() to keep the paint layout. Pass the mesh here and to .withShadeMap().']);
+            }
+            return { polygons: partPolygons(part), uvs };
+          });
           const faces = parts.reduce((sum, { polygons }) => sum + polygons.reduce((count, polygon) => count + polygon.length - 2, 0), 0);
           if (faces > bakeFaceLimit) fault('RG302', `occlusion() takes meshes of up to ${bakeFaceLimit.toLocaleString('en-US')} triangles.`, loc);
           // The key names the geometry to a micrometre, so a page finds the image its build made without tracing it again.
@@ -2414,6 +2422,37 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!Number.isFinite(d) || d < 0 || d > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
           return bent(target, a.joints, b, Number(c.n) / Number(c.d), d, node.loc);
         }
+        case 'unwrapShade': {
+          if (target.some(part => Object.entries(part.placements ?? {}).some(([key, value]) =>
+            key !== 'shadeMap' && value.set === 1))) {
+            fault('RG308', 'unwrapShade() would replace the second layout of another texture. Move it to set 0 first.', node.loc);
+          }
+          const layout = unwrap(target.map(partPolygons));
+          if (!layout) fault('RG302', 'This mesh has too many flat regions for a single shade atlas.', node.loc);
+          return target.map((part, index) => ({ ...part, uvs1: layout.uvs[index], placements: {
+            ...part.placements, shadeMap: { set: 1, shift: [0, 0, 0, 1, 1], wrap: false },
+          } }));
+        }
+        case 'placeTexture': {
+          const channels = { color: 'texture', surface: 'surfaceMap', normal: 'normalMap', glow: 'glowMap', shade: 'shadeMap' };
+          if (!Object.hasOwn(channels, a)) fault('RG308', 'A texture channel is color, normal, surface, glow or shade.', node.loc);
+          const key = channels[a];
+          if (!target.some(part => part[key])) fault('RG430', `The mesh has no ${a} texture to place.`, node.loc);
+          if (![b, c, d, e].every(n => Number.isFinite(n) && Math.abs(n) <= 64) || !Number.isFinite(f)) {
+            fault('RG302', 'Texture scales and offsets must be between -64 and 64, with a finite rotation.', node.loc);
+          }
+          if (![-1, 0, 1].includes(h)) fault('RG302', 'Texture set must be 0, 1 or -1 to keep the current layout.', node.loc);
+          return target.map(part => {
+            if (!part[key]) return part;
+            const set = h < 0 ? part.placements?.[key]?.set ?? 0 : h;
+            if (set && !part.uvs1) fault('RG308', 'Texture set 1 is absent. Create it with unwrapShade() or import a second layout.', node.loc);
+            const placement = { set, shift: [d, e, (f % 360) * Math.PI / 180, b, c], wrap: g };
+            const placed = { ...part, placements: { ...part.placements, [key]: placement } };
+            // A new placement replaces any uniform normal-map scale.
+            if (key === 'normalMap') delete placed.normalRepeat;
+            return placed;
+          });
+        }
         case 'unwrap': {
           const solids = transformed(target, point => point, false, normal => normal);
           const layout = unwrap(solids.map(part => partPolygons(part)));
@@ -2545,7 +2584,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!Number.isFinite(strength) || strength < 0 || strength > 4) fault('RG302', 'A normal map strength must be from 0 to 4.', node.loc);
           if (node.name === 'withNormalMap') {
             if (!(c >= 1 && c <= 256)) fault('RG302', 'A normal map repeats from 1 to 256 times across the mesh.', node.loc);
-            return target.map(({ normalRepeat, ...part }) => ({ ...part, normalMap: map, normalScale: strength, ...(c !== 1 && { normalRepeat: c }) }));
+            return target.map(({ normalRepeat, ...part }) => {
+              const shift = part.placements?.normalMap?.shift;
+              if (shift && shift.some((value, i) => i !== 2 && Math.abs(value * c) > 4096)) {
+                fault('RG302', 'The repeated normal placement exceeds the GLB transform limit of 4096.', node.loc);
+              }
+              return { ...part, normalMap: map, normalScale: strength, ...(c !== 1 && { normalRepeat: c }) };
+            });
           }
           if (!validPartKey(a)) fault('RG430', 'Use a stable slash-separated key for a material override.', node.loc);
           if (!target.some(part => part.key === a)) {

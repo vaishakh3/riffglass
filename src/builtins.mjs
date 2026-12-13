@@ -237,6 +237,12 @@ export const meshMethods = {
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
   unwrap: { params: [], result: 'Mesh' },
+  unwrapShade: { params: [], result: 'Mesh' },
+  placeTexture: { params: [
+    parameter('channel', 'String'), parameter('scaleU', 'Float', 1), parameter('scaleV', 'Float', 1),
+    parameter('offsetU', 'Float', 0), parameter('offsetV', 'Float', 0), parameter('rotation', 'Angle', 0),
+    parameter('repeat', 'Bool', false), parameter('set', 'Int', -1),
+  ], result: 'Mesh' },
   simplify: { params: [parameter('keep', 'Float'), parameter('tolerance', 'Length')], result: 'Mesh' },
   skinned: { params: [parameter('skeleton', 'Skeleton'), parameter('blend', 'Length', 0.25)], result: 'Mesh' },
   withClip: { params: [parameter('name', 'String'), parameter('motion', 'JointMotion')], result: 'Mesh' },

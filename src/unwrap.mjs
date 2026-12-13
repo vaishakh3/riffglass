@@ -65,12 +65,17 @@ export function unwrap(parts) {
     });
   });
   if (!charts.length) return undefined;
+  // sin/cos can differ in their last bit across JS engines. Ranking by
+  // those bits can swap entire UV charts and lose a baked image at play
+  // time. Compare dimensions in nanometers, with source order as the tie
+  // breaker. Retain the original lengths for packing and projection.
+  const rank = length => Math.round(length * 1e9);
   for (const chart of charts) {
     const [width, height] = [chart.high[0] - chart.low[0], chart.high[1] - chart.low[1]];
-    chart.turned = height > width;
+    chart.turned = rank(height) > rank(width);
     [chart.width, chart.height] = chart.turned ? [height, width] : [width, height];
   }
-  const sorted = charts.toSorted((a, b) => b.height - a.height || b.width - a.width || a.order - b.order);
+  const sorted = charts.toSorted((a, b) => rank(b.height) - rank(a.height) || rank(b.width) - rank(a.width) || a.order - b.order);
   let low = 0;
   let places = shelves(sorted, 0);
   if (!places) return undefined;

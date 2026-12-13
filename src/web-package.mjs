@@ -84,7 +84,7 @@ export function packImage(image, deflate) {
 // late in a game. Leave unlisted modules in the package by default.
 const operations = {
   'csg.mjs': ['union', 'subtract', 'intersect'],
-  'unwrap.mjs': ['unwrap'],
+  'unwrap.mjs': ['unwrap', 'unwrapShade'],
   'simplify.mjs': ['simplify'],
   'loft.mjs': ['loft'],
   'rounded-box.mjs': ['roundedBox'],
