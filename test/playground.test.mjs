@@ -3,12 +3,21 @@ import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import validator from 'gltf-validator';
 import { compile } from '../src/compiler.mjs';
 import { examples } from '../playground/examples.mjs';
 import { graphics, png } from '../src/artifacts.mjs';
 import { buildPlayground } from '../scripts/build-playground.mjs';
+
+test('the static playground includes every module needed to build a game, even without a browser', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-playground-files-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const engine = join(buildPlayground(join(root, 'site')), 'engine');
+  const { webFiles } = await import(pathToFileURL(join(engine, 'web-package.mjs')));
+  for (const path of webFiles) assert.ok(readFileSync(join(engine, path)).length > 0, path);
+});
 
 test('every playground example compiles and exports something to show', () => {
   assert.ok(examples.length >= 3);
