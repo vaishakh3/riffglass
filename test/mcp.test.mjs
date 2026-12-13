@@ -721,3 +721,40 @@ test('lets a read-only agent trace a game tick by tick and refuses a script outs
     assert.equal((await call('trace', { target: 'Switchyard', input: 'solve.json', first: 9, last: 8 })).structuredContent.diagnostics[0].code, 'RG405');
   } finally { await close(); }
 });
+
+test('MCP plans and delivers an EXR shot while retaining exact film-frame numbering', async t => {
+  const root = workspace(t, 'stage');
+  writeFileSync(join(root, 'main.rg'), `
+const camera = orthographic(point3(0m, 0m, 5m), point3(0m, 0m, 0m), height = 3m)
+const cube = object3d("cube", box(1m, 1m, 1m).paint("#ffa858"), point3(0m, 0m, 0m))
+const litStage = scene3d([cube], camera, "#122834")
+    .lit(point3(0.7m, 3m, 1m), "#ffeedd", 2, "#ddddff", 0.5)
+video Plates {
+    let hero = sceneShot(litStage, 250ms).pathTraced(1, 0)
+    sequence [hero.shot("opening"), sceneShot(litStage, 500ms).shot("close")]
+}
+export Plates to "plates.mp4" at 4fps
+`);
+  const session = await connect(modern, root, '--allow-jobs');
+  try {
+    const { success, call } = session;
+    const request = { target: 'Plates', shot: 'opening', exr: true, passes: true, size: '128x72', temporal: 2 };
+    const info = await success('check', { target: request.target });
+    assert.deepEqual(info.shots.map(({ name, range }) => [name, range]), [['opening', [0, 1]], ['close', [1, 3]]]);
+    assert.equal(info.segments[0].tracing.samples, 1);
+    const estimate = await success('render_estimate', request);
+    assert.equal(estimate.kind, 'openexr');
+    assert.equal(estimate.work.channelBytes, 128 * 72 * 4 * 23);
+    assert.equal(existsSync(join(root, 'build')), false);
+    for (const invalid of [{ shot: 'close' }, { frame: 1 }, { exr: false }]) {
+      const problem = await call('render_estimate', { ...request, ...invalid });
+      assert.equal(problem.structuredContent.diagnostics[0].code, 'RG405');
+    }
+    const { id } = await success('job_start', { operation: { kind: 'render', ...request } });
+    const job = await success('job_wait', { id, waitMs: 5000 });
+    assert.equal(job.status, 'succeeded', JSON.stringify(job.diagnostic));
+    assert.deepEqual(job.result.plate, estimate.plate);
+    assert.equal(job.result.shot, request.shot);
+    assert.equal(readFileSync(join(root, job.result.sequence, 'frame-000000.exr')).readUInt32LE(0), 20000630);
+  } finally { await session.close(); }
+});

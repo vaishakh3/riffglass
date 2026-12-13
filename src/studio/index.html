@@ -159,18 +159,34 @@
             <option value="1080p">1080p landscape MP4</option><option value="1080p-portrait">1080p portrait MP4</option>
             <option value="4k">4K landscape MP4</option><option value="4k-portrait">4K portrait MP4</option>
           </optgroup>
+          <optgroup id="plate-profiles" label="OpenEXR plates" hidden>
+            <option value="proxy-exr">OpenEXR · Proxy</option>
+            <option value="1080p-exr">OpenEXR · 1080p</option>
+            <option value="4k-exr">OpenEXR · 4K</option>
+          </optgroup>
           <option value="frames">PNG and WAV</option><option value="audio">WAV master</option>
           <option value="stems" id="stems-option" hidden>WAV master and stems</option>
           <option value="webgl" id="webgl-option" hidden>WebGL MP4</option>
         </select>
+        <div id="shot-field" class="sampling-field" hidden>
+          <label for="render-shot">Shot</label>
+          <select id="render-shot" aria-describedby="render-estimate"></select>
+        </div>
+        <div id="passes-field" class="sampling-field" hidden>
+          <label for="render-passes">Channels</label>
+          <select id="render-passes" aria-describedby="render-estimate">
+            <option value="rgba">Linear RGBA</option>
+            <option value="passes">RGBA + guides + mattes</option>
+          </select>
+        </div>
         <div id="sampling-field" class="sampling-field">
           <label for="sampling">Sampling</label>
           <select id="sampling" aria-describedby="render-estimate">
             <option value="single">Single sample</option><option value="spatial">2× spatial</option>
-            <option value="motion">4 shutter samples</option><option value="both">2× spatial + 4 shutter</option>
+            <option value="motion">4 shutter samples</option><option value="eight">8 shutter samples</option><option value="both">2× spatial + 4 shutter</option>
           </select>
         </div>
-        <div class="sampling-field">
+        <div id="loudness-field" class="sampling-field">
           <label for="loudness">Sound level</label>
           <select id="loudness">
             <option value="">As mixed</option><option value="-14">-14 LUFS (streaming)</option>

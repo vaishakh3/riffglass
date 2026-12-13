@@ -229,6 +229,10 @@ export function projectService(directory) {
     return {
       ...output, fps: core.show(plan.fps), duration: core.show(timeline.duration),
       frames: Number(core.ceil(core.mul(timeline.duration, plan.fps))),
+      ...(timeline.shots.length && { shots: timeline.shots.map(({ name, start, end }) => ({
+        name, start: core.show(start), end: core.show(end),
+        range: [Number(core.ceil(core.mul(start, plan.fps))), Number(core.ceil(core.mul(end, plan.fps)))],
+      })) }),
       ...(timeline.subtitles.length && { subtitleCues: timeline.subtitles.length }),
       ...(timeline.audioBuses.length && { audioBuses: timeline.audioBuses }),
       ...(Number.isSafeInteger(samples) && (timeline.audio.length || timeline.cueSegments.length) ? {
@@ -236,6 +240,7 @@ export function projectService(directory) {
       } : {}),
       segments: timeline.segments.map(({ clip, start, end }) => ({
         kind: clip.kind, start: core.show(start), end: core.show(end),
+        ...(clip.tracing && { tracing: clip.tracing }),
         ...(clip.caption ? { caption: clip.caption } : {}),
         ...(clip.kind === 'shape' && { outline: describeMask(clip.mask), fill: clip.fill }),
         ...(clip.kind === 'take' ? {

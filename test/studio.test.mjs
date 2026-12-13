@@ -1330,3 +1330,52 @@ test('unsaved edits come back in a new browser on a restarted Studio, stale ones
   assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), edited);
 });
+
+test('Studio selects a named shot for EXR and estimates layers on desktop and phone', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 75_000 * patience,
+}, async t => {
+  const { root, url } = await workspace(t, { allowJobs: true });
+  writeFileSync(join(root, 'main.rg'), `
+const camera = orthographic(point3(0m, 0m, 5m), point3(0m, 0m, 0m), height = 3m)
+const cube = object3d("cube", box(1m, 1m, 1m).paint("#ffa858"), point3(0m, 0m, 0m))
+const litStage = scene3d([cube], camera, "#122834")
+    .lit(point3(0.7m, 3m, 1m), "#ffeedd", 2, "#ddddff", 0.5)
+video Plates {
+    let hero = sceneShot(litStage, 250ms).pathTraced(1, 0)
+    sequence [hero.shot("opening"), sceneShot(litStage, 500ms).shot("close")]
+}
+export Plates to "plates.mp4" at 4fps
+`);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(15_000 * patience);
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'FILM Plates' }).click();
+  await page.getByLabel('Shot', { exact: true }).selectOption('opening');
+  await page.getByLabel('Sound level').selectOption('-16');
+  await page.getByLabel('Delivery').selectOption('proxy-exr');
+  await page.getByLabel('Channels', { exact: true }).selectOption('passes');
+  assert.equal(await page.getByLabel('Sound level').isVisible(), false);
+  const panel = page.locator('#render-estimate');
+  await panel.getByText('23 channels · 11.9 MB before ZIP').waitFor();
+  await panel.getByText('129,600 primary rays').waitFor();
+  await page.getByLabel('Sampling').selectOption('eight');
+  await panel.getByText('1,036,800 primary rays').waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.locator('#render-field').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.getByLabel('Sampling').selectOption('single');
+  await panel.getByText('129,600 primary rays').waitFor();
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  const path = page.locator('#jobs').getByText(/shot-opening-0-1\.manifest\.json$/);
+  await path.waitFor();
+  const manifest = JSON.parse(readFileSync(join(root, await path.textContent())));
+  assert.equal(manifest.profile.plate.channels, 23);
+  assert.equal(manifest.profile.shot, 'opening');
+  assert.equal(Object.keys(manifest.outputs).length, 1);
+  assert.deepEqual(errors, []);
+});

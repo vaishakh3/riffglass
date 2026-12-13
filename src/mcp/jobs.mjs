@@ -64,6 +64,9 @@ function commandArguments(request, chrome) {
       if (request[name] !== undefined) args.push(`--${name}`, String(request[name]));
     }
     if (request.portrait) args.push('--portrait');
+    if (request.shot) args.push('--shot', request.shot);
+    if (request.exr) args.push('--exr');
+    if (request.passes) args.push('--passes');
     if (request.pngOnly) args.push('--png-only');
     if (request.audioOnly) args.push('--audio-only');
     if (request.stems) args.push('--stems');

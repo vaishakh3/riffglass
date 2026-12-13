@@ -81,6 +81,8 @@ Successful calls return a structured object with `ok`, `data`, and `diagnostics`
 
 ### Build, import, capture, and render
 
+Inspect `shots` in the target check for named frame ranges. Set `shot` to one of those names to deliver it without renumbering the source frames. A traced segment also exposes `tracing`. Use `exr: true` for a linear plate and `passes: true` to include surface guides and Cryptomatte. The estimate reports `work.primaryRays`, optional `work.causticPhotons` and, for EXR, `work.channelBytes` before compression. [Plate semantics](path-tracing.md#linear-openexr-plates)
+
 Call `riffglass_job_start` with one of these operation shapes.
 
 ```json
@@ -91,7 +93,9 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
 {"operation":{"kind":"capture","target":"TimeTrial3D","input":"drive.json"}}
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
+{"operation":{"kind":"render","target":"Solstice","shot":"blossom","preset":"proxy","exr":true,"passes":true,"temporal":8,"shutter":82}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
+{"operation":{"kind":"render","target":"Solstice","shot":"blossom","preset":"proxy","exr":true,"passes":true,"temporal":8,"shutter":82}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"audioOnly":true}}
 {"operation":{"kind":"render","target":"DockReview","range":[12,18],"audioOnly":true,"stems":true}}
 {"operation":{"kind":"render","target":"KineticSignal","preset":"1080p","spatial":2,"temporal":4,"shutter":180}}

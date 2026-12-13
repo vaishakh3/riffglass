@@ -48,6 +48,8 @@ const renderInput = targetInput.extend({
   ...pictureOptions,
   renderer: z.enum(['software', 'webgl']).optional(),
   frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
+  shot: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).optional(),
+  exr: z.boolean().optional(), passes: z.boolean().optional(),
   pngOnly: z.boolean().optional(), audioOnly: z.boolean().optional(), stems: z.boolean().optional(),
   loudness: z.number().min(-40).max(-5).multipleOf(0.1).optional(),
 });
@@ -75,6 +77,11 @@ export const jobInput = z.discriminatedUnion('kind', [
 
 export function validateJob(request, allowGPU) {
   if (request.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled for this session.');
+  if (request.shot && (request.frame !== undefined || request.range)) throw new Diagnostic('RG405', 'Choose one of a shot, frame or range.');
+  if (request.passes && !request.exr) throw new Diagnostic('RG405', 'Object passes require OpenEXR.');
+  if (request.exr && (request.pngOnly || request.audioOnly || request.stems || request.loudness !== undefined || request.renderer === 'webgl')) {
+    throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
+  }
   if (request.frame !== undefined && request.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');
   if (request.range && request.range[0] >= request.range[1]) throw new Diagnostic('RG405', 'The frame range must be non-empty and half-open.');
   if (request.stems && !request.audioOnly && (request.frame !== undefined || request.range !== undefined)) {
