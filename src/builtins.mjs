@@ -191,6 +191,14 @@ export const builtins = {
   tilemap: { params: [parameter('rows', 'List<String>'), parameter('kinds', 'List<TileKind>')], result: 'Tilemap' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   text: { params: [parameter('value', 'Float'), parameter('digits', 'Int', 0)], result: 'String' },
+  titleScreen: { params: [
+    parameter('title', 'Text'), parameter('subtitle', 'Text', ''), parameter('accent', 'String', '#ff7148'),
+    parameter('cover', 'Scene3D', null), parameter('play', 'Text', ''), parameter('action', 'Text', ''),
+  ], result: 'TitleScreen' },
+  gameResult: { params: [
+    parameter('title', 'Text'), parameter('detail', 'Text', ''), parameter('score', 'Float', null),
+    parameter('unit', 'Text', ''), parameter('digits', 'Int', 0), parameter('lower', 'Bool', false),
+  ], result: 'GameResult' },
   hudText: { params: [
     parameter('text', 'Text'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('size', 'Pixels', 24),
     parameter('color', 'String', '#ffffff'), parameter('align', 'String', 'left'),

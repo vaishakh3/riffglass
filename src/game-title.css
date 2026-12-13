@@ -1,0 +1,190 @@
+:root { --night:#08141b; --ink:#080d13; --edge:rgba(219,237,249,.23); --type:Arial,Helvetica,sans-serif;
+  color:#fff; background:var(--night); font-family:var(--type); color-scheme:dark }
+[hidden] { display:none!important }
+.opening body::before { content:""; position:fixed; inset:0; z-index:20; background:var(--night) }
+.opening body::after { content:""; position:fixed; z-index:21; width:32px; height:32px; left:calc(50% - 19px); top:calc(50% - 19px);
+  border:3px solid var(--edge); border-top-color:var(--accent); border-radius:50%; animation:loading .8s linear infinite }
+@keyframes loading { to { transform:rotate(360deg) } }
+body, main, .panel, #view { width:100%; height:100vh; height:100dvh; margin:0; padding:0; border:0; background:var(--night) }
+main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
+#view { --pad:clamp(24px,5.6vw,110px); isolation:isolate; overflow:hidden }
+#view canvas { width:100%; height:100%; object-fit:contain; background:#06101a }
+#view[data-kind=stage]:not([data-mode=playing]) canvas { object-fit:cover; object-position:69% 50% }
+#view:not([data-mode=playing]) #hud { display:none }
+#view #hud { background:none }
+#view canvas:focus { outline:none }
+#view svg { display:block; flex:none; pointer-events:none }
+#view button svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+#view button, #view .file-button { transition:background-color .15s ease, transform .15s ease, border-color .15s ease;
+  font:700 15px/1.15 var(--type); border-radius:9px; background:#ffffff10; border:1px solid var(--edge); text-align:center; color:inherit }
+#view button:focus-visible, #view summary:focus-visible, .file-button:focus-within { outline:3px solid #fff; outline-offset:4px }
+#view button:hover:not(:disabled),#view .file-button:hover { background:#ffffff21; border-color:#ffffffa6 }
+#view button:active:not(:disabled) { transform:scale(.96) }
+#view button:disabled { cursor:default; opacity:.46 }
+.game-head, .game-foot { position:absolute; inset-inline:var(--pad); z-index:3; display:flex; align-items:center; justify-content:space-between; pointer-events:none }
+.game-head { top:max(4.8vh,env(safe-area-inset-top),16px) }
+.game-head button, .game-foot button { pointer-events:auto }
+.game-mark, .game-buttons, .game-help, #game-hints, #game-hints>span, .game-foot button { display:flex; align-items:center; gap:12px }
+.game-mark { font-size:17px; letter-spacing:.03em; font-weight:800; text-shadow:0 1px 9px #0006 }
+.game-mark svg { color:var(--accent) }
+#view .icon { display:grid; place-items:center; width:45px; height:45px; padding:0; border-radius:50%; background:#09202a77; border-color:#ffffff63; backdrop-filter:blur(12px) }
+#view .icon:hover:not(:disabled) { background:#091a22cf }
+#game-sound[aria-pressed=false] .sound-off, #game-sound[aria-pressed=true] .sound-on { display:none }
+#game-expand[aria-pressed=true] svg { transform:scale(.72) }
+#view:not([data-mode=playing]) #game-pause, #view:not([data-mode=playing]) .controls,
+#view[data-mode=playing] :is(.game-mark,#game-expand,#game-sound) { display:none }
+#view[data-mode=playing] .game-head { top:12px; justify-content:center }
+#view[data-mode=playing] .game-buttons { transform:translateX(min(25vw,44vh)) }
+#menu { display:flex; align-items:flex-start; justify-content:center; padding:96px var(--pad); overflow:auto; gap:0; z-index:1;
+  background:linear-gradient(90deg,#031521ee 0%,#071e30b8 28%,#09203166 50%,#09203104 76%),
+    linear-gradient(180deg,#1021332b,transparent 23%,transparent 61%,#03151ed9 100%) }
+#view:not([data-mode=title]) #menu { background:linear-gradient(90deg,#04141ff5,#041521b3 46%,#0919244d),linear-gradient(transparent 60%,#081522b8) }
+.game-copy { width:min(49vw,925px); position:relative; margin-block:auto; padding-block:15px }
+#menu p { text-align:start; line-height:1.48 }
+#game-subtitle { color:#fff7ee; font:700 clamp(12px,1.03vw,17px)/1.3 var(--type); text-transform:uppercase;
+  letter-spacing:.16em; display:flex; align-items:center; gap:14px; white-space:pre-wrap; overflow-wrap:anywhere }
+#game-subtitle::before { content:""; width:33px; height:4px; background:var(--accent); transform:skewX(-20deg); flex:none }
+#game-heading { font:1000 clamp(54px,7.95vw,165px)/.94 var(--type); letter-spacing:-.012em; padding-inline-end:.12em;
+  transform:skewX(-10deg) scaleX(.935); transform-origin:left center; text-transform:uppercase; margin:.15em 0 .19em -.012em;
+  overflow-wrap:anywhere; width:107%; color:#fffdf3; -webkit-text-stroke:.012em currentColor }
+#game-heading.long { font-size:clamp(30px,5.1vw,98px) }
+#game-summary { max-width:39ch; font:500 clamp(16px,1.28vw,22px)/1.55 var(--type); color:#e6f0f5; text-wrap:pretty; overflow-wrap:anywhere }
+#menu #menu-state { color:#fff7e9; min-height:0; margin:-.15em 0 .5em; font:800 clamp(25px,4vw,76px)/1 var(--type); font-variant-numeric:tabular-nums; letter-spacing:-.03em }
+#menu :is(#game-summary,#menu-state,#game-best,#game-subtitle):empty { display:none }
+#game-actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:clamp(24px,4.3vh,54px) }
+#game-actions button { width:auto; padding:0 1.56em; min-height:clamp(50px,4.56vw,68px); font-size:clamp(15px,1.2vw,20px);
+  border-radius:11px; background:#10202c55; border-color:#ffffff70; backdrop-filter:blur(8px) }
+#game-actions #menu-play { background:var(--accent); border-color:transparent; color:var(--ink); display:flex; align-items:center; gap:1.63em }
+#menu-play::after { content:""; width:1.2em; height:1em; background:currentColor;
+  clip-path:polygon(0 43%,74% 43%,44% 10%,54% 0,100% 50%,54% 100%,44% 90%,74% 57%,0 57%) }
+#game-actions #menu-play:hover { background:color-mix(in srgb,var(--accent),var(--ink) 9%); border-color:transparent; transform:translateY(-2px) }
+#menu #game-best { margin-top:18px; color:#fff; font-size:15px; letter-spacing:.02em; font-weight:600; white-space:pre-wrap; font-variant-numeric:tabular-nums }
+.game-foot { bottom:max(4vh,env(safe-area-inset-bottom),16px); padding-top:16px; border-top:1px solid #ffffff40; gap:10px }
+.game-help { gap:26px }
+#view .game-foot button { background:none; gap:9px; padding:0; color:#f3f9fb; border:none; font-size:15px; border-radius:5px }
+#view .game-foot button:hover { background:none; text-decoration:underline; text-underline-offset:5px }
+#game-hints { gap:25px; padding-inline-start:24px; border-left:1px solid #ffffff40 }
+#game-hints>span { gap:4px; font-weight:500; font-size:14px; color:#e9eff1 }
+#game-hints span span { margin-inline-start:5px }
+#game-hints kbd { display:inline-grid; place-items:center; min-width:27px; height:27px; border:1px solid #ffffff75;
+  border-bottom-width:2px; padding-inline:6px; background:#e8f5ff14; border-radius:5px; color:#fff; font-weight:700; font-size:13px }
+
+#view .controls { display:none }
+#view dialog,#view #settings-dialog { width:min(456px,calc(100% - 24px)); background:#0b1d27; color:#f5f9fa;
+  border:1px solid var(--edge); border-radius:18px; padding:24px; max-height:calc(100dvh - 24px); box-shadow:0 26px 80px #020c16aa }
+#view dialog::backdrop { background:#020f19bd; backdrop-filter:blur(9px) }
+#view dialog h2 { font-size:24px; letter-spacing:-.035em; margin:0 0 14px }
+#view dialog summary { padding:16px 0 }
+#view dialog :is(p,.input-help,#save-status,.input-message) { color:#c6d6df }
+#view dialog :is(.toolbar,form) { gap:8px }
+#view dialog :is(#settings-close,button[type=submit],.input-apply) { color:var(--ink); background:var(--accent) }
+#view .resolution, #settings-language:not([hidden]) { display:flex; gap:10px; align-items:center; justify-content:space-between; margin-top:12px }
+#view dialog select { min-height:42px; background:#142f3d; color:#fff; border:1px solid var(--edge); padding:6px 10px; border-radius:8px }
+#view .input-dialog { width:min(660px,calc(100% - 24px)); padding:8px }
+#view .input-dialog button { padding:6px }
+#view .input-dialog .input-head button { flex:none }
+@media(max-width:430px) {
+  #view .input-dialog { padding:4px }
+  #view .input-dialog button, #view .input-dialog select { font-size:12px; padding-inline:4px }
+  #view .input-dialog .input-grid { gap:4px; grid-template-columns:auto 1fr 1fr 1.6fr }
+}
+#view .input-dialog :is(.input-head,.input-footer) { border-color:var(--edge) }
+#session-dialog form { margin-top:16px; text-align:end }
+#session-dialog #recordings, #session-dialog #saves { border-top-color:var(--edge) }
+#session-dialog #recordings { margin-block:0 }
+#session-dialog #saves[open]+#recordings { margin-top:16px }
+#session-dialog #saves .toolbar { display:grid; grid-template-columns:repeat(2,1fr) }
+.file-button { justify-content:center }
+#view .input-dialog .input-apply:hover, #view dialog button[type=submit]:hover { color:var(--ink); background:var(--accent); filter:brightness(1.1) }
+#status:not(:empty) { display:block; position:fixed; width:1px; height:1px; clip-path:inset(50%) }
+#view #game-error:not(:empty) { position:absolute; top:8px; left:12px; z-index:5; margin:0; padding:12px; background:#481e21; color:#fff }
+@media(max-width:980px) {
+  #view { --pad:4.8vw }
+  #game-hints { gap:14px; padding-inline-start:15px }
+  .game-help { gap:15px }
+  #game-heading { font-size:8.1vw }
+  #game-summary { max-width:34ch; font-size:15px }
+  #game-actions button { padding-inline:1.12em }
+  #game-actions { gap:8px }
+}
+@media(max-width:810px),(max-height:600px) {
+  #game-hints { display:none }
+  .game-head { top:14px }
+  .game-foot { bottom:9px; padding-top:4px }
+  #menu { padding-block:68px }
+  #game-subtitle { font-size:11px; gap:9px; letter-spacing:.12em }
+  #game-actions { margin-top:18px }
+  #game-actions button { min-height:44px; font-size:14px }
+  .game-buttons { gap:7px }
+  .game-mark svg { width:32px }
+  #game-heading { margin-block:.18em }
+  #view .game-foot button { font-size:14px }
+}
+@media(max-height:470px) and (orientation:landscape) {
+  .game-head { top:7px }
+  .game-foot { bottom:3px; padding-top:0; border:0 }
+  #menu { padding-block:42px; align-items:flex-start }
+  #game-heading { font-size:min(7.4vw,14vh) }
+  .game-copy { width:53vw; padding:4px 0 }
+  #game-summary { font-size:13px; max-width:48ch }
+  #game-actions, #menu #game-best { margin-top:10px }
+  #menu #game-best { font-size:12px }
+  #game-actions button { font-size:13px }
+  #view .game-foot button { font-size:12px }
+  #view[data-mode=playing] .game-head { top:5px }
+}
+@media(max-aspect-ratio:11/10) {
+  #view { --pad:6.6vw }
+  #view[data-kind=stage]:not([data-mode=playing]) canvas { object-position:80% 50%; height:57%; position:absolute; top:0 }
+  #menu,#view:not([data-mode=title]) #menu { padding-block:80px 96px;
+    background:linear-gradient(#06152173,transparent 16%,transparent 32%,#061725b0 46%,#081824 57%) }
+  #view[data-kind=grid] #menu { background:linear-gradient(#06152180,#06152180 18%,#061725e6 48%,#081824 64%) }
+  .game-copy { width:100%; margin:0 0 3vh; padding:0 }
+  #menu { justify-content:flex-start }
+  #menu::before { content:""; display:block; flex:1 1 30vh; min-height:20vh }
+  #game-heading { font-size:clamp(42px,15.5vw,108px) }
+  #game-summary { max-width:42ch; font-size:clamp(15px,3.2vw,19px) }
+  #game-actions { margin-top:23px }
+  #game-actions button { min-height:52px; padding-inline:1.4em; font-size:16px }
+  #game-subtitle { font-size:clamp(11px,2.5vw,15px) }
+  .game-head { top:clamp(15px,4vh,30px) }
+  #game-hints { display:none }
+  .game-foot { bottom:max(12px,env(safe-area-inset-bottom)); padding-top:9px }
+  #view .game-foot button { font-size:14px; gap:8px }
+  #view[data-mode=playing] canvas { height:68%; object-position:center }
+  #view[data-mode=playing] .game-buttons { transform:none; margin-inline-start:auto }
+}
+@media (max-aspect-ratio:11/10) and (max-height:750px) {
+  #view[data-kind=stage]:not([data-mode=playing]) canvas { height:47% }
+  #menu,#view:not([data-mode=title]) #menu { padding-block:64px 76px;
+    background:linear-gradient(#06152173,transparent 16%,transparent 26%,#061725ad 35%,#081824 47%) }
+  #menu::before { min-height:15vh }
+  #game-actions button { font-size:14px; min-height:45px; padding:0 .95em }
+  #game-actions { margin-top:16px }
+  #game-heading { font-size:min(14.8vw,9vh) }
+  #game-summary { font-size:14px }
+  #menu #game-best { margin-top:10px; font-size:13px }
+  .game-head { top:9px }
+}
+@media (any-pointer:coarse) {
+  #view[data-mode=playing] .controls { position:absolute; inset-inline:var(--pad); bottom:max(4vh,env(safe-area-inset-bottom));
+    display:grid; grid-template-columns:repeat(3,1fr) auto; grid-template-rows:repeat(2,1fr); margin:0;
+    gap:6px; pointer-events:none; width:auto; justify-content:stretch; --target:clamp(46px,min(13vw,13vh),74px) }
+  #view .controls button { pointer-events:auto; padding:0; border:1px solid #fff9; color:white; font-size:26px; touch-action:none;
+    min-width:0; width:var(--target); height:var(--target); user-select:none; -webkit-user-select:none; background:#0a1926a6; backdrop-filter:blur(6px) }
+  #view .controls [data-input=up] { grid-column:2; grid-row:1 }
+  #view .controls [data-input=left] { grid-column:1; grid-row:2 }
+  #view .controls [data-input=down] { grid-column:2; grid-row:2 }
+  #view .controls [data-input=right] { grid-column:3; grid-row:2 }
+  #view .controls [data-input=action] { grid-column:5; grid-row:1/3; align-self:center; width:calc(var(--target) * 1.7);
+    height:calc(var(--target) * 1.7); color:var(--ink); background:var(--accent); border-radius:50%; font-size:14px; overflow-wrap:anywhere }
+  #view[data-mode=playing] .controls { grid-template-columns:repeat(3,var(--target)) 1fr auto }
+  #view .controls button:active { background:#ffffffe6; color:#0a1622 }
+}
+@media (any-pointer:coarse) and (orientation:landscape) {
+  #view[data-mode=playing] .controls { bottom:19vh; inset-inline:2.5vw; opacity:.85 }
+}
+@media (any-pointer:coarse) and (orientation:portrait) {
+  #view[data-mode=playing] .controls { bottom:max(10vh,env(safe-area-inset-bottom)) }
+}
+@media (prefers-reduced-motion:reduce) { #view button, .opening body::after { transition:none; animation:none } }

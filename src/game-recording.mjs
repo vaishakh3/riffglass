@@ -143,8 +143,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
       playing = layers;
     }
     if (history) {
-      const { tick, state, hud, cues, events, music } = snapshot;
-      history.update('frame ').update(JSON.stringify([tick, state, samples.at(-1), hud, events, cues, music], tickJson)).update('\n');
+      const { tick, state, hud, cues, events, music, result } = snapshot;
+      history.update('frame ').update(JSON.stringify([tick, state, samples.at(-1), hud, events, cues, music, ...(result ? [result] : [])], tickJson)).update('\n');
     }
     if (snapshot.tick && (snapshot.tick % game.tickRate === 0 || snapshot.tick === endTick)) {
       checkpoints.push([snapshot.tick, history ? history.copy().digest('hex') : stateDigest(snapshot)]);

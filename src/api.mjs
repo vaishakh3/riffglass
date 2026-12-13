@@ -75,7 +75,7 @@ export function openProject(directory) {
         },
       };
     },
-    // Writes a model or game target under build/, as `riffglass build` does, and returns what was written.
+    // Host an authored game without a player. The caller decides when to stop stepping.
     game(name) {
       const target = item(name);
       if (target.type !== 'Game') throw new Diagnostic('RG404', `${name} is not a game target.`);
@@ -86,8 +86,10 @@ export function openProject(directory) {
         start() {
           const world = core.makeAuthoredGame(game, evaluator);
           let now = world.snapshot();
+          const words = label => typeof label === 'string' ? label : evaluator.wording(label);
           const told = () => ({
             tick: now.tick, state: structuredClone(now.state), events: now.events.map(({ id, fields }) => ({ id, fields: structuredClone(fields) })),
+            ...(now.result && { result: { ...now.result, title: words(now.result.title), detail: words(now.result.detail), unit: words(now.result.unit) } }),
             hud: structuredClone(now.hud ?? []), ...(now.tiles && { tiles: now.tiles.map(({ x, y, color }) => ({ x, y, color })) }),
           });
           return {

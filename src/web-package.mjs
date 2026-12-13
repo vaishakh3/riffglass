@@ -10,12 +10,15 @@ import { createStageRenderer } from './stage-gl.mjs';
 import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio, synthesizeSound } from './web-audio.mjs';
 import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
+import { mountGameTitle } from './game-title.mjs';
 import { mountGameControls } from './game-controls.mjs';
 import { rallyWords } from './messages.mjs';
 
 // Builds the page of a game. `read` returns the text of a file beside this one, so the same code packages a game
 // from disk in the command and from memory in the browser playground.
-export const webFiles = [...Object.keys(coreTools).map(file => `./${file}`), './game-controls.css', './game-controls.html', './player.html', './authored-player.html'];
+export const webPages = ['./game-controls.css', './game-controls.html', './player.html', './authored-player.html', './game-title.html', './game-title.css'];
+export const webFiles = [...Object.keys(coreTools).map(file => `./${file}`), ...webPages];
+
 
 // The sky table takes a page tens of milliseconds to work out, so a stage game carries the finished one.
 let sky;
@@ -24,50 +27,78 @@ function skyTable() {
   return `new Float32Array(Uint8Array.from(atob("${sky}"), letter => letter.charCodeAt(0)).buffer)`;
 }
 
-// A page opens its packed images before the game starts: inflate, add each pixel's left neighbour back, and put the
-// opaque fourth channel back. The result is the same text a page with unpacked images carries.
+// Reverse the row deltas and put the opaque fourth channel back. A sky's fourth
+// channel is a per-pixel exponent, so it goes through the same predictor as RGB.
 export async function openImages(list) {
   const open = async image => {
-    if (image.packed === undefined) return image;
-    const stream = new Blob([Uint8Array.from(atob(image.packed), letter => letter.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const sky = image.packedSky !== undefined;
+    const field = sky ? 'packedSky' : 'packed';
+    const packed = image[field];
+    if (packed === undefined) return image;
+    const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(packed) : Uint8Array.from(atob(packed), letter => letter.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
     const colors = new Uint8Array(await new Response(stream).arrayBuffer());
-    const row = image.width * 3;
+    const channels = sky ? 4 : 3;
+    const row = image.width * channels;
+    if (colors.length !== row * image.height) throw new Error('Game image has the wrong dimensions.');
     let text = '';
+    const pixels = new Uint8Array(image.width * 4);
     for (let from = 0; from < colors.length; from += row) {
-      const pixels = new Uint8Array(image.width * 4);
       for (let at = 0; at < row; at++) {
-        const to = (at / 3 | 0) * 4 + at % 3;
-        pixels[to] = colors[from + at] + (at < 3 ? 0 : pixels[to - 4]);
-        pixels[to | 3] = 255;
+        const to = sky ? at : (at / 3 | 0) * 4 + at % 3;
+        pixels[to] = colors[from + at] + (at < channels ? 0 : pixels[to - 4]);
+        if (!sky) pixels[to | 3] = 255;
       }
       text += String.fromCharCode(...pixels);
     }
-    return Object.fromEntries(Object.entries(image).map(([name, value]) => name === 'packed' ? ['rgba', btoa(text)] : [name, value]));
+    return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'rgbe' : 'rgba', btoa(text)] : [name, value]));
   };
   return Promise.all(list.map(open));
 }
 
-// An opaque image is written as the zlib stream of its colors, each less the color to its left in its row.
+// Write each channel less its value to the left, then deflate. Keep an image
+// verbatim if the result would be larger or it has non-opaque alpha.
 export function packImage(image, deflate) {
-  if (!deflate || typeof image?.rgba !== 'string' || image.width > 8192) return image;
-  const text = atob(image.rgba);
+  const sky = typeof image?.rgbe === 'string';
+  const field = sky ? 'rgbe' : 'rgba';
+  if (!deflate || typeof image?.[field] !== 'string' || image.width > 8192) return image;
+  const text = atob(image[field]);
   if (text.length !== image.width * image.height * 4) return image;
-  const colors = new Uint8Array(text.length / 4 * 3);
+  const colors = new Uint8Array(sky ? text.length : text.length / 4 * 3);
   for (let at = 0; at < text.length; at++) {
     const code = text.charCodeAt(at);
-    if (at % 4 === 3) { if (code !== 255) return image; continue; }
-    colors[(at >> 2) * 3 + at % 4] = code - ((at >> 2) % image.width ? text.charCodeAt(at - 4) : 0);
+    if (!sky && at % 4 === 3) { if (code !== 255) return image; continue; }
+    colors[sky ? at : (at >> 2) * 3 + at % 4] = code - ((at >> 2) % image.width ? text.charCodeAt(at - 4) : 0);
   }
-  const packed = btoa(Array.from(deflate(colors), code => String.fromCharCode(code)).join(''));
-  if (packed.length >= image.rgba.length) return image;
-  return Object.fromEntries(Object.entries(image).map(([name, value]) => name === 'rgba' ? ['packed', packed] : [name, value]));
+  const bytes = deflate(colors);
+  if (bytes.length >= text.length) return image;
+  let result = '';
+  for (let i = 0; i < bytes.length; i += 16384) result += String.fromCharCode(...bytes.subarray(i, i + 16384));
+  const packed = btoa(result);
+  if (packed.length >= image[field].length) return image;
+  return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'packedSky' : 'packed', packed] : [name, value]));
 }
+
+// Include an optional geometry module when any reachable declaration can call it.
+// The plan contains all branches, including input-dependent code that may only run
+// late in a game. Leave unlisted modules in the package by default.
+const operations = {
+  'csg.mjs': ['union', 'subtract', 'intersect'],
+  'unwrap.mjs': ['unwrap'],
+  'simplify.mjs': ['simplify'],
+  'loft.mjs': ['loft'],
+  'terrain.mjs': ['heightField'],
+  'waves.mjs': ['waving', 'stepped', 'floating'],
+  'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
+  'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],
+};
+const physics = ['colliders', 'boxCollider', 'body', 'walker', 'rampColliders', 'meshColliders', 'collisionWorld'];
 
 // `deflate` returns a zlib stream of its bytes; without one, images are written as they are.
 export function createWebPackage(read, core, deflate) {
   // The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
-  const tools = `({synthesizeSound, ${Object.entries(coreTools).map(([file, names]) =>
-    `...(() => {\n${read(`./${file}`).replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()`).join(', ')}})`;
+  const modules = Object.entries(coreTools).map(([file, names]) => [file,
+    `...(() => {\n${read(`./${file}`).replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()`]);
   const controlStyle = read('./game-controls.css');
   const controlMarkup = read('./game-controls.html');
   const shell = path => read(path).replace('/* RIFFGLASS_INPUT_STYLE */', () => controlStyle)
@@ -104,13 +135,24 @@ export function createWebPackage(read, core, deflate) {
   for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
   ${start}
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
-    const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
+    const names = new Set();
+    JSON.parse(language, (key, value) => {
+      if (key === 'name' && typeof value === 'string') names.add(value);
+      return value;
+    });
+    const uses = list => !list || list.some(name => names.has(name));
+    const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
+    const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
       const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}` : 'undefined, undefined';
-      return credited(authoredShell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
+      const themed = value.presentation || value.result;
+      const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
+        .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
+        .replace('<!-- RIFFGLASS_PRESENTATION -->', () => read('./game-title.html')) : authoredShell;
+      return credited(shell).replace('/* RIFFGLASS_BOOT */', () =>
+        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);

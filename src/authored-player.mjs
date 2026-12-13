@@ -21,7 +21,7 @@ export function createGamePictureKey() {
 
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, locales = []) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, mountTitle, locales = []) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -63,12 +63,13 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         event.preventDefault();
         renderer = undefined;
         useSoftware();
-        paint(world.snapshot());
+        repaint();
       }, { once: true });
     } else useSoftware();
   } else useSoftware();
   if (!renderer && !context) {
-    status.textContent = 'Canvas rendering is unavailable in this browser.';
+    document.documentElement.classList.remove('opening');
+    (get('game-error') ?? status).textContent = 'Canvas rendering is unavailable in this browser.';
     toggle.disabled = true;
     return;
   }
@@ -135,6 +136,25 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     });
   }
 
+  const screen = mountTitle?.({ get, game, version, input, ui, say, audio, onSize: () => repaint() });
+  function resize(cover) {
+    if (!screen || !stage) return;
+    const width = screen.size(cover);
+    if (width === canvas.width) return;
+    canvas.width = width;
+    canvas.height = width * 9 / 16;
+    if (!renderer) {
+      surface = graphics.raster(canvas.width, canvas.height);
+      frameImage = new ImageData(surface.pixels, surface.width, surface.height);
+    }
+  }
+  function repaint() {
+    const snapshot = world.snapshot();
+    const cover = !running && !snapshot.tick && !snapshot.result && game.presentation?.cover;
+    resize(Boolean(cover));
+    paint(cover ? { ...snapshot, scene: core.sampleScene(cover, core.decimal(0)), hud: undefined } : snapshot);
+  }
+
   // The HUD is drawn on its own canvas above the view, at the view's pixel size.
   let hudCanvas;
   function paintHud(hud) {
@@ -146,7 +166,10 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       hudCanvas.setAttribute('aria-hidden', 'true');
       canvas.after(hudCanvas);
     }
-    if (hudCanvas.width !== canvas.width || hudCanvas.height !== canvas.height) [hudCanvas.width, hudCanvas.height] = [canvas.width, canvas.height];
+    // Keep type sharp when a player turns down the resolution of the 3D view.
+    const hudWidth = screen && stage ? Math.max(1440, canvas.width) : canvas.width;
+    const hudHeight = screen && stage ? hudWidth * 9 / 16 : canvas.height;
+    if (hudCanvas.width !== hudWidth || hudCanvas.height !== hudHeight) [hudCanvas.width, hudCanvas.height] = [hudWidth, hudHeight];
     const pen = hudCanvas.getContext('2d');
     const [width, height] = [hudCanvas.width, hudCanvas.height];
     const scale = height / 360;
@@ -159,15 +182,21 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         pen.fillStyle = item.color;
         pen.fillRect(item.x * width, item.y * height, item.width * width * item.fill, item.height * height);
       } else {
-        pen.font = `600 ${item.size * scale}px system-ui, sans-serif`;
+        pen.font = screen ? `800 ${item.size * scale}px Arial, sans-serif` : `600 ${item.size * scale}px system-ui, sans-serif`;
         pen.textAlign = item.align;
         pen.textBaseline = 'top';
         pen.lineJoin = 'round';
-        pen.lineWidth = Math.max(2, item.size * scale / 6);
+        pen.lineWidth = Math.max(2, item.size * scale / (screen ? 9 : 6));
         pen.strokeStyle = '#000000b0';
         const words = item.message && language ? say(item.message) : item.text;
         pen.direction = document.documentElement.dir;
+        if (screen) {
+          pen.shadowColor = '#031520b8';
+          pen.shadowBlur = 4 * scale;
+          pen.shadowOffsetY = scale;
+        }
         pen.strokeText(words, item.x * width, item.y * height);
+        if (screen) pen.shadowBlur = pen.shadowOffsetY = 0;
         pen.fillStyle = item.color;
         pen.fillText(words, item.x * width, item.y * height);
         spoken.push(words);
@@ -228,10 +257,11 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     get('menu-state').textContent = state === 'Paused' ? ui('paused', state) : state;
     menuPlay.textContent = started ? ui('continue', 'Continue') : ui('play', 'Play');
     get('menu-restart').hidden = !started;
+    screen?.show(started, world.snapshot().result, get('menu-state').textContent);
   }
   menuPlay.addEventListener('click', () => toggle.click());
   get('menu-restart').addEventListener('click', () => {
-    get('reset').click();
+    reset(false);
     toggle.click();
   });
 
@@ -304,16 +334,24 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         events.push(...snapshot.events);
         if (snapshot.cues) cues.push(...snapshot.cues);
         elapsed -= duration;
+        if (snapshot.result) break;
       }
       if (elapsed >= duration) elapsed %= duration;
       if (snapshot) paint({ ...snapshot, events }, true);
+      if (snapshot?.result) {
+        if (commands) screen?.finish(snapshot.result);
+        pause();
+        audio?.play(cues, game.tickRate);
+        menuPlay.focus({ preventScroll: true });
+        return;
+      }
       audio?.play(cues, game.tickRate);
       const heard = snapshot ?? world.snapshot();
       audio?.music(heard.music ?? [], heard.tick, game.tickRate);
       request = requestAnimationFrame(frame);
     } catch (error) {
       pause();
-      status.textContent = error.message;
+      (get('game-error') ?? status).textContent = error.message;
     }
   }
 
@@ -322,6 +360,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       pause();
       return;
     }
+    if (world.snapshot().result) reset(false);
     running = true;
     controls.setRunning(true);
     recording.disabled = true;
@@ -330,10 +369,13 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     last = performance.now();
     toggle.textContent = 'Pause';
     menu.hidden = true;
+    screen?.play();
+    if (screen) repaint();
     canvas.focus({ preventScroll: true });
     request = requestAnimationFrame(frame);
   });
-  get('reset').addEventListener('click', () => {
+  function reset(draw = true) {
+    if (screen) get('game-error').textContent = '';
     commands = [];
     pause();
     world = core.makeAuthoredGame(game, evaluator);
@@ -341,8 +383,9 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     recordingStatus.textContent = initialRecordingStatus;
     toggle.textContent = 'Start';
     showMenu('');
-    paint(world.snapshot());
-  });
+    if (draw) repaint();
+  }
+  get('reset').addEventListener('click', () => reset());
 
   recording.addEventListener('click', () => {
     const data = { format: 'riffglass.input/1', game: id, version, commands };
@@ -372,7 +415,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       showMenu('Paused');
       status.textContent = '';
       recordingStatus.textContent = 'Reset to record a new session from the beginning.';
-      paint(world.snapshot());
+      repaint();
       feedback.textContent = `${recovered ? 'Recovered previous save' : 'Restored progress'} at tick ${snapshot.tick}.`;
       if (fromVersion !== game.saveVersion) {
         feedback.textContent += ` Upgraded save v${fromVersion} to v${game.saveVersion}.`;
@@ -414,5 +457,5 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     });
   }
 
-  paint(world.snapshot());
+  repaint();
 }

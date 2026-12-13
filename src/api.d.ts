@@ -46,6 +46,8 @@ export interface GameSnapshot {
   events: { id: string; fields: Record<string, unknown> }[];
   /** HUD items as laid out for this state; positions are shares of the view. */
   hud: Record<string, unknown>[];
+  /** Final score in source-language wording when the result function returns Some. */
+  result?: { title: string; detail: string; score: number | null; unit: string; digits: number; lower: boolean };
   /** A grid game's drawn tiles. */
   tiles?: { x: number; y: number; color: string }[];
 }

@@ -1000,8 +1000,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       else if (decl.grid) {
         const { spatial, width, height, tickRate, saveVersion, saveMigrations, initial, step, draw, instructions, hud, music } = decl.grid;
         const guide = instructions ? expr(instructions, empty()) : '';
+        const presentation = decl.grid.presentation && expr(decl.grid.presentation, empty());
+        if (presentation?.cover && !spatial) fault('RG302', 'A 3D title cover needs a 3D game.', decl.grid.presentation.loc);
         result = {
           kind: spatial ? 'stage' : 'grid', name: decl.name, step, draw, ...(hud && { hud }), ...(music && { music }),
+          ...(presentation && { presentation }), ...(decl.grid.result && { result: decl.grid.result }),
           ...(spatial ? {} : { width: expr(width, empty()), height: expr(height, empty()) }),
           tickRate: tickRate ? expr(tickRate, empty()) : spatial ? 60 : 10, initial: expr(initial, empty()),
           saveVersion: saveVersion ? expr(saveVersion, empty()) : undefined,
@@ -1957,6 +1960,28 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
         case 'text':
           if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
           return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
+        case 'titleScreen':
+        case 'gameResult': {
+          const [title, line] = values;
+          const words = value => typeof value === 'string' ? value : wording(value);
+          if (!words(title).trim() || words(title).length > 80 || words(line).length > 160) {
+            fault('RG302', 'Use a nonempty title up to 80 characters and a line up to 160 characters.', loc);
+          }
+          if (name === 'titleScreen') {
+            const [, , accent, cover, play, action] = values;
+            if (!/^#[\da-f]{6}$/i.test(accent)) fault('RG302', 'Use a six-digit title accent such as "#ff7148".', loc);
+            if ([play, action].some(label => words(label).length > 40)) {
+              fault('RG302', 'Play and action labels hold up to 40 characters.', loc);
+            }
+            return { title, subtitle: line, accent, cover, play, action };
+          }
+          const [, , score, unit, digits, lower] = values;
+          if ((score !== null && (!Number.isFinite(score) || Math.abs(score) > Number.MAX_SAFE_INTEGER)) ||
+              digits < 0 || digits > 6 || words(unit).length > 24) {
+            fault('RG302', 'Use a finite score within the safe integer range, 0–6 digits and a unit up to 24 characters.', loc);
+          }
+          return { title, detail: line, score, unit, digits, lower };
+        }
         case 'hudText': {
           const [shown, x, y, size, color, align] = values;
           // A message is drawn in its source wording here; a player with another language chosen words it again.
@@ -2936,10 +2961,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     let events = [];
     let cues = [];
     function overlay(state) {
-      if (!game.hud) return {};
-      const hud = evaluator.layout(game.hud, state);
-      if (hud.length > 64) fault('RG302', 'A HUD holds up to 64 items.');
-      return { hud };
+      const hud = game.hud && evaluator.layout(game.hud, state);
+      if (hud?.length > 64) fault('RG302', 'A HUD holds up to 64 items.');
+      const result = game.result && evaluator.layout(game.result, state).values[0];
+      return { ...(hud && { hud }), ...(result && { result }) };
     }
     function draw(state, time) {
       const layout = evaluator.layout(game.draw, state);

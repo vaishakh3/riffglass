@@ -3,12 +3,13 @@
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { webPages } from '../src/web-package.mjs';
 import { coreTools } from '../src/core.mjs';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
 const engine = ['compiler', 'parser', 'messages', 'diagnostic', 'builtins', 'core', 'collision3d', ...Object.keys(coreTools).map(name => name.slice(0, -4)), 'graphics', 'glb', 'gltf-import', 'stage-gl',
-  'web-package', 'chase', 'top', 'webgl-batch', 'player', 'authored-player', 'game-saves', 'web-audio', 'game-input', 'game-controls', 'game-audio', 'media-format'];
-const pages = ['game-controls.css', 'game-controls.html', 'player.html', 'authored-player.html'];
+  'web-package', 'chase', 'top', 'webgl-batch', 'player', 'authored-player', 'game-saves', 'web-audio', 'game-input', 'game-controls', 'game-title', 'game-audio', 'media-format'];
+const pages = webPages;
 
 export function buildPlayground(out) {
   rmSync(out, { recursive: true, force: true });

@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { framePng, graphics, mixWav } from '../src/artifacts.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { packImage, openImages } from '../src/web-package.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 
 function workspace(t) {
@@ -520,7 +521,7 @@ test('a 3D game keeps see-through parts and a ground color in its package, its t
   assert.notDeepEqual(film(), solid);
 });
 
-test('a 3D game keeps a sky image in its package, once in its take, and in the film cut from it', t => {
+test('a 3D game keeps a sky image in its package, once in its take, and in the film cut from it', async t => {
   const root = workspace(t);
   const source = readFileSync(join(root, 'main.rg'), 'utf8');
   const plain = 'return scene3d(nodes, bayView, background = "#171121")';
@@ -1269,7 +1270,7 @@ test('WebGL draws a sky file as the software renderer does', { skip: !process.en
   }
 });
 
-test('a 3D game keeps a sky file in its package, once in its take, and in the film cut from it', t => {
+test('a 3D game keeps a sky file in its package, once in its take, and in the film cut from it', async t => {
   const root = workspace(t);
   const source = readFileSync(join(root, 'main.rg'), 'utf8');
   const plain = 'return scene3d(nodes, bayView, background = "#171121")';
@@ -1283,7 +1284,10 @@ test('a 3D game keeps a sky file in its package, once in its take, and in the fi
   const take = JSON.parse(text);
   const [sky] = take.textures.filter(texture => texture.rgbe !== undefined);
   assert.deepEqual([sky.width, sky.height, sky.rgba], [128, 64, undefined]);
-  assert.ok(page.includes(sky.rgbe), 'The page carries the light.');
+  const packed = packImage(sky, deflateSync);
+  assert.ok(packed.packedSky.length < sky.rgbe.length);
+  assert.equal(page.split(JSON.stringify(packed)).length, 2, 'The page carries the light exactly once.');
+  assert.deepEqual(await openImages([packed]), [sky]);
   for (const sample of take.samples) assert.deepEqual(sample[3].image, { texture: sky.id, strength: 2, shown: true });
   assert.equal(text.split(sky.rgbe).length, 2, 'The file is stored once.');
   validateTake(take, 'takes/final.take');

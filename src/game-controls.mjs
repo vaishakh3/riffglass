@@ -224,7 +224,7 @@ export function mountGameControls(model, { id, rally, toggle, pause, resume = to
     if (device.textContent !== label) device.textContent = label;
     if (pad?.index !== padIndex) startReleased = false;
     padIndex = pad?.index;
-    if (pad && !dialog.open) {
+    if (pad && !dialog.open && !document.querySelector('dialog[open]')) {
       if (!pad.buttons[9]?.pressed) startReleased = true;
       else if (startReleased) {
         startReleased = false;
