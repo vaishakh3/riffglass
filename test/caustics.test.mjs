@@ -5,6 +5,7 @@ import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
 import { caustics } from '../src/path-caustics.mjs';
+import { sunDisk } from '../src/path-sampling.mjs';
 import { materialAt } from '../src/path-materials.mjs';
 
 function item(source, z, id = 'optic', scale = 1) {
@@ -29,7 +30,8 @@ function field(objects, extra = {}, toSun = sun) {
 function probe(scene) {
   const tools = graphics.rayTools(scene);
   const index = rayScene(scene.objects, tools.faces);
-  const grid = caustics(scene, index, tools, () => 1e-7);
+  const disk = scene.tracing.sunAngle ? sunDisk(scene.light.toSun, scene.tracing.sunAngle, tools.shader.rays.sun) : undefined;
+  const grid = caustics(scene, index, tools, () => 1e-7, disk);
   const hit = {};
   return (x, y) => {
     const flux = [0, 0, 0];
@@ -98,4 +100,30 @@ test('the integrator replaces the sun connection behind glass and is independent
   assert.deepEqual(pixel({ ...scene, tracing: { ...scene.tracing, samples: 8 } }), lit);
   assert.deepEqual(pixel(scene), lit);
   assert.deepEqual(pixel({ ...scene, light: { ...scene.light, sunStrength: 0 } }), [0, 0, 0]);
+});
+
+test('a finite sun preserves total power through a flat pane as its shadow softens', () => {
+  const scene = field([ground(), glass('0.1m, 1')], { photons: 65536, radius: 0.03, sunAngle: 18 });
+  const sample = probe(scene);
+  const point = probe({ ...scene, tracing: { ...scene.tracing, sunAngle: 0 } });
+  near(integral(sample, 0.03)[1], 1, 0.02);
+  assert.ok(sample(0.59, 0)[1] > 0.04 && sample(0.59, 0)[1] < 0.4);
+  near(point(0.59, 0)[1], 0, 1e-9);
+});
+
+test('a finite sun casts a penumbra with the theoretical width on a white receiver', () => {
+  // The half-occluder is 1m above z=0. At an 11.421° diameter, the
+  // two tangent rays are 0.2m apart on the receiver.
+  const blocker = item('box(2m, 2m, 0.001m).at(-1m, 0m, 0m)', 1);
+  const diameter = Math.atan(0.1) * 360 / Math.PI;
+  const scene = field([ground(), blocker], { samples: 512, photons: 0, sunAngle: diameter });
+  const sample = x => {
+    const surface = graphics.raster(1, 1);
+    graphics.draw(surface, { ...scene, view: { ...scene.view, eye: [x + 2, 0, 2], target: [x, 0, 0], size: 0.001 } });
+    return graphics.linear[surface.pixels[0]] / scene.light.exposure;
+  };
+  near(sample(-0.11), 0, 0.001);
+  near(sample(0.11), 1, 0.02);
+  near(sample(0), 0.5, 0.02);
+  assert.ok(sample(-0.05) > 0.1 && sample(0.05) < 0.9);
 });

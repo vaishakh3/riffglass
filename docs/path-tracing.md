@@ -31,7 +31,7 @@ Start with 4–8 samples and 1–2 bounces while moving the lights. Increase the
 
 ## Clip controls
 
-Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false, photons = 0, radius = 0.03m)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
+Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false, photons = 0, radius = 0.03m, sunAngle = 0deg)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
 
 | Argument | Range and effect |
 | --- | --- |
@@ -40,6 +40,7 @@ Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = fals
 | `seed` | 0–4294967295. The same seed gives the same sample pattern on every frame. Worker scheduling, retries and the direction of playback do not enter the key. |
 | `clamp` | 0 disables the limit. A positive value through 65504 limits each path's brightest linear channel before exposure and scales the other channels in proportion. It can suppress bright outliers at the expense of lost highlight energy. |
 | `photons` | Zero for fast shadow connections. 1024–524288 enables forward tracing of focused sunlight through glass. |
+| `sunAngle` | The sun's full angular diameter. 0deg uses parallel rays. 0.001deg–45deg samples a luminous disk for reflections, refraction, caustics and soft shadows. |
 | `radius` | 0.001m–100m. Sets the cell size of the caustic reconstruction on a receiving surface. The default is 0.03m. |
 | `denoise` | A three-scale spatial filter uses sampled variance, depth, coverage, normal and base color. It keeps no history. It can soften reflections. Compare with a higher sample count and the filter off. |
 
@@ -79,13 +80,19 @@ For a sun or point light, a straight shadow connection estimates the transmitted
 
 In a game or an ordinary film shot, software and WebGL take one snapshot after the opaque draw. They project the bent ray through an estimated slab, sample the picture, attenuate it and add the surface reflection. Rough glass uses a five-tap blur. This has no view of objects beyond the screen or other panes behind the glass. Shadow maps store the nearest pane's average transmitted brightness. A mirror capture uses that brightness for transparency. The [GLB format guide](formats.md) describes what travels to another engine.
 
+## Soft sunlight
+
+Try `.pathTraced(32, sunAngle = 0.53deg)` for a clear day. Increasing the angle to 3deg softens the shadows without changing the power on a flat surface facing the sun. The penumbra grows with the distance between a prop and its shadow. To make the edge of a shadow 0.2m wide at 1m from its caster, choose 2 × arctan(0.1), about 11.42deg.
+
+The disk has a high radiance when small. It appears in the field of view and in reflections. A low per-path clamp can dim its highlights. A sky image already containing the sun can add a second bright spot. Choose the direction and strength with `scene.lit()`. Ordinary raster views use a single direction.
+
 ## Focused sunlight
 
 A glass sphere above paper should concentrate sunlight into a bright patch. Tracing rays from the camera alone rarely finds a light as small as the sun after refraction. Add a second set of rays starting at the light.
 
 ```rg
 let shot = sceneShot(stillLife, 2s)
-    .pathTraced(24, 2, seed = 17, denoise = true, photons = 131072, radius = 0.015m)
+    .pathTraced(24, 2, seed = 17, denoise = true, photons = 131072, radius = 0.015m, sunAngle = 1deg)
 ```
 
 Use a nonzero sun, solid glass and a diffuse receiver. Multiple panes share one budget based on the area they present to the light. The pass samples incident rays on those triangles, checks that they see the sun, traces their reflections and refractions and deposits their remaining power on the first diffuse surface reached. A grid fixed in world coordinates reconstructs the pattern. The camera pass then adds that diffuse light. Its ordinary sun connection treats glass as a blocker to avoid counting the light twice. Point lights retain the straight shadow approximation.

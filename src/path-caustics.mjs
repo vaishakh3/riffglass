@@ -1,7 +1,7 @@
 // Light tracing for focused sunlight. Shoot only into the projected area of
 // transmitting geometry. Camera paths still find the sky and area emitters.
 import { areaVector, trianglePoint } from './ray-scene.mjs';
-import { along, dot, hash32, scale } from './path-sampling.mjs';
+import { along, dot, hash32, length, scale } from './path-sampling.mjs';
 import { attenuate, crossGlass } from './path-glass.mjs';
 import { materialAt } from './path-materials.mjs';
 
@@ -70,6 +70,7 @@ function receiverGrid(paths, pitch) {
       if (s.metal === 1 || !keys.has(hit.instance)) return;
       gathered.fill(0);
       apply(hit.instance, hit.instance.mesh.parts[hit.triangle], point, s.geometric, gathered, false);
+      if (!gathered[0] && !gathered[1] && !gathered[2]) return;
       // Incident flux already includes the surface cosine. The sun's
       // irradiance factor pi cancels the Lambertian factor 1/pi.
       let gain = 1 - s.metal;
@@ -86,15 +87,17 @@ const fract = x => x - Math.floor(x);
 // A stratified area coordinate lets us walk the sorted triangles once,
 // and two independent dimensions of a shifted R2 sequence sample the face.
 // A ray shot toward the sun rejects samples occluded by an earlier layer.
-export function caustics({ light, tracing }, { instances, cast }, tools, margin) {
+export function caustics({ light, tracing }, { instances, cast }, tools, margin, disk) {
   const { photons, radius, seed } = tracing;
   if (!photons || !light.sunStrength) return;
   const sun = light.toSun;
   function projected(instance, triangle) {
     const glass = instance.mesh.parts[triangle].material?.glass;
     if (!glass) return 0;
-    const area = dot(areaVector(instance, triangle), sun);
-    return glass.thickness ? Math.max(0, area) : Math.abs(area);
+    const vector = areaVector(instance, triangle);
+    const area = dot(vector, sun);
+    const bound = disk ? length(vector) * disk.edge : 0;
+    return glass.thickness ? Math.max(0, area + bound) : Math.abs(area) + bound;
   }
   let total = 0;
   for (const instance of instances) for (let i = 0; i < instance.mesh.parts.length; i++) total += projected(instance, i);
@@ -119,19 +122,24 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin)
       near = dist + step;
     }
   }
-  function trace(instance, triangle) {
+  function trace(instance, triangle, bound) {
     const a = Math.sqrt(fract(x + 0.7548776662466927 * (path + 0.5)));
     const b = fract(y + 0.5698402909980532 * (path + 0.5));
     const u = a * (1 - b), v = a * b;
     let p = trianglePoint(instance, triangle, u, v);
     lane = 1;
-    if (nextHit(p, sun) !== Infinity) return;
+    const source = disk ? disk.sample(extra(lane++), extra(lane++)) : sun;
+    const facing = dot(areaVector(instance, triangle), source);
+    if (facing <= 0 && instance.mesh.parts[triangle].material.glass.thickness) return;
+    if (nextHit(p, source) !== Infinity) return;
     const opacity = instance.mesh.parts[triangle].opacity;
     if (opacity && extra(lane++) >= opacity) return;
-    let direction = incoming;
+    let direction = disk ? scale(source, -1) : incoming;
     const state = { crossings: 0, media: [] };
-    const flux = energy.slice();
-    Object.assign(hit, { instance, triangle, u, v, front: dot(areaVector(instance, triangle), sun) > 0 });
+    // The proposal covers all projected areas anywhere on the disk.
+    // Correct its density with this ray's actual projected area.
+    const flux = disk ? scale(energy, disk.gain * Math.abs(facing) / bound) : energy.slice();
+    Object.assign(hit, { instance, triangle, u, v, front: facing > 0 });
     for (;;) {
       const s = materialAt(hit, scale(direction, -1), tools);
       if (!s.glass || extra(lane++) >= s.glass.amount * (1 - s.metal)) {
@@ -155,7 +163,7 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin)
     area += size;
     while (path < photons && (path + 0.5) * total < area * photons) {
       key = hash32(seed ^ hash32(path));
-      trace(instance, i);
+      trace(instance, i, size);
       path++;
     }
   }

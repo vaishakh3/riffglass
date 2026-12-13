@@ -3,7 +3,7 @@
 // world placements, light sources and sample accumulators belong to a frame.
 import { caustics } from './path-caustics.mjs';
 import { rayScene } from './ray-scene.mjs';
-import { along, camera, dot, length, luminance, samples, scale } from './path-sampling.mjs';
+import { along, camera, dot, length, luminance, samples, scale, sunDisk } from './path-sampling.mjs';
 import { attenuate, crossGlass, shadowBoundary } from './path-glass.mjs';
 import { finish, materialAt, response, scatter } from './path-materials.mjs';
 import { emitters, environment, weight } from './path-lights.mjs';
@@ -28,7 +28,8 @@ function integrator(scene, tools, forward, sequence) {
   const glass = instances.some(({ mesh }) => mesh.parts.some(part => part.material?.glass));
   const { rays } = tools.shader;
   const ambient = environment(rays, light);
-  const focus = glass && caustics(scene, index, tools, margin);
+  const disk = light.sunStrength > 0 && tracing.sunAngle ? sunDisk(light.toSun, tracing.sunAngle, rays.sun) : undefined;
+  const focus = glass && caustics(scene, index, tools, margin, disk);
   const area = emitters(instances, tools);
   const blockers = {}, hit = {};
   let extra;
@@ -75,7 +76,8 @@ function integrator(scene, tools, forward, sequence) {
     const f = response(s, direction);
     if (!f || !(reach > epsilon)) return;
     const far = reach - epsilon;
-    if (glass && pdf === undefined && !(focus && radiance === rays.sun)) {
+    const sunlight = radiance === rays.sun || radiance === disk?.radiance;
+    if (glass && (pdf === undefined || sunlight) && !(focus && sunlight)) {
       radiance = passing(p, direction, epsilon, far, radiance, media);
       if (!radiance) return;
     } else if (intersect(p, direction, epsilon, far) < far) return;
@@ -94,9 +96,18 @@ function integrator(scene, tools, forward, sequence) {
     for (;;) {
       const distance = intersect(origin, direction, near, far, hit);
       if (distance === far) {
+        const solar = disk?.contains(direction);
         if (!depth && !optics) {
-          if (!light.image?.shown) return undefined;
-          return ambient.backdrop(direction);
+          if (!light.image?.shown) return solar ? disk.radiance.slice() : undefined;
+          const background = ambient.backdrop(direction);
+          if (solar) accumulate(background, throughput, disk.radiance, undefined, 1);
+          return background;
+        }
+        // Direct sun through a dielectric after diffuse scattering was
+        // already accounted for by the shadow connection or photon pass.
+        if (solar && (previousPdf || !depth)) {
+          const share = previousPdf ? weight(previousPdf, disk.pdf) : 1;
+          accumulate(result, throughput, disk.radiance, undefined, share);
         }
         if (ambient.active) {
           const share = previousPdf ? weight(previousPdf, ambient.density(direction)) : 1;
@@ -138,7 +149,12 @@ function integrator(scene, tools, forward, sequence) {
       if (s.dark) break;
       if (focus) focus.add(result, throughput, hit, p, s);
       const lane = depth * 5 + 2;
-      if (light.sunStrength > 0) direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI, undefined, optics?.media);
+      if (disk) {
+        const [u, v] = sequence.pair((tracing.bounces + 1) * 5 + 2 + depth);
+        direct(result, throughput, s, p, epsilon, disk.sample(u, v), disk.radiance, Infinity, 1, disk.pdf, optics?.media);
+      } else if (light.sunStrength > 0) {
+        direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI, undefined, optics?.media);
+      }
       for (const lamp of rays.lamps) {
         const share = rays.lampLight(lamp, p);
         if (share > 0) {
@@ -146,7 +162,7 @@ function integrator(scene, tools, forward, sequence) {
           direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share, undefined, optics?.media);
         }
       }
-      if (!ambient.active && !area && depth === tracing.bounces) break;
+      if (!ambient.active && !area && !disk && depth === tracing.bounces) break;
       const [whichLight, whichSky] = sequence.pair(lane);
       if (area) {
         const [a, b] = sequence.pair(lane + 1);

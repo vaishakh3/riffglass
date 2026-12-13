@@ -396,7 +396,7 @@ export const methods = {
     pathTraced: { params: [
       parameter('samples', 'Int', 32), parameter('bounces', 'Int', 3), parameter('seed', 'Int', 0),
       parameter('clamp', 'Float', 0), parameter('denoise', 'Bool', false),
-      parameter('photons', 'Int', 0), parameter('radius', 'Length', 0.03),
+      parameter('photons', 'Int', 0), parameter('radius', 'Length', 0.03), parameter('sunAngle', 'Angle', 0),
     ], result: 'Clip' },
     withLens: { params: [
       parameter('aperture', 'Length'), parameter('focus', 'Length', 0), parameter('samples', 'Int', 16), parameter('blades', 'Int', 0),

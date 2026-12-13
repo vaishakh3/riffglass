@@ -163,10 +163,11 @@ test('tracing follows source time, the focus plane and layer bounds with an exac
 });
 
 test('caustic photons count once per exposed subframe and independently of pixel and path counts', t => {
-  const { prepare } = example(t, 'video Sun { sequence [baseClip.pathTraced(24, photons = 8192, radius = 0.015m)] }');
+  const { prepare } = example(t, 'video Sun { sequence [baseClip.pathTraced(24, photons = 8192, radius = 0.015m, sunAngle = 0.53deg)] }');
   const work = prepare('Sun', { size: '128x72', temporal: 3, spatial: 2 });
   assert.equal(estimateRender(work).work.causticPhotons, 8 * 3 * 8192);
   assert.equal(work.timeline.sample(core.zero).tracing.radius, 0.015);
+  assert.equal(work.timeline.sample(core.zero).tracing.sunAngle, 0.53);
 });
 
 test('invalid targets and ray budgets are diagnosed at the call', t => {
@@ -183,6 +184,8 @@ test('invalid targets and ray budgets are diagnosed at the call', t => {
     ['baseClip.pathTraced(photons = 1)', 'RG308', /photons/],
     ['baseClip.pathTraced(photons = 524289)', 'RG308', /photons/],
     ['baseClip.pathTraced(radius = 0m)', 'RG308', /radius/],
+    ['baseClip.pathTraced(sunAngle = -1deg)', 'RG308', /diameter/],
+    ['baseClip.pathTraced(sunAngle = 46deg)', 'RG308', /diameter/],
   ];
   const { prepare } = example(t, cases.map(([call], i) => `video Invalid${i} { sequence [${call}] }`).join('\n'));
   for (const [i, [, code, message]] of cases.entries()) assert.throws(() => prepare(`Invalid${i}`), { code, message });

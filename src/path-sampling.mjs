@@ -16,8 +16,8 @@ function reverse(x) {
   return ((x & 0x55555555) << 1) | ((x >>> 1) & 0x55555555);
 }
 
-export function samples({ seed, samples: count, bounces }) {
-  const pairs = (bounces + 1) * 5 + 2;
+export function samples({ seed, samples: count, bounces, sunAngle }) {
+  const pairs = (bounces + 1) * (sunAngle ? 6 : 5) + 2;
   const order = new Uint16Array(count * pairs);
   for (let pair = 0; pair < pairs; pair++) {
     const offset = pair * count;
@@ -103,6 +103,24 @@ function basis(n) {
   const b = n[0] * n[1] * a;
   return [[1 + sign * n[0] * n[0] * a, sign * b, -sign * n[0]], [b, sign + n[1] * n[1] * a, -n[1]]];
 }
+// A uniformly bright angular disk. Keep incident power on a surface
+// facing the center unchanged: mean cosine over a cap is (1 + cos r)/2.
+export function sunDisk(axis, diameter, sun) {
+  const [x, y] = basis(axis);
+  const half = diameter * Math.PI / 360;
+  const rim = Math.cos(half), edge = Math.sin(half);
+  const pdf = 1 / (tau * (1 - rim));
+  const gain = 2 / (1 + rim);
+  return {
+    pdf, gain, edge, radiance: scale(sun, Math.PI * pdf * gain),
+    contains: direction => dot(axis, direction) >= rim,
+    sample(u, v) {
+      const c = 1 - u * (1 - rim), radius = Math.sqrt(Math.max(0, 1 - c * c));
+      return along(along(scale(axis, c), x, radius * Math.cos(tau * v)), y, radius * Math.sin(tau * v));
+    },
+  };
+}
+
 export function cosine(n, u, v) {
   const [x, y] = basis(n);
   const radius = Math.sqrt(u);
