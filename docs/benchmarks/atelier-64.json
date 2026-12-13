@@ -1,0 +1,64 @@
+{
+  "platform": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "node": "24.22.3",
+  "versions": {
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.31",
+    "three-mesh-bvh": "0.10.1"
+  },
+  "width": 160,
+  "height": 90,
+  "samples": 64,
+  "sourceSHA256": "91c79923ee8306088f9fb9b86d151a37236c1f70922280a768305faf370011e5",
+  "fixtureSHA256": "00b6cdb773b61539f674741f6486f59d0a3363c3048e86e3ef8880a504a6cef9",
+  "triangles": 5636,
+  "lamp": {
+    "color": "#ffeeda",
+    "strength": 12,
+    "width": 2,
+    "depth": 1.4,
+    "position": [
+      -0.46,
+      3.18,
+      0.63
+    ]
+  },
+  "budget": 250000,
+  "indirectBounces": 4,
+  "exposure": 0.82,
+  "tone": "aces",
+  "chrome": "159.0.8154.6",
+  "three": {
+    "counts": {
+      "min": 64,
+      "max": 64,
+      "avg": 64,
+      "finished": 1,
+      "samplesPerSecond": 71.3489409141583,
+      "renderTime": 897,
+      "elapsedTime": 286637
+    },
+    "triangles": 5636,
+    "draws": 962,
+    "buildMs": 132.09999999962747,
+    "elapsedMs": 314975.19999999925,
+    "adapter": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "description": "",
+      "fallback": true
+    },
+    "revision": "187",
+    "sha256": "864e0bf8c76793c0d4630a825e810f8681d5341dcf3e7d6af08fd34eb835eb58"
+  },
+  "riffglass": {
+    "elapsedMs": 10629.638603999978,
+    "sha256": "0816e53242a3c53ed560ab7efa244928abe5d19f9162427df4708b326e8031e1"
+  },
+  "difference": {
+    "meanRGB": 8.709791666666666,
+    "p95MaxRGB": 51,
+    "shareOver8": 0.4831944444444444
+  }
+}

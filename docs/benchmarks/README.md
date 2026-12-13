@@ -23,9 +23,23 @@ The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ce
 ```sh
 npm run benchmark:atelier -- --convergence --out build/atelier-filter
 npm run benchmark:atelier -- --samples 64 --budget 250000 --out build/atelier-webgpu
+npm run benchmark:atelier -- --samples 1024 --budget 250000 --out build/atelier-webgpu-1024
 ```
 
-The first command runs only the Riffglass tracer. The second compares it with Three.js r187, three-gpu-pathtracer 0.0.31 and three-mesh-bvh 0.10.1. Use `--chrome` to select a browser. WebGPU defaults to SwiftShader. Use `--gpu` to request the system adapter and inspect the recorded adapter information. Add `--smoke` to either command for a much smaller installation check.
+The first command runs only the Riffglass tracer. The other two compare it with Three.js r187, three-gpu-pathtracer 0.0.31 and three-mesh-bvh 0.10.1. Use `--chrome` to select a browser. WebGPU defaults to SwiftShader. Use `--gpu` to request the system adapter and inspect the recorded adapter information. Add `--smoke` to either command for a much smaller installation check.
+
+### Independent light transport
+
+[The harness](../../benchmarks/atelier.mjs) sends the actual exported GLBs, including the double-sided emissive panel, through Three.js GLTFLoader into [its WebGPU path tracer](../../benchmarks/atelier-page.mjs). A plain diffuse surface disables the extra dielectric lobe on the Three.js side. Both tracers have a black environment and no other light. Each image includes every pixel. The comparison uses the raw paths with no denoising. Both images go through the same display transform to isolate light transport.
+
+| Paths per pixel | Riffglass | Three.js and three-gpu-pathtracer | Mean RGB error | p95 largest channel error | Pixels over 8 |
+| ---: | --- | --- | ---: | ---: | ---: |
+| [64](atelier-64.json) | ![Riffglass with 64 paths](atelier-64-riffglass.png) | ![Three.js with 64 paths](atelier-64-three.png) | 8.710 | 51 | 48.32% |
+| [1,024](atelier-1024.json) | ![Riffglass with 1024 paths](atelier-1024-riffglass.png) | ![Three.js with 1024 paths](atelier-1024-three.png) | 2.935 | 14 | 15.46% |
+
+The 1,024-path run meets the four-level mean RGB target. The 64-path run misses it. Independent random samples contribute to both errors. Even the longer render leaves visible speckles and disagreement in the shadows. This study measures one small shot under an area emitter. It cannot establish the accuracy of glass, moving lights or temporal stability.
+
+Both records come from a shared Linux host with Chrome 159 on SwiftShader. The WebGPU runs completed exactly the requested number of samples at **every** pixel. The elapsed times include contention with other render jobs and use different backends. They are diagnostic only. No speed ratio is inferred.
 
 ### Filter convergence
 
