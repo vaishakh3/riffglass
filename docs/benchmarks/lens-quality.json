@@ -1,0 +1,126 @@
+{
+  "width": 220,
+  "height": 120,
+  "lens": {
+    "aperture": 0.9,
+    "focus": 3,
+    "blades": 6
+  },
+  "reference": {
+    "samples": 2048,
+    "smooth": false,
+    "rgbaSHA256": "ac0b9b56b50f3b69b31175f958e98db788d4236c36e73f7d6a8cefb49ae311b9"
+  },
+  "results": [
+    {
+      "samples": 8,
+      "smooth": false,
+      "meanRGB": 2.620770202020202,
+      "p95MaxRGB": 22,
+      "shareOver8": 0.13121212121212122,
+      "linearRMSE": 0.007921916331061903,
+      "worst": 67,
+      "worstLeft": 7,
+      "rgbaSHA256": "6db3abaed932d957362b8b48bb5d9a30abaf18be53c427282e0585bc9009ceeb"
+    },
+    {
+      "samples": 8,
+      "smooth": true,
+      "meanRGB": 0.8533207070707071,
+      "p95MaxRGB": 7,
+      "shareOver8": 0.026136363636363635,
+      "linearRMSE": 0.0018895378464043324,
+      "worst": 18,
+      "worstLeft": 7,
+      "rgbaSHA256": "7c265701bd6a792ea18c39556d9220f55244ae1c04d8a65cd1a50a042089640c"
+    },
+    {
+      "samples": 16,
+      "smooth": false,
+      "meanRGB": 2.140972222222222,
+      "p95MaxRGB": 18,
+      "shareOver8": 0.11984848484848484,
+      "linearRMSE": 0.005223121074039869,
+      "worst": 39,
+      "worstLeft": 1,
+      "rgbaSHA256": "2f8159f8d522cf3c63f95782f1eb69eb78f45104db234c55798941c43fdb34de"
+    },
+    {
+      "samples": 16,
+      "smooth": true,
+      "meanRGB": 0.5580050505050506,
+      "p95MaxRGB": 4,
+      "shareOver8": 0.0025,
+      "linearRMSE": 0.0011691963882669296,
+      "worst": 13,
+      "worstLeft": 1,
+      "rgbaSHA256": "4890e230d4721e3dcda3f3fbb3500c4e14f9aedf2707d95e4a3b33ef889e071c"
+    },
+    {
+      "samples": 32,
+      "smooth": false,
+      "meanRGB": 1.3118560606060605,
+      "p95MaxRGB": 11,
+      "shareOver8": 0.08333333333333333,
+      "linearRMSE": 0.0029277815105356094,
+      "worst": 30,
+      "worstLeft": 2,
+      "rgbaSHA256": "5353a1825210dcd7ca55a5178aa69fc86cf1c3f9c618bbcf0ea0d1fee8189518"
+    },
+    {
+      "samples": 32,
+      "smooth": true,
+      "meanRGB": 0.2777272727272727,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.00022727272727272727,
+      "linearRMSE": 0.0006386307052126102,
+      "worst": 11,
+      "worstLeft": 2,
+      "rgbaSHA256": "d92fc3676c35e04032a836d913dbabdb54ac6490a17d61554bd34677c9bf5d48"
+    },
+    {
+      "samples": 64,
+      "smooth": false,
+      "meanRGB": 0.9412247474747475,
+      "p95MaxRGB": 9,
+      "shareOver8": 0.051022727272727275,
+      "linearRMSE": 0.002209944033157478,
+      "worst": 29,
+      "worstLeft": 2,
+      "rgbaSHA256": "0410c238977a80721ac018d2d37b19dd0ad3d1c12fb4588c20f9c52e6ee30781"
+    },
+    {
+      "samples": 64,
+      "smooth": true,
+      "meanRGB": 0.24150252525252525,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.0002651515151515152,
+      "linearRMSE": 0.0005452357689845426,
+      "worst": 9,
+      "worstLeft": 2,
+      "rgbaSHA256": "d361a3c5e99a9eddd59ffa07b4c79584eb670cd346e15b5891478caf6064c48f"
+    },
+    {
+      "samples": 128,
+      "smooth": false,
+      "meanRGB": 0.44272727272727275,
+      "p95MaxRGB": 4,
+      "shareOver8": 0.0023106060606060607,
+      "linearRMSE": 0.0010694064477998768,
+      "worst": 17,
+      "worstLeft": 1,
+      "rgbaSHA256": "89103072cd33326c0fb9b4c1517b49100cc78dd78e9b24efe9ff8683e9fc9c79"
+    },
+    {
+      "samples": 128,
+      "smooth": true,
+      "meanRGB": 0.1730050505050505,
+      "p95MaxRGB": 2,
+      "shareOver8": 0,
+      "linearRMSE": 0.00042067804354196524,
+      "worst": 5,
+      "worstLeft": 1,
+      "rgbaSHA256": "af8a1184614874bd842a0d633d6fd12caed08e7860c578f5ec878ad9f206172b"
+    }
+  ]
+}

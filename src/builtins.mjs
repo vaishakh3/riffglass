@@ -354,6 +354,7 @@ export const methods = {
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     withLens: { params: [
       parameter('aperture', 'Length'), parameter('focus', 'Length', 0), parameter('samples', 'Int', 16), parameter('blades', 'Int', 0),
+      parameter('smooth', 'Bool', true),
     ], result: 'Clip' },
     withFocus: { params: [parameter('keys', 'List<FocusKey>')], result: 'Clip' },
     focusedOn: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0)], result: 'Clip' },

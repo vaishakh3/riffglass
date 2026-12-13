@@ -3,6 +3,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { compareStudy, renderStudy } from '../benchmarks/lens-quality.mjs';
 import { framePng, graphics } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { capture, estimateRender, prepareRender } from '../src/jobs.mjs';
@@ -178,6 +179,18 @@ video Parallax {
   assert.equal(sharp.some((value, at) => at % 4 === 0 && value > 0), false);
   assert.ok(through[center] > 100 && through[center + 1] > 100);
   assert.equal(through[center + 4 * 6], 0);
+});
+
+test('reconstruction reduces error on far lights and preserves the sharp foreground', t => {
+  const { edit } = workspace(t, `video Raw { sequence [shotTest.withLens(0.9m, samples = 16, blades = 6, smooth = false)] }`);
+  assert.equal(at(edit('Raw'), 0).view.lens.raw, true);
+  const reference = renderStudy(512, false);
+  const raw = compareStudy(renderStudy(32, false), reference);
+  const smooth = compareStudy(renderStudy(32, true), reference);
+  assert.ok(smooth.meanRGB < raw.meanRGB / 2);
+  assert.ok(smooth.linearRMSE < raw.linearRMSE / 2);
+  assert.ok(smooth.worstLeft <= raw.worstLeft);
+  assert.ok(smooth.worst < raw.worst);
 });
 
 test('the WebGL lens resolves before the caption, follows the same focus planes and does not leak into the next frame', {

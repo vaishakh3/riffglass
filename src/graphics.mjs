@@ -41,7 +41,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       count += spatial * spatial;
     }
-    function resolve(pixels = new Uint8ClampedArray(sums.length)) {
+    function resolve(pixels = new Uint8ClampedArray(sums.length), lensScene) {
+      if (lensScene && !lensScene.view.lens.raw) reconstructAperture(sums, width, height, lensScene);
       for (let at = 0; at < sums.length; at += 4) {
         const alpha = sums[at + 3];
         if (!alpha) {
@@ -440,8 +441,8 @@ export function createGraphics(shapeFilmText, skyTable) {
     return coverage;
   }
 
-  function raster(width, height) {
-    const pixels = new Uint8ClampedArray(width * height * 4);
+  function raster(width, height, depthOnly = false) {
+    const pixels = new Uint8ClampedArray(depthOnly ? 0 : width * height * 4);
     const packed = new Uint32Array(pixels.buffer);
     const palette = new Map();
     function color(hex) {
@@ -566,6 +567,7 @@ export function createGraphics(shapeFilmText, skyTable) {
             const z = wa * a[2] + wb * b[2] + wc * c[2];
             if (z <= depth[index]) continue;
             depth[index] = z;
+            if (depthOnly) continue;
           }
           if (pane) pane.shares[index] = pane.opacity;
           if (material) {
@@ -615,7 +617,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         }
       });
     }
-    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, fillShape, triangle, blendPane, text, clearDepth: () => depth?.fill(-Infinity) };
+    return { width, height, pixels, rect, polygon, ellipse, blit, picture, composite, fillShape, triangle, blendPane, text, depthOnly, depth: () => depth, clearDepth: () => depth?.fill(-Infinity) };
   }
 
   function projection({ x, y, z, angle, focal, centerX, horizon }) {
@@ -1035,6 +1037,92 @@ export function createGraphics(shapeFilmText, skyTable) {
     return views;
   }
 
+  // Each sample covers a small area of the pupil. Estimate its projected footprint from
+  // reciprocal depth. Probe the centre and extremes on both axes to keep a focused edge
+  // crisp even when a blurry foreground object partially conceals it.
+  function reconstructAperture(sums, width, height, scene) {
+    const { focus, aperture, samples } = scene.view.lens;
+    const focal = height / (2 * Math.tan(scene.view.size * Math.PI / 360));
+    const scale = 0.6 * focal * aperture / (2 * Math.sqrt(samples));
+    const footprint = new Uint8Array(width * height).fill(40);
+    const surface = raster(width, height, true);
+    const views = apertureViews(scene.view);
+    const probes = new Set([scene.view]);
+    for (const axis of [0, 1]) {
+      probes.add(views.reduce((a, b) => a.shift[axis] < b.shift[axis] ? a : b));
+      probes.add(views.reduce((a, b) => a.shift[axis] > b.shift[axis] ? a : b));
+    }
+    for (const view of probes) {
+      drawScene3d(surface, { ...scene, view, light: undefined });
+      const depth = surface.depth();
+      let active = 0;
+      for (let i = 0; i < footprint.length; i++) {
+        const reciprocal = Math.max(0, depth?.[i] ?? 0);
+        const step = Math.round(8 * scale * Math.abs(reciprocal - 1 / focus));
+        if (step < footprint[i]) footprint[i] = step < 3 ? 0 : step;
+        if (footprint[i]) active++;
+      }
+      if (!active) return;
+    }
+    // Protect the one-pixel fringe of a focused silhouette. A multisampled pixel can
+    // cover that edge even when its centre, which the depth probe reads, misses it.
+    const protectedEdge = footprint.slice();
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (!protectedEdge[i]) continue;
+        for (let row = Math.max(0, y - 1); row <= Math.min(height - 1, y + 1); row++) {
+          const at = row * width + x;
+          if (!protectedEdge[at] || (x && !protectedEdge[at - 1]) || (x + 1 < width && !protectedEdge[at + 1])) {
+            footprint[i] = 0;
+            break;
+          }
+        }
+      }
+    }
+    // Use the smaller footprint on either side of an edge. The finite support and one
+    // line of scratch space bound both the work per pixel and memory use at high resolution.
+    const kernels = Array.from({ length: 41 }, (_, step) => {
+      const sigma = step / 8;
+      return Float32Array.from({ length: Math.ceil(sigma * 2.5) + 1 }, (_, x) => x ? Math.exp(-0.5 * (x / sigma) ** 2) : 1);
+    });
+    const scan = new Float32Array(4 * Math.max(width, height));
+    function filter(lines, length, stride, step) {
+      for (let line = 0; line < lines; line++) {
+        const start = line * stride;
+        for (let x = 0; x < length; x++) {
+          const i = start + x * step;
+          const level = footprint[i];
+          if (!level) continue;
+          const radius = kernels[level].length - 1;
+          const end = Math.min(length - 1, x + radius);
+          let r = 0, g = 0, b = 0, a = 0, total = 0;
+          for (let y = Math.max(0, x - radius); y <= end; y++) {
+            const other = start + y * step;
+            const weight = kernels[Math.min(level, footprint[other])][Math.abs(y - x)];
+            if (!weight) continue;
+            total += weight;
+            r += sums[other * 4] * weight;
+            g += sums[other * 4 + 1] * weight;
+            b += sums[other * 4 + 2] * weight;
+            a += sums[other * 4 + 3] * weight;
+          }
+          scan[x * 4] = r / total;
+          scan[x * 4 + 1] = g / total;
+          scan[x * 4 + 2] = b / total;
+          scan[x * 4 + 3] = a / total;
+        }
+        for (let x = 0; x < length; x++) {
+          const i = start + x * step;
+          if (!footprint[i]) continue;
+          for (let c = 0; c < 4; c++) sums[i * 4 + c] = scan[x * 4 + c];
+        }
+      }
+    }
+    filter(height, width, width, 1);
+    filter(width, height, 1, width);
+  }
+
   function stageGeometry(mesh) {
     const vertices = [];
     const indices = [];
@@ -1214,7 +1302,7 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
 
     if (!capture) {
-      surface.rect(0, 0, width, height, scene.background);
+      if (!surface.depthOnly) surface.rect(0, 0, width, height, scene.background);
       surface.clearDepth();
     }
     const lit = scene.light;
@@ -1303,7 +1391,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           const offset = minus(point, eye);
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
-          else if (face.uvs) cameraPoint.push(...face.uvs[index]);
+          else if (!surface.depthOnly && face.uvs) cameraPoint.push(...face.uvs[index]);
           if (capture) cameraPoint.push(point[1]);
           return cameraPoint;
         });
@@ -1339,6 +1427,12 @@ export function createGraphics(shapeFilmText, skyTable) {
           // A see-through face waits until everything solid is drawn.
           if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
           else for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
+          continue;
+        }
+        if (surface.depthOnly) {
+          if (!(part.opacity < 0.5)) for (let i = 1; i < projected.length - 1; i++) {
+            surface.triangle(projected[0], projected[i], projected[i + 1], '#000000');
+          }
           continue;
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
@@ -2483,7 +2577,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           drawScene3d(surface, { ...scene, view });
           frame.add(surface.pixels);
         }
-        frame.resolve(surface.pixels);
+        frame.resolve(surface.pixels, scene);
       } else drawScene3d(surface, scene);
     }
     else if (scene.kind === 'grid') {

@@ -395,3 +395,15 @@ The [25-view report](r187-picture-errors.json) compares the software renderer wi
 | Metal with roughness 0.75, photographed sky | 6.225 | 29 | 32.810% | 175 |
 
 24 of the 25 fixtures meet the proposed mean error budget of four. Photographed environment lighting on rough metal misses it. A zero p95 can hide large errors at individual silhouettes. The GLB test separately loads a coated, textured sphere with Three.js GLTFLoader and Riffglass, including a check that the extension survives. These are limited picture tests, with no timing or artistic preference measurement.
+
+## Aperture reconstruction
+
+```sh
+node benchmarks/lens-quality.mjs build/lens
+```
+
+![Left to right, 32 raw views, 32 reconstructed views and 2,048 raw reference views](lens-quality.png)
+
+The [software fixture](../../benchmarks/lens-quality.mjs) puts a red bar on the 3 m focal plane and three smaller details 9 m away. All views use the same 40° camera and a deliberately wide 0.9 m hexagonal opening. The reference bypasses the 128-view source limit inside the benchmark. Its sample pattern and optical model come from the same renderer, so the test measures convergence to a finite reference. It cannot establish physical accuracy or superiority over another renderer.
+
+At 32 samples, mean absolute RGB error dropped from 1.312 to 0.278 on the 0–255 scale. The 95th percentile of the largest channel error per pixel fell from 11 to 2. Worst channel error over the left 65 columns, which contain the focused bar, stayed at 2. The [full report](lens-quality.json) includes errors for 8–128 views, linear-light RMSE and RGBA hashes. It includes the entire 220 × 120 image, including dark background. Reconstruction incurs extra depth and filter work.

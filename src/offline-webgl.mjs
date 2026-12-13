@@ -200,7 +200,7 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
         aperture.drawImage(stage.canvas, 0, 0);
         frame.add(aperture.getImageData(0, 0, width, height).data);
       }
-      aperture.putImageData(new ImageData(frame.resolve(), width, height), 0, 0);
+      aperture.putImageData(new ImageData(frame.resolve(undefined, scene), width, height), 0, 0);
       include(aperture, caption, captions.get(captionTile));
     }
     for (const { objects } of frames) for (const { mesh } of objects) {

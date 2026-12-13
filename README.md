@@ -48,7 +48,11 @@ The software renderer and WebGL draw the same picture from the same source, so a
 
 **Rover Rally** is the sample project that exercises all of it: it builds a procedural rover and a pair of browser games, the race emits typed checkpoint events, and a film uses an event to decide exactly when to cut. It is one example, not what the language is for.
 
+[Meridian](docs/examples/meridian.rg) is a four-second study of a moving brass orrery. Its [lens and focus controls](docs/render-quality.md) work on animated scenes and recorded 3D games. The camera sees behind foreground edges as it moves across the aperture.
+
 ## Measured against Three.js
+
+The [action plan](docs/release/plan.md) lists the picture, timing, asset, determinism and creator targets. The latest [terrain](docs/benchmarks/README.md#matched-terrain) and [clear coat](docs/benchmarks/README.md#clear-coat-and-environment-lighting) comparisons measure image agreement with r187.
 
 These benchmarks use the Rover Rally sample and matched Three.js r187 fixtures.
 
