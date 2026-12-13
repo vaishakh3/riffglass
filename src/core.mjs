@@ -1742,6 +1742,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!a.id) fault('RG425', 'A music layer plays a named sound declaration.', loc);
           if (!(b >= 0 && b <= 4) || c < 0) fault('RG425', 'A music layer needs a gain from 0 to 4 and a start tick of 0 or later.', loc);
           return { id: a.id, gain: b, start: c, samples: a.samples ?? Number(ceil(mul(a.duration, fraction(48_000n)))) };
+        case 'noiseBand': {
+          const [attack, release] = [f, g].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!(a >= 20 && a <= 16000) || !(c === 0 || (c >= 20 && c <= 16000)) ||
+              compare(b, fraction(1n, 200n)) < 0 || compare(b, fraction(5n)) > 0) {
+            fault('RG425', 'A noise band needs 20–16000 Hz and a duration of 5 ms to 5 seconds.', loc);
+          }
+          if (!(d >= 0.25 && d <= 20) || !(e >= 0 && e <= 4294967295) ||
+              !(attack >= 0 && attack <= 5 && release >= 0 && release <= 5)) {
+            fault('RG425', 'A noise band needs Q from 0.25 to 20, a seed from 0 to 4294967295 and attack and release times of 0 to 5 seconds.', loc);
+          }
+          return { kind: 'noiseBand', hz: a, endHz: c || a, duration: b, q: d, seed: e, attack, release };
+        }
         case 'tone':
           if (a < 20 || a > 8000 || (c !== 0 && (c < 20 || c > 8000)) ||
               compare(b, fraction(1n, 200n)) < 0 || compare(b, fraction(5n)) > 0) {
@@ -3165,6 +3177,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   }
 
   function soundRecipe(sound) {
+    if (sound.kind === 'noiseBand') return {
+      samples: Number(ceil(mul(sound.duration, fraction(48_000n)))),
+      made: { kind: 'noiseBand', hz: sound.hz, endHz: sound.endHz, q: sound.q,
+        seed: sound.seed, attack: sound.attack, release: sound.release },
+    };
     if (sound.kind === 'tone') return {
       samples: Number(ceil(mul(sound.duration, fraction(48_000n)))),
       made: { kind: 'tone', hz: sound.hz, endHz: sound.endHz, duration: asNumber(sound.duration) },
@@ -3246,6 +3263,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     }
 
     function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, mix) {
+      // A loop can score thousands of beats on one shot. Consume consecutive
+      // sound wrappers iteratively, keeping individual retimes, routes and trims.
+      while (clip.kind === 'narration' || clip.kind === 'score') {
+        if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
+        const ratio = clip.speed ?? one;
+        outerSpeed = mul(outerSpeed, ratio);
+        from = mul(from, ratio);
+        until = mul(until, ratio);
+        caption ??= clip.caption;
+        typography ??= clip.typography;
+        const media = clip.kind === 'score' ? filmSound(clip.media) : clip.media;
+        addAudio(output, media, clip.at, from, until, outerSpeed,
+          clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix, clip.gain, clip.pan);
+        clip = clip.clip;
+      }
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
       const speed = clip.speed ?? one;
       const effectiveSpeed = mul(outerSpeed, speed);
@@ -3282,13 +3314,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       }
       if (clip.kind === 'trim') {
         flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, mix);
-        return;
-      }
-      if (clip.kind === 'narration' || clip.kind === 'score') {
-        const media = clip.kind === 'score' ? filmSound(clip.media) : clip.media;
-        addAudio(output, media, clip.at, sourceStart, sourceEnd, effectiveSpeed,
-          clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix, clip.gain, clip.pan);
-        flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
       }
       if (clip.kind === 'audio-route') {

@@ -7,7 +7,7 @@ const soundBytes = 4 * 1024 * 1024;
 const maxSounds = 64;
 export const maxRecordedCues = 4096;
 
-// `recipes`, when given, collects what a page needs to make each tone and tune itself.
+// `recipes`, when given, collects what a page needs to synthesize each sound itself.
 export function bakeGameSounds(declarations, evaluator, core, recipes) {
   const sounds = [];
   let bytes = 0;
@@ -19,7 +19,7 @@ export function bakeGameSounds(declarations, evaluator, core, recipes) {
       throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 4 MiB of stereo PCM.', declaration.loc);
     }
     let pcm = sound.pcm;
-    // A tone or tune is made from a few numbers, which a packaged game carries in place of the samples.
+    // A synthesized sound is made from a few numbers, which a packaged game carries in place of the samples.
     if (made) {
       const mono = synthesizeSound(made, samples);
       pcm = Buffer.alloc(samples * 4);

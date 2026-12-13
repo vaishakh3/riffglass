@@ -24,11 +24,19 @@ function fixture(t) {
   const source = `
 sound Chime = tone(440, 500ms, 880)
 sound Music = tune(120, [note("A2", 0.5), rest(0.25), note("C4", 0.25)], "sine")
+sound Gust = noiseBand(2200, 340ms, 200, seed = 41, attack = 110ms)
 sound Click = soundFile("${path}")
 const base = card("A", "B", 1s)
 const bells = audioBus("bells")
 video Both {
-    sequence [base.score(Chime, bus = bells).score(Music, 500ms, 0.5, -1)]
+    sequence [base.score(Chime, bus = bells).score(Music, 500ms, 0.5, -1).score(Gust, 400ms, 0.34, -1)]
+}
+video Drums {
+    var track = card("Sequence", "Click", 8s).score(Click, at = 1s, bus = bells).retime(2)
+    for i in range(160) {
+        track = track.score(Gust, 25ms * i, 0.012)
+    }
+    sequence [track.retime(2).trim(250ms, 1s)]
 }
 video ClipImport { sequence [base.score(Click).trim(250ms, 750ms).retime(2)] }
 video Inline { sequence [base.score(tone(440, 500ms, 880))] }
@@ -79,6 +87,20 @@ test('soundFile retains separate channels at exact source positions when scoring
     assert.equal(mixed.readInt16LE(i * 4), stereo.readInt16LE(index * 4));
     assert.equal(mixed.readInt16LE(i * 4 + 2), stereo.readInt16LE(index * 4 + 2));
   }
+});
+
+test('a loop can score hundreds of beats on one shot across retimes and a trim', t => {
+  const track = fixture(t).edit('Drums');
+  const clicks = track.audio.filter(cue => cue.bus?.name === 'bells');
+  assert.equal(clicks.length, 1);
+  assert.deepEqual(clicks[0].start, core.zero);
+  assert.deepEqual(clicks[0].speed, core.fraction(4n));
+  const beats = track.audio.filter(cue => cue.media.id.endsWith('#Gust'));
+  assert.equal(beats.length, 73); // Beat 7 rings across the in point and beat 80 starts at the out point.
+  assert.deepEqual(beats[0].start, core.fraction(59n, 80n));
+  assert.deepEqual(beats.at(-1).sourceStart, core.fraction(13n, 40n));
+  assert.deepEqual(beats.at(-1).speed, core.fraction(2n));
+  assert.equal(mixWav(track).length, 44 + 36_000 * 4);
 });
 
 test('score validates start, pan and gain', t => {

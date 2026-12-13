@@ -1,4 +1,4 @@
-// The samples of a tone or tune, one per moment, each to be played on both sides. The command bakes them for
+// Synthesized mono samples play on both sides. The command bakes them for
 // films and takes; a packaged game carries only the recipe and makes them in the page the first time one plays.
 export function synthesizeSound(made, samples) {
   const rate = 48000;
@@ -10,6 +10,32 @@ export function synthesizeSound(made, samples) {
       const phase = 2 * Math.PI * (made.hz + sweep * t / 2) * t;
       const envelope = Math.min(1, t / 0.004) * Math.max(0, 1 - t / made.duration) ** 2;
       output[index] = Math.round(Math.sin(phase) * envelope * 18000);
+    }
+    return output;
+  }
+  if (made.kind === 'noiseBand') {
+    // A state-variable filter with trapezoidal integrators stays stable during
+    // rapid sweeps. Move its centre by equal octaves per second.
+    const damping = 1 / made.q;
+    const rise = Math.max(1, made.attack * rate), fall = Math.max(1, made.release * rate);
+    const sweep = Math.log(made.endHz / made.hz) / (samples - 1);
+    let seed = made.seed, bandState = 0, lowState = 0;
+    for (let index = 0; index < samples; index++) {
+      // Mulberry32, including the zero seed. A voice never shares random state.
+      seed = (seed + 0x6d2b79f5) | 0;
+      let bits = Math.imul(seed ^ (seed >>> 15), seed | 1);
+      bits ^= bits + Math.imul(bits ^ (bits >>> 7), bits | 61);
+      const white = ((bits ^ (bits >>> 14)) >>> 0) / 2147483648 - 1;
+      const g = Math.tan(Math.PI / rate * made.hz * Math.exp(sweep * index));
+      const h = 1 / (1 + g * (damping + g));
+      const band = (bandState + g * (white - lowState)) * h;
+      bandState = 2 * band - bandState;
+      lowState += 2 * g * band;
+      // Compensate for the shrinking passband at low frequencies. Apply the
+      // envelope after filtering so even a resonant tail reaches zero exactly.
+      const gain = 8400 * Math.sqrt(damping / (g * h));
+      const envelope = Math.min(1, index / rise, (samples - 1 - index) / fall);
+      output[index] = Math.round(Math.max(-32767, Math.min(32767, band * gain)) * envelope);
     }
     return output;
   }
