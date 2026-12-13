@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import test from 'node:test';
+import { decodeStill } from '../src/ingest.mjs';
+import { graphics } from '../src/artifacts.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
@@ -71,7 +73,7 @@ test('preflights sampled rendering without writes and keeps exact shutter times 
   const portrait = run('Shutter', '--preset', '1080p', '--portrait', '--spatial', '2', '--check');
   assert.deepEqual([portrait.width, portrait.height, ...portrait.quality.rasterSize], [1080, 1920, 2160, 3840]);
   assert.equal(reject('Shutter', '--preset', '4k', '--spatial', '2', '--check').code, 'RG405');
-  assert.equal(reject('Shutter', '--renderer', 'webgl', '--temporal', '2', '--check').code, 'RG405');
+  assert.deepEqual(run('Shutter', ...options, '--renderer', 'webgl', '--frame', '1', '--check').sampleTimes, plan.sampleTimes);
   assert.equal(reject('Shutter', '--shutter', '90', '--check').code, 'RG405');
   assert.equal(reject('Shutter', '--preset', '4k', '--size', '640x360', '--check').code, 'RG405');
   assert.equal(existsSync(join(root, 'build')), false);
@@ -97,6 +99,54 @@ test('preflights sampled rendering without writes and keeps exact shutter times 
   const aa = run('Shutter', '--size', '128x72', '--frame', '2', '--spatial', '2');
   const green = raster => pngRow(raster, 35).map(([, g]) => g);
   assert.ok(green(read(aa)).some(value => value > 0 && value < Math.max(...green(read(edge)))));
+});
+
+test('linear exposure weights transparent samples by coverage and resolves spatial and temporal samples together', () => {
+  const frame = graphics.exposure(1, 1, 2);
+  const sample = Uint8Array.from([255, 0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 255, 0, 0, 0, 0]);
+  frame.add(sample);
+  frame.add(new Uint8Array(16));
+  assert.deepEqual([...frame.resolve()], [188, 0, 188, 64]);
+  assert.throws(() => frame.add(new Uint8Array(4)), RangeError);
+});
+
+test('WebGL resolves a moving shutter inside a cut, supersamples and reuses complete frames, including software insets', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, t => {
+  const { root, run, read } = fixture(t);
+  const chrome = ['--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME];
+  const options = ['--size', '128x72', '--spatial', '2', '--temporal', '4'];
+  const render = (...args) => run('Shutter', ...chrome, ...options, ...args);
+  const range = render('--range', '0:3');
+  assert.equal(range.reusedFrames, 0);
+  assert.equal(range.renderer.backend, 'webgl2');
+  const frame = index => {
+    const path = join(root, range.sequence, `frame-00000${index}.png`);
+    const { width, height, pixels } = decodeStill(readFileSync(path), 256);
+    assert.deepEqual([width, height], [128, 72]);
+    return pixels;
+  };
+  const moving = frame(0);
+  const edge = frame(1);
+  assert.deepEqual([...edge.subarray(0, 4)], [0, 0, 0, 255]);
+  assert.deepEqual([...frame(2).subarray(0, 4)], [255, 0, 0, 255]);
+  // The white marker is just under one sample spacing wide. A quarter of the
+  // brightness of a fully covered pixel still has more than half its sRGB code.
+  const sharp = run('Shutter', ...chrome, '--size', '128x72', '--frame', '0');
+  const row = pixels => Array.from({ length: 128 }, (_, x) => pixels[(36 * 128 + x) * 4]);
+  const reference = row(decodeStill(read(sharp), 256).pixels);
+  const quarter = graphics.srgb(graphics.linear[Math.max(...reference)] / 4);
+  assert.ok(row(moving).filter(value => Math.abs(value - quarter) <= 1).length >= 12);
+  assert.ok(row(moving).filter(Boolean).length > 3 * reference.filter(Boolean).length);
+  const cache = render('--frame', '1');
+  assert.deepEqual(cache.sampleTimes, ['41/400', '43/400', '9/80', '47/400']);
+  assert.equal(cache.reusedFrames, 1);
+  assert.equal(cache.browserStarted, false);
+  assert.notEqual(cache.output, sharp.output);
+  const inset = ['Inset', ...options, '--frame', '1'];
+  const layered = run(...inset, ...chrome);
+  assert.equal(layered.renderer.layeredCompositing, 'software-linear-srgb');
+  assert.deepEqual(read(layered), read(run(...inset)));
 });
 
 test('independently decodes proxy, portrait HD and 4K delivery and verifies quality-aware reuse', {

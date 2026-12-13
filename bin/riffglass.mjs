@@ -62,8 +62,8 @@ Options:
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
   --preset <name>        Select proxy, 1080p, or 4k dimensions
-  --spatial <1|2>        Use a software supersampling grid per axis
-  --temporal <1–8>       Take multiple shutter samples per software frame
+  --spatial <1|2>        Use a supersampling grid per axis
+  --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
   --png-only             Save PNGs and WAV without encoding MP4
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range

@@ -19,6 +19,45 @@ export function createGraphics(shapeFilmText, skyTable) {
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
   const srgb = value => 255 * (value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055);
+  // Average complete samples in linear light. Both delivery paths use this exact resolve,
+  // including the weight of a partly covered pixel in a transparent inset.
+  function exposure(width, height, spatial = 1) {
+    const sums = new Float32Array(width * height * 4);
+    const stride = width * spatial;
+    let count = 0;
+    function add(pixels) {
+      if (pixels.length !== sums.length * spatial * spatial) throw new RangeError('Unexpected exposure size.');
+      for (let y = 0; y < height * spatial; y++) {
+        const row = Math.floor(y / spatial) * width;
+        for (let x = 0; x < stride; x++) {
+          const input = (y * stride + x) * 4;
+          const output = (row + Math.floor(x / spatial)) * 4;
+          const alpha = pixels[input + 3];
+          sums[output] += linear[pixels[input]] * alpha;
+          sums[output + 1] += linear[pixels[input + 1]] * alpha;
+          sums[output + 2] += linear[pixels[input + 2]] * alpha;
+          sums[output + 3] += alpha;
+        }
+      }
+      count += spatial * spatial;
+    }
+    function resolve(pixels = new Uint8ClampedArray(sums.length)) {
+      for (let at = 0; at < sums.length; at += 4) {
+        const alpha = sums[at + 3];
+        if (!alpha) {
+          pixels.fill(0, at, at + 4);
+          continue;
+        }
+        pixels[at] = srgb(sums[at] / alpha);
+        pixels[at + 1] = srgb(sums[at + 1] / alpha);
+        pixels[at + 2] = srgb(sums[at + 2] / alpha);
+        pixels[at + 3] = alpha / count;
+      }
+      return pixels;
+    }
+    return { add, resolve };
+  }
+
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const minus = (a, b) => (a.length === 3 ? [a[0] - b[0], a[1] - b[1], a[2] - b[2]] : a.map((value, axis) => value - b[axis]));
   const dot = (a, b) => (a.length === 3 ? 0 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2] : a.reduce((sum, value, axis) => sum + value * b[axis], 0));
@@ -2385,5 +2424,5 @@ export function createGraphics(shapeFilmText, skyTable) {
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
   return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
-    requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, linear, srgb };
+    requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, exposure, linear, srgb };
 }

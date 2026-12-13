@@ -265,7 +265,7 @@ function renderJob(project, prepared, options, renderer) {
   }
 
   const exposure = frameExposure(timeline, fps, details.quality);
-  return { cached, write, finish, sample: index => timeline.sample(core.frameTime(index, fps)), exposure };
+  return { cached, write, finish, exposure };
 }
 
 function savedRecord(project, path) {
@@ -661,7 +661,8 @@ export async function renderWebGL(project, item, options = {}) {
 
 export async function renderPreparedWebGL(project, prepared, options = {}) {
   const { first, last, width, height } = prepared;
-  const selector = hash(JSON.stringify([prepared.plan.fingerprint, width, height, options.chrome ?? null]));
+  const { quality } = prepared.details;
+  const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null]));
   const record = `build/_frames/${selector.slice(0, 24)}.renderer.json`;
   const existing = savedRecord(project, record);
   if (existing?.backend === 'webgl2' && typeof existing.chrome === 'string' &&
@@ -673,7 +674,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
     if (index === last) return { ...job.finish(), reusedFrames: last - first, browserStarted: false };
   }
 
-  const browser = await openOfflineWebGL(width, height, options.chrome);
+  const browser = await openOfflineWebGL(width, height, options.chrome, quality);
   const profile = {
     ...browser.profile, ...(prepared.timeline.overlays.length ? { layeredCompositing: 'software-linear-srgb' } : {}),
     ...(prepared.timeline.segments.some(({ clip }) => clip.raceScene && graphics.requiresSoftwareRace(clip.raceScene)) && {
@@ -685,7 +686,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
   const plain = [];
   let reusedFrames = 0;
   async function flush() {
-    const rendered = await browser.render(batch.map(entry => entry.scene));
+    const rendered = await browser.render(batch.flatMap(entry => entry.scenes));
     for (const [position, { index }] of batch.entries()) job.write(index, rendered[position]);
     batch.length = 0;
   }
@@ -697,11 +698,13 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
         reusedFrames++;
         continue;
       }
-      const scene = job.sample(index);
-      if (scene.kind === 'scene3d' || (scene.kind === 'race' && !graphics.requiresSoftwareRace(scene.game))) {
-        if (batch.length && batch[0].scene.kind !== scene.kind) await flush();
-        batch.push({ index, scene });
-        if (batch.length === 8) await flush();
+      const scenes = job.exposure(index).map(time => prepared.timeline.sample(time));
+      const kind = scenes[0].kind;
+      if (scenes.every(scene => scene.kind === kind && (kind === 'scene3d' ||
+          (kind === 'race' && !graphics.requiresSoftwareRace(scene.game))))) {
+        if (batch.length && batch[0].scenes[0].kind !== kind) await flush();
+        batch.push({ index, scenes });
+        if (batch.length * quality.temporal >= 8) await flush();
       } else plain.push(index);
     }
     if (batch.length) await flush();
@@ -712,14 +715,12 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
   let drawn = new Set();
   if (plain.length) {
     const began = performance.now();
-    job.write(plain[0], framePng(job.sample(plain[0]), width, height));
+    job.write(plain[0], softwareFrame(prepared, job.exposure, plain[0]));
     drawn.add(plain[0]);
-    const { quality } = prepared.details;
-    if (quality.spatial === 1 && quality.temporal === 1 &&
-        ((performance.now() - began) * (plain.length - 1) > 3000 || Number(process.env.RIFFGLASS_RENDER_WORKERS) >= 2)) {
+    if ((performance.now() - began) * (plain.length - 1) > 3000 || Number(process.env.RIFFGLASS_RENDER_WORKERS) >= 2) {
       drawn = drawTogether(project, prepared, plain.slice(1), (index, bytes) => job.write(index, bytes)).add(plain[0]);
     }
   }
-  for (const index of plain) if (!drawn.has(index)) job.write(index, framePng(job.sample(index), width, height));
+  for (const index of plain) if (!drawn.has(index)) job.write(index, softwareFrame(prepared, job.exposure, index));
   return { ...job.finish(), reusedFrames, browserStarted: true };
 }

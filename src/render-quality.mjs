@@ -16,13 +16,10 @@ export function pictureSize({ size, preset, portrait }) {
   return size ?? (portrait ? '360x640' : '640x360');
 }
 
-export function pictureQuality({ spatial = 1, temporal = 1, shutter, renderer }, width, height) {
+export function pictureQuality({ spatial = 1, temporal = 1, shutter }, width, height) {
   if (![1, 2].includes(spatial) || !Number.isInteger(temporal) || temporal < 1 || temporal > 8 ||
       (shutter !== undefined && (temporal === 1 || !Number.isInteger(shutter) || shutter < 1 || shutter > 360))) {
     throw new Diagnostic('RG405', 'Choose spatial 1 or 2, temporal 1–8, and an optional 1–360 degree shutter with multiple temporal samples.');
-  }
-  if (renderer === 'webgl' && (spatial > 1 || temporal > 1)) {
-    throw new Diagnostic('RG405', 'Use the software renderer for explicit spatial or temporal sampling. WebGL uses the browser’s MSAA profile.');
   }
   const rasterSize = [width * spatial, height * spatial];
   if ((spatial > 1 || temporal > 1) && rasterSize[0] * rasterSize[1] > maxRasterPixels) {
@@ -69,35 +66,13 @@ export function frameExposure(timeline, fps, { temporal, shutterDegrees }) {
 
 export function sampledPng(timeline, times, width, height, { spatial, rasterSize }) {
   const [rasterWidth, rasterHeight] = rasterSize;
-  const sums = new Float32Array(width * height * 4);
+  const frame = graphics.exposure(width, height, spatial);
   for (const time of times) {
     const surface = graphics.raster(rasterWidth, rasterHeight);
     graphics.draw(surface, timeline.sample(time));
-    const { pixels } = surface;
-    for (let y = 0; y < rasterHeight; y++) {
-      const row = Math.floor(y / spatial) * width;
-      for (let x = 0; x < rasterWidth; x++) {
-        const input = (y * rasterWidth + x) * 4;
-        const output = (row + Math.floor(x / spatial)) * 4;
-        const alpha = pixels[input + 3];
-        sums[output] += graphics.linear[pixels[input]] * alpha;
-        sums[output + 1] += graphics.linear[pixels[input + 1]] * alpha;
-        sums[output + 2] += graphics.linear[pixels[input + 2]] * alpha;
-        sums[output + 3] += alpha;
-      }
-    }
+    frame.add(surface.pixels);
   }
-  const pixels = new Uint8ClampedArray(sums.length);
-  const count = spatial * spatial * times.length;
-  for (let at = 0; at < sums.length; at += 4) {
-    const alpha = sums[at + 3];
-    if (!alpha) continue;
-    pixels[at] = graphics.srgb(sums[at] / alpha);
-    pixels[at + 1] = graphics.srgb(sums[at + 1] / alpha);
-    pixels[at + 2] = graphics.srgb(sums[at + 2] / alpha);
-    pixels[at + 3] = alpha / count;
-  }
-  return png({ width, height, pixels });
+  return png({ width, height, pixels: frame.resolve() });
 }
 
 // The oldest FFmpeg the media tests pass on; 4.3 lacks the linear-light transfer a film with footage or see-through pictures is encoded through.
