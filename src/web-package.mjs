@@ -66,7 +66,7 @@ export function packImage(image, deflate) {
 // `deflate` returns a zlib stream of its bytes; without one, images are written as they are.
 export function createWebPackage(read, core, deflate) {
   // The mesh modules import nothing, so each runs in the page as its source with the exports returned by name.
-  const tools = `({${Object.entries(coreTools).map(([file, names]) =>
+  const tools = `({synthesizeSound, ${Object.entries(coreTools).map(([file, names]) =>
     `...(() => {\n${read(`./${file}`).replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()`).join(', ')}})`;
   const controlStyle = read('./game-controls.css');
   const controlMarkup = read('./game-controls.html');
@@ -98,6 +98,7 @@ export function createWebPackage(read, core, deflate) {
     const images = [...named.map(([, image]) => image), ...shared.textures ?? []].map(image => packImage(image, deflate));
     const assets = `named.map(([path], at) => [path, images[at]]), models`;
     const withAssets = start => `(async (named, models, images) => {
+  const synthesizeSound = ${synthesizeSound};
   images = await (${openImages})(images);
   const by = new Map(images.slice(named.length).map(image => [image.id, image]));
   for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
@@ -106,7 +107,7 @@ export function createWebPackage(read, core, deflate) {
     const runtime = `(${createCore})(${createCollision3d}, ${tools})`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       return credited(authoredShell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, ${synthesizeSound}), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
+        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, (${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);

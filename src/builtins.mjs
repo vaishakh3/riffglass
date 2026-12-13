@@ -364,6 +364,10 @@ export const methods = {
     withSubtitles: { params: [parameter('track', 'SubtitleTrack'), parameter('at', 'Time', 0), parameter('burn', 'Bool', false)], result: 'Clip' },
     retime: { params: [parameter('numerator', 'Int'), parameter('denominator', 'Int', 1)], result: 'Clip' },
     trim: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
+    score: { params: [
+      parameter('sound', 'Sound'), parameter('at', 'Time', 0), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
+      parameter('bus', 'AudioBus', null),
+    ], result: 'Clip' },
     narrate: { params: [
       parameter('source', 'Media'), parameter('at', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
       parameter('bus', 'AudioBus', null),

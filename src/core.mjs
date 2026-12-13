@@ -6,6 +6,7 @@ import * as skeleton from './skeleton.mjs';
 import * as baking from './bake.mjs';
 import * as terrain from './terrain.mjs';
 import * as waving from './waves.mjs';
+import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
@@ -13,7 +14,7 @@ export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'si
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
   const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -2596,15 +2597,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'withTypography': return { ...target, typography: a };
         case 'withSubtitles':
           return { kind: 'subtitled', clip: target, cues: a, at: b || zero, burn: c, duration: target.duration, typography: target.typography, loc: node.loc };
-        case 'narrate':
-          if (a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
-          if (compare(b, zero) < 0 || compare(b, target.duration) >= 0) {
-            fault('RG307', `Narration start must be in [0s, ${show(target.duration)}s).`);
+        case 'score':
+        case 'narrate': {
+          const scoring = node.name === 'score';
+          const label = scoring ? 'Score' : 'Narration';
+          if (!scoring && a.kind !== 'audio') fault('RG307', 'Narration needs an imported WAV source.');
+          const at = b || zero;
+          if (compare(at, zero) < 0 || compare(at, target.duration) >= 0) {
+            fault('RG307', `${label} start must be in [0s, ${show(target.duration)}s).`, node.loc);
           }
           if (!validAudioLevels(c, d)) {
-            fault('RG307', 'Narration gain must be between 0 and 4, and pan between -1 and 1.');
+            fault('RG307', `${label} gain must be between 0 and 4, and pan between -1 and 1.`, node.loc);
           }
-          return { kind: 'narration', clip: target, media: a, at: b, gain: c, pan: d, bus: e, duration: target.duration, loc: node.loc };
+          return { kind: scoring ? 'score' : 'narration', clip: target, media: a, at, gain: c, pan: d, bus: e, duration: target.duration, loc: node.loc };
+        }
         case 'withAudioBus':
           return { kind: 'audio-route', clip: target, bus: a, duration: target.duration, loc: node.loc };
         case 'audioAutomation':
@@ -2915,8 +2921,44 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return low;
   }
 
+  function soundRecipe(sound) {
+    if (sound.kind === 'tone') return {
+      samples: Number(ceil(mul(sound.duration, fraction(48_000n)))),
+      made: { kind: 'tone', hz: sound.hz, endHz: sound.endHz, duration: asNumber(sound.duration) },
+    };
+    if (sound.kind === 'tune') return {
+      samples: sound.samples, made: { kind: 'tune', tempo: sound.tempo, notes: sound.notes, wave: sound.wave },
+    };
+    return { samples: sound.samples };
+  }
+
   function timeline(clips) {
     const raceScenes = new WeakMap();
+    // A film can have thousands of cues. Keep at most 16 synthesized sounds (24 MiB)
+    // and make the samples only when a requested audio range actually touches them.
+    const scoreMedia = new WeakMap();
+    const voices = new Map();
+    function filmSound(sound) {
+      if (scoreMedia.has(sound)) return scoreMedia.get(sound);
+      const { samples, made } = soundRecipe(sound);
+      const pcm = sound.pcm && new DataView(sound.pcm.buffer, sound.pcm.byteOffset, sound.pcm.byteLength);
+      const media = {
+        id: sound.id, sampleRate: 48_000, samples,
+        audio(index, channel) {
+          if (index < 0 || index >= samples) return 0;
+          if (pcm) return pcm.getInt16(4 * index + 2 * channel, true) / 32768;
+          let mono = voices.get(sound);
+          if (!mono) {
+            if (voices.size === 16) voices.delete(voices.keys().next().value);
+            mono = tools.synthesizeSound(made, samples);
+            voices.set(sound, mono);
+          }
+          return mono[index] / 32768;
+        },
+      };
+      scoreMedia.set(sound, media);
+      return media;
+    }
     const audio = [];
     const cueSegments = [];
     const subtitleSegments = [];
@@ -2999,8 +3041,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         flatten(output, clip.clip, add(clip.start, sourceStart), add(clip.start, sourceEnd), effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
       }
-      if (clip.kind === 'narration') {
-        addAudio(output, clip.media, clip.at, sourceStart, sourceEnd, effectiveSpeed,
+      if (clip.kind === 'narration' || clip.kind === 'score') {
+        const media = clip.kind === 'score' ? filmSound(clip.media) : clip.media;
+        addAudio(output, media, clip.at, sourceStart, sourceEnd, effectiveSpeed,
           clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix, clip.gain, clip.pan);
         flatten(output, clip.clip, sourceStart, sourceEnd, effectiveSpeed, inheritedCaption, style, depth + 1, mix);
         return;
@@ -3268,7 +3311,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     };
   }
 
-  return { createEvaluator, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

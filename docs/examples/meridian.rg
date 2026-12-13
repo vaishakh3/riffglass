@@ -83,12 +83,30 @@ const stage = scene3d([
     .withLamp(point3(-2.3m, 0.7m, -7m), "#3681b1", 270, 6m)
     .graded(0.86, "aces")
 
+// The chimes and their much quieter echoes follow the same four-second clock as the picture.
+sound Glass = tone(880, 1.5s)
+sound High = tone(1318.51, 1.75s)
+sound Low = tune(120, [note("A2", 4), note("D3", 4)], "sine")
+sound Pulse = tune(120, [
+    note("A3", 0.75), rest(0.25), note("E4", 0.75), rest(0.25), note("B4", 1), note("E4", 1),
+    note("D4", 1), note("A4", 0.75), rest(0.25), note("E5", 1), note("F#4", 1)
+], "triangle")
+
 video Meridian {
+    let music = audioBus("music")
+    let bells = audioBus("bells")
     sequence [
         sceneShot(stage, 4s)
             .withViews([viewKey(0s, start), viewKey(4s, end, "linear")])
             .withLens(0.088m, samples = 32, blades = 6)
             .withFocus([focusKey(1s, 2.51m), focusKey(3s, 3.66m)])
+            .score(Low, gain = 0.36, bus = music)
+            .score(Pulse, gain = 0.12, pan = 0.2, bus = music)
+            .score(Glass, 0s, 0.24, -0.4, bells)
+            .score(Glass, 375ms, 0.085, 0.5, bells)
+            .score(High, 2s, 0.19, 0.3, bells)
+            .score(High, 2375ms, 0.07, -0.5, bells)
+            .audioGain(1, fadeIn = 50ms, fadeOut = 500ms)
     ]
 }
 export Meridian to "meridian.mp4" at 24fps

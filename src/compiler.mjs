@@ -1032,8 +1032,8 @@ export function compile(entry, read, semantic, resolvePackage) {
       fail('RG208', 'Only a video may read a declared take, media, font, or subtitle input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'sound' && decl !== rootDecl) {
-      if (['sound', 'game', 'system'].includes(rootDecl.kind)) return;
-      fail('RG208', 'Sound declarations are available to gameplay.', rootDecl, [[...chain, decl.name].join(' → ')]);
+      if (['sound', 'game', 'system', 'video'].includes(rootDecl.kind)) return;
+      fail('RG208', 'Sound declarations are available to games and videos.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'video' && decl !== rootDecl) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);

@@ -14,14 +14,12 @@ export function bakeGameSounds(declarations, evaluator, core, recipes) {
   for (const [id, declaration] of declarations) {
     if (declaration.kind !== 'sound') continue;
     const sound = evaluator.evaluate(id);
-    const samples = sound.kind === 'tone' ? Number(core.ceil(core.mul(sound.duration, core.fraction(BigInt(audioRate))))) : sound.samples;
+    const { samples, made } = core.soundRecipe(sound);
     if (sounds.length >= maxSounds || (bytes += samples * 4) > soundBytes) {
       throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 4 MiB of stereo PCM.', declaration.loc);
     }
     let pcm = sound.pcm;
     // A tone or tune is made from a few numbers, which a packaged game carries in place of the samples.
-    const made = sound.kind === 'tone' ? { kind: 'tone', hz: sound.hz, endHz: sound.endHz, duration: core.asNumber(sound.duration) } :
-      sound.kind === 'tune' ? { kind: 'tune', tempo: sound.tempo, notes: sound.notes, wave: sound.wave } : undefined;
     if (made) {
       const mono = synthesizeSound(made, samples);
       pcm = Buffer.alloc(samples * 4);
