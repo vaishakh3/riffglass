@@ -16,6 +16,7 @@ import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
+import { lettering } from './lettering.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
 import { readLocale } from './messages.mjs';
@@ -29,7 +30,7 @@ export const core = createCore();
 const baked = new Map();
 export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
-const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'draco.mjs', ...Object.keys(coreTools)];
+const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs'],
@@ -615,6 +616,13 @@ export function loadProject(directory, sources = new Map(), {
         }
         return view;
       },
+      lettering(key, text, height, depth, tracking, steps, fonts, location) {
+        if (meshes.has(key)) return meshes.get(key);
+        if (meshes.size === 32) throw new Diagnostic('RG443', 'A target supports up to 32 imported or shaped meshes.', location);
+        const mesh = lettering(text, height, depth, tracking, steps, fonts, location);
+        meshes.set(key, mesh);
+        return mesh;
+      },
       readMesh(path, location) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
         if (meshes.has(path)) return meshes.get(path);
@@ -719,7 +727,9 @@ export function loadProject(directory, sources = new Map(), {
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
     const { language, usedNames } = encodeProgram(declarations);
     const engine = engineDigest(item.type);
-    const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path }));
+    // Include the actual shaped outlines, even when supplied by a bundled font.
+    const outlines = [...meshes].filter(([key]) => key.startsWith('@text/')).map(([, mesh]) => hash(JSON.stringify(mesh)));
+    const fingerprint = hash(JSON.stringify({ version, engine, language, inputs: [...inputs], file: item.path, ...(outlines.length && { outlines }) }));
     // Translations change the built page but not the game: takes, replays and saves stay valid when wording changes.
     const localeDigest = locales?.length ? hash(JSON.stringify(locales)) : undefined;
     const parameters = item.type === 'Mesh' ? declarations.flatMap(([id, declaration]) => {

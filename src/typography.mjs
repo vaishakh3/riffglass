@@ -6,7 +6,7 @@ import { Diagnostic } from './diagnostic.mjs';
 
 const kit = await CanvasKitInit();
 const bidi = unicodeBidi();
-const fontUrls = ['NotoSans-Regular', 'NotoSansArabic-Regular', 'NotoSansDevanagari-Regular']
+export const fontUrls = ['NotoSans-Regular', 'NotoSansArabic-Regular', 'NotoSansDevanagari-Regular']
   .map(name => new URL(`./fonts/${name}.ttf`, import.meta.url));
 export const typographyFiles = [...fontUrls, ...['canvaskit-wasm', 'canvaskit-wasm/bin/canvaskit.wasm', 'bidi-js']
   .map(specifier => new URL(import.meta.resolve(specifier)))];
@@ -34,6 +34,35 @@ export function validateTypeface(bytes, location) {
   try {
     return { name: face.getFamilyName(), extension: bytes.readUInt32BE(0) === 0x4f54544f ? 'otf' : 'ttf' };
   } finally { face.delete(); }
+}
+
+// Resolve overlaps in a shaped line before extruding its boundary.
+// Union preserves nonzero fill across accents and joining scripts.
+export function unionOutlines(rings) {
+  const data = [];
+  for (const points of rings) {
+    for (const [index, [x, y]] of points.entries()) data.push(index ? kit.LINE_VERB : kit.MOVE_VERB, x, y);
+    data.push(kit.CLOSE_VERB);
+  }
+  const path = kit.Path.MakeFromCmds(data);
+  if (!path) return;
+  let clean;
+  try {
+    clean = kit.Path.MakeFromOp(path, path, kit.PathOp.Union);
+    if (!clean) return;
+    const result = [], commands = clean.toCmds();
+    for (let i = 0; i < commands.length;) {
+      const verb = commands[i++];
+      if (verb === kit.CLOSE_VERB) result.push({ type: 'Z' });
+      else if (verb === kit.MOVE_VERB || verb === kit.LINE_VERB) {
+        result.push({ type: verb === kit.MOVE_VERB ? 'M' : 'L', values: [commands[i++], commands[i++]] });
+      } else return;
+    }
+    return result;
+  } finally {
+    clean?.delete();
+    path.delete();
+  }
 }
 
 function fontStack(fonts) {

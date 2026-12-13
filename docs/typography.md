@@ -34,3 +34,23 @@ An MCP host with `--allow-jobs` can start an `ingest-font` job with a project-re
 ## Reproduce the sample
 
 Run the `motion` template's `variants.json` batch. It renders an English landscape edition plus accented Spanish and right-to-left Arabic portrait editions. The repository test also checks Devanagari fallback, canonical accent equivalence, tamper detection, and matching software and WebGL caption pixels. [Variant walkthrough](batch.md) · [CanvasKit paragraph API](https://github.com/google/skia/tree/main/modules/canvaskit)
+
+## Raised lettering
+
+Use a mesh when the text should cast shadows, appear in a reflection or belong to a game prop. For example, put brass letters on a sign.
+
+```rg
+input word: Mesh = textMesh("CAFÉ", 0.26m, 0.025m, tracking = 0.028m)
+asset Sign() -> Mesh {
+    let board = box(1.5m, 0.54m, 0.06m).paint("#14393e")
+    let letters = word.paint("#e6ac59").material(0.9, 0.22)
+    return merge([board, letters.at(0m, 0m, 0.0425m)])
+}
+export Sign to "sign.glb"
+```
+
+The bounds center lies at the origin. One unit of height measures the span from lowest to highest visible point, including accents. A space between letters advances the next cluster. Leading and trailing whitespace does not expand the bounds. The result has planar caps, side walls and holes. A curve uses four straight segments by default. For a close-up try `steps = 8`. Use `.unwrap()` before applying a texture.
+
+Use `fonts = [face]` to try a pinned project font first. HarfBuzz shapes one run using the first font that covers every glyph, including the bundled Noto Sans, Noto Sans Arabic and Noto Sans Devanagari fallbacks. Use separate meshes for different scripts or directions. Leave tracking at zero for connected lettering. Skia merges touching outlines and Earcut triangulates the areas around the counters. Prefer static outline fonts. Color layers and embedded bitmaps have no mesh equivalent.
+
+The CLI builds the lettering as an input and packages only the resulting geometry in a game. Text generation during a game tick is unavailable. Each target can load up to 32 meshes from files and lettering together. A line can use 16384 outline points across 256 disconnected shapes. A shape can have 4096 faces. Shorten the line, split the design or reduce steps if it exceeds these limits. Shaping requires a project build. The standalone web playground has no font host.

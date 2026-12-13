@@ -1597,6 +1597,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           const point = ([x, y, z]) => ({ x, y, z });
           return rolledView(view3d(mode, point(eye), point(target), size, loc), roll ?? 0, loc);
         }
+        case 'textMesh': {
+          if (!a.trim() || [...a].length > 96 || /[\u0000-\u001f\u007f]/.test(a)) fault('RG438', 'textMesh() needs one visible line of 1–96 characters.', loc);
+          if (!(b >= 0.001 && b <= 1000 && c >= 0.001 && c <= 1000)) fault('RG302', 'Letter height and depth must be between 0.001m and 1000m.', loc);
+          if (!(d >= 0 && d <= 2 * b)) fault('RG302', 'Tracking must be from zero to twice the letter height.', loc);
+          if (!(e >= 1 && e <= 16)) fault('RG302', 'Use 1–16 steps per lettering curve.', loc);
+          const key = '@text/' + JSON.stringify([a, b, c, d, e, f.map(font => font.key)]);
+          const parts = host.lettering ? host.lettering(key, a, b, c, d, e, f, loc) : host.readMesh?.(key, loc);
+          if (!parts) fault('RG304', 'This lettering was not materialized for the target.', loc);
+          return parts.map(({ polygons }) => solid(polygons, { color: defaultColor }));
+        }
         case 'meshFile':
           if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
           return host.readMesh(a, loc).map(({ polygons, ...part }) => solid(polygons, part));

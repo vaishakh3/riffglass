@@ -1050,7 +1050,8 @@ export function compile(entry, read, semantic, resolvePackage) {
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
       if (rootDecl.kind === 'video' || ['Texture', 'Mesh', 'View3D'].includes(decl.type)) return;
-      fail('RG208', 'Only a video may read a declared take, media, font, or subtitle input.', rootDecl, [[...chain, decl.name].join(' → ')]);
+      if (rootDecl.kind === 'input' && rootDecl.type === 'Mesh' && decl.type === 'Font') return;
+      fail('RG208', 'Only a video may read a declared take, media or subtitle input. A font also works in a Mesh input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     if (decl.kind === 'sound' && decl !== rootDecl) {
       if (['sound', 'game', 'system', 'video'].includes(rootDecl.kind)) return;

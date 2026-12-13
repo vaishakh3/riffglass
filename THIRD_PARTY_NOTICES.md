@@ -17,6 +17,8 @@ npm installs these alongside the `riffglass` package. Each package carries its o
 | canvaskit-wasm | 0.42.0 | BSD-3-Clause |
 | cross-spawn | 7.1.2 | MIT |
 | draco3d | 1.5.7 | Apache-2.0 |
+| earcut | 3.2.4 | ISC |
+| harfbuzzjs | 1.6.4 | MIT |
 | hono | 4.13.23 | MIT |
 | isexe | 2.0.0 | ISC |
 | path-key | 3.1.1 | MIT |
