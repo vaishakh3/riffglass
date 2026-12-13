@@ -98,7 +98,7 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
       [state.now, state.before, state.next] = [next, now, before];
       state.steps++;
       for (let index = 1; index < waves.length; index++) {
-        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts, push, press } = waves[index];
+        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts, push, press, path, smooth } = waves[index];
         if (push !== undefined) {
           // A splash: the water under it is pushed down through its time, gaining speed and not yet depth, and all the pool rises by as much as that takes, so no water is lost.
           const share = (Math.min(to, start + press) - Math.max(from, start)) / press;
@@ -113,6 +113,18 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
         } else if (to > start && from < start + lasts) {
           // A wake: its maker presses a hollow into the water where it comes to and fills the one where it was, so no water is gained or lost.
           const place = time => {
+            if (path) {
+              let low = 0, high = path.length - 1;
+              while (high > low + 1) {
+                const mid = (low + high) >>> 1;
+                if (path[mid][0] > time) high = mid;
+                else low = mid;
+              }
+              const [t0, x0, z0] = path[low], [t1, x1, z1] = path[high];
+              const phase = Math.min(1, Math.max(0, (time - t0) / (t1 - t0)));
+              const share = smooth ? phase * phase * (3 - 2 * phase) : phase;
+              return [x0 + (x1 - x0) * share, z0 + (z1 - z0) * share];
+            }
             const share = Math.min(1, Math.max(0, (time - start) / lasts));
             return [wx + (toX - wx) * share, wz + (toZ - wz) * share];
           };

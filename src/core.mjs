@@ -1403,6 +1403,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       }
     }
 
+    // One moving disturbance follows every segment, including easing and pauses.
+    // Consecutive independent wakes would release the water and press it again at every key.
+    function pathWake(path, smooth, height, length, loc) {
+      if (path.length < 2 || path.some(([time, x, z], i) => ![time, x, z].every(Number.isFinite) || i && time <= path[i - 1][0])) {
+        fault('RG302', 'wakeOf() needs at least two positions at distinct, increasing times.', loc);
+      }
+      const [start, x, z] = path[0], [end, toX, toZ] = path.at(-1);
+      const wake = builtin('wake', [{ x, z }, { x: toX, z: toZ }, start, end - start, height, length], loc);
+      if (path.length === 2 && !smooth) return wake;
+      return { ...wake, path, ...(smooth && { smooth: true }) };
+    }
+
     function builtin(name, values, loc) {
       const [a, b, c, d, e, f, g, h] = values;
       if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
@@ -1880,6 +1892,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!(press > 0 && press <= 60)) fault('RG302', 'A splash lasts more than 0s and at most a minute.', loc);
           return { x: a.x, z: a.z, start, push: c, press, reach: d / 2 };
         }
+        case 'wakeOf': {
+          if (a.parent || a.float?.drift || !a.keys) fault('RG302', 'wakeOf() needs a motion track on an unparented object or group. Use a take for world positions.', loc);
+          charge(a.keys.length, loc);
+          const path = a.keys.map(({ time, pose }) => [asNumber(time), pose.position[0] - d, pose.position[2] - e]);
+          return pathWake(path, a.easing === 'smooth', b, c, loc);
+        }
         case 'wake': {
           const [start, lasts] = [c, d].map(value => typeof value === 'number' ? value : asNumber(value));
           if (!(start >= 0)) fault('RG302', 'A wake starts at 0s or later.', loc);
@@ -2159,11 +2177,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (![width, depth].every(side => side >= 0.01 && side <= 10_000) || Math.max(width, depth) > Math.min(width, depth) * 64) fault('RG302', 'Stepped water is 0.01m to 10000m each way, and at most 64 times as long as it is wide.', node.loc);
           if (!(d > 0 && d <= 1000)) fault('RG302', 'Stepped water carries its waves at above 0 and at most 1000 meters a second.', node.loc);
           if (!(fade > 0 && fade <= 3600)) fault('RG302', 'Stepped water calms over more than 0s and at most an hour.', node.loc);
-          if (a.some(({ x, z, toX = x, toZ = z }) => Math.max(Math.abs(x), Math.abs(toX)) > width / 2 || Math.max(Math.abs(z), Math.abs(toZ)) > depth / 2)) fault('RG302', 'A drop falls, and a wake runs, between the walls.', node.loc);
+          const outside = (x, z) => Math.abs(x) > width / 2 || Math.abs(z) > depth / 2;
+          if (a.some(({ x, z, toX = x, toZ = z, path }) => outside(x, z) || outside(toX, toZ) || path?.some(([, x, z]) => outside(x, z)))) {
+            fault('RG302', 'A drop falls, and a wake runs, between the walls.', node.loc);
+          }
           // A drop is a bump as wide as its ripple is long; its own speed and fade give way to the water's.
           if (!Number.isInteger(f) || f < 16 || f > 512) fault('RG302', 'Stepped water is 16 to 512 cells along its longer side.', node.loc);
           if (!['even', 'plain'].includes(g)) fault('RG302', 'Stepped water is stepped by the rule "even" or "plain".', node.loc);
-          const drops = a.map(({ x, z, start, amplitude, toX, toZ, lasts, reach, k, push, press }) => push !== undefined ? { x, z, start, push, press, reach } : lasts !== undefined ? { x, z, toX, toZ, start, lasts, amplitude, reach } : { x, z, start, amplitude: amplitude * 2, reach: Math.PI / k });
+          const drops = a.map(wave => wave.push !== undefined || wave.lasts !== undefined ? wave :
+            { x: wave.x, z: wave.z, start: wave.start, amplitude: wave.amplitude * 2, reach: Math.PI / wave.k });
           return target.map(part => ({ ...part, waves: [{ pool: { width, depth, speed: d, fade, ...(f !== 256 && { cells: f }), ...(g === 'plain' && { plain: true }) } }, ...drops] }));
         }
         case 'walled': {
@@ -2595,6 +2617,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!names.includes(a)) fault('RG305', `Take has no captured rigged object named ${a}.`, node.loc,
             [`Available rigged objects: ${names.join(', ') || 'none'}.`]);
           return stageBinding(target, a);
+        }
+        case 'wakeOf': {
+          if (target.format !== 'riffglass.stage-take/1') fault('RG305', 'wakeOf() needs a captured 3D game.', node.loc);
+          const path = [];
+          let ended = false;
+          for (const [i, [, , objects]] of target.samples.entries()) {
+            charge(objects.length, node.loc);
+            const row = objects.find(([name]) => name === a);
+            if (row) {
+              if (ended) fault('RG305', `A wake cannot cross a gap in the recorded poses of ${a}.`, node.loc);
+              path.push([(i + target.startTick) / target.tickRate, row[2] - d, row[4] - e]);
+            } else if (path.length) ended = true;
+          }
+          if (!path.length) fault('RG305', `No recorded object named ${a} can make a wake.`, node.loc);
+          return pathWake(path, false, b, c, node.loc);
         }
         case 'rebind': return rebindTake(target, a, b, c, node.loc);
         case 'events': {

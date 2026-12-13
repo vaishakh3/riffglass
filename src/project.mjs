@@ -191,10 +191,59 @@ function validShapes({ shapes, polygons, kind, shapeClips }) {
         Array.isArray(move) && move.length === 3 && move.every(value => Number.isFinite(value) && Math.abs(value) <= 2000))));
 }
 
+// Replays can reach the water solver before an authored wave constructor runs.
+// Validate both the pool allocation and its disturbances, including every path key.
+function validWater({ waves, walls, mirror, skin, normalMap }) {
+  const between = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
+  const positive = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
+  const object = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (mirror !== undefined) {
+    if (!object(mirror) || !between(mirror.ripple, 0, 100) ||
+        mirror.clear !== undefined && !between(mirror.clear, 0.01, 10_000)) return false;
+    const drift = mirror.drift;
+    if (drift !== undefined && (!object(drift) || !normalMap || !between(drift.speed, 0, 100) ||
+        !/^#[a-f0-9]{6}$/i.test(drift.glitter))) return false;
+  }
+  if (waves === undefined) return walls === undefined;
+  if (skin || !Array.isArray(waves) || !waves.length || waves.length > 400 || !waves.every(object)) return false;
+  const pool = waves[0].pool;
+  if (pool !== undefined) {
+    if (waves.length < 2 || waves.length > 17 || walls !== undefined || !object(pool)) return false;
+    const { width, depth, cells = 256, speed, fade, plain = false } = pool;
+    if (!between(width, 0.01, 10_000) || !between(depth, 0.01, 10_000) ||
+        Math.max(width, depth) > 64 * Math.min(width, depth) || !positive(speed, 1000) || !positive(fade, 3600) ||
+        !integer(cells, 16, 512) || typeof plain !== 'boolean') return false;
+    const inside = (x, z) => between(x, -width / 2, width / 2) && between(z, -depth / 2, depth / 2);
+    return waves.slice(1).every(({ x, z, start, reach, amplitude, lasts, toX, toZ, path, smooth, push, press }) => {
+      if (!inside(x, z) || !Number.isFinite(start) || start < 0 || !positive(reach, 5000 + 1e-9)) return false;
+      if (push !== undefined) return Number.isFinite(push) && positive(Math.abs(push), 100) && positive(press, 60) &&
+        path === undefined && lasts === undefined;
+      if (lasts === undefined) return Number.isFinite(amplitude) && positive(Math.abs(amplitude), 100) && path === undefined;
+      if (!positive(lasts, 3600) || !inside(toX, toZ) || !positive(amplitude, 50)) return false;
+      if (path === undefined) return smooth === undefined;
+      return Array.isArray(path) && integer(path.length, 2, 2049) && (smooth === undefined || typeof smooth === 'boolean') &&
+        path.every((row, i) => Array.isArray(row) && row.length === 3 && Number.isFinite(row[0]) &&
+          (i ? row[0] > path[i - 1][0] : row[0] === start) && inside(row[1], row[2])) &&
+        path.at(-1)[0] - start === lasts && path[0][1] === x && path[0][2] === z &&
+        path.at(-1)[1] === toX && path.at(-1)[2] === toZ;
+    });
+  }
+  if (walls !== undefined && (!Array.isArray(walls) || walls.length !== 3 ||
+      !between(walls[0], 0.01, 10_000) || !between(walls[1], 0.01, 10_000) || !integer(walls[2], 1, 3))) return false;
+  if (!walls && waves.length > 16) return false;
+  return waves.every(({ x, z, start, k, amplitude, pinch, rate, width, speed, fade }) => {
+    if (![x, z, amplitude].every(Number.isFinite) || !positive(k, 2 * Math.PI / 0.01)) return false;
+    if (start !== undefined) return Number.isFinite(start) && start >= 0 && positive(Math.abs(amplitude), 50) &&
+      positive(width, 15_000) && positive(speed, 1000) && positive(fade, 3600);
+    return between(amplitude, 0, 1250) && between(pinch, 0, 1600) && positive(rate, 630_000) &&
+      Math.abs(Math.hypot(x, z) - 1) < 1e-9;
+  });
+}
+
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
-    (part.texture === undefined || textures.has(part.texture)) &&
+    validWater(part) && (part.texture === undefined || textures.has(part.texture)) &&
     (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) && (part.shadeMap === undefined || textures.has(part.shadeMap)) &&
     (part.normalRepeat === undefined || part.normalMap !== undefined && Number.isFinite(part.normalRepeat) && part.normalRepeat >= 1 && part.normalRepeat <= 256) &&
     (part.normalMap === undefined ? part.normalScale === undefined : textures.has(part.normalMap) && Number.isFinite(part.normalScale) && part.normalScale >= 0 && part.normalScale <= 4) &&

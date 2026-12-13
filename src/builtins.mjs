@@ -153,6 +153,10 @@ export const builtins = {
   wake: { params: [
     parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('start', 'Time'), parameter('duration', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2),
   ], result: 'Wave' },
+  wakeOf: { params: [
+    parameter('driver', 'Node3D'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2),
+    parameter('waterX', 'Length', 0), parameter('waterZ', 'Length', 0),
+  ], result: 'Wave' },
   wave: { params: [
     parameter('length', 'Length'), parameter('height', 'Length'), parameter('toward', 'Angle', 0), parameter('steep', 'Float', 0.5), parameter('speed', 'Float', 0),
   ], result: 'Wave' },
@@ -348,6 +352,10 @@ export const methods = {
   Take: {
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
     object: { params: [parameter('id', 'String')], result: 'Entity' },
+    wakeOf: { params: [
+      parameter('id', 'String'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2),
+      parameter('waterX', 'Length', 0), parameter('waterZ', 'Length', 0),
+    ], result: 'Wave' },
     rebind: { params: [parameter('entity', 'Entity'), parameter('mesh', 'Mesh'), parameter('rig', 'RigidRig')], result: 'Take' },
     window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
   },
