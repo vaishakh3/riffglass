@@ -54,7 +54,7 @@ The software renderer and WebGL draw the same picture from the same source, so a
 
 The [action plan](docs/release/plan.md) lists the picture, timing, asset, determinism and creator targets. The latest [terrain](docs/benchmarks/README.md#matched-terrain) and [clear coat](docs/benchmarks/README.md#clear-coat-and-environment-lighting) comparisons measure image agreement with r187.
 
-These benchmarks use the Rover Rally sample and matched Three.js r187 fixtures.
+[Saffron Court](docs/benchmarks/README.md#a-moving-camera-in-saffron-court) uses a moving camera and 233 objects. In ten paired runs on Chromium 159 with **software WebGL**, Riffglass took 72.42 vs 105.78 ms at the median and 92.75 vs 136.05 ms at p95, including readback at 640 × 360. The five image comparisons differed by 0.95–1.73 RGB levels out of 255 on average. The [report](docs/benchmarks/court.json) includes all runs. This measures throughput on one level. Hardware play at 60 Hz still needs testing.
 
 ### Browser games
 

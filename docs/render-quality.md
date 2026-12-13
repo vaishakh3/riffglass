@@ -22,7 +22,11 @@ The JSON estimate gives the half-open frame range, output settings, scene evalua
 
 ## Depth of field
 
+![A sharp enamel moon in front of the dial at the start of Meridian](examples/meridian.jpg)
+
 In [Meridian](examples/meridian.rg) the foreground moon stays sharp for a second. Focus then travels to the dial of a brass orrery. Try frames 0, 48 and 95. Copy the example over the stage project's `main.rg`, then run `riffglass render Meridian --preset proxy --frame 48 --check` and remove `--check` to draw it. Run `riffglass render Meridian --audio-only --stems` to hear the score and its separate music and bell tracks without rendering any pictures.
+
+The camera rolls from −3° to 2.5° as it moves. Both globes have a clear top layer. For a full HD WebGL export use `riffglass render Meridian --preset 1080p --renderer webgl --chrome /path/to/chrome --stems --loudness=-16`. The 96 frames at 24 fps require 3,072 aperture views in this configuration.
 
 | Control on a scene shot or a captured stage window | What it does |
 | --- | --- |

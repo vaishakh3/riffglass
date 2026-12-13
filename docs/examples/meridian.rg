@@ -41,7 +41,7 @@ asset Axis() -> Mesh {
 
 asset Satellite() -> Mesh {
     return merge([
-        sphere(0.204m, 36).smooth().withTexture(enamel).smoothTextures().material(0.05, 0.32),
+        sphere(0.204m, 36).smooth().withTexture(enamel).smoothTextures().material(0.05, 0.32).clearcoat(0.92, 0.19),
         brass(torus(0.217m, 0.007m, 36).smooth()),
         brass(torus(0.256m, 0.005m, 36).smooth().rotate(72deg, -18deg, 0deg)),
         brass(cylinder(0.009m, 0.60m, 12).smooth()),
@@ -60,11 +60,11 @@ asset Stars() -> Mesh {
     return merge(pieces)
 }
 
-const globe = sphere(0.68m, 56).smooth().withTexture(ocean).withNormalMap(grain, 0.8, 4).smoothTextures().material(0.32, 0.32)
+const globe = sphere(0.68m, 56).smooth().withTexture(ocean).withNormalMap(grain, 0.8, 4).smoothTextures().material(0.32, 0.32).clearcoat(0.64, 0.24)
 const center = point3(0.36m, 0m, 0m)
 const origin = point3(0m, 0m, 0m)
-const start = perspective(point3(-0.23m, 0.21m, 4.12m), origin, 36deg)
-const end = perspective(point3(0.24m, 0.35m, 4.22m), origin, 36deg)
+const start = perspective(point3(-0.23m, 0.21m, 4.12m), origin, 36deg).rolled(-3deg)
+const end = perspective(point3(0.24m, 0.35m, 4.22m), origin, 36deg).rolled(2.5deg)
 const moon = object3d("moon", Satellite(), at = point3(-0.61m, -0.17m, 1.5m)).motion([
     poseKey(0s, point3(-0.61m, -0.17m, 1.5m), 0deg),
     poseKey(4s, point3(-0.49m, -0.09m, 1.55m), 85deg)
