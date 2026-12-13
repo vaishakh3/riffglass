@@ -12,7 +12,7 @@ A statically typed creative programming language and toolchain. No Three.js proj
 
 ![Four frames drawn by Riffglass: a box over a moving sea at sunset, hazy red hills, a pool with colliding ripples and floating balls, and the Scout rover from the Rover Rally sample](docs/media/showcase.png)
 
-[**Run the demo**](#run-the-demo-rover-rally) · [**Open Studio**](#open-studio) · [**Compare with Three.js**](#measured-against-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the release roadmap**](docs/engineering.md)
+[**Run the demo**](#run-the-demo-rover-rally) · [**Open Studio**](#open-studio) · [**Compare with Three.js**](#measured-against-threejs) · [**Connect an agent**](#connect-an-agent) · [**Read the language**](docs/language.md) · [**See the action plan**](docs/release/plan.md)
 
 </div>
 

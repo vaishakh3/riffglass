@@ -1,47 +1,53 @@
-# Action plan
+# Riffglass action plan for games and films
 
-This is the working plan toward 1.0. [evidence.md](evidence.md) records what is proven; this file records what is built next and why. A phase is done only when its rows in the evidence file are **Verified**.
+A creator should be able to change a prop, play the game, pick an event from that run, move the camera and deliver a film from the same typed project. The game has a frame budget. The film can spend additional time on each frame. Both need dependable tools, expressive materials and an accurate account of what survives export.
 
-## Goal
+Use [release evidence](evidence.md) for the R1–R6 conformance gates, [support](support.md) for platforms and [benchmarks](../benchmarks/README.md) for raw measurements. The targets here are proposed engineering goals. A row can stay open even when its feature ships.
 
-A solo creator installs Riffglass with one command and, from one typed source, ships a playable game, a film cut from that game's recorded play, and the assets both use, in less time and with fewer failure modes than the same work in Three.js plus a video toolchain.
+## Starting point at 8140a4d
 
-## Where Riffglass stands against Three.js today
+This audit covers the 0.1.0 checkout and its pinned Three.js r187 development dependency. The numbers below come from the linked historical runs on different machines. Compare the two engines **within a row**.
 
-| Area | Riffglass today | Three.js | Verdict |
-| --- | --- | --- | --- |
-| One source for assets, game and film | Yes, with typed events kept through takes and edits | Assembled by hand from separate tools | Ahead; this is the reason to exist |
-| Deterministic replay, seekable frames, recoverable renders | Yes, tested on three operating systems | Not provided | Ahead |
-| Type, unit and effect checking | Yes | TypeScript types only, no units or effects | Ahead |
-| Picture quality | Sun and sky, sun shadows on up to three grids, metallic and rough surfaces, normal and surface maps, 8 lamps and spots of which four spots and two lamps cast shadows, fog, tone curves, bloom, see-through parts that shade by their opacity, a two-color sky, and a sky image or Radiance `.hdr` file for light and reflections with rough shine blurred by angle | The same, plus reflections of the scene itself, shadows from more lamps, colored shade from see-through parts (with a custom shadow material), clearcoat, transmission and other material layers, more post-processing | Behind on reflections of the scene and material layers; level on the cases compared in `test/three-picture.test.mjs` |
-| Game framework | Rally, grid and scripted 3D stage games with bodies and walkers, tilemaps with generators and paths, HUD text and bars, a pause menu with settings, translated messages and saved state | None built in, large ecosystem | Ahead on what is built in; behind on ecosystem and on physics beyond boxes and walkers |
-| Models from other tools | GLB with stored normals, base-color, normal, metallic-roughness, emissive and occlusion images, one skin and its clips, up to 8 morph targets, texture transforms, and cameras read as views; see the read and dropped lists in `docs/formats.md` | Full glTF with extensions | Behind: lights, other extensions, a second UV set and morph targets on skinned files are dropped on import |
-| Authoring tools | Studio with source, viewport, timeline; LSP; MCP | Editor plus ecosystem | Behind on browsing, hierarchy and curves |
-| Reach | Not published; no installer | npm, millions of users | Not started |
+| Area | What works today | Gap to close |
+| --- | --- | --- |
+| Language | Unit and effect checks, generic records and enums, typed event cuts, exact time, seeded generation, editor and MCP | No programmable material layer, limited diagnostics for performance and format losses |
+| Browser games | Authored stage and grid games, rally, entity queries, swept boxes, walkers, adaptive music, remapping, local saves and replay | Large moving worlds, precision input and interpolation, varied collision shapes, mobile testing, startup and long-session budgets |
+| Drawing | Software and WebGL2, instancing, LOD, HDR environment, sun and local shadows, bloom, procedural sky, water and terrain | Costly changing meshes and repeated shadow work, limited material layers and optical effects, missing WebGPU backend |
+| Assets | Validated GLB export, Draco input, one skin, clips, morphs, normals, maps, texture baking and variants | Different map transforms, second UVs, stored tangents, combined skin and morphs, material and light extensions |
+| Film | Curved cameras, object tracking, named shot delivery, exact shutter samples in software, takes, captions, linear compositing, LUFS and true-peak meters, recoverable 1080p and 4K delivery | Lens focus and depth of field, shutter sampling on WebGL, motion between game ticks, richer light transport, verified color and sound after encoding |
+| Tools | Studio library, inspector and trace, CLI, language server, playground, locked packages, clean-build and crash tests | Edit hierarchy and curves in source, recover drafts, inspect cost per object, complete packaging and creator trials |
 
-## Phases, in order
+### What the current measurements establish
 
-Each phase ends in something a creator can see or use. Order follows the size of the gap above.
+- [Rover Rally](../benchmarks/README.md#renderer-comparison) on an M1 Max at 1080p took 0.085 vs 0.255 ms p95 CPU submission and 0.910 vs 1.161 ms p95 GPU time. At 640 × 360 the chase GPU result went the other way, 0.324 vs 0.286 ms. Both adapters used the same shaders. [Four scripted games](../benchmarks/README.md#a-five-minute-play-session) reached 16.7 ms p95 over five minutes on a T4 at the shipped sizes.
+- [Lit yard](../benchmarks/README.md#lit-scenes-each-engines-own-pipeline) on a T4 used independent shading. Riffglass took 2.38 vs 3.00 ms at the median for 4,096 props at 4K. At 720p and 144 props its p95 was **slower**, 0.56 vs 0.50 ms. These are renderer fixtures. The authored stage has a 256-node limit.
+- [Picture tests](../../test/three-picture.test.mjs) compare individual lights and surfaces. The [matched pool](../../benchmarks/water-difference.mjs) with moving ducks differed by 3.8 RGB code values on average. The [ocean](../../benchmarks/ocean-difference.mjs) differed by 2.2 with matched normals and flat water, 9.2 with its own waves. The original terrain pictures use different height fields.
+- [Checkpoint](../benchmarks/README.md#film-frame-delivery) has identical PNG digests for 90 shared-shader frames in both engines. [Rover Rally](../benchmarks/README.md#delivering-the-30-second-trailer-at-1080p-and-4k) has a decoded 900-frame trailer. Its two Riffglass rendering paths have different art. Neither comparison establishes an end-to-end lead over a Three.js film pipeline.
+- [One lit scene](../benchmarks/README.md#authoring-one-lit-scene-written-by-hand-in-both) took 14 vs 42 nonempty lines. That measures source length. No controlled creator study has established a speed or artistic-quality advantage.
 
-1. **Picture.** Lights (sun, point, ambient sky), shadows, and physically based shading from the `material()` values, with smooth normals, in the film renderer, the stage and game views, identically enough to pass a pixel tolerance. Then tone mapping, fog and bloom. Measure: reference scenes compared against Three.js renders of the exported GLB.
-2. **Models.** Import of skins, clips, UVs and textures from GLB; morph targets; tangents and normal maps; simplification into levels of detail; texture baking. Measure: Khronos sample models round-trip and play.
-3. **Games.** Components and queries, rigid bodies and character movement, tilemaps, HUD and menus, game audio buses, localization, seeded level generation. Measure: Rover Rally complete in 2D and 3D with menus, scoring, pause and best times.
-4. **Film.** Tracks with easing curves, markers, camera sequencing, shot templates, shot-range delivery, loudness metering, validated Rec.709. Measure: a 30-second Rover Rally trailer built from a recorded take in CI.
-5. **Authoring.** Studio asset browser, scene hierarchy, curve editor, replay view, tick stepping, quick fixes, timeline edits written back to source, keyboard and contrast pass. Fresh-agent proof that an MCP client can build a project from the published docs alone.
-6. **Proof and release.** Matched Three.js builds of the same game and trailer with raw timings published; performance budgets; one-command install from npm; starter gallery; licence, codec and security review; 30 clean builds; release candidate.
+## Scorecard
 
-Open language items from R1 (generic records and enums, deprecation warnings, remaining migrations) are taken when a phase needs them.
+Measure correctness first. A faster run with missing shadows, different texture resolution, a shorter draw distance or an altered camera fails comparison. Use native idioms on both sides, including Three.js instancing, culling, static shadow updates and suitable add-ons. Keep the cost of shared fixture preparation separate. Give each engine the same opportunity to cache resources. Keep a shared-shader control alongside independently authored scenes.
 
-## What "better than Three.js" means here
+| Workload | Target for this cycle | How to decide |
+| --- | --- | --- |
+| Interactive play | ≥59 displayed frames/s on a 60 Hz display, p95 interval ≤20 ms, p99 ≤33.4 ms, ≤1% over 33.4 ms for 5 min | Measure input through display on desktop and mobile hardware. Report cold first playable frame, dropped frames, memory high-water mark and context recovery separately |
+| Matched rendering | p50 and p95 completed-frame time ≤0.90× Three.js on each profile, ≤1.05× own previous release on unaffected workloads | Small chase, lit yard, mostly offscreen level, animated characters, moving water. Include uploads, draw calls, visible and shadow triangles, CPU submit and completed-frame time |
+| Picture quality | Mean absolute RGB error ≤4/255 on matched scenes, ≤1/255 between Riffglass renderers on controlled interior pixels | Predeclare framing, masks and tolerances, report p95 and fraction above 8, include silhouettes in full-frame results. Compare multiple times and record stills. Use optical tests and blind review for intentional differences |
+| Film delivery | ≤0.90× Three.js plus the same encoder at equivalent quality, for sequential and shuffled frames. A 30 s 1080p preview in ≤60 s on reference hardware | Record cold and warm runs, frames/s, encoding time, peak RSS, bytes, exact frame and PCM counts, decoded sync within one frame and BT.709 patch errors. Track high-quality samples per pixel separately |
+| Determinism | Identical software frame and PCM hashes for ordered, shuffled, resumed and multi-worker runs on one pinned host. Zero unintended changes across cuts | Check recorded take digest, shot trims, retimes, animation, audio and captions. Run 30 clean builds per supported platform. Publish per-adapter GPU error distributions |
+| Asset pipeline | Zero validator errors, named losses for unsupported inputs, geometry and animation within 1 mm for the meter-scale rig corpus, p95 build time and bytes ≤Three.js equivalent | Round-trip textured, layered, rigged, morphing and compressed assets through the pinned validator, GLTFLoader and Blender. Record samples, warnings and size independently |
+| Authoring and creativity | Loaded edit-to-preview p95 ≤1 s. Median cross-output change time ≤0.5× paired Three.js workflow. ≥80% independent first deliveries within 45 min | Counterbalance tools for 8–12 creators with the same briefs and assets. Score task success, revisions, failures and tool switches. Show anonymous films in random order and grade composition, material realism, motion, temporal stability and originality separately |
 
-It is not measurable as a single multiple. The claims the release will make, each with its measurement:
+For comparative timings use the same browser, adapter, DPR, resolution, precision, antialiasing, sample count, poses and lighting. Prewarm each path, alternate order ABBA and repeat at least five independent blocks. Retain raw samples, versions, hashes and failure counts. Report run-level ratios and a paired 95% bootstrap interval. Only call a target beaten when the interval clears the target and correctness passes. Cap frame cadence results at refresh rate and measure throughput independently with a GPU fence or readback. Label software WebGL, hardware and CPU-only results separately. A smoke run checks correctness only. Retain losses and unmeasured rows in reports.
 
-- Revision time: a change to an asset, rule or camera reaches game, film and files from one edit (PRD target: half the paired median time of an experienced Three.js workflow).
-- Edit feedback at or below one second at the 95th percentile in a loaded preview.
-- Every delivered frame and take is reproducible and seekable.
-- Picture quality within a stated tolerance of a Three.js render of the same exported scene.
-- Frame time at or below Three.js on the published benchmark scenes.
+## Build order and exit tests
 
-## What cannot be produced from this repository alone
+1. **Reference and measurement.** Pin inputs for a reproducible terrain comparison, lit moving-world and film cases. Include a real authored project in addition to synthetic fixtures. Gate geometry, camera, frame count, dimensions, color range and image differences before timing. Archive runnable commands and the raw results.
+2. **Cameras and film.** Add typed lens controls, a focus pull and subject focus on scene and take cameras. Use sub-aperture views with a common focal plane, deterministic sampling and a cut-safe shutter in both delivery paths. Check focus width, foreground occlusion, bokeh, seek order, trim, captions, motion and cache identity. Deliver an original multi-shot film with a reproducible source and inspect the encoded frames.
+3. **Materials and interchange.** Start with a dielectric clear coat over metal or paint, independent normal repeats and a matched elevation map. Check energy at grazing angles, software/WebGL agreement, glTF extension round trips and Three.js physical materials. Follow with transmission, absorption, stored tangents, UV1 and punctual lights. Use a labeled fallback or an explicit diagnostic for every lost feature.
+4. **Playable worlds.** Cull invisible objects conservatively, keep offscreen shadow casters, reuse static resources, and measure an actual moving camera. Add motion-driven wakes to stepped water and make repeated seeking affordable. Use a small playable scene to exercise assets, input, saves, recorded events and cinematic replay together. Then tackle large instance sets, interpolated poses, slopes, character animation and streaming cells.
+5. **Higher-fidelity lighting and programmable graphics.** Add rough and nonhorizontal reflections, area lights and a converged offline reference for judging shadows and indirect light. Design a typed material graph with a small linear-color, normal and texture vocabulary, validation and software evaluation. Generate GLSL and WGSL from the same representation. Prototype WebGPU instancing and water compute behind capability checks. Keep WebGL fallback until output, recovery, memory and timings meet the same gates.
+6. **Production and independent proof.** Make camera curves, shot delivery and frame costs visible in Studio. Compare a whole playable build and a whole trailer including preparation, GLB, replay, sound, encoding and revision. Run the hardware matrix and blinded creator trials, publish results including ties, and resolve the [release gates](evidence.md). Licensing, distribution accounts, signing and security reporting need separate owner decisions.
 
-Timed studies with 8–12 creators, first-time-user trials, physical GPU and controller runs, screen-reader qualification, signing certificates for installers, and the npm publishing account. These rows stay unmeasured until someone supplies them.
+Run the quick suite with `npm ci --ignore-scripts` then `npm test`. For the integrated Linux profile set `RIFFGLASS_CHROME` to a Chromium executable and set `RIFFGLASS_MEDIA_TEST`, `RIFFGLASS_MCP_HTTP_TEST`, `RIFFGLASS_STUDIO_TEST` and `RIFFGLASS_MEDIA_STUDIO_BROWSER` to `1`. Run `npm test -- --test-concurrency=1` with FFmpeg and ffprobe on PATH. Use the [benchmark commands](../benchmarks/README.md) outside the test run to avoid timing unrelated work.
