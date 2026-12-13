@@ -1,0 +1,154 @@
+import { areaVector, rotate } from './ray-scene.mjs';
+import { cosine, dot, luminance, reflection, scale, unitVector } from './path-sampling.mjs';
+
+const black = [0, 0, 0];
+const colors = new WeakMap();
+const tangentFrames = new WeakMap();
+const fifth = x => x * x * x * x * x;
+
+function base(part, tools) {
+  if (!colors.has(part)) {
+    const albedo = tools.rgba(part.color).slice(0, 3).map(code => tools.linear[code]);
+    const glow = part.material ? tools.emitted(part.material) : black;
+    colors.set(part, { albedo, glow });
+  }
+  return colors.get(part);
+}
+export const power = (part, tools) => luminance(base(part, tools).glow) * (part.opacity ?? 1);
+
+function interpolate(values, corner, u, v, channel) {
+  return values[0][channel] * (1 - u - v) + values[corner][channel] * u + values[corner + 1][channel] * v;
+}
+function mapColor(color, part, map, x, y, tools) {
+  const texel = [0, 0, 0];
+  tools.sample(texel, map, x, y, part);
+  return [color[0] * tools.toLinear(texel[0]), color[1] * tools.toLinear(texel[1]), color[2] * tools.toLinear(texel[2])];
+}
+
+// Read the actual emission at the sampled point. The area distribution may
+// overestimate a dim texel, but the estimator uses this value, not the bound.
+export function emission({ mesh }, triangle, u, v, tools) {
+  const part = mesh.parts[triangle];
+  const glow = base(part, tools).glow;
+  const { uvs } = mesh.polygons[triangle];
+  if (!part.glowMap || !uvs) return glow;
+  const corner = mesh.corners[triangle];
+  return mapColor(glow, part, part.glowMap, interpolate(uvs, corner, u, v, 0), interpolate(uvs, corner, u, v, 1), tools);
+}
+
+export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
+  const { mesh, axes } = instance;
+  const part = mesh.parts[triangle], face = mesh.polygons[triangle], corner = mesh.corners[triangle];
+  const { normals, uvs } = face;
+  const area = areaVector(instance, triangle);
+  const geometric = unitVector(front ? area : scale(area, -1));
+  const local = normals ? unitVector([
+    interpolate(normals, corner, u, v, 0), interpolate(normals, corner, u, v, 1), interpolate(normals, corner, u, v, 2),
+  ]) : face.normal;
+  const orient = vector => {
+    const sign = front ? 1 : -1;
+    const result = rotate(axes, sign * vector[0], sign * vector[1], sign * vector[2]);
+    return dot(result, eye) > 1e-6 && dot(result, geometric) > 0 ? result : geometric;
+  };
+  const coatNormal = orient(local);
+  let normal = coatNormal;
+  let albedo = base(part, tools).albedo;
+  const surface = part.material;
+  let metal = surface?.metallic ?? 0;
+  let roughness = surface?.roughness ?? 1;
+  let open = 1;
+  if (uvs) {
+    const x = interpolate(uvs, corner, u, v, 0), y = interpolate(uvs, corner, u, v, 1);
+    if (part.texture) albedo = mapColor(albedo, part, part.texture, x, y, tools);
+    const texel = [0, 0, 0];
+    if (part.surfaceMap) {
+      tools.sample(texel, part.surfaceMap, x, y, part);
+      roughness *= texel[1] / 255;
+      metal *= texel[2] / 255;
+    }
+    if (part.shadeMap) {
+      tools.sample(texel, part.shadeMap, x, y, part);
+      open = texel[0] / 255;
+    }
+    if (part.normalMap && part.normalScale > 0) {
+      if (!tangentFrames.has(face)) tangentFrames.set(face, tools.reliefFrame(face.points, uvs, part));
+      const frame = tangentFrames.get(face);
+      if (frame) {
+        const changed = local.slice();
+        tools.relief(changed, frame, x, y, part);
+        normal = orient(changed);
+      }
+    }
+  }
+  return finish({ eye, albedo, normal, coatNormal, geometric, open, metal,
+    alpha: surface ? Math.max(roughness, 0.045) ** 2 : 0,
+    coat: surface?.clearcoat ?? 0, coatAlpha: Math.max(surface?.clearcoatRoughness ?? 0.1, 0.045) ** 2 });
+}
+
+// Use the same lobe probabilities for both sampling and evaluation. Weight
+// by view Fresnel so that a glancing view spends more rays on reflections.
+export function finish(surface) {
+  const { normal, eye, alpha, albedo, metal, coat, coatNormal } = surface;
+  const view = Math.max(1e-7, dot(normal, eye));
+  const coatView = Math.max(1e-7, dot(coatNormal, eye));
+  const brightness = luminance(albedo);
+  const base = 0.04 * (1 - metal) + metal * brightness;
+  const specular = alpha ? base + (1 - base) * fifth(1 - view) : 0;
+  const diffuse = brightness * (1 - metal) * (alpha ? 0.96 : 1);
+  const film = coat * (0.04 + 0.96 * fifth(1 - coatView));
+  const total = (diffuse + specular) * (1 - film) + film;
+  const coatChance = total ? film / total : 0;
+  const specChance = total ? specular * (1 - film) / total : 0;
+  return { ...surface, view, coatView, coatChance, specChance, dark: total <= 0 };
+}
+
+export function scatter(s, choice, u, v) {
+  if (choice < s.coatChance) return reflection(s.coatNormal, s.eye, s.coatAlpha, u, v);
+  if (choice < s.coatChance + s.specChance) return reflection(s.normal, s.eye, s.alpha, u, v);
+  return cosine(s.normal, u, v);
+}
+
+// D times height-correlated Smith masking, including the outgoing cosine,
+// and the corresponding solid-angle PDF for a visible-normal sample.
+function ggx(alpha, half, view, light) {
+  if (light <= 0) return [0, 0];
+  const a2 = alpha * alpha;
+  const h = Math.min(1, Math.max(0, half));
+  const shape = 1 + (a2 - 1) * h * h;
+  const d = a2 / (Math.PI * shape * shape);
+  const v = Math.sqrt(a2 + (1 - a2) * view * view);
+  const l = Math.sqrt(a2 + (1 - a2) * light * light);
+  return [d * light / (2 * (light * v + view * l)), d / (2 * (view + v))];
+}
+
+// Return f(wi,wo) * cos(theta_i) and the mixture density per steradian.
+export function response(s, incoming) {
+  if (dot(s.geometric, incoming) <= 0) return undefined;
+  const n = s.normal;
+  const cosine = Math.max(0, dot(n, incoming));
+  const matte = cosine / Math.PI;
+  if (!s.alpha) return cosine ? [...scale(s.albedo, matte), matte] : undefined;
+  const eye = s.eye;
+  const half = unitVector([eye[0] + incoming[0], eye[1] + incoming[1], eye[2] + incoming[2]]);
+  const edge = fifth(1 - Math.min(1, Math.max(0, dot(eye, half))));
+  const fresnel = 0.04 + 0.96 * edge;
+  const [shine, density] = ggx(s.alpha, dot(n, half), s.view, cosine);
+  let film = 0, passed = 1;
+  let pdf = matte * Math.max(0, 1 - s.specChance - s.coatChance) + density * s.specChance;
+  if (s.coat) {
+    const [light, coatDensity] = ggx(s.coatAlpha, dot(s.coatNormal, half), s.coatView, dot(s.coatNormal, incoming));
+    film = light * s.coat * fresnel;
+    // The substrate must get through the varnish in both directions.
+    // A view-only weight breaks reciprocity, a half-vector weight can
+    // create energy at grazing angles in a white furnace.
+    passed -= s.coat * (0.04 + 0.96 * fifth(1 - Math.min(s.coatView, Math.max(0, dot(s.coatNormal, incoming)))));
+    pdf += s.coatChance * coatDensity;
+  }
+  if (!(pdf > 0)) return undefined;
+  const reflected = film + passed * shine * ((1 - s.metal) * fresnel + s.metal * edge);
+  // Normalize the transmitted Lambertian lobe by the hemispherical
+  // average of 1 - Schlick, whose cosine-weighted fifth power is 1/21.
+  const diffuse = 0.96 * (1 - fifth(1 - s.view)) * (1 - fifth(1 - cosine)) * (21 / 20);
+  const tinted = passed * (matte * (1 - s.metal) * diffuse + shine * s.metal * (1 - edge));
+  return [reflected + tinted * s.albedo[0], reflected + tinted * s.albedo[1], reflected + tinted * s.albedo[2], pdf];
+}

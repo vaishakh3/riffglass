@@ -1,11 +1,12 @@
 import { deflateSync } from 'node:zlib';
 import { createGraphics } from './graphics.mjs';
+import { traceScene } from './path-tracer.mjs';
 import { filmText } from './typography.mjs';
 import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
 
-export const graphics = createGraphics(filmText);
+export const graphics = createGraphics(filmText, undefined, traceScene);
 export const { png, meshBuffers, linearColor, encodeGlb } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {

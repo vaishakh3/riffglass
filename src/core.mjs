@@ -2800,6 +2800,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           }
           return { ...target, cameraKeys: a.map(key => ({ ...key, camera: { ...key.camera, ...(socketOffset && { socketOffset }) } })), cameraOrigin: target.start };
         }
+        case 'pathTraced': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Path tracing needs a scene shot or a captured 3D game clip.', node.loc);
+          if (!stage && !target.scene.light) fault('RG305', 'Use lit() on the scene before tracing its light.', node.loc);
+          if (!(a >= 1 && a <= 1024)) fault('RG308', 'Use 1–1024 path samples per pixel.', node.loc);
+          if (!(b >= 0 && b <= 12)) fault('RG308', 'Use 0–12 indirect bounces.', node.loc);
+          if (!(c >= 0 && c <= 0xffffffff)) fault('RG308', 'Use a path seed from 0 through 4294967295.', node.loc);
+          if (!(d >= 0 && d <= 65504)) fault('RG308', 'Use a radiance clamp up to 65504, or 0 to disable it.', node.loc);
+          return { ...target, tracing: { samples: a, bounces: b, seed: c, clamp: d, denoise: e } };
+        }
         case 'withLens': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A lens requires a scene shot or a captured 3D game clip.', node.loc);
@@ -3542,7 +3552,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view);
           return earlier.get(name)?.position;
         };
-        return { ...sampled, view: aimed(view, clip, place, sceneTime), caption: clip.caption };
+        return { ...sampled, view: aimed(view, clip, place, sceneTime), caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -3564,6 +3574,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       }
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, light] = stageAt(clip, exact);
+        if (clip.tracing && !light) fault('RG305', 'The recorded 3D scene needs lit() at every frame used for path tracing.');
         const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
         const place = (name, back) => {
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
@@ -3571,7 +3582,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
         };
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
-        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), caption: clip.caption,
+        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
           objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];

@@ -1,6 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable) {
+export function createGraphics(shapeFilmText, skyTable, traceScene) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -1345,6 +1345,40 @@ export function createGraphics(shapeFilmText, skyTable) {
     const change = (at(r0, c0) * (1 - fu) + at(r0, c1) * fu) * (1 - fv) + (at(r1, c0) * (1 - fu) + at(r1, c1) * fu) * fv;
     return 1 / Math.max(0.25, Math.abs(1 + deep * 0.25 * change));
   }
+  // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
+  // spans an area both on the surface and in the texture.
+  function reliefFrame(points, uvs, part) {
+    for (let index = 1; index < points.length - 1; index++) {
+      const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
+      const [u1, v1, u2, v2] = [uvs[index][0] - uvs[0][0], uvs[index][1] - uvs[0][1], uvs[index + 1][0] - uvs[0][0], uvs[index + 1][1] - uvs[0][1]];
+      const area = u1 * v2 - u2 * v1;
+      if (Math.abs(area) < 1e-12) continue;
+      return {
+        alongU: e1.map((value, axis) => (value * v2 - e2[axis] * v1) / area),
+        alongV: e1.map((value, axis) => (e2[axis] * u1 - value * u2) / area),
+        map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft, repeat: part.normalRepeat,
+      };
+    }
+    return undefined;
+  }
+  // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
+  // its v (the image's up), blue out of the surface: the tangent space glTF uses.
+  function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod) {
+    readTexel(texel, map, pixels, u, v, soft, lod);
+    const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
+    // The two directions across the surface in which u and v grow fastest, square to the shading normal.
+    let tangent = cross(alongV, normal);
+    let other = cross(normal, alongU);
+    const side = Math.sign(dot(alongU, tangent));
+    const size = Math.max(dot(tangent, tangent), dot(other, other));
+    if (!side || !(size > 0)) return;
+    const scale = side / Math.sqrt(size);
+    const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x - other[axis] * scale * y + normal[axis] * z);
+    const length = Math.hypot(...turned);
+    if (!(length > 0)) return;
+    for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
+  }
+
   // With `mirrorLevel`, nothing is drawn: the scene's light is returned as a mirror lying level at that height shows
   // it from the view, pixel for pixel, with how much of each pixel its surfaces cover.
   // With `sight` too, the light is instead what shows through water lying at that height: only what is below it,
@@ -1418,39 +1452,6 @@ export function createGraphics(shapeFilmText, skyTable) {
       nearest = new Float64Array(width * height).fill(-Infinity);
       owner = new Int32Array(width * height).fill(-1);
       varying = new Float32Array(width * height * 5);
-    }
-    // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
-    // spans an area both on the surface and in the texture.
-    function reliefFrame(points, uvs, part) {
-      for (let index = 1; index < points.length - 1; index++) {
-        const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
-        const [u1, v1, u2, v2] = [uvs[index][0] - uvs[0][0], uvs[index][1] - uvs[0][1], uvs[index + 1][0] - uvs[0][0], uvs[index + 1][1] - uvs[0][1]];
-        const area = u1 * v2 - u2 * v1;
-        if (Math.abs(area) < 1e-12) continue;
-        return {
-          alongU: e1.map((value, axis) => (value * v2 - e2[axis] * v1) / area),
-          alongV: e1.map((value, axis) => (e2[axis] * u1 - value * u2) / area),
-          map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft, repeat: part.normalRepeat,
-        };
-      }
-      return undefined;
-    }
-    // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
-    // its v (the image's up), blue out of the surface: the tangent space glTF uses.
-    function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod) {
-      readTexel(texel, map, pixels, u, v, soft, lod);
-      const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
-      // The two directions across the surface in which u and v grow fastest, square to the shading normal.
-      let tangent = cross(alongV, normal);
-      let other = cross(normal, alongU);
-      const side = Math.sign(dot(alongU, tangent));
-      const size = Math.max(dot(tangent, tangent), dot(other, other));
-      if (!side || !(size > 0)) return;
-      const scale = side / Math.sqrt(size);
-      const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x - other[axis] * scale * y + normal[axis] * z);
-      const length = Math.hypot(...turned);
-      if (!(length > 0)) return;
-      for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
     }
     // Keeps, for each pixel, the nearest face with its interpolated normal and texture position.
     function plot(a, b, c, record) {
@@ -2410,7 +2411,7 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
-  function surfaceShader(light, covers = []) {
+  function surfaceShader(light, covers = [], tracing = false) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
     // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
@@ -2655,6 +2656,10 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
     };
     shade.tone = tone;
+    if (tracing) shade.rays = {
+      sun, sky, ground, skyAt, image: image?.[0], backgroundLevel: light.image?.blur ? shineLevel(light.image.blur) : 0,
+      lamps, lampLight, toLamp, haze, fogAmount,
+    };
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
     shade.backdrop = (out, x, y, z) => {
       skyAt(out, x, y, z, light.image.blur ? shineLevel(light.image.blur) : 0);
@@ -2688,7 +2693,22 @@ export function createGraphics(shapeFilmText, skyTable) {
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.kind === 'media') surface.picture(scene.picture);
     else if (scene.kind === 'scene3d') {
-      if (scene.view.lens) {
+      if (scene.tracing) {
+        if (!traceScene) throw new Error('Path tracing needs the film renderer.');
+        traceScene(surface, scene, {
+          faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
+          sample(out, map, u, v, part) {
+            tiling = part.repeat;
+            readTexel(out, map, texturePixels(map), u, v, part.soft);
+          },
+          reliefFrame,
+          relief(normal, frame, u, v, part) {
+            const times = frame.repeat;
+            tiling = times ? [times * (part.repeat?.[0] ?? 1), times * (part.repeat?.[1] ?? 1)] : part.repeat;
+            bend(normal, frame, u, v, still);
+          },
+        });
+      } else if (scene.view.lens) {
         const frame = exposure(surface.width, surface.height);
         const lighting = {};
         for (const view of apertureViews(scene.view)) {

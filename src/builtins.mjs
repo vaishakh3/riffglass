@@ -381,6 +381,10 @@ export const methods = {
     interpolated: { params: [parameter('maxDistance', 'Length', 2), parameter('camera', 'Bool', true)], result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
+    pathTraced: { params: [
+      parameter('samples', 'Int', 32), parameter('bounces', 'Int', 3), parameter('seed', 'Int', 0),
+      parameter('clamp', 'Float', 0), parameter('denoise', 'Bool', false),
+    ], result: 'Clip' },
     withLens: { params: [
       parameter('aperture', 'Length'), parameter('focus', 'Length', 0), parameter('samples', 'Int', 16), parameter('blades', 'Int', 0),
       parameter('smooth', 'Bool', true),

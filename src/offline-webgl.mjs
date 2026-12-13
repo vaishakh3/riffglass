@@ -287,6 +287,7 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
           }
           return { captionTile: ids.get(row.tile) };
         }
+        if (shots.some(scene => scene.tracing)) throw new Diagnostic('RG408', 'Path-traced clips require the software film renderer.');
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
           view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),

@@ -1,0 +1,201 @@
+// Offline, deterministic light transport for Riffglass scene and take clips.
+// The index and material tables hold immutable rest meshes weakly. Camera,
+// world placements, light sources and sample accumulators belong to a frame.
+import { rayScene } from './ray-scene.mjs';
+import { along, camera, dot, length, luminance, samples, scale } from './path-sampling.mjs';
+import { materialAt, response, scatter } from './path-materials.mjs';
+import { emitters, environment, weight } from './path-lights.mjs';
+import { denoise, guideBuffer, record } from './path-filter.mjs';
+
+// Included in the video cache fingerprint and the static playground.
+export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
+
+const geometry = new WeakMap();
+const margin = p => 1e-7 + 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
+const black = [0, 0, 0];
+
+function accumulate(result, throughput, source, f, gain) {
+  for (let i = 0; i < 3; i++) result[i] += throughput[i] * source[i] * (f ? f[i] : 1) * gain;
+}
+
+function integrator(scene, tools, forward, sequence) {
+  const { light, tracing } = scene;
+  const { cast, instances } = rayScene(scene.objects, tools.faces, geometry);
+  const panes = instances.some(({ mesh }) => mesh.parts.some(part => part.opacity < 1));
+  const { rays } = tools.shader;
+  const ambient = environment(rays, light);
+  const area = emitters(instances, tools);
+  const blockers = {}, hit = {};
+  let extra;
+
+  // A stochastic cover test lets the same opacity affect camera, indirect
+  // and shadow rays without an exponential tree of reflected paths.
+  function intersect(origin, direction, near, far, out) {
+    if (!panes) return cast(origin, direction, near, far, out);
+    const record = out ?? blockers;
+    while (near < far) {
+      const distance = cast(origin, direction, near, far, record);
+      if (distance >= far) return far;
+      const opacity = record.instance.mesh.parts[record.triangle].opacity;
+      if (opacity === undefined || sequence.extra(extra++) < opacity) return distance;
+      near = distance + margin(origin);
+    }
+    return far;
+  }
+
+  // In Riffglass one unit of sun or lamp makes a white, normal-facing
+  // Lambertian reflector return one unit. Its incident irradiance is pi.
+  function direct(result, throughput, s, p, epsilon, direction, radiance, reach, gain, pdf) {
+    const f = response(s, direction);
+    if (!f || !(reach > epsilon)) return;
+    const far = reach - epsilon;
+    if (intersect(p, direction, epsilon, far) < far) return;
+    if (pdf !== undefined) gain *= weight(pdf, f[3]) / pdf;
+    accumulate(result, throughput, radiance, f, gain);
+  }
+
+  return function integrate(ray, guide) {
+    let { origin, direction } = ray;
+    let near = 0.05 / dot(direction, forward);
+    let far = 50000 / dot(direction, forward);
+    let previousPdf = 0, openness = 1;
+    const result = [0, 0, 0], throughput = [1, 1, 1];
+    extra = 1;
+    for (let depth = 0; ; depth++) {
+      const distance = intersect(origin, direction, near, far, hit);
+      if (distance === far) {
+        if (!depth) {
+          if (!light.image?.shown) return undefined;
+          return ambient.backdrop(direction);
+        }
+        if (ambient.active) {
+          const share = weight(previousPdf, ambient.density(direction));
+          accumulate(result, throughput, ambient.radiance(direction), undefined, share * openness);
+        }
+        break;
+      }
+      if (area) accumulate(result, throughput, area.hit(hit, direction, distance, previousPdf), undefined, 1);
+      // Even the last vertex connects a BSDF sample to the environment or
+      // an emitter. No extra reflected light is evaluated after this test.
+      if (depth > tracing.bounces) break;
+      const eye = scale(direction, -1);
+      const s = materialAt(hit, eye, tools);
+      const p = along(origin, direction, distance);
+      if (!depth) {
+        guide.depth = distance * dot(direction, forward);
+        guide.normal = s.normal;
+        guide.albedo = s.albedo;
+      }
+      if (s.dark) break;
+      const epsilon = margin(p);
+      const lane = depth * 5 + 2;
+      if (light.sunStrength > 0) direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI);
+      for (const lamp of rays.lamps) {
+        const share = rays.lampLight(lamp, p);
+        if (share > 0) {
+          const reach = length([lamp.at[0] - p[0], lamp.at[1] - p[1], lamp.at[2] - p[2]]);
+          direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share);
+        }
+      }
+      if (!ambient.active && !area && depth === tracing.bounces) break;
+      const [whichLight, whichSky] = sequence.pair(lane);
+      if (area) {
+        const [a, b] = sequence.pair(lane + 1);
+        const source = area.sample(p, whichLight, a, b);
+        if (source?.pdf > 0) direct(result, throughput, s, p, epsilon, source.direction, source.radiance, source.distance, 1, source.pdf);
+      }
+      if (ambient.active && ambient.sample && s.open) {
+        const [a, b] = sequence.pair(lane + 2);
+        const source = ambient.sample(whichSky, a, b);
+        if (source.pdf > 0) direct(result, throughput, s, p, epsilon, source.direction, source.radiance, Infinity, s.open, source.pdf);
+      }
+      const [choice, roulette] = sequence.pair(lane + 3);
+      const [u, v] = sequence.pair(lane + 4);
+      direction = scatter(s, choice, u, v);
+      const f = response(s, direction);
+      if (!f || !(f[3] > 0)) break;
+      previousPdf = f[3];
+      openness = s.open;
+      for (let channel = 0; channel < 3; channel++) throughput[channel] *= f[channel] / previousPdf;
+      if (depth >= 3) {
+        const survive = Math.min(0.95, Math.max(throughput[0], throughput[1], throughput[2]));
+        if (roulette >= survive) break;
+        for (let channel = 0; channel < 3; channel++) throughput[channel] /= survive;
+      }
+      origin = p;
+      near = epsilon;
+      far = Infinity;
+    }
+    return result;
+  };
+}
+
+export function transport(scene, width, height, tools) {
+  const { view, tracing, light } = scene;
+  const basis = tools.cameraBasis(view);
+  const sequence = samples(tracing);
+  const primary = camera(view, basis, width, height);
+  const path = integrator(scene, tools, basis.forward, sequence);
+  const count = width * height;
+  const rgb = new Float32Array(count * 3), coverage = new Float32Array(count);
+  const guides = tracing.denoise ? guideBuffer(count) : undefined;
+  const displayFog = light.fog?.space === 'display' && new Float32Array(count);
+  const { haze, fogAmount } = tools.shader.rays;
+  const guide = {};
+  for (let i = 0; i < count; i++) {
+    const x = i % width, y = Math.floor(i / width);
+    let hits = 0;
+    for (let k = 0; k < tracing.samples; k++) {
+      sequence.begin(i, k);
+      guide.depth = 0;
+      const ray = primary(x, y, sequence, tracing.samples === 1);
+      const color = path(ray, guide);
+      if (!color) continue;
+      hits++;
+      if (tracing.clamp) {
+        const brightest = Math.max(color[0], color[1], color[2]);
+        if (brightest > tracing.clamp) for (let c = 0; c < 3; c++) color[c] *= tracing.clamp / brightest;
+      }
+      if (haze && guide.depth) {
+        const amount = fogAmount(guide.depth);
+        if (displayFog) displayFog[i] += amount;
+        else if (light.fog.space === 'srgb') {
+          for (let c = 0; c < 3; c++) color[c] = tools.toLinear(tools.srgb(color[c]) * (1 - amount) + haze[c] * amount);
+        } else for (let c = 0; c < 3; c++) color[c] += (haze[c] - color[c]) * amount;
+      }
+      for (let c = 0; c < 3; c++) rgb[3 * i + c] += color[c];
+      if (guides) record(guides, i, guide, luminance(color), hits);
+    }
+    coverage[i] = hits / tracing.samples;
+    if (!hits) continue;
+    if (displayFog) displayFog[i] /= hits;
+    for (let c = 0; c < 3; c++) rgb[3 * i + c] /= hits;
+  }
+  return { rgb: guides ? denoise(rgb, guides, coverage, width, height) : rgb, coverage, displayFog };
+}
+
+export function traceScene({ width, height, pixels }, scene, tools) {
+  const { light } = scene;
+  const { rgb, coverage, displayFog } = transport(scene, width, height, tools);
+  const background = tools.rgba(scene.background).slice(0, 3).map(code => tools.linear[code]);
+  const exposure = light.exposure ?? 1;
+  const glare = light.bloom && new Float32Array(rgb.length);
+  for (let i = 0; i < rgb.length; i++) {
+    rgb[i] *= exposure;
+    if (glare) glare[i] = rgb[i] * coverage[Math.floor(i / 3)];
+  }
+  const spill = glare && tools.bloom(glare, width, height, light.bloom.threshold);
+  const fog = displayFog && tools.shader.rays.haze.map(tools.srgb);
+  for (let i = 0; i < width * height; i++) {
+    const j = 3 * i;
+    const added = spill ? scale([spill[j], spill[j + 1], spill[j + 2]], light.bloom.strength) : black;
+    const color = tools.shader.tone([rgb[j] + added[0], rgb[j + 1] + added[1], rgb[j + 2] + added[2]]);
+    for (let c = 0; c < 3; c++) {
+      let lit = color[c];
+      if (displayFog) lit = tools.toLinear(tools.srgb(lit) * (1 - displayFog[i]) + fog[c] * displayFog[i]);
+      const value = lit * coverage[i] + (background[c] + added[c]) * (1 - coverage[i]);
+      pixels[4 * i + c] = Math.round(Math.min(255, Math.max(0, tools.srgb(value))));
+    }
+    pixels[4 * i + 3] = 255;
+  }
+}

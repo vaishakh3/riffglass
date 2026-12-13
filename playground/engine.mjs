@@ -1,6 +1,7 @@
 import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
+import { traceScene } from '../src/path-tracer.mjs';
 import { createGlb } from '../src/glb.mjs';
 import { importGlb, importGlbViews } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
@@ -65,7 +66,7 @@ function stored(bytes) {
 }
 
 const core = createCore();
-const graphics = createGraphics();
+const graphics = createGraphics(undefined, undefined, traceScene);
 const glb = createGlb({ Buffer: Bytes, deflate: stored, graphics, core, weights, rotationTracks, version: 'playground' });
 // The page hands over its WebGL canvas once; software pictures go back to it as pixels.
 let stage;
@@ -194,7 +195,7 @@ function meshScene(mesh) {
 
 const [flatWidth, flatHeight] = [480, 270];
 function paint(sample) {
-  if (sample.kind === 'scene3d' && stage) {
+  if (sample.kind === 'scene3d' && !sample.tracing && stage) {
     stage.render(sample);
     return { lit: true };
   }

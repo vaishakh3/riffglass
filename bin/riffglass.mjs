@@ -372,8 +372,12 @@ try {
           const target = project.target(name);
           if (values.check) {
             const result = estimateRender(prepareRender(project, target, settings), settings);
-            const work = result.work ? `${result.width}×${result.height} · ${result.work.frames} frames · ${result.work.subframes} scene samples · ${result.work.rasterPixels} raster pixels` :
-              `${result.tracks} WAV tracks · ${result.sampleRange[1] - result.sampleRange[0]} sample frames`;
+            const count = (value, label) => `${value} ${label}${value === 1 ? '' : 's'}`;
+            const work = result.work ? [
+              `${result.width}×${result.height}`, count(result.work.frames, 'frame'), count(result.work.subframes, 'scene sample'),
+              count(result.work.rasterPixels, 'raster pixel'), ...(result.work.lensViews ? [count(result.work.lensViews, 'lens view')] : []),
+              ...(result.work.primaryRays ? [count(result.work.primaryRays, 'primary ray')] : []),
+            ].join(' · ') : `${count(result.tracks, 'WAV track')} · ${count(result.sampleRange[1] - result.sampleRange[0], 'sample frame')}`;
             report(result, `${result.target} · ${work}`);
             break;
           }

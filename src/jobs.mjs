@@ -199,6 +199,14 @@ export function prepareRender(project, item, options = {}) {
   return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
 }
 
+// If the entire requested range uses the CPU, even a WebGL request should
+// work on a machine without Chrome and reuse the same verified PNGs.
+function onlyTraced({ timeline, first, last, fps }) {
+  return timeline.segments.every(({ clip, start, end }) => clip.tracing ||
+    core.compare(end, core.frameTime(first, fps)) <= 0 ||
+    core.compare(start, core.frameTime(last - 1, fps)) > 0);
+}
+
 export function estimateRender(prepared, options = {}) {
   const { plan, timeline, fps, details, first, last, layout, width, height } = prepared;
   const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
@@ -215,26 +223,31 @@ export function estimateRender(prepared, options = {}) {
   const subframes = count * quality.temporal;
   // Each exposure stays inside one edit on every visible track, so counting lens
   // views is proportional to the number of edits, even for a feature-length film.
-  let lensViews = 0;
+  let lensViews = 0, primaryRays = 0;
   let rasterPixels = subframes * quality.rasterSize[0] * quality.rasterSize[1];
-  function countLenses(track, origin, w, h) {
+  function countSamples(track, origin, w, h) {
     const boundary = time => Math.min(last, Math.max(first, Number(core.ceil(core.mul(core.add(origin, time), fps)))));
     for (const { start, end, clip } of track.segments) {
-      if (!clip.lens) continue;
+      if (!clip.lens && !clip.tracing) continue;
       const samples = (boundary(end) - boundary(start)) * quality.temporal;
+      if (clip.tracing) {
+        // A single ray samples both the pixel footprint and the pupil.
+        primaryRays += samples * w * h * clip.tracing.samples;
+        continue;
+      }
       lensViews += samples * clip.lens.samples;
       rasterPixels += samples * (clip.lens.samples - 1) * w * h;
     }
     for (const { start, opacity, rectangle, track: inset } of track.overlays) {
       if (!opacity) continue;
       const { width, height } = graphics.layerBounds(rectangle, w, h);
-      if (width > 0 && height > 0) countLenses(inset, core.add(origin, start), width, height);
+      if (width > 0 && height > 0) countSamples(inset, core.add(origin, start), width, height);
     }
   }
-  countLenses(timeline, core.zero, ...quality.rasterSize);
-  return { ...base, ...details, layout, renderer: options.renderer ?? 'software',
+  countSamples(timeline, core.zero, ...quality.rasterSize);
+  return { ...base, ...details, layout, renderer: onlyTraced(prepared) ? 'software' : options.renderer ?? 'software',
     kind: options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
-    work: { frames: count, subframes, ...(lensViews && { lensViews }), rasterPixels, rgbaBytes: count * width * height * 4 },
+    work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), rasterPixels, rgbaBytes: count * width * height * 4 },
     ...(options.frame !== undefined && { sampleTimes: frameExposure(timeline, fps, quality)(first).map(core.show) }),
   };
 }
@@ -681,6 +694,7 @@ export async function renderWebGL(project, item, options = {}) {
 }
 
 export async function renderPreparedWebGL(project, prepared, options = {}) {
+  if (onlyTraced(prepared)) return { ...renderPrepared(project, prepared, options), browserStarted: false };
   const { first, last, width, height } = prepared;
   const { quality } = prepared.details;
   const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null]));
@@ -721,7 +735,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
       }
       const scenes = job.exposure(index).map(time => prepared.timeline.sample(time));
       const kind = scenes[0].kind;
-      if (scenes.every(scene => scene.kind === kind && (kind === 'scene3d' ||
+      if (scenes.every(scene => scene.kind === kind && ((kind === 'scene3d' && !scene.tracing) ||
           (kind === 'race' && !graphics.requiresSoftwareRace(scene.game))))) {
         if (batch.length && batch[0].scenes[0].kind !== kind) await flush();
         batch.push({ index, scenes });

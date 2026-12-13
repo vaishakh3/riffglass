@@ -52,6 +52,8 @@ The software renderer and WebGL draw the same picture from the same source, so a
 
 [![Tidemark on Caldera Strait](docs/examples/tidemark/opening.jpg)](docs/examples/tidemark/README.md)
 
+[Atelier](docs/examples/atelier.rg) lights a studio with a single emissive panel. The [film path tracer](docs/path-tracing.md) follows the light between the walls, brass and painted surfaces. It also works on a recorded 3D game.
+
 [Meridian](docs/examples/meridian.rg) is a four-second study of a moving brass orrery. Its [lens and focus controls](docs/render-quality.md) work on animated scenes and recorded 3D games. The camera sees behind foreground edges as it moves across the aperture.
 
 ## Measured against Three.js

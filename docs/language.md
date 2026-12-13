@@ -617,6 +617,8 @@ The available rig profile covers rigid meshes and static socket positions. When 
 
 ### Timeline sampling
 
+A lit 3D shot or recorded stage window can call [`.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false)`](path-tracing.md) for indirect lighting, emissive area lights and reflections. Apply this setting before editing the clip into a sequence.
+
 Timeline sequences concatenate clips. Clip boundaries are half-open. Output frame index `i` starts at `i / fps`. The output frame count is the ceiling of timeline length times fps. Frame requests are absolute, so repeated or out-of-order requests sample the same state. Audio cues derive from immutable events. An audio boundary uses the floor of seconds times 48,000, and range assembly preserves cue phase at the split.
 
 ## Delivery profiles

@@ -20,6 +20,10 @@ Use `--size 1280x720` for custom dimensions. With no sizing option, render uses 
 
 The JSON estimate gives the half-open frame range, output settings, scene evaluation count (`work.subframes`), and `work.rasterPixels` across all subframes before cache reuse. `work.rgbaBytes` is the uncompressed size of the final picture sequence. A `--frame` estimate includes every exact exposure timestamp as a rational number of seconds. Time depends on the project, machine, and encoder. At 1080p with 2× spatial and four shutter samples, the 150-frame Kinetic Signal edit uses 600 scene evaluations and **4,976,640,000 raster pixels**, 16× the single-sample workload.
 
+## Light bouncing between objects
+
+Use [path tracing](path-tracing.md) to let an emissive panel light a room or to reflect one moving object in another. A scene shot or a captured 3D window can opt in with `.pathTraced(samples = 32, bounces = 3)`. Its ray budget includes the aperture. Preflight reports primary rays separately from raster lens views.
+
 ## Depth of field
 
 ![A sharp enamel moon in front of the dial at the start of Meridian](examples/meridian.jpg)
