@@ -1,9 +1,10 @@
 // The guides live only for the current frame. No history is read, including
 // across cuts, so a seek and a sequential render see the same neighbourhood.
-export function guideBuffer(count, allocate) {
+export function guideBuffer(count, allocate, lens = false) {
   return {
     normal: allocate(count * 3), albedo: allocate(count * 3),
     inverseDepth: allocate(count), mean: allocate(count), variance: allocate(count),
+    ...(lens && { depthVariance: allocate(count), directionVariance: allocate(count) }),
   };
 }
 
@@ -14,11 +15,20 @@ export function record(g, i, sample, brightness, n) {
   // of a single path. The first path cannot supply a variance estimate.
   if (n > 1) g.variance[i] = (g.variance[i] * (n - 2) + change * (brightness - g.mean[i]) / (n - 1)) / n;
   const inv = sample.depth ? 1 / sample.depth : 0;
-  g.inverseDepth[i] += (inv - g.inverseDepth[i]) / n;
+  const delta = inv - g.inverseDepth[i];
+  g.inverseDepth[i] += delta / n;
+  if (g.depthVariance && n > 1) {
+    g.depthVariance[i] = (g.depthVariance[i] * (n - 2) + delta * (inv - g.inverseDepth[i]) / (n - 1)) / n;
+  }
   for (let c = 0; c < 3; c++) {
     const j = i * 3 + c;
     g.normal[j] += ((inv ? sample.normal[c] : 0) - g.normal[j]) / n;
     g.albedo[j] += ((inv ? sample.albedo[c] : 0) - g.albedo[j]) / n;
+  }
+  if (g.directionVariance && n > 1) {
+    const j = 3 * i;
+    const squared = g.normal[j] ** 2 + g.normal[j + 1] ** 2 + g.normal[j + 2] ** 2;
+    g.directionVariance[i] = Math.max(0, 1 - squared) / (n - 1);
   }
 }
 
@@ -27,6 +37,14 @@ function distance(a, i, j) {
   return x * x + y * y + z * z;
 }
 const brightness = (a, i) => 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
+
+// At a wide aperture a pixel alternates between different surfaces.
+// Don't interpret the sampling error of its mean normal and inverse
+// depth as fine detail. On a single plane both variances approach zero.
+function orientation(g, i, j, factor) {
+  const variance = g.directionVariance ? g.directionVariance[i] + g.directionVariance[j] : 0;
+  return factor * distance(g.normal, 3 * i, 3 * j) / (1 + 3 * factor * variance);
+}
 
 // Edge-aware à trous filtering. Keep silhouettes, normal discontinuities,
 // material boundaries and bright specular details out of adjacent pixels.
@@ -43,7 +61,7 @@ export function denoise(src, g, coverage, width, height) {
       const j = i + dy * width + dx;
       if (x + dx < 0 || x + dx >= width || j < 0 || j >= coverage.length || !coverage[j]) continue;
       const spatial = (dx ? 1 : 2) * (dy ? 1 : 2);
-      const weight = spatial * Math.exp(-16 * distance(g.normal, 3 * i, 3 * j) - 12 * distance(g.albedo, 3 * i, 3 * j));
+      const weight = spatial * Math.exp(-orientation(g, i, j, 16) - 12 * distance(g.albedo, 3 * i, 3 * j));
       total += weight;
       deviations += weight * Math.sqrt(Math.max(0, g.variance[j]));
     }
@@ -63,9 +81,14 @@ export function denoise(src, g, coverage, width, height) {
           if ((!dx && !dy) || x + dx < 0 || x + dx >= width) continue;
           const j = i + dx + width * dy;
           if (!coverage[j]) continue;
-          const d = j * 3, depthChange = (depth - g.inverseDepth[j]) / Math.max(depth, g.inverseDepth[j], 1e-6);
-          const separation = 48 * distance(g.normal, a, d) + 22 * distance(g.albedo, a, d)
-            + 1200 * depthChange * depthChange / step + 8 * Math.abs(coverage[j] - coverage[i]);
+          const d = j * 3, depthScale = Math.max(depth, g.inverseDepth[j], 1e-6);
+          const depthChange = (depth - g.inverseDepth[j]) / depthScale;
+          // Mixing two depths through the lens also changes mean albedo.
+          // Keep the paint gate at full strength on in-focus surfaces.
+          const varianceZ = g.depthVariance ? Math.max(0, g.depthVariance[i] + g.depthVariance[j]) / (depthScale * depthScale) : 0;
+          const separation = orientation(g, i, j, 48) + 22 * distance(g.albedo, a, d) / (1 + 1400 * varianceZ)
+            + 1200 * depthChange * depthChange / (step + 4800 * varianceZ)
+            + 8 * Math.abs(coverage[j] - coverage[i]);
           if (separation > 14) continue;
           const delta = center - brightness(src, d);
           const variance = 1e-6 + (3 * g.variance[i] + 2 * g.variance[j] + 4 * local[i] + 2 * local[j]) / step;

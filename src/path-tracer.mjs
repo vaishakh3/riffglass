@@ -200,7 +200,7 @@ const floats = size => new Float32Array(size);
 export function pathBuffer(scene, count, allocate = floats) {
   return {
     rgb: allocate(count * 3), coverage: allocate(count),
-    guides: scene.tracing.denoise ? guideBuffer(count, allocate) : undefined,
+    guides: scene.tracing.denoise ? guideBuffer(count, allocate, scene.view.lens) : undefined,
     displayFog: scene.light.fog?.space === 'display' ? allocate(count) : undefined,
   };
 }

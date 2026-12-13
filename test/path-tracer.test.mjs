@@ -359,3 +359,33 @@ test('variance guidance removes noise on flat surfaces without crossing an albed
     }
   }
 });
+
+test('a lens can average noisy mixtures of two depths while retaining a sharp in-focus material edge', async () => {
+  const { denoise, guideBuffer, record } = await import('../src/path-filter.mjs');
+  const { hash32 } = await import('../src/path-sampling.mjs');
+  const width = 48, height = 24, count = width * height;
+  const g = guideBuffer(count, size => new Float32Array(size), true);
+  const rgb = new Float32Array(3 * count), coverage = new Float32Array(count).fill(1);
+  for (let i = 0; i < count; i++) {
+    const x = i % width;
+    for (let k = 1; k <= 24; k++) {
+      const mixed = x < 24;
+      const leaf = mixed ? hash32(i * 24 + k) < 2 ** 31 : x < 36;
+      const value = leaf ? 0.8 : 0.1;
+      const sample = {
+        depth: mixed ? (leaf ? 1.2 : 4) : 2, normal: mixed && leaf ? [1, 0, 0] : [0, 0, 1],
+        albedo: [value, value, value],
+      };
+      record(g, i, sample, value, k);
+      for (let c = 0; c < 3; c++) rgb[3 * i + c] += value / 24;
+    }
+  }
+  const previous = denoise(rgb.slice(), { ...g, depthVariance: undefined, directionVariance: undefined }, coverage, width, height);
+  const filtered = denoise(rgb.slice(), g, coverage, width, height);
+  const error = pixels => pixels.reduce((sum, value, i) => sum + (i % (3 * width) < 3 * 20 ? (value - 0.45) ** 2 : 0), 0);
+  assert.ok(error(filtered) < 0.35 * error(previous));
+  for (let y = 0; y < height; y++) {
+    assert.ok(filtered[(y * width + 35) * 3] > 0.798);
+    assert.ok(filtered[(y * width + 36) * 3] < 0.102);
+  }
+});
