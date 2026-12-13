@@ -128,6 +128,7 @@ function integrator(scene, tools, forward, sequence, total) {
         guide.depth = distance * dot(direction, forward);
         guide.normal = s.normal;
         guide.albedo = s.albedo;
+        guide.object = hit.instance.id;
       }
       const epsilon = margin(p);
       if (s.glass && sequence.extra(-1000 - depth * 32 - (optics?.crossings ?? 0)) < s.glass.amount * (1 - s.metal)) {
@@ -210,7 +211,7 @@ export function pathBuffer(scene, count, allocate = floats) {
 // An exposure can span several poses. Carry sums and the guide statistics
 // in the same buffers across shutter slots. Normalise only after the last
 // slot so bright lights, glow and the tone curve resolve once per exposure.
-export function pathSampler(scene, width, height, tools, { rgb, coverage, guides, displayFog }, slot = 0, slots = 1) {
+export function pathSampler(scene, width, height, tools, { rgb, coverage, guides, displayFog, passes }, slot = 0, slots = 1) {
   const { view, tracing, light } = scene;
   const basis = tools.cameraBasis(view);
   const total = tracing.samples * slots;
@@ -244,6 +245,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
         }
         for (let c = 0; c < 3; c++) rgb[3 * i + c] += color[c];
         if (guides) record(guides, i, guide, luminance(color), hits);
+        if (passes && guide.depth) passes.add(i, guide);
       }
       if (slot + 1 < slots) {
         coverage[i] = hits;

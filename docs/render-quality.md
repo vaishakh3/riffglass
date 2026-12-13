@@ -24,6 +24,8 @@ The JSON estimate gives the half-open frame range, output settings, scene evalua
 
 Use [path tracing](path-tracing.md) to let an emissive panel light a room or to reflect one moving object in another. A scene shot or a captured 3D window can opt in with `.pathTraced(samples = 32, bounces = 3)`. Its ray budget includes the aperture. Preflight reports primary rays separately from raster lens views.
 
+For compositing, [`--exr`](path-tracing.md#linear-openexr-plates) writes linear 32-bit float plates from traced shots. `--passes` also records depth, normals, albedo and Cryptomatte.
+
 ## Depth of field
 
 ![A sharp enamel moon in front of the dial at the start of Meridian](examples/meridian.jpg)

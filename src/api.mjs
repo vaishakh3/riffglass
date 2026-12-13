@@ -1,6 +1,8 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
 import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
+import { plateExr } from './film-plate.mjs';
+import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
@@ -44,9 +46,12 @@ export function openProject(directory) {
       const plan = project.plan(target);
       const timeline = core.timeline(plan.value);
       const frames = Number(core.ceil(core.mul(timeline.duration, plan.fps)));
-      const scene = (index, width, height) => {
+      const checkFrame = (index, width, height) => {
         if (!Number.isInteger(index) || index < 0 || index >= frames) throw new Diagnostic('RG405', `Frame ${index} is outside 0 to ${frames - 1}.`);
         if (![width, height].every(side => Number.isInteger(side) && side >= 1 && side <= 8192)) throw new Diagnostic('RG405', 'Choose a width and height from 1 to 8192 pixels.');
+      };
+      const scene = (index, width, height) => {
+        checkFrame(index, width, height);
         return timeline.sample(core.frameTime(index, plan.fps));
       };
       return {
@@ -60,6 +65,12 @@ export function openProject(directory) {
           return { width, height, pixels: surface.pixels };
         },
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
+        frameExr(index, width, height, { spatial, temporal, shutter, passes = false } = {}) {
+          checkFrame(index, width, height);
+          const quality = pictureQuality({ spatial, temporal, shutter }, width, height);
+          const times = frameExposure(timeline, plan.fps, quality)(index);
+          return plateExr(timeline, times, width, height, quality, index, plan.fps, passes, graphics.rayTools);
+        },
         sound(sampleRate = 48_000) {
           if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192_000) throw new Diagnostic('RG405', 'Choose a sample rate from 8000 to 192000 Hz.');
           const wav = mixWav(timeline, sampleRate);

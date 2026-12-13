@@ -86,6 +86,9 @@ export interface Film {
   /** One frame drawn by the software renderer: straight RGBA, 8 bits a channel, rows from the top. No sound. */
   frame(index: number, width: number, height: number): { width: number; height: number; pixels: Uint8ClampedArray };
   framePng(index: number, width: number, height: number): Uint8Array;
+  /** Lossless scene-linear OpenEXR, associated alpha. Traced 3D shots without layers only. */
+  frameExr(index: number, width: number, height: number,
+    options?: { spatial?: 1 | 2; temporal?: number; shutter?: number; passes?: boolean }): Uint8Array;
   /** The whole film's mixed sound, each channel from -1 to 1, as the WAV delivery holds it (16 bits a sample). */
   sound(sampleRate?: number): { sampleRate: number; left: Float32Array; right: Float32Array };
   /** Writes the film (MP4 and WAV; needs FFmpeg) or only its sound into the project's build folder, as `riffglass render` does. */

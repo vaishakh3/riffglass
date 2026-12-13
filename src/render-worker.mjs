@@ -1,4 +1,4 @@
-// One worker of a film render: draws the frames it takes from a shared list and posts each as PNG bytes.
+// One worker of a film render: draws the frames it takes from a shared list and sends each encoded frame.
 import { workerData } from 'node:worker_threads';
 
 const { root, target, options, identity, missing, shared, port } = workerData;
@@ -17,7 +17,8 @@ try {
     while (!Atomics.load(shared, 2)) {
       const position = Atomics.add(shared, 1, 1);
       if (position >= missing.length) break;
-      const bytes = new Uint8Array(softwareFrame(prepared, exposure, missing[position]));
+      const encoded = softwareFrame(prepared, exposure, missing[position]);
+      const bytes = encoded.byteLength === encoded.buffer.byteLength ? encoded : new Uint8Array(encoded);
       send({ index: missing[position], bytes }, [bytes.buffer]);
     }
   }

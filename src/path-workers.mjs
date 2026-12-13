@@ -96,9 +96,11 @@ function parallel(scene, width, height, tools, count, target, slot, slots) {
 
 // The raw buffer is scene linear. A slot borrows the accumulated image only
 // when all workers on the previous slot have finished writing to it.
-export function traceExposure(scenes, width, height, rayTools, first = rayTools(scenes[0])) {
+export function traceExposure(scenes, width, height, rayTools, first = rayTools(scenes[0]), passes) {
   const slots = scenes.length;
-  const count = Math.min(...scenes.map(scene => pathConcurrency(scene, width * height)));
+  // A multi-layer plate keeps the exact sparse object histogram for all
+  // poses on one thread. Whole frames still run in parallel in the pool.
+  const count = passes ? 1 : Math.min(...scenes.map(scene => pathConcurrency(scene, width * height)));
   if (count > 1) {
     const target = pathBuffer(scenes[0], width * height, sharedFloats);
     for (let slot = 0; slot < slots; slot++) {
@@ -110,6 +112,7 @@ export function traceExposure(scenes, width, height, rayTools, first = rayTools(
     // all slots from zero in private memory, outside those workers' reach.
   }
   const target = pathBuffer(scenes[0], width * height);
+  if (passes) target.passes = passes;
   const worker = workerData?.kind === 'riffglass.frame-worker';
   for (let slot = 0; slot < slots; slot++) {
     const scene = scenes[slot];

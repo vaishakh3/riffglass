@@ -66,6 +66,8 @@ Options:
   --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
   --png-only             Save PNGs and WAV without encoding MP4
+  --exr                  Write scene-linear, full-float OpenEXR frames from traced 3D shots
+  --passes               Include Z, normals, albedo and six Cryptomatte IDs with --exr
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
   --stems                Include one sample-aligned WAV for each audio bus
   --loudness <LUFS>      Bring the film's sound to a programme loudness, -40 to -5 (for example -14)
@@ -120,6 +122,7 @@ try {
       version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
+      exr: { type: 'boolean' }, passes: { type: 'boolean' },
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
@@ -136,7 +139,7 @@ try {
   const [command, name, path] = positionals;
   const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
-    frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
+    exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
   };
   if (values.version) console.log(version);
@@ -147,7 +150,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
-    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
+    for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
         command === 'render' || (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
@@ -376,6 +379,7 @@ try {
             const work = result.work ? [
               `${result.width}×${result.height}`, count(result.work.frames, 'frame'), count(result.work.subframes, 'scene sample'),
               count(result.work.rasterPixels, 'raster pixel'), ...(result.work.lensViews ? [count(result.work.lensViews, 'lens view')] : []),
+              ...(result.work.channelBytes ? [count(result.work.channelBytes, 'uncompressed channel byte')] : []),
               ...(result.work.primaryRays ? [count(result.work.primaryRays, 'primary ray')] : []),
               ...(result.work.causticPhotons ? [count(result.work.causticPhotons, 'caustic photon')] : []),
             ].join(' · ') : `${count(result.tracks, 'WAV track')} · ${count(result.sampleRange[1] - result.sampleRange[0], 'sample frame')}`;

@@ -14,6 +14,7 @@ import { copyrightLine } from './credits.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
+import { exrChannels, plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
 const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
@@ -142,6 +143,10 @@ export function replay(project, name, path) {
 
 export function prepareRender(project, item, options = {}) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.passes && !options.exr) throw new Diagnostic('RG405', 'Use --passes with --exr.');
+  if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || options.renderer === 'webgl')) {
+    throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
+  }
   if (options.shot !== undefined && (options.frame !== undefined || options.range !== undefined)) {
     throw new Diagnostic('RG405', 'Choose one of a shot, a single frame or a frame range.');
   }
@@ -194,7 +199,17 @@ export function prepareRender(project, item, options = {}) {
   }
   const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height,
     ...(options.preset && { preset: options.preset }), quality };
-  const subtitleStreams = timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
+  if (options.exr) {
+    if (quality.rasterSize[0] * quality.rasterSize[1] > 9_000_000) throw new Diagnostic('RG405', 'An OpenEXR sample grid supports up to nine million raster pixels.');
+    const boundary = time => Number(core.ceil(core.mul(time, fps)));
+    const visible = ({ start, end }) => Math.max(first, boundary(start)) < Math.min(last, boundary(end));
+    if (timeline.segments.some(part => visible(part) && !part.clip.tracing) ||
+        timeline.overlays.some(part => part.opacity && visible(part))) {
+      throw new Diagnostic('RG405', 'OpenEXR needs a traced 3D shot without picture layers. Select a traced frame, shot or range.');
+    }
+    details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
+  }
+  const subtitleStreams = !options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
     encodeSubtitleSidecars(timeline.subtitles) : undefined;
   return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
 }
@@ -247,13 +262,57 @@ export function estimateRender(prepared, options = {}) {
   }
   countSamples(timeline, core.zero, ...quality.rasterSize);
   return { ...base, ...details, layout, renderer: onlyTraced(prepared) ? 'software' : options.renderer ?? 'software',
-    kind: options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
-    work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), ...(causticPhotons && { causticPhotons }), rasterPixels, rgbaBytes: count * width * height * 4 },
+    kind: details.plate ? 'openexr' : options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
+    work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), ...(causticPhotons && { causticPhotons }), rasterPixels,
+      ...(details.plate ? { channelBytes: count * width * height * details.plate.channels * 4 } : { rgbaBytes: count * width * height * 4 }) },
     ...(options.frame !== undefined && { sampleTimes: frameExposure(timeline, fps, quality)(first).map(core.show) }),
   };
 }
 
+// An OpenEXR sequence is already its own deliverable. Keep one copy of
+// each frame across single-frame, range, named-shot and full requests.
+function plateJob(project, prepared) {
+  const { plan, timeline, fps, layout, first, last, width, height, details, shot } = prepared;
+  const cacheKey = hash(JSON.stringify([plan.fingerprint, width, height, details.plate, details.quality]));
+  const folder = `build/${plan.item.path.slice(0, -4)}.exr/${cacheKey.slice(0, 24)}`;
+  const framePath = i => `${folder}/frame-${String(i).padStart(6, '0')}.exr`;
+  const outputs = new Map();
+  function cached(i) {
+    const path = framePath(i);
+    try {
+      const expected = project.read(path + '.sha256', 128).toString('utf8');
+      const descriptor = fileMetadata(fileInside(project.root, path));
+      if (descriptor?.sha256 !== expected) return false;
+      outputs.set(path.slice(6), descriptor);
+      return true;
+    } catch (error) {
+      if (error.code === 'RG402' || error.code === 'RG401') return false;
+      throw error;
+    }
+  }
+  function write(i, bytes) {
+    const path = framePath(i);
+    const sha256 = hash(bytes);
+    project.write(path, bytes);
+    project.write(path + '.sha256', sha256);
+    outputs.set(path.slice(6), { size: bytes.length, sha256 });
+  }
+  const exposure = frameExposure(timeline, fps, details.quality);
+  function finish() {
+    const manifest = `${folder}/${shot ? 'shot-' + shot + '-' : ''}${first}-${last}.manifest.json`;
+    const profile = { ...details, renderer: { backend: 'software' }, layout, kind: 'openexr', range: [first, last],
+      ...(shot && { shot }), sequence: folder, cacheKey };
+    const entries = [...outputs].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    project.write(manifest, provenance(plan, entries, profile));
+    const single = prepared.options.frame !== undefined;
+    return { ...profile, manifest, ...(single && { output: framePath(first), frame: first,
+      time: core.show(core.frameTime(first, fps)), sampleTimes: exposure(first).map(core.show) }) };
+  }
+  return { cached, write, finish, exposure };
+}
+
 function renderJob(project, prepared, options, renderer) {
+  if (prepared.details.plate) return plateJob(project, prepared);
   const { plan, timeline, fps, layout, first, last, width, height, details } = prepared;
   const { spatial, temporal, shutterDegrees } = details.quality;
   const sampled = spatial !== 1 || temporal !== 1;
@@ -623,16 +682,17 @@ export function renderPrepared(project, prepared, options = {}) {
   return { ...job.finish(), reusedFrames: last - first - missing.length };
 }
 
-// One frame of the film renderer as PNG bytes.
+// One frame of the software renderer as PNG or OpenEXR bytes.
 export function softwareFrame(prepared, exposure, index) {
   const { width, height, fps, timeline, details: { quality } } = prepared;
+  if (prepared.details.plate) return plateExr(timeline, exposure(index), width, height, quality, index, fps, prepared.details.plate.passes, graphics.rayTools);
   return quality.spatial > 1 || quality.temporal > 1 ? sampledPng(timeline, exposure(index), width, height, quality) :
     framePng(timeline.sample(core.frameTime(index, fps)), width, height);
 }
 
 // What must agree between two loads of a project for their frames to be the same pictures.
 export const renderIdentity = ({ plan, first, last, width, height, details }) =>
-  JSON.stringify([plan.fingerprint, first, last, width, height, details.quality]);
+  JSON.stringify([plan.fingerprint, first, last, width, height, details.quality, details.plate]);
 
 // Draws frames on several processor cores at once and hands each to `write` on this thread, in any order.
 // Each worker loads the project from disk; if what it loads is not this render (the project is held in memory
@@ -641,7 +701,14 @@ export const renderIdentity = ({ plan, first, last, width, height, details }) =>
 function drawTogether(project, prepared, missing, write) {
   const done = new Set();
   const asked = process.env.RIFFGLASS_RENDER_WORKERS;
-  const count = Math.min(missing.length >> 1, asked === undefined ? Math.min(8, availableParallelism() - 1) : Number(asked) || 0);
+  let count = Math.min(missing.length >> 1, asked === undefined ? Math.min(8, availableParallelism() - 1) : Number(asked) || 0);
+  if (prepared.details.plate) {
+    // Reserve space for pixel sums, auxiliary planes and a compressed
+    // buffer in transit as well as the worker's meshes and VM.
+    const bytes = 256_000_000 + prepared.width * prepared.height *
+      (16 * prepared.details.quality.spatial ** 2 + (prepared.details.plate.passes ? 64 : 0) + 12 * prepared.details.plate.channels);
+    count = Math.min(count, Math.floor((process.availableMemory?.() ?? 4_000_000_000) * 0.6 / bytes));
+  }
   if (count < 2 || !isMainThread) return done;
   // [0] counts progress updates and messages sent, [1] is the next position in `missing` to take, [2] is set to stop the workers.
   const shared = new Int32Array(new SharedArrayBuffer(12));

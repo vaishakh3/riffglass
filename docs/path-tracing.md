@@ -44,6 +44,29 @@ node bin/riffglass.mjs render Solstice --project citrus --preset 1080p --tempora
 
 The final command estimates the job. Remove `--check` to render all 120 frames. Budget hours on a multicore CPU for 5,971,968,000 camera paths plus secondary rays and 105,381,888 solar photons. Rerun with the same settings to reuse complete frames. Each shot uses three paths per pose and eight poses per frame. Try `--shot blossom` or `--shot solstice` to select one shot. The 16,112-triangle bottle can be built and loaded independently as `build/bottle.glb`.
 
+## Linear OpenEXR plates
+
+Export a frame or an entire shot for grading and compositing, including scenes captured from a game. No FFmpeg or display is required. The single-file JavaScript entry point is [`film.frameExr`](javascript-api.md).
+
+```sh
+node bin/riffglass.mjs render Solstice --project citrus --frame 66 --preset proxy --exr --passes --json
+node bin/riffglass.mjs render Solstice --project citrus --shot blossom --preset 1080p --temporal 8 --shutter 82 --exr --passes --check
+```
+
+Use `--exr` for scene-linear, associated RGBA. Add `--passes` for depth, guides and object mattes. The file uses single-part OpenEXR 2 scanlines with lossless ZIP compression. Every channel is a 32-bit float. The header includes Rec.709 primaries and D65 white, frame index and frame rate. A value above 1 is valid. Import as **linear sRGB** and apply the desired display transform once. In a Three.js consumer, set `EXRLoader` to `FloatType` to retain the full precision.
+
+| Channels | Interpretation |
+| --- | --- |
+| `R G B A` | Scene radiance before denoising, exposure, glow, grading, display fog, captions or titles. RGB is multiplied by the fraction of covered camera samples. Empty pixels are transparent black. A visible sky image or sun contributes to RGB and coverage. The scene's solid display background is omitted. Authored sample clamps and linear fog still apply. |
+| `Z` | Nearest visible camera-axis depth in metres, zero for no surface. Glass gives the distance to its first surface. |
+| `normal.X Y Z` | Normalized mean of world-space shading normals facing the incident ray. |
+| `albedo.R G B` | Mean linear base color at the first surface, including textures. Normal and albedo average surface hits only. |
+| `CryptoObject00` through `CryptoObject02` | Six ranked [Cryptomatte](https://github.com/Psyop/Cryptomatte) IDs and coverage fractions. The embedded manifest maps authored object names to stable hashes. Each layer holds two ID and coverage pairs, in RG and BA. Pick with a Cryptomatte node before color management or resizing. |
+
+A foreground window or bottle is the first object on a refracted ray. Coverage follows pixel jitter, aperture, shutter and stochastic opacity. A pixel spanning more than six objects records the six largest shares without normalizing their sum. An unlit, rasterized or visibly layered picture has no single traced plate. Select a compatible frame, range or named shot. Deliver the sound separately with `--audio-only`.
+
+`--check --json` reports `work.channelBytes` before compression and header overhead. Each 1080p frame is about 33 MB for RGBA or 191 MB for all passes. The returned `sequence` folder holds the numbered frames and SHA-256 records. Single-frame, range and shot requests share verified frames. The manifest lists the frame range, channels, source fingerprint and file checksums. A multi-pass frame accumulates all object hits on one thread. Distinct frames can still render concurrently.
+
 ## Clip controls
 
 Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false, photons = 0, radius = 0.03m, sunAngle = 0deg)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
