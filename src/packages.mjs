@@ -125,7 +125,7 @@ export function installPackages(directory) {
   return { output, dependencies: resolved };
 }
 
-export function lockedPackages(root, manifest, lock) {
+export function lockedPackages(root, manifest, lock, observeRead) {
   const expected = dependencies(manifest);
   if (lock?.format !== 1 || lock.toolchain !== toolchain ||
       !Array.isArray(lock.dependencies) || lock.dependencies.length !== expected.length ||
@@ -153,6 +153,7 @@ export function lockedPackages(root, manifest, lock) {
       if (error.code !== 'RG402') throw error;
       bad(`Locked package ${entry.name} is missing. Run riffglass deps or restore its pinned archive.`, location);
     }
+    observeRead?.(path, bytes);
     if ((archiveBytes += bytes.length) > 16 * 1024 * 1024) bad('Loaded package archives exceed 16 MiB.', location);
     if (hash(bytes) !== entry.sha256) bad(`Package ${entry.name} does not match the locked digest. Run riffglass deps.`, location);
     const actual = parseArchive(bytes, path, location);

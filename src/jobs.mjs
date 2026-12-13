@@ -141,7 +141,7 @@ export function replay(project, name, path) {
   return { target: name, ticks: race.snapshot().tick, digest: race.hashState(), finishTick: race.snapshot().finishTick };
 }
 
-export function prepareRender(project, item, options = {}) {
+export function prepareRender(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
   if (options.passes && !options.exr) throw new Diagnostic('RG405', 'Use --passes with --exr.');
   if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || options.renderer === 'webgl')) {
@@ -153,7 +153,7 @@ export function prepareRender(project, item, options = {}) {
   if (options.stems && !options.audioOnly && (options.frame !== undefined || options.range !== undefined)) {
     throw new Diagnostic('RG405', 'Stems need a full film or an audio-only delivery.');
   }
-  const plan = project.plan(item);
+  const plan = checkedPlan ?? project.plan(item);
   const timeline = core.timeline(plan.value);
   const { fps } = plan;
   const rate = core.asNumber(fps);

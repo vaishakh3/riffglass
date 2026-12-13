@@ -489,10 +489,14 @@ function projectCredits(manifest) {
 }
 
 export function loadProject(directory, sources = new Map(), {
-  overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic, packagePaths,
+  overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic, packagePaths, observeRead,
 } = {}) {
   const root = realpathSync(directory);
-  const get = (path, limit, location) => readProjectFile(root, path, limit, location);
+  const get = (path, limit, location) => {
+    const bytes = readProjectFile(root, path, limit, location);
+    observeRead?.(path, bytes);
+    return bytes;
+  };
   const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
   const lock = parseJson(get('riffglass.lock.json', 64_000), 'riffglass.lock.json');
   if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
@@ -508,7 +512,7 @@ export function loadProject(directory, sources = new Map(), {
       Object.entries(budgets).some(([name, limit]) => !budgetNames.includes(name) || !Number.isSafeInteger(limit) || limit < 1)) {
     throw new Diagnostic('RG403', `riffglass.json budgets accepts positive whole numbers for ${budgetNames.join(', ')}.`);
   }
-  const packages = lockedPackages(root, manifest, lock);
+  const packages = lockedPackages(root, manifest, lock, observeRead);
   let sourceBytes = 0;
   const program = compile(manifest.entry, (file, via) => {
     if (sources.size >= fileBudget) throw new Diagnostic('RG401', 'Project exceeds the compilation file limit.', via?.loc);

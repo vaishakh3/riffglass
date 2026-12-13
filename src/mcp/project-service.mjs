@@ -12,6 +12,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
+import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
 import { validateCommands } from '../game-recording.mjs';
 import { validateJob } from '../workspace-input.mjs';
@@ -67,8 +68,8 @@ export function projectService(directory) {
     return { path, text: bytes.toString('utf8'), sha256: hash(bytes) };
   }
 
-  function load(sources = new Map(), overlay) {
-    return loadProject(root, sources, { overlay, sourceBudget: 4 * 1024 * 1024, fileBudget: 512 });
+  function load(sources = new Map(), overlay, observeRead) {
+    return loadProject(root, sources, { overlay, observeRead, sourceBudget: 4 * 1024 * 1024, fileBudget: 512 });
   }
 
   // Ways to clear the project's current error, checked by compiling each one. `draft` replaces one file's saved text.
@@ -129,7 +130,31 @@ export function projectService(directory) {
     };
   }
 
-  function findTarget(name, fingerprint, project = load()) {
+  // Keep just the last inspected film. Verify the exact bytes consumed by
+  // that load, including sources, lockfile, installed archives and external
+  // assets. Modification times alone can miss an editor's atomic replace.
+  let film;
+  function remembered(name) {
+    if (film?.name !== name) return;
+    try {
+      for (const [path, { sha256, size }] of film.files) {
+        const digest = size <= 1_048_576 ? hash(readProjectFile(root, path, size)) :
+          fileMetadata(fileInside(root, path), size)?.sha256;
+        if (digest !== sha256) { film = undefined; break; }
+      }
+    } catch {
+      // Always use the normal compiler path for diagnostics.
+      film = undefined;
+    }
+    return film?.checked;
+  }
+
+  function findTarget(name, fingerprint, project) {
+    if (!project) {
+      const current = remembered(name);
+      if (current && (fingerprint === undefined || fingerprint === current.plan.fingerprint)) return current;
+      project = load();
+    }
     const item = project.target(name);
     const plan = project.plan(item);
     if (fingerprint !== undefined && plan.fingerprint !== fingerprint) {
@@ -189,7 +214,16 @@ export function projectService(directory) {
 
   function inspect(target) {
     const sources = new Map();
-    const { project, item, plan } = findTarget(target, undefined, load(sources));
+    const files = new Map();
+    let consistent = true;
+    const observed = load(sources, undefined, (path, bytes) => {
+      const sha256 = hash(bytes);
+      if (files.has(path) && files.get(path).sha256 !== sha256) consistent = false;
+      files.set(path, { size: bytes.length, sha256 });
+    });
+    const checked = findTarget(target, undefined, observed);
+    const { project, item, plan } = checked;
+    film = consistent && item.type === 'Video' ? { name: target, checked, files } : undefined;
     const graph = [...reachable(project.program, item.id, item.settings)]
       .filter(([, declaration]) => declaration.kind !== 'export');
     const declarations = graph
@@ -286,8 +320,8 @@ export function projectService(directory) {
   function renderEstimate({ target, fingerprint, ...request }) {
     validateJob(request, true);
     const options = { ...request, range: request.range?.join(':') };
-    const project = load();
-    const prepared = prepareRender(project, project.target(target), options);
+    const { project, item, plan } = findTarget(target);
+    const prepared = prepareRender(project, item, options, plan);
     if (fingerprint !== undefined && prepared.plan.fingerprint !== fingerprint) {
       throw new Diagnostic('RG411', 'The target changed. Reopen it to check the latest render plan.');
     }
