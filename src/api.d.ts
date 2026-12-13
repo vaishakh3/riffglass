@@ -20,6 +20,9 @@ export interface SurfaceGroup {
   plain: boolean;
   metallic: number;
   roughness: number;
+  /** Strength and roughness of a dielectric top layer, when present. */
+  clearcoat?: number;
+  clearcoatRoughness?: number;
   /** sRGB hex of the glow color. */
   emissive: string;
   opacity: number;

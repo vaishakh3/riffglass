@@ -146,7 +146,9 @@ function validUvs({ uvs, polygons }) {
 
 function validMaterial(material) {
   return material === undefined || material && [material.metallic, material.roughness].every(value =>
-    Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive);
+    Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive) &&
+    (material.clearcoat === undefined ? material.clearcoatRoughness === undefined :
+      [material.clearcoat, material.clearcoatRoughness].every(value => Number.isFinite(value) && value >= 0 && value <= 1));
 }
 
 function validSkin(skin) {

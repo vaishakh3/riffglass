@@ -191,6 +191,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float opacity;
     uniform bool textured;
     uniform bool softMaps;
+    uniform vec2 coat;
     uniform sampler2D materialMap;
     uniform sampler2D normalMap;
     uniform float normalScale;
@@ -509,7 +510,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 flatNormal = cross(dFdx(worldPoint), dFdy(worldPoint));
       flatNormal = dot(flatNormal, flatNormal) > 0.0 ? normalize(flatNormal) * (dot(flatNormal, faceNormal) < 0.0 ? -1.0 : 1.0) : faceNormal;
       float edgeOn = dot(flatNormal, toSun);
-      float sunlit = shadowed && cosine > 0.0 && edgeOn > 0.0 ? 1.0 - shadows * min(1.0, edgeOn * 5.0) * (1.0 - sunShare(coveredPoint, flatNormal)) : 1.0;
+      float sunlit = shadowed && (cosine > 0.0 || (coat.x > 0.0 && dot(plain, toSun) > 0.0)) && edgeOn > 0.0 ? 1.0 - shadows * min(1.0, edgeOn * 5.0) * (1.0 - sunShare(coveredPoint, flatNormal)) : 1.0;
       if (glassy == 3 && lensSize > 0.0 && worldPoint.y < mirrorLevel) {
         // Mirrors lensLight() in graphics.mjs.
         float deep = mirrorLevel - worldPoint.y;
@@ -533,6 +534,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       bool matte = surfaceValues.x < 0.0;
       float view = max(1e-4, dot(n, toEye));
       float roughness = 1.0;
+      vec3 coatLight = vec3(0.0);
+      float coatView = max(1e-4, dot(plain, toEye));
+      float coatRough = 1.0;
       vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0);
       if (matte) {
         result = albedo * (openSky + sunLight * facing);
@@ -542,7 +546,17 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
         vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
-        roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + max(max(bend3.x, bend3.y), bend3.z));
+        float curve = max(max(bend3.x, bend3.y), bend3.z);
+        roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + curve);
+        if (coat.x > 0.0) {
+          // The outer interface has its own roughness and is smooth over normal-mapped paint.
+          coatRough = min(1.0, max(coat.y, 0.045) + curve);
+          vec2 fittedCoat = texture(skyShine, vec2(coatRough, coatView)).rg;
+          vec3 ray = reflect(-toEye, plain);
+          vec3 env = imaged ? skyAt(ray, shineLevel(coatRough)) : grounded
+            ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp(ray.y / max(coatRough, 0.05), -1.0, 1.0)) : skyLight;
+          coatLight = env * (0.04 * fittedCoat.x + fittedCoat.y) * seen;
+        }
         base = mix(vec3(0.04), albedo, metallic);
         vec2 fitted = texture(skyShine, vec2(roughness, view)).rg;
         dull = albedo * (1.0 - metallic);
@@ -599,6 +613,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           }
           result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
           if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
+          float outer = dot(plain, toSun);
+          if (coat.x > 0.0 && outer > 0.0) coatLight += direct(plain, toEye, toSun, outer, coatView, coatRough,
+            vec3(0.0), vec3(0.04), vec3(1.0)) * sunLight * (outer * sunlit);
         }
       }
       // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
@@ -608,12 +625,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         toLamp /= distance;
         float lampCosine = dot(n, toLamp);
         float reaching = lampShare(i, toLamp, distance);
-        if (reaching > 0.0 && lampCosine > 0.0) {
+        float outer = coat.x > 0.0 ? dot(plain, toLamp) : 0.0;
+        if (reaching > 0.0 && (lampCosine > 0.0 || outer > 0.0)) {
           float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal);
-          vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
-          if (matte) result += albedo * lampLit;
-          else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
+          if (lampCosine > 0.0) {
+            vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
+            if (matte) result += albedo * lampLit;
+            else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
+          }
+          if (outer > 0.0) coatLight += direct(plain, toEye, toLamp, outer, coatView, coatRough,
+            vec3(0.0), vec3(0.04), vec3(1.0)) * lampLight[i] * (reaching * open * outer);
         }
+      }
+      if (coat.x > 0.0) {
+        float edge = exp2((-5.55473 * coatView - 6.98316) * coatView);
+        result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
       // A range that ends at 0 is haze: its start is the density.
       if (foggy) {
@@ -833,7 +859,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
   const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
-    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
+    'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'coat', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
@@ -873,6 +899,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
         .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
         .replace('uniform float normalScale;', used[2] ? '$&' : 'const float normalScale = 0.0;')
+        .replace('uniform vec2 coat;', used[4] ? '$&' : 'const vec2 coat = vec2(0.0);')
         .replace('uniform ivec3 mapped;', used[3] ? '$&' : 'const ivec3 mapped = ivec3(0);');
       variant = link(fixed(vertex), fixed(fragment), names);
       gl.useProgram(variant[0]);
@@ -1250,12 +1277,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }
-    const used = [false, false, false, false];
+    const used = [false, false, false, false, false];
     for (const [{ ranges }] of batches) {
       for (const range of ranges) {
         used[0] ||= Boolean(range.texture);
         used[1] ||= Boolean(range.soft);
         used[2] ||= Boolean(light && range.normalMap);
+        used[4] ||= Boolean(light && range.clearcoat);
         used[3] ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
     }
@@ -1458,7 +1486,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     // Sets up one range's maps; the caller draws it.
-    const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror }) => {
+    const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror, clearcoat, clearcoatRoughness }) => {
+      if (used[4]) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
       const drifts = mirrored && mirror?.drift;
       if (mirrored) {
         gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);

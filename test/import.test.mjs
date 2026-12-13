@@ -937,7 +937,7 @@ test('a GLB keeps independent normal repeats, including shared images with diffe
   const pixels = textureFromPixels(2, 2, Uint8Array.from([128, 210, 215, 255, 172, 128, 220, 255, 85, 128, 221, 255, 128, 42, 219, 255]));
   for (const [paint, turns, whole] of [[true, 48, false], [true, 1.5, true], [false, 256, false]]) {
     const { declarations } = compile('main.rg', () => `input skin: Texture = textureFile("stone.png")
-const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNormalMap(skin, 0.75, ${turns})${whole ? '.repeatTextures(2, 3)' : ''}`);
+const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNormalMap(skin, 0.75, ${turns})${whole ? '.repeatTextures(2, 3).clearcoat(0.8, 0.2)' : ''}`);
     const parts = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readTexture: () => pixels }).evaluate('main.rg#Output');
     const bytes = Buffer.from(encodeGlb(meshBuffers(parts), 'land'));
     const { issues } = await validator.validateBytes(new Uint8Array(bytes));
@@ -953,6 +953,10 @@ const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNorma
     const after = read();
     assert.equal(after.normalMap.id, pixels.id);
     assert.equal(after.normalRepeat, turns);
+    if (whole) {
+      assert.deepEqual(doc.extensionsUsed, ['KHR_texture_transform', 'KHR_materials_clearcoat']);
+      assert.equal(after.material.clearcoat, 0.8);
+    }
     assert.equal(after.normalScale, 0.75);
     assert.equal(after.texture?.id, paint ? pixels.id : undefined);
     assert.deepEqual(after.repeat, whole ? [2, 3] : undefined);
@@ -968,4 +972,43 @@ const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNorma
       assert.equal(read().normalMap, undefined);
     }
   }
+});
+
+test('a GLB keeps scalar clear coats separate across groups, with both optional and required extensions', async () => {
+  const part = 'box(1m, 1m, 1m).paint("#be4719").material(0.75, 0.6)';
+  const mesh = source(`merge([${part}, ${part}.clearcoat(0.6, 0.1).at(2m, 0m, 0m), ${part}.clearcoat(0.6, 0.8).at(4m, 0m, 0m)])`);
+  const packed = meshBuffers(mesh);
+  assert.equal(packed.groups.length, 3);
+  assert.equal(graphics.stageGeometry(mesh).ranges.length, 3);
+  const bytes = Buffer.from(encodeGlb(packed, 'glaze'));
+  const { issues } = await validator.validateBytes(new Uint8Array(bytes));
+  assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+  const length = bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.subarray(20, 20 + length));
+  const binary = bytes.subarray(28 + length);
+  assert.deepEqual(doc.extensionsUsed, ['KHR_materials_clearcoat']);
+  assert.equal(doc.materials[0].extensions, undefined);
+  const coat = doc.materials[1].extensions.KHR_materials_clearcoat;
+  assert.deepEqual(coat, { clearcoatFactor: 0.6, clearcoatRoughnessFactor: 0.1 });
+  const read = () => importGlb(glb(doc, binary));
+  const materials = mesh.map(part => part.material);
+  assert.deepEqual(read().map(part => part.material), materials);
+  doc.extensionsRequired = doc.extensionsUsed;
+  assert.deepEqual(read().map(part => part.material), materials);
+  for (const [name, value] of [['clearcoatFactor', -1], ['clearcoatRoughnessFactor', 1.1], ['clearcoatFactor', '1']]) {
+    const saved = coat[name];
+    coat[name] = value;
+    assert.throws(read, { code: 'RG443', message: /material factor/ });
+    coat[name] = saved;
+  }
+  coat.clearcoatRoughnessTexture = { index: 0 };
+  assert.throws(read, { code: 'RG443', message: /clear coat textures/ });
+  delete doc.extensionsRequired;
+  assert.deepEqual(read().map(part => part.material), materials);
+  for (const values of ['-0.01', '1.1', '1, 1.001']) {
+    assert.throws(() => source(`${part}.clearcoat(${values})`), { code: 'RG302', message: /Clear coat/ });
+  }
+  assert.deepEqual(source(`${part}.clearcoat().clearcoat(0)`), source(part));
+  assert.deepEqual(source('sphere(1m).clearcoat().material(1, 0.2)')[0].material,
+    { metallic: 1, roughness: 0.2, emissive: '#000000', clearcoat: 1, clearcoatRoughness: 0.1 });
 });

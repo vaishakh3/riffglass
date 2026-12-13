@@ -102,7 +102,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     fail('The GLB JSON chunk is not valid JSON.');
   }
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && !(unpack && name === 'KHR_draco_mesh_compression'));
+  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && name !== 'KHR_materials_clearcoat' && !(unpack && name === 'KHR_draco_mesh_compression'));
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
@@ -577,6 +577,17 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const base = numbers(pbr.baseColorFactor, 4, [1, 1, 1, 1]).map(value => factor(value, 1));
         const emissive = numbers(material.emissiveFactor, 3, [0, 0, 0]).map(value => factor(value, 0));
         const surface = { metallic: factor(pbr.metallicFactor, 1), roughness: factor(pbr.roughnessFactor, 1), emissive: hex(emissive) };
+        const coating = material.extensions?.KHR_materials_clearcoat;
+        if (coating !== undefined) {
+          if (!coating || typeof coating !== 'object' || Array.isArray(coating)) fail('Invalid GLB clear coat.');
+          if (['clearcoatTexture', 'clearcoatRoughnessTexture', 'clearcoatNormalTexture'].some(name => name in coating) &&
+              list(document.extensionsRequired).includes('KHR_materials_clearcoat')) {
+            fail('The GLB requires clear coat textures. Riffglass supports scalar clear coat factors.');
+          }
+          const clearcoat = factor(coating.clearcoatFactor, 0);
+          const clearcoatRoughness = factor(coating.clearcoatRoughnessFactor, 0);
+          if (clearcoat) Object.assign(surface, { clearcoat, clearcoatRoughness });
+        }
         // A blended material's base alpha is the part's opacity; images with their own alpha are not read for it.
         const opacity = material.alphaMode === 'BLEND' && base[3] < 1 ? Math.max(base[3], 1 / 255) : undefined;
         // Where a mesh has several primitives, its materials tell them apart and the node's name does not. Blender
@@ -590,7 +601,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
-        const plain = material.extras?.riffglassPlain === true;
+        const plain = material.extras?.riffglassPlain === true && !surface.clearcoat;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
         const normalMap = uvs && turnedBy(image(material.normalTexture), primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
         const turn = material.normalTexture?.scale ?? 1;
@@ -607,7 +618,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
-          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(material.extras?.riffglassPlain !== true && { material: surface }), ...(opacity && { opacity }),
+          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });

@@ -30,6 +30,7 @@ export function openProject(directory) {
         groups: groups.map(({ color, key, material, opacity, indices }) => ({
           // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
           color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,
+          ...(material?.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),
           emissive: material?.emissive ?? '#000000', opacity: opacity ?? 1, indices,
         })),
       };

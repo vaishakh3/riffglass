@@ -59,6 +59,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
+        + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
         color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
@@ -329,6 +330,9 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         },
         ...(normalMap && { normalTexture: { index: slot(normalMap, normalSampler), ...(normalScale !== 1 && { scale: normalScale }),
           ...(normalRepeat && { extensions: { KHR_texture_transform: { scale: [normalRepeat, normalRepeat] } } }) } }),
+        ...(material?.clearcoat && { extensions: { KHR_materials_clearcoat: {
+          clearcoatFactor: material.clearcoat, clearcoatRoughnessFactor: material.clearcoatRoughness,
+        } } }),
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
         ...(opacity && { alphaMode: 'BLEND' }),
         ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
@@ -344,11 +348,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         ...extras,
       });
     }
+    const extensionsUsed = [];
+    if (materials.some(material => material.normalTexture?.extensions)) extensionsUsed.push('KHR_texture_transform');
+    if (materials.some(material => material.extensions?.KHR_materials_clearcoat)) extensionsUsed.push('KHR_materials_clearcoat');
     const document = Buffer.from(JSON.stringify({
       asset: { version: '2.0', generator: `Riffglass ${version}`, ...(copyright && { copyright }) },
       scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) }],
       ...(skins && { skins }), ...(animations && { animations }),
-      ...(materials.some(material => material.normalTexture?.extensions) && { extensionsUsed: ['KHR_texture_transform'] }),
+      ...(extensionsUsed.length && { extensionsUsed }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
       ...(images.length && { images, textures,
         // Sharp or blended texels, and held at the edge or repeated; only as many as the file uses.

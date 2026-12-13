@@ -2202,7 +2202,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             fault('RG302', 'Metallic and roughness must be from 0 to 1.', node.loc);
           }
           const emissive = meshColor(c, node.loc);
-          return target.map(part => ({ ...part, material: { metallic: a, roughness: b, emissive } }));
+          return target.map(part => ({ ...part, material: { ...part.material, metallic: a, roughness: b, emissive } }));
+        }
+        case 'clearcoat': {
+          if (![a, b].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
+            fault('RG302', 'Clear coat amount and roughness must be from 0 to 1.', node.loc);
+          }
+          return target.map(part => {
+            if (!a && !part.material?.clearcoat) return part;
+            const { clearcoat, clearcoatRoughness, ...base } = part.material ?? { metallic: 0, roughness: 0.8, emissive: '#000000' };
+            return { ...part, material: a ? { ...base, clearcoat: a, clearcoatRoughness: b } : base };
+          });
         }
         case 'opacity':
         case 'opacityPart': {

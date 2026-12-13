@@ -1046,9 +1046,11 @@ export function createGraphics(shapeFilmText, skyTable) {
     for (const part of [...mesh.filter(part => !part.opacity), ...mesh.filter(part => part.opacity)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      if (!range || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
+      const { clearcoat, clearcoatRoughness } = part.material ?? {};
+      if (!range || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
+        || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
-        range = { offset: indices.length, count: 0, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
+        range = { offset: indices.length, count: 0, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = part.opacity;
       }
@@ -1424,6 +1426,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
+      // The film of varnish follows the original surface, independent of the paint's normal map.
+      const coatNormal = record.surface?.clearcoat && record.relief ? normal.slice() : normal;
       if (record.relief) {
         // A normal map with its own repeats is read that many times across the part's own.
         const times = record.relief.repeat;
@@ -1435,7 +1439,7 @@ export function createGraphics(shapeFilmText, skyTable) {
       // dims it there, and its own shadow would only cut that into facets.
       const edgeOn = dot(record.normal, lit.toSun);
       // Within about 12 degrees of edge-on no allowance is enough, so shadows fade out over that last stretch.
-      let sunlit = shadow && dot(normal, lit.toSun) > 0 && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
+      let sunlit = shadow && (dot(normal, lit.toSun) > 0 || dot(coatNormal, lit.toSun) > 0) && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
       // Under water to see into, the surface gathers the sun's light into bright lines and spreads it between them.
       if (lens?.size && point[1] < mirrorLevel) sunlit *= lensLight(lens, point, mirrorLevel - point[1], lit.toSun);
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
@@ -1577,7 +1581,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         const kept = 1 - under.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal);
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal);
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
       let { opacity } = record;
       if (sight) {
@@ -2319,7 +2323,15 @@ export function createGraphics(shapeFilmText, skyTable) {
     let facet;
     // What a shine shows: the sky, or where a mirror's picture has a surface, that surface's light.
     const reflected = (channel, sky) => shade.mirror ? sky + (shade.mirror[channel] - sky) * shade.mirror[3] : sky;
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal) => {
+    function ggx(normal, half, size, roughness, cosine, view) {
+      const alpha = roughness ** 2;
+      const alpha2 = alpha * alpha;
+      const peak = Math.max(0, dot(normal, half) / size);
+      const spread = peak * peak * (alpha2 - 1) + 1;
+      const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
+      return alpha2 / (spread * spread) * visible;
+    }
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal) => {
       facet = flat;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
@@ -2374,17 +2386,35 @@ export function createGraphics(shapeFilmText, skyTable) {
           color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
             + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
         }
-        const direct = (from, cosine, radiance, share) => {
+        // KHR_materials_clearcoat uses an independent dielectric GGX lobe with F0 = 4%.
+        // The base loses the share reflected at the outer surface, including its emissive light.
+        const coat = surface.clearcoat;
+        let coatLight, coatRough, coatView;
+        if (coat) {
+          coatView = Math.max(1e-4, dot(coatNormal, toEye));
+          coatRough = Math.min(1, Math.max(surface.clearcoatRoughness, 0.045) + curve);
+          const [scale, offset] = skyReflection(coatRough, coatView);
+          const twice = 2 * dot(coatNormal, toEye);
+          const y = twice * coatNormal[1] - toEye[1];
+          const share = 0.5 + 0.5 * Math.max(-1, Math.min(1, y / Math.max(coatRough, 0.05)));
+          if (image) skyAt(shineSky, twice * coatNormal[0] - toEye[0], y, twice * coatNormal[2] - toEye[2], shineLevel(coatRough));
+          coatLight = [0, 1, 2].map(channel => (0.04 * scale + offset) * (image ? shineSky[channel] : skyFrom(channel, share)) * open);
+        }
+        const direct = (from, cosine, radiance, reaching) => {
+          const coatCosine = coat ? dot(coatNormal, from) : 0;
+          if (cosine <= 0 && coatCosine <= 0) return;
           const half = [0, 1, 2].map(axis => toEye[axis] + from[axis]);
           const size = Math.hypot(...half);
-          const alpha = roughness ** 2;
-          const alpha2 = alpha * alpha;
-          const peak = Math.max(0, dot(normal, half) / size);
-          const spread = peak * peak * (alpha2 - 1) + 1;
-          const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
-          const lobe = alpha2 / (spread * spread) * visible;
+          if (!size) return;
           const turn = Math.max(0, dot(toEye, half) / size);
           const fresnel = 2 ** ((-5.55473 * turn - 6.98316) * turn);
+          if (coatCosine > 0) {
+            const spec = ggx(coatNormal, half, size, coatRough, coatCosine, coatView) * (0.04 + 0.96 * fresnel);
+            for (let channel = 0; channel < 3; channel++) coatLight[channel] += spec * radiance[channel] * (reaching * coatCosine);
+          }
+          if (cosine <= 0) return;
+          const lobe = ggx(normal, half, size, roughness, cosine, view);
+          const share = reaching * cosine;
           for (let channel = 0; channel < 3; channel++) {
             const shine = base[channel] + (1 - base[channel]) * fresnel;
             // Light reflected at the surface does not reach the paint below, which under a part-metal surface loses only
@@ -2393,11 +2423,15 @@ export function createGraphics(shapeFilmText, skyTable) {
             color[channel] += (albedo[channel] * (1 - metallic) * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
         };
-        if (facing > 0 && !shade.water) direct(light.toSun, dot(normal, light.toSun), sun, facing);
+        if ((facing > 0 || coat) && !shade.water) direct(light.toSun, dot(normal, light.toSun), sun, sunlit);
         for (const lamp of lamps) {
           const reaching = lampLight(lamp, point);
-          const cosine = dot(normal, toLamp);
-          if (reaching > 0 && cosine > 0) direct(toLamp, cosine, lamp.light, reaching * cosine);
+          if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
+        }
+        if (coat) {
+          const edge = 2 ** ((-5.55473 * coatView - 6.98316) * coatView);
+          const passed = 1 - coat * (0.04 + 0.96 * edge);
+          for (let channel = 0; channel < 3; channel++) color[channel] = color[channel] * passed + coatLight[channel] * coat;
         }
       }
       if (haze) {
