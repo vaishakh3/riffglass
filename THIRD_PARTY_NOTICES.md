@@ -65,7 +65,7 @@ Installed only where npm's optional dependencies are. `riffglass package` copies
 | isbinaryfile | 4.0.10 | MIT |
 | junk | 4.0.1 | MIT |
 | lru-cache | 11.5.4 | BlueOak-1.0.0 |
-| minimatch | 11.0.9 | BlueOak-1.0.0 |
+| minimatch | 11.0.13 | BlueOak-1.0.0 |
 | minipass | 7.1.3 | BlueOak-1.0.0 |
 | ms | 2.1.3 | MIT |
 | path-scurry | 3.0.3 | BlueOak-1.0.0 |
