@@ -307,18 +307,18 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
       const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
       // A normal map with its own repeats runs past its edge, whatever the part's other images do.
-      const samplerOf = map => map === normalMap && normalRepeat ? sampler | 2 : sampler;
-      const slot = map => textureIds.get(`${map.id}:${samplerOf(map)}`);
+      const normalSampler = normalRepeat ? sampler | 2 : sampler;
+      const slot = (map, filter = sampler) => textureIds.get(`${map.id}:${filter}`);
       const extras = key ? { extras: { riffglassPart: key } } : {};
-      for (const map of [texture, normalMap, surfaceMap, glowMap, shadeMap]) {
-        if (!map || slot(map) !== undefined) continue;
+      for (const [map, filter] of [[texture, sampler], [normalMap, normalSampler], [surfaceMap, sampler], [glowMap, sampler], [shadeMap, sampler]]) {
+        if (!map || slot(map, filter) !== undefined) continue;
         if (!imageIds.has(map.id)) {
           imageIds.set(map.id, images.length);
           const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
           images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
         }
-        textureIds.set(`${map.id}:${samplerOf(map)}`, textures.length);
-        textures.push({ source: imageIds.get(map.id), sampler: samplerOf(map) });
+        textureIds.set(`${map.id}:${filter}`, textures.length);
+        textures.push({ source: imageIds.get(map.id), sampler: filter });
       }
       materials.push({
         name: key ?? color,
@@ -327,7 +327,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           ...(texture && { baseColorTexture: { index: slot(texture) } }),
           ...(surfaceMap && { metallicRoughnessTexture: { index: slot(surfaceMap) } }),
         },
-        ...(normalMap && { normalTexture: { index: slot(normalMap), ...(normalScale !== 1 && { scale: normalScale }),
+        ...(normalMap && { normalTexture: { index: slot(normalMap, normalSampler), ...(normalScale !== 1 && { scale: normalScale }),
           ...(normalRepeat && { extensions: { KHR_texture_transform: { scale: [normalRepeat, normalRepeat] } } }) } }),
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
         ...(opacity && { alphaMode: 'BLEND' }),

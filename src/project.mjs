@@ -194,6 +194,7 @@ function validParts(parts, textures) {
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.texture === undefined || textures.has(part.texture)) &&
     (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) && (part.shadeMap === undefined || textures.has(part.shadeMap)) &&
+    (part.normalRepeat === undefined || part.normalMap !== undefined && Number.isFinite(part.normalRepeat) && part.normalRepeat >= 1 && part.normalRepeat <= 256) &&
     (part.normalMap === undefined ? part.normalScale === undefined : textures.has(part.normalMap) && Number.isFinite(part.normalScale) && part.normalScale >= 0 && part.normalScale <= 4) &&
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&

@@ -154,6 +154,13 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     return values;
   }
   const coordinateSet = reference => reference?.extensions?.KHR_texture_transform?.texCoord ?? reference?.texCoord ?? 0;
+  const unplaced = [0, 0, 0, 1, 1];
+  const samePlacement = (a, b) => a.every((value, i) => value === b[i]);
+  function repeats(reference) {
+    const drawn = textures[reference?.index];
+    const sampler = list(document.samplers)[drawn?.sampler];
+    return drawn && (sampler?.wrapS ?? 10497) === 10497 && (sampler?.wrapT ?? 10497) === 10497;
+  }
   // An image of a material as a texture, decoded once per image.
   const decoded = new Map();
   function baseTexture(reference) {
@@ -425,9 +432,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // A mesh has one UV layout. It is the coordinate set of the material's first image that the primitive has
         // (the paint image first), else the first set; an image on another set is not read.
         const used = list(materials)[primitive.material] ?? {};
-        const first = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
-          used.normalTexture, used.emissiveTexture, used.occlusionTexture].find(map => map?.index !== undefined &&
+        const references = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
+          used.normalTexture, used.emissiveTexture, used.occlusionTexture].filter(map => map?.index !== undefined &&
           Number.isInteger(coordinateSet(map)) && primitive.attributes[`TEXCOORD_${coordinateSet(map)}`] !== undefined);
+        const first = references[0];
         const layout = first ? coordinateSet(first) : 0;
         const coordinates = primitive.attributes[`TEXCOORD_${layout}`] === undefined ? undefined :
           read(primitive.attributes[`TEXCOORD_${layout}`], 'VEC2', [5121, 5123, 5126], 'texture coordinates');
@@ -443,28 +451,40 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // Under any other wrap, or past 64 repeats, the coordinates stay as they are and each pixel past the image
         // reads its edge texel.
         let repeat;
-        // A texture transform moves, turns and scales the coordinates an image is read at. A mesh has one layout for
-        // all its images, so the transform of the first image is applied to the layout here, and an image placed
-        // differently is not read.
-        const shift = first && coordinates ? placing(first) : [0, 0, 0, 1, 1];
-        if (shift.some((value, at) => value !== [0, 0, 0, 1, 1][at])) {
+        // Keep an independent uniform scale on a repeating normal texture, even if it is the only map.
+        // Folding it into the layout would also scale the paint and lose repeats above 64.
+        const normal = used.normalTexture;
+        let shift = first && coordinates ? placing(first) : unplaced;
+        let normalRepeat;
+        if (normal && coordinates && coordinateSet(normal) === layout && repeats(normal)) {
+          const placement = placing(normal);
+          const count = placement[3];
+          const other = references.find(map => map !== normal && coordinateSet(map) === layout);
+          if (count > 1 && count <= 256 && samePlacement(placement, [0, 0, 0, count, count]) &&
+              (!other || samePlacement(placing(other), unplaced))) {
+            normalRepeat = count;
+            shift = unplaced;
+          }
+        }
+        if (!samePlacement(shift, unplaced)) {
           const [cos, sin] = [Math.cos(shift[2]), Math.sin(shift[2])];
           for (let at = 0; at < coordinates.length; at += 2) {
             const [u, v] = [coordinates[at] * shift[3], coordinates[at + 1] * shift[4]];
             [coordinates[at], coordinates[at + 1]] = [cos * u + sin * v + shift[0], cos * v - sin * u + shift[1]];
           }
         }
-        const image = reference => reference !== undefined && coordinateSet(reference) === layout && placing(reference).every((value, at) => value === shift[at]) ? baseTexture(reference) : undefined;
+        const image = reference => reference && coordinateSet(reference) === layout &&
+          ((reference === normal && normalRepeat) || samePlacement(placing(reference), shift)) ? baseTexture(reference) : undefined;
         if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
-          const drawn = list(textures)[first?.index];
-          const sampler = drawn?.sampler === undefined ? {} : list(document.samplers)[drawn.sampler] ?? {};
-          if (drawn && (sampler.wrapS ?? 10497) === 10497 && (sampler.wrapT ?? 10497) === 10497) {
+          if (repeats(first)) {
             const fit = [0, 1].map(axis => {
               let [low, high] = [Infinity, -Infinity];
               for (let at = axis; at < coordinates.length; at += 2) [low, high] = [Math.min(low, coordinates[at]), Math.max(high, coordinates[at])];
               const start = Math.floor(low + 1e-6);
               return [start, Math.max(1, Math.ceil(high - start - 1e-6))];
             });
+            // A fractional repeat cannot be shifted by a non-whole number of its own periods.
+            if (normalRepeat && fit.some(([start]) => !Number.isInteger(start * normalRepeat))) normalRepeat = undefined;
             if (fit.every(([, count]) => count <= 64)) {
               for (let at = 0; at < coordinates.length; at++) coordinates[at] = (coordinates[at] - fit[at & 1][0]) / fit[at & 1][1];
               repeat = fit.map(([, count]) => count);
@@ -582,8 +602,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const dim = material.occlusionTexture?.strength ?? 1;
         if (material.occlusionTexture?.index !== undefined && !(Number.isFinite(dim) && dim >= 0)) fail('A GLB occlusion image has a strength that is not zero or more.');
         const shadeMap = uvs && dim > 0 && weakened(image(material.occlusionTexture), Math.min(1, dim));
-        const maps = { ...(surfaceMap && { surfaceMap }), ...(normalMap && { normalMap, normalScale }), ...(glowMap && { glowMap }), ...(shadeMap && { shadeMap }) };
-        const signature = JSON.stringify([hex(base), plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, glowMap?.id, shadeMap?.id]);
+        const maps = { ...(surfaceMap && { surfaceMap }), ...(normalMap && { normalMap, normalScale, ...(normalRepeat && { normalRepeat }) }), ...(glowMap && { glowMap }), ...(shadeMap && { shadeMap }) };
+        const signature = JSON.stringify([hex(base), plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {

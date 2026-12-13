@@ -930,3 +930,42 @@ test('reads a Draco-compressed GLB to the shape it had before it was packed', ()
   assert.throws(() => importGlb(glb(document(), broken), undefined, undefined, undefined, unpackDraco), { code: 'RG443', message: /Draco/ });
   assert.throws(() => importGlb(glb(document(9), binary), undefined, undefined, undefined, unpackDraco), { code: 'RG443', message: /damaged Draco/ });
 });
+
+test('a GLB keeps independent normal repeats, including shared images with different samplers', async () => {
+  const { decodeStill } = await import('../src/ingest.mjs');
+  const { textureFromPixels } = await import('../src/texture-assets.mjs');
+  const pixels = textureFromPixels(2, 2, Uint8Array.from([128, 210, 215, 255, 172, 128, 220, 255, 85, 128, 221, 255, 128, 42, 219, 255]));
+  for (const [paint, turns, whole] of [[true, 48, false], [true, 1.5, true], [false, 256, false]]) {
+    const { declarations } = compile('main.rg', () => `input skin: Texture = textureFile("stone.png")
+const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNormalMap(skin, 0.75, ${turns})${whole ? '.repeatTextures(2, 3)' : ''}`);
+    const parts = core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), { readTexture: () => pixels }).evaluate('main.rg#Output');
+    const bytes = Buffer.from(encodeGlb(meshBuffers(parts), 'land'));
+    const { issues } = await validator.validateBytes(new Uint8Array(bytes));
+    assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+    const size = bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.subarray(20, 20 + size));
+    const material = doc.materials[0];
+    assert.equal(doc.images.length, 1);
+    const wrap = reference => doc.samplers[doc.textures[reference.index].sampler].wrapS;
+    if (paint) assert.equal(wrap(material.pbrMetallicRoughness.baseColorTexture), whole ? 10497 : 33071);
+    assert.equal(wrap(material.normalTexture), 10497);
+    const read = () => importGlb(glb(doc, bytes.subarray(28 + size)), undefined, image => decodeStill(image, 512), textureFromPixels)[0];
+    const after = read();
+    assert.equal(after.normalMap.id, pixels.id);
+    assert.equal(after.normalRepeat, turns);
+    assert.equal(after.normalScale, 0.75);
+    assert.equal(after.texture?.id, paint ? pixels.id : undefined);
+    assert.deepEqual(after.repeat, whole ? [2, 3] : undefined);
+    assert.deepEqual(after.uvs.flat().map(point => point.map(value => +value.toFixed(6))), parts[0].uvs.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]));
+    if (paint && !whole) {
+      const transform = material.normalTexture.extensions.KHR_texture_transform;
+      for (const scale of [[3, 2], [257, 257], [-2, -2]]) {
+        transform.scale = scale;
+        assert.equal(read().normalMap, undefined);
+      }
+      transform.scale = [3, 3];
+      doc.samplers[doc.textures[material.normalTexture.index].sampler].wrapT = 33071;
+      assert.equal(read().normalMap, undefined);
+    }
+  }
+});
