@@ -1,0 +1,104 @@
+// One read-only worker owns the last inspected film. Keep source edits,
+// local job control and cancellation responsive while a frame is tracing.
+import { Worker, parentPort, workerData } from 'node:worker_threads';
+import { Diagnostic } from '../diagnostic.mjs';
+import { projectService } from '../mcp/project-service.mjs';
+
+if (workerData?.kind === 'riffglass.monitor') {
+  const project = projectService(workerData.root);
+  const reads = new Map([
+    ['inspect', project.inspect], ['frame', project.frame], ['hierarchy', project.hierarchy],
+    ['motion', project.motion], ['renderEstimate', project.renderEstimate],
+    ['waveform', project.waveform], ['audioPreview', project.audioPreview],
+    ['controlPreview', options => {
+      const { details, bytes } = project.editControl({ ...options, apply: false });
+      return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
+    }],
+  ]);
+  parentPort.on('message', ({ method, args }) => {
+    try {
+      parentPort.postMessage({ value: reads.get(method)(...args) });
+    } catch (error) {
+      parentPort.postMessage({ problem: error instanceof Diagnostic ? error.toJSON() :
+        { code: 'RG499', message: 'Studio could not prepare this preview.' } });
+    }
+  });
+}
+
+export function studioMonitor(root) {
+  let worker, active, closed = false;
+  const queue = [];
+  const stopping = new Set();
+  const failure = () => new Diagnostic('RG499', 'The Studio preview stopped.');
+
+  function retire(current) {
+    if (current !== worker) return;
+    worker = undefined;
+    const stopped = current.terminate().finally(() => stopping.delete(stopped));
+    stopping.add(stopped);
+    finish(undefined, failure());
+  }
+
+  function finish(value, problem) {
+    const request = active;
+    active = undefined;
+    if (request) {
+      request.response.off('close', request.cancel);
+      if (problem) request.reject(problem);
+      else request.resolve(value);
+    }
+    next();
+  }
+
+  function next() {
+    if (closed || active || !queue.length) return;
+    active = queue.shift();
+    if (active.response.destroyed) return finish(undefined, failure());
+    try {
+      if (!worker) {
+        const current = new Worker(new URL(import.meta.url), { workerData: { kind: 'riffglass.monitor', root }, execArgv: [] });
+        worker = current;
+        current.on('message', ({ value, problem }) => {
+          if (current === worker) finish(value, problem);
+        });
+        current.on('error', () => retire(current));
+        current.on('exit', () => retire(current));
+      }
+      worker.postMessage({ method: active.method, args: active.args });
+    } catch {
+      finish(undefined, failure());
+    }
+  }
+
+  function read(method, toArgs = input => [input]) {
+    return (input, response) => new Promise((resolve, reject) => {
+      if (closed || response.destroyed) return reject(failure());
+      if (queue.length >= 64) return reject(new Diagnostic('RG420', 'The preview queue is full. Try again after the next frame.'));
+      const request = { method, args: toArgs(input), resolve, reject, response, cancel() {
+        if (request === active) {
+          // Layout doesn't trace. Finishing one quick raster frame retains
+          // expensive texture bakes across a continuous drag of the playhead.
+          if ((method === 'frame' && input.quality !== 'layout') || method === 'controlPreview') retire(worker);
+        } else {
+          const index = queue.indexOf(request);
+          if (index >= 0) queue.splice(index, 1);
+          reject(failure());
+        }
+      } };
+      response.once('close', request.cancel);
+      queue.push(request);
+      next();
+    });
+  }
+
+  async function close() {
+    closed = true;
+    for (const request of queue.splice(0)) {
+      request.response.off('close', request.cancel);
+      request.reject(failure());
+    }
+    if (worker) retire(worker);
+    await Promise.all(stopping);
+  }
+  return { read, close };
+}

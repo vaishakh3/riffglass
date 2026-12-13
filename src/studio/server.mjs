@@ -7,6 +7,7 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
+import { studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
@@ -80,6 +81,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const key = randomBytes(32).toString('base64url');
   const authorization = Buffer.from('Bearer ' + key);
   const workspaceId = hash(project.root);
+  const monitor = studioMonitor(project.root);
   const drafts = studioDrafts(project.root);
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const assets = new Map([...files].map(([path, [name, type]]) => [
@@ -115,20 +117,17 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['control_draft_list', [z.strictObject({}), () => ({ controls: drafts.controls() })]],
     ['control_draft_keep', [controlInput.pick({ target: true, id: true }).extend({ value: controlInput.shape.value.optional(), from: controlInput.shape.value.optional() }),
       ({ target, id, value, from }) => drafts.keepControl(target, id, from === undefined ? undefined : value, from)]],
-    ['inspect', [targetInput, ({ target }) => project.inspect(target)]],
+    ['inspect', [targetInput, monitor.read('inspect', ({ target }) => [target])]],
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
-    ['control_preview', [controlPreviewInput, options => {
-      const { details, bytes } = project.editControl(options);
-      return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
-    }]],
+    ['control_preview', [controlPreviewInput, monitor.read('controlPreview')]],
     ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
     ['preview', [filmPreviewInput,
-      ({ target, frame, width, height, fingerprint, quality }) => project.frame(target, frame, width, height, fingerprint, quality)]],
+      monitor.read('frame', ({ target, frame, width, height, fingerprint, quality }) => [target, frame, width, height, fingerprint, quality])]],
     ['hierarchy', [previewInput.pick({ target: true, frame: true }).extend({ fingerprint: revision.optional() }),
-      ({ target, frame, fingerprint }) => project.hierarchy(target, frame, fingerprint)]],
+      monitor.read('hierarchy', ({ target, frame, fingerprint }) => [target, frame, fingerprint])]],
     ['motion', [previewInput.pick({ target: true, frame: true }).extend({ node: z.string().min(1).max(64), fingerprint: revision.optional() }),
-      ({ target, frame, node, fingerprint }) => project.motion(target, frame, node, fingerprint)]],
+      monitor.read('motion', ({ target, frame, node, fingerprint }) => [target, frame, node, fingerprint])]],
     ['fixes', [z.strictObject({ draft: editInput.pick({ path: true, text: true }).optional() }), ({ draft }) => project.fixes(draft)]],
     ['scripts', [targetInput, ({ target }) => ({ scripts: project.inputScripts(target) })]],
     ['trace', [targetInput.extend({ input: z.string().min(1).max(1024).optional(), first: z.number().int().min(1).max(10_000_000).optional() }),
@@ -136,10 +135,10 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['trace_picture', [previewInput.omit({ frame: true }).extend({ input: z.string().min(1).max(1024).optional(), tick: z.number().int().min(0).max(10_000_000) }),
       ({ target, input, tick, width, height }) => project.tracePicture(target, input, tick, width, height)]],
     ['picture', [previewInput.omit({ frame: true }), ({ target, width, height }) => project.targetPicture(target, width, height)]],
-    ['render_estimate', [estimateInput, options => project.renderEstimate(options)]],
+    ['render_estimate', [estimateInput, monitor.read('renderEstimate')]],
     ['waveform', [waveformInput.extend({ fingerprint: revision.optional() }),
-      ({ target, bins, fingerprint }) => project.waveform(target, bins, fingerprint)]],
-    ['audio_preview', [audioInput, ({ target, fingerprint, start, count }) => project.audioPreview(target, start, count, fingerprint)]],
+      monitor.read('waveform', ({ target, bins, fingerprint }) => [target, bins, fingerprint])]],
+    ['audio_preview', [audioInput, monitor.read('audioPreview', ({ target, fingerprint, start, count }) => [target, start, count, fingerprint])]],
     ['job_list', [listInput, ({ limit }) => {
       requireJobs();
       return { jobs: jobs.list(limit) };
@@ -199,7 +198,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       const route = actions.get(action);
       if (!route) throw new Diagnostic('RG420', 'Unknown Studio request.');
       const [schema, run] = route;
-      const result = run(validate(schema, input));
+      const result = await run(validate(schema, input), response);
+      if (response.destroyed) return;
       if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
@@ -225,7 +225,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       const closed = once(http, 'close');
       http.close();
       http.closeAllConnections();
-      await Promise.all([closed, pending]);
+      await Promise.all([closed, pending, monitor.close()]);
     },
   };
 }

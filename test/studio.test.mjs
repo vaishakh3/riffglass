@@ -29,9 +29,9 @@ async function workspace(t, capabilities = {}, template = 'stage') {
   const studio = await serveStudio(root, capabilities);
   t.after(() => studio.close());
   const url = new URL(studio.url);
-  function request(action, input, { origin = url.origin, authorized = true } = {}) {
+  function request(action, input, { origin = url.origin, authorized = true, signal } = {}) {
     return fetch(url.origin + '/api', {
-      method: 'POST',
+      method: 'POST', signal,
       body: JSON.stringify({ action, input }),
       headers: { Origin: origin, 'Content-Type': 'application/json',
         ...(authorized ? { Authorization: 'Bearer ' + url.hash.slice(1) } : {}) },
@@ -1387,4 +1387,42 @@ export Plates to "plates.mp4" at 4fps
   assert.equal(manifest.profile.shot, 'opening');
   assert.equal(Object.keys(manifest.outputs).length, 1);
   assert.deepEqual(errors, []);
+});
+
+test('Studio can read source and replace an expensive frame while the monitor renders', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1', timeout: 20_000 * patience,
+}, async t => {
+  const { root, request, data } = await workspace(t);
+  const program = `
+const camera = orthographic(point3(0m, 0m, 5m), point3(0m, 0m, 0m), height = 3m)
+const cube = object3d("cube", box(1m, 1m, 1m).paint("#ffa858"), point3(0m, 0m, 0m))
+const litStage = scene3d([cube], camera, "#122834")
+    .lit(point3(0.7m, 3m, 1m), "#ffeedd", 2, "#ddddff", 0.5)
+video Plates {
+    let hero = sceneShot(litStage, 250ms).pathTraced(1024, 5)
+    sequence [hero.shot("opening"), sceneShot(litStage, 500ms).shot("close")]
+}
+export Plates to "plates.mp4" at 4fps
+`;
+  writeFileSync(join(root, 'main.rg'), program);
+  const { fingerprint } = await data('inspect', { target: 'Plates' });
+  const at = { target: 'Plates', frame: 0, fingerprint };
+  const controller = new AbortController();
+  const picture = request('preview', { ...at, quality: 'authored', width: 960, height: 540 }, { signal: controller.signal });
+  const queued = new AbortController();
+  const second = request('preview', { ...at, quality: 'draft' }, { signal: queued.signal });
+  try {
+    const { text } = await data('source', { path: 'main.rg' });
+    assert.equal(text, program);
+    assert.equal((await data('project')).targets[0].name, 'Plates');
+  } finally {
+    queued.abort();
+    controller.abort();
+    await Promise.all([picture, second].map(pending => assert.rejects(pending, { name: 'AbortError' })));
+  }
+  const replacement = await request('preview', { ...at, quality: 'layout' });
+  assert.equal(replacement.status, 200);
+  assert.equal(replacement.headers.get('x-riffglass-quality'), 'layout');
+  assert.equal(Buffer.from(await replacement.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
+  assert.equal((await data('hierarchy', at)).nodes[0].id, 'cube');
 });

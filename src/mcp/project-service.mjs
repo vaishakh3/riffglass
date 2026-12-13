@@ -152,17 +152,12 @@ export function projectService(directory) {
   }
 
   function findTarget(name, fingerprint, project) {
-    if (!project) {
-      const current = remembered(name);
-      if (current && (fingerprint === undefined || fingerprint === current.plan.fingerprint)) return current;
-      project = load();
-    }
-    const item = project.target(name);
-    const plan = project.plan(item);
-    if (fingerprint !== undefined && plan.fingerprint !== fingerprint) {
+    const item = project?.target(name);
+    const checked = project ? { project, item, plan: project.plan(item) } : remembered(name) ?? checkTarget(name);
+    if (fingerprint !== undefined && checked.plan.fingerprint !== fingerprint) {
       throw new Diagnostic('RG426', 'The target changed. Reopen it to play the latest edit.');
     }
-    return { project, item, plan };
+    return checked;
   }
 
   // Plays a game through a project input script and tells what each tick changed. Nothing is written.
@@ -214,8 +209,7 @@ export function projectService(directory) {
     return { target, tick, total, width, height, sha256: hash(bytes), hud, ...(readout && { readout }), png: Buffer.from(bytes).toString('base64') };
   }
 
-  function inspect(target) {
-    const sources = new Map();
+  function checkTarget(target, sources = new Map()) {
     const files = new Map();
     let consistent = true;
     const observed = load(sources, undefined, (path, bytes) => {
@@ -223,9 +217,15 @@ export function projectService(directory) {
       if (files.has(path) && files.get(path).sha256 !== sha256) consistent = false;
       files.set(path, { size: bytes.length, sha256 });
     });
-    const checked = findTarget(target, undefined, observed);
-    const { project, item, plan } = checked;
-    film = consistent && item.type === 'Video' ? { name: target, checked, files } : undefined;
+    const item = observed.target(target);
+    const checked = { project: observed, item, plan: observed.plan(item) };
+    if (consistent && item.type === 'Video') film = { name: target, checked, files };
+    return checked;
+  }
+
+  function inspect(target) {
+    const sources = new Map();
+    const { project, item, plan } = checkTarget(target, sources);
     const graph = [...reachable(project.program, item.id, item.settings)]
       .filter(([, declaration]) => declaration.kind !== 'export');
     const declarations = graph
