@@ -45,6 +45,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float shadowSize;
     flat out vec3 baseTint;
     flat out float lighting;
+    flat out float modelScale;
     flat out vec3 surfaceValues;
     flat out vec3 glowLight;
     flat out vec3 faceNormal;
@@ -70,6 +71,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), greaterThan(tint, vec3(0.04045)));
       lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
       surfaceValues = surface;
+      modelScale = scale;
       glowLight = glow;
       worldNormal = n;
       faceNormal = n;
@@ -143,6 +145,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     precision highp sampler2D;
     flat in vec3 baseTint;
     flat in float lighting;
+    flat in float modelScale;
     flat in vec3 surfaceValues;
     flat in vec3 glowLight;
     flat in vec3 faceNormal;
@@ -231,6 +234,10 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float exposure;
     uniform bool raw;
     uniform float opacity;
+    uniform vec4 optical;
+    uniform vec4 extinction;
+    uniform vec3 glassBackdrop;
+    uniform vec2 glassSky;
     uniform bool textured;
     uniform bool softMaps;
     uniform vec2 coat;
@@ -287,7 +294,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
     float sunShare(vec3 point, vec3 normal) {
       float open = sunSolid(point, normal);
       // A see-through surface takes solid shadows only: its own veil would mark it.
-      return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 ? open * sunThrough(point, normal) : open;
+      return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 && optical.x == 0.0 ? open * sunThrough(point, normal) : open;
     }
     float sunSolid(vec3 point, vec3 normal) {
       // As in shadowMap(): the allowance grows with the surface's slope to the sun, up to 10 to 1.
@@ -346,7 +353,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
     float spotSolid(int i, vec3 point, vec3 normal);
     float spotOpen(int i, vec3 point, vec3 normal) {
       float left = spotSolid(i, point, normal);
-      if ((veiled & 2) == 0 || opacity < 1.0) return left;
+      if ((veiled & 2) == 0 || opacity < 1.0 || optical.x > 0.0) return left;
       int slot = spotSlot(i, point);
       if (slot < 0) return left;
       vec4 shape = spotShape[slot];
@@ -498,6 +505,58 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec2 spot = (vec2(dot(right, delta), dot(up, delta)) / (perspective ? max(dot(forward, delta), 0.05) : 1.0) + lensShift) * projection;
       return vec2(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5) * vec2(size);
     }
+    // One immutable opaque image per frame. Resolve bloom's exposed
+    // values before refraction and keep them linear until the final pass.
+    vec3 backdropAt(ivec2 p, ivec2 size) {
+      p = clamp(p, ivec2(0), size - 1);
+      vec4 pixel = texelFetch(mirrorPicture, p, 0);
+      if (!raw) return toLinear(pixel.rgb);
+      vec3 sky = glassBackdrop;
+      if (imaged && glassSky.y >= 0.0 && pixel.a < 1.0) {
+        vec2 across = ((vec2(p) + 0.5) / vec2(size) * 2.0 - 1.0) / projection - lensShift;
+        vec3 ray = perspective ? normalize(forward + right * across.x + up * across.y) : forward;
+        sky = clamp(toneMap(skyAt(ray, shineLevel(glassSky.x)) * exposure * glassSky.y), 0.0, 1.0);
+      }
+      return pixel.rgb + (1.0 - pixel.a) * sky;
+    }
+    vec3 backdropRead(vec2 p, ivec2 size) {
+      ivec2 at = ivec2(floor(p));
+      vec2 f = fract(p);
+      return mix(mix(backdropAt(at, size), backdropAt(at + ivec2(1, 0), size), f.x),
+        mix(backdropAt(at + ivec2(0, 1), size), backdropAt(at + ivec2(1, 1), size), f.x), f.y);
+    }
+    // Mirrors throughGlass() in graphics.mjs. With no dispersion, all
+    // wavelengths need the same read, even for a rough surface.
+    vec3 transmittedBand(vec3 n, vec3 toEye, float cosine, float rough, float ior) {
+      float outgoing = sqrt(max(0.0, 1.0 - (1.0 - cosine * cosine) / (ior * ior)));
+      float distanceInGlass = modelScale * optical.z / max(0.05, outgoing);
+      vec3 delta = worldPoint - eye + distanceInGlass * (-toEye / ior + (cosine / ior - outgoing) * n);
+      float depth = perspective ? max(dot(delta, forward), 0.05) : 1.0;
+      ivec2 size = textureSize(mirrorPicture, 0);
+      vec2 uv = (vec2(dot(delta, right), dot(delta, up)) / depth + lensShift) * projection * 0.5 + 0.5;
+      vec2 p = uv * vec2(size) - 0.5;
+      vec3 held = backdropRead(p, size);
+      float blur = min(12.0, rough * rough * 0.5 * projection.y * float(size.y) * distanceInGlass / depth);
+      if (blur > 0.25) {
+        vec2 du = vec2(blur, 0.0);
+        held = (held * 2.0 + backdropRead(p + du, size) + backdropRead(p - du, size)
+          + backdropRead(p + du.yx, size) + backdropRead(p - du.yx, size)) / 6.0;
+      }
+      float ratio = (ior - 1.0) / (ior + 1.0);
+      float passed = ior == 1.0 ? 1.0 : (1.0 - ratio * ratio) * (1.0 - pow(1.0 - cosine, 5.0));
+      if (distanceInGlass * extinction.a > 0.0) held *= pow(extinction.rgb, vec3(distanceInGlass * extinction.a));
+      return held * passed;
+    }
+    vec3 transmit(vec3 n, vec3 toEye, float rough) {
+      float cosine = clamp(dot(n, toEye), 0.0, 1.0);
+      vec3 passed = transmittedBand(n, toEye, cosine, rough, optical.y);
+      if (optical.w > 0.0) {
+        float by = (optical.y - 1.0) * 0.025 * optical.w;
+        passed.r = transmittedBand(n, toEye, cosine, rough, optical.y - by).r;
+        passed.b = transmittedBand(n, toEye, cosine, rough, optical.y + by).b;
+      }
+      return passed;
+    }
     void finishColor(vec3 result, vec3 through) {
       // A range that ends at 0 is haze: its start is the density.
       float amount = 0.0;
@@ -611,6 +670,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 coatLight = vec3(0.0);
       float coatView = max(1e-4, dot(plain, toEye));
       float coatRough = 1.0;
+      vec3 transmitted = vec3(0.0);
       vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0);
       if (matte) {
         result = albedo * (openSky + sunLight * facing);
@@ -631,12 +691,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp(ray.y / max(coatRough, 0.05), -1.0, 1.0)) : skyLight;
           coatLight = env * (0.04 * fittedCoat.x + fittedCoat.y) * seen;
         }
-        base = mix(vec3(0.04), albedo, metallic);
+        float dielectric = 0.04;
+        if (optical.x > 0.0) {
+          float ratio = (optical.y - 1.0) / (optical.y + 1.0);
+          dielectric = ratio * ratio;
+          transmitted = transmit(n, toEye, surfaceValues.y * scaled.y) * albedo * optical.x * (1.0 - metallic);
+          transmitted *= 1.0 - coat.x * (0.04 + 0.96 * pow(max(0.0, 1.0 - coatView), 5.0));
+        }
+        base = mix(vec3(dielectric), albedo, metallic);
         vec2 fitted = texture(skyShine, vec2(roughness, view)).rg;
-        dull = albedo * (1.0 - metallic);
+        dull = albedo * (1.0 - metallic) * (1.0 - optical.x);
         regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
         float lost = 1.0 - fitted.x - fitted.y;
-        vec4 start = vec4(albedo, 0.04);
+        vec4 start = vec4(albedo, dielectric);
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
@@ -716,6 +783,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
       finishColor(result, through);
+      if (optical.x > 0.0) color.rgb = raw ? color.rgb + transmitted : toSRGB(toLinear(color.rgb) + transmitted);
       if (glassy == 3) {
         // As in drawScene3d(): the light fades with the way through the water along the line of sight.
         float left = exp(-max(0.0, mirrorLevel - worldPoint.y) / max(perspective ? abs(toEye.y) : abs(forward.y), 0.05) / sight);
@@ -931,7 +999,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
+  const names = ['optical', 'extinction', 'glassBackdrop', 'glassSky', 'opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
     'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'coat', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -973,6 +1041,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         // Specialize complete passes. An offscreen transparent caster still needs a veil
         // even if every visible surface is opaque.
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
+        .replace('uniform vec4 optical;', used.transmission ? '$&' : 'const vec4 optical = vec4(0.0, 1.5, 0.0, 0.0);')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
@@ -1035,7 +1104,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return passes;
   });
   // Where a mirror's picture is drawn: light and cover for each pixel, one sample each as graphics.mjs keeps them.
-  let mirrorTarget;
+  let mirrorTarget, refracted;
   function mirrorBuffer(width, height) {
     if (mirrorTarget?.width === width && mirrorTarget.height === height) return mirrorTarget;
     if (mirrorTarget) {
@@ -1425,12 +1494,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
     const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, normalMap: false, maps: false, coat: false,
-      material: false, normals: false, transparent: false, veils };
+      material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
       used.normals ||= normals;
       for (const range of ranges) {
         used.transparent ||= Boolean(range.opacity);
+        used.transmission ||= Boolean(light && !capture && range.glass);
         used.texture ||= Boolean(range.texture);
         used.soft ||= Boolean(range.soft);
         used.normalMap ||= Boolean(light && range.normalMap);
@@ -1490,7 +1560,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.bindVertexArray(vao);
         for (const range of ranges) {
           if (!range.opacity) continue;
-          gl.uniform1f(names.pass, 1 - range.opacity);
+          gl.uniform1f(names.pass, 1 - (range.shadowOpacity ?? range.opacity));
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
           shadowTriangles += count * range.count / 3;
           drawn++;
@@ -1655,8 +1725,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const reusedShadowMaps = parts.filter(Boolean).length + frames.length - shadowMaps;
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     for (const [batch, , poses] of batches) upload(batch, poses);
+    let opaquePicture;
+    const opacityOf = range => capture && range.glass ? range.shadowOpacity : range.opacity ?? 1;
     // Sets up one range's maps; the caller draws it.
-    const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror, clearcoat, clearcoatRoughness }) => {
+    const prepare = range => {
+      const { texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, mirror, clearcoat, clearcoatRoughness, glass } = range;
+      if (used.transmission) {
+        if (glass) {
+          gl.uniform4f(uniforms.optical, glass.amount, glass.ior, glass.thickness, glass.dispersion);
+          gl.uniform4f(uniforms.extinction, ...rgb(glass.tint).map(toLinear), glass.distance ? 1 / glass.distance : 0);
+        } else gl.uniform4f(uniforms.optical, 0, 1.5, 0, 0);
+        // Glass and water never share a part. Reuse unit 5 to stay within WebGL 2's guaranteed 16.
+        if (glass || (mirror && mirrored)) {
+          gl.activeTexture(gl.TEXTURE5);
+          gl.bindTexture(gl.TEXTURE_2D, glass ? opaquePicture : mirrorTarget.texture);
+          gl.activeTexture(gl.TEXTURE0);
+        }
+      }
       if (used.coat) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
       const drifts = mirrored && mirror?.drift;
       if (mirrored) {
@@ -1692,7 +1777,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         wraps = Boolean(repeat);
         gl.activeTexture(gl.TEXTURE0);
       }
-      gl.uniform1f(uniforms.opacity, opacity ?? 1);
+      gl.uniform1f(uniforms.opacity, opacityOf(range));
     };
     if (capture) {
       // The turned-over view winds every face the other way round.
@@ -1743,6 +1828,31 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.depthFunc(gl.LESS);
       gl.useProgram(program);
     }
+    if (used.transmission) {
+      const { width, height } = canvas;
+      gl.uniform3fv(uniforms.glassBackdrop, rgb(background).map(toLinear));
+      gl.uniform2f(uniforms.glassSky, light.image?.blur ?? 0, light.image?.shown ? (light.image.shownAt ?? light.image.strength) / light.image.strength : -1);
+      if (glow) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, glow.frame);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, glow.resolved.frame);
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
+        opaquePicture = glow.resolved.texture;
+      } else {
+        gl.activeTexture(gl.TEXTURE5);
+        if (refracted?.width !== width || refracted.height !== height) {
+          if (refracted) gl.deleteTexture(refracted.texture);
+          refracted = { width, height, texture: gl.createTexture() };
+          gl.bindTexture(gl.TEXTURE_2D, refracted.texture);
+          gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, width, height);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        } else gl.bindTexture(gl.TEXTURE_2D, refracted.texture);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        gl.activeTexture(gl.TEXTURE0);
+        opaquePicture = refracted.texture;
+      }
+    }
     // Objects with see-through parts follow, the farthest first, each alone: its depths first, so that only its
     // nearest see-through surface shows, then its colors mixed over the picture.
     const ahead = ({ position }) => position.reduce((sum, value, axis) => sum + (value - view.eye[axis]) * forward[axis], 0);
@@ -1771,7 +1881,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         calls++;
         for (const range of seen) {
           if (range !== prepared) prepare(prepared = range);
-          else gl.uniform1f(uniforms.opacity, range.opacity);
+          else gl.uniform1f(uniforms.opacity, opacityOf(range));
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
           triangles += range.count / 3;
           calls++;
@@ -1782,7 +1892,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.disable(gl.BLEND);
     }
     if (capture) gl.frontFace(gl.CCW);
-    if (mirrored) {
+    if (mirrored || used.transmission) {
       // The picture leaves its unit, so the next frame can draw into it.
       gl.activeTexture(gl.TEXTURE5);
       gl.bindTexture(gl.TEXTURE_2D, null);
@@ -1851,6 +1961,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.deleteTexture(shine);
     for (const linked of programs) gl.deleteProgram(linked);
     discardGlare();
+    if (refracted) gl.deleteTexture(refracted.texture);
     if (mirrorTarget) {
       gl.deleteTexture(mirrorTarget.texture);
       gl.deleteFramebuffer(mirrorTarget.frame);

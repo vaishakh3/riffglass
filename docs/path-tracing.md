@@ -51,6 +51,32 @@ let review = run.window(2s, 4s).interpolated()
 
 A traced clip is drawn in software. With `--renderer webgl`, other eligible shots can use WebGL. A range consisting entirely of traced shots uses the software frame cache and starts no browser. The same frame can be requested by itself or in an edit. Large stills share pixels across up to eight local CPU workers, subject to memory and scene size. Each pixel has one owner and the spatial filter runs on the assembled frame. Set `RIFFGLASS_RENDER_WORKERS=1` for single-thread delivery. A film worker processes one full frame at a time. Captions, masks, layers and audio stay in the regular delivery pipeline.
 
+## Glass and refraction
+
+```rg
+const lens = sphere(0.5m, 48).smooth()
+    .glass(0.85m, 1.52, "#9fe6da", 1m, dispersion = 0.35)
+const frosted = box(1m, 1.5m, 0.04m).paint("#ffffff")
+    .material(0, 0.28).glass(0.04m)
+const window = box(2m, 1m, 0.01m).glass(0m)
+```
+
+Put these meshes in a lit scene with something behind them. Use a visible sky image or a bright backdrop mesh for a studio reflection. On an unpainted primitive, `glass()` supplies a white, smooth dielectric. Existing paint and texture multiply the light on entry. The material's roughness spreads the rays. Its metallic share stays reflective. A clear coat adds another reflecting surface. Coverage from `opacity()` is independent.
+
+| Argument | Meaning |
+| --- | --- |
+| `thickness` | 0m gives a thin sheet that passes the ray straight through, with reflection. From above 0m through 1000m selects a solid. The rasterizer uses the authored thickness times instance scale. Traced rays use the actual path length inside the closed mesh. |
+| `ior` | Index of refraction from 1 to 4, default 1.5. Try 1.33 for water. |
+| `tint` and `distance` | After traveling the given distance, white light has this sRGB color. The renderer converts to linear intensity and applies exponential absorption. 0m disables absorption. The maximum distance is 50000m. A thin sheet needs white tint. |
+| `amount` | Fraction of the dielectric surface that transmits, from 0 to 1. Zero removes the glass layer. |
+| `dispersion` | Spread from 0 to 1, default 0. Requires a solid. The red and blue indices differ from the green index by ±0.025 × (ior − 1) × dispersion. |
+
+For a traced solid use a watertight mesh with outward winding. Nested closed volumes work, including an air bubble inside a solid. Start the camera outside the solids and leave a gap between boundaries. Intersecting volumes, open solids and coincident surfaces can confuse the medium stack. Each path allows up to 16 glass events in addition to the indirect bounce budget. The renderer uses unpolarized Fresnel reflection, Snell refraction and total internal reflection. A rough surface perturbs the normal using a visible GGX distribution. This is an approximation for frosted glass. Dispersion uses three color bands with one per path. Choose a sample count divisible by three. Below three samples the green index applies to all channels.
+
+For a sun or point light, a straight shadow connection estimates the transmitted light, including colored absorption along the ray. An area emitter or the sky can be reached by a reflected path passing through the volume. Small bright sources behind glass can need many samples. The [glass tests](../test/glass.test.mjs) check refraction against a tilted slab, energy at normal incidence, absorption, nested media, dispersion, directional shadows and browser agreement.
+
+In a game or an ordinary film shot, software and WebGL take one snapshot after the opaque draw. They project the bent ray through an estimated slab, sample the picture, attenuate it and add the surface reflection. Rough glass uses a five-tap blur. This has no view of objects beyond the screen or other panes behind the glass. Shadow maps store the nearest pane's average transmitted brightness. A mirror capture uses that brightness for transparency. The [GLB format guide](formats.md) describes what travels to another engine.
+
 ## How light travels
 
 Riffglass traces triangles in the posed scene with a tree of instances over local triangle trees. It samples matte reflection, metallic and dielectric GGX and a smooth clear coat. Light sources are sampled explicitly as well as by following reflected rays. Multiple importance sampling combines the two estimates. Sky images are sampled by luminance and solid angle, including the dim parts of a bright panorama. A separate backdrop intensity and blur affect what the camera sees. Exposure, bloom and the tone curve follow the linear sample average. The existing temporal and spatial delivery resolve combines the developed images.

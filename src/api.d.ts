@@ -23,6 +23,8 @@ export interface SurfaceGroup {
   /** Strength and roughness of a dielectric top layer, when present. */
   clearcoat?: number;
   clearcoatRoughness?: number;
+  /** Transmission and absorption. Lengths are in meters, tint is an sRGB hex color. */
+  glass?: { thickness: number; ior: number; tint: string; distance: number; amount: number; dispersion: number };
   /** sRGB hex of the glow color. */
   emissive: string;
   /** Multiplier on linear emitted radiance. Defaults to 1. */

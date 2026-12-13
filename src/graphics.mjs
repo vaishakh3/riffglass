@@ -1199,6 +1199,25 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
   function emitted(material) {
     return rgba(material.emissive).slice(0, 3).map(code => linear[code] * (material.emissiveStrength ?? 1));
   }
+  // A glass surface is drawn with the panes, but its opacity is still
+  // independent of transmission. Shadow maps store one scalar per texel.
+  const pane = part => Boolean(part.opacity || part.material?.glass);
+  const normalFresnel = ior => ((ior - 1) / (ior + 1)) ** 2;
+  const shadowDensities = new WeakMap();
+  function shadowOpacity(part) {
+    const glass = part.material?.glass;
+    if (!glass) return part.opacity;
+    if (shadowDensities.has(part)) return shadowDensities.get(part);
+    const f = normalFresnel(glass.ior);
+    const distance = glass.distance ? glass.thickness / glass.distance : 0;
+    const tint = rgba(glass.tint), paint = rgba(part.color ?? '#ffffff');
+    const light = (index) => linear[paint[index]] * linear[tint[index]] ** distance;
+    const passed = glass.amount * (1 - part.material.metallic) * (1 - f) / (1 + f);
+    const opacity = (part.opacity ?? 1) * (1 - passed * (0.2126 * light(0) + 0.7152 * light(1) + 0.0722 * light(2)));
+    shadowDensities.set(part, opacity);
+    return opacity;
+  }
+
   function stageGeometry(mesh) {
     const vertices = [];
     const indices = [];
@@ -1207,16 +1226,18 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const stride = textured ? 17 : 15;
     // Solid parts come first, so that one draw of the first `solid` indices leaves the see-through ones out.
     let solid = 0;
-    for (const part of [...mesh.filter(part => !part.opacity), ...mesh.filter(part => part.opacity)]) {
+    for (const part of [...mesh.filter(part => !pane(part)), ...mesh.filter(pane)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      const { clearcoat, clearcoatRoughness } = part.material ?? {};
+      const { clearcoat, clearcoatRoughness, glass } = part.material ?? {};
+      const opacity = part.opacity ?? (glass ? 1 : undefined);
       if (!range || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
-        || range.opacity !== part.opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
+        || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
-        range.opacity = part.opacity;
+        range.opacity = opacity;
+        if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
       }
       for (const face of faces(part)) {
         const start = vertices.length / stride;
@@ -1233,7 +1254,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
       }
       range.count = indices.length - range.offset;
-      if (!part.opacity) solid = indices.length;
+      if (!opacity) solid = indices.length;
     }
     return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, solid };
   }
@@ -1511,7 +1532,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           const record = records.length;
           records.push({
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
-            surface: part.material, glow: part.material && emitted(part.material),
+            surface: part.material, scale: object.scale, glow: part.material && emitted(part.material),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
             ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
@@ -1525,7 +1546,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
             return [centerX + x * factor, centerY - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
           });
           // A see-through face waits until everything solid is drawn.
-          if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
+          if (pane(part)) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
           else for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
           continue;
         }
@@ -1593,6 +1614,43 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const out = surface.pixels;
     const point = [0, 0, 0];
     const toEye = forward.map(value => -value);
+    // The screen-space approximation follows a ray the authored thickness
+    // through the pane and projects its endpoint into the opaque picture.
+    // Keep this in sync with transmit() in stage-gl.mjs.
+    let backdrop;
+    const throughGlass = (record, material, albedo, n, coatNormal) => {
+      const g = material.glass;
+      const tint = rgba(g.tint);
+      const cosine = Math.max(0, Math.min(1, dot(n, toEye)));
+      const coat = material.clearcoat ? 1 - material.clearcoat * (0.04 + 0.96 * (1 - Math.max(0, dot(coatNormal, toEye))) ** 5) : 1;
+      const light = [];
+      for (let c = 0; c < 3; c++) {
+        const ior = g.ior + (c - 1) * (g.ior - 1) * 0.025 * g.dispersion;
+        const outgoing = Math.sqrt(1 - (1 - cosine * cosine) / (ior * ior));
+        const distance = record.scale * g.thickness / Math.max(0.05, outgoing);
+        const delta = point.map((x, i) => x - eye[i] + distance * (-toEye[i] / ior + (cosine / ior - outgoing) * n[i]));
+        const project = focal / (perspective ? Math.max(dot(delta, forward), 0.05) : 1);
+        const x = centerX + dot(delta, right) * project - 0.5, y = centerY - dot(delta, up) * project - 0.5;
+        const fetch = (u, v) => {
+          const a = Math.min(width - 1, Math.max(0, u)), b = Math.min(height - 1, Math.max(0, v));
+          const ax = Math.floor(a), by = Math.floor(b);
+          const row = line => {
+            const start = line * width;
+            const value = column => glare ? backdrop[(start + column) * 3 + c] : linear[backdrop[(start + column) * 4 + c]];
+            return value(ax) * (1 - (a - ax)) + value(Math.min(ax + 1, width - 1)) * (a - ax);
+          };
+          return row(by) * (1 - (b - by)) + row(Math.min(by + 1, height - 1)) * (b - by);
+        };
+        const blur = Math.min(12, material.roughness ** 2 * project * distance);
+        let color = fetch(x, y);
+        if (blur > 0.25) color = (color * 2 + fetch(x - blur, y) + fetch(x + blur, y) + fetch(x, y - blur) + fetch(x, y + blur)) / 6;
+        const f = ior === 1 ? 0 : normalFresnel(ior);
+        const passed = ior === 1 ? 1 : (1 - f) * (1 - (1 - cosine) ** 5);
+        const attenuation = distance && g.distance ? linear[tint[c]] ** (distance / g.distance) : 1;
+        light.push(color * g.amount * (1 - material.metallic) * albedo[c] * attenuation * passed * coat);
+      }
+      return light;
+    };
     // Shades every pixel that has an owner, over what the frame already holds.
     const shadeOwned = () => {
     for (let index = 0; index < owner.length; index++) {
@@ -1643,7 +1701,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       // dims it there, and its own shadow would only cut that into facets.
       const edgeOn = dot(record.normal, lit.toSun);
       // Within about 12 degrees of edge-on no allowance is enough, so shadows fade out over that last stretch.
-      let sunlit = shadow && (dot(normal, lit.toSun) > 0 || dot(coatNormal, lit.toSun) > 0) && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1)) : 1;
+      let sunlit = shadow && (dot(normal, lit.toSun) > 0 || dot(coatNormal, lit.toSun) > 0) && edgeOn > 0 ? 1 - lit.shadows * Math.min(1, edgeOn * 5) * (1 - shadow.lit(point, record.normal, record.opacity < 1 || Boolean(record.surface?.glass))) : 1;
       // Under water to see into, the surface gathers the sun's light into bright lines and spreads it between them.
       if (lens?.size && point[1] < mirrorLevel) sunlit *= lensLight(lens, point, mirrorLevel - point[1], lit.toSun);
       // A surface that curves within a pixel is treated as rougher, which steadies small highlights (as Three.js does).
@@ -1682,7 +1740,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         readTexel(texel, record.shadeMap, record.shadePixels, varying[index * 5 + 3], varying[index * 5 + 4], record.part.soft, lod(record.shadeMap));
         open = texel[0] / 255;
       }
-      shader.pane = record.opacity < 1;
+      shader.pane = record.opacity < 1 || Boolean(record.surface?.glass);
       shader.mirror = undefined;
       shader.water = undefined;
       if (record.mirror) {
@@ -1787,7 +1845,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal);
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
-      let { opacity } = record;
+      const transmitted = surface?.glass && backdrop ? throughGlass(record, surface, albedo, normal, coatNormal) : undefined;
+      let opacity = surface?.glass && capture ? shadowOpacity(record.part) : record.opacity;
       if (sight) {
         // The way through the water to this point, along the line of sight.
         const steep = perspective ? Math.abs(point[1] - eye[1]) / Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]) : Math.abs(forward[1]);
@@ -1796,6 +1855,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       }
       if (glare) {
         shader.outputFog?.(exposed, z, true);
+        if (transmitted) for (let c = 0; c < 3; c++) exposed[c] += transmitted[c];
         for (let channel = 0; channel < 3; channel++) glare[index * 3 + channel] = exposed[channel] * opacity + glare[index * 3 + channel] * (1 - opacity);
         cover[index] = opacity + cover[index] * (1 - opacity);
         continue;
@@ -1803,6 +1863,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       // Without bloom a see-through surface mixes with the finished picture behind it, in display values.
       const color = shader.tone(exposed);
       shader.outputFog?.(color, z, false);
+      if (transmitted) for (let c = 0; c < 3; c++) color[c] += transmitted[c];
       for (let channel = 0; channel < 3; channel++) {
         const value = Math.max(0, Math.min(255, srgb(color[channel])));
         out[index * 4 + channel] = Math.round(opacity === 1 ? value : value * opacity + out[index * 4 + channel] * (1 - opacity));
@@ -1811,6 +1872,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     }
     };
     shadeOwned();
+    if (!capture && waiting.length && records.some(record => record.surface?.glass)) {
+      backdrop = (glare || out).slice();
+      if (glare) for (let i = 0; i < cover.length; i++) {
+        if (cover[i] === 0) for (let c = 0; c < 3; c++) backdrop[i * 3 + c] = linear[out[i * 4 + c]];
+      }
+    }
     // Objects with see-through parts follow, the farthest first. Of each, only the nearest such surface shows, and
     // it hides see-through surfaces of later objects behind it.
     for (const [, faces] of waiting) {
@@ -2012,9 +2079,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
             (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
             (z * cosine - x * sine) * object.scale + object.position[2]]));
           // A see-through part goes to the veil: the nearest such part in each cell, and the share of light it lets by.
-          if (part.opacity && !veil) veil = { depths: new Float32Array(size * size).fill(Infinity), passes: new Float32Array(size * size).fill(1) };
+          if (pane(part) && !veil) veil = { depths: new Float32Array(size * size).fill(Infinity), passes: new Float32Array(size * size).fill(1) };
           for (let i = 1; i < corners.length - 1; i++) {
-            if (part.opacity) nearest(veil.depths, size, corners[0], corners[i], corners[i + 1], 0, veil.passes, 1 - part.opacity);
+            if (pane(part)) nearest(veil.depths, size, corners[0], corners[i], corners[i + 1], 0, veil.passes, 1 - shadowOpacity(part));
             else nearest(depths, size, corners[0], corners[i], corners[i + 1]);
           }
         }
@@ -2110,7 +2177,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
       for (const part of object.mesh) for (const face of faces(part)) {
-        if (part.opacity && !veil) veil = { depths: new Float32Array(size * size).fill(1), passes: new Float32Array(size * size).fill(1) };
+        if (pane(part) && !veil) veil = { depths: new Float32Array(size * size).fill(1), passes: new Float32Array(size * size).fill(1) };
         const points = face.points.map(([x, y, z]) => seen([
           (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
           (z * cosine - x * sine) * object.scale + object.position[2]]));
@@ -2128,7 +2195,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         for (let i = 1; i < corners.length - 1; i++) {
           const [a, b, c] = [corners[0], corners[i], corners[i + 1]];
           // 1 / distance is what runs evenly across the view.
-          if (part.opacity) nearest(veil.depths, size, a, b, c, reach, veil.passes, 1 - part.opacity);
+          if (pane(part)) nearest(veil.depths, size, a, b, c, reach, veil.passes, 1 - shadowOpacity(part));
           else nearest(depths, size, a, b, c, reach);
         }
       }
@@ -2554,7 +2621,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         const { metallic } = surface;
         const roughness = Math.min(1, Math.max(surface.roughness, 0.045) + curve);
         const view = Math.max(1e-4, dot(normal, toEye));
-        const base = albedo.map(value => 0.04 + (value - 0.04) * metallic);
+        const dielectric = surface.glass ? normalFresnel(surface.glass.ior) : 0.04;
+        const matte = (1 - metallic) * (1 - (surface.glass?.amount ?? 0));
+        const base = albedo.map(value => dielectric + (value - dielectric) * metallic);
         const [gain, lift] = skyReflection(roughness, view);
         // Shine from an even sky, counting light that bounces between facets more than once (Fdez-Agüera 2019),
         // worked for bare paint and for bare metal and blended. Paint below receives what bare paint does not reflect.
@@ -2564,7 +2633,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           const mean = start + (1 - start) / 21;
           return once + once * mean / (1 - lost * mean) * lost;
         };
-        const paint = bounced(0.04);
+        const paint = bounced(dielectric);
         // The matte share is lit from the side the surface faces. The shine shows the side the mirrored view
         // direction points to; a rougher surface turns from ground to sky over a wider band.
         const above = 0.5 + 0.5 * normal[1];
@@ -2589,7 +2658,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
             return dull + (reflected(channel, image ? shineSky[channel] : sky[channel]) + glitter[channel] * spark - dull) * mirrored;
           });
         } else {
-          color = albedo.map((value, channel) => (value * (1 - metallic) * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
+          color = albedo.map((value, channel) => (value * matte * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
             + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
         }
         // KHR_materials_clearcoat uses an independent dielectric GGX lobe with F0 = 4%.
@@ -2626,7 +2695,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
             // Light reflected at the surface does not reach the paint below, which under a part-metal surface loses only
             // what bare paint reflects (glTF's mix of the two); rough surfaces regain light lost between facets.
             const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
-            color[channel] += (albedo[channel] * (1 - metallic) * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
+            color[channel] += (albedo[channel] * matte * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
         };
         if ((facing > 0 || coat) && !shade.water) direct(light.toSun, dot(normal, light.toSun), sun, sunlit);

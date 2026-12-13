@@ -110,7 +110,10 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     fail('The GLB JSON chunk is not valid JSON.');
   }
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && name !== 'KHR_materials_clearcoat' && name !== 'KHR_materials_emissive_strength' && !(unpack && name === 'KHR_draco_mesh_compression'));
+  const supported = new Set(['KHR_texture_transform', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+    'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
+  if (unpack) supported.add('KHR_draco_mesh_compression');
+  const required = list(document.extensionsRequired).filter(name => !supported.has(name));
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
@@ -594,6 +597,32 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           }
           if (emissiveStrength !== 1) surface.emissiveStrength = emissiveStrength;
         }
+        const glassLayer = (name, texture) => {
+          const extension = 'KHR_materials_' + name;
+          const layer = material.extensions?.[extension];
+          if (layer === undefined) return {};
+          if (!layer || typeof layer !== 'object' || Array.isArray(layer)) fail(`Invalid GLB ${name} material.`);
+          if (texture && texture in layer && list(document.extensionsRequired).includes(extension)) {
+            fail(`The GLB requires a ${name} texture. Riffglass supports a scalar factor.`);
+          }
+          return layer;
+        };
+        const amount = factor(glassLayer('transmission', 'transmissionTexture').transmissionFactor, 0);
+        const { ior = 1.5 } = glassLayer('ior');
+        const volume = glassLayer('volume', 'thicknessTexture');
+        const { thicknessFactor: thickness = 0, attenuationDistance: distance } = volume;
+        const tint = hex(numbers(volume.attenuationColor, 3, [1, 1, 1]).map(value => factor(value, 1)));
+        const dispersion = factor(glassLayer('dispersion').dispersion, 0);
+        if (!Number.isFinite(ior) || ior < 1 || ior > 4) fail('Use a GLB index of refraction from 1 to 4.');
+        if (!Number.isFinite(thickness) || thickness < 0 || thickness > 1000) fail('Use a GLB glass thickness from 0 to 1000 meters.');
+        if (distance !== undefined && (!Number.isFinite(distance) || distance <= 0 || distance > 50000)) {
+          fail('GLB attenuation distance must be positive and at most 50000 meters.');
+        }
+        if (amount) {
+          surface.glass = { thickness, ior, tint: thickness ? tint : '#ffffff', distance: thickness ? distance ?? 0 : 0, amount, dispersion: thickness ? dispersion : 0 };
+        } else if (ior !== 1.5 && list(document.extensionsRequired).includes('KHR_materials_ior')) {
+          fail('A required non-default GLB index of refraction needs a transmitting material.');
+        }
         const coating = material.extensions?.KHR_materials_clearcoat;
         if (coating !== undefined) {
           if (!coating || typeof coating !== 'object' || Array.isArray(coating)) fail('Invalid GLB clear coat.');
@@ -618,7 +647,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
-        const plain = material.extras?.riffglassPlain === true && !surface.clearcoat && surface.emissiveStrength === undefined;
+        const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
         const normalMap = uvs && turnedBy(image(material.normalTexture), primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
         const turn = material.normalTexture?.scale ?? 1;

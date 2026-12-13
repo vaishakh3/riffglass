@@ -250,6 +250,10 @@ export const meshMethods = {
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
   material: { params: [parameter('metallic', 'Float', 0), parameter('roughness', 'Float', 0.8), parameter('emissive', 'String', '#000000'), parameter('emissiveStrength', 'Float', 1)], result: 'Mesh' },
+  glass: { params: [
+    parameter('thickness', 'Length', 0.01), parameter('ior', 'Float', 1.5), parameter('tint', 'String', '#ffffff'),
+    parameter('distance', 'Length', 1), parameter('amount', 'Float', 1), parameter('dispersion', 'Float', 0),
+  ], result: 'Mesh' },
   clearcoat: { params: [parameter('amount', 'Float', 1), parameter('roughness', 'Float', 0.1)], result: 'Mesh' },
   opacity: { params: [parameter('amount', 'Float')], result: 'Mesh' },
   opacityPart: { params: [parameter('key', 'String'), parameter('amount', 'Float')], result: 'Mesh' },

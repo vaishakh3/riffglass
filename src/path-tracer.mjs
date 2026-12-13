@@ -3,12 +3,13 @@
 // world placements, light sources and sample accumulators belong to a frame.
 import { rayScene } from './ray-scene.mjs';
 import { along, camera, dot, length, luminance, samples, scale } from './path-sampling.mjs';
-import { materialAt, response, scatter } from './path-materials.mjs';
+import { attenuate, crossGlass, shadowBoundary } from './path-glass.mjs';
+import { finish, materialAt, response, scatter } from './path-materials.mjs';
 import { emitters, environment, weight } from './path-lights.mjs';
 import { denoise, guideBuffer, record } from './path-filter.mjs';
 
 // Included in the video cache fingerprint and the static playground.
-export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
+export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
 
 const geometry = new WeakMap();
 const margin = p => 1e-7 + 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
@@ -22,6 +23,7 @@ function integrator(scene, tools, forward, sequence) {
   const { light, tracing } = scene;
   const { cast, instances } = rayScene(scene.objects, tools.faces, geometry);
   const panes = instances.some(({ mesh }) => mesh.parts.some(part => part.opacity < 1));
+  const glass = instances.some(({ mesh }) => mesh.parts.some(part => part.material?.glass));
   const { rays } = tools.shader;
   const ambient = environment(rays, light);
   const area = emitters(instances, tools);
@@ -43,13 +45,37 @@ function integrator(scene, tools, forward, sequence) {
     return far;
   }
 
+  // Finite-area lights and the sky are already reachable by sampling a
+  // reflected path through glass. Reserve straight-through connections for
+  // delta sources, which cannot be found by that estimator.
+  function passing(p, direction, near, far, incoming, media) {
+    const distance = intersect(p, direction, near, far, blockers);
+    if (distance === far && !media?.length) return incoming;
+    const flux = incoming.slice();
+    const stack = media?.slice() ?? [];
+    const eye = scale(direction, -1);
+    let at = distance, last = 0;
+    for (let i = 0; i <= 16; i++) {
+      if (stack.length) attenuate(flux, stack.at(-1), at - last, tools);
+      if (at === far) return flux;
+      if (!blockers.instance.mesh.parts[blockers.triangle].material?.glass) return;
+      const s = materialAt(blockers, eye, tools);
+      shadowBoundary(s, blockers.front, direction, stack, flux);
+      last = at;
+      at = intersect(p, direction, last + near, far, blockers);
+    }
+  }
+
   // In Riffglass one unit of sun or lamp makes a white, normal-facing
   // Lambertian reflector return one unit. Its incident irradiance is pi.
-  function direct(result, throughput, s, p, epsilon, direction, radiance, reach, gain, pdf) {
+  function direct(result, throughput, s, p, epsilon, direction, radiance, reach, gain, pdf, media) {
     const f = response(s, direction);
     if (!f || !(reach > epsilon)) return;
     const far = reach - epsilon;
-    if (intersect(p, direction, epsilon, far) < far) return;
+    if (glass && pdf === undefined) {
+      radiance = passing(p, direction, epsilon, far, radiance, media);
+      if (!radiance) return;
+    } else if (intersect(p, direction, epsilon, far) < far) return;
     if (pdf !== undefined) gain *= weight(pdf, f[3]) / pdf;
     accumulate(result, throughput, radiance, f, gain);
   }
@@ -61,40 +87,59 @@ function integrator(scene, tools, forward, sequence) {
     let previousPdf = 0, openness = 1;
     const result = [0, 0, 0], throughput = [1, 1, 1];
     extra = 1;
-    for (let depth = 0; ; depth++) {
+    let depth = 0, optics;
+    for (;;) {
       const distance = intersect(origin, direction, near, far, hit);
       if (distance === far) {
-        if (!depth) {
+        if (!depth && !optics) {
           if (!light.image?.shown) return undefined;
           return ambient.backdrop(direction);
         }
         if (ambient.active) {
-          const share = weight(previousPdf, ambient.density(direction));
+          const share = previousPdf ? weight(previousPdf, ambient.density(direction)) : 1;
           accumulate(result, throughput, ambient.radiance(direction), undefined, share * openness);
         }
         break;
       }
+      const medium = optics?.media.at(-1);
+      if (medium) attenuate(throughput, medium, distance, tools);
       if (area) accumulate(result, throughput, area.hit(hit, direction, distance, previousPdf), undefined, 1);
       // Even the last vertex connects a BSDF sample to the environment or
       // an emitter. No extra reflected light is evaluated after this test.
       if (depth > tracing.bounces) break;
       const eye = scale(direction, -1);
-      const s = materialAt(hit, eye, tools);
+      let s = materialAt(hit, eye, tools);
       const p = along(origin, direction, distance);
-      if (!depth) {
+      if (!depth && !optics) {
         guide.depth = distance * dot(direction, forward);
         guide.normal = s.normal;
         guide.albedo = s.albedo;
       }
-      if (s.dark) break;
       const epsilon = margin(p);
+      if (s.glass && sequence.extra(-1000 - depth * 32 - (optics?.crossings ?? 0)) < s.glass.amount * (1 - s.metal)) {
+        // Index changes are separate from diffuse bounces. A straight pane
+        // can pass a direct ray even at a zero indirect-light budget.
+        optics ??= { crossings: 0, media: [] };
+        if (optics.crossings >= 16) break;
+        direction = crossGlass(optics, s, hit.front, direction, throughput, sequence, tracing.samples);
+        origin = p;
+        near = epsilon;
+        far = Infinity;
+        previousPdf = 0;
+        openness = 1;
+        continue;
+      }
+      // The glass branch has consumed a fraction of the dielectric.
+      // Keep exactly the original metallic energy in the residual branch.
+      if (s.glass && s.metal > 0) s = finish({ ...s, metal: s.metal / (1 - (1 - s.metal) * s.glass.amount) });
+      if (s.dark) break;
       const lane = depth * 5 + 2;
-      if (light.sunStrength > 0) direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI);
+      if (light.sunStrength > 0) direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI, undefined, optics?.media);
       for (const lamp of rays.lamps) {
         const share = rays.lampLight(lamp, p);
         if (share > 0) {
           const reach = length([lamp.at[0] - p[0], lamp.at[1] - p[1], lamp.at[2] - p[2]]);
-          direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share);
+          direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share, undefined, optics?.media);
         }
       }
       if (!ambient.active && !area && depth === tracing.bounces) break;
@@ -122,6 +167,7 @@ function integrator(scene, tools, forward, sequence) {
         if (roulette >= survive) break;
         for (let channel = 0; channel < 3; channel++) throughput[channel] /= survive;
       }
+      depth++;
       origin = p;
       near = epsilon;
       far = Infinity;

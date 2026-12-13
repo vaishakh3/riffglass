@@ -1055,3 +1055,57 @@ test('emissive strength survives grouping, glTF extensions, and a new base mater
     assert.throws(() => source(`${part}.material(emissiveStrength = ${strength})`), { code: 'RG302', message: /Emissive strength/ });
   }
 });
+
+test('glass, thin panes, dispersion and attenuation survive GLB and Three.js together with clear coat', async () => {
+  const base = 'box(0.9m, 1m, 1m).paint("#f4f6fa").material(0, 0.14)';
+  const mesh = source(`merge([${base}, ${base}.glass(0m, 1.37).at(2m, 0m, 0m),
+    ${base}.glass(0.18m, 1.64, "#3c94ed", 0.6m, 0.8, 0.37).clearcoat().at(4m, 0m, 0m)])`);
+  const packed = meshBuffers(mesh);
+  assert.equal(packed.groups.length, 3);
+  const bytes = Buffer.from(encodeGlb(packed, 'glass'));
+  const { issues } = await validator.validateBytes(new Uint8Array(bytes));
+  assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+  assert.equal(issues.numWarnings, 0, JSON.stringify(issues.messages));
+  const length = bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.subarray(20, 20 + length)), binary = bytes.subarray(28 + length);
+  assert.deepEqual(doc.extensionsUsed, ['KHR_materials_clearcoat', 'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
+  assert.equal(doc.materials[1].extensions.KHR_materials_volume, undefined);
+  const read = () => importGlb(glb(doc, binary)).map(part => part.material);
+  const expected = mesh.map(part => part.material);
+  assert.deepEqual(read(), expected);
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+  const materials = [];
+  scene.traverse(object => { if (object.isMesh) materials.push(object.material); });
+  const bottle = materials.find(material => material.transmission === 0.8);
+  assert.ok(bottle.isMeshPhysicalMaterial);
+  assert.equal(bottle.ior, 1.64);
+  assert.equal(bottle.clearcoat, 1);
+  assert.equal(bottle.thickness, 0.18);
+  assert.equal(bottle.attenuationDistance, 0.6);
+  assert.equal(bottle.attenuationColor.getHexString(), '3c94ed');
+  assert.equal(bottle.dispersion, 0.37);
+  doc.extensionsRequired = doc.extensionsUsed;
+  assert.deepEqual(read(), expected);
+  const extensions = doc.materials[2].extensions;
+  for (const [extension, name, bad] of [
+    ['volume', 'thicknessFactor', -1], ['volume', 'attenuationDistance', 0], ['volume', 'attenuationColor', [1, 1, 2]],
+    ['transmission', 'transmissionFactor', 1.1], ['ior', 'ior', 0.5], ['dispersion', 'dispersion', '1'],
+  ]) {
+    const layer = extensions['KHR_materials_' + extension];
+    const saved = layer[name];
+    layer[name] = bad;
+    assert.throws(read, { code: 'RG443' });
+    layer[name] = saved;
+  }
+  extensions.KHR_materials_volume.thicknessTexture = { index: 0 };
+  assert.throws(read, { code: 'RG443', message: /volume texture/ });
+  delete doc.extensionsRequired;
+  assert.deepEqual(read(), expected);
+  assert.deepEqual(source(`${base}.glass().glass(amount = 0)`), source(base));
+  for (const call of ['-1m', 'ior = 0.8', 'amount = 2', 'distance = -1m', 'dispersion = -0.1', '0m, tint = "#ff0000"']) {
+    assert.throws(() => source(`${base}.glass(${call})`), { code: 'RG302' });
+  }
+  assert.throws(() => source('sheet(1m, 1m).mirroring().glass()'), { code: 'RG302' });
+  assert.throws(() => source('sheet(1m, 1m).glass().mirroring()'), { code: 'RG302' });
+});

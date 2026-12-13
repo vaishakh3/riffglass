@@ -2212,6 +2212,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           });
         }
         case 'mirroring': {
+          if (target.some(part => part.material?.glass)) fault('RG302', 'Choose glass or a mirroring sheet on each part.', node.loc);
           if (!(a >= 0 && a <= 100)) fault('RG302', 'A mirror\'s ripple must be from 0 to 100.', node.loc);
           return target.map(part => ({ ...part, mirror: { ripple: a }, material: part.material ?? { metallic: 0, roughness: 0.05, emissive: '#000000' } }));
         }
@@ -2418,6 +2419,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           return target.map(part => {
             const { emissiveStrength, ...layers } = part.material ?? {};
             return { ...part, material: { ...layers, metallic: a, roughness: b, emissive, ...(d !== 1 && { emissiveStrength: d }) } };
+          });
+        }
+        case 'glass': {
+          if (!(a >= 0 && a <= 1000)) fault('RG302', 'Use 0–1000m for glass thickness. A thickness of 0m gives a thin sheet.', node.loc);
+          if (!(b >= 1 && b <= 4)) fault('RG302', 'Use an index of refraction from 1 to 4.', node.loc);
+          const tint = meshColor(c, node.loc);
+          if (!(d >= 0 && d <= 50000)) fault('RG302', 'Use 0–50000m for attenuation distance. At 0m, light travels without absorption.', node.loc);
+          if (!(e >= 0 && e <= 1)) fault('RG302', 'Glass transmission must be from 0 to 1.', node.loc);
+          if (!(f >= 0 && f <= 1)) fault('RG302', 'Glass dispersion must be from 0 to 1.', node.loc);
+          if (a === 0 && (tint.toLowerCase() !== '#ffffff' || f)) fault('RG302', 'Absorption and dispersion need positive glass thickness.', node.loc);
+          const settings = { thickness: a, ior: b, tint, distance: a ? d : 0, amount: e, dispersion: f };
+          return target.map(part => {
+            if (!e && !part.material?.glass) return part;
+            if (part.mirror && e) fault('RG302', 'Choose glass or a mirroring sheet on each part.', node.loc);
+            const { glass, ...base } = part.material ?? { metallic: 0, roughness: 0, emissive: '#000000' };
+            const color = !part.material && !part.texture && part.color === defaultColor ? '#ffffff' : part.color;
+            return { ...part, color, material: e ? { ...base, glass: settings } : base };
           });
         }
         case 'clearcoat': {

@@ -41,6 +41,10 @@ export function samples({ seed, samples: count, bounces }) {
       const y = (((reverse(i) ^ turn) >>> 0) + 0.5) * unit;
       return [x >= 1 ? x - 1 : x, y];
     },
+    band() {
+      const slot = index % 3;
+      return { channel: (slot + key) % 3, gain: count / Math.ceil((count - slot) / 3) };
+    },
     // Use a distinct stream for paths that cross a variable number of panes.
     extra(lane) {
       return (hash32(key ^ hash32(Math.imul(lane, 0xd1b54a35) + index)) + 0.5) * unit;
@@ -107,7 +111,7 @@ export function cosine(n, u, v) {
 
 // Sample the GGX distribution of *visible* normals (Heitz, 2018). Stretch the
 // eye to a hemisphere, sample its projected disk, then undo the stretch.
-export function reflection(n, eye, alpha, u, v) {
+export function visibleNormal(n, eye, alpha, u, v) {
   const [x, y] = basis(n);
   const h = unitVector([alpha * dot(x, eye), alpha * dot(y, eye), Math.max(0, dot(n, eye))]);
   const r = Math.sqrt(h[0] * h[0] + h[1] * h[1]);
@@ -119,6 +123,10 @@ export function reflection(n, eye, alpha, u, v) {
   const mx = alpha * (a * tx - b * h[2] * ty + c * h[0]);
   const my = alpha * (a * ty + b * h[2] * tx + c * h[1]);
   const mz = Math.max(0, b * r + c * h[2]);
-  const m = unitVector(along(along(scale(n, mz), x, mx), y, my));
+  return unitVector(along(along(scale(n, mz), x, mx), y, my));
+}
+
+export function reflection(n, eye, alpha, u, v) {
+  const m = visibleNormal(n, eye, alpha, u, v);
   return along(scale(eye, -1), m, 2 * dot(eye, m));
 }

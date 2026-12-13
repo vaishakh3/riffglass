@@ -81,6 +81,7 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
     }
   }
   return finish({ eye, albedo, normal, coatNormal, geometric, open, metal,
+    glass: surface?.glass, glassAlpha: roughness * roughness,
     alpha: surface ? Math.max(roughness, 0.045) ** 2 : 0,
     coat: surface?.clearcoat ?? 0, coatAlpha: Math.max(surface?.clearcoatRoughness ?? 0.1, 0.045) ** 2 });
 }
@@ -92,14 +93,15 @@ export function finish(surface) {
   const view = Math.max(1e-7, dot(normal, eye));
   const coatView = Math.max(1e-7, dot(coatNormal, eye));
   const brightness = luminance(albedo);
-  const base = 0.04 * (1 - metal) + metal * brightness;
+  const f0 = surface.glass ? ((surface.glass.ior - 1) / (surface.glass.ior + 1)) ** 2 : 0.04;
+  const base = f0 * (1 - metal) + metal * brightness;
   const specular = alpha ? base + (1 - base) * fifth(1 - view) : 0;
-  const diffuse = brightness * (1 - metal) * (alpha ? 0.96 : 1);
+  const diffuse = brightness * (1 - metal) * (alpha ? 1 - f0 : 1);
   const film = coat * (0.04 + 0.96 * fifth(1 - coatView));
   const total = (diffuse + specular) * (1 - film) + film;
   const coatChance = total ? film / total : 0;
   const specChance = total ? specular * (1 - film) / total : 0;
-  return { ...surface, view, coatView, coatChance, specChance, dark: total <= 0 };
+  return { ...surface, f0, view, coatView, coatChance, specChance, dark: total <= 0 };
 }
 
 export function scatter(s, choice, u, v) {
@@ -145,10 +147,11 @@ export function response(s, incoming) {
     pdf += s.coatChance * coatDensity;
   }
   if (!(pdf > 0)) return undefined;
-  const reflected = film + passed * shine * ((1 - s.metal) * fresnel + s.metal * edge);
+  const base = s.glass ? s.f0 + (1 - s.f0) * edge : fresnel;
+  const reflected = film + passed * shine * ((1 - s.metal) * base + s.metal * edge);
   // Normalize the transmitted Lambertian lobe by the hemispherical
   // average of 1 - Schlick, whose cosine-weighted fifth power is 1/21.
-  const diffuse = 0.96 * (1 - fifth(1 - s.view)) * (1 - fifth(1 - cosine)) * (21 / 20);
+  const diffuse = (1 - s.f0) * (1 - fifth(1 - s.view)) * (1 - fifth(1 - cosine)) * (21 / 20);
   const tinted = passed * (matte * (1 - s.metal) * diffuse + shine * s.metal * (1 - edge));
   return [reflected + tinted * s.albedo[0], reflected + tinted * s.albedo[1], reflected + tinted * s.albedo[2], pdf];
 }

@@ -60,6 +60,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
+        + (part.material?.glass ? `:glass:${JSON.stringify(part.material.glass)}` : '')
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
@@ -323,6 +324,17 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         textures.push({ source: imageIds.get(map.id), sampler: filter });
       }
       const extensions = {};
+      if (material?.glass) {
+        const { amount, ior, tint, thickness, distance, dispersion } = material.glass;
+        extensions.KHR_materials_transmission = { transmissionFactor: amount };
+        extensions.KHR_materials_ior = { ior };
+        if (thickness > 0) {
+          extensions.KHR_materials_volume = {
+            thicknessFactor: thickness, attenuationColor: linearColor(tint), ...(distance && { attenuationDistance: distance }),
+          };
+          if (dispersion) extensions.KHR_materials_dispersion = { dispersion };
+        }
+      }
       if (material?.clearcoat) extensions.KHR_materials_clearcoat = {
         clearcoatFactor: material.clearcoat, clearcoatRoughnessFactor: material.clearcoatRoughness,
       };
@@ -356,7 +368,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     }
     const extensionsUsed = [];
     if (materials.some(material => material.normalTexture?.extensions)) extensionsUsed.push('KHR_texture_transform');
-    for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength']) {
+    for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+      'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
     }
     const document = Buffer.from(JSON.stringify({
