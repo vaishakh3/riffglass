@@ -131,14 +131,15 @@ export const builtins = {
   collisionWorld: { params: [parameter('boxes', 'List<BoxCollider>')], result: 'CollisionWorld' },
   object3d: { params: [
     parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
-    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1), parameter('pitch', 'Angle', 0), parameter('roll', 'Angle', 0),
   ], result: 'Node3D' },
   group3d: { params: [
     parameter('id', 'String'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
-    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+    parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1), parameter('pitch', 'Angle', 0), parameter('roll', 'Angle', 0),
   ], result: 'Node3D' },
   poseKey: { params: [
     parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
+    parameter('pitch', 'Angle', 0), parameter('roll', 'Angle', 0),
   ], result: 'PoseKey' },
   shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float')], result: 'ShapeKey' },
   heightField: { params: [parameter('heights', 'Texture'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('height', 'Length')], result: 'HeightField' },

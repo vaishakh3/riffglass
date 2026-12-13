@@ -317,13 +317,24 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const ids = new Set();
       const meshes = [];
       for (const row of objects) {
-        if (!Array.isArray(row) || row.length < 7 || row.length > 8 || typeof row[0] !== 'string' ||
+        if (!Array.isArray(row) || row.length < 7 || row.length > 9 || typeof row[0] !== 'string' ||
             !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
             !integer(row[1], 0, scene.assets.length - 1) || !row.slice(2, 5).every(axis => coordinate(axis, 1e7)) ||
             !Number.isFinite(row[5]) || row[5] < 0 || row[5] >= 360 ||
             !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6) invalid('invalid captured object transform.');
         meshes.push(scene.assets[row[1]]);
-        if (row.length === 8) {
+        if (row.length === 9) {
+          const turns = row[8];
+          if (!turns || typeof turns !== 'object' || Array.isArray(turns) || !Object.keys(turns).length ||
+              !Object.entries(turns).every(([kind, values]) => {
+                if (!Array.isArray(values) || !values.every(Number.isFinite)) return false;
+                if (kind === 'tilt') return values.length === 4 && Math.abs(Math.hypot(...values) - 1) < 1e-9;
+                if (kind === 'lean' || kind === 'tumble') return values.length === 2 &&
+                  values.every(value => Math.abs(value) <= (kind === 'lean' ? 180 : 3600));
+                return false;
+              })) invalid('invalid captured object rotation.');
+        }
+        if (row.length === 8 || row.length === 9 && row[7] !== null) {
           const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));
           if (!Array.isArray(row[7]) || row[7].length < 1 || row[7].length > 8 || new Set(row[7].map(pair => pair?.[0])).size !== row[7].length ||
               !row[7].every(pair => Array.isArray(pair) && pair.length === 2 && names.has(pair[0]) && Number.isFinite(pair[1]) && pair[1] >= -1 && pair[1] <= 2)) {

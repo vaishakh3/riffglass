@@ -76,6 +76,18 @@ Import normalizes the source and the film then reads only the normalized copy.
 
 Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
 
+### Stage take transforms
+
+The `riffglass.stage-take/1` camera may include a `roll` in degrees from −180 inclusive to 180 exclusive. An omitted roll means zero. Each object starts with `[id, meshIndex, x, y, z, yaw, scale]`. Index 7 holds shape weights when present. A ninth field stores extra turns. In a nine-field row use `null` at index 7 for an object without shapes.
+
+| Field at index 8 | Value |
+| --- | --- |
+| `tumble` | Pitch and roll rates in degrees per second, each between −3600 and 3600 |
+| `lean` | Pitch and roll in degrees from the sampled water slope |
+| `tilt` | Unit quaternion `[x, y, z, w]` for the remaining world orientation before yaw |
+
+Apply morphs or waves, then spin, lean, tilt, yaw, scale and translation. The extended reader accepts old seven- and eight-field rows. Old readers may reject the extended rows. Existing takes which omitted a spin or lean need a fresh capture to show it.
+
 ## Through Blender and back
 
 A [test](../test/blender.test.mjs) builds three GLBs, opens each in Blender 4.2 and saves it again with Blender's default settings, then reads the result with `meshFile`. The Linux CI job installs Blender's Python module to run it.

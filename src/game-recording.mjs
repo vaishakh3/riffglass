@@ -9,7 +9,8 @@ const maximumObjects = 85_000;
 const maximumAssetParts = 8192;
 function stateDigest(snapshot) {
   const { scene } = snapshot;
-  if (scene) snapshot = { ...snapshot, scene: { ...scene, objects: scene.objects.map(object => ({
+  // The mesh already reflects every local turn. Exclude the new recording metadata from legacy replay digests.
+  if (scene) snapshot = { ...snapshot, scene: { ...scene, objects: scene.objects.map(({ turns, ...object }) => ({
     ...object, mesh: core.packTextureMeshes([object.mesh]).meshes[0],
   })) } };
   return hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
@@ -88,7 +89,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       const { view, background, objects } = snapshot.scene;
       const light = packedLight(snapshot.scene.light);
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, waved, position, yaw, scale, rig }) => {
+      samples.push([view, background, objects.map(({ id, mesh: shown, full, shaped, waved, position, yaw, scale, rig, turns }) => {
         // A mesh with keyed shapes is stored once at rest; each tick holds its amounts.
         const mesh = shaped?.rest ?? waved ?? full ?? shown;
         if (!objectRigs.has(id)) {
@@ -100,7 +101,10 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
         } else if (objectRigs.get(id) !== rig && !core.sameRigidRig(objectRigs.get(id), rig)) {
           throw new Diagnostic('RG405', `Recorded object ${id} changed its rigid rig or sockets during the take.`);
         }
-        return [id, meshIndex(mesh), ...position, yaw, scale, ...(shaped ? [shaped.amounts] : [])];
+        const pose = [id, meshIndex(mesh), ...position, yaw, scale];
+        if (shaped || turns) pose.push(shaped?.amounts ?? null);
+        if (turns) pose.push(turns);
+        return pose;
       }), ...(light ? [light] : [])]);
     } else {
       if ((count += snapshot.tiles.length) > maximumTiles) throw new Diagnostic('RG405', 'The grid take exceeds 128,000 captured tiles.');

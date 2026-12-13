@@ -199,7 +199,11 @@ function sampleTrack({ path, step, times, values }, time) {
   const after = key(high);
   const mix = (time - times[low]) / (times[high] - times[low]);
   if (path !== 'rotation') return before.map((value, axis) => value + (after[axis] - value) * mix);
-  // Shortest-arc spherical interpolation, as interchange consumers do.
+  return slerp(before, after, mix);
+}
+
+// Shortest-arc spherical interpolation shared by skinned animation and stage rotations.
+export function slerp(before, after, mix) {
   let cosine = before[0] * after[0] + before[1] * after[1] + before[2] * after[2] + before[3] * after[3];
   const sign = cosine < 0 ? -1 : 1;
   cosine *= sign;

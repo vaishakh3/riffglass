@@ -11,11 +11,11 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'terrain.mjs': ['heightAt', 'terrainMesh'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -157,18 +157,42 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return !nearZero(area);
   }
 
-  function spatialPose(point, yaw, scale, loc) {
+  // Yaw remains a separate axis for compact instances and existing yaw-only recordings.
+  // A unit quaternion [x,y,z,w] holds the remaining rotation, applied before yaw.
+  function product([x, y, z, w], [a, b, c, d]) {
+    return [w * a + x * d + y * c - z * b, w * b - x * c + y * d + z * a,
+      w * c + x * b - y * a + z * d, w * d - x * a - y * b - z * c];
+  }
+  function rotated([x, y, z, w], [a, b, c]) {
+    const u = 2 * (y * c - z * b), v = 2 * (z * a - x * c), s = 2 * (x * b - y * a);
+    return [a + w * u + y * s - z * v, b + w * v + z * u - x * s, c + w * s + x * v - y * u];
+  }
+  const heading = yaw => [0, Math.sin(yaw * radians / 2), 0, Math.cos(yaw * radians / 2)];
+  const rotation = (yaw, tilt) => tilt ? product(heading(yaw), tilt) : heading(yaw);
+  function mixTilt(fromYaw, from, toYaw, to, yaw, phase) {
+    if (!from && !to) return undefined;
+    if (fromYaw === toYaw && from && to && from.every((value, i) => value === to[i])) return from;
+    const blended = slerp(rotation(fromYaw, from), rotation(toYaw, to), phase);
+    return product(heading(-yaw), blended);
+  }
+  function spatialPose(point, yaw, scale, pitch = 0, roll = 0, loc) {
     if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
       fault('RG308', 'A scene pose needs a finite yaw and a uniform scale from 0.001 to 100.', loc);
     }
-    return { position: [point.x, point.y, point.z], yaw: normalizedYaw(yaw), scale };
+    if (!Number.isFinite(pitch) || !Number.isFinite(roll)) fault('RG308', 'A scene pose needs finite pitch and roll.', loc);
+    const pose = { position: [point.x, point.y, point.z], yaw: normalizedYaw(yaw), scale };
+    if (pitch % 360 || roll % 360) {
+      const x = signedAngle(pitch) * radians / 2, z = signedAngle(roll) * radians / 2;
+      pose.tilt = product([Math.sin(x), 0, 0, Math.cos(x)], [0, 0, Math.sin(z), Math.cos(z)]);
+    }
+    return pose;
   }
 
-  function transformNode(id, mesh, point, parent, yaw, scale, loc) {
+  function transformNode(id, mesh, point, parent, yaw, scale, pitch, roll, loc) {
     if (!stableId.test(id) || (parent && !stableId.test(parent))) {
       fault('RG308', 'Object IDs and parent IDs need 1–64 letters, digits, underscores or dashes, starting with a letter or underscore.', loc);
     }
-    return { id, parent, mesh, pose: spatialPose(point, yaw, scale, loc) };
+    return { id, parent, mesh, pose: spatialPose(point, yaw, scale, pitch, roll, loc) };
   }
 
   // Keep the original profile for all scenes up to 1024 parts. When a stage
@@ -320,9 +344,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     if (node.easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
     const blend = (a, b) => a + (b - a) * phase;
     const yawDelta = ((after.pose.yaw - before.pose.yaw + 540) % 360) - 180;
+    const yaw = normalizedYaw(before.pose.yaw + yawDelta * phase);
+    const tilt = mixTilt(before.pose.yaw, before.pose.tilt, after.pose.yaw, after.pose.tilt, yaw, phase);
     return {
       position: before.pose.position.map((value, axis) => blend(value, after.pose.position[axis])),
-      yaw: normalizedYaw(before.pose.yaw + yawDelta * phase), scale: blend(before.pose.scale, after.pose.scale),
+      yaw, scale: blend(before.pose.scale, after.pose.scale), ...(tilt && { tilt }),
     };
   }
 
@@ -539,24 +565,29 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return made.get(seconds);
   }
 
-  // `world`, when given, receives every node's world pose, including groups that draw nothing.
-  // Levels of detail are chosen against `view`, the camera the picture is drawn from.
-  // A tumbling object's mesh as it stands at a time: turned about its own z axis, then its own x axis.
+  // Apply the same local turns in the game, film, and rebound take, always from the undeformed pose.
   const tumbledAt = new WeakMap();
-  function tumbledMesh(mesh, { pitch, roll }, seconds) {
+  function turnedMesh(mesh, key, turn) {
     if (!tumbledAt.has(mesh)) tumbledAt.set(mesh, new Map());
     const made = tumbledAt.get(mesh);
-    const key = `${pitch}/${roll}/${seconds}`;
     if (!made.has(key)) {
       if (made.size >= 8) made.delete(made.keys().next().value);
-      const [sx, cx, sz, cz] = [pitch, roll].flatMap(rate => [Math.sin(rate * seconds * radians), Math.cos(rate * seconds * radians)]);
-      const turn = ([x, y, z]) => {
-        [x, y] = [x * cz - y * sz, x * sz + y * cz];
-        return [x, y * cx - z * sx, y * sx + z * cx];
-      };
       made.set(key, transformed(mesh, turn, true, turn));
     }
     return made.get(key);
+  }
+  function tumble(mesh, rates, seconds) {
+    const [sx, cx, sz, cz] = rates.flatMap(rate => [Math.sin(rate * seconds * radians), Math.cos(rate * seconds * radians)]);
+    return turnedMesh(mesh, `${rates}/${seconds}`, ([x, y, z]) => {
+      [x, y] = [x * cz - y * sz, x * sz + y * cz];
+      return [x, y * cx - z * sx, y * sx + z * cx];
+    });
+  }
+  function poseMesh(mesh, turns, seconds) {
+    if (turns.tumble) mesh = tumble(mesh, turns.tumble, seconds);
+    if (turns.lean) mesh = tumble(mesh, turns.lean, 1);
+    if (turns.tilt) mesh = turnedMesh(mesh, turns.tilt.join(), point => rotated(turns.tilt, point));
+    return mesh;
   }
 
   // Where a drifting floater stands at a time: every floater that drifts on the same water is stepped together from 0s, sixty times a second,
@@ -598,6 +629,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return state.places[all.indexOf(node)];
   }
 
+  // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
   function sampleScene(scene, time, world = new Map(), view = scene.view) {
     const objects = [];
     for (const node of scene.nodes) {
@@ -605,7 +637,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       const parent = world.get(node.parent);
       let pose = local;
       if (parent) {
-        const [x, y, z] = local.position.map(value => value * parent.scale);
+        const offset = local.position.map(value => value * parent.scale);
+        const [x, y, z] = parent.tilt ? rotated(parent.tilt, offset) : offset;
         const cosine = Math.cos(parent.yaw * radians);
         const sine = Math.sin(parent.yaw * radians);
         pose = { position: [
@@ -613,6 +646,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           parent.position[1] + y,
           parent.position[2] - x * sine + z * cosine,
         ], yaw: normalizedYaw(parent.yaw + local.yaw), scale: parent.scale * local.scale };
+        // Separate the combined heading from the parent's tilt in the child's local axes.
+        if (parent.tilt) pose.tilt = product(heading(-local.yaw), product(parent.tilt, rotation(local.yaw, local.tilt)));
+        else if (local.tilt) pose.tilt = local.tilt;
       }
       if (!Number.isFinite(pose.scale) || pose.scale > 1e6 || pose.scale < 1e-9 || pose.position.some(value => Math.abs(value) > 1e7)) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
@@ -628,7 +664,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
-      if (node.tumble) mesh = tumbledMesh(mesh, node.tumble, asNumber(time));
+      let lean;
       if (node.float) {
         if (node.float.drift) {
           const [x, z, , , yaw] = driftedPlace(scene, node, asNumber(time));
@@ -644,10 +680,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         // The slope as the object's own axes see it, which its yaw has turned.
         const [ox, oz] = [nx * cosine - nz * sine, nx * sine + nz * cosine];
         const [pitch, roll] = [Math.atan2(oz, ny) / radians * node.float.lean, -Math.asin(Math.max(-1, Math.min(1, ox))) / radians * node.float.lean];
-        if (pitch || roll) mesh = tumbledMesh(mesh, { pitch: Math.round(pitch * 100) / 100, roll: Math.round(roll * 100) / 100 }, 1);
+        if (pitch || roll) lean = [Math.round(pitch * 100) / 100, Math.round(roll * 100) / 100];
       }
-      // `full` is the mesh a take records, so a film cut from the take is not held to the game camera's choice.
-      objects.push({ id: node.id, mesh, ...(mesh !== node.mesh && !node.play && !node.shaping && { full: node.mesh }), ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(waved && !node.tumble && { waved: node.mesh, wave: asNumber(time) }), ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...pose, ...(node.rig && { rig: node.rig }) });
+      const { tilt, ...placement } = pose;
+      const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
+        ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
+      // Store the full-resolution source before applying rotations. Skinning is already baked by the game.
+      const full = node.play ? mesh : node.mesh;
+      if (turns) mesh = poseMesh(mesh, turns, asNumber(time));
+      objects.push({ id: node.id, mesh, ...(mesh !== full && !amounts && { full }),
+        ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
+        ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
+        ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
+        ...(node.rig && { rig: node.rig }) });
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -1325,7 +1370,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     }
 
     function builtin(name, values, loc) {
-      const [a, b, c, d, e, f, g] = values;
+      const [a, b, c, d, e, f, g, h] = values;
       if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
       switch (name) {
         case 'box': return part('box', [a, b, c]);
@@ -1753,11 +1798,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'collisionWorld':
           charge(a.length, loc);
           return collision.world(a, loc);
-        case 'object3d': return transformNode(a, b, c, d, e, f, loc);
-        case 'group3d': return transformNode(a, undefined, b, c, d, e, loc);
+        case 'object3d': return transformNode(a, b, c, d, e, f, g, h, loc);
+        case 'group3d': return transformNode(a, undefined, b, c, d, e, f, g, loc);
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
-          return { time: a, pose: spatialPose(b, c, d, loc) };
+          return { time: a, pose: spatialPose(b, c, d, e, f, loc) };
         case 'heightField': {
           if (!a.rgba || a.width < 2 || a.height < 2 || a.width > 512 || a.height > 512) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
           if (![b, c, Math.abs(d)].every(size => size >= 0.001 && size <= 1000)) {
@@ -2463,7 +2508,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (target.parent || a.parent) fault('RG308', 'A floating object and its water stand in the scene itself, not under a parent.', node.loc);
           const waves = a.mesh?.find(part => part.waves)?.waves;
           if (!waves) fault('RG308', 'floating() needs the object of a waving() mesh as its water.', node.loc);
-          if (a.keys || a.pose.yaw || a.pose.scale !== 1) fault('RG308', 'Water that carries a floating object stands still, unturned and at scale 1.', node.loc);
+          if (a.keys || a.pose.yaw || a.pose.tilt || a.pose.scale !== 1) fault('RG308', 'Water that carries a floating object stands still, unturned and at scale 1.', node.loc);
           if (!(b >= 0 && b <= 1)) fault('RG308', 'A floating object leans with the water by 0 to 1.', node.loc);
           if (!(c >= 0 && c <= 100)) fault('RG308', 'A floating object drifts down the water\'s slope by 0 to 100.', node.loc);
           if (c && target.keys) fault('RG308', 'A drifting object has no keyed motion of its own.', node.loc);
@@ -2857,12 +2902,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const [, { x, y, z }, radius, volume] = values;
           if (radius < 0.01 || radius > 20_000) fault('RG425', 'An audible radius must be between 0.01m and 20000m.', loc);
           if (volume < 0 || volume > 4) fault('RG425', 'Sound gain must be between 0 and 4.', loc);
-          const { eye, target } = nextLayout.scene.view;
+          const { eye, target, roll } = nextLayout.scene.view;
           const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
           const distance = Math.hypot(dx, dy, dz);
           const ahead = target.map((value, axis) => value - eye[axis]);
           const right = Math.abs(ahead[1] / Math.hypot(...ahead)) > 0.999999 ?
             [-ahead[1], ahead[0], 0] : [-ahead[2], 0, ahead[0]];
+          if (roll) {
+            // The listener turns with cameraBasis(). Preserve the length of the unnormalized right axis.
+            const [a, b, c] = right;
+            const [x, y, z] = ahead;
+            const cosine = Math.cos(roll * radians), sine = Math.sin(roll * radians) / Math.hypot(...ahead);
+            right[0] = a * cosine + (b * z - c * y) * sine;
+            right[1] = b * cosine + (c * x - a * z) * sine;
+            right[2] = c * cosine + (a * y - b * x) * sine;
+          }
           pan = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (Math.hypot(...right) * distance) : 0;
           gain = volume * Math.max(0, 1 - distance / radius);
           pan = Math.max(-1, Math.min(1, pan));
@@ -3296,7 +3350,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       const byId = only ? undefined : new Map(later.map(row => [row[0], row]));
       if (only) rows = rows.filter(([name]) => name === only);
       const poses = rows.map(row => {
-        const [id, mesh, x, y, z, yaw, scale, amounts] = row;
+        const [id, mesh, x, y, z, yaw, scale, amounts, turns] = row;
         const other = only ? later.find(([name]) => name === id) : byId.get(id);
         if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
         const turn = (other[5] - yaw + 540) % 360 - 180;
@@ -3304,6 +3358,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         if (amounts) {
           const weights = new Map(other[7]);
           pose.push(amounts.map(([name, amount]) => [name, mix(amount, weights.get(name) ?? amount)]));
+        }
+        const laterTurns = other[8];
+        if (turns || laterTurns) {
+          const tilt = mixTilt(yaw, turns?.tilt, other[5], laterTurns?.tilt, pose[5], phase);
+          const lean = (turns?.lean || laterTurns?.lean) && [0, 1].map(i => mix(turns?.lean?.[i] ?? 0, laterTurns?.lean?.[i] ?? 0));
+          if (tilt || turns?.tumble || lean) {
+            if (!amounts) pose.push(null);
+            pose.push({ ...(tilt && { tilt }), ...(turns?.tumble && { tumble: turns.tumble }), ...(lean && { lean }) });
+          }
         }
         return pose;
       });
@@ -3351,10 +3414,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
           return past.find(([id]) => id === name)?.slice(2, 5);
         };
+        const seconds = asNumber(takeTime);
+        const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
         return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), caption: clip.caption,
-          objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
-            id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh].some(part => part.waves) ? wavedMesh(take.scene.assets[mesh], asNumber(takeTime)) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
-          })) };
+          objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
+            const replacement = clip.bindings?.get(id)?.mesh;
+            const rest = replacement ?? take.scene.assets[asset];
+            const shaped = amounts && !replacement;
+            const waved = !shaped && rest.some(part => part.waves);
+            const mesh = shaped ? shapedMesh(rest, amounts) : waved ? wavedMesh(rest, seconds) : rest;
+            return { id, mesh: turns ? poseMesh(mesh, turns, poseTime) : mesh, position: [x, y, z], yaw, scale,
+              ...(waved && !turns && { waved: rest, wave: seconds }),
+              ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) };
+          }) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);
       const before = take.samples[index];
