@@ -2413,8 +2413,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (![a, b].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {
             fault('RG302', 'Metallic and roughness must be from 0 to 1.', node.loc);
           }
+          if (!(d >= 0 && d <= 65504)) fault('RG302', 'Emissive strength must be from 0 to 65504.', node.loc);
           const emissive = meshColor(c, node.loc);
-          return target.map(part => ({ ...part, material: { ...part.material, metallic: a, roughness: b, emissive } }));
+          return target.map(part => {
+            const { emissiveStrength, ...layers } = part.material ?? {};
+            return { ...part, material: { ...layers, metallic: a, roughness: b, emissive, ...(d !== 1 && { emissiveStrength: d }) } };
+          });
         }
         case 'clearcoat': {
           if (![a, b].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) {

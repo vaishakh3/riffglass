@@ -1019,3 +1019,39 @@ test('a GLB keeps scalar clear coats separate across groups, with both optional 
   assert.deepEqual(source('sphere(1m).clearcoat().material(1, 0.2)')[0].material,
     { metallic: 1, roughness: 0.2, emissive: '#000000', clearcoat: 1, clearcoatRoughness: 0.1 });
 });
+
+test('emissive strength survives grouping, glTF extensions, and a new base material', async () => {
+  const part = 'box(1m, 1m, 1m).clearcoat(0.6, 0.2)';
+  const values = [1, 0, 4.25];
+  const pieces = values.map((strength, i) => `${part}.material(0, 1, "#808080", ${strength}).at(${2 * i}m, 0m, 0m)`);
+  const mesh = source('merge([' + pieces.join(', ') + '])');
+  const packed = meshBuffers(mesh);
+  assert.equal(packed.groups.length, 3);
+  const vertices = graphics.stageGeometry(mesh);
+  // WebGL can still draw all three in one call. Linear emitted light is a vertex attribute.
+  assert.equal(vertices.ranges.length, 1);
+  const stride = vertices.vertices.length / 3;
+  values.forEach((strength, i) => assert.ok(Math.abs(vertices.vertices[stride * i + 12] - graphics.linear[128] * strength) < 1e-6));
+  const bytes = Buffer.from(encodeGlb(packed, 'lit'));
+  const { issues } = await validator.validateBytes(bytes);
+  assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+  assert.equal(issues.numWarnings, 0, JSON.stringify(issues.messages));
+  const length = bytes.readUInt32LE(12);
+  const data = JSON.parse(bytes.subarray(20, 20 + length));
+  const binary = bytes.subarray(28 + length);
+  assert.deepEqual(data.extensionsUsed, ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength']);
+  const read = () => importGlb(glb(data, binary)).map(p => p.material);
+  assert.deepEqual(read(), mesh.map(p => p.material));
+  data.extensionsRequired = data.extensionsUsed;
+  assert.deepEqual(read(), mesh.map(p => p.material));
+  assert.deepEqual(source(pieces[2] + '.material(0.2, 0.3)')[0].material,
+    { metallic: 0.2, roughness: 0.3, emissive: '#000000', clearcoat: 0.6, clearcoatRoughness: 0.2 });
+  const extensions = data.materials[2].extensions;
+  for (const value of [null, [], 0, ...[null, '2', -1, 65505].map(emissiveStrength => ({ emissiveStrength }))]) {
+    extensions.KHR_materials_emissive_strength = value;
+    assert.throws(read, { code: 'RG443', message: /emissive strength/ });
+  }
+  for (const strength of [-0.01, 65505]) {
+    assert.throws(() => source(`${part}.material(emissiveStrength = ${strength})`), { code: 'RG302', message: /Emissive strength/ });
+  }
+});

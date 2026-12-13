@@ -1196,6 +1196,9 @@ export function createGraphics(shapeFilmText, skyTable) {
     filter(width, height, 1, width);
   }
 
+  function emitted(material) {
+    return rgba(material.emissive).slice(0, 3).map(code => linear[code] * (material.emissiveStrength ?? 1));
+  }
   function stageGeometry(mesh) {
     const vertices = [];
     const indices = [];
@@ -1222,7 +1225,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         // A part without material() is matte: metallic -1 marks it.
         const surface = part.material ? [part.material.metallic, part.material.roughness, 0] : [-1, 1, 0];
         // Matte vertices use the otherwise idle glow attribute for a precomputed linear tint.
-        const glow = (part.material ? rgba(part.material.emissive).slice(0, 3) : codes).map(code => linear[code]);
+        const glow = part.material ? emitted(part.material) : codes.map(code => linear[code]);
         for (const [index, point] of face.points.entries()) {
           vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint, ...surface, ...glow);
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
@@ -1507,7 +1510,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           const record = records.length;
           records.push({
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
-            surface: part.material, glow: part.material && rgba(part.material.emissive).slice(0, 3).map(code => linear[code]),
+            surface: part.material, glow: part.material && emitted(part.material),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
             ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),

@@ -20,6 +20,8 @@ input grain: Texture = relief(noise(64, 4, 5), 20)
 input studio: Texture = stripes(128, 8, "#effaff", "#293862")
 const eye = perspective(point3(0m, 0m, 4m), point3(0m, 0m, 0m), 40deg)
 const glow = box(16m, 10m, 0.2m).paint("#000000").material(0, 1, "#808080")
+const bulb = glow.material(0, 1, "#ff8040", emissiveStrength = 4)
+export bulb to "lamp.glb"
 const metal = sphere(0.81m, 48).smooth().paint("#9b210b").material(0.8, 0.7)
 asset Show() -> Mesh {
     return merge([
@@ -44,7 +46,10 @@ video Paint {
         display(Show()), display(Show().clearcoat(0)),
         display(Show().withNormalMap(grain, 0.25, 2).smoothTextures()),
         flat(glow, eye), flat(glow.clearcoat(), eye),
-        flat(glow.clearcoat(), perspective(point3(4m, 0m, 0.65m), point3(0m, 0m, 0m)))
+        flat(glow.clearcoat(), perspective(point3(4m, 0m, 0.65m), point3(0m, 0m, 0m))),
+        sceneShot(scene3d([object3d("hot", bulb, point3(0m, 0m, 0m))], eye)
+            .lit(point3(0m, 1m, 0m), sunStrength = 0, skyStrength = 0).graded(0.125, "none"), 1s),
+        flat(bulb.material(0, 1, "#ff8040", 0), eye)
     ]
 }
 export Show to "show.glb"
@@ -79,13 +84,24 @@ test('coat keeps separate material groups and attenuates emitted light most at g
   assert.ok(strongest > 60, `expected a bright neutral highlight, got ${strongest}`);
 });
 
+test('emission scales linear radiance before exposure, including zero and values above one', t => {
+  const { sample, root } = studio(t);
+  assert.equal(openProject(root).mesh('bulb').groups[0].emissiveStrength, 4);
+  const center = (height / 2 * width + width / 2) * 4;
+  const hot = draw(sample(6)), off = draw(sample(7));
+  for (const [channel, code] of [255, 128, 64].entries()) {
+    assert.ok(Math.abs(hot[center + channel] - graphics.srgb(graphics.linear[code] / 2)) <= 1);
+    assert.equal(off[center + channel], 0);
+  }
+});
+
 test('WebGL and software agree for coat, normal-mapped paint, a sky image and local lamps, then a bare surface', {
   skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
   const { sample } = studio(t);
   const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME);
   t.after(() => renderer.close());
-  const scenes = [0, 2, 1, 4, 5].map(sample);
+  const scenes = [0, 2, 1, 4, 5, 6, 7].map(sample);
   const images = await renderer.render(scenes);
   for (const [i, scene] of scenes.entries()) {
     const actual = decodeStill(images[i], width);

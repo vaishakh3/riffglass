@@ -25,6 +25,8 @@ export interface SurfaceGroup {
   clearcoatRoughness?: number;
   /** sRGB hex of the glow color. */
   emissive: string;
+  /** Multiplier on linear emitted radiance. Defaults to 1. */
+  emissiveStrength?: number;
   opacity: number;
   /** Three indices into positions for each triangle. */
   indices: Uint16Array | Uint32Array;

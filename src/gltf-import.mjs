@@ -110,7 +110,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     fail('The GLB JSON chunk is not valid JSON.');
   }
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && name !== 'KHR_materials_clearcoat' && !(unpack && name === 'KHR_draco_mesh_compression'));
+  const required = list(document.extensionsRequired).filter(name => name !== 'KHR_texture_transform' && name !== 'KHR_materials_clearcoat' && name !== 'KHR_materials_emissive_strength' && !(unpack && name === 'KHR_draco_mesh_compression'));
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
   const chunk = 20 + jsonLength;
@@ -585,6 +585,15 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const base = numbers(pbr.baseColorFactor, 4, [1, 1, 1, 1]).map(value => factor(value, 1));
         const emissive = numbers(material.emissiveFactor, 3, [0, 0, 0]).map(value => factor(value, 0));
         const surface = { metallic: factor(pbr.metallicFactor, 1), roughness: factor(pbr.roughnessFactor, 1), emissive: hex(emissive) };
+        const emission = material.extensions?.KHR_materials_emissive_strength;
+        if (emission !== undefined) {
+          if (!emission || typeof emission !== 'object' || Array.isArray(emission)) fail('Invalid GLB emissive strength.');
+          const { emissiveStrength = 1 } = emission;
+          if (!Number.isFinite(emissiveStrength) || emissiveStrength < 0 || emissiveStrength > 65504) {
+            fail('A GLB emissive strength must be from 0 to 65504.');
+          }
+          if (emissiveStrength !== 1) surface.emissiveStrength = emissiveStrength;
+        }
         const coating = material.extensions?.KHR_materials_clearcoat;
         if (coating !== undefined) {
           if (!coating || typeof coating !== 'object' || Array.isArray(coating)) fail('Invalid GLB clear coat.');
@@ -609,7 +618,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
-        const plain = material.extras?.riffglassPlain === true && !surface.clearcoat;
+        const plain = material.extras?.riffglassPlain === true && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
         const normalMap = uvs && turnedBy(image(material.normalTexture), primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
         const turn = material.normalTexture?.scale ?? 1;

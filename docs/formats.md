@@ -15,6 +15,7 @@ A `.glb` export is one node with one static mesh.
 | One UV set on textured primitives and on meshes laid out with `unwrap()` | A second UV set and vertex colors |
 | Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
 | `mesh.clearcoat()` strength and roughness in `KHR_materials_clearcoat` | |
+| `mesh.material()` emissive strength in `KHR_materials_emissive_strength` | Omitted for the default factor of 1. |
 | `mesh.material()` metallic, roughness and emissive factors; normal, surface (metallic-roughness), glow (emissive) and shade (occlusion) maps as textures | |
 | `mesh.opacity()` as the base-color factor's alpha with `alphaMode` `BLEND` | |
 | Textures as embedded PNG with edge clamp; nearest filtering, or trilinear after `smoothTextures()` | The mipmap images themselves (a reader makes its own) and tiling |
@@ -58,6 +59,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Indexed and unindexed triangle lists with 32-bit float positions | Points, lines, strips and fans are refused. |
 | Node hierarchy, with each node's transform applied to its geometry | The hierarchy itself. The import is one flat mesh. |
 | Base-color, metallic, roughness and emissive factors | |
+| `KHR_materials_emissive_strength` | A multiplier of 0 to 65,504. Other values fail with RG443. |
 | `KHR_materials_clearcoat` scalar amount and roughness | Clear coat strength, roughness and normal images are ignored for optional extensions. A required clear coat with images is refused with RG443. |
 | A `BLEND` material's base-color alpha, as the part's opacity | `MASK` materials and their cutoff, and alpha from a base-color image. Both import as solid. |
 | One UV set for each part (float, or normalized 8- or 16-bit): the set its paint image uses, or failing that its first other image, else the first set | Images of the same material on any other set, and vertex colors. Coordinates outside 0–1 repeat the base-color image when its sampler repeats both ways (glTF's default) and they span up to 64 images: they are fitted to 0–1 and the part gets `repeatTextures` counts. With a clamping sampler they are kept, up to 64 images either way, and a point past the image shows its edge color. A mirrored sampler, one that repeats one way only, and a span over 64 images are read as clamping. |
