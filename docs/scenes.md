@@ -21,6 +21,20 @@ The included input script unlocks the gate on tick 3 and reaches the dock on tic
 
 Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1.250 seconds of stereo AAC at 48 kHz. The conformance test also verifies that mixing the cut at frame 12 and joining the two PCM ranges yields the same samples as mixing it continuously. [Scene conformance test](../test/scene.test.mjs)
 
+## Repeated scenery
+
+[Saffron Court](examples/court.rg) reuses six meshes in 233 placements. A moving camera passes lanterns, tiled paths and stone arches. The film and the two exported GLBs share their source geometry.
+
+```riffglass excerpt=examples/court.rg
+const arch = Arcade()
+const lamp = Lantern()
+const tree = Cypress()
+const floor = Inlay()
+const dome = Skyline()
+```
+
+Both renderers reject objects wholly outside the view. A reflected view runs its own test. An invisible object can still cast a shadow. WebGL retains unchanged instance buffers and shadow maps. `stats()` on the internal stage renderer reports `instances`, `visibleInstances`, `culled`, color `triangles`, `shadowTriangles`, `shadowCalls`, updated `shadowMaps`, `reusedShadowMaps`, transform `uploads` and `uploadedBytes` for the main pass. These counters exclude preceding mirror and underwater passes.
+
 ## Scene and camera contract
 
 ```riffglass
@@ -42,7 +56,7 @@ export Signal to "signal.mp4" at 30fps
 - Perspective cameras specify a vertical field of view in degrees. Orthographic cameras specify a vertical span in meters. Both aim from an eye to a target and use clipping planes at 0.05 m and 50,000 m from the eye. `withView(view)` overrides the camera for a scene shot or a 3D take clip.
 - `clip.withViews([viewKey(0s, wide), viewKey(2s, close, "out")])` moves the camera during a scene shot or a 3D take clip. The eye, the target and the field of view (or orthographic height) each go in a straight line from one key to the next, shaped by the later key's easing: `"linear"`, `"in"`, `"out"` or `"inOut"` (the default). The first view holds before its key and the last view holds after its key. Key times count from the start of the shot or take window as it was when `withViews` was called, so a later `trim` keeps each view on the picture it was set for, and `retime` speeds the move up with the picture. A track takes 1–64 keys of one projection, and a move that would carry the eye through its target stops with `RG308`. Of `withView` and `withViews`, the one called last applies.
 - `clip.withViews(keys, "curved")` carries the eye and the target along a smooth line through every key instead of straight from one to the next, so a camera can swing around a subject through four or five keys without turning a corner at each. The speed through a key is the average of the moves either side of it; each move is still shaped by its key's easing, and `"linear"` on every key gives one unbroken motion. The field of view still goes straight from key to key. The default path is `"straight"`.
-- `clip.withLens(aperture, focus = 0m, samples = 16, blades = 0)` gives a scene shot or captured stage window a thin lens. Set a perspective view, choose an aperture diameter in meters and use a positive focus distance along the optical axis. With zero distance the camera keeps its target sharp. [Focus pulls, subject tracking and sample costs](render-quality.md#depth-of-field).
+- `clip.withLens(aperture, focus = 0m, samples = 16, blades = 0, smooth = true)` gives a scene shot or captured stage window a thin lens. Set a perspective view, choose an aperture diameter in meters and use a positive focus distance along the optical axis. With zero distance the camera keeps its target sharp. [Focus pulls, subject tracking and sample costs](render-quality.md#depth-of-field).
 - `clip.aimedAt(object, lift = 0m, lag = 0s)` keeps the camera looking at a named object of a scene shot or a 3D take clip as it moves, at `lift` above the object's origin. The eye stays where the view or the view keys put it; only the direction changes. A child object is followed in world space. While a take has no object of that name on screen, the view keeps its own target. A name the clip never has is `RG305`, with the names it does have. With a `lag` up to 5s the camera looks at the object's average place over the last two lags instead of where it is now: it trails steady motion by the lag, lets a sudden start or stop reach the picture gradually, and catches up once the object rests. The average never reaches back before the start of the scene or the take.
 - `clip.travelingWith(object)` carries the camera along with a named object: the view's eye and target, or those of its view keys, are measured from the object's origin instead of the scene's. The object's turning does not turn the camera. With `aimedAt`, the eye travels with one object and looks at the other.
 - Draw functions with signature `(State) -> Scene3D` use a `system(State, WorldInput) -> State` step. Inputs expose directional buttons, action, tick, exact elapsed time, and exact tick duration. Games step at up to 120 Hz. Captured stage clips hold poses between ticks by default.
@@ -65,7 +79,7 @@ export Signal to "signal.mp4" at 30fps
 - Lit frames are compared in CI with Three.js renders of the same triangles, sun, sky and materials (`MeshLambertMaterial` for paint, `MeshStandardMaterial` for `material()` parts, PCF shadows). Matte, tone-mapped, emissive, lamp, spot and spot-shadow cases agree within 2 code values on at least 99.5% of pixels; a metal highlight differs by more than that on about 1.1% of pixels. CI makes the Three.js picture on a software GPU; a run by hand with Three.js drawing on an NVIDIA T4 gave the same figures, so the metal difference is in the shading, not the rasterizer.
 - `.graded(exposure = 1, tone = "aces")` scales light and applies a tone curve: `"aces"` (the Hill fit that Three.js uses), `"neutral"` (Khronos PBR Neutral) or `"none"`. Without `graded()` light above full brightness clips.
 - The software renderer and WebGL use the same formulas. In the test scenes they agree within one code value inside faces; edges differ by antialiasing, which the software renderer does not have. A 3D game's take records the light at each tick. Not available yet: point and spot lights, environment images, reflections of other objects, transparency, bloom. [Lit example](examples/lit-yard.rg).
-- The scene profile uses opaque procedural meshes, one directional light and depth testing. It allows up to 256 nodes and 1024 mesh parts per scene. For PNG and film delivery, select the software renderer or `--renderer webgl`. Visual edge coverage differs with GPU antialiasing.
+- The scene profile uses opaque procedural meshes, one directional light and depth testing. It allows up to 256 nodes and 1,024 parts across distinct meshes, including detail levels. To repeat a complex prop, build it once in a `const` and pass that value to each `object3d`. Above 1,024 placed parts, a scene can use up to 16,384 placed parts and 4,194,304 triangles in total before culling. Takes and appearance replacements use the same limits. For PNG and film delivery, select the software renderer or `--renderer webgl`. Visual edge coverage differs with GPU antialiasing.
 
 The Kinetic Signal source shows reusable procedural assets, a parented rotor track, and two camera projections. The Docking Bay source shows repeatable game state, an authored collision rule, capture and reframing. The baked stage format stores unique meshes with per-tick object poses, view, and events. It allows spawning, removal or repaints by recording the visible objects at each tick.
 

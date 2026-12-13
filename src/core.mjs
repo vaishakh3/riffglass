@@ -171,9 +171,41 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return { id, parent, mesh, pose: spatialPose(point, yaw, scale, loc) };
   }
 
+  // Keep the original profile for all scenes up to 1024 parts. When a stage
+  // instantiates shared meshes, bound distinct storage and expanded work separately.
+  const meshTriangles = new WeakMap();
+  function validSceneMeshes(meshes) {
+    let expanded = 0;
+    for (const mesh of meshes) expanded += mesh.length;
+    if (expanded <= 1024) return true;
+    if (expanded > 16_384) return false;
+    let distinct = 0;
+    for (const mesh of new Set(meshes)) if ((distinct += mesh.length) > 1024) return false;
+    let triangles = 0;
+    for (const mesh of meshes) {
+      if (!meshTriangles.has(mesh)) {
+        let count = 0;
+        for (const part of mesh) {
+          if (part.kind === 'box') count += 12;
+          else if (part.kind === 'wheel') count += part.sides * 4 - 4;
+          else for (const polygon of part.polygons) count += polygon.length - 2;
+        }
+        meshTriangles.set(mesh, count);
+      }
+      if ((triangles += meshTriangles.get(mesh)) > 4_194_304) return false;
+    }
+    return true;
+  }
+
   function sceneGraph(nodes, view, background, loc) {
-    if (!nodes.length || nodes.length > 256 || nodes.reduce((size, node) => size + (node.mesh?.length ?? 0) + (node.detail?.reduce((sum, level) => sum + level.mesh.length, 0) ?? 0), 0) > 1024) {
-      fault('RG308', 'A scene needs 1–256 nodes with at most 1024 mesh parts.', loc);
+    if (!nodes.length || nodes.length > 256) fault('RG308', 'A scene needs 1–256 nodes.', loc);
+    const meshes = [];
+    for (const node of nodes) {
+      if (node.mesh) meshes.push(node.mesh);
+      if (node.detail) for (const level of node.detail) meshes.push(level.mesh);
+    }
+    if (!validSceneMeshes(meshes)) {
+      fault('RG308', 'A scene supports 1024 distinct mesh parts. Reuse a shared mesh for up to 16,384 placed parts and 4,194,304 triangles.', loc);
     }
     if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
     const byId = new Map();
@@ -1863,8 +1895,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         charge(take.samples.length, loc);
         for (const [, , objects] of take.samples) {
           charge(objects.length, loc);
-          const parts = objects.reduce((sum, [id, index]) => sum + (bindings.get(id)?.mesh ?? take.scene.assets[index]).length, 0);
-          if (parts > 1024) fault('RG305', 'The replacement appearance exceeds 1024 mesh parts in a recorded frame.', loc);
+          const meshes = objects.map(([id, index]) => bindings.get(id)?.mesh ?? take.scene.assets[index]);
+          if (!validSceneMeshes(meshes)) fault('RG305', 'The replacement appearance exceeds the mesh budget in a recorded frame.', loc);
         }
       }
       const edit = { ...take };
@@ -3365,6 +3397,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
   }
 
   return { createEvaluator, soundRecipe, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

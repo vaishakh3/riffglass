@@ -313,14 +313,14 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         invalid('invalid stage camera or frame.');
       }
       const ids = new Set();
-      let parts = 0;
+      const meshes = [];
       for (const row of objects) {
         if (!Array.isArray(row) || row.length < 7 || row.length > 8 || typeof row[0] !== 'string' ||
             !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
             !integer(row[1], 0, scene.assets.length - 1) || !row.slice(2, 5).every(axis => coordinate(axis, 1e7)) ||
             !Number.isFinite(row[5]) || row[5] < 0 || row[5] >= 360 ||
-            !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6 ||
-            (parts += scene.assets[row[1]].length) > 1024) invalid('invalid captured object transform.');
+            !Number.isFinite(row[6]) || row[6] < 1e-9 || row[6] > 1e6) invalid('invalid captured object transform.');
+        meshes.push(scene.assets[row[1]]);
         if (row.length === 8) {
           const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));
           if (!Array.isArray(row[7]) || row[7].length < 1 || row[7].length > 8 || new Set(row[7].map(pair => pair?.[0])).size !== row[7].length ||
@@ -331,6 +331,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
       }
+      if (!core.validSceneMeshes(meshes)) invalid('the captured frame exceeds the mesh budget.');
     }
     if (unseenRigs.size) invalid('a rig binding has no recorded object poses.');
   } else {
