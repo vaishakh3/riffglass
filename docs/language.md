@@ -389,6 +389,20 @@ fn yardHud(state: Yard) -> List<HudItem> {
 
 The HUD text is also appended to the viewport's accessible label. The HUD is not stored in takes, so films cut from a game do not show it. Rally games do not accept a `hud` field.
 
+### Title and results screens
+
+A grid or 3D game can opt in to the full-window player with `presentation`, `result` or both. Existing games keep their current page. The [Tidemark example](examples/tidemark/main.rg) sets both fields.
+
+```riffglass excerpt=examples/tidemark/main.rg
+    result = podium
+    presentation = titleScreen("Tidemark", "Caldera Strait   /   Time trial", "#ff7448", cover, "Start run", "Boost")
+```
+
+- `titleScreen(title, subtitle = "", accent = "#ff7448", cover = …, play = "", action = "")` supplies menu text, a six-digit accent and optional button labels. Use plain strings or messages. Titles hold 1–80 characters, subtitles up to 160, button labels up to 40. A 3D game can supply a `Scene3D` for the opening image. It is sampled at zero and stays out of recorded poses and events. Without a cover the player draws the initial state.
+- `result` names a function from the state record to `Option<GameResult>`. Return `Option.None()` during play. On `Option.Some(gameResult(...))` the standalone player stops on that tick, shows the result and offers a restart. Put any finish animation before this tick. A scripted capture or JavaScript host can keep stepping. Its `GameSnapshot.result` reports the same result in source wording.
+- `gameResult(title, detail = "", score = …, unit = "", digits = 0, lower = false)` accepts a title, a line of detail and an optional numeric score with a unit up to 24 characters and 0–6 decimal places. A lower time wins with `lower = true`. Unrounded scores compete. Starting from the beginning lets the player set a personal best for that build in local storage. Restoring a save permits practice. A result without a score keeps no record.
+- Open **Settings** to change volume, controls, language when available or 3D resolution. Choose 640 × 360, 960 × 540, 1280 × 720 or 1920 × 1080. The HUD has its own resolution. **Saves & recording** holds saves when enabled, input downloads and project credits where supplied.
+
 ### Messages and languages
 
 A `message` declares wording a player reads, with typed values. Calling it gives a `Text`, which `hudText` and a game's `instructions` accept. A `String` is also accepted wherever a `Text` is, and is never translated.
