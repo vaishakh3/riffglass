@@ -181,7 +181,6 @@ function entry(nodes, at, x, y, z, ix, iy, iz, near, far) {
   return near <= Math.min(far, Math.max(e, f)) ? near : Infinity;
 }
 
-
 export function rayScene(objects, faces, cache = new WeakMap()) {
   const instances = [];
   const limits = [];
@@ -200,12 +199,33 @@ export function rayScene(objects, faces, cache = new WeakMap()) {
       bounds[i + 3] += a * nodes[a >= 0 ? j + 3 : j];
     }
     limits.push(...bounds);
-    instances.push({ id: object.id, position, scale, axes, mesh });
+    instances.push({ id: object.id, position, scale, axes, mesh,
+      translated: !object.instance?.spin && yaw === 0 && scale === 1 });
   }
   const scene = tree(limits);
   // Depth-first traversal keeps one pending sibling per tree level.
   const outer = new Uint32Array(50), inner = new Uint32Array(50);
   const outerDistance = new Float64Array(50), innerDistance = new Float64Array(50);
+
+  function local(begin, end, x, y, z, dx, dy, dz, near, far, hit) {
+    for (let i = begin; i < end; i++) {
+      const item = instances[scene.order[i]];
+      const m = item.axes, p = item.position, inv = 1 / item.scale;
+      const u = x - p[0], v = y - p[1], w = z - p[2];
+      const distance = item.translated ?
+        visit(item.mesh, item, u, v, w, dx, dy, dz, near, far, hit) :
+        visit(item.mesh, item,
+          (m[0] * u + m[1] * v + m[2] * w) * inv,
+          (m[3] * u + m[4] * v + m[5] * w) * inv,
+          (m[6] * u + m[7] * v + m[8] * w) * inv,
+          (m[0] * dx + m[1] * dy + m[2] * dz) * inv,
+          (m[3] * dx + m[4] * dy + m[5] * dz) * inv,
+          (m[6] * dx + m[7] * dy + m[8] * dz) * inv, near, far, hit);
+      if (!hit && distance < far) return distance;
+      far = distance;
+    }
+    return far;
+  }
 
   function visit(index, instance, x, y, z, dx, dy, dz, near, far, hit) {
     const { nodes, order, data } = index;
@@ -233,20 +253,9 @@ export function rayScene(objects, faces, cache = new WeakMap()) {
         continue;
       }
       if (!instance) {
-        for (let i = a; i < a - b; i++) {
-          const item = instances[order[i]];
-          const m = item.axes, p = item.position, inv = 1 / item.scale;
-          const u = x - p[0], v = y - p[1], w = z - p[2];
-          const distance = visit(item.mesh, item,
-            (m[0] * u + m[1] * v + m[2] * w) * inv,
-            (m[3] * u + m[4] * v + m[5] * w) * inv,
-            (m[6] * u + m[7] * v + m[8] * w) * inv,
-            (m[0] * dx + m[1] * dy + m[2] * dz) * inv,
-            (m[3] * dx + m[4] * dy + m[5] * dz) * inv,
-            (m[6] * dx + m[7] * dy + m[8] * dz) * inv, near, far, hit);
-          if (!hit && distance < far) return distance;
-          far = distance;
-        }
+        const distance = local(a, a - b, x, y, z, dx, dy, dz, near, far, hit);
+        if (!hit && distance < far) return distance;
+        far = distance;
         continue;
       }
       for (let i = a; i < a - b; i++) {
@@ -283,6 +292,11 @@ export function rayScene(objects, faces, cache = new WeakMap()) {
   // blocker. A miss leaves the record untouched and returns the upper bound.
   function cast(origin, direction, near, far, hit) {
     if (!instances.length) return far;
+    // A single leaf has no ordering to do. Each local tree already
+    // rejects rays outside its root box.
+    if (scene.nodes[7] < 0) {
+      return local(0, instances.length, origin[0], origin[1], origin[2], direction[0], direction[1], direction[2], near, far, hit);
+    }
     return visit(scene, null, origin[0], origin[1], origin[2], direction[0], direction[1], direction[2], near, far, hit);
   }
   return { cast, instances };
