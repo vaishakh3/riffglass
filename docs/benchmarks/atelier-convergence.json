@@ -1,0 +1,163 @@
+{
+  "platform": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "node": "24.22.3",
+  "versions": {
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.31",
+    "three-mesh-bvh": "0.10.1"
+  },
+  "width": 160,
+  "height": 90,
+  "samples": 1024,
+  "sourceSHA256": "91c79923ee8306088f9fb9b86d151a37236c1f70922280a768305faf370011e5",
+  "fixtureSHA256": "2c881ff6ff7a01b1b86614b4486f70c72fff43efa5b44cbc0e9ae91023b98dd2",
+  "triangles": 5636,
+  "lamp": {
+    "color": "#ffeeda",
+    "strength": 12,
+    "width": 2,
+    "depth": 1.4,
+    "position": [
+      -0.46,
+      3.18,
+      0.63
+    ]
+  },
+  "budget": 65536,
+  "indirectBounces": 4,
+  "exposure": 0.82,
+  "tone": "aces",
+  "reference": {
+    "seed": 731,
+    "sha256": "a70764ad077a8f057ba10d065b1328ea394b71080f66e48d775f863051fe22c1"
+  },
+  "convergence": [
+    {
+      "samples": 8,
+      "seed": 11,
+      "raw": {
+        "meanRGB": 10.375763888888889,
+        "p95MaxRGB": 51,
+        "shareOver8": 0.5997222222222223,
+        "bias": -2.818865740740741,
+        "sha256": "f8baa01c4d8adb4572e6dba642d22c86d6fabfc20c15736e94ab6b343e49973f"
+      },
+      "denoised": {
+        "meanRGB": 4.442708333333333,
+        "p95MaxRGB": 22,
+        "shareOver8": 0.2679861111111111,
+        "bias": -0.5098842592592593,
+        "sha256": "08047fd34436d8cca09d111d9719348f3bb5e06618bc7201544573d3bcf53e6f"
+      }
+    },
+    {
+      "samples": 16,
+      "seed": 72,
+      "raw": {
+        "meanRGB": 8.857731481481482,
+        "p95MaxRGB": 45,
+        "shareOver8": 0.536875,
+        "bias": -1.7485648148148147,
+        "sha256": "3fb304c14cfd27fcf8959d73ed824b9cc5a9c6fe5df18a67f84d367b6a0e9dd3"
+      },
+      "denoised": {
+        "meanRGB": 3.7218055555555556,
+        "p95MaxRGB": 19,
+        "shareOver8": 0.21493055555555557,
+        "bias": -0.3437037037037037,
+        "sha256": "cba3e4ba174b308c56acc9b5e20db92ab909afd3e8c24add257a20092db95f04"
+      }
+    },
+    {
+      "samples": 16,
+      "seed": 100,
+      "raw": {
+        "meanRGB": 9.087615740740741,
+        "p95MaxRGB": 46,
+        "shareOver8": 0.5406944444444445,
+        "bias": -1.8064120370370371,
+        "sha256": "1eb2c6fbf455f6c0bfe92f7b739099856cf1c98837a12f6317c0e4ede54ab6d6"
+      },
+      "denoised": {
+        "meanRGB": 3.8267824074074075,
+        "p95MaxRGB": 19,
+        "shareOver8": 0.21666666666666667,
+        "bias": -0.3778472222222222,
+        "sha256": "e3343154e4424b5bc359de6d1bd16eb090e6a61755ccdb3d66873bcd3bce833c"
+      }
+    },
+    {
+      "samples": 32,
+      "seed": 17,
+      "raw": {
+        "meanRGB": 7.690671296296296,
+        "p95MaxRGB": 39,
+        "shareOver8": 0.5029166666666667,
+        "bias": -1.1058564814814815,
+        "sha256": "68bbb7e93fbc1acffba4f918317f6a5089802b77cfd048d98d9aa65d98edbe0a"
+      },
+      "denoised": {
+        "meanRGB": 3.240810185185185,
+        "p95MaxRGB": 16,
+        "shareOver8": 0.180625,
+        "bias": -0.3016898148148148,
+        "sha256": "59df5cd1f05aa5c10a86aa2bd18a07935f875ef318559dc290db35e71caccd2f"
+      }
+    },
+    {
+      "samples": 64,
+      "seed": 21,
+      "raw": {
+        "meanRGB": 6.400092592592593,
+        "p95MaxRGB": 32,
+        "shareOver8": 0.4457638888888889,
+        "bias": -0.6043055555555555,
+        "sha256": "ecbd7e45c92e46cee583cf23cd7d8b64385f47c960f412fce400b8b5c035dff8"
+      },
+      "denoised": {
+        "meanRGB": 2.8246527777777777,
+        "p95MaxRGB": 14,
+        "shareOver8": 0.14520833333333333,
+        "bias": -0.18358796296296295,
+        "sha256": "18886b3ebd9583fcd0091a04cb06277446f4a6574599dfb1552c0e0b195718d7"
+      }
+    },
+    {
+      "samples": 16,
+      "seed": 1307,
+      "raw": {
+        "meanRGB": 9.057291666666666,
+        "p95MaxRGB": 46,
+        "shareOver8": 0.5386805555555556,
+        "bias": -1.4812731481481483,
+        "sha256": "97eee8a29385227a843117e2a4a508a73abf90cc691bc4acbf30403deb7d0360"
+      },
+      "denoised": {
+        "meanRGB": 3.825324074074074,
+        "p95MaxRGB": 20,
+        "shareOver8": 0.2251388888888889,
+        "bias": 0.046342592592592595,
+        "sha256": "23f4023af652e6199732dbf871cb073a171dd078b95d868b29cb1620c1a52ca1"
+      }
+    },
+    {
+      "samples": 32,
+      "seed": 1831,
+      "raw": {
+        "meanRGB": 7.698125,
+        "p95MaxRGB": 39,
+        "shareOver8": 0.49604166666666666,
+        "bias": -0.9852546296296296,
+        "sha256": "de125e6febbdf19b0621ad4833c2366d60719d5d9075b96361bff47268ae8f74"
+      },
+      "denoised": {
+        "meanRGB": 3.194722222222222,
+        "p95MaxRGB": 16,
+        "shareOver8": 0.17048611111111112,
+        "bias": -0.19652777777777777,
+        "sha256": "de0c2a15ce2182743f9a2f9512d4ce209354fbf881982808d787dbbd74f35de8"
+      }
+    }
+  ]
+}

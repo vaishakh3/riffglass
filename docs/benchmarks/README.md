@@ -16,6 +16,35 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Atelier path tracing
+
+The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ceiling light and colored studio walls. A white plaster pedestal holds a rough brass sphere. A painted red ball is close to the camera. The other sphere has a clear coat. All runs here use 160 × 90 pixels, four indirect bounces, no path clamp, exposure 0.82 and the same ACES display curve.
+
+```sh
+npm run benchmark:atelier -- --convergence --out build/atelier-filter
+npm run benchmark:atelier -- --samples 64 --budget 250000 --out build/atelier-webgpu
+```
+
+The first command runs only the Riffglass tracer. The second compares it with Three.js r187, three-gpu-pathtracer 0.0.31 and three-mesh-bvh 0.10.1. Use `--chrome` to select a browser. WebGPU defaults to SwiftShader. Use `--gpu` to request the system adapter and inspect the recorded adapter information. Add `--smoke` to either command for a much smaller installation check.
+
+### Filter convergence
+
+![Unfiltered 16-sample image, filtered 16-sample image and independent 1024-sample reference](atelier-convergence.png)
+
+Each pair uses exactly the same raw paths, once with the filter disabled and once with it enabled. The reference uses 1024 paths per pixel and a separate seed. The left and middle panels are the two 16-sample results with seed 72. See the [full measurements](atelier-convergence.json) for SHA-256 hashes, signed bias, proportion above eight and both additional seeds. Errors use display codes from 0 to 255. The p95 column uses the largest channel difference per pixel.
+
+| Samples and seed | Mean RGB, raw | Mean RGB, filtered | p95 raw → filtered |
+| --- | ---: | ---: | ---: |
+| 8, 11 | 10.38 | 4.44 | 51 → 22 |
+| 16, 72 | 8.86 | 3.72 | 45 → 19 |
+| 16, 100 | 9.09 | 3.83 | 46 → 19 |
+| 16, 1307 | 9.06 | 3.83 | 46 → 20 |
+| 32, 17 | 7.69 | 3.24 | 39 → 16 |
+| 32, 1831 | 7.70 | 3.19 | 39 → 16 |
+| 64, 21 | 6.40 | 2.82 | 32 → 14 |
+
+The spatial filter improves every pair here. It misses the four-level target at eight samples. Softening of reflections is visible on the brass. The reference still has noise. This test measures convergence in one still and says little about flicker, small moving highlights or the fidelity of a different rendering engine.
+
 ## Stage budgets
 
 ```sh
