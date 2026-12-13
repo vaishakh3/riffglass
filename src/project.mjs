@@ -292,8 +292,9 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
         fog: value => {
-          if (!value || typeof value !== 'object' || !color(value.color) || (value.space !== undefined && value.space !== 'srgb')) return false;
-          const keys = Object.keys(value).filter(key => key !== 'space').sort().join();
+          if (!value || typeof value !== 'object' || !color(value.color) || (value.space !== undefined && !['srgb', 'display'].includes(value.space))) return false;
+          if (value.falloff !== undefined && (value.falloff !== 'smooth' || value.density !== undefined)) return false;
+          const keys = Object.keys(value).filter(key => key !== 'space' && key !== 'falloff').sort().join();
           return keys === 'color,density' ? Number.isFinite(value.density) && value.density > 0 && value.density <= 10
             : keys === 'color,end,start' && Number.isFinite(value.start) && Number.isFinite(value.end) && value.start >= 0 && value.end > value.start && value.end <= 50_000;
         } };

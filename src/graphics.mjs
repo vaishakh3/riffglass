@@ -1758,12 +1758,14 @@ export function createGraphics(shapeFilmText, skyTable) {
         opacity *= left;
       }
       if (glare) {
+        shader.outputFog?.(exposed, z, true);
         for (let channel = 0; channel < 3; channel++) glare[index * 3 + channel] = exposed[channel] * opacity + glare[index * 3 + channel] * (1 - opacity);
         cover[index] = opacity + cover[index] * (1 - opacity);
         continue;
       }
       // Without bloom a see-through surface mixes with the finished picture behind it, in display values.
       const color = shader.tone(exposed);
+      shader.outputFog?.(color, z, false);
       for (let channel = 0; channel < 3; channel++) {
         const value = Math.max(0, Math.min(255, srgb(color[channel])));
         out[index * 4 + channel] = Math.round(opacity === 1 ? value : value * opacity + out[index * 4 + channel] * (1 - opacity));
@@ -2436,8 +2438,15 @@ export function createGraphics(shapeFilmText, skyTable) {
       return out;
     };
     const [matteSky, shineSky] = [[0, 0, 0], [0, 0, 0]];
-    const displayFog = light.fog?.space === 'srgb';
-    const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => displayFog ? code : linear[code]);
+    const outputFog = light.fog?.space === 'display';
+    const srgbFog = light.fog?.space === 'srgb';
+    const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => srgbFog ? code : linear[code]);
+    function fogAmount(depth) {
+      const { start, end, density, falloff } = light.fog;
+      if (density) return 1 - Math.exp(-((density * depth) ** 2));
+      const t = Math.max(0, Math.min(1, (depth - start) / (end - start)));
+      return falloff === 'smooth' ? t * t * (3 - 2 * t) : t;
+    }
     const exposure = light.exposure ?? 1;
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
     // The tone curve for light that is already scaled by the exposure.
@@ -2600,14 +2609,20 @@ export function createGraphics(shapeFilmText, skyTable) {
           for (let channel = 0; channel < 3; channel++) color[channel] = color[channel] * passed + coatLight[channel] * coat;
         }
       }
-      if (haze) {
-        // Haze thickens with the square of distance (Three.js's FogExp2); fog runs straight between two distances.
-        const amount = light.fog.density ? 1 - Math.exp(-((light.fog.density * depth) ** 2))
-          : Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
-        color = displayFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
+      if (haze && !outputFog) {
+        const amount = fogAmount(depth);
+        color = srgbFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
           : color.map((value, channel) => value + (haze[channel] - value) * amount);
       }
       return color.map(value => value * exposure);
+    };
+    if (outputFog) shade.outputFog = (color, depth, raw) => {
+      const share = fogAmount(depth);
+      // A mirror or bloom pass writes exposed linear values, the final color pass writes sRGB.
+      for (let c = 0; c < 3; c++) {
+        if (raw) color[c] += (haze[c] - color[c]) * share;
+        else color[c] = toLinear(srgb(color[c]) * (1 - share) + srgb(haze[c]) * share);
+      }
     };
     shade.tone = tone;
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.

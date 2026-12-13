@@ -138,7 +138,7 @@ fn courtyard() -> Scene3D {
         .withGround("#ffd5bc")
         .withShadows()
         .graded(0.89, "aces")
-        .withFog("#ffdfc1", 11m, 48m, "srgb")
+        .withFog("#ffdfc1", 11m, 48m, "display", "smooth")
 }
 
 video SaffronCourt {

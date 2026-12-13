@@ -2422,15 +2422,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withHaze') {
             if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);
             if (!(b > 0 && b <= 10)) fault('RG308', 'Haze density must be above 0 and at most 10 a meter.', node.loc);
-            if (!['linear', 'srgb'].includes(c)) fault('RG308', 'Haze space must be "linear" or "srgb".', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, density: b, ...(c === 'srgb' && { space: c }) } } };
+            if (!['linear', 'srgb', 'display'].includes(c)) fault('RG308', 'Haze space must be "linear", "srgb" or "display".', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, density: b, ...(c !== 'linear' && { space: c }) } } };
           }
           if (node.name === 'withFog') {
             const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));
             if (!colorPattern.test(a)) fault('RG308', 'Fog needs a six-digit hex color.', node.loc);
             if (!(start >= 0 && end > start && end <= 50_000)) fault('RG308', 'Fog needs 0m <= start < end <= 50000m.', node.loc);
-            if (!['linear', 'srgb'].includes(d)) fault('RG308', 'Fog space must be "linear" or "srgb".', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, start, end, ...(d === 'srgb' && { space: d }) } } };
+            if (!['linear', 'srgb', 'display'].includes(d)) fault('RG308', 'Fog space must be "linear", "srgb" or "display".', node.loc);
+            if (!['linear', 'smooth'].includes(e)) fault('RG308', 'Fog falloff must be "linear" or "smooth".', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, start, end,
+              ...(d !== 'linear' && { space: d }), ...(e === 'smooth' && { falloff: e }) } } };
           }
           if (!(a > 0 && a <= 64)) fault('RG308', 'Exposure must be above 0 and at most 64.', node.loc);
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);

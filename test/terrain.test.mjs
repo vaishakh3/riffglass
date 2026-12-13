@@ -80,6 +80,10 @@ const atmosphere = [
   'withFog("#ffffff", 0m, 10m)',
   'withFog("#ffffff", 0m, 10m, "srgb")',
   'withHaze("#ffffff", 0.16651092, space = "srgb")',
+  'withFog("#ffffff", 0m, 10m, "display").graded(2, "aces")',
+  'withHaze("#ffffff", 0.16651092, space = "display").graded(0.5, "neutral")',
+  'withFog("#ffffff", 0m, 20m, "display", "smooth").graded(0.75, "aces")',
+  'withFog("#ffffff", 0m, 10m, "display").withBloom(0.1, 2).graded(2, "none")',
 ];
 const draw = scene => {
   const surface = graphics.raster(80, 80);
@@ -90,8 +94,10 @@ const draw = scene => {
 test('fog and exponential haze can mix in display space while linear light remains the default', () => {
   for (const [i, method] of atmosphere.entries()) {
     const pixels = draw(fog(method));
-    assert.ok(Math.abs(pixels[40 * 81 * 4] - (i === 0 ? 188 : 128)) <= 1);
+    const expected = [188, 128, 128, 128, 128, 40, 188][i];
+    assert.ok(Math.abs(pixels[40 * 81 * 4] - expected) <= 1, `${method} gave ${pixels[40 * 81 * 4]}`);
   }
+  assert.throws(() => fog('withFog("#ffffff", 0m, 10m, falloff = "unavailable")'), { code: 'RG308', message: /falloff/ });
   for (const method of ['withFog("#ffffff", 0m, 10m, "bad")', 'withHaze("#ffffff", 0.1, "bad")']) {
     assert.throws(() => fog(method), { code: 'RG308', message: /space/ });
   }

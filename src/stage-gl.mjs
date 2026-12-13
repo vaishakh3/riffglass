@@ -179,13 +179,13 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     // spread, reach, size, strength
     uniform vec4 spotShape[16];
     uniform int spotCaster;
-    uniform bool foggy;
+    uniform int fogMode;
     uniform vec3 lampAt[8];
     uniform vec3 lampLight[8];
     uniform vec3 lampToward[8];
     uniform vec4 lampShape[8];
     uniform vec4 fog;
-    uniform vec2 fogRange;
+    uniform vec3 fogRange;
     uniform float exposure;
     uniform bool raw;
     uniform float opacity;
@@ -642,11 +642,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
       // A range that ends at 0 is haze: its start is the density.
-      if (foggy) {
-        float amount = fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
-        result = fog.a > 0.0 ? toLinear(mix(toSRGB(result), fog.rgb, amount)) : mix(result, fog.rgb, amount);
+      float amount = 0.0;
+      if (fogMode > 0) {
+        amount = fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
+        if (fogRange.z > 0.0) amount = amount * amount * (3.0 - 2.0 * amount);
+        if (fogMode == 1) result = mix(result, fog.rgb, amount);
+        if (fogMode == 2) result = toLinear(mix(toSRGB(result), fog.rgb, amount));
       }
       color = raw ? vec4(result * exposure + through, opacity) : vec4(toSRGB(toneMap(result * exposure + through)), opacity);
+      if (fogMode == 3) color.rgb = mix(color.rgb, raw ? toLinear(fog.rgb) : fog.rgb, amount);
       if (glassy == 3) {
         // As in drawScene3d(): the light fades with the way through the water along the line of sight.
         float left = exp(-max(0.0, mirrorLevel - worldPoint.y) / max(perspective ? abs(toEye.y) : abs(forward.y), 0.05) / sight);
@@ -865,8 +869,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, foggy, spot, used, focused, surrounded, grounded, imaged, glassy) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, foggy, spot, ...used, focused, surrounded, grounded, imaged, glassy].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...used, focused, surrounded, grounded, imaged, glassy].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -889,7 +893,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     slot += lamp.endsWith('a') ? 6 : 1;
     return `i == ${parseInt(lamp, 10)} ? ${lamp.endsWith('a') ? `${first} + lampFace(point - spotAt[${first}])` : first} : `;
   }).join(''))(0)}-1; }`)(spot ? spot.split('/').reduce((sum, lamp) => sum + (lamp.endsWith('a') ? 6 : 1), 0) : 0))
-        .replace('uniform bool foggy;', `const bool foggy = ${foggy};`)
+        .replace('uniform int fogMode;', `const int fogMode = ${fogMode};`)
         .replace('uniform bool focused;', `const bool focused = ${focused};`)
         .replace('uniform bool surrounded;', `const bool surrounded = ${surrounded};`)
         .replace('uniform bool grounded;', `const bool grounded = ${grounded};`)
@@ -1329,7 +1333,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, Boolean(light?.fog), casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0);
+      light?.shadows > 0, !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(left, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow || capture ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -1355,10 +1359,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
-      const displayFog = light.fog?.space === 'srgb';
+      const displayFog = Boolean(light.fog?.space);
       const fog = light.fog ? rgb(light.fog.color) : [0, 0, 0];
       gl.uniform4f(uniforms.fog, ...(displayFog ? fog : fog.map(toLinear)), displayFog ? 1 : 0);
-      gl.uniform2f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1);
+      gl.uniform3f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1,
+        light.fog?.falloff === 'smooth' ? 1 : 0);
       gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
       const lamps = light.lamps ?? [];
       if (lamps.length) {
