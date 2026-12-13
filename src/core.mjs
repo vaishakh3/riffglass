@@ -2497,6 +2497,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const bindings = appearances.get(target);
           return { kind: 'take', take: target, start: a, end: b, duration: sub(b, a), ...(bindings && { bindings }) };
         }
+        case 'interpolated':
+          if (target.kind !== 'take' || target.take.format !== 'riffglass.stage-take/1') {
+            fault('RG305', 'Interpolation needs a captured 3D game window.', node.loc);
+          }
+          if (!(a > 0 && a <= 10_000)) fault('RG308', 'Use a per-tick distance above 0m and up to 10000m.', node.loc);
+          return { ...target, interpolation: { distance: a, camera: b } };
         case 'withCamera':
           if (target.kind !== 'take' || target.take.binding.id !== a.binding) {
             fault('RG305', 'Camera binding does not belong to this take clip.');
@@ -3209,6 +3215,44 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
       return { ...view, eye, target, lens: { aperture, samples, blades, focus } };
     }
 
+    // Interpolate only presentation data. Event, sound, spawn, mesh and game state
+    // changes still happen at the captured tick. Lagged tracking uses the same poses.
+    function stageAt({ take, interpolation }, ticks, only) {
+      const index = Number(ticks.n / ticks.d) - take.startTick;
+      const before = take.samples[Math.max(0, index)];
+      const after = take.samples[index + 1];
+      if (!interpolation || !after || ticks.n < 0n || ticks.n % ticks.d === 0n) return before;
+      const { distance, camera } = interpolation;
+      const phase = Number(ticks.n % ticks.d) / Number(ticks.d);
+      const mix = (a, b) => a + (b - a) * phase;
+      const close = (a, b, at = 0) => Math.hypot(b[at] - a[at], b[at + 1] - a[at + 1], b[at + 2] - a[at + 2]) <= distance;
+      let [view, background, rows, light] = before;
+      const [next, , later] = after;
+      if (!only && camera && view.mode === next.mode && close(view.eye, next.eye) && close(view.target, next.target)) {
+        // A reversal through the eye would leave a singular camera. Hold the whole interval.
+        const from = view.target.map((x, i) => x - view.eye[i]);
+        const delta = next.target.map((x, i) => x - next.eye[i] - from[i]);
+        const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const near = Math.max(0, Math.min(1, -dot(from, delta) / (dot(delta, delta) || 1)));
+        if (Math.hypot(...from.map((x, i) => x + delta[i] * near)) >= 0.001) view = blendView(view, next, mix);
+      }
+      const byId = only ? undefined : new Map(later.map(row => [row[0], row]));
+      if (only) rows = rows.filter(([name]) => name === only);
+      const poses = rows.map(row => {
+        const [id, mesh, x, y, z, yaw, scale, amounts] = row;
+        const other = only ? later.find(([name]) => name === id) : byId.get(id);
+        if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
+        const turn = (other[5] - yaw + 540) % 360 - 180;
+        const pose = [id, mesh, mix(x, other[2]), mix(y, other[3]), mix(z, other[4]), normalizedYaw(yaw + turn * phase), mix(scale, other[6])];
+        if (amounts) {
+          const weights = new Map(other[7]);
+          pose.push(amounts.map(([name, amount]) => [name, mix(amount, weights.get(name) ?? amount)]));
+        }
+        return pose;
+      });
+      return [view, background, poses, light];
+    }
+
     function sampleLeaf({ clip, start }, time) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
@@ -3244,12 +3288,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
       }
       if (take.format === 'riffglass.stage-take/1') {
-        const [view, background, objects, light] = take.samples[index];
+        const [view, background, objects, light] = stageAt(clip, exact);
         const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
         const place = (name, back) => {
-          const ticks = mul(sub(takeTime, back), fraction(BigInt(take.tickRate)));
-          const past = back.n ? take.samples[Math.max(0, Number(ticks.n / ticks.d) - take.startTick)] : take.samples[index];
-          return past[2].find(([id]) => id === name)?.slice(2, 5);
+          const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
+          return past.find(([id]) => id === name)?.slice(2, 5);
         };
         return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({

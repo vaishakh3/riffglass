@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { framePng } from '../src/artifacts.mjs';
+import { framePng, mixWav } from '../src/artifacts.mjs';
 import { execFileSync } from 'node:child_process';
 import { capture, render, replay } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
@@ -381,4 +381,61 @@ video RoundEased { sequence [roundShot().withViews(${keys.replaceAll('"linear"',
     assert.throws(() => timeline(root, 'RoundNamed'), { code: 'RG308', message });
   };
   refuse(`roundShot().withViews(${keys}, "wavy")`, /"straight" or "curved", not "wavy"/);
+});
+
+test('stage interpolation follows matching poses, camera and tracking at fractional ticks without moving events, gates or sounds', t => {
+  const root = workspace(t, 'stage', `
+video Original { sequence [docking.window(0s, 1s)] }
+video Motion { sequence [docking.window(0s, 1s).interpolated()] }
+video Locked { sequence [docking.window(0s, 1s).interpolated(camera = false)] }
+video Jump { sequence [docking.window(0s, 1s).interpolated(maxDistance = 0.25m)] }
+video Follow {
+    sequence [docking.window(0s, 1s).interpolated().withView(reviewView).aimedAt("cargo").withLens(0.03m).focusedOn("cargo").retime(2)]
+}
+video Lost { sequence [sceneShot(installation(far), duration = 1s).interpolated()] }
+video Outside { sequence [docking.window(0s, 1s).interpolated(0m)] }
+`);
+  const project = loadProject(root);
+  const recording = capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const path = join(root, recording.output);
+  const take = JSON.parse(readFileSync(path));
+  const row = (i, id = 'cargo') => take.samples[i][2].find(([name]) => name === id);
+  // Alter two ticks of the fixture to include a wrap past zero, a dolly, a scale change and reordered rows.
+  row(0)[5] = 350;
+  row(1)[5] = 10;
+  row(1)[6] = 1.5;
+  take.samples[1][0].eye[0] += 1;
+  take.samples[1][2].reverse();
+  // One object changes its model and jumps during the same interval. It must not slide to the new pose.
+  row(1, 'switch')[1] = row(1, 'dock')[1];
+  row(1, 'switch')[2] += 0.4;
+  // A reversal through the aim point would create an invalid view at half a tick.
+  take.samples[3][0] = { mode: 'perspective', eye: [0, 0, 1], target: [0, 0, 0], size: 45 };
+  take.samples[4][0] = { mode: 'perspective', eye: [0, 0, -1], target: [0, 0, 0], size: 45 };
+  writeFileSync(path, JSON.stringify(take));
+  const held = timeline(root, 'Original');
+  const smooth = timeline(root, 'Motion');
+  const sample = (clip, frame, rate = 24) => clip.sample(core.fraction(BigInt(frame), BigInt(rate)));
+  const object = (picture, id = 'cargo') => picture.objects.find(item => item.id === id);
+  const half = sample(smooth, 1);
+  assert.deepEqual(object(half).position, [-2.5, 0.02, 2]);
+  assert.equal(object(half).yaw, 0);
+  assert.equal(object(half).scale, 1.25);
+  assert.deepEqual(object(half, 'switch'), object(sample(held, 1), 'switch'));
+  assert.equal(half.view.eye[0], take.samples[0][0].eye[0] + 0.5);
+  assert.deepEqual(sample(timeline(root, 'Locked'), 1).view, sample(held, 1).view);
+  assert.deepEqual(sample(timeline(root, 'Jump'), 1), sample(held, 1));
+  assert.ok(object(sample(smooth, 5), 'gate'));
+  assert.equal(object(sample(smooth, 6), 'gate'), undefined);
+  assert.deepEqual(sample(smooth, 7).view, take.samples[3][0]);
+  const tracked = sample(timeline(root, 'Follow'), 1, 48);
+  near(tracked.view.target, object(half).position, 'aimed at the interpolated position');
+  near([tracked.view.lens.focus], [Math.hypot(...tracked.view.target.map((x, i) => x - tracked.view.eye[i]))], 'focus follows aim');
+  for (const i of [11, 5, 0, 9, 1, 4]) assert.deepEqual(sample(smooth, i, 12), sample(held, i, 12));
+  assert.deepEqual(sample(smooth, 1), half);
+  assert.deepEqual(smooth.segments[0].clip.take.events, held.segments[0].clip.take.events);
+  assert.deepEqual(mixWav(smooth), mixWav(held));
+  assert.deepEqual(JSON.parse(readFileSync(path)), take);
+  assert.throws(() => timeline(root, 'Lost'), { code: 'RG305', message: /captured 3D/ });
+  assert.throws(() => timeline(root, 'Outside'), { code: 'RG308', message: /distance/ });
 });

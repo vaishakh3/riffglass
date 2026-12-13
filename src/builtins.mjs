@@ -348,6 +348,7 @@ export const methods = {
   },
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
+    interpolated: { params: [parameter('maxDistance', 'Length', 2), parameter('camera', 'Bool', true)], result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     withLens: { params: [
