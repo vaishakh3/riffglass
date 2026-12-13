@@ -52,6 +52,9 @@ test('a shared triangle tree and per-frame instances agree with Three.js Raycast
   });
   const cache = new WeakMap();
   const index = rayScene(models, graphics.faces, cache);
+  assert.equal(index.accelerated, true);
+  const fallback = rayScene(models, graphics.faces, cache, false);
+  assert.equal(fallback.accelerated, false);
   assert.equal(new Set(index.instances.map(m => m.mesh)).size, 1);
   const next = rayScene(models.map(item => ({ ...pose, position: item.position })), graphics.faces, cache);
   assert.equal(next.instances[0].mesh, index.instances[0].mesh);
@@ -64,12 +67,18 @@ test('a shared triangle tree and per-frame instances agree with Three.js Raycast
     const [actual] = new Raycaster(origin, ray, 1e-5, limit).intersectObjects(copies, false);
     const start = origin.toArray(), direction = ray.toArray();
     const distance = index.cast(start, direction, 1e-5, limit, hit);
-    assert.equal(index.cast(start, direction, 1e-5, limit) < limit, Boolean(actual));
+    const reference = {};
+    assert.equal(distance, fallback.cast(start, direction, 1e-5, limit, reference));
+    const shadow = index.cast(start, direction, 1e-5, limit);
+    assert.equal(shadow, fallback.cast(start, direction, 1e-5, limit));
+    assert.equal(shadow < limit, Boolean(actual));
     if (!actual) {
       assert.equal(distance, limit);
       continue;
     }
     hits++;
+    assert.equal(hit.instance.id, reference.instance.id);
+    for (const name of ['triangle', 'front', 'u', 'v']) assert.equal(hit[name], reference[name]);
     assert.equal(actual.object.name, hit.instance.id);
     assert.ok(Math.abs(actual.distance - distance) < 1e-8);
     const point = trianglePoint(hit.instance, hit.triangle, hit.u, hit.v);

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { graphics } from '../src/artifacts.mjs';
 import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
+import { pathBuffer, pathSampler } from '../src/path-tracer.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
 import { caustics } from '../src/path-caustics.mjs';
 import { sunDisk } from '../src/path-sampling.mjs';
@@ -24,6 +25,19 @@ function field(objects, extra = {}, toSun = sun) {
     light: { sun: '#ffffff', toSun, sunStrength: 1, sky: '#ffffff', skyStrength: 0, exposure: 0.15 },
   };
 }
+
+test('glass, shadow and indirect paths stay bit-exact with and without WebAssembly', () => {
+  const globe = item('sphere(0.38m, 30).smooth().glass(0.76m, dispersion = 0.4)', 0.5);
+  const scene = field([ground(), globe], { samples: 8, bounces: 2, denoise: true, sunAngle: 3, photons: 4096 });
+  const sample = accelerate => {
+    const target = pathBuffer(scene, 28 * 16);
+    pathSampler(scene, 28, 16, { ...graphics.rayTools(scene), accelerate }, target)(0, 28 * 16);
+    return target;
+  };
+  const native = sample(true);
+  assert.ok(native.rgb.some(c => c > 0));
+  assert.deepEqual(native, sample(false));
+});
 
 // Probe only reflected photon energy, suppressing the direct sun path.
 // Positions are meter coordinates in the plane of the receiver.

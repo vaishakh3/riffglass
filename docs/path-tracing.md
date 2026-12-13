@@ -54,6 +54,8 @@ let review = run.window(2s, 4s).interpolated()
 
 A traced clip is drawn in software. With `--renderer webgl`, other eligible shots can use WebGL. A range consisting entirely of traced shots uses the software frame cache and starts no browser. The same frame can be requested by itself or in an edit. Large stills share pixels across up to eight local CPU workers, subject to memory and scene size. Each pixel has one owner and the spatial filter runs on the assembled frame. Set `RIFFGLASS_RENDER_WORKERS=1` for single-thread delivery. A film worker processes one full frame at a time. Captions, masks, layers and audio stay in the regular delivery pipeline.
 
+Triangle intersection can run in a small WebAssembly module built from [the traversal source](../kernels/rays.ts). It uses the same double-precision coordinates, ray limits and tie rules as the JavaScript path. The latter takes over if the host blocks WebAssembly, the machine uses big-endian memory or the temporary index would exceed 128 MiB. No compiler is needed to render. Run `node scripts/build-ray-kernel.mjs` after editing the kernel. CI verifies the generated module byte for byte.
+
 ## Glass and refraction
 
 ```rg

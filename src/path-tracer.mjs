@@ -10,7 +10,7 @@ import { emitters, environment, weight } from './path-lights.mjs';
 import { denoise, guideBuffer, record } from './path-filter.mjs';
 
 // Included in the video cache fingerprint and the static playground.
-export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-caustics.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
+export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-caustics.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs', 'ray-wasm.mjs', 'ray-kernel.mjs'];
 
 const geometry = new WeakMap();
 const margin = p => 1e-7 + 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
@@ -22,7 +22,7 @@ function accumulate(result, throughput, source, f, gain) {
 
 function integrator(scene, tools, forward, sequence) {
   const { light, tracing } = scene;
-  const index = rayScene(scene.objects, tools.faces, geometry);
+  const index = rayScene(scene.objects, tools.faces, geometry, tools.accelerate);
   const { cast, instances } = index;
   const panes = instances.some(({ mesh }) => mesh.parts.some(part => part.opacity < 1));
   const glass = instances.some(({ mesh }) => mesh.parts.some(part => part.material?.glass));

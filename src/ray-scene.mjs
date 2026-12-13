@@ -1,6 +1,8 @@
 // Two levels of acceleration keep a repeated model in local coordinates.
 // A frame rebuilds the small tree of instances. Only new geometry needs a
 // triangle tree. All distances on the ray are measured in world space.
+import { rayKernel } from './ray-wasm.mjs';
+
 const bins = 12;
 const leafSize = 4;
 const empty = () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -181,7 +183,7 @@ function entry(nodes, at, x, y, z, ix, iy, iz, near, far) {
   return near <= Math.min(far, Math.max(e, f)) ? near : Infinity;
 }
 
-export function rayScene(objects, faces, cache = new WeakMap()) {
+export function rayScene(objects, faces, cache = new WeakMap(), accelerate = true) {
   const instances = [];
   const limits = [];
   for (const object of objects) {
@@ -299,5 +301,6 @@ export function rayScene(objects, faces, cache = new WeakMap()) {
     }
     return visit(scene, null, origin[0], origin[1], origin[2], direction[0], direction[1], direction[2], near, far, hit);
   }
-  return { cast, instances };
+  const kernel = accelerate && rayKernel(scene, instances);
+  return { cast: kernel || cast, instances, accelerated: Boolean(kernel) };
 }
