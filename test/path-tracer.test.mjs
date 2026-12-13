@@ -271,3 +271,35 @@ test('sharing a still across cores preserves posed geometry, fog and the full-fr
   assert.equal(pathConcurrency(scene, 128 * 72), 2);
   assert.deepEqual(framePng(scene, 128, 72), one);
 });
+
+test('variance guidance removes noise on flat surfaces without crossing an albedo or depth edge', async () => {
+  const { denoise, guideBuffer, record } = await import('../src/path-filter.mjs');
+  const { hash32 } = await import('../src/path-sampling.mjs');
+  const width = 64, height = 48, count = width * height;
+  for (const boundary of ['depth', 'paint', 'normal']) {
+    const guides = guideBuffer(count, size => new Float32Array(size));
+    const rgb = new Float32Array(count * 3);
+    const coverage = new Float32Array(count).fill(1);
+    const value = i => i % width < width / 2 ? 0.2 : 0.8;
+    for (let i = 0; i < count; i++) {
+      const right = i % width >= width / 2;
+      const attrs = { depth: right && boundary === 'depth' ? 3 : 1,
+        normal: right && boundary === 'normal' ? [1, 0, 0] : [0, 1, 0],
+        albedo: right && boundary === 'paint' ? [0.2, 0.1, 0.08] : [0.6, 0.7, 0.9] };
+      for (let s = 1; s <= 8; s++) {
+        const light = value(i) + (hash32(i * 8 + s) / 2 ** 32 - 0.5) * 0.4;
+        record(guides, i, attrs, light, s);
+        for (let c = 0; c < 3; c++) rgb[i * 3 + c] += light / 8;
+      }
+    }
+    const error = a => a.reduce((sum, v, index) => sum + Math.abs(v - value(Math.floor(index / 3))), 0) / a.length;
+    const before = error(rgb);
+    const cleaned = denoise(rgb, guides, coverage, width, height);
+    assert.ok(error(cleaned) < before * 0.25, boundary);
+    for (const column of [31, 32]) {
+      let sum = 0;
+      for (let i = column; i < count; i += width) sum += cleaned[i * 3];
+      near(sum / height, value(column), 0.01);
+    }
+  }
+});

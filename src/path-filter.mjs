@@ -31,6 +31,24 @@ const brightness = (a, i) => 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 
 // Edge-aware à trous filtering. Keep silhouettes, normal discontinuities,
 // material boundaries and bright specular details out of adjacent pixels.
 export function denoise(src, g, coverage, width, height) {
+  // With few paths a pixel can miss the light by chance and estimate
+  // zero variance. Borrow a noise floor from a 3x3 neighbourhood of
+  // similar surfaces. Averaging deviations limits the reach of outliers.
+  const local = new Float32Array(coverage.length);
+  for (let i = 0; i < coverage.length; i++) {
+    if (!coverage[i]) continue;
+    const x = i % width;
+    let total = 0, deviations = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const j = i + dy * width + dx;
+      if (x + dx < 0 || x + dx >= width || j < 0 || j >= coverage.length || !coverage[j]) continue;
+      const spatial = (dx ? 1 : 2) * (dy ? 1 : 2);
+      const weight = spatial * Math.exp(-16 * distance(g.normal, 3 * i, 3 * j) - 12 * distance(g.albedo, 3 * i, 3 * j));
+      total += weight;
+      deviations += weight * Math.sqrt(Math.max(0, g.variance[j]));
+    }
+    local[i] = (deviations / total) ** 2;
+  }
   let dst = new Float32Array(src.length);
   for (const step of [1, 2, 4]) {
     for (let i = 0; i < coverage.length; i++) {
@@ -46,11 +64,11 @@ export function denoise(src, g, coverage, width, height) {
           const j = i + dx + width * dy;
           if (!coverage[j]) continue;
           const d = j * 3, depthChange = (depth - g.inverseDepth[j]) / Math.max(depth, g.inverseDepth[j], 1e-6);
-          const separation = 24 * distance(g.normal, a, d) + 22 * distance(g.albedo, a, d)
+          const separation = 48 * distance(g.normal, a, d) + 22 * distance(g.albedo, a, d)
             + 1200 * depthChange * depthChange / step + 8 * Math.abs(coverage[j] - coverage[i]);
           if (separation > 14) continue;
           const delta = center - brightness(src, d);
-          const variance = 1e-6 + (5 * g.variance[i] + g.variance[j]) / step;
+          const variance = 1e-6 + (3 * g.variance[i] + 2 * g.variance[j] + 4 * local[i] + 2 * local[j]) / step;
           const weight = Math.exp(-separation - delta * delta / variance) * (dx && dy ? 1 : 2);
           r += src[d] * weight;
           green += src[d + 1] * weight;
