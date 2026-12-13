@@ -122,6 +122,7 @@ async function api(action, input = {}, signal) {
 
 // `actions` are buttons beside the message, each { title, run }; they go when the next message comes.
 let statusActions = [];
+let statusVersion = 0;
 function announce(message, problem, actions = []) {
   statusDiagnostic = problem;
   statusActions = actions.map(({ title, run }) => {
@@ -134,14 +135,12 @@ function announce(message, problem, actions = []) {
   status.classList.toggle('error', Boolean(problem));
   status.classList.remove('warning');
   get('jump-diagnostic').hidden = !problem?.location;
-  void offerFixes(problem);
+  void offerFixes(problem, ++statusVersion);
 }
 
 // For an unknown name, the status bar offers the names one edit away that compile. Choosing one edits the draft in the
 // editor and checks it; nothing is written until the draft is applied.
-let fixRequest = 0;
-async function offerFixes(problem) {
-  const request = ++fixRequest;
+async function offerFixes(problem, request) {
   const holder = get('quick-fixes');
   holder.hidden = !statusActions.length;
   holder.replaceChildren(...statusActions);
@@ -149,7 +148,7 @@ async function offerFixes(problem) {
   try {
     const draft = currentFile && !currentFile.readOnly ? { path: currentFile.path, text: editor.value } : undefined;
     const found = await api('fixes', draft ? { draft } : {});
-    if (request !== fixRequest) return;
+    if (request !== statusVersion) return;
     let { fixes } = found;
     if (!problem) {
       // With nothing wrong, the bar names the first unused name, where it is, and how many more there are.
@@ -1540,8 +1539,9 @@ function clearFrame() {
   get('preview-time').textContent = '00:00.000';
 }
 
-async function selectTarget(target, { view = false, preserve = false } = {}) {
+async function selectTarget(target, { view = false, preserve = false, quiet = false } = {}) {
   const sequence = ++lastTargetRequest;
+  const checking = statusVersion;
   const index = preserve && selected?.name === target.name ? Number(frame.value) : 0;
   selected = target;
   targetInfo = undefined;
@@ -1575,7 +1575,8 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
     showBindings();
     showControls();
     timeline();
-    announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
+    // A slow preview can finish after an edit, a discard or a queued job.
+    if (!quiet && checking === statusVersion) announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
     if (info.frames) {
       await showFrame(index);
       if (sequence === lastTargetRequest) {
@@ -1931,7 +1932,18 @@ async function refresh(first = false) {
       if (first && !project.diagnostic) useTab(drafted ? 'source' : 'view');
     }
     nav();
-    if (target) await selectTarget(target, { preserve: true });
+    // Report the drafts as soon as the editor holds them. Waiting for the
+    // monitor could report a draft that the user has already discarded.
+    const recovering = recovered.length > 0 && !project.diagnostic;
+    if (recovering) {
+      const names = recovered.join(', ');
+      // One file is open already; each other file with a draft gets a button that opens it.
+      const others = recovered.filter(path => path !== currentFile?.path && project.files.some(file => file.path === path)).slice(0, 4)
+        .map(path => ({ title: `Open ${path}`, run: async () => { await openSource(path); useTab('source'); } }));
+      if (currentFile?.stale) announce(`Recovered unsaved edits in ${names}. This file has since changed on disk. Discard the draft or copy its changes before saving.`, { code: 'RG411' }, others);
+      else announce(`Recovered unsaved edits in ${names}. They stay drafts until you save or discard them.`, undefined, others);
+    }
+    if (target) await selectTarget(target, { preserve: true, quiet: recovering });
     else {
       selected = undefined;
       targetInfo = undefined;
@@ -1944,15 +1956,7 @@ async function refresh(first = false) {
       timeline();
     }
     if (project.diagnostic) error(project.diagnostic);
-    else if (!target) announce('Project checked');
-    if (recovered.length && !project.diagnostic) {
-      const names = recovered.join(', ');
-      // One file is open already; each other file with a draft gets a button that opens it.
-      const others = recovered.filter(path => path !== currentFile?.path && project.files.some(file => file.path === path)).slice(0, 4)
-        .map(path => ({ title: `Open ${path}`, run: async () => { await openSource(path); useTab('source'); } }));
-      if (currentFile?.stale) announce(`Recovered unsaved edits in ${names}. This file has changed on disk since; discard the draft or copy its changes before saving.`, { code: 'RG411' }, others);
-      else announce(`Recovered unsaved edits in ${names}. They stay drafts until you save or discard them.`, undefined, others);
-    }
+    else if (!target && !recovering) announce('Project checked');
     void refreshJobs();
   } catch (problem) { error(problem); }
 }

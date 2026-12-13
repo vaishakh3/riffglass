@@ -1286,11 +1286,15 @@ test('unsaved edits come back in a new browser on a restarted Studio, stale ones
   assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
   if (!process.env.RIFFGLASS_CHROME) return;
   const { chromium } = await import('playwright');
-  const launch = async studio => {
+  const launch = async (studio, holdInspection) => {
     const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     page.setDefaultTimeout(20_000 * patience);
+    if (holdInspection) await page.route('**/api', async route => {
+      if (route.request().postDataJSON()?.action === 'inspect') await holdInspection;
+      await route.continue();
+    });
     await page.goto(studio.url);
     return { browser, page, editor: page.locator('#editor'), status: page.locator('#status') };
   };
@@ -1312,7 +1316,11 @@ test('unsaved edits come back in a new browser on a restarted Studio, stale ones
   await open.close();
   writeFileSync(join(root, 'main.rg'), saved + '\n// changed elsewhere\n');
   open = await serveStudio(root, { allowWrite: true });
-  session = await launch(open);
+  // Hold the initial target inspection until after discarding the draft.
+  // Its late result must not replace the newer source status.
+  const pending = Promise.withResolvers();
+  t.after(() => pending.resolve());
+  session = await launch(open, pending.promise);
   await session.page.getByRole('tab', { name: 'Source' }).click();
   await session.status.getByText('RG411', { exact: false }).waitFor();
   assert.equal(await session.editor.inputValue(), edited);
@@ -1321,6 +1329,10 @@ test('unsaved edits come back in a new browser on a restarted Studio, stale ones
   await session.page.locator('#discard').click();
   await dropped;
   await session.status.getByText('Reloaded source from disk').waitFor();
+  pending.resolve();
+  await session.page.getByAltText('KineticSignal, frame 0').waitFor({ state: 'attached' });
+  assert.equal(await session.status.textContent(), 'Reloaded source from disk');
+  assert.equal(await session.editor.inputValue(), saved + '\n// changed elsewhere\n');
   assert.deepEqual((await call(open, 'draft_list')).data, { drafts: [] });
   // A saved edit leaves no draft behind.
   await session.editor.fill(edited);
