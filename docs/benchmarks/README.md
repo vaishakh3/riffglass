@@ -485,3 +485,13 @@ The [fixture](../../benchmarks/water-seek.mjs) moves a wake across a pool with a
 | Plain | 204 | 3,729 | 374 | 2,764,800 bytes |
 
 The [report](water-seek.json) includes the exact order and a digest of the frame centers, points and normals, ordered by timestamp. Both digests also match the solver in eaeb08c on this Linux host. Checkpoints saved 87% and 90% of the numerical steps in the shuffled cases. These counts exclude mesh assembly, rendering and checkpoint copies. They do not predict wall time or compare a CPU solver to GPU compute.
+
+## Ray traversal in Solstice
+
+```sh
+npm run benchmark:rays -- --blocks 6 --out build/rays
+```
+
+[The runner](../../benchmarks/ray-kernel.mjs) compares the optional WebAssembly traversal against the JavaScript fallback on two poses in [Solstice](../examples/solstice.rg). Both trace the same rays including glass, indirect illumination, dispersion when present, finite sun and photon caustics. Each fresh Node process warms both implementations before taking measurements in WebAssembly, JavaScript, JavaScript, WebAssembly order. Each timing includes both pictures and stops before denoising. CPU time counts process work including garbage collection. Elapsed time also includes contention from other programs.
+
+The run fails if the SHA-256 of linear radiance, coverage or denoiser guides changes between samples. Inspect the raw rows and paired block ratios in `rays.json`. Use `--smoke` for a cheaper correctness run with one block and no confidence interval. This compares two versions of Riffglass's own renderer.
