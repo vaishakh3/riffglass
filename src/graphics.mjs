@@ -2188,7 +2188,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       return out;
     };
     const [matteSky, shineSky] = [[0, 0, 0], [0, 0, 0]];
-    const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => linear[code]);
+    const displayFog = light.fog?.space === 'srgb';
+    const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => displayFog ? code : linear[code]);
     const exposure = light.exposure ?? 1;
     const fit = value => (value * (value + 0.0245786) - 0.000090537) / (value * (0.983729 * value + 0.4329510) + 0.238081);
     // The tone curve for light that is already scaled by the exposure.
@@ -2325,7 +2326,8 @@ export function createGraphics(shapeFilmText, skyTable) {
         // Haze thickens with the square of distance (Three.js's FogExp2); fog runs straight between two distances.
         const amount = light.fog.density ? 1 - Math.exp(-((light.fog.density * depth) ** 2))
           : Math.max(0, Math.min(1, (depth - light.fog.start) / (light.fog.end - light.fog.start)));
-        color = color.map((value, channel) => value + (haze[channel] - value) * amount);
+        color = displayFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
+          : color.map((value, channel) => value + (haze[channel] - value) * amount);
       }
       return color.map(value => value * exposure);
     };

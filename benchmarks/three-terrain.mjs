@@ -1,20 +1,28 @@
 // Draws one frame of Three.js's webgl_geometry_terrain example, with its random depth fixed at 50, for a picture beside docs/examples/terrain.rg.
 // node benchmarks/three-terrain.mjs three.png, with RIFFGLASS_CHROME set.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../node_modules');
 const { chromium } = await import(join(root, 'playwright-core/index.mjs')).catch(() => import(join(root, 'playwright/index.mjs')));
-const browser = await chromium.launch({ headless: true, executablePath: process.env.RIFFGLASS_CHROME });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('pageerror', error => console.error(String(error)));
-await page.route('http://three.test/**', route => {
-  const name = new URL(route.request().url()).pathname.slice(1);
-  if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"http://three.test/build/three.module.js"}}</script><body style="margin:0">' });
-  return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'three', name)) });
-});
-await page.goto('http://three.test/');
-const data = await page.evaluate(async () => {
+export async function threeTerrain(executablePath = process.env.RIFFGLASS_CHROME) {
+  const browser = await chromium.launch({ headless: true, executablePath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on('pageerror', error => console.error(String(error)));
+    await page.route('http://three.test/**', route => {
+      const name = new URL(route.request().url()).pathname.slice(1);
+      if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"http://three.test/build/three.module.js"}}</script><body style="margin:0">' });
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'three', name)) });
+    });
+    await page.goto('http://three.test/');
+    return await page.evaluate(draw);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function draw() {
   const THREE = await import('three');
   const { ImprovedNoise } = await import('http://three.test/examples/jsm/math/ImprovedNoise.js');
   const [worldWidth, worldDepth] = [256, 256];
@@ -79,7 +87,7 @@ const data = await page.evaluate(async () => {
   // The example starts level, looking into fog, and is flown from there; this view looks down across the land.
   camera.position.set(100, heights[worldHalfWidth + worldHalfDepth * worldWidth] * 10 + 350, -800);
   camera.lookAt(-500, 330, -300);
-  window.eye = camera.position.toArray();
+
   const geometry = new THREE.PlaneGeometry(7500, 7500, worldWidth - 1, worldDepth - 1);
   geometry.rotateX(-Math.PI / 2);
   const vertices = geometry.attributes.position.array;
@@ -88,9 +96,22 @@ const data = await page.evaluate(async () => {
   texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
   scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture })));
-  renderer.render(scene, camera);
-  return renderer.domElement.toDataURL('image/png');
-});
-console.log('eye', await page.evaluate(() => window.eye));
-writeFileSync(process.argv[2], Buffer.from(data.split(',')[1], 'base64'));
-await browser.close();
+  const eye = camera.position.toArray();
+  const views = [eye, [eye[0] - 90, eye[1] + 35, eye[2] + 45], [eye[0] - 180, eye[1] + 85, eye[2] + 90]];
+  const pictures = views.map(at => {
+    camera.position.fromArray(at);
+    camera.lookAt(-500, 330, -300);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png').split(',')[1];
+  });
+  const debug = renderer.getContext().getExtension('WEBGL_debug_renderer_info');
+  return { views, pictures, heights: Array.from(heights), paint: texture.image.toDataURL('image/png').split(',')[1],
+    triangles: geometry.index.count / 3, revision: THREE.REVISION,
+    adapter: debug && renderer.getContext().getParameter(debug.UNMASKED_RENDERER_WEBGL) };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { views, pictures } = await threeTerrain();
+  console.log('eye', views[0]);
+  writeFileSync(process.argv[2], Buffer.from(pictures[0], 'base64'));
+}

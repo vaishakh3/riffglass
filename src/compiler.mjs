@@ -13,7 +13,7 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Point2', 'Point3', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'CameraKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'Body', 'Walker', 'HeightField', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;

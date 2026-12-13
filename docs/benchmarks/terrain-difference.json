@@ -1,0 +1,118 @@
+{
+  "size": [
+    1280,
+    720
+  ],
+  "revision": "187",
+  "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "profile": {
+    "backend": "webgl2",
+    "chrome": "156.0.8078.79",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "samples": 4
+  },
+  "heightHash": "240274540b1fbdffbb5c5e3df9b9ffcfa6ed1eee3c80f4811170ef8f0af980ab",
+  "textureHash": "80c905781d92277286cd42c6666377cfa97c699d452dbfaa07fc5df7970acadc",
+  "maxPositionError": 4.547473508864641e-13,
+  "vertices": 65536,
+  "triangles": 130050,
+  "results": [
+    {
+      "eye": [
+        100,
+        480,
+        -800
+      ],
+      "hashes": {
+        "three": "1971b257912eef8b0ef2cc7f13ae0ef2f9f9d3f2d69a2cc68407cf8bd7a764ca",
+        "webgl": "37b98f70241b3f48681cf6a8c836428fd38e997f8c5207412923a5daa0b59d07",
+        "software": "08bbd6f4202d106b361c047c5b14e154ab5b12abeebca512e3bc78efa030f82b"
+      },
+      "linearHazeVsThree": {
+        "meanRGB": 12.997396195023148,
+        "p95MaxRGB": 53,
+        "shareOver8": 0.4418999565972222
+      },
+      "webglVsThree": {
+        "meanRGB": 0.01140769675925926,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0000032552083333333335
+      },
+      "softwareVsThree": {
+        "meanRGB": 0.04951786747685185,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.001032986111111111
+      },
+      "softwareVsWebgl": {
+        "meanRGB": 0.039355107060185184,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0010297309027777778
+      }
+    },
+    {
+      "eye": [
+        10,
+        515,
+        -755
+      ],
+      "hashes": {
+        "three": "c62390fc9fa61b1b6918555e40369e95fd1edc9e5a5d0294fb9cc8fa079d8741",
+        "webgl": "a2ea49796f88ca052c36460d7f37fccdf3c3d509c0a31147f3912a37fe54178d",
+        "software": "6a98cf157718755822d9f667450c43783173ee1eada35fe4f17c9da8e966d556"
+      },
+      "linearHazeVsThree": {
+        "meanRGB": 9.183364076967592,
+        "p95MaxRGB": 51,
+        "shareOver8": 0.3500336371527778
+      },
+      "webglVsThree": {
+        "meanRGB": 0.012615740740740742,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "softwareVsThree": {
+        "meanRGB": 0.03989872685185185,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0007378472222222222
+      },
+      "softwareVsWebgl": {
+        "meanRGB": 0.028521412037037036,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0007345920138888889
+      }
+    },
+    {
+      "eye": [
+        -80,
+        565,
+        -710
+      ],
+      "hashes": {
+        "three": "078b4d2a70f86d5445e446e8e786b51d72872b487abe1d9ac4b0ef36210899d5",
+        "webgl": "eaea3e4fbc141149f77779d217be00650fd7e4103a3c112857eea9faf905151c",
+        "software": "577cf5c280cdfd6a4d5de964e32e7c2bd769a750094d1f93e629ab463da6f57d"
+      },
+      "linearHazeVsThree": {
+        "meanRGB": 5.652621889467593,
+        "p95MaxRGB": 22,
+        "shareOver8": 0.3291091579861111
+      },
+      "webglVsThree": {
+        "meanRGB": 0.007476490162037037,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "softwareVsThree": {
+        "meanRGB": 0.014592013888888889,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00016059027777777778
+      },
+      "softwareVsWebgl": {
+        "meanRGB": 0.008029152199074074,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00015950520833333333
+      }
+    }
+  ]
+}

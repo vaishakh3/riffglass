@@ -359,3 +359,23 @@ What this does and does not show:
 
 [Report](authoring.json) · [Picture](authoring.png)
 
+
+## Matched terrain
+
+```sh
+RIFFGLASS_CHROME=/path/to/chromium node benchmarks/terrain-difference.mjs build/terrain
+```
+
+The [fixture](../../benchmarks/three-terrain.mjs) loads the pinned Three.js r187 package locally. It recreates the height generation and baked color of `webgl_geometry_terrain` with noise depth 50 and a fixed grain seed. The [comparison](../../benchmarks/terrain-difference.mjs) imports that 256 × 256 height image and the 1024 × 1024 paint through Riffglass ingest. It needs FFmpeg and ffprobe. Riffglass builds a mesh from the heights, checks every corner against the source grid, and renders three views through both pipelines. All 65,536 grid points appear in 130,050 triangles. The maximum coordinate error against the grid formula was below 10⁻⁶ m.
+
+![First view of the valley with Three.js on the left and Riffglass WebGL on the right](terrain-matched.png)
+
+Mean absolute error across all RGB channels at 1280 × 720, including edges, in code values from 0 to 255. The control column uses the Riffglass default of linear-light haze. Three.js applies fog to this canvas in sRGB, so both matched versions choose `withHaze("#efd1b5", 0.0025, "srgb")`.
+
+| Camera eye in meters | WebGL linear control vs Three.js | WebGL sRGB vs Three.js | Software sRGB vs Three.js |
+| --- | ---: | ---: | ---: |
+| 100, 480, −800 | 12.997 | 0.011 | 0.050 |
+| 10, 515, −755 | 9.183 | 0.013 | 0.040 |
+| −80, 565, −710 | 5.653 | 0.007 | 0.015 |
+
+[Raw report](terrain-difference.json) includes per-frame PNG hashes, the 95th percentile of the largest channel error per pixel and the fraction above eight. Both WebGL paths used Chromium 156 and SwiftShader on Linux. The largest fraction above eight was 0.00033% in matched WebGL and 0.104% in software. This measures geometry, texture filtering, projection and haze with shared paint. It excludes lighting, procedural paint generation, animation and speed. The standalone [terrain example](../examples/terrain.rg) uses its own terrain and lighting.

@@ -4,15 +4,17 @@ import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
 import * as baking from './bake.mjs';
+import * as terrain from './terrain.mjs';
 import * as waving from './waves.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...waving }) {
-  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, waveMesh } = tools;
+export function createCore(collisionFactory = createCollision3d, tools = { ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving }) {
+  const { boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1707,6 +1709,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, loc) };
+        case 'heightField': {
+          if (!a.rgba || a.width < 2 || a.height < 2 || a.width > 512 || a.height > 512) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
+          if (![b, c, Math.abs(d)].every(size => size >= 0.001 && size <= 1000)) {
+            fault('RG302', 'Height field width, depth and vertical range must be 0.001m to 1000m. Only the vertical range may be negative.', loc);
+          }
+          return { image: a, width: b, depth: c, height: d };
+        }
         case 'sheet': {
           if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 512)) fault('RG302', 'A sheet has 1 to 512 faces each way.', loc);
           if (![a, b].every(size => size >= 0.001 && size <= 1000)) fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.', loc);
@@ -1872,6 +1881,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
+      }
+      if (node.target.type === 'HeightField') {
+        if (node.name === 'heightAt') return heightAt(target, a, b);
+        charge((target.image.width - 1) * (target.image.height - 1) * 2 >> 3, node.loc);
+        return terrainMesh(target, solid, defaultColor);
       }
       if (node.target.type === 'Tilemap') return tilemapMethod(node.name, target, values, node.loc);
       if (node.target.type === 'Entities') return entitiesMethod(node, target, values);
@@ -2359,13 +2373,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (node.name === 'withHaze') {
             if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);
             if (!(b > 0 && b <= 10)) fault('RG308', 'Haze density must be above 0 and at most 10 a meter.', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, density: b } } };
+            if (!['linear', 'srgb'].includes(c)) fault('RG308', 'Haze space must be "linear" or "srgb".', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, density: b, ...(c === 'srgb' && { space: c }) } } };
           }
           if (node.name === 'withFog') {
             const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));
             if (!colorPattern.test(a)) fault('RG308', 'Fog needs a six-digit hex color.', node.loc);
             if (!(start >= 0 && end > start && end <= 50_000)) fault('RG308', 'Fog needs 0m <= start < end <= 50000m.', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, start, end } } };
+            if (!['linear', 'srgb'].includes(d)) fault('RG308', 'Fog space must be "linear" or "srgb".', node.loc);
+            return { ...target, light: { ...target.light, fog: { color: a, start, end, ...(d === 'srgb' && { space: d }) } } };
           }
           if (!(a > 0 && a <= 64)) fault('RG308', 'Exposure must be above 0 and at most 64.', node.loc);
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);

@@ -614,7 +614,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         }
       }
       // A range that ends at 0 is haze: its start is the density.
-      if (foggy) result = mix(result, fog.rgb, fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0));
+      if (foggy) {
+        float amount = fogRange.y == 0.0 ? 1.0 - exp(-(fogRange.x * viewDepth) * (fogRange.x * viewDepth)) : clamp((viewDepth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
+        result = fog.a > 0.0 ? toLinear(mix(toSRGB(result), fog.rgb, amount)) : mix(result, fog.rgb, amount);
+      }
       color = raw ? vec4(result * exposure + through, opacity) : vec4(toSRGB(toneMap(result * exposure + through)), opacity);
       if (glassy == 3) {
         // As in drawScene3d(): the light fades with the way through the water along the line of sight.
@@ -1280,7 +1283,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       if (light.ground) gl.uniform3fv(uniforms.groundLight, rgb(light.ground).map(value => toLinear(value) * light.skyStrength));
       gl.uniform1f(uniforms.shadows, light.shadows ?? 0);
-      gl.uniform4f(uniforms.fog, ...(light.fog ? rgb(light.fog.color).map(toLinear) : [0, 0, 0]), light.fog ? 1 : 0);
+      const displayFog = light.fog?.space === 'srgb';
+      const fog = light.fog ? rgb(light.fog.color) : [0, 0, 0];
+      gl.uniform4f(uniforms.fog, ...(displayFog ? fog : fog.map(toLinear)), displayFog ? 1 : 0);
       gl.uniform2f(uniforms.fogRange, light.fog?.density ?? light.fog?.start ?? 0, light.fog?.density ? 0 : light.fog?.end ?? 1);
       gl.uniform1f(uniforms.exposure, light.exposure ?? 1);
       const lamps = light.lamps ?? [];

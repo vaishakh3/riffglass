@@ -46,7 +46,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | MP4 | Pictures are resampled to 30 fps RGBA. HDR, non-square pixels and unbaked rotation are refused, not converted. |
 | WAV | Resampled to stereo 48 kHz signed 16-bit. Higher bit depths and extra channels are reduced. |
 | JPEG | Decoded once; opaque. |
-| PNG | Kept as straight RGBA. A texture input must be opaque and at most 512 × 512 pixels. |
+| PNG | Kept as straight RGBA. A texture input must be opaque and at most 1024 × 1024 pixels. |
 
 ### Imported GLB
 

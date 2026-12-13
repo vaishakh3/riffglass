@@ -141,6 +141,7 @@ export const builtins = {
     parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
   ], result: 'PoseKey' },
   shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float')], result: 'ShapeKey' },
+  heightField: { params: [parameter('heights', 'Texture'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('height', 'Length')], result: 'HeightField' },
   sheet: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('across', 'Int', 32), parameter('along', 'Int', 32)], result: 'Mesh' },
   ripple: { params: [
     parameter('at', 'Point3'), parameter('start', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2), parameter('speed', 'Float', 2), parameter('fade', 'Time', 3),
@@ -247,6 +248,10 @@ export const meshMethods = {
 
 export const methods = {
   Mesh: meshMethods,
+  HeightField: {
+    mesh: { params: [], result: 'Mesh' },
+    heightAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'Length' },
+  },
   RigidRig: {
     moveSocket: { params: [parameter('id', 'String'), parameter('at', 'Point3')], result: 'RigidRig' },
   },
@@ -309,8 +314,8 @@ export const methods = {
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withGround: { params: [parameter('color', 'String')], result: 'Scene3D' },
     withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1), parameter('shown', 'Bool', false), parameter('blur', 'Float', 0), parameter('shownAt', 'Float', 0)], result: 'Scene3D' },
-    withHaze: { params: [parameter('color', 'String'), parameter('density', 'Float')], result: 'Scene3D' },
-    withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length')], result: 'Scene3D' },
+    withHaze: { params: [parameter('color', 'String'), parameter('density', 'Float'), parameter('space', 'String', 'linear')], result: 'Scene3D' },
+    withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length'), parameter('space', 'String', 'linear')], result: 'Scene3D' },
     withLamp: { params: [
       parameter('at', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1), parameter('reach', 'Length', 10),
       parameter('shadows', 'Float', 0),
@@ -384,6 +389,7 @@ export const collisionFields = {
     at: 'Point3', half: 'Point3', velocity: 'Point3', speed: 'Length', jump: 'Length', step: 'Length',
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
+  HeightField: { width: 'Length', depth: 'Length', height: 'Length' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },

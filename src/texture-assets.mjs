@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Diagnostic } from './diagnostic.mjs';
 
 export const textureBudget = 8 * 1024 * 1024;
-const maxDimension = 512;
+const maxDimension = 1024;
 const dimension = value => Number.isSafeInteger(value) && value > 0 && value <= maxDimension;
 
 function textureId(width, height, pixels) {
@@ -16,7 +16,7 @@ function opaque(pixels) {
 
 export function textureAsset(media, location) {
   if (media.kind !== 'image' || !dimension(media.width) || !dimension(media.height)) {
-    throw new Diagnostic('RG435', 'A texture needs an imported still image up to 512 × 512 pixels.', location);
+    throw new Diagnostic('RG435', 'A texture needs an imported still image up to 1024 × 1024 pixels.', location);
   }
   const { width, height, pixels } = media.picture(0);
   if (!opaque(pixels)) throw new Diagnostic('RG435', 'The base-color texture profile requires opaque pixels.', location);
@@ -95,7 +95,7 @@ export function validateTextureAssets(list, invalid) {
   for (const texture of list) {
     const sky = texture?.rgbe !== undefined;
     if (!texture || typeof texture.id !== 'string' || !/^[a-f0-9]{64}$/.test(texture.id) || assets.has(texture.id) ||
-        (sky ? texture.rgba !== undefined || !(Number.isSafeInteger(texture.width) && texture.width >= 4 && texture.width <= skyAcross && texture.height >= 4) : !dimension(texture.width)) ||
+        (sky ? texture.rgba !== undefined || !(Number.isSafeInteger(texture.width) && texture.width >= 4 && texture.width <= skyAcross && texture.height >= 4 && texture.height <= skyDown) : !dimension(texture.width)) ||
         !dimension(texture.height)) invalid('invalid texture dimensions or identity.');
     const { id, width, height } = texture;
     const rgba = sky ? texture.rgbe : texture.rgba;
