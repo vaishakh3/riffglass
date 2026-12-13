@@ -876,6 +876,10 @@ function showInspector() {
   get('job-actions').hidden = !project.capabilities.runJobs && type !== 'Game';
   get('job-primary').hidden = !project.capabilities.runJobs;
   get('job-trace').hidden = type !== 'Game';
+  // The script default depends on the checked game. A pending selection
+  // must never trace or capture with the previous game's input.
+  get('job-trace').disabled = !targetInfo;
+  get('job-capture').disabled = !targetInfo;
   get('job-primary').textContent = type === 'Video' ? 'Render' : 'Build';
   get('job-primary').disabled = type === 'Video' && !targetInfo;
   get('job-capture').hidden = type !== 'Game' || !project.capabilities.runJobs;
@@ -884,8 +888,13 @@ function showInspector() {
   get('script-field').hidden = !(stage || grid || rally);
   const script = get('script');
   // The project's scripts are offered under the field; a path can still be typed.
-  if (!get('script-field').hidden) void api('scripts', { target: selected.name }).then(({ scripts }) => get('scripts').replaceChildren(...scripts.map(({ path, ticks }) =>
-    Object.assign(document.createElement('option'), { value: path, label: `${ticks} ticks` }))), () => {});
+  if (!get('script-field').hidden) {
+    const active = targetInfo;
+    void api('scripts', { target: selected.name }).then(({ scripts }) => {
+      if (targetInfo === active) get('scripts').replaceChildren(...scripts.map(({ path, ticks }) =>
+        Object.assign(document.createElement('option'), { value: path, label: `${ticks} ticks` })));
+    }, () => {});
+  }
   if (!get('script-field').hidden && script.dataset.rally !== String(rally)) {
     script.dataset.rally = String(rally);
     script.value = rally ? '' : 'solve.json';
