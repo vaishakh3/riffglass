@@ -28,6 +28,7 @@
     "benchmark:slant": "node benchmarks/slant.mjs",
     "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
+    "benchmark:court": "node benchmarks/court.mjs",
     "benchmark:session": "node benchmarks/game-session.mjs",
     "benchmark:memory": "node benchmarks/delivery-memory.mjs",
     "benchmark:stages": "node benchmarks/stages.mjs",

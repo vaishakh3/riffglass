@@ -407,3 +407,31 @@ node benchmarks/lens-quality.mjs build/lens
 The [software fixture](../../benchmarks/lens-quality.mjs) puts a red bar on the 3 m focal plane and three smaller details 9 m away. All views use the same 40° camera and a deliberately wide 0.9 m hexagonal opening. The reference bypasses the 128-view source limit inside the benchmark. Its sample pattern and optical model come from the same renderer, so the test measures convergence to a finite reference. It cannot establish physical accuracy or superiority over another renderer.
 
 At 32 samples, mean absolute RGB error dropped from 1.312 to 0.278 on the 0–255 scale. The 95th percentile of the largest channel error per pixel fell from 11 to 2. Worst channel error over the left 65 columns, which contain the focused bar, stayed at 2. The [full report](lens-quality.json) includes errors for 8–128 views, linear-light RMSE and RGBA hashes. It includes the entire 220 × 120 image, including dark background. Reconstruction incurs extra depth and filter work.
+
+## A moving camera in Saffron Court
+
+```sh
+npm run benchmark:court -- --chrome /path/to/chrome --blocks 10 --out build/court
+npm run benchmark:court -- --chrome /path/to/chrome --pictures --pre-grade --fixed-bias 0.02 --out build/court-initial
+npm run benchmark:court -- --chrome /path/to/chrome --pictures --pre-grade --out build/court-bias
+```
+
+The [authored scene](../examples/court.rg) is an eight-second pass through 233 placements of six meshes, with 4,844 parts and 114,968 triangles before culling. Both adapters use the same positions, indices, normals, paint, vertical FOV, depth range, view samples, 2,048² sun map, hemisphere light, fog, ACES exposure, canvas settings and oriented-box visibility test. The Three.js r187 adapter uses native `MeshLambertMaterial`, instancing, precomputed matrices and a frozen shadow map, with all casters included. Riffglass uses its own shader and detects unchanged shadow projections at runtime. Each adapter can skip unchanged transform uploads. The [driver](../../benchmarks/court.mjs) compares color triangle and instance counts for every timed frame. Five additional pictures have a full-frame mean absolute RGB error gate of 4/255, with silhouettes included.
+
+By default the [browser runner](../../benchmarks/court-page.mjs) uses Chromium with software WebGL. Use `--gpu` to request the host adapter and check the report for the device actually selected. Each of five blocks launches a new browser, warms both engines and measures Riffglass, Three.js, Three.js, Riffglass in order. Each run samples 48 evenly spaced indices including the first and last. Timings include culling, transforms, submission and state changes. Completed time adds a synchronous full RGBA8 readback. The measurement excludes compilation of the source, extraction of the camera path, initial construction, cold shader and shadow work, PNG encoding, browser composition and display. It measures renderer throughput on this level. It does not measure refresh cadence, input latency or gameplay.
+
+The [statistics](../../benchmarks/paired-samples.mjs) take each percentile per run, use geometric means within and across paired blocks, and resample the paired blocks 10,000 times with a fixed seed for the 95% interval. A ratio below one favors Riffglass. The proposed timing target requires both median and p95 intervals to fall below 0.90. With five blocks the interval describes this small sample of repeats on one host. `--smoke` runs just six frames and omits intervals. `--pictures` writes the picture checks alone.
+
+![The same courtyard camera in Three.js on the left and Riffglass on the right](court.png)
+
+### Results on Chromium 159 with SwiftShader
+
+Linux, AMD EPYC 7763 host, 640 × 360, four samples per pixel. The [initial comparison](court-initial.json) failed the picture gate at 4.787–6.402/255. The constant 2 cm shadow bias in Three.js left self-shadowing on the courtyard floor. Setting the normal bias to one world-space texel of the same map [reduced the range](court-bias.json) to 2.769–3.455. Matching the display-space smooth fog curve in Riffglass brought the five errors to 0.950–1.729. The final p95 maximum channel errors were 8, 11, 14, 14 and 15. Some edges, shadow filters and material responses still differ.
+
+| Shader and paired runs | Median ms, Riffglass / Three.js | Median ratio (95% interval) | p95 ms, Riffglass / Three.js | p95 ratio (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| [Original, 5 blocks](court-baseline.json), ef52826 | 161.18 / 103.75 | 1.554 (1.512–1.605) | 207.75 / 142.81 | 1.455 (1.384–1.542) |
+| [Opaque, faceted specialization, 5 blocks](court-matte.json), 8909992 | 93.19 / 103.81 | 0.898 (0.866–0.929) | 120.49 / 136.62 | 0.882 (0.848–0.927) |
+| [Vertex lighting, 10 blocks](court.json), 7b53fc6 | 72.42 / 105.78 | 0.685 (0.670–0.699) | 92.75 / 136.05 | 0.682 (0.655–0.712) |
+
+Only the last row clears both 0.90 targets. It moves the constant lighting of each flat face and the projection into a single sun shadow map to vertices. The visibility lookup, fog and display transform still run at each pixel. Riffglass uses the general shader when a surface needs smooth normals, local lamps, layered materials or related features. Median CPU submission took 0.368 vs 0.476 ms. Neither completed-frame result reaches 16.67 ms here. Repeat on hardware before drawing conclusions about desktop or mobile play.

@@ -41,6 +41,12 @@ Measure correctness first. A faster run with missing shadows, different texture 
 
 For comparative timings use the same browser, adapter, DPR, resolution, precision, antialiasing, sample count, poses and lighting. Prewarm each path, alternate order ABBA and repeat at least five independent blocks. Retain raw samples, versions, hashes and failure counts. Report run-level ratios and a paired 95% bootstrap interval. Only call a target beaten when the interval clears the target and correctness passes. Cap frame cadence results at refresh rate and measure throughput independently with a GPU fence or readback. Label software WebGL, hardware and CPU-only results separately. A smoke run checks correctness only. Retain losses and unmeasured rows in reports.
 
+## Evidence since the audit
+
+- [Saffron Court](../benchmarks/README.md#a-moving-camera-in-saffron-court) passed the picture gate and the two 0.90 timing gates on a Linux software WebGL profile. The median ratio started at 1.554 and reached 0.685 after shader changes. Hardware frame pacing and input latency remain open.
+- [Terrain](../benchmarks/README.md) now has a shared, queryable height field and independently rendered Three.js pictures. [Clear coat](../benchmarks/r187-picture-errors.json) passed both new physical material comparisons. The rough metal environment case still failed in that run.
+- [Meridian](../examples/meridian.rg) exercises a focus pull, a moving camera and two sound buses. [Aperture reconstruction](../benchmarks/README.md#aperture-reconstruction) reduced mean RGB error from 1.312 to 0.278 at 32 samples in a controlled convergence test. WebGL and software both support cut-aware shutter sampling and sub-tick replay.
+
 ## Build order and exit tests
 
 1. **Reference and measurement.** Pin inputs for a reproducible terrain comparison, lit moving-world and film cases. Include a real authored project in addition to synthetic fixtures. Gate geometry, camera, frame count, dimensions, color range and image differences before timing. Archive runnable commands and the raw results.

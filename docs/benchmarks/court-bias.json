@@ -1,0 +1,240 @@
+{
+  "command": "node benchmarks/court.mjs",
+  "smoke": false,
+  "picturesOnly": true,
+  "width": 640,
+  "height": 360,
+  "node": "v24.22.3",
+  "fog": {
+    "color": "#ffdfc1",
+    "start": 11,
+    "end": 48,
+    "space": "srgb"
+  },
+  "normalBias": "1 texel",
+  "moduleSHA256": {
+    "/src/graphics.mjs": "b63724477cf4abbf7894834ea1f3f5f24784b4388eb53907f73550158e7b381c",
+    "/src/stage-gl.mjs": "152561286a0ba9745f16873d6c10ff4c62ee66669e679a4a464544f5698d25c7",
+    "/benchmarks/court-page.mjs": "44a48d7611f0a40bfcee6d6a489eb619936d849705b0dc6c08348a7ec9652665",
+    "/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "/three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
+  },
+  "host": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "sourceSHA256": "5c19dd337427e3850226bc5bdf4645f9173c474453ab2b2891d542597605de70",
+  "fixtureSHA256": "bf6e3919f5f2fce694d502be768d1bdddcf5559a466e2ceff51d5e57dbdd4cdb",
+  "order": [
+    "riffglass",
+    "three",
+    "three",
+    "riffglass"
+  ],
+  "columns": [
+    "submitMs",
+    "completeMs",
+    "colorTriangles",
+    "calls",
+    "visibleInstances",
+    "transformBytes",
+    "shadowCalls"
+  ],
+  "instances": 233,
+  "parts": 4844,
+  "indices": [0,5,10,15,20,25,31,36,41,46,51,56,61,66,71,76,81,86,92,97,102,107,112,117,122,127,132,137,142,147,153,158,163,168,173,178,183,188,193,198,203,208,214,219,224,229,234,239],
+  "pictures": [
+    {
+      "index": 0,
+      "meanRGB": 2.7693677662037035,
+      "p95MaxRGB": 22,
+      "shareOver8": 0.15206597222222223,
+      "riffglass": {
+        "png": "b046b3f7127e0941ad28cfe5d34b75925dfc17ce6c017e5df372f217a049a497",
+        "calls": 12,
+        "triangles": 31220,
+        "instances": 233,
+        "visibleInstances": 63,
+        "culled": 170,
+        "shadowCalls": 6,
+        "shadowTriangles": 114968,
+        "shadowMaps": 1,
+        "reusedShadowMaps": 0,
+        "uploads": 11,
+        "uploadedBytes": 7080
+      },
+      "three": {
+        "png": "59d2598e1856a33088fe2014219ae96d750253c3489adad73604721584bd2d13",
+        "calls": 6,
+        "triangles": 31220,
+        "instances": 233,
+        "visibleInstances": 63,
+        "culled": 170,
+        "uploads": 5,
+        "uploadedBytes": 3968
+      }
+    },
+    {
+      "index": 59,
+      "meanRGB": 3.0631901041666665,
+      "p95MaxRGB": 24,
+      "shareOver8": 0.1630295138888889,
+      "riffglass": {
+        "png": "796c0ba27b3375cb6aa02eb530f15667c62d4265e04232f14b1e9b5986690d5b",
+        "calls": 6,
+        "triangles": 27984,
+        "instances": 233,
+        "visibleInstances": 56,
+        "culled": 177,
+        "shadowCalls": 0,
+        "shadowTriangles": 0,
+        "shadowMaps": 0,
+        "reusedShadowMaps": 1,
+        "uploads": 4,
+        "uploadedBytes": 1008
+      },
+      "three": {
+        "png": "1a098849b843c0a88ab48600d4131abf4bf78243d862ccfe94be6c316a92f308",
+        "calls": 6,
+        "triangles": 27984,
+        "instances": 233,
+        "visibleInstances": 56,
+        "culled": 177,
+        "uploads": 5,
+        "uploadedBytes": 3520
+      }
+    },
+    {
+      "index": 119,
+      "meanRGB": 3.4545746527777776,
+      "p95MaxRGB": 24,
+      "shareOver8": 0.1796875,
+      "riffglass": {
+        "png": "e570f89fc97f6ec985b0d5cfb43d490e7116b63ec60b593aba619e43cfddd8e0",
+        "calls": 6,
+        "triangles": 26108,
+        "instances": 233,
+        "visibleInstances": 53,
+        "culled": 180,
+        "shadowCalls": 0,
+        "shadowTriangles": 0,
+        "shadowMaps": 0,
+        "reusedShadowMaps": 1,
+        "uploads": 4,
+        "uploadedBytes": 960
+      },
+      "three": {
+        "png": "5a727af16c2e0f4c700c265b12002bf6025a3f6866b0f8cf8ef9968c1712d8ab",
+        "calls": 6,
+        "triangles": 26108,
+        "instances": 233,
+        "visibleInstances": 53,
+        "culled": 180,
+        "uploads": 5,
+        "uploadedBytes": 3328
+      }
+    },
+    {
+      "index": 179,
+      "meanRGB": 3.2633463541666665,
+      "p95MaxRGB": 23,
+      "shareOver8": 0.17778645833333334,
+      "riffglass": {
+        "png": "53bb31a53ad7e8790a4434d9b0334e70372dd3f4a09bed46f81f4f00904895b4",
+        "calls": 6,
+        "triangles": 27092,
+        "instances": 233,
+        "visibleInstances": 54,
+        "culled": 179,
+        "shadowCalls": 0,
+        "shadowTriangles": 0,
+        "shadowMaps": 0,
+        "reusedShadowMaps": 1,
+        "uploads": 4,
+        "uploadedBytes": 984
+      },
+      "three": {
+        "png": "c630aef9beb3953bdac40cc46bb0796712b37ed6c030a1ba2f140f01f3e42113",
+        "calls": 6,
+        "triangles": 27092,
+        "instances": 233,
+        "visibleInstances": 54,
+        "culled": 179,
+        "uploads": 4,
+        "uploadedBytes": 2624
+      }
+    },
+    {
+      "index": 239,
+      "meanRGB": 3.312414641203704,
+      "p95MaxRGB": 23,
+      "shareOver8": 0.1890842013888889,
+      "riffglass": {
+        "png": "49a6c1c417ab078d78c378e6720f86ecf039f5ad66e497736a08d01a62c97f63",
+        "calls": 6,
+        "triangles": 29208,
+        "instances": 233,
+        "visibleInstances": 58,
+        "culled": 175,
+        "shadowCalls": 0,
+        "shadowTriangles": 0,
+        "shadowMaps": 0,
+        "reusedShadowMaps": 1,
+        "uploads": 4,
+        "uploadedBytes": 1056
+      },
+      "three": {
+        "png": "bdae929e2fd24cbccc3a348626e73f06f3f107466327378d44756338b822e2a6",
+        "calls": 6,
+        "triangles": 29208,
+        "instances": 233,
+        "visibleInstances": 58,
+        "culled": 175,
+        "uploads": 5,
+        "uploadedBytes": 3648
+      }
+    }
+  ],
+  "blocks": [],
+  "failures": [],
+  "profile": {
+    "riffglass": {
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "samples": 4,
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "attributes": {
+        "alpha": false,
+        "antialias": true,
+        "depth": true,
+        "desynchronized": false,
+        "failIfMajorPerformanceCaveat": false,
+        "powerPreference": "default",
+        "premultipliedAlpha": true,
+        "preserveDrawingBuffer": true,
+        "stencil": false,
+        "xrCompatible": false
+      }
+    },
+    "three": {
+      "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "samples": 4,
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "attributes": {
+        "alpha": false,
+        "antialias": true,
+        "depth": true,
+        "desynchronized": false,
+        "failIfMajorPerformanceCaveat": false,
+        "powerPreference": "default",
+        "premultipliedAlpha": true,
+        "preserveDrawingBuffer": true,
+        "stencil": false,
+        "xrCompatible": false
+      }
+    },
+    "revision": "187",
+    "isolated": true,
+    "dpr": 1
+  },
+  "chromium": "159.0.8154.6",
+  "passed": true,
+  "summaries": {}
+}
