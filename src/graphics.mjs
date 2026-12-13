@@ -1313,7 +1313,7 @@ export function createGraphics(shapeFilmText, skyTable) {
   // it from the view, pixel for pixel, with how much of each pixel its surfaces cover.
   // With `sight` too, the light is instead what shows through water lying at that height: only what is below it,
   // from the view itself, fading with the way through the water (to 1/e over `sight` meters).
-  function drawScene3d(surface, scene, mirrorLevel, sight, lens) {
+  function drawScene3d(surface, scene, mirrorLevel, sight, lens, lighting = {}) {
     const { width, height } = surface;
     const { mode, size } = scene.view;
     let { eye } = scene.view;
@@ -1370,10 +1370,10 @@ export function createGraphics(shapeFilmText, skyTable) {
     // A mirroring part shows the other objects as a level mirror through its object's place would.
     const glass = !capture && lit && scene.objects.find(object => object.mesh.some(part => part.mirror));
     const others = glass && { ...scene, objects: scene.objects.filter(object => !object.mesh.some(part => part.mirror)) };
-    const mirrored = glass && drawScene3d(surface, others, glass.position[1]);
+    const mirrored = glass && drawScene3d(surface, others, glass.position[1], undefined, undefined, lighting.reflected ??= {});
     // Water to see into also shows what lies under it.
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
-    const under = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass));
+    const under = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass), lighting.reflected);
     const records = [];
     let nearest;
     let owner;
@@ -1522,8 +1522,18 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       return;
     }
-    const shadow = lit.shadows > 0 && shadowMap(scene);
-    const shader = surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)));
+    // Only the camera changes across the aperture. Keep the last sun projection and
+    // the lamp atlases just for this exposure. A refocusing cascade can change its fit.
+    if (lit.shadows > 0) {
+      const frame = shadowFrame(scene);
+      const key = JSON.stringify([frame.focus, frame.around]);
+      if (lighting.key !== key) {
+        lighting.shadow = shadowMap(scene, frame);
+        lighting.key = key;
+      }
+    }
+    const shadow = lighting.shadow;
+    const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)));
     if (lit.image?.shown && !capture) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
       // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
@@ -1946,8 +1956,7 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer maps where it has them.
-  function shadowMap(scene) {
-    const frame = shadowFrame(scene);
+  function shadowMap(scene, frame) {
     const { right, up, toSun, size } = frame;
     const maps = [frame.focus, frame.around, frame].filter(Boolean).map(({ center, radius, deep }) => {
       const depths = new Float32Array(size * size).fill(1);
@@ -2636,8 +2645,9 @@ export function createGraphics(shapeFilmText, skyTable) {
     else if (scene.kind === 'scene3d') {
       if (scene.view.lens) {
         const frame = exposure(surface.width, surface.height);
+        const lighting = {};
         for (const view of apertureViews(scene.view)) {
-          drawScene3d(surface, { ...scene, view });
+          drawScene3d(surface, { ...scene, view }, undefined, undefined, undefined, lighting);
           frame.add(surface.pixels);
         }
         frame.resolve(surface.pixels, scene);

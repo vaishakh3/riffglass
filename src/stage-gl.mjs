@@ -1205,6 +1205,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   let metrics;
+  let casting;
+  // Mesh identity covers geometry, part order and opacity. Copy the transforms because
+  // browser hosts can update a pose in place. Only the last set of casters is retained.
+  function shadowState(objects) {
+    if (casting && casting.poses.length === objects.length && objects.every(({ mesh, position, yaw, scale }, index) => {
+      const pose = casting.poses[index];
+      return pose.mesh === mesh && pose.yaw === yaw && pose.scale === scale &&
+        pose.x === position[0] && pose.y === position[1] && pose.z === position[2];
+    })) return casting;
+    const poses = objects.map(({ mesh, position: [x, y, z], yaw, scale }) => ({ mesh, x, y, z, yaw, scale }));
+    return casting = { poses, sun: [], lamps: undefined, veils: false };
+  }
   const mirrors = object => object.mesh.some(part => part.mirror);
   let lensTexture;
   function render(scene) {
@@ -1258,7 +1270,22 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     };
     const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
-    const needsShadows = sunFrame || casters.length;
+    // Snapshot only the projection inputs. A changed exposure, shadow strength or light
+    // color can use the very same depths. Moving the view can shift a fine sun map alone.
+    const state = sunFrame || casters.length ? shadowState(objects) : (casting = undefined);
+    const parts = sunFrame ? [sunFrame, sunFrame.focus, sunFrame.around] : [];
+    const sunKeys = parts.map(part => part && [part.center, part.radius, part.deep, sunFrame.toSun, sunFrame.size].join());
+    const redraw = sunKeys.map((key, i) => Boolean(key && key !== state.sun[i]));
+    const updateSun = redraw.some(Boolean);
+    const owners = [];
+    const frames = casters.flatMap(index => {
+      const views = graphics.lampFrames(light.lamps[index]);
+      for (const frame of views) owners.push(index);
+      return views;
+    });
+    const lampKey = frames.length && JSON.stringify(frames);
+    const updateLamps = frames.length && lampKey !== state.lamps;
+    const needsShadows = updateSun || updateLamps;
     const inView = graphics.frustum(view, canvas.width / canvas.height, { forward, right, up });
     const visible = objects.filter(inView);
     const batches = [];
@@ -1345,7 +1372,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     let triangles = 0;
     // See-through parts shade what is behind them: each kind of light keeps a veil of them beside its depths.
-    const veils = shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity));
+    const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : state?.veils;
     let veiled = 0, shadowTriangles = 0;
     const drawVeils = names => {
       let drawn = 0;
@@ -1382,52 +1409,56 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.uniform3fv(uniforms.aroundCenter, frame.around.center);
         gl.uniform2f(uniforms.aroundShape, frame.around.radius, frame.around.deep);
       }
-      const [shadowProgram, shadowUniforms] = shadowPass();
-      gl.useProgram(shadowProgram);
-      gl.disable(gl.CULL_FACE);
-      gl.viewport(0, 0, frame.size, frame.size);
-      gl.clearDepth(1);
-      // The whole frame's depths are kept on texture unit 1 and the finer maps' on units 12 and 13.
-      for (const [part, unit] of [[frame, gl.TEXTURE1], [frame.focus, gl.TEXTURE12], [frame.around, gl.TEXTURE13]]) {
-        if (!part) continue;
-        const target = shadowBuffer(frame.size, unit);
-        place(shadowUniforms, part);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
-        gl.clear(gl.DEPTH_BUFFER_BIT);
-        for (const [{ vao, solid }, count] of shadowBatches) {
-          gl.bindVertexArray(vao);
-          if (!solid) continue;
-          gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
-          shadowTriangles += count * solid / 3;
-          calls++;
+      if (updateSun) {
+        const [shadowProgram, shadowUniforms] = shadowPass();
+        gl.useProgram(shadowProgram);
+        gl.disable(gl.CULL_FACE);
+        gl.viewport(0, 0, frame.size, frame.size);
+        gl.clearDepth(1);
+        // The whole frame's depths are kept on texture unit 1 and the finer maps' on units 12 and 13.
+        for (const [slot, unit] of [gl.TEXTURE1, gl.TEXTURE12, gl.TEXTURE13].entries()) {
+          if (!redraw[slot]) continue;
+          const part = parts[slot];
+          const target = shadowBuffer(frame.size, unit);
+          place(shadowUniforms, part);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          for (const [{ vao, solid }, count] of shadowBatches) {
+            gl.bindVertexArray(vao);
+            if (!solid) continue;
+            gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
+            shadowTriangles += count * solid / 3;
+            calls++;
+          }
+          gl.activeTexture(unit);
+          gl.bindTexture(gl.TEXTURE_2D, target.depths);
         }
-        gl.activeTexture(unit);
-        gl.bindTexture(gl.TEXTURE_2D, target.depths);
-      }
-      gl.activeTexture(gl.TEXTURE0);
-      if (veils) {
-        const [veilProgram, veilUniforms] = sunVeilPass();
-        gl.useProgram(veilProgram);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3).frame);
-        gl.viewport(0, 0, frame.size * 3, frame.size);
-        gl.clearColor(1, 1, 1, 1);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        for (const [slot, part] of [frame, frame.focus, frame.around].entries()) {
-          if (!part) continue;
-          place(veilUniforms, part);
-          gl.viewport(slot * frame.size, 0, frame.size, frame.size);
-          calls += drawVeils(veilUniforms);
+        gl.activeTexture(gl.TEXTURE0);
+        if (veils) {
+          const [veilProgram, veilUniforms] = sunVeilPass();
+          gl.useProgram(veilProgram);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3).frame);
+          gl.viewport(0, 0, frame.size * 3, frame.size);
+          gl.clearColor(1, 1, 1, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          for (const [slot, part] of [frame, frame.focus, frame.around].entries()) {
+            if (!part) continue;
+            place(veilUniforms, part);
+            gl.viewport(slot * frame.size, 0, frame.size, frame.size);
+            calls += drawVeils(veilUniforms);
+          }
         }
-        veiled |= 1;
+        gl.enable(gl.CULL_FACE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
+        gl.viewport(left, 0, canvas.width, canvas.height);
+        gl.useProgram(program);
+      } else if (veils) {
+        // Bloom borrows the veil texture units. Restore the cached attachment.
+        veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3);
       }
-      gl.enable(gl.CULL_FACE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
-      gl.viewport(left, 0, canvas.width, canvas.height);
-      gl.useProgram(program);
     }
+    if (sunFrame && veils) veiled |= 1;
     if (casters.length) {
-      const owners = casters.flatMap(index => graphics.lampFrames(light.lamps[index]).map(() => index));
-      const frames = casters.flatMap(index => graphics.lampFrames(light.lamps[index]));
       const { size } = frames[0];
       // One spot has the texture to itself; more views share a larger one, in a square grid of cells.
       const grid = Math.ceil(Math.sqrt(frames.length));
@@ -1443,63 +1474,75 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform3fv(uniforms.spotRight, frames.flatMap(frame => frame.right));
       gl.uniform3fv(uniforms.spotUp, frames.flatMap(frame => frame.up));
       gl.uniform4fv(uniforms.spotShape, frames.flatMap((frame, slot) => [frame.spread, frame.reach, frame.size, light.lamps[owners[slot]].shadows]));
-      const [pass, names] = spotPass();
-      gl.useProgram(pass);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
-      gl.viewport(0, 0, size * grid, size * grid);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.SCISSOR_TEST);
-      for (const [slot, frame] of frames.entries()) {
-        gl.uniform3fv(names.spotAt, frame.at);
-        gl.uniform3fv(names.spotToward, frame.toward);
-        gl.uniform3fv(names.spotRight, frame.right);
-        gl.uniform3fv(names.spotUp, frame.up);
-        gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, 0);
-        gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
-        gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
-        for (const [{ vao, solid }, count] of shadowBatches) {
-          gl.bindVertexArray(vao);
-          if (!solid) continue;
-          gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
-          shadowTriangles += count * solid / 3;
-          calls++;
-        }
-      }
-      if (veils) {
-        const [veilProgram, veilUniforms] = spotVeilPass();
-        gl.useProgram(veilProgram);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(size * grid, size * grid, gl.TEXTURE4).frame);
-        gl.disable(gl.SCISSOR_TEST);
+      if (updateLamps) {
+        const [pass, names] = spotPass();
+        gl.useProgram(pass);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
         gl.viewport(0, 0, size * grid, size * grid);
-        gl.clearColor(1, 1, 1, 1);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.clearDepth(1);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.disable(gl.CULL_FACE);
         gl.enable(gl.SCISSOR_TEST);
         for (const [slot, frame] of frames.entries()) {
-          gl.uniform3fv(veilUniforms.spotAt, frame.at);
-          gl.uniform3fv(veilUniforms.spotToward, frame.toward);
-          gl.uniform3fv(veilUniforms.spotRight, frame.right);
-          gl.uniform3fv(veilUniforms.spotUp, frame.up);
-          gl.uniform4f(veilUniforms.spotShape, frame.spread, frame.reach, frame.size, 0);
+          gl.uniform3fv(names.spotAt, frame.at);
+          gl.uniform3fv(names.spotToward, frame.toward);
+          gl.uniform3fv(names.spotRight, frame.right);
+          gl.uniform3fv(names.spotUp, frame.up);
+          gl.uniform4f(names.spotShape, frame.spread, frame.reach, frame.size, 0);
           gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
           gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
-          calls += drawVeils(veilUniforms);
+          for (const [{ vao, solid }, count] of shadowBatches) {
+            gl.bindVertexArray(vao);
+            if (!solid) continue;
+            gl.drawElementsInstanced(gl.TRIANGLES, solid, gl.UNSIGNED_INT, 0, count);
+            shadowTriangles += count * solid / 3;
+            calls++;
+          }
         }
-        veiled |= 2;
+        if (veils) {
+          const [veilProgram, veilUniforms] = spotVeilPass();
+          gl.useProgram(veilProgram);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(size * grid, size * grid, gl.TEXTURE4).frame);
+          gl.disable(gl.SCISSOR_TEST);
+          gl.viewport(0, 0, size * grid, size * grid);
+          gl.clearColor(1, 1, 1, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          gl.enable(gl.SCISSOR_TEST);
+          for (const [slot, frame] of frames.entries()) {
+            gl.uniform3fv(veilUniforms.spotAt, frame.at);
+            gl.uniform3fv(veilUniforms.spotToward, frame.toward);
+            gl.uniform3fv(veilUniforms.spotRight, frame.right);
+            gl.uniform3fv(veilUniforms.spotUp, frame.up);
+            gl.uniform4f(veilUniforms.spotShape, frame.spread, frame.reach, frame.size, 0);
+            gl.viewport(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+            gl.scissor(slot % grid * size, Math.floor(slot / grid) * size, size, size);
+            calls += drawVeils(veilUniforms);
+          }
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        gl.enable(gl.CULL_FACE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
+        gl.viewport(left, 0, canvas.width, canvas.height);
+        gl.useProgram(program);
+      } else if (veils) {
+        // Bloom borrows the veil texture units. Restore the cached attachment.
+        veilBuffer(size * grid, size * grid, gl.TEXTURE4);
       }
-      gl.disable(gl.SCISSOR_TEST);
-      gl.enable(gl.CULL_FACE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
-      gl.viewport(left, 0, canvas.width, canvas.height);
-      gl.useProgram(program);
       for (const unit of [gl.TEXTURE11, gl.TEXTURE2]) {
         gl.activeTexture(unit);
         gl.bindTexture(gl.TEXTURE_2D, target.depths);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
+    if (casters.length && veils) veiled |= 2;
+    if (state) {
+      state.sun = sunKeys;
+      state.lamps = lampKey;
+      state.veils = veils;
+    }
     const shadowCalls = calls;
+    const shadowMaps = redraw.filter(Boolean).length + (updateLamps ? frames.length : 0);
+    const reusedShadowMaps = parts.filter(Boolean).length + frames.length - shadowMaps;
     if (light) gl.uniform1i(uniforms.veiled, veiled);
     for (const [batch, , poses] of batches) upload(batch, poses);
     // Sets up one range's maps; the caller draws it.
@@ -1682,7 +1725,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.useProgram(program);
     }
     metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length,
-      culled: objects.length - visible.length, shadowCalls, shadowTriangles, uploads, uploadedBytes };
+      culled: objects.length - visible.length, shadowCalls, shadowTriangles, shadowMaps, reusedShadowMaps, uploads, uploadedBytes };
     // Evict only after the pass. A scene with more than 64 meshes can still be using
     // the earliest VAOs right up to the last transparent draw.
     while (cache.size > 64) {
@@ -1693,6 +1736,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   function dispose() {
+    casting = undefined;
     for (const value of cache.values()) discard(value);
     cache.clear();
     for (const texture of maps.values()) gl.deleteTexture(texture);

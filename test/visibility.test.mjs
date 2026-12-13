@@ -141,3 +141,82 @@ test('offscreen casters, mixed batches, near clipping and more than 64 visible m
   assert.equal(results[6].calls, 0);
   assert.equal(results[7].calls, 81);
 });
+
+test('a software lens with reused sun and spot shadows equals freshly painted subviews', () => {
+  const scene = shadowScene();
+  scene.light.lamps = [{ at: [2, 2, 1], toward: [-0.6, 0, -0.8], color: '#ffffff', strength: 4, reach: 12, angle: 25, soft: 0.3, shadows: 1 }];
+  scene.view = { ...perspective, lens: { samples: 5, aperture: 0.08, focus: 7, raw: true } };
+  const frame = graphics.raster(48, 48);
+  const accumulated = graphics.exposure(48, 48);
+  for (const view of graphics.apertureViews(scene.view)) {
+    graphics.draw(frame, { ...scene, view });
+    accumulated.add(frame.pixels);
+  }
+  graphics.draw(frame, scene);
+  assert.deepEqual(frame.pixels, accumulated.resolve());
+});
+
+test('cached sun and lamp maps follow changes in geometry, poses, lighting and cascades', browser, async t => {
+  const page = await browserScene(t);
+  const results = await page.evaluate(scene => {
+    const make = () => stage(Object.assign(document.createElement('canvas'), { width: 96, height: 96 }), graphics);
+    const fast = make(), cold = make();
+    const read = (renderer, frame) => {
+      renderer.render(frame);
+      const { gl } = renderer;
+      const pixels = new Uint8Array(96 * 96 * 4);
+      gl.readPixels(0, 0, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      if (gl.getError()) throw new Error('WebGL error');
+      return pixels;
+    };
+    const results = [];
+    const compare = label => {
+      const pixels = read(fast, scene);
+      // Cloning makes every mesh new, forcing all shadow targets to be refreshed.
+      const control = read(cold, structuredClone(scene));
+      results.push({ label, ...fast.stats(), different: pixels.filter((p, i) => p !== control[i]).length,
+        sum: pixels.reduce((sum, value) => sum + value, 0) });
+    };
+    const caster = scene.objects[1];
+    const lamp = { at: [4, 0, 2], toward: [-Math.SQRT1_2, 0, -Math.SQRT1_2], color: '#ff8844',
+      strength: 9, reach: 12, angle: 27, soft: 0.3, shadows: 1 };
+    scene.light.lamps = [lamp];
+    compare('first');
+    scene.view.eye[2] += 0.01;
+    compare('same fit');
+    scene.light.skyStrength += 0.1;
+    lamp.shadows = 0.6;
+    compare('shading');
+    lamp.at[1]++;
+    compare('lamp move');
+    scene.light.toSun = [0.6, 0, 0.8];
+    compare('sun move');
+    caster.position[0] += 0.1;
+    compare('caster moved in place');
+    caster.mesh = [{ ...caster.mesh[0], opacity: 0.35 }];
+    scene.light.bloom = { threshold: 0.6, strength: 0.1 };
+    compare('veil');
+    compare('veil after bloom');
+    caster.mesh = [{ ...caster.mesh[0], opacity: 0.85 }];
+    compare('new opacity');
+    caster.scale = 1.1;
+    compare('scale');
+    caster.yaw = -25;
+    compare('turn');
+    scene.objects.push({ ...caster, position: [120, 1, 0], mesh: scene.objects[0].mesh });
+    compare('two extra sun maps');
+    scene.view.target[0] += 0.65;
+    compare('moving target');
+    fast.dispose();
+    cold.dispose();
+    return results;
+  }, shadowScene());
+  for (const frame of results) assert.equal(frame.different, 0, JSON.stringify(frame));
+  assert.deepEqual(results.map(frame => [frame.shadowMaps, frame.reusedShadowMaps]), [
+    [2, 0], [0, 2], [0, 2], [1, 1], [1, 1], [2, 0], [2, 0], [0, 2], [2, 0], [2, 0], [2, 0], [4, 0], [2, 2],
+  ]);
+  assert.equal(results[1].shadowCalls, 0);
+  assert.equal(results[1].uploads, 0);
+  assert.ok(results[0].shadowCalls > 0 && results[6].shadowCalls > 0);
+  assert.ok(results[7].sum > results[8].sum, 'a denser veil darkens its shadow');
+});
