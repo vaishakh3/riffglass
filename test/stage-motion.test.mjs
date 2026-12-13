@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { framePng } from '../src/artifacts.mjs';
+import { decodeStill } from '../src/ingest.mjs';
+import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { capture, replay } from '../src/jobs.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -157,4 +159,30 @@ test('invalid recorded rotations are rejected before sampling', t => {
   }
   row.pop();
   assert.throws(() => validateTake(data, 'changed.take'), { code: 'RG305', message: /shape amounts/ });
+});
+
+test('offline WebGL receives rigid rotations for scene and take frames without reading the turned mesh', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1', timeout: 180_000,
+}, async t => {
+  const { record, edits } = fixture(t);
+  record();
+  const { Model, Flow } = edits();
+  const renderer = await openOfflineWebGL(192, 108, process.env.RIFFGLASS_CHROME);
+  t.after(() => renderer.close());
+  const cases = [at(Model, 3), at(Flow, 7), at(Model, 14), at(Flow, 10)];
+  const reference = await renderer.render(structuredClone(cases));
+  // A JSON clone sees ordinary fully posed coordinates. Every WebGL path can use the same resting prop instead.
+  for (const scene of cases) {
+    assert.equal(get(scene, 'arm').instance.mesh, get(scene, 'pin').instance.mesh);
+    for (const object of scene.objects.filter(o => o.instance)) {
+      Object.defineProperty(object, 'mesh', { get: () => assert.fail('rebuilt a rotating mesh') });
+    }
+  }
+  const actual = await renderer.render(cases);
+  for (const [i, png] of actual.entries()) {
+    const expected = decodeStill(reference[i], 192).pixels;
+    const pixels = decodeStill(png, 192).pixels;
+    const diff = pixels.reduce((sum, value, j) => sum + Math.abs(value - expected[j]), 0);
+    assert.ok(diff / (192 * 108 * 3) < 0.15, String(diff));
+  }
 });

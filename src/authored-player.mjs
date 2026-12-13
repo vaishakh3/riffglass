@@ -161,6 +161,11 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   const meshNames = new WeakMap();
   let meshCount = 0;
   const pictured = (key, value) => {
+    if (key === 'objects' && Array.isArray(value)) {
+      // Compare drawing inputs only. A promoted instance keeps its mesh unturned until software requests it.
+      return value.map(object => ({ mesh: object.instance?.mesh ?? object.mesh, spin: object.instance?.spin,
+        position: object.position, yaw: object.yaw, scale: object.scale, drift: object.drift }));
+    }
     if (key !== 'mesh' || value === null || typeof value !== 'object') return value;
     if (!meshNames.has(value)) meshNames.set(value, ++meshCount);
     return meshNames.get(value);

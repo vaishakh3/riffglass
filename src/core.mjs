@@ -175,16 +175,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     const blended = slerp(rotation(fromYaw, from), rotation(toYaw, to), phase);
     return product(heading(-yaw), blended);
   }
+  function localTurn(pitch, roll) {
+    const x = pitch * radians / 2, z = roll * radians / 2;
+    return [Math.sin(x) * Math.cos(z), -Math.sin(x) * Math.sin(z), Math.cos(x) * Math.sin(z), Math.cos(x) * Math.cos(z)];
+  }
   function spatialPose(point, yaw, scale, pitch = 0, roll = 0, loc) {
     if (!Number.isFinite(yaw) || !Number.isFinite(scale) || scale < 0.001 || scale > 100) {
       fault('RG308', 'A scene pose needs a finite yaw and a uniform scale from 0.001 to 100.', loc);
     }
     if (!Number.isFinite(pitch) || !Number.isFinite(roll)) fault('RG308', 'A scene pose needs finite pitch and roll.', loc);
     const pose = { position: [point.x, point.y, point.z], yaw: normalizedYaw(yaw), scale };
-    if (pitch % 360 || roll % 360) {
-      const x = signedAngle(pitch) * radians / 2, z = signedAngle(roll) * radians / 2;
-      pose.tilt = product([Math.sin(x), 0, 0, Math.cos(x)], [0, 0, Math.sin(z), Math.cos(z)]);
-    }
+    if (pitch % 360 || roll % 360) pose.tilt = localTurn(signedAngle(pitch), signedAngle(roll));
     return pose;
   }
 
@@ -590,6 +591,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return mesh;
   }
 
+  // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
+  // inspection and the replay digest can still request the fully posed geometry.
+  function posedObject(object, turns, seconds) {
+    if (!turns) return object;
+    const source = object.mesh;
+    if (!source.some(part => part.mirror)) {
+      const { tumble, lean, tilt } = turns;
+      let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
+      if (lean) spin = spin ? product(localTurn(...lean), spin) : localTurn(...lean);
+      if (tilt) spin = spin ? product(tilt, spin) : tilt;
+      Object.defineProperty(object, 'instance', { value: { mesh: source, spin } });
+    }
+    let shown;
+    Object.defineProperty(object, 'mesh', { enumerable: true, get: () => shown ??= poseMesh(source, turns, seconds) });
+    return object;
+  }
+
   // Where a drifting floater stands at a time: every floater that drifts on the same water is stepped together from 0s, sixty times a second,
   // so the water is stepped through once. Each is pulled down the water's slope under it, loses 6% of its speed a second,
   // and comes back from a pool wall with three tenths of its speed. The last step reached is kept, as stepped water keeps its grid.
@@ -687,12 +705,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
       // Store the full-resolution source before applying rotations. Skinning is already baked by the game.
       const full = node.play ? mesh : node.mesh;
-      if (turns) mesh = poseMesh(mesh, turns, asNumber(time));
-      objects.push({ id: node.id, mesh, ...(mesh !== full && !amounts && { full }),
+      objects.push(posedObject({ id: node.id, mesh, ...((turns || mesh !== full) && !amounts && { full }),
         ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
-        ...(node.rig && { rig: node.rig }) });
+        ...(node.rig && { rig: node.rig }) }, turns, asNumber(time)));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
   }
@@ -3423,9 +3440,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
             const shaped = amounts && !replacement;
             const waved = !shaped && rest.some(part => part.waves);
             const mesh = shaped ? shapedMesh(rest, amounts) : waved ? wavedMesh(rest, seconds) : rest;
-            return { id, mesh: turns ? poseMesh(mesh, turns, poseTime) : mesh, position: [x, y, z], yaw, scale,
+            return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
               ...(waved && !turns && { waved: rest, wave: seconds }),
-              ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) };
+              ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime);
           }) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);

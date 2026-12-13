@@ -350,10 +350,28 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
     }
     const magnitude = Math.max(1, Math.abs(eye[0]), Math.abs(eye[1]), Math.abs(eye[2]));
-    return ({ mesh, position, yaw, scale }) => {
+    return ({ mesh, position, yaw, scale, spin }) => {
       const { center, half } = volume(mesh);
       const angle = yaw * Math.PI / 180;
       const c = Math.cos(angle), s = Math.sin(angle);
+      if (spin) {
+        // Bring each plane normal back through yaw and the inverse quaternion.
+        const [qx, qy, qz, qw] = spin;
+        const x = position[0] - eye[0], y = position[1] - eye[1], z = position[2] - eye[2];
+        const pad = 4e-6 * Math.max(magnitude, Math.abs(x), Math.abs(y), Math.abs(z),
+          scale * (Math.abs(center[0]) + Math.abs(center[1]) + Math.abs(center[2]) + half[0] + half[1] + half[2]));
+        for (const [a, b, d, distance] of planes) {
+          const u = a * c - d * s, w = a * s + d * c;
+          const i = 2 * (qy * w - qz * b), j = 2 * (qz * u - qx * w), k = 2 * (qx * b - qy * u);
+          const nx = u - qw * i + qy * k - qz * j;
+          const ny = b - qw * j + qz * i - qx * k;
+          const nz = w - qw * k + qx * j - qy * i;
+          const support = nx * center[0] + ny * center[1] + nz * center[2] +
+            Math.abs(nx) * half[0] + Math.abs(ny) * half[1] + Math.abs(nz) * half[2];
+          if (a * x + b * y + d * z + distance + scale * support < -pad * (Math.abs(a) + Math.abs(b) + Math.abs(d))) return false;
+        }
+        return true;
+      }
       const x = position[0] - eye[0] + scale * (c * center[0] + s * center[2]);
       const y = position[1] - eye[1] + scale * center[1];
       const z = position[2] - eye[2] + scale * (c * center[2] - s * center[0]);
@@ -1217,12 +1235,21 @@ export function createGraphics(shapeFilmText, skyTable) {
     return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, solid };
   }
 
-  function stageInstances(objects, buffer) {
+  function stageInstances(objects, buffer, spinning = false) {
     let changed = false;
     for (let index = 0; index < objects.length; index++) {
       const { position, yaw, scale } = objects[index];
       const angle = yaw * Math.PI / 180;
-      const offset = index * 6;
+      const offset = index * (spinning ? 10 : 6);
+      if (spinning) {
+        const spin = objects[index].spin;
+        for (let i = 0; i < 4; i++) {
+          const component = spin ? Math.fround(spin[i]) : Number(i === 3);
+          if (buffer[offset + 6 + i] === component) continue;
+          buffer[offset + 6 + i] = component;
+          changed = true;
+        }
+      }
       const x = Math.fround(position[0]), y = Math.fround(position[1]), z = Math.fround(position[2]);
       const c = Math.fround(Math.cos(angle)), s = Math.fround(Math.sin(angle)), size = Math.fround(scale);
       if (buffer[offset] === x && buffer[offset + 1] === y && buffer[offset + 2] === z &&

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Quaternion, Vector3 } from 'three';
+import { core } from '../src/project.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 
@@ -24,9 +26,12 @@ test('rotated bounds agree with a corner oracle for orthographic, shifted, pitch
       const inView = graphics.frustum(view, aspect, basis);
       for (let i = 0; i < 300; i++) {
         const item = object(mesh, [0, 1, 2].map(() => 24 * random() - 12), 720 * random(), 3 * random() + 0.01);
+        const orientation = new Quaternion().setFromAxisAngle(new Vector3(random(), random(), random()).normalize(), random() * 6.28);
+        if (i % 2) item.spin = orientation.toArray();
         const angle = item.yaw * Math.PI / 180;
         const s = Math.sin(angle), c = Math.cos(angle);
         const margins = corners.map(([x, y, z]) => {
+          if (item.spin) [x, y, z] = new Vector3(x, y, z).applyQuaternion(orientation).toArray();
           const delta = [x * c + z * s, y, z * c - x * s].map((v, k) => v * item.scale + item.position[k] - view.eye[k]);
           const project = axis => axis.reduce((sum, v, k) => sum + v * delta[k], 0);
           const depth = project(basis.forward);
@@ -257,4 +262,54 @@ test('vertex lighting agrees with per-pixel diffuse shading on both sides of sha
     return results;
   }, shadowScene());
   for (const result of results) assert.ok(result.stable && result.mean < 0.08, JSON.stringify(result));
+});
+
+test('spinning instances keep one mesh across transparent draws and invalidate sun and lamp shadows', browser, async t => {
+  const page = await browserScene(t);
+  const wall = box([7, 5, 0.2]);
+  const mesh = [...box([0.32, 0.9, 0.31], '#c77741', [0.09, 0.23, 0]), {
+    ...box([0.42, 0.48, 0.4], '#35f9f4', [0.12, 0.7, 0])[0], opacity: 0.48,
+  }];
+  const nodes = Array.from({ length: 5 }, (_, i) => ({
+    id: 'post-' + i, mesh, pose: { position: [i - 2, -0.23, (i % 2) - 1], yaw: 23 * i, scale: 1 },
+    ...(i % 2 && { tumble: { pitch: 30 + i * 5, roll: 90 - i * 12 } }),
+  }));
+  const { view, background, light } = shadowScene();
+  view.size = 4.9;
+  light.lamps = [{ at: [2, 2, 2], toward: [0, -Math.SQRT1_2, -Math.SQRT1_2], color: '#eeeeff',
+    strength: 2.2, reach: 10, angle: 32, soft: 0.15, shadows: 0.85 }];
+  nodes.push({ id: 'wall', mesh: wall, pose: { position: [0, 0, -2], yaw: 0, scale: 1 } });
+  const frames = [null, 0, 0.5, 0.5, 1, null].map(time => {
+    const stage = { view, background, light, nodes: time === null ? nodes.map(({ tumble, ...node }) => node) : nodes };
+    const scene = core.sampleScene(stage, core.decimal(time ?? 0));
+    return { control: scene.objects.map(o => o.mesh), poses: scene.objects.map(({ id, position, yaw, scale, instance }) =>
+      ({ id, position, yaw, scale, spin: instance?.spin })) };
+  });
+  const report = await page.evaluate(({ frames, view, background, light, mesh, wall }) => {
+    const draw = renderer => objects => {
+      renderer.render({ view, background, light, objects });
+      const { gl } = renderer;
+      const pixels = new Uint8Array(192 * 144 * 4);
+      gl.readPixels(0, 0, 192, 144, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      if (gl.getError()) throw new Error('WebGL error');
+      return pixels;
+    };
+    const make = () => stage(Object.assign(document.createElement('canvas'), { width: 192, height: 144 }), graphics);
+    const fast = make(), slow = make();
+    const results = frames.map(({ control, poses }) => {
+      const actual = draw(fast)(poses.map(o => ({ ...o, mesh: o.id === 'wall' ? wall : mesh })));
+      const expected = draw(slow)(poses.map(({ spin, ...pose }, i) => ({ ...pose, mesh: control[i] })));
+      const mean = actual.reduce((sum, value, i) => sum + Math.abs(value - expected[i]), 0) / (192 * 144 * 3);
+      return { ...fast.stats(), mean };
+    });
+    fast.dispose();
+    slow.dispose();
+    return results;
+  }, { frames, view, background, light, mesh, wall });
+  for (const frame of report) assert.ok(frame.mean < 0.15, JSON.stringify(frame));
+  assert.deepEqual(report.map(r => r.shadowMaps), [2, 2, 2, 0, 2, 2]);
+  assert.equal(report[2].uploadedBytes, 5 * 40);
+  assert.equal(report[3].uploadedBytes, 0);
+  assert.equal(report[0].uploadedBytes, 6 * 24);
+  assert.equal(report[1].shadowCalls, report[0].shadowCalls);
 });

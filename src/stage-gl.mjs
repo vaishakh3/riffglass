@@ -3,6 +3,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer });
   if (!gl) return undefined;
 
+  // Attribute 9 is disabled on compact yaw-only batches. Its default (0,0,0,1) is the identity.
+  const spinVertex = `
+    layout(location=9) in vec4 spin;
+    vec3 turn(vec3 p) { return p + 2.0 * cross(spin.xyz, cross(spin.xyz, p) + spin.w * p); }
+  `;
   const vertex = `#version 300 es
     precision highp float;
     layout(location=0) in vec3 position;
@@ -11,6 +16,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     layout(location=3) in vec3 origin;
     layout(location=4) in vec2 rotation;
     layout(location=5) in float scale;
+    ${spinVertex}
     layout(location=6) in vec2 uv;
     layout(location=7) in vec3 surface;
     layout(location=8) in vec3 glow;
@@ -22,6 +28,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec2 lensShift;
     uniform bool perspective;
     uniform bool lit;
+    uniform bool spinning;
     uniform bool vertexLight;
     uniform bool grounded;
     uniform bool shadowed;
@@ -52,10 +59,12 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
 
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec2 rotatedPosition = yaw * position.xz;
-      vec3 world = vec3(rotatedPosition.x, position.y, rotatedPosition.y) * scale + origin;
-      vec2 rotated = yaw * normal.xz;
-      vec3 n = vec3(rotated.x, normal.y, rotated.y);
+      vec3 placed = spinning ? turn(position) : position;
+      vec3 localNormal = spinning ? turn(normal) : normal;
+      vec2 rotatedPosition = yaw * placed.xz;
+      vec3 world = vec3(rotatedPosition.x, placed.y, rotatedPosition.y) * scale + origin;
+      vec2 rotated = yaw * localNormal.xz;
+      vec3 n = vec3(rotated.x, localNormal.y, rotated.y);
       // Matte geometry already carries linear paint in the glow attribute.
       baseTint = !lit ? tint : surface.x < 0.0 ? glow :
         mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), greaterThan(tint, vec3(0.04045)));
@@ -716,6 +725,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     layout(location=3) in vec3 origin;
     layout(location=4) in vec2 rotation;
     layout(location=5) in float scale;
+    ${spinVertex}
     uniform vec3 toSun;
     uniform vec3 shadowCenter;
     uniform vec3 shadowRight;
@@ -724,8 +734,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform float shadowDeep;
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec2 rotated = yaw * position.xz;
-      vec3 offset = vec3(rotated.x, position.y, rotated.y) * scale + origin - shadowCenter;
+      vec3 placed = turn(position);
+      vec2 rotated = yaw * placed.xz;
+      vec3 offset = vec3(rotated.x, placed.y, rotated.y) * scale + origin - shadowCenter;
       gl_Position = vec4(dot(offset, shadowRight) / shadowRadius, dot(offset, shadowUp) / shadowRadius, -dot(offset, toSun) / shadowDeep, 1.0);
     }
   `;
@@ -739,6 +750,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     layout(location=3) in vec3 origin;
     layout(location=4) in vec2 rotation;
     layout(location=5) in float scale;
+    ${spinVertex}
     uniform vec3 spotAt;
     uniform vec3 spotToward;
     uniform vec3 spotRight;
@@ -747,8 +759,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     out float along;
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec2 rotated = yaw * position.xz;
-      vec3 offset = vec3(rotated.x, position.y, rotated.y) * scale + origin - spotAt;
+      vec3 placed = turn(position);
+      vec2 rotated = yaw * placed.xz;
+      vec3 offset = vec3(rotated.x, placed.y, rotated.y) * scale + origin - spotAt;
       along = dot(offset, spotToward);
       float near = spotShape.y / 1000.0;
       float far = spotShape.y * 1000.0;
@@ -957,6 +970,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         // even if every visible surface is opaque.
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
+        .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
         .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
@@ -1229,6 +1243,20 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return byRoughness;
   }
 
+  function pointInstances({ instances, spinning }, from, enable = false) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+    const stride = spinning ? 40 : 24;
+    const fields = [[3, 3, 0], [4, 2, 12], [5, 1, 20]];
+    if (spinning) fields.push([9, 4, 24]);
+    for (const [attribute, size, offset] of fields) {
+      if (enable) {
+        gl.enableVertexAttribArray(attribute);
+        gl.vertexAttribDivisor(attribute, 1);
+      }
+      gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, stride, from * stride + offset);
+    }
+  }
+
   function geometry(mesh) {
     if (cache.has(mesh)) {
       const value = cache.get(mesh);
@@ -1258,13 +1286,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    for (const [attribute, size, offset] of [[3, 3, 0], [4, 2, 12], [5, 1, 20]]) {
-      gl.enableVertexAttribArray(attribute);
-      gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, offset);
-      gl.vertexAttribDivisor(attribute, 1);
-    }
-    const result = { vao, vertices, index, instances, ranges, solid, transforms: new Float32Array(0),
+    pointInstances({ instances }, 0, true);
+    const result = { vao, vertices, index, instances, ranges, solid, spinning: false, transforms: new Float32Array(0),
       material: mesh.some(part => part.material), normals: mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
     return result;
@@ -1275,17 +1298,22 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   // Mesh identity covers geometry, part order and opacity. Copy the transforms because
   // browser hosts can update a pose in place. Only the last set of casters is retained.
   function shadowState(objects) {
-    if (casting && casting.poses.length === objects.length && objects.every(({ mesh, position, yaw, scale }, index) => {
+    if (casting && casting.poses.length === objects.length && objects.every(({ mesh, position, yaw, scale, spin }, index) => {
       const pose = casting.poses[index];
       return pose.mesh === mesh && pose.yaw === yaw && pose.scale === scale &&
+        (spin ? pose.spin && spin.every((value, i) => value === pose.spin[i]) : !pose.spin) &&
         pose.x === position[0] && pose.y === position[1] && pose.z === position[2];
     })) return casting;
-    const poses = objects.map(({ mesh, position: [x, y, z], yaw, scale }) => ({ mesh, x, y, z, yaw, scale }));
+    const poses = objects.map(({ mesh, position: [x, y, z], yaw, scale, spin }) => ({ mesh, x, y, z, yaw, scale, spin: spin?.slice() }));
     return casting = { poses, sun: [], lamps: undefined, veils: false };
   }
   const mirrors = object => object.mesh.some(part => part.mirror);
   let lensTexture;
   function render(scene) {
+    if (scene.objects.some(object => object.instance)) {
+      scene = { ...scene, objects: scene.objects.map(object => object.instance
+        ? { ...object.instance, position: object.position, yaw: object.yaw, scale: object.scale, drift: object.drift } : object) };
+    }
     const glass = scene.light && floats && scene.objects.find(mirrors);
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
     if (glass) {
@@ -1359,10 +1387,17 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const shadowBatches = [];
     let uploads = 0, uploadedBytes = 0;
     const upload = (batch, poses) => {
-      const components = poses.length * 6;
+      if (!batch.spinning && poses.some(object => object.spin)) {
+        // Promote only the meshes that need full rotation. Keep their vertex and index buffers.
+        batch.spinning = true;
+        batch.transforms = new Float32Array(0);
+        gl.bindVertexArray(batch.vao);
+        pointInstances(batch, 0, true);
+      }
+      const components = poses.length * (batch.spinning ? 10 : 6);
       const grow = batch.transforms.length < components;
       if (grow) batch.transforms = new Float32Array(components);
-      const changed = graphics.stageInstances(poses, batch.transforms);
+      const changed = graphics.stageInstances(poses, batch.transforms, batch.spinning);
       if (!grow && !changed) return;
       gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
       if (grow) gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
@@ -1385,7 +1420,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batchOf.set(mesh, batches.at(-1));
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
-    const used = { texture: false, soft: false, normalMap: false, maps: false, coat: false,
+    const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
@@ -1711,25 +1746,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (panes.length) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const point = (instances, from) => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-        for (const [attribute, size, offset] of [[3, 3, 0], [4, 2, 12], [5, 1, 20]]) gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, from * 24 + offset);
-      };
       // A run of objects of one mesh keeps its vertex arrays and, where it has one see-through range, its maps. The
       // depth test passes equal depths throughout: an object's colors land on the depths it has just written.
       gl.depthFunc(gl.LEQUAL);
       let [current, prepared] = [];
       for (const object of panes) {
         const batch = batchOf.get(object.mesh);
-        const [{ vao, ranges, instances }, , poses] = batch;
+        const [{ vao, ranges }, , poses] = batch;
         if (batch !== current) {
-          if (current) point(current[0].instances, 0);
+          if (current) pointInstances(current[0], 0);
           gl.bindVertexArray(vao);
           current = batch;
           current.seen ??= ranges.filter(range => range.opacity);
           current.places ??= new Map(poses.map((pose, place) => [pose, place]));
         }
-        point(instances, current.places.get(object));
+        pointInstances(current[0], current.places.get(object));
         const seen = current.seen;
         gl.uniform1f(uniforms.opacity, 0);
         gl.drawElementsInstanced(gl.TRIANGLES, seen.at(-1).offset + seen.at(-1).count - seen[0].offset, gl.UNSIGNED_INT, seen[0].offset * 4, 1);
@@ -1742,7 +1773,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           calls++;
         }
       }
-      if (current) point(current[0].instances, 0);
+      if (current) pointInstances(current[0], 0);
       gl.depthFunc(gl.LESS);
       gl.disable(gl.BLEND);
     }

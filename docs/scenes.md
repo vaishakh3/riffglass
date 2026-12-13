@@ -33,7 +33,7 @@ const floor = Inlay()
 const dome = Skyline()
 ```
 
-Both renderers reject objects wholly outside the view. A reflected view runs its own test. An invisible object can still cast a shadow. WebGL retains unchanged instance buffers and shadow maps. `stats()` on the internal stage renderer reports `instances`, `visibleInstances`, `culled`, color `triangles`, `shadowTriangles`, `shadowCalls`, updated `shadowMaps`, `reusedShadowMaps`, transform `uploads` and `uploadedBytes` for the main pass. These counters exclude preceding mirror and underwater passes.
+Both renderers reject objects wholly outside the view. A reflected view runs its own test. An invisible object can still cast a shadow. WebGL retains unchanged instance buffers and shadow maps. A batch of rigid meshes sends 24 bytes per placement for translation, yaw and scale. When a placement tips, the batch grows to 40 bytes per placement for a quaternion. Instances can share the same vertex buffers as they rotate, including in films. Morphs, skinning, waves and rotated mirror surfaces still change the vertices. `stats()` on the internal stage renderer reports `instances`, `visibleInstances`, `culled`, color `triangles`, `shadowTriangles`, `shadowCalls`, updated `shadowMaps`, `reusedShadowMaps`, transform `uploads` and `uploadedBytes` for the main pass. These counters exclude preceding mirror and underwater passes.
 
 ## Scene and camera contract
 

@@ -290,14 +290,15 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
           view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),
-          objects: scene.objects.map(({ waved, wave, id: name, position, yaw, scale, ...object }) => {
+          objects: scene.objects.map(object => {
+            const { waved, wave, id: name, position, yaw, scale, instance } = object;
             // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.
             const rest = waved?.every(part => !part.waves || part.kind === 'solid') ? waved : undefined;
-            const mesh = rest ?? object.mesh;
+            const mesh = rest ?? instance?.mesh ?? object.mesh;
             if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
             const id = meshIds.get(mesh);
             used.set(id, mesh);
-            return { id: name, mesh: id, position, yaw, scale, ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
+            return { id: name, mesh: id, position, yaw, scale, ...(instance && { spin: instance.spin }), ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
           }),
         })) : shots.map(scene => {
           const game = scene.game;
