@@ -42,8 +42,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec3 world = vec3(rotatedPosition.x, position.y, rotatedPosition.y) * scale + origin;
       vec2 rotated = yaw * normal.xz;
       vec3 n = vec3(rotated.x, normal.y, rotated.y);
-      // A lit surface's color is made linear once per corner here, not once per pixel.
-      baseTint = lit ? mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), greaterThan(tint, vec3(0.04045))) : tint;
+      // Matte geometry already carries linear paint in the glow attribute.
+      baseTint = !lit ? tint : surface.x < 0.0 ? glow :
+        mix(tint / 12.92, pow((tint + 0.055) / 1.055, vec3(2.4)), greaterThan(tint, vec3(0.04045)));
       lighting = 0.48 + 0.48 * max(0.0, dot(n, vec3(-0.34, 0.78, 0.49)));
       surfaceValues = surface;
       glowLight = glow;
@@ -171,6 +172,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform highp sampler2D sunVeil;
     uniform highp sampler2D spotVeil;
     uniform int veiled;
+    uniform bool varyingNormals;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
     uniform vec3 spotAt[16];
     uniform vec3 spotToward[16];
@@ -465,7 +467,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       vec3 albedo = baseTint;
       if (textured) albedo *= toLinear(read(materialMap, sx, sy).rgb);
-      vec3 n = normalize(worldNormal);
+      vec3 n = varyingNormals ? normalize(worldNormal) : normalize(faceNormal);
       vec3 plain = n;
       if (normalScale > 0.0) {
         // Mirrors bend() in graphics.mjs: the texture's axes across the surface come from screen-space changes.
@@ -507,8 +509,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float cosine = dot(n, toSun);
       // As in graphics.mjs: no shadow on a face turned from the sun, and shadows fade out over the last stretch to edge-on.
       // The face's own normal: on a smoothed mesh faceNormal is one corner's, which leans toward its neighbors.
-      vec3 flatNormal = cross(dFdx(worldPoint), dFdy(worldPoint));
-      flatNormal = dot(flatNormal, flatNormal) > 0.0 ? normalize(flatNormal) * (dot(flatNormal, faceNormal) < 0.0 ? -1.0 : 1.0) : faceNormal;
+      vec3 flatNormal = faceNormal;
+      if (varyingNormals) {
+        vec3 geometric = cross(dFdx(worldPoint), dFdy(worldPoint));
+        if (dot(geometric, geometric) > 0.0) flatNormal = normalize(geometric) * (dot(geometric, faceNormal) < 0.0 ? -1.0 : 1.0);
+      }
       float edgeOn = dot(flatNormal, toSun);
       float sunlit = shadowed && (cosine > 0.0 || (coat.x > 0.0 && dot(plain, toSun) > 0.0)) && edgeOn > 0.0 ? 1.0 - shadows * min(1.0, edgeOn * 5.0) * (1.0 - sunShare(coveredPoint, flatNormal)) : 1.0;
       if (glassy == 3 && lensSize > 0.0 && worldPoint.y < mirrorLevel) {
@@ -870,7 +875,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   let program;
   let uniforms;
   function choose(lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...used, focused, surrounded, grounded, imaged, glassy].join();
+    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy].join();
     let variant = variants.get(key);
     if (!variant) {
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
@@ -899,12 +904,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool grounded;', `const bool grounded = ${grounded};`)
         .replace('uniform bool imaged;', `const bool imaged = ${imaged};`)
         .replace('uniform int glassy;', `const int glassy = ${glassy};`)
-        // used: a texture, a softened map, a normal map, a surface, glow or shade map, on any mesh of the frame.
-        .replace('uniform bool textured;', used[0] ? '$&' : 'const bool textured = false;')
-        .replace('uniform bool softMaps;', used[1] ? '$&' : 'const bool softMaps = false;')
-        .replace('uniform float normalScale;', used[2] ? '$&' : 'const float normalScale = 0.0;')
-        .replace('uniform vec2 coat;', used[4] ? '$&' : 'const vec2 coat = vec2(0.0);')
-        .replace('uniform ivec3 mapped;', used[3] ? '$&' : 'const ivec3 mapped = ivec3(0);');
+        // Specialize complete passes. An offscreen transparent caster still needs a veil
+        // even if every visible surface is opaque.
+        .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
+        .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
+        .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
+        .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
+        .replace('bool matte = surfaceValues.x < 0.0;', used.material ? '$&' : 'const bool matte = true;')
+        .replace('uniform bool textured;', used.texture ? '$&' : 'const bool textured = false;')
+        .replace('uniform bool softMaps;', used.soft ? '$&' : 'const bool softMaps = false;')
+        .replace('uniform float normalScale;', used.normalMap ? '$&' : 'const float normalScale = 0.0;')
+        .replace('uniform vec2 coat;', used.coat ? '$&' : 'const vec2 coat = vec2(0.0);')
+        .replace('uniform ivec3 mapped;', used.maps ? '$&' : 'const ivec3 mapped = ivec3(0);');
       variant = link(fixed(vertex), fixed(fragment), names);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
@@ -1203,7 +1214,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 24, offset);
       gl.vertexAttribDivisor(attribute, 1);
     }
-    const result = { vao, vertices, index, instances, ranges, solid, transforms: new Float32Array(0) };
+    const result = { vao, vertices, index, instances, ranges, solid, transforms: new Float32Array(0),
+      material: mesh.some(part => part.material), normals: mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
     return result;
   }
@@ -1322,14 +1334,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }
-    const used = [false, false, false, false, false];
-    for (const [{ ranges }] of batches) {
+    const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
+    const used = { texture: false, soft: false, normalMap: false, maps: false, coat: false,
+      material: false, normals: false, transparent: false, veils };
+    for (const [{ ranges, material, normals }] of batches) {
+      used.material ||= material;
+      used.normals ||= normals;
       for (const range of ranges) {
-        used[0] ||= Boolean(range.texture);
-        used[1] ||= Boolean(range.soft);
-        used[2] ||= Boolean(light && range.normalMap);
-        used[4] ||= Boolean(light && range.clearcoat);
-        used[3] ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
+        used.transparent ||= Boolean(range.opacity);
+        used.texture ||= Boolean(range.texture);
+        used.soft ||= Boolean(range.soft);
+        used.normalMap ||= Boolean(light && range.normalMap);
+        used.coat ||= Boolean(light && range.clearcoat);
+        used.maps ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
     }
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
@@ -1377,7 +1394,6 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     let triangles = 0;
     // See-through parts shade what is behind them: each kind of light keeps a veil of them beside its depths.
-    const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : state?.veils;
     let veiled = 0, shadowTriangles = 0;
     const drawVeils = names => {
       let drawn = 0;
@@ -1552,7 +1568,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     for (const [batch, , poses] of batches) upload(batch, poses);
     // Sets up one range's maps; the caller draws it.
     const prepare = ({ texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, opacity, mirror, clearcoat, clearcoatRoughness }) => {
-      if (used[4]) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
+      if (used.coat) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
       const drifts = mirrored && mirror?.drift;
       if (mirrored) {
         gl.uniform1f(uniforms.mirrorRipple, mirror ? mirror.ripple : -1);
@@ -1641,7 +1657,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     // Objects with see-through parts follow, the farthest first, each alone: its depths first, so that only its
     // nearest see-through surface shows, then its colors mixed over the picture.
     const ahead = ({ position }) => position.reduce((sum, value, axis) => sum + (value - view.eye[axis]) * forward[axis], 0);
-    const panes = visible.filter(object => batchOf.get(object.mesh)[0].ranges.some(range => range.opacity)).sort((a, b) => ahead(b) - ahead(a));
+    const panes = used.transparent ? visible.filter(object => batchOf.get(object.mesh)[0].ranges.some(range => range.opacity)).sort((a, b) => ahead(b) - ahead(a)) : [];
     if (panes.length) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

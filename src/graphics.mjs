@@ -1195,10 +1195,12 @@ export function createGraphics(shapeFilmText, skyTable) {
       }
       for (const face of faces(part)) {
         const start = vertices.length / stride;
-        const tint = rgba(face.color).slice(0, 3).map(value => value / 255);
+        const codes = rgba(face.color).slice(0, 3);
+        const tint = codes.map(value => value / 255);
         // A part without material() is matte: metallic -1 marks it.
         const surface = part.material ? [part.material.metallic, part.material.roughness, 0] : [-1, 1, 0];
-        const glow = part.material ? rgba(part.material.emissive).slice(0, 3).map(code => linear[code]) : [0, 0, 0];
+        // Matte vertices use the otherwise idle glow attribute for a precomputed linear tint.
+        const glow = (part.material ? rgba(part.material.emissive).slice(0, 3) : codes).map(code => linear[code]);
         for (const [index, point] of face.points.entries()) {
           vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint, ...surface, ...glow);
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
