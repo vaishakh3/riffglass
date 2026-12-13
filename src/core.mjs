@@ -610,17 +610,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
 
   // Where a drifting floater stands at a time: every floater that drifts on the same water is stepped together from 0s, sixty times a second,
   // so the water is stepped through once. Each is pulled down the water's slope under it, loses 6% of its speed a second,
-  // and comes back from a pool wall with three tenths of its speed. The last step reached is kept, as stepped water keeps its grid.
+  // and comes back from a pool wall with three tenths of its speed. Keep bounded checkpoints like the water grid.
+  const driftStates = new Map();
   function driftedPlace(scene, node, seconds) {
     const all = scene.nodes.filter(other => other.float?.drift && other.float.waves === node.float.waves);
-    const kept = globalThis.riffglassDrifts ??= new Map();
     const key = JSON.stringify([node.float.waves, node.float.at, all.map(other => [other.pose.position, other.float.drift, other.pose.yaw, other.float.turn])]);
     const wanted = Math.max(0, Math.round(seconds * 60));
-    let state = kept.get(key);
-    if (!state || state.steps > wanted) {
-      state = { steps: 0, places: all.map(other => [other.pose.position[0], other.pose.position[2], 0, 0, other.pose.yaw]) };
-      if (kept.size >= 4) kept.delete(kept.keys().next().value);
-      kept.set(key, state);
+    const initial = () => all.map(other => [other.pose.position[0], other.pose.position[2], 0, 0, other.pose.yaw]);
+    let state = driftStates.get(key);
+    if (!state) {
+      state = { steps: 0, places: initial(), saved: new Map(), stride: 15 };
+      if (driftStates.size >= 4) driftStates.delete(driftStates.keys().next().value);
+      driftStates.set(key, state);
+    }
+    let best = state.steps <= wanted ? state.steps : 0;
+    if (state.steps > wanted || wanted - state.steps >= state.stride) {
+      for (const step of state.saved.keys()) if (step > best && step <= wanted) best = step;
+    }
+    if (best !== state.steps) {
+      state.places = best ? state.saved.get(best).map(place => place.slice()) : initial();
+      state.steps = best;
     }
     const pool = node.float.waves[0]?.pool;
     const [ox, , oz] = node.float.at;
@@ -643,6 +652,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           place[axis + 2] *= -0.3;
         });
       });
+      const step = state.steps + 1;
+      if (step % state.stride === 0 && !state.saved.has(step)) {
+        if (state.saved.size === 32) {
+          state.stride *= 2;
+          for (const older of state.saved.keys()) if (older % state.stride) state.saved.delete(older);
+        }
+        if (step % state.stride === 0) state.saved.set(step, state.places.map(place => place.slice()));
+      }
     }
     return state.places[all.indexOf(node)];
   }

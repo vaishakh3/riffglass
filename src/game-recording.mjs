@@ -102,7 +102,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
         } else if (objectRigs.get(id) !== rig && !core.sameRigidRig(objectRigs.get(id), rig)) {
           throw new Diagnostic('RG405', `Recorded object ${id} changed its rigid rig or sockets during the take.`);
         }
-        const pose = [id, meshIndex(mesh), ...position, yaw, scale];
+        // A drifting floater can turn across zero or complete more than one turn.
+        const heading = yaw >= 0 && yaw < 360 ? yaw : (yaw % 360 + 360) % 360;
+        const pose = [id, meshIndex(mesh), ...position, heading, scale];
         if (shaped || turns) pose.push(shaped?.amounts ?? null);
         if (turns) pose.push(turns);
         return pose;

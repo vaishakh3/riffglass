@@ -435,3 +435,18 @@ Linux, AMD EPYC 7763 host, 640 × 360, four samples per pixel. The [initial comp
 | [Vertex lighting, 10 blocks](court.json), 7b53fc6 | 72.42 / 105.78 | 0.685 (0.670–0.699) | 92.75 / 136.05 | 0.682 (0.655–0.712) |
 
 Only the last row clears both 0.90 targets. It moves the constant lighting of each flat face and the projection into a single sun shadow map to vertices. The visibility lookup, fog and display transform still run at each pixel. Riffglass uses the general shader when a surface needs smooth normals, local lamps, layered materials or related features. Median CPU submission took 0.368 vs 0.476 ms. Neither completed-frame result reaches 16.67 ms here. Repeat on hardware before drawing conclusions about desktop or mobile play.
+
+## Seeking in a water shot
+
+```sh
+node benchmarks/water-seek.mjs build/water-seek.json
+```
+
+The [fixture](../../benchmarks/water-seek.mjs) moves a wake across a pool with a drop and a short splash. It requests 49 frames from zero to six seconds in order and in a fixed shuffle. Each run starts with a new cache. The solver updates all 96 × 72 grid cells once per step. In the forward-only cache, each backward seek restarts at zero. The bounded cache can restore pairs of height grids in either direction.
+
+| Rule | Ordered steps | Shuffled, forward-only | Shuffled, checkpoints | Checkpoint memory |
+| --- | ---: | ---: | ---: | ---: |
+| Even | 289 | 5,280 | 673 | 1,990,656 bytes |
+| Plain | 204 | 3,729 | 374 | 2,764,800 bytes |
+
+The [report](water-seek.json) includes the exact order and a digest of the frame centers, points and normals, ordered by timestamp. Both digests also match the solver in eaeb08c on this Linux host. Checkpoints saved 87% and 90% of the numerical steps in the shuffled cases. These counts exclude mesh assembly, rendering and checkpoint copies. They do not predict wall time or compare a CPU solver to GPU compute.

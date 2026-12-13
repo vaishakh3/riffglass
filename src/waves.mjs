@@ -2,9 +2,9 @@
 // its steepness, toward the crest (a Gerstner wave). A part that lies flat and faces up gets the waves' own normals.
 // Stepped water (a first wave holding `pool`) is instead a grid of heights stepped through time from 0 by the wave equation:
 // each drop is laid on it at its start, a wake along its path, and the grid's edges are walls the water bounces off.
-// The last grid reached is kept, so a later time steps on from it and an earlier one starts again.
+// Keep the last two heights and a bounded set of earlier pairs. A seek restores the closest pair at or before its target.
 // Self-contained, so the WebGL delivery page can run it on the mesh at rest instead of receiving every frame's points.
-export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shapeClips: ___, ...part }, seconds) {
+export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shapeClips: ___, ...part }, seconds, context = waveMesh) {
   const flat = polygons.every(polygon => polygon.every(point => Math.abs(point[1] - polygon[0][1]) < 1e-9) &&
     (polygon[1][2] - polygon[0][2]) * (polygon[2][0] - polygon[0][0]) - (polygon[1][0] - polygon[0][0]) * (polygon[2][2] - polygon[0][2]) > 0);
   const low = [Infinity, Infinity, Infinity];
@@ -18,19 +18,50 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
     const [across, along] = [Math.max(2, Math.round(width / cell)), Math.max(2, Math.round(depth / cell))];
     // Half a cell a step: well inside what keeps the stepping stable. Plain water goes as far a step as stays stable, as Three.js's does.
     const tick = cell / speed * (plain ? Math.SQRT1_2 : 0.5);
-    const kept = globalThis.riffglassPools ??= new Map();
+    const kept = context.pools ??= new Map();
     const key = JSON.stringify(waves);
-    let state = kept.get(key);
     const wanted = Math.max(0, seconds) / tick;
-    if (!state || state.steps > Math.floor(wanted) + 1) {
-      state = { steps: 0, now: new Float64Array(across * along), before: new Float64Array(across * along), next: new Float64Array(across * along) };
+    const target = Math.floor(wanted) + 1;
+    const size = across * along;
+    if (!Number.isSafeInteger(target) || target * size > 2 ** 32) {
+      throw Object.assign(new Error('This water frame exceeds 4,294,967,296 simulated cell updates. Reduce cells, speed or duration.'), { code: 'RG302' });
+    }
+    let state = kept.get(key);
+    if (!state) {
+      const capacity = Math.max(0, Math.min(32, Math.floor((context.checkpointBytes ?? 8 * 1024 * 1024) / (size * 16))));
+      state = { steps: 0, now: new Float64Array(size), before: new Float64Array(size), next: new Float64Array(size),
+        saved: new Map(), capacity, stride: 8 };
       if (kept.size >= 4) kept.delete(kept.keys().next().value);
       kept.set(key, state);
+    } else if (kept.size > 1) {
+      kept.delete(key);
+      kept.set(key, state);
     }
+    // A forward jump after a rewind can also skip to an existing checkpoint.
+    const { saved, capacity } = state;
+    let best = state.steps <= target ? state.steps : 0;
+    if (state.steps > target || target - state.steps >= state.stride) {
+      for (const step of saved.keys()) if (step > best && step <= target) best = step;
+    }
+    if (best !== state.steps) {
+      if (best) {
+        state.now.set(saved.get(best).now);
+        state.before.set(saved.get(best).before);
+      } else {
+        state.now.fill(0);
+        state.before.fill(0);
+      }
+      state.steps = best;
+      if (context.stats) {
+        const field = best ? 'restores' : 'restarts';
+        context.stats[field] = (context.stats[field] ?? 0) + 1;
+      }
+    }
+    if (context.stats) context.stats.steps = (context.stats.steps ?? 0) + target - state.steps;
     // Even water loses its speed by a share every step; plain water its height, as Three.js's does.
     const hold = Math.exp(-(plain ? 1 : 2) * tick / fade);
     // A round bump of water `amount` high at its middle and `reach` wide from there, added without any motion of its own.
-    const bump = (bx, bz, reach, amount) => {
+    const bump = (bx, bz, reach, amount, both = true) => {
       const [c0, c1, r0, r1] = [(bx - reach + width / 2) / cell - 0.5, (bx + reach + width / 2) / cell - 0.5, (bz - reach + depth / 2) / cell - 0.5, (bz + reach + depth / 2) / cell - 0.5];
       for (let row = Math.max(0, Math.ceil(r0)); row <= Math.min(along - 1, Math.floor(r1)); row++) {
         for (let column = Math.max(0, Math.ceil(c0)); column <= Math.min(across - 1, Math.floor(c1)); column++) {
@@ -38,27 +69,30 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
           if (far >= 1) continue;
           const more = amount * (Math.cos(far * Math.PI) + 1) / 2;
           state.now[row * across + column] += more;
-          state.before[row * across + column] += more;
+          if (both) state.before[row * across + column] += more;
         }
       }
     };
-    while (state.steps < Math.floor(wanted) + 1) {
+    while (state.steps < target) {
       const [from, to] = [state.steps * tick, (state.steps + 1) * tick];
       const { now, before, next } = state;
       for (let row = 0; row < along; row++) {
+        const up = row > 0 ? across : 0, down = row < along - 1 ? across : 0;
         for (let column = 0; column < across; column++) {
           const at = row * across + column;
-          const [up, down, left, right] = [row > 0 ? across : 0, row < along - 1 ? across : 0, column > 0 ? 1 : 0, column < across - 1 ? 1 : 0];
+          const left = column > 0 ? 1 : 0, right = column < across - 1 ? 1 : 0;
           // Plain water is stepped from its four neighbors only, with no evening out: crisper rings, a little unlike along the grid and across it.
           if (plain) {
             next[at] = ((now[at - up] + now[at + down] + now[at - left] + now[at + right]) / 2 - before[at]) * hold;
             continue;
           }
           // The nine cells about this one, weighed so that waves run alike in every direction.
-          const around = grid => (4 * (grid[at - up] + grid[at + down] + grid[at - left] + grid[at + right]) + grid[at - up - left] + grid[at - up + right] + grid[at + down - left] + grid[at + down + right] - 20 * grid[at]) / 6;
-          const bend = around(now);
+          const bend = (4 * (now[at - up] + now[at + down] + now[at - left] + now[at + right]) +
+            now[at - up - left] + now[at - up + right] + now[at + down - left] + now[at + down + right] - 20 * now[at]) / 6;
+          const previous = (4 * (before[at - up] + before[at + down] + before[at - left] + before[at + right]) +
+            before[at - up - left] + before[at - up + right] + before[at + down - left] + before[at + down + right] - 20 * before[at]) / 6;
           // Its motion is evened out a little with its neighbors', which calms the ripples a cell or two long that the grid cannot carry.
-          next[at] = now[at] + (now[at] - before[at]) * hold + bend / 4 + (bend - around(before)) * 0.08;
+          next[at] = now[at] + (now[at] - before[at]) * hold + bend / 4 + (bend - previous) * 0.08;
         }
       }
       [state.now, state.before, state.next] = [next, now, before];
@@ -69,9 +103,8 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
           // A splash: the water under it is pushed down through its time, gaining speed and not yet depth, and all the pool rises by as much as that takes, so no water is lost.
           const share = (Math.min(to, start + press) - Math.max(from, start)) / press;
           if (share > 0) {
-            const [was, level] = [state.before.slice(), state.now.reduce((sum, value) => sum + value, 0)];
-            bump(wx, wz, reach, -push * share * tick);
-            state.before = was;
+            const level = state.now.reduce((sum, value) => sum + value, 0);
+            bump(wx, wz, reach, -push * share * tick, false);
             const lift = (level - state.now.reduce((sum, value) => sum + value, 0)) / state.now.length;
             for (let at = 0; at < state.now.length; at++) state.now[at] += lift;
           }
@@ -87,6 +120,18 @@ export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shap
           if (to < start + lasts) bump(...place(to), reach, -amplitude);
         }
       }
+      // Double spacing as a shot grows, keeping early and late checkpoints at the same density.
+      if (capacity && state.steps % state.stride === 0 && !saved.has(state.steps)) {
+        if (saved.size >= capacity) {
+          state.stride *= 2;
+          for (const step of saved.keys()) if (step % state.stride) saved.delete(step);
+        }
+        if (state.steps % state.stride === 0) saved.set(state.steps, { now: state.now.slice(), before: state.before.slice() });
+      }
+    }
+    if (context.stats) {
+      context.stats.checkpoints = saved.size;
+      context.stats.checkpointBytes = saved.size * size * 16;
     }
     // Between the two last grids for the time between their steps, and between cells for the place between their middles.
     const between = wanted - (state.steps - 1);
