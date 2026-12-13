@@ -452,6 +452,8 @@ riffglass capture DockingBay --input session.inputs.json --out takes/final.take
 
 A rally game is captured the same way: `riffglass capture TimeTrial3D --input drive.json` records a run in which `up` and `down` drive, `left` and `right` steer and `action` boosts. Without `--input` the rover is driven straight at full throttle to one second past the finish. The Rover Rally trailer is cut relative to the start, the third gate and the last gate, so it is 30 seconds long from either run.
 
+Stage takes use compact JSON. Replay files marked `checkpointHash: "trajectory/1"` check every tick back to the start, including the initial state, draw inputs, mesh definitions, HUD, events, music and sound cues. Each checkpoint stores one cumulative SHA-256 digest. A change lasting a single tick shows up at the next checkpoint, even after the game returns to its original state. Replays without the marker still use the older snapshot comparison for a matching game build.
+
 The capture prints the path to a checkpointed replay. Verify it with `riffglass replay DockingBay <replay-path>`. A Rally run offers **Download take** and **Download replay** directly when paused or finished. Verify `run.replay.json` against the game and build that recorded it. [Agent capture and replay jobs](mcp.md#build-import-capture-and-render)
 
 ### Trace a game tick by tick

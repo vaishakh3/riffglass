@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
 import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
@@ -37,10 +38,17 @@ export function validateCommands(commands) {
   return ticks;
 }
 
-export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
+const trajectory = 'trajectory/1';
+const tickJson = (_, value) => typeof value === 'bigint' ? value.toString() : value;
+
+export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false) {
   const endTick = validateCommands(commands);
   const world = core.makeAuthoredGame(game, evaluator);
   const stage = game.kind === 'stage';
+  // Record each immutable mesh once, then every tick's compact draw inputs. The IDs of
+  // textures and sky images are already SHA-256 digests of their dimensions and bytes.
+  // Pre-trajectory stage replays keep the older, single-snapshot digest.
+  const history = stage && !legacy ? createHash('sha256') : null;
   const samples = [];
   const events = [];
   const cues = [];
@@ -63,6 +71,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       if (assets.length === 256 || (assetParts += mesh.length) > maximumAssetParts) {
         throw new Diagnostic('RG405', 'The stage take exceeds its mesh budget.');
       }
+      history?.update('mesh ').update(text).update('\n');
       contents.set(text, assets.length);
       assets.push(mesh);
     }
@@ -97,6 +106,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
           objectRigs.set(id, rig);
           if (rig) {
             if (rigs.length === 256) throw new Diagnostic('RG405', 'A stage take can record at most 256 rigid rig bindings.');
+            history?.update('rig ').update(JSON.stringify([id, rig])).update('\n');
             rigs.push({ name: id, channels: core.rigChannels('riffglass.stage-take/1'), rig });
           }
         } else if (objectRigs.get(id) !== rig && !core.sameRigidRig(objectRigs.get(id), rig)) {
@@ -132,8 +142,12 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
       music.push({ tick: snapshot.tick, layers: snapshot.music ?? [] });
       playing = layers;
     }
+    if (history) {
+      const { tick, state, hud, cues, events, music } = snapshot;
+      history.update('frame ').update(JSON.stringify([tick, state, samples.at(-1), hud, events, cues, music], tickJson)).update('\n');
+    }
     if (snapshot.tick && (snapshot.tick % game.tickRate === 0 || snapshot.tick === endTick)) {
-      checkpoints.push([snapshot.tick, stateDigest(snapshot)]);
+      checkpoints.push([snapshot.tick, history ? history.copy().digest('hex') : stateDigest(snapshot)]);
     }
   }
 
@@ -157,17 +171,18 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = []) {
     },
     replay: {
       format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,
-      commands, checkpoints,
+      commands, ...(history && { checkpointHash: trajectory }), checkpoints,
     },
   };
 }
 
 export function verifyAuthoredReplay(game, evaluator, data) {
   if (data?.format !== `riffglass.${game.kind}-replay/1` || data.game !== game.id || data.version !== game.version ||
-      data.tickRate !== game.tickRate || !Array.isArray(data.checkpoints)) {
+      data.tickRate !== game.tickRate || !Array.isArray(data.checkpoints) ||
+      (data.checkpointHash !== undefined && (game.kind !== 'stage' || data.checkpointHash !== trajectory))) {
     throw new Diagnostic('RG405', 'Replay is incompatible with this game version.');
   }
-  const { take, replay } = recordAuthoredGame(game, evaluator, data.commands);
+  const { take, replay } = recordAuthoredGame(game, evaluator, data.commands, [], data.checkpointHash === undefined);
   if (data.checkpoints.length !== replay.checkpoints.length) throw new Diagnostic('RG405', 'Replay checkpoint count is invalid.');
   for (const [index, [tick, actual]] of replay.checkpoints.entries()) {
     const saved = data.checkpoints[index];

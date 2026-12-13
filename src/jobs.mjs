@@ -92,7 +92,9 @@ export function capture(project, name, path, customTicks, inputPath) {
 
 function persistRecording(project, name, path, take, replay) {
   validateTake(take, path);
-  const bytes = json(take);
+  // Stage geometry can spend more of the 32 MiB take budget on indentation than
+  // vertices. Compact its numeric arrays and keep existing grid and rally bytes.
+  const bytes = take.format === 'riffglass.stage-take/1' ? JSON.stringify(take) + '\n' : json(take);
   if (Buffer.byteLength(bytes) > maximumTake) throw new Diagnostic('RG405', 'The baked take exceeds the 32 MiB file limit. Capture a shorter session.');
   const content = hash(bytes);
   const object = `takes/objects/${content}.take`;
