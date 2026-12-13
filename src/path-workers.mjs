@@ -29,7 +29,7 @@ export function pathConcurrency(scene, size) {
     }
   }
   const spare = Math.min(1_600_000_000, (process.availableMemory?.() ?? 4_000_000_000) * 0.4);
-  return Math.min(workers, 1 + Math.floor(spare / (80_000_000 + triangles * 1600)));
+  return Math.min(workers, 1 + Math.floor(spare / (80_000_000 + triangles * 1600 + (scene.tracing.photons ?? 0) * 144)));
 }
 
 function takeTiles({ width, height, scene, target, control, span }, tools) {

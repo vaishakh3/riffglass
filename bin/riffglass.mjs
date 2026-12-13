@@ -377,6 +377,7 @@ try {
               `${result.width}×${result.height}`, count(result.work.frames, 'frame'), count(result.work.subframes, 'scene sample'),
               count(result.work.rasterPixels, 'raster pixel'), ...(result.work.lensViews ? [count(result.work.lensViews, 'lens view')] : []),
               ...(result.work.primaryRays ? [count(result.work.primaryRays, 'primary ray')] : []),
+              ...(result.work.causticPhotons ? [count(result.work.causticPhotons, 'caustic photon')] : []),
             ].join(' · ') : `${count(result.tracks, 'WAV track')} · ${count(result.sampleRange[1] - result.sampleRange[0], 'sample frame')}`;
             report(result, `${result.target} · ${work}`);
             break;

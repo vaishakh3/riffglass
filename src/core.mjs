@@ -2826,7 +2826,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!(b >= 0 && b <= 12)) fault('RG308', 'Use 0–12 indirect bounces.', node.loc);
           if (!(c >= 0 && c <= 0xffffffff)) fault('RG308', 'Use a path seed from 0 through 4294967295.', node.loc);
           if (!(d >= 0 && d <= 65504)) fault('RG308', 'Use a radiance clamp up to 65504, or 0 to disable it.', node.loc);
-          return { ...target, tracing: { samples: a, bounces: b, seed: c, clamp: d, denoise: e } };
+          if (f !== 0 && !(f >= 1024 && f <= 524288)) fault('RG308', 'Use 1024–524288 caustic photons or 0 to disable them.', node.loc);
+          if (!(g >= 0.001 && g <= 100)) fault('RG308', 'Use a caustic radius from 0.001m through 100m.', node.loc);
+          return { ...target, tracing: { samples: a, bounces: b, seed: c, clamp: d, denoise: e, ...(f && { photons: f, radius: g }) } };
         }
         case 'withLens': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';

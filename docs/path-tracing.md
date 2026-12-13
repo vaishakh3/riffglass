@@ -31,7 +31,7 @@ Start with 4–8 samples and 1–2 bounces while moving the lights. Increase the
 
 ## Clip controls
 
-Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
+Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false, photons = 0, radius = 0.03m)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
 
 | Argument | Range and effect |
 | --- | --- |
@@ -39,6 +39,8 @@ Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = fals
 | `bounces` | 0–12 indirect reflections beyond the first surface. At zero, direct light includes visibility, emission, the sky and highlights from light sources. Set at least 1 to see other objects in a mirror. |
 | `seed` | 0–4294967295. The same seed gives the same sample pattern on every frame. Worker scheduling, retries and the direction of playback do not enter the key. |
 | `clamp` | 0 disables the limit. A positive value through 65504 limits each path's brightest linear channel before exposure and scales the other channels in proportion. It can suppress bright outliers at the expense of lost highlight energy. |
+| `photons` | Zero for fast shadow connections. 1024–524288 enables forward tracing of focused sunlight through glass. |
+| `radius` | 0.001m–100m. Sets the cell size of the caustic reconstruction on a receiving surface. The default is 0.03m. |
 | `denoise` | A three-scale spatial filter uses sampled variance, depth, coverage, normal and base color. It keeps no history. It can soften reflections. Compare with a higher sample count and the filter off. |
 
 A focus pull, tracking, roll and polygonal aperture work as in [the lens guide](render-quality.md#depth-of-field). Each primary ray samples both the pixel and the pupil. The raster lens controls `samples` and `smooth` have no effect on traced shots. For example, 16 path samples and a 32-view lens still cost 16 paths per pixel. The command-line `--spatial` scale and `--temporal` shutter count multiply that budget. Use `--check --json` to inspect `work.primaryRays` for a frame, range, shot or whole edit, including visible insets. The count is before cache reuse and excludes secondary and shadow rays.
@@ -76,6 +78,21 @@ For a traced solid use a watertight mesh with outward winding. Nested closed vol
 For a sun or point light, a straight shadow connection estimates the transmitted light, including colored absorption along the ray. An area emitter or the sky can be reached by a reflected path passing through the volume. Small bright sources behind glass can need many samples. The [glass tests](../test/glass.test.mjs) check refraction against a tilted slab, energy at normal incidence, absorption, nested media, dispersion, directional shadows and browser agreement.
 
 In a game or an ordinary film shot, software and WebGL take one snapshot after the opaque draw. They project the bent ray through an estimated slab, sample the picture, attenuate it and add the surface reflection. Rough glass uses a five-tap blur. This has no view of objects beyond the screen or other panes behind the glass. Shadow maps store the nearest pane's average transmitted brightness. A mirror capture uses that brightness for transparency. The [GLB format guide](formats.md) describes what travels to another engine.
+
+## Focused sunlight
+
+A glass sphere above paper should concentrate sunlight into a bright patch. Tracing rays from the camera alone rarely finds a light as small as the sun after refraction. Add a second set of rays starting at the light.
+
+```rg
+let shot = sceneShot(stillLife, 2s)
+    .pathTraced(24, 2, seed = 17, denoise = true, photons = 131072, radius = 0.015m)
+```
+
+Use a nonzero sun, solid glass and a diffuse receiver. Multiple panes share one budget based on the area they present to the light. The pass samples incident rays on those triangles, checks that they see the sun, traces their reflections and refractions and deposits their remaining power on the first diffuse surface reached. A grid fixed in world coordinates reconstructs the pattern. The camera pass then adds that diffuse light. Its ordinary sun connection treats glass as a blocker to avoid counting the light twice. Point lights retain the straight shadow approximation.
+
+Start at 65536 photons with cells a few percent of the prop's width. For narrower streaks halve the radius and try four times as many photons. Larger cells smooth color noise but soften detail. Glints on a perfect mirror, scattering in air and caustics from finite emitters fall outside this pass. Curved or disjoint receiving surfaces can show seams where the dominant axis or mesh part changes. Keep the receiving area in one part when possible.
+
+`--check --json` reports `work.causticPhotons` for every exposed subframe, independently of resolution and camera samples. If a scene has no glass exposed to the sun, the pass may use fewer. Each worker reconstructs its own copy for a shared still. The [energy tests](../test/caustics.test.mjs) integrate power through a unit pane, test the shadow of another surface, and compare a ball lens at its calculated focal distance and twice that distance.
 
 ## How light travels
 

@@ -56,7 +56,7 @@ export function shadowBoundary(s, front, direction, stack, flux) {
 // A stack tracks nested closed volumes. Absorption uses the true distance
 // travelled between intersections. Authored thickness is only the proxy
 // used by rasterizers and the flag distinguishing a shell from a film.
-export function crossGlass(state, s, front, direction, throughput, sequence, samples) {
+export function crossGlass(state, s, front, direction, throughput, sequence, samples, radiance = true) {
   const { glass } = s;
   const lane = -4 * ++state.crossings;
   if (glass.dispersion && state.channel === undefined && samples >= 3) {
@@ -97,6 +97,6 @@ export function crossGlass(state, s, front, direction, throughput, sequence, sam
   else stack.pop();
   // Radiance at a refractive boundary scales by the squared ratio. The
   // factors cancel when a ray returns to its original medium.
-  for (let c = 0; c < 3; c++) throughput[c] *= (from / to) ** 2;
+  if (radiance) for (let c = 0; c < 3; c++) throughput[c] *= (from / to) ** 2;
   return transmitted;
 }

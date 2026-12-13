@@ -223,7 +223,7 @@ export function estimateRender(prepared, options = {}) {
   const subframes = count * quality.temporal;
   // Each exposure stays inside one edit on every visible track, so counting lens
   // views is proportional to the number of edits, even for a feature-length film.
-  let lensViews = 0, primaryRays = 0;
+  let lensViews = 0, primaryRays = 0, causticPhotons = 0;
   let rasterPixels = subframes * quality.rasterSize[0] * quality.rasterSize[1];
   function countSamples(track, origin, w, h) {
     const boundary = time => Math.min(last, Math.max(first, Number(core.ceil(core.mul(core.add(origin, time), fps)))));
@@ -233,6 +233,7 @@ export function estimateRender(prepared, options = {}) {
       if (clip.tracing) {
         // A single ray samples both the pixel footprint and the pupil.
         primaryRays += samples * w * h * clip.tracing.samples;
+        causticPhotons += samples * (clip.tracing.photons ?? 0);
         continue;
       }
       lensViews += samples * clip.lens.samples;
@@ -247,7 +248,7 @@ export function estimateRender(prepared, options = {}) {
   countSamples(timeline, core.zero, ...quality.rasterSize);
   return { ...base, ...details, layout, renderer: onlyTraced(prepared) ? 'software' : options.renderer ?? 'software',
     kind: options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
-    work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), rasterPixels, rgbaBytes: count * width * height * 4 },
+    work: { frames: count, subframes, ...(lensViews && { lensViews }), ...(primaryRays && { primaryRays }), ...(causticPhotons && { causticPhotons }), rasterPixels, rgbaBytes: count * width * height * 4 },
     ...(options.frame !== undefined && { sampleTimes: frameExposure(timeline, fps, quality)(first).map(core.show) }),
   };
 }

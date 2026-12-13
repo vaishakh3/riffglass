@@ -1,6 +1,7 @@
 // Offline, deterministic light transport for Riffglass scene and take clips.
 // The index and material tables hold immutable rest meshes weakly. Camera,
 // world placements, light sources and sample accumulators belong to a frame.
+import { caustics } from './path-caustics.mjs';
 import { rayScene } from './ray-scene.mjs';
 import { along, camera, dot, length, luminance, samples, scale } from './path-sampling.mjs';
 import { attenuate, crossGlass, shadowBoundary } from './path-glass.mjs';
@@ -9,7 +10,7 @@ import { emitters, environment, weight } from './path-lights.mjs';
 import { denoise, guideBuffer, record } from './path-filter.mjs';
 
 // Included in the video cache fingerprint and the static playground.
-export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
+export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-caustics.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs'];
 
 const geometry = new WeakMap();
 const margin = p => 1e-7 + 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
@@ -21,11 +22,13 @@ function accumulate(result, throughput, source, f, gain) {
 
 function integrator(scene, tools, forward, sequence) {
   const { light, tracing } = scene;
-  const { cast, instances } = rayScene(scene.objects, tools.faces, geometry);
+  const index = rayScene(scene.objects, tools.faces, geometry);
+  const { cast, instances } = index;
   const panes = instances.some(({ mesh }) => mesh.parts.some(part => part.opacity < 1));
   const glass = instances.some(({ mesh }) => mesh.parts.some(part => part.material?.glass));
   const { rays } = tools.shader;
   const ambient = environment(rays, light);
+  const focus = glass && caustics(scene, index, tools, margin);
   const area = emitters(instances, tools);
   const blockers = {}, hit = {};
   let extra;
@@ -72,7 +75,7 @@ function integrator(scene, tools, forward, sequence) {
     const f = response(s, direction);
     if (!f || !(reach > epsilon)) return;
     const far = reach - epsilon;
-    if (glass && pdf === undefined) {
+    if (glass && pdf === undefined && !(focus && radiance === rays.sun)) {
       radiance = passing(p, direction, epsilon, far, radiance, media);
       if (!radiance) return;
     } else if (intersect(p, direction, epsilon, far) < far) return;
@@ -133,6 +136,7 @@ function integrator(scene, tools, forward, sequence) {
       // Keep exactly the original metallic energy in the residual branch.
       if (s.glass && s.metal > 0) s = finish({ ...s, metal: s.metal / (1 - (1 - s.metal) * s.glass.amount) });
       if (s.dark) break;
+      if (focus) focus.add(result, throughput, hit, p, s);
       const lane = depth * 5 + 2;
       if (light.sunStrength > 0) direct(result, throughput, s, p, epsilon, light.toSun, rays.sun, Infinity, Math.PI, undefined, optics?.media);
       for (const lamp of rays.lamps) {
