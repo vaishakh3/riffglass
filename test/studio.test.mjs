@@ -1085,8 +1085,9 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   }
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   const source = await session.height.inputValue();
+  const kept = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
   await session.height.fill('6.4');
-  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
+  await kept;
   await session.page.getByText(`Not applied. The source has ${source}m.`).waitFor();
   await session.browser.close();
   await open.close();
@@ -1099,6 +1100,7 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   // Applied, the value is the source's and nothing is kept.
   await session.page.getByRole('button', { name: 'Preview change' }).first().click();
   const review = session.page.getByRole('dialog', { name: 'Orthographic height' });
+  await review.waitFor();
   const dropped = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
   await review.getByRole('button', { name: 'Apply edit' }).click();
   await dropped;

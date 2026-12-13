@@ -1231,6 +1231,10 @@ async function applyControl() {
       undoControls.push(change);
       redoControls.length = 0;
       updateSourceAfterControl(change);
+      // A saved value ceases to be a draft even if a slow or failed
+      // reinspection prevents the new control panel from opening.
+      const kept = controlDrafts.get(controlKey(input.target, input.id));
+      if (kept?.value === input.value) keepControlDraft(input.target, input);
     }
     controlReview.close();
     await refresh(false);

@@ -86,7 +86,12 @@ export function studioMonitor(root) {
         }
       } };
       response.once('close', request.cancel);
-      queue.push(request);
+      // Filmstrips can queue sixteen pictures. Put an interactive request
+      // before outstanding thumbnail work while keeping each group FIFO.
+      request.thumbnail = method === 'frame' && input.width <= 144 && input.quality === 'layout';
+      const behind = request.thumbnail ? -1 : queue.findIndex(entry => entry.thumbnail);
+      if (behind < 0) queue.push(request);
+      else queue.splice(behind, 0, request);
       next();
     });
   }
