@@ -147,7 +147,22 @@ function validTangents({ tangents, polygons }) {
       Math.abs(Math.hypot(corner[0], corner[1], corner[2]) - 1) < 1e-3));
 }
 
-function validUvs({ uvs, polygons }) {
+function validLayouts(part) {
+  const { uvs, uvs1, placements, repeat } = part;
+  if (repeat !== undefined && !(Array.isArray(repeat) && repeat.length === 2 &&
+      repeat.every(n => Number.isFinite(n) && n > 0 && n <= 64))) return false;
+  if (part.kind !== 'solid') return uvs === undefined && uvs1 === undefined && placements === undefined;
+  if (!validUvs(part, uvs) || !validUvs(part, uvs1) || (uvs1 && !uvs)) return false;
+  if (placements === undefined) return true;
+  return uvs && placements && typeof placements === 'object' && !Array.isArray(placements) &&
+    Object.entries(placements).every(([key, value]) =>
+      ['texture', 'surfaceMap', 'normalMap', 'glowMap', 'shadeMap'].includes(key) &&
+      value && Object.keys(value).sort().join() === 'set,shift,wrap' && (value.set === 0 || (value.set === 1 && uvs1)) &&
+      typeof value.wrap === 'boolean' && Array.isArray(value.shift) && value.shift.length === 5 &&
+      value.shift.every(n => Number.isFinite(n) && Math.abs(n) <= 4096));
+}
+
+function validUvs({ polygons }, uvs) {
   return uvs === undefined || Array.isArray(uvs) && uvs.length === polygons.length && uvs.every((corners, index) =>
     Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
       Array.isArray(corner) && corner.length === 2 && corner.every(value => Number.isFinite(value) && value >= -64 && value <= 65)));
@@ -270,9 +285,9 @@ function validParts(parts, textures) {
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && !(part.mirror && part.material?.glass) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.tangents === undefined || part.kind === 'solid' && !part.skin && !part.shapes) &&
-    (part.shapes === undefined || part.kind === 'solid') && (part.uvs === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validUvs(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
-      Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)));
+    (part.shapes === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
+      Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)) && validLayouts(part));
 }
 
 const integer = (value, low, high) => Number.isSafeInteger(value) && value >= low && value <= high;

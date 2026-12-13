@@ -391,6 +391,27 @@ const Model = merge([
   if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ tangent }));
   assert.ok(tangent.over2 <= 0.015 && tangent.over8 <= 0.006, JSON.stringify(tangent));
 
+  // Separate paint, normals, glow and metallic-roughness. Use negative
+  // and non-uniform scales, rotation, both samplers and a second atlas.
+  const panels = read.objects[0].mesh.map(part => {
+    if (!part.texture) return part;
+    return { ...part, uvs1: part.uvs.map(face => face.map(([u, v]) => [1 - v, u * 0.75])), placements: {
+      texture: { set: 0, shift: [0.21, 0.05, 0.31, 1.53, 0.72], wrap: true },
+      ...(part.normalMap && { normalMap: { set: 1, shift: [1.13, 0.4, -0.6, -1.3, 0.75], wrap: true } }),
+      ...(part.glowMap && { glowMap: { set: 0, shift: [-0.17, -0.33, 0, 0.8, 1.55], wrap: false } }),
+      ...(part.surfaceMap && { surfaceMap: { set: 1, shift: [0.2, -0.15, 0.23, 2, 3], wrap: true } }),
+    } };
+  });
+  const multiple = encodeGlb(meshBuffers(panels), 'model');
+  writeFileSync(join(root, 'model.glb'), multiple);
+  const mapped = frame();
+  assert.equal(mapped.objects[0].mesh.find(part => part.normalMap).placements.normalMap.set, 1);
+  const mappedTheirs = await threeFrame(await open(t), mapped, multiple.toString('base64'));
+  const independent = compare(mapped, mappedTheirs);
+  if (process.env.RIFFGLASS_PICTURE_SHEET) sheetOf(process.env.RIFFGLASS_PICTURE_SHEET.replace(/\.png$/, '-independent.png'), mapped, mappedTheirs);
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ independent }));
+  assert.ok(independent.meanRGB <= 1 && independent.over2 <= 0.015 && independent.over8 <= 0.006, JSON.stringify(independent));
+
   // Clamping samplers, with the layout pushed half past the image: every pixel past it holds the image's edge color.
   const held = placedBy({ offset: [-0.5, -0.25], scale: [2, 1.5] }, 33071);
   writeFileSync(join(root, 'model.glb'), held);

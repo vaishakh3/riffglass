@@ -365,18 +365,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
       return skinPoint(point, bound.get(id), transforms);
     };
-    return mesh.map(({ sides, polygons, uvs, skin, bind, normals: _, tangents: _t, ...part }) => {
+    return mesh.map(({ sides, polygons, uvs, uvs1, skin, bind, normals: _, tangents: _t, ...part }) => {
       const triangles = [];
-      const corners = [];
+      const corners = [], secondary = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
         const moved = rigged ? polygon.map((point, corner) => skinPoint(point, bind[face][corner], transforms)) : polygon.map(move);
         for (let index = 1; index + 1 < polygon.length; index++) {
           triangles.push([moved[0], moved[index], moved[index + 1]]);
           if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
+          if (uvs1) secondary.push([uvs1[face][0], uvs1[face][index], uvs1[face][index + 1]]);
         }
       });
       if (triangles.length > 4096) fault('RG302', 'A posed part can have up to 4,096 triangles.', loc);
-      return solid(triangles, { ...part, ...(uvs && { uvs: corners }) });
+      return solid(triangles, { ...part, ...(uvs && { uvs: corners }), ...(uvs1 && { uvs1: secondary }) });
     });
   }
 
@@ -2228,16 +2229,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
               return polygon.map(([x, y, z], index) => [x, y + lift(...uvs[index]), z]);
             });
             // A raised face is no longer flat, so each is cut into triangles: a bent face seen edge-on would be judged by one corner.
-            const [faces, uvs, normals] = [[], [], []];
+            const [faces, uvs, uvs1, normals] = [[], [], [], []];
             for (const [face, polygon] of moved.entries()) for (let index = 1; index < polygon.length - 1; index++) {
               const corners = [0, index, index + 1];
               faces.push(corners.map(corner => polygon[corner]));
               uvs.push(corners.map(corner => part.uvs[face][corner]));
+              if (part.uvs1) uvs1.push(corners.map(corner => part.uvs1[face][corner]));
               if (smooth) normals.push(corners.map(corner => leans[face][corner]));
             }
             const parts = [];
             for (let from = 0; from < faces.length; from += 4096) {
-              parts.push(solid(faces.slice(from, from + 4096), { ...part, uvs: uvs.slice(from, from + 4096), ...(smooth && { normals: normals.slice(from, from + 4096) }) }));
+              parts.push(solid(faces.slice(from, from + 4096), { ...part, uvs: uvs.slice(from, from + 4096), ...(part.uvs1 && { uvs1: uvs1.slice(from, from + 4096) }), ...(smooth && { normals: normals.slice(from, from + 4096) }) }));
             }
             return parts;
           });
@@ -2387,11 +2389,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (node.name === 'union') {
             // The other mesh is fused into the first part; later parts lose what the fusion already covers.
             if (!target.length) return a;
-            const [{ sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...first }, ...rest] = target;
+            const [{ sides: _, polygons: __, uvs: ___, uvs1: _u1, placements: _maps, normals: ____, tangents: _t, ...first }, ...rest] = target;
             let fused = cut(target[0]);
             const parts = [];
             for (const part of rest) {
-              const { sides: _s, polygons: _p, uvs: _u, normals: _n, tangents: _t, ...base } = part;
+              const { sides: _s, polygons: _p, uvs: _u, uvs1: _u1, placements: _maps, normals: _n, tangents: _t, ...base } = part;
               const { triangles } = boolean('subtract', partPolygons(part), fused);
               if (triangles.length > 4096) fault('RG302', 'This union needs more than 4,096 faces in one part. Use simpler shapes.', node.loc);
               if (triangles.length) parts.push(solid(triangles, base));
@@ -2399,7 +2401,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
             return [solid(fused, first), ...parts];
           }
           const parts = target.flatMap(part => {
-            const { sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, uvs1: _u1, placements: _maps, normals: ____, tangents: _t, ...base } = part;
             const triangles = cut(part);
             return triangles.length ? [solid(triangles, base)] : [];
           });
@@ -2416,13 +2418,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           const solids = transformed(target, point => point, false, normal => normal);
           const layout = unwrap(solids.map(part => partPolygons(part)));
           if (!layout) fault('RG302', 'This mesh has too many flat regions to unwrap into one image.', node.loc);
-          return solids.map(({ wrapped: _, ...part }, index) => ({ ...part, uvs: layout.uvs[index] }));
+          return solids.map(({ wrapped: _, uvs1: _u1, placements: _maps, ...part }, index) => ({ ...part, uvs: layout.uvs[index] }));
         }
         case 'simplify': {
           if (!Number.isFinite(a) || a <= 0 || a > 1) fault('RG302', 'The share of faces to keep must be above 0 and at most 1.', node.loc);
           if (!Number.isFinite(b) || b <= 0 || b > 1000) fault('RG302', 'The tolerance must be above 0m and at most 1000m.', node.loc);
           return target.map(part => {
-            const { sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, uvs1: _u1, placements: _maps, normals: ____, tangents: _t, ...base } = part;
             const polygons = partPolygons(part);
             const count = polygons.reduce((sum, polygon) => sum + polygon.length - 2, 0);
             if (count > 4096) fault('RG302', 'simplify() takes parts of up to 4,096 triangles.', node.loc);

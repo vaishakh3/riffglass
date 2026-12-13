@@ -30,6 +30,10 @@ export interface SurfaceGroup {
   /** Multiplier on linear emitted radiance. Defaults to 1. */
   emissiveStrength?: number;
   opacity: number;
+  /** Independent texture layouts. Shift holds offset U,V, rotation in radians and scale U,V. */
+  placements?: Partial<Record<'texture' | 'normalMap' | 'surfaceMap' | 'glowMap' | 'shadeMap', {
+    set: 0 | 1; shift: [number, number, number, number, number]; wrap: boolean;
+  }>>;
   /** Three indices into positions for each triangle. */
   indices: Uint16Array | Uint32Array;
 }
@@ -38,6 +42,7 @@ export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
   uvs?: Float32Array;
+  uvs1?: Float32Array;
   /** xyz unit tangent and w handedness for each vertex. */
   tangents?: Float32Array;
   bounds: { min: [number, number, number]; max: [number, number, number] };

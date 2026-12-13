@@ -19,9 +19,13 @@ export const power = (part, tools) => luminance(base(part, tools).glow) * (part.
 function interpolate(values, corner, u, v, channel) {
   return values[0][channel] * (1 - u - v) + values[corner][channel] * u + values[corner + 1][channel] * v;
 }
-function mapColor(color, part, map, x, y, tools) {
+function sample(texel, name, part, face, corner, u, v, tools) {
+  const layout = face.channels?.[name] ?? face.uvs;
+  tools.sample(texel, part[name], interpolate(layout, corner, u, v, 0), interpolate(layout, corner, u, v, 1), part, name);
+}
+function mapColor(color, name, part, face, corner, u, v, tools) {
   const texel = [0, 0, 0];
-  tools.sample(texel, map, x, y, part);
+  sample(texel, name, part, face, corner, u, v, tools);
   return [color[0] * tools.toLinear(texel[0]), color[1] * tools.toLinear(texel[1]), color[2] * tools.toLinear(texel[2])];
 }
 
@@ -33,7 +37,7 @@ export function emission({ mesh }, triangle, u, v, tools) {
   const { uvs } = mesh.polygons[triangle];
   if (!part.glowMap || !uvs) return glow;
   const corner = mesh.corners[triangle];
-  return mapColor(glow, part, part.glowMap, interpolate(uvs, corner, u, v, 0), interpolate(uvs, corner, u, v, 1), tools);
+  return mapColor(glow, 'glowMap', part, mesh.polygons[triangle], corner, u, v, tools);
 }
 
 export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
@@ -58,25 +62,25 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
   let roughness = surface?.roughness ?? 1;
   let open = 1;
   if (uvs) {
-    const x = interpolate(uvs, corner, u, v, 0), y = interpolate(uvs, corner, u, v, 1);
-    if (part.texture) albedo = mapColor(albedo, part, part.texture, x, y, tools);
+    if (part.texture) albedo = mapColor(albedo, 'texture', part, face, corner, u, v, tools);
     const texel = [0, 0, 0];
     if (part.surfaceMap) {
-      tools.sample(texel, part.surfaceMap, x, y, part);
+      sample(texel, 'surfaceMap', part, face, corner, u, v, tools);
       roughness *= texel[1] / 255;
       metal *= texel[2] / 255;
     }
     if (part.shadeMap) {
-      tools.sample(texel, part.shadeMap, x, y, part);
+      sample(texel, 'shadeMap', part, face, corner, u, v, tools);
       open = texel[0] / 255;
     }
     if (part.normalMap && part.normalScale > 0) {
-      if (!tangentFrames.has(face)) tangentFrames.set(face, tools.reliefFrame(face.points, uvs, part));
+      const layout = face.channels?.normalMap ?? uvs;
+      if (!tangentFrames.has(face)) tangentFrames.set(face, tools.reliefFrame(face.points, layout, part));
       const frame = tangentFrames.get(face);
       if (frame) {
         const changed = local.slice();
         const tangent = face.tangents && [0, 1, 2, 3].map(i => interpolate(face.tangents, corner, u, v, i));
-        tools.relief(changed, frame, x, y, part, tangent);
+        tools.relief(changed, frame, interpolate(layout, corner, u, v, 0), interpolate(layout, corner, u, v, 1), part, tangent);
         normal = orient(changed);
       }
     }

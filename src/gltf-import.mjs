@@ -440,18 +440,28 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const indices = primitive.indices === undefined ? Array.from({ length: count }, (_, at) => at) :
           read(primitive.indices, 'SCALAR', [5121, 5123, 5125], 'indices');
         if (indices.length % 3) fail('A triangle list needs a multiple of three indices.');
-        // A mesh has one UV layout. It is the coordinate set of the material's first image that the primitive has
-        // (the paint image first), else the first set; an image on another set is not read.
+        // Keep the first two referenced coordinate sets in order of use.
+        // Paint remains the primary layout for paint edits and unlit views.
         const used = list(materials)[primitive.material] ?? {};
-        const references = [used.pbrMetallicRoughness?.baseColorTexture, used.pbrMetallicRoughness?.metallicRoughnessTexture,
-          used.normalTexture, used.emissiveTexture, used.occlusionTexture].filter(map => map?.index !== undefined &&
+        const mapsInFile = { texture: used.pbrMetallicRoughness?.baseColorTexture,
+          surfaceMap: used.pbrMetallicRoughness?.metallicRoughnessTexture, normalMap: used.normalTexture,
+          glowMap: used.emissiveTexture, shadeMap: used.occlusionTexture };
+        const references = Object.values(mapsInFile).filter(map => map?.index !== undefined &&
           Number.isInteger(coordinateSet(map)) && primitive.attributes[`TEXCOORD_${coordinateSet(map)}`] !== undefined);
+        const sets = [...new Set(references.map(coordinateSet))];
+        if (sets.length > 2) fail('A GLB material can read up to two texture coordinate sets.');
         const first = references[0];
-        const layout = first ? coordinateSet(first) : 0;
-        const coordinates = primitive.attributes[`TEXCOORD_${layout}`] === undefined ? undefined :
-          read(primitive.attributes[`TEXCOORD_${layout}`], 'VEC2', [5121, 5123, 5126], 'texture coordinates');
-        if (coordinates && (coordinates.length !== count * 2 || !coordinates.every(Number.isFinite))) fail('The GLB texture coordinates do not match its vertices.');
-        const uvs = coordinates && [];
+        const layout = sets[0] ?? 0;
+        const readLayout = set => {
+          const accessor = primitive.attributes[`TEXCOORD_${set}`];
+          if (accessor === undefined) return;
+          const values = read(accessor, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
+          if (values.length !== count * 2 || !values.every(Number.isFinite)) fail('The GLB texture coordinates do not match its vertices.');
+          return values;
+        };
+        const coordinates = readLayout(layout);
+        const extra = sets.length === 2 ? readLayout(sets[1]) : undefined;
+        const uvs = coordinates && [], uvs1 = extra && [];
         // Stored normals are kept where the file has no skin and no morph targets; a posed or shaped surface turns.
         const stored = primitive.attributes.NORMAL === undefined || rig || primitive.targets !== undefined ? undefined :
           read(primitive.attributes.NORMAL, 'VEC3', [5126], 'normals');
@@ -484,31 +494,35 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             shift = unplaced;
           }
         }
-        if (!samePlacement(shift, unplaced)) {
+        // A shared transform fits in the original layout. With independent
+        // transforms keep both original sets. Every map can then be edited,
+        // drawn and exported without inverting another map's transform.
+        let independent = sets.length > 1 || references.some(map => !(map === normal && normalRepeat) &&
+          (!samePlacement(placing(map), shift) || repeats(map) !== repeats(first)));
+        if (!independent && !samePlacement(shift, unplaced)) {
           const [cos, sin] = [Math.cos(shift[2]), Math.sin(shift[2])];
           for (let at = 0; at < coordinates.length; at += 2) {
             const [u, v] = [coordinates[at] * shift[3], coordinates[at + 1] * shift[4]];
             [coordinates[at], coordinates[at + 1]] = [cos * u + sin * v + shift[0], cos * v - sin * u + shift[1]];
           }
         }
-        const image = reference => reference && coordinateSet(reference) === layout &&
-          ((reference === normal && normalRepeat) || samePlacement(placing(reference), shift)) ? baseTexture(reference) : undefined;
-        if (coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
-          if (repeats(first)) {
-            const fit = [0, 1].map(axis => {
-              let [low, high] = [Infinity, -Infinity];
-              for (let at = axis; at < coordinates.length; at += 2) [low, high] = [Math.min(low, coordinates[at]), Math.max(high, coordinates[at])];
-              const start = Math.floor(low + 1e-6);
-              return [start, Math.max(1, Math.ceil(high - start - 1e-6))];
-            });
-            // A fractional repeat cannot be shifted by a non-whole number of its own periods.
-            if (normalRepeat && fit.some(([start]) => !Number.isInteger(start * normalRepeat))) normalRepeat = undefined;
-            if (fit.every(([, count]) => count <= 64)) {
-              for (let at = 0; at < coordinates.length; at++) coordinates[at] = (coordinates[at] - fit[at & 1][0]) / fit[at & 1][1];
-              repeat = fit.map(([, count]) => count);
-            }
+        const image = reference => references.includes(reference) ? baseTexture(reference) : undefined;
+        if (!independent && repeats(first) && coordinates?.some(value => value < -1e-6 || value > 1 + 1e-6)) {
+          const fit = [0, 1].map(axis => {
+            let [low, high] = [Infinity, -Infinity];
+            for (let at = axis; at < coordinates.length; at += 2) [low, high] = [Math.min(low, coordinates[at]), Math.max(high, coordinates[at])];
+            const start = Math.floor(low + 1e-6);
+            return [start, Math.max(1, Math.ceil(high - start - 1e-6))];
+          });
+          // Dropping an integer number of base periods can still change
+          // the phase of a fractional normal repeat. Preserve it exactly.
+          if (normalRepeat && fit.some(([start]) => !Number.isInteger(start * normalRepeat))) independent = true;
+          else if (fit.every(([, count]) => count <= 64)) {
+            for (let at = 0; at < coordinates.length; at++) coordinates[at] = (coordinates[at] - fit[at & 1][0]) / fit[at & 1][1];
+            repeat = fit.map(([, count]) => count);
           }
         }
+        if (independent) normalRepeat = undefined;
         let influence;
         if (skinned) {
           const [jointList, weightList] = [primitive.attributes.JOINTS_0, primitive.attributes.WEIGHTS_0];
@@ -565,7 +579,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
           if (area > 1e-12) {
             polygons.push([a, b, c]);
-            uvs?.push(picked.map(item => [coordinates[item * 2], coordinates[item * 2 + 1]].map(value => Math.min(Math.max(value, -64), 65))));
+            const corners = values => picked.map(item => [values[item * 2], values[item * 2 + 1]].map(value => Math.min(Math.max(value, -64), 65)));
+            uvs?.push(corners(coordinates));
+            uvs1?.push(corners(extra));
             if (leans) {
               const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]].map(value => value / area);
               leans.push(picked.map(item => {
@@ -669,7 +685,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
         const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
-        const normalMap = uvs && turnedBy(image(material.normalTexture), tangents || primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
+        const normalMap = uvs && turnedBy(image(material.normalTexture), tangents || primitive.attributes.TANGENT === undefined ? 0 : placing(normal)[2]);
         const turn = material.normalTexture?.scale ?? 1;
         if (normalMap && !(Number.isFinite(turn) && turn >= 0)) fail('A GLB normal image has a scale that is not zero or more.');
         const normalScale = Math.min(4, turn);
@@ -680,12 +696,22 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         if (material.occlusionTexture?.index !== undefined && !(Number.isFinite(dim) && dim >= 0)) fail('A GLB occlusion image has a strength that is not zero or more.');
         const shadeMap = uvs && dim > 0 && weakened(image(material.occlusionTexture), Math.min(1, dim));
         const maps = { ...(surfaceMap && { surfaceMap }), ...(normalMap && { normalMap, normalScale, ...(normalRepeat && { normalRepeat }) }), ...(glowMap && { glowMap }), ...(shadeMap && { shadeMap }) };
-        const signature = JSON.stringify([hex(base), plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
+        const placements = {};
+        if (independent) {
+          const present = { texture, surfaceMap, normalMap, glowMap, shadeMap };
+          for (const [name, reference] of Object.entries(mapsInFile)) {
+            if (present[name]) placements[name] = {
+              set: sets.indexOf(coordinateSet(reference)), shift: placing(reference), wrap: Boolean(repeats(reference)),
+            };
+          }
+        }
+        const signature = JSON.stringify([hex(base), placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
+            ...(uvs1 && { uvs1: uvs1.slice(at, at + partTriangles) }), ...(Object.keys(placements).length && { placements }),
             ...(tangents && { tangents: tangents.slice(at, at + partTriangles) }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });

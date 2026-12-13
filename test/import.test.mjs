@@ -776,7 +776,7 @@ test('reads a camera stored in a GLB as a view', async () => {
   assert.throws(() => core.createEvaluator(JSON.parse(JSON.stringify([...declarations])), {}).evaluate('main.rg#Output'), { code: 'RG304' });
 });
 
-test('a texture transform in a GLB moves, turns and scales the layout, and an image placed differently is left out', async () => {
+test('texture transforms in a GLB can share a layout or use an independent one', async () => {
   const { decodeStill } = await import('../src/ingest.mjs');
   const { textureFromPixels } = await import('../src/texture-assets.mjs');
   const picture = seed => textureFromPixels(2, 2, Buffer.from(Array.from({ length: 16 }, (_, at) => at % 4 === 3 ? 255 : (at * 37 + seed) % 256)));
@@ -841,10 +841,12 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   assert.deepEqual(tiled.repeat, [3, 1]);
   assert.ok(flat(tiled).every(([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1));
 
-  // The layout follows the paint image; a normal image placed another way, or on another coordinate set, is not read.
+  // Independent maps keep their original layout. Only absent sets are skipped.
   const [mixed] = read(paint => place(paint, { scale: [0.5, 0.5] }));
-  assert.ok(mixed.texture && !mixed.normalMap);
-  flat(plain).forEach(([u, v], at) => same(flat(mixed)[at], [0.5 * u, 0.5 * v]));
+  assert.ok(mixed.texture && mixed.normalMap);
+  assert.deepEqual(flat(mixed), flat(plain));
+  assert.deepEqual(mixed.placements.texture.shift, [0, 0, 0, 0.5, 0.5]);
+  assert.deepEqual(mixed.placements.normalMap.shift, [0, 0, 0, 1, 1]);
   const [other] = read((paint, bumps) => place(bumps, { texCoord: 1 }));
   assert.ok(other.texture && !other.normalMap);
   assert.deepEqual(flat(other), flat(plain));
@@ -873,10 +875,14 @@ const Output = box(1m, 1m, 1m).unwrap().withTexture(skin).withNormalMap(bumps, 1
   assert.ok(both.texture && both.normalMap);
   flat(plain).forEach(([u, v], at) => same(flat(both)[at], [v / 2, u / 2]));
   const paintSecond = second(paint => { paint.texCoord = 1; });
-  assert.ok(paintSecond.texture && !paintSecond.normalMap);
+  assert.ok(paintSecond.texture && paintSecond.normalMap);
+  assert.equal(paintSecond.placements.normalMap.set, 1);
+  assert.deepEqual(paintSecond.uvs1.flat(), flat(plain));
   flat(plain).forEach(([u, v], at) => same(flat(paintSecond)[at], [v / 2, u / 2]));
   const paintFirst = second((paint, bumps) => { bumps.texCoord = 1; });
-  assert.ok(paintFirst.texture && !paintFirst.normalMap);
+  assert.ok(paintFirst.texture && paintFirst.normalMap);
+  assert.equal(paintFirst.placements.normalMap.set, 1);
+  assert.deepEqual(paintFirst.uvs1, paintSecond.uvs);
   assert.deepEqual(flat(paintFirst), flat(plain));
   // A set the primitive does not have: the image is left out and the first set stays.
   const absent = second(paint => { paint.texCoord = 5; });
@@ -969,11 +975,11 @@ const Output = sheet(4m, 3m, 2, 2)${paint ? '.withTexture(skin)' : ''}.withNorma
       const transform = material.normalTexture.extensions.KHR_texture_transform;
       for (const scale of [[3, 2], [257, 257], [-2, -2]]) {
         transform.scale = scale;
-        assert.equal(read().normalMap, undefined);
+        assert.deepEqual(read().placements.normalMap.shift.slice(3), scale);
       }
       transform.scale = [3, 3];
       doc.samplers[doc.textures[material.normalTexture.index].sampler].wrapT = 33071;
-      assert.equal(read().normalMap, undefined);
+      assert.equal(read().placements.normalMap.wrap, false);
     }
   }
 });

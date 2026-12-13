@@ -21,6 +21,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     layout(location=7) in vec3 surface;
     layout(location=8) in vec3 glow;
     layout(location=10) in vec4 basis;
+    layout(location=11) in vec4 normalSurface;
+    layout(location=12) in vec4 glowShade;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
@@ -58,6 +60,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     centroid out vec3 coveredPoint;
     out float viewDepth;
     out vec2 texcoord;
+    out vec4 normalSurfaceUv;
+    out vec4 glowShadeUv;
     uniform vec2 tiling;
 
     void main() {
@@ -99,6 +103,8 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         }
       }
       texcoord = uv * tiling;
+      normalSurfaceUv = normalSurface;
+      glowShadeUv = glowShade;
       vec3 delta = world - eye;
       vec2 xy = vec2(dot(right, delta), dot(up, delta)) * projection;
       float depth = dot(forward, delta);
@@ -160,6 +166,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     centroid in vec3 coveredPoint;
     in float viewDepth;
     in vec2 texcoord;
+    in vec4 normalSurfaceUv;
+    in vec4 glowShadeUv;
+    uniform bool independentMaps;
     uniform bool lit;
     uniform bool perspective;
     // 0: no mirror. 1: this is a mirror's picture, and nothing below its level is drawn. 2: mirroring parts read that picture.
@@ -477,6 +486,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       return sum / float(taps);
     }
     vec4 read(sampler2D map, vec2 sx, vec2 sy) { return readAt(map, texcoord, sx, sy); }
+    vec4 readDetail(sampler2D map, vec2 layoutUv, vec2 sx, vec2 sy) {
+      if (independentMaps) return readAt(map, layoutUv, dFdx(layoutUv), dFdy(layoutUv));
+      return read(map, sx, sy);
+    }
     // One of a drifting mirror's four reads of its normal image, at a place on the ground; mirrors the drifting read in
     // drawScene3d() in graphics.mjs. Three.js holds an image's first row at the bottom, so the image is read turned over.
     vec4 drifted(vec2 at, vec2 sx, vec2 sy) {
@@ -607,18 +620,20 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         // Mirrors bend() in graphics.mjs. Imported tangents can differ
         // from derivatives even for identical positions and UVs.
         vec3 dx = dFdx(worldPoint), dy = dFdy(worldPoint);
+        vec2 layoutUv = independentMaps ? normalSurfaceUv.xy : texcoord;
+        vec2 du = dFdx(layoutUv), dv = dFdy(layoutUv);
         vec3 tangent, other;
         if (dot(worldTangent.xyz, worldTangent.xyz) > 0.0) {
           tangent = worldTangent.xyz - n * dot(n, worldTangent.xyz);
           other = cross(n, tangent) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
         } else {
           vec3 crossY = cross(dy, n), crossX = cross(n, dx);
-          tangent = crossY * sx.x + crossX * sy.x;
-          other = -crossY * sx.y - crossX * sy.y;
+          tangent = crossY * du.x + crossX * dv.x;
+          other = -crossY * du.y - crossX * dv.y;
         }
         float size = max(dot(tangent, tangent), dot(other, other));
         if (size > 1e-16) {
-          vec3 value = readAt(normalMap, texcoord * normalTiling, sx * normalTiling, sy * normalTiling).xyz * 2.0 - 1.0;
+          vec3 value = readAt(normalMap, layoutUv * normalTiling, du * normalTiling, dv * normalTiling).xyz * 2.0 - 1.0;
           float scale = inversesqrt(size);
           n = normalize(tangent * scale * value.x * normalScale + other * scale * value.y * normalScale + n * value.z);
         }
@@ -675,7 +690,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
-      float seen = mapped.z > 0 ? read(shadeMap, sx, sy).r : 1.0;
+      float seen = mapped.z > 0 ? readDetail(shadeMap, glowShadeUv.zw, sx, sy).r : 1.0;
       vec3 openSky = (imaged ? skyAt(n, -1.0) : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * n.y) : skyLight) * seen;
       bool matte = surfaceValues.x < 0.0;
       float view = max(1e-4, dot(n, toEye));
@@ -688,7 +703,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (matte) {
         result = albedo * (openSky + sunLight * facing);
       } else {
-        vec2 scaled = mapped.x > 0 ? read(surfaceMap, sx, sy).bg : vec2(1.0);
+        vec2 scaled = mapped.x > 0 ? readDetail(surfaceMap, normalSurfaceUv.zw, sx, sy).bg : vec2(1.0);
         float metallic = surfaceValues.x * scaled.x;
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
@@ -765,7 +780,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             }
             shine = mix(shine, held.rgb / exposure * seen, held.a);
           }
-          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(read(glowMap, sx, sy).rgb) : glowLight);
+          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : glowLight);
           if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
           float outer = dot(plain, toSun);
           if (coat.x > 0.0 && outer > 0.0) coatLight += direct(plain, toEye, toSun, outer, coatView, coatRough,
@@ -1012,7 +1027,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['optical', 'extinction', 'glassBackdrop', 'glassSky', 'opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
+  const names = ['optical', 'extinction', 'glassBackdrop', 'glassSky', 'opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'independentMaps', 'tiling', 'normalTiling', 'lit',
     'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'coat', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -1062,6 +1077,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
         .replace('bool matte = surfaceValues.x < 0.0;', used.material ? '$&' : 'const bool matte = true;')
         .replace('uniform bool textured;', used.texture ? '$&' : 'const bool textured = false;')
+        .replace('uniform bool independentMaps;', used.independent ? '$&' : 'const bool independentMaps = false;')
         .replace('uniform bool softMaps;', used.soft ? '$&' : 'const bool softMaps = false;')
         .replace('uniform float normalScale;', used.normalMap ? '$&' : 'const float normalScale = 0.0;')
         .replace('uniform vec2 coat;', used.coat ? '$&' : 'const vec2 coat = vec2(0.0);')
@@ -1350,7 +1366,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       cache.set(mesh, value);
       return value;
     }
-    const { vertices: packed, indices, ranges, stride, textured, tangentData, solid } = graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
@@ -1373,6 +1389,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (tangentData) {
       gl.enableVertexAttribArray(10);
       gl.vertexAttribPointer(10, 4, gl.FLOAT, false, stride * 4, 68);
+    }
+    if (channelData) {
+      gl.enableVertexAttribArray(11);
+      gl.enableVertexAttribArray(12);
+      gl.vertexAttribPointer(11, 4, gl.FLOAT, false, stride * 4, (stride - 8) * 4);
+      gl.vertexAttribPointer(12, 4, gl.FLOAT, false, stride * 4, (stride - 4) * 4);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
@@ -1510,7 +1532,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batchOf.set(mesh, batches.at(-1));
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
-    const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, normalMap: false, maps: false, coat: false,
+    const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
@@ -1520,6 +1542,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         used.transmission ||= Boolean(light && !capture && range.glass);
         used.texture ||= Boolean(range.texture);
         used.soft ||= Boolean(range.soft);
+        used.independent ||= Boolean(light && range.placements);
         used.normalMap ||= Boolean(light && range.normalMap);
         used.coat ||= Boolean(light && range.clearcoat);
         used.maps ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
@@ -1773,23 +1796,27 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         bindMap(normalMap, true);
         gl.activeTexture(gl.TEXTURE0);
       }
-      wraps = Boolean(repeat);
-      gl.uniform2f(uniforms.tiling, repeat?.[0] ?? 1, repeat?.[1] ?? 1);
+      const { placements } = range;
+      if (used.independent) gl.uniform1i(uniforms.independentMaps, Number(Boolean(placements)));
+      const scale = placements ? undefined : repeat;
+      gl.uniform2f(uniforms.tiling, scale?.[0] ?? 1, scale?.[1] ?? 1);
       gl.uniform3i(uniforms.mapped, Number(Boolean(light && surfaceMap)), Number(Boolean(light && glowMap)), Number(Boolean(light && shadeMap)));
-      for (const [unit, map] of [[8, surfaceMap], [9, glowMap], [10, shadeMap]]) {
+      for (const [unit, map, name] of [[8, surfaceMap, 'surfaceMap'], [9, glowMap, 'glowMap'], [10, shadeMap, 'shadeMap']]) {
         if (!light || !map) continue;
         gl.activeTexture(gl.TEXTURE0 + unit);
+        wraps = Boolean(repeat || placements?.[name]?.wrap);
         bindMap(map, soft, unit === 9);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.uniform1i(uniforms.textured, Number(Boolean(texture)));
       gl.uniform1i(uniforms.softMaps, Number(Boolean(soft)));
+      wraps = Boolean(repeat || placements?.texture?.wrap);
       if (texture) bindMap(texture, soft, true);
       gl.uniform1f(uniforms.normalScale, light && normalMap ? normalScale : 0);
       if (light && normalMap && normalScale > 0) {
         gl.uniform1f(uniforms.normalTiling, normalRepeat ?? 1);
         gl.activeTexture(gl.TEXTURE6);
-        wraps ||= Boolean(normalRepeat);
+        wraps = Boolean(repeat || normalRepeat || placements?.normalMap?.wrap);
         bindMap(normalMap, soft);
         wraps = Boolean(repeat);
         gl.activeTexture(gl.TEXTURE0);

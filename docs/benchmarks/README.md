@@ -59,6 +59,21 @@ Each pair uses exactly the same raw paths, once with the filter disabled and onc
 
 The spatial filter improves every pair here. It misses the four-level target at eight samples. Softening of reflections is visible on the brass. The reference still has noise. This test measures convergence in one still and says little about flicker, small moving highlights or the fidelity of a different rendering engine.
 
+## Independent texture layouts
+
+[The import test](../../test/three-picture.test.mjs) sends one GLB through both Riffglass and Three.js r187 GLTFLoader. The sphere and box use separate texture sets with unequal scales, rotation, a negative normal scale along U, repeated paint and clamped glow. The normal texture uses the file's tangents. The floor uses neither texture set. The difference image multiplies each absolute channel error by four.
+
+![Riffglass, Three.js and absolute difference times four](r187-layouts.png)
+
+On Linux with Chromium 159 and SwiftShader, the 200 × 200 comparison had a mean absolute RGB error of 0.080 out of 255 and a 95th percentile largest channel error of zero. 0.608% of pixels differed by more than two levels and 0.273% by more than eight. The worst pixel differed by 182. The full frame includes silhouettes and texel boundaries. This is a picture comparison.
+
+```sh
+RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_PICTURE_SHEET=/tmp/model.png \
+  node --test --test-name-pattern='an imported GLB matches' test/three-picture.test.mjs
+```
+
+Set `RIFFGLASS_CHROME` to a WebGL2-capable Chromium executable. The independent image ends in `-independent.png`. [The separate map tests](../../test/uv-layouts.test.mjs) exercise all five images, including occlusion, and compare WebGL with the CPU renderer.
+
 ## Stage budgets
 
 ```sh

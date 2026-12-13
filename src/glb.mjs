@@ -39,6 +39,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const positions = [];
     const normals = [];
     const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
+    const uvs1 = mesh.some(part => part.uvs1) ? [] : undefined;
+    const normalUvs = mesh.some(part => part.placements && part.normalMap && !part.tangents) ? [] : undefined;
     const defaultUv = [0, 0];
     const storedTangents = new Map();
     const skin = mesh[0]?.skin;
@@ -61,11 +63,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
         + (part.tangents ? ':tangents' : '')
+        + (part.uvs1 ? ':secondary' : '')
+        + (part.placements ? `:coordinates:${JSON.stringify(part.placements)}` : '')
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
         + (part.material?.glass ? `:glass:${JSON.stringify(part.material.glass)}` : '')
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
+        ...(part.uvs1 && { secondary: true }), ...(part.placements && { placements: part.placements }),
         color: part.color, ...(part.tangents && { storedBasis: true }), ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale, normalRepeat: part.normalRepeat }),
         ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
@@ -80,9 +85,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             max[axis] = Math.max(max[axis], point[axis]);
           }
           const position = point.map(Math.fround);
-          const flat = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
+          const flat = part.uvs?.[at]?.[index] ?? face.uvs?.[index] ?? defaultUv;
           // repeatTextures() is written into the coordinates, which then run past 1; the sampler repeats the image.
           const uv = part.repeat ? [flat[0] * part.repeat[0], flat[1] * part.repeat[1]] : flat;
+          const next = part.uvs1?.[at][index] ?? defaultUv;
+          const uv1 = part.repeat && uvs1 ? [next[0] * part.repeat[0], next[1] * part.repeat[1]] : next;
+          // Generate a missing tangent using the actual normal coordinates.
+          // Keep the untransformed coordinates in their glTF accessors.
+          const detail = face.channels?.normalMap?.[index] ?? uv;
           const tangent = part.tangents?.[at][index];
           const bound = skin?.rig && part.bind[at][index];
           const shifts = turned.map(shape => {
@@ -91,6 +101,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             return [shape.moves[at][index].map(Math.fround), after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0)];
           });
           const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '')
+            + (uvs1 ? '/' + uv1.map(Math.fround).join(',') : '')
+            + (normalUvs ? '/' + detail.map(Math.fround).join(',') : '')
             + (tangent ? '/' + tangent.map(Math.fround).join(',') : '')
             + (shifts.length ? '/' + shifts.join(',') : '');
           if (!vertices.has(key)) {
@@ -99,6 +111,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             positions.push(...position);
             normals.push(...normal);
             uvs?.push(...uv);
+            uvs1?.push(...uv1);
+            normalUvs?.push(...detail);
             for (const [slot, [move, turn]] of shifts.entries()) {
               shapes[slot].positions.push(...move);
               shapes[slot].normals.push(...turn);
@@ -120,12 +134,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     }
     const Index = vertices.size <= 65535 ? Uint16Array : Uint32Array;
     const tangents = (storedTangents.size || [...groups.values()].some(group => group.normalMap)) &&
-      vertexTangents(positions, normals, uvs, [...groups.values()], storedTangents);
+      vertexTangents(positions, normals, normalUvs ?? uvs, [...groups.values()], storedTangents);
     return {
       ...(tangents && { tangents }),
       positions: Float32Array.from(positions),
       normals: Float32Array.from(normals),
       ...(uvs && { uvs: Float32Array.from(uvs) }),
+      ...(uvs1 && { uvs1: Float32Array.from(uvs1) }),
       ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
       ...(shapes.length && mesh.some(part => part.shapeClips) && { shapeClips: mesh.find(part => part.shapeClips).shapeClips }),
       ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
@@ -188,7 +203,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     });
   }
 
-  function encodeGlb({ positions, normals, uvs, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name, copyright) {
+  function encodeGlb({ positions, normals, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name, copyright) {
     const buffers = [];
     const bufferViews = [];
     const accessors = [];
@@ -235,6 +250,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       return { POSITION: accessor(shape.positions, 'VEC3', 3, 5126, 34962, { min: low, max: high }), NORMAL: accessor(shape.normals, 'VEC3', 3, 5126, 34962) };
     });
     const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
+    const texcoord1 = uvs1 && accessor(uvs1, 'VEC2', 2, 5126, 34962);
     const tangent = tangents && accessor(tangents, 'VEC4', 4, 5126, 34962);
     const nodes = [{ name, mesh: 0 }];
     const roots = [0];
@@ -316,23 +332,41 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, storedBasis, opacity } of groups) {
-      // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
-      const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
-      // A normal map with its own repeats runs past its edge, whatever the part's other images do.
-      const normalSampler = normalRepeat ? sampler | 2 : sampler;
-      const slot = (map, filter = sampler) => textureIds.get(`${map.id}:${filter}`);
+    let transforms = false;
+    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat,
+      material, unwrapped, storedBasis, opacity, placements, secondary } of groups) {
       const extras = key ? { extras: { riffglassPart: key } } : {};
-      for (const [map, filter] of [[texture, sampler], [normalMap, normalSampler], [surfaceMap, sampler], [glowMap, sampler], [shadeMap, sampler]]) {
-        if (!map || slot(map, filter) !== undefined) continue;
-        if (!imageIds.has(map.id)) {
-          imageIds.set(map.id, images.length);
-          const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
-          images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
+      // The same image may have one sampler for its paint, another for
+      // detail and a different texture transform for each reference.
+      function reference(map, name) {
+        const placement = placements?.[name];
+        const times = name === 'normalMap' && normalRepeat || 1;
+        const sampler = (soft ? 1 : 0) + (repeat || times !== 1 || placement?.wrap ? 2 : 0);
+        const id = `${map.id}:${sampler}`;
+        if (!textureIds.has(id)) {
+          if (!imageIds.has(map.id)) {
+            imageIds.set(map.id, images.length);
+            const bytes = png({ width: map.width, height: map.height, pixels: graphics.texturePixels(map) });
+            images.push({ bufferView: bufferView(bytes), mimeType: 'image/png' });
+          }
+          textureIds.set(id, textures.length);
+          textures.push({ source: imageIds.get(map.id), sampler });
         }
-        textureIds.set(`${map.id}:${filter}`, textures.length);
-        textures.push({ source: imageIds.get(map.id), sampler: filter });
+        const [x, y, rotation, u, v] = placement?.shift ?? [0, 0, 0, 1, 1];
+        const change = {};
+        if (x || y) change.offset = [x * times, y * times];
+        if (rotation) change.rotation = rotation;
+        if (u * times !== 1 || v * times !== 1) change.scale = [u * times, v * times];
+        const result = { index: textureIds.get(id), ...(placement?.set && { texCoord: placement.set }) };
+        if (Object.keys(change).length) {
+          transforms = true;
+          result.extensions = { KHR_texture_transform: change };
+        }
+        return result;
       }
+      // Keep image order stable for single-layout exports.
+      const paint = texture && reference(texture, 'texture');
+      const normal = normalMap && reference(normalMap, 'normalMap');
       const extensions = {};
       if (material?.glass) {
         const { amount, ior, tint, thickness, distance, dispersion } = material.glass;
@@ -355,16 +389,15 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         name: key ?? color,
         pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), opacity ?? 1],
           metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
-          ...(texture && { baseColorTexture: { index: slot(texture) } }),
-          ...(surfaceMap && { metallicRoughnessTexture: { index: slot(surfaceMap) } }),
+          ...(texture && { baseColorTexture: paint }),
+          ...(surfaceMap && { metallicRoughnessTexture: reference(surfaceMap, 'surfaceMap') }),
         },
-        ...(normalMap && { normalTexture: { index: slot(normalMap, normalSampler), ...(normalScale !== 1 && { scale: normalScale }),
-          ...(normalRepeat && { extensions: { KHR_texture_transform: { scale: [normalRepeat, normalRepeat] } } }) } }),
+        ...(normalMap && { normalTexture: { ...normal, ...(normalScale !== 1 && { scale: normalScale }) } }),
         ...(Object.keys(extensions).length > 0 && { extensions }),
         ...(material && material.emissive !== '#000000' && { emissiveFactor: linearColor(material.emissive) }),
         ...(opacity && { alphaMode: 'BLEND' }),
-        ...(glowMap && { emissiveTexture: { index: slot(glowMap) } }),
-        ...(shadeMap && { occlusionTexture: { index: slot(shadeMap) } }),
+        ...(glowMap && { emissiveTexture: reference(glowMap, 'glowMap') }),
+        ...(shadeMap && { occlusionTexture: reference(shadeMap, 'shadeMap') }),
         // A part with no material() is drawn plainly by Riffglass. The file must still name factors, so this says they were not authored.
         ...((key || !material) && { extras: { ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }) } }),
       });
@@ -372,6 +405,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         attributes: {
           ...attributes,
           ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped) && { TEXCOORD_0: texcoord }),
+          ...(secondary && { TEXCOORD_1: texcoord1 }),
           ...((normalMap || storedBasis) && { TANGENT: tangent }),
         },
         indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
@@ -381,7 +415,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       });
     }
     const extensionsUsed = [];
-    if (materials.some(material => material.normalTexture?.extensions)) extensionsUsed.push('KHR_texture_transform');
+    if (transforms) extensionsUsed.push('KHR_texture_transform');
     for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
       'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
