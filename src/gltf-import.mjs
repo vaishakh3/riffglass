@@ -1,3 +1,4 @@
+import { createGraphics } from './graphics.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { clipLimit, invert, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
@@ -37,7 +38,7 @@ function hex(linear) {
 }
 
 // Reads the cameras of a binary glTF 2.0 file as views, in the order the file's nodes list them: where each stands,
-// a point one meter along its line of sight, and its field of view or height. A view has no roll, so a camera's is dropped.
+// a point one meter along its line of sight, its field of view or height and the bank of the local right axis.
 export function importGlbViews(bytes, location) {
   const fail = message => { throw new Diagnostic('RG443', message, location); };
   if (bytes.length < 20 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2) fail('This file is not a binary glTF 2.0 (.glb).');
@@ -53,6 +54,7 @@ export function importGlbViews(bytes, location) {
   const [nodes, cameras, scenes] = [list(document?.nodes), list(document?.cameras), list(document?.scenes)];
   const valid = (value, length) => value === undefined || Array.isArray(value) && value.length === length && value.every(Number.isFinite);
   const found = [];
+  const { cameraBasis } = createGraphics();
   let visited = 0;
   const visit = (at, parent, path) => {
     const node = nodes[at];
@@ -67,8 +69,14 @@ export function importGlbViews(bytes, location) {
       const length = Math.hypot(placed[8], placed[9], placed[10]);
       if (!(length > 1e-9) || !placed.every(Number.isFinite)) fail('The GLB has a camera whose node cannot be placed.');
       const eye = [placed[12], placed[13], placed[14]];
+      const target = eye.map((value, axis) => value - placed[8 + axis] / length);
+      const { right, up } = cameraBasis({ eye, target });
+      const project = axis => axis[0] * placed[0] + axis[1] * placed[1] + axis[2] * placed[2];
+      const x = project(right), y = project(up);
+      if (!(Math.hypot(x, y) > 1e-9)) fail('The GLB camera has no usable right axis.');
+      const roll = Math.atan2(y, x) * 180 / Math.PI;
       found.push({ name: typeof node.name === 'string' ? node.name : typeof camera.name === 'string' ? camera.name : '',
-        mode: camera.type, eye, target: eye.map((value, axis) => value - placed[8 + axis] / length), size: lens });
+        mode: camera.type, eye, target, size: lens, ...(Math.abs(roll) > 1e-9 && { roll: roll === 180 ? -180 : roll }) });
     }
     for (const child of list(node.children)) visit(child, placed, [...path, at]);
   };

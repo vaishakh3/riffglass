@@ -16,7 +16,7 @@ test('rotated bounds agree with a corner oracle for orthographic, shifted, pitch
   const mesh = box([2.8, 0.2, 0.7], '#fff000', [3, -1, 0.7]);
   const corners = graphics.faces(mesh[0]).flatMap(face => face.points);
   for (const view of [orthographic, perspective, { ...perspective, eye: [2, -3, 7], shift: [-0.3, 0.09] },
-    { ...perspective, eye: [0, 8, 0], shift: [0.06, -0.07] }]) {
+    { ...perspective, eye: [0, 8, 0], shift: [0.06, -0.07] }, { ...perspective, roll: 41 }, { ...orthographic, roll: -62 }]) {
     const aspect = 0.45 + random() * 2;
     for (const reflect of [true, false]) {
       const basis = graphics.cameraBasis(view);

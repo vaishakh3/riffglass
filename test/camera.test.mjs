@@ -405,6 +405,8 @@ video Outside { sequence [docking.window(0s, 1s).interpolated(0m)] }
   row(1)[5] = 10;
   row(1)[6] = 1.5;
   take.samples[1][0].eye[0] += 1;
+  take.samples[0][0].roll = -170;
+  take.samples[1][0].roll = 170;
   take.samples[1][2].reverse();
   // One object changes its model and jumps during the same interval. It must not slide to the new pose.
   row(1, 'switch')[1] = row(1, 'dock')[1];
@@ -422,6 +424,7 @@ video Outside { sequence [docking.window(0s, 1s).interpolated(0m)] }
   assert.equal(object(half).yaw, 0);
   assert.equal(object(half).scale, 1.25);
   assert.deepEqual(object(half, 'switch'), object(sample(held, 1), 'switch'));
+  assert.equal(half.view.roll, -180);
   assert.equal(half.view.eye[0], take.samples[0][0].eye[0] + 0.5);
   assert.deepEqual(sample(timeline(root, 'Locked'), 1).view, sample(held, 1).view);
   assert.deepEqual(sample(timeline(root, 'Jump'), 1), sample(held, 1));

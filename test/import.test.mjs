@@ -759,6 +759,13 @@ test('reads a camera stored in a GLB as a view', async () => {
     near([...view.eye, ...view.target, view.size], [...written.eye, ...written.target, written.size]);
   }
   assert.equal(pick('Top').mode, 'orthographic');
+  const tilted = transform => file({
+    nodes: [{ ...transform, children: [1] }, { camera: 0 }], scenes: [{ nodes: [0] }],
+    cameras: [{ type: 'perspective', perspective: { yfov: Math.PI / 3, znear: 0.1 } }],
+  });
+  const bank = pick('', tilted({ rotation: [0, 0, Math.SQRT1_2, Math.SQRT1_2] }));
+  near([...bank.eye, ...bank.target, bank.size, bank.roll], [0, 0, 0, 0, 0, -1, 60, 90]);
+  assert.throws(() => pick('', tilted({ scale: [0, 1, 1] })), { code: 'RG443', message: /right axis/ });
   // Refusals: a lens outside what a view allows, a camera with no lens, a looping node tree, and a use outside an input or in a game.
   assert.throws(() => pick('', file({ nodes: [{ camera: 0 }], cameras: [{ type: 'perspective', perspective: { yfov: 3 } }] })), { code: 'RG308' });
   assert.throws(() => importGlbViews(file({ nodes: [{ camera: 0 }], cameras: [{ type: 'perspective' }] })), { code: 'RG443', message: 'The GLB has a camera with no readable lens.' });

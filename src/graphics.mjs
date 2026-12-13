@@ -1048,7 +1048,11 @@ export function createGraphics(shapeFilmText, skyTable) {
     const upAxis = Math.abs(forward[1]) > 0.999999 ? [0, 0, -1] : [0, 1, 0];
     const right = normalize(cross(forward, upAxis));
     const up = cross(right, forward);
-    return { forward, right, up };
+    if (!view.roll) return { forward, right, up };
+    // Positive roll turns the camera's right axis towards its up axis, around local +Z.
+    const angle = view.roll * Math.PI / 180;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return { forward, right: right.map((v, i) => v * c + up[i] * s), up: up.map((v, i) => v * c - right[i] * s) };
   }
 
   // A thin lens is a set of parallel cameras with off-axis projections. Their pictures coincide at

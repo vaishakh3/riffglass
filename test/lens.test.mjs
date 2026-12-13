@@ -91,6 +91,11 @@ video Recorded {
   const forged = JSON.parse(readFileSync(join(root, 'takes/final.take')));
   forged.samples[0][0].lens = { samples: 129 };
   assert.throws(() => validateTake(forged, 'forged.take'), { code: 'RG305', message: /stage camera/ });
+  delete forged.samples[0][0].lens;
+  for (const roll of [-181, 180, '90', null, NaN]) {
+    forged.samples[0][0].roll = roll;
+    assert.throws(() => validateTake(forged, 'forged.take'), { code: 'RG305', message: /stage camera/ });
+  }
   const built = loadProject(root);
   const edit = core.timeline(built.plan(built.target('Recorded')).value);
   close(at(edit, 0).view.lens.focus, 4);
@@ -99,8 +104,28 @@ video Recorded {
   close(frame.view.lens.focus, 6 - frame.objects.find(object => object.id === 'cargo').position[2]);
 });
 
+test('the camera banks clockwise and follows the shortest turn through straight and curved keys', t => {
+  const { edit } = workspace(t, `
+const banking = [viewKey(0s, optics.rolled(170deg)), viewKey(2s, optics.rolled(-170deg), "linear")]
+video Straight { sequence [shotTest.withViews(banking)] }
+video Arc { sequence [shotTest.withViews(banking, "curved")] }
+video Bank { sequence [shotTest.withView(optics.rolled(450deg)), shotTest.withView(optics.rolled(-360deg))] }
+`);
+  for (const track of [edit('Straight'), edit('Arc')]) {
+    for (const [time, roll] of [[0, 170], [0.5, 175], [1, -180], [1.5, -175], [3, -170]]) {
+      close(at(track, time).view.roll, roll);
+    }
+  }
+  const bank = at(edit('Bank'), 0);
+  const { right, up } = graphics.cameraBasis(bank.view);
+  [0, 1, 0].forEach((v, i) => close(right[i], v));
+  [-1, 0, 0].forEach((v, i) => close(up[i], v));
+  assert.equal(software(bank)[(54 * 240 + 120) * 4], 255);
+  assert.deepEqual(at(edit('Bank'), 4).view, at(edit('Plain'), 0).view);
+});
+
 test('aperture views converge on a plane even with a tilted camera and preserve the original view', () => {
-  const base = { mode: 'perspective', eye: [4, 3, 2], target: [7, -2, -6], size: 45 };
+  const base = { mode: 'perspective', eye: [4, 3, 2], target: [7, -2, -6], size: 45, roll: 47 };
   const { forward, right, up } = graphics.cameraBasis(base);
   const focus = 11;
   const point = base.eye.map((value, i) => value + forward[i] * focus + right[i] * 2 + up[i] * 0.8);
@@ -109,7 +134,8 @@ test('aperture views converge on a plane even with a tilted camera and preserve 
     const views = graphics.apertureViews(view);
     assert.equal(views.length, samples);
     assert.deepEqual(views, graphics.apertureViews(view));
-    for (const { eye, target, shift = [0, 0], lens } of views) {
+    for (const { eye, target, shift = [0, 0], lens, roll } of views) {
+      assert.equal(roll, base.roll);
       assert.equal(lens, undefined);
       const along = direction => point.reduce((sum, x, i) => sum + (x - eye[i]) * direction[i], 0);
       close(along(forward), focus);
@@ -202,12 +228,14 @@ test('the WebGL lens resolves before the caption, follows the same focus planes 
   const pull = edit('Pull');
   const plain = at(edit('Plain'), 0);
   const frames = [0, 3, 2].map(time => at(pull, time));
+  frames.push({ ...plain, view: { ...plain.view, roll: 90 } },
+    { ...plain, view: { ...plain.view, mode: 'orthographic', size: 5, roll: -58 } });
   const [before] = await renderer.render([plain]);
   const results = await renderer.render([...frames, { ...frames[0], caption: 'FOCUS' }, plain]);
   const bytes = results.map(result => decodeStill(result, 240).pixels);
-  checkEdges(bytes);
+  checkEdges(bytes.slice(0, 3));
   assert.deepEqual(results.at(-1), before);
-  assert.notDeepEqual(results[0], results[3]);
+  assert.notDeepEqual(results[0], results[frames.length]);
   for (const [index, frame] of frames.entries()) {
     const expected = software(frame);
     let error = 0;

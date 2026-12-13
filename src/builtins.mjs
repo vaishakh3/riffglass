@@ -329,6 +329,9 @@ export const methods = {
     withBloom: { params: [parameter('strength', 'Float', 0.5), parameter('threshold', 'Float', 1)], result: 'Scene3D' },
     graded: { params: [parameter('exposure', 'Float', 1), parameter('tone', 'String', 'aces')], result: 'Scene3D' },
   },
+  View3D: {
+    rolled: { params: [parameter('angle', 'Angle')], result: 'View3D' },
+  },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },

@@ -233,6 +233,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return { nodes: ordered, view, background };
   }
 
+  const signedAngle = angle => normalizedYaw(angle + 180) - 180;
+  function rolledView(view, angle, loc) {
+    if (!Number.isFinite(angle)) fault('RG308', 'A view needs a finite roll angle.', loc);
+    const roll = signedAngle(angle);
+    const { roll: prior, ...rest } = view;
+    return roll ? { ...rest, roll } : rest;
+  }
   function view3d(mode, eye, target, size, loc) {
     const validSize = mode === 'perspective' ? size >= 10 && size <= 140 : size >= 0.01 && size <= 20_000;
     if (!validSize || Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z) < 0.001) {
@@ -258,8 +265,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     const phase = easings[after.easing](asNumber(div(sub(time, before.time), sub(after.time, before.time))));
     return blend(before[field], after[field], (a, b) => a + (b - a) * phase);
   }
-  const blendView = (a, b, mix) => ({ mode: a.mode, eye: a.eye.map((value, axis) => mix(value, b.eye[axis])),
-    target: a.target.map((value, axis) => mix(value, b.target[axis])), size: mix(a.size, b.size) });
+  function blendView(a, b, mix) {
+    const view = { mode: a.mode, eye: a.eye.map((value, axis) => mix(value, b.eye[axis])),
+      target: a.target.map((value, axis) => mix(value, b.target[axis])), size: mix(a.size, b.size) };
+    if (!a.roll && !b.roll) return view;
+    const start = a.roll ?? 0;
+    return rolledView(view, start + mix(0, signedAngle((b.roll ?? 0) - start)));
+  }
   // The view at a time on a view track. On a curved track the eye and the target pass through every key along a
   // smooth line (a Catmull-Rom spline timed by the keys); the size always goes straight, so it cannot overshoot.
   function sampleViews(keys, time, curved) {
@@ -285,7 +297,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         + (-2 * u3 + 3 * u2) * point(next) + (u3 - u2) * span * speed(next);
     });
     const [from, to] = [keys[next - 1].view, keys[next].view];
-    return { mode: from.mode, eye: along('eye'), target: along('target'), size: from.size + (to.size - from.size) * phase };
+    return { ...blendView(from, to, (a, b) => a + (b - a) * phase), eye: along('eye'), target: along('target') };
   }
   const blendCamera = (a, b, mix) => ({ ...a, distance: mix(a.distance, b.distance), angle: mix(a.angle, b.angle) });
   function focusDistance(distance, loc) {
@@ -1457,9 +1469,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           return host.readMedia(a, loc);
         case 'viewFile': {
           if (!host.readView) fault('RG304', 'A view stored in a file can be read for films and assets, not inside a running game.', loc);
-          const { mode, eye, target, size } = host.readView(a, b, loc);
+          const { mode, eye, target, size, roll } = host.readView(a, b, loc);
           const point = ([x, y, z]) => ({ x, y, z });
-          return view3d(mode, point(eye), point(target), size, loc);
+          return rolledView(view3d(mode, point(eye), point(target), size, loc), roll ?? 0, loc);
         }
         case 'meshFile':
           if (!host.readMesh) fault('RG304', 'This mesh was not materialized for the target.', loc);
@@ -2438,6 +2450,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);
           return { ...target, light: { ...target.light, exposure: a, tone: b } };
         }
+        case 'rolled': return rolledView(target, a, node.loc);
         case 'tumbling': {
           if (!target.mesh) fault('RG308', 'tumbling() needs an object with a mesh, made by object3d().', node.loc);
           if (target.mesh[0]?.skin) fault('RG308', 'A skinned mesh cannot tumble.', node.loc);
