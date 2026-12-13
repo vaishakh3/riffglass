@@ -303,7 +303,8 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           color(light.sun) && color(light.sky) && strength(light.sunStrength) && strength(light.skyStrength))) {
         invalid('invalid stage light.');
       }
-      if (!view || !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
+      if (!view || Object.keys(view).sort().join() !== 'eye,mode,size,target' ||
+          !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
           Math.hypot(...view.eye.map((axis, i) => axis - view.target[i])) < 0.001 || !Number.isFinite(view.size) ||
           (view.mode === 'perspective' ? view.size < 10 || view.size > 140 : view.size < 0.01 || view.size > 20_000) ||
           !color(background) || !Array.isArray(objects) || objects.length > 256 || (count += objects.length) > 85_000) {

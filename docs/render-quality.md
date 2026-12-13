@@ -20,6 +20,21 @@ Use `--size 1280x720` for custom dimensions. With no sizing option, render uses 
 
 The JSON estimate gives the half-open frame range, output settings, scene evaluation count (`work.subframes`), and `work.rasterPixels` across all subframes before cache reuse. `work.rgbaBytes` is the uncompressed size of the final picture sequence. A `--frame` estimate includes every exact exposure timestamp as a rational number of seconds. Time depends on the project, machine, and encoder. At 1080p with 2× spatial and four shutter samples, the 150-frame Kinetic Signal edit uses 600 scene evaluations and **4,976,640,000 raster pixels**, 16× the single-sample workload.
 
+## Depth of field
+
+In [Meridian](examples/meridian.rg) the foreground moon stays sharp for a second. Focus then travels to the dial of a brass orrery. Try frames 0, 48 and 95. Copy the example over the stage project's `main.rg`, then run `riffglass render Meridian --preset proxy --frame 48 --check` and remove `--check` to draw it.
+
+| Control on a scene shot or a captured stage window | What it does |
+| --- | --- |
+| `.withLens(0.08m, focus = 3m, samples = 16, blades = 6)` | A perspective thin lens with an 8 cm aperture diameter and a focus plane 3 m down the optical axis. A larger opening gives a narrower zone of sharp focus. Use 0.001–5 m diameter, 4–128 samples and 3–16 blades. The default is 16 samples with a round opening (0 blades). |
+| `.withLens(0.04m)` | Focus at the camera target, including any `aimedAt` move. Omitting the lens entirely keeps pinhole rendering. |
+| `.withFocus([focusKey(1s, 2m), focusKey(2s, 6m, "linear")])` | Pull focus independently of framing. Requires a lens. Supply 1–64 increasing times and distances of 0.05–50,000 m. The later key sets easing as on `viewKey`. Trimming and retiming preserve the focus assigned to each picture. |
+| `.focusedOn("cargo", lift = 0.2m)` | Focus on a named object's world position plus vertical lift, even off-centre. If it disappears or moves behind the near plane, use the lens's original distance or target. Of subject and key focus, the last call wins. Setting a new lens resets both. |
+
+The software and WebGL film paths move the eye across the aperture and shift each projection to keep one plane fixed. This exposes details behind out-of-focus foreground edges. The pattern is deterministic at every timestamp. Each subview sees real geometry, occlusion, mirrors and sky. The renderer averages the finished views in linear sRGB before adding captions. Highlights are tone mapped per view, so this is an SDR resolve. Wide blurs can show individual samples, especially around small bright lights. Increase the sample count to reduce these patterns.
+
+`render --check` reports `work.lensViews` for lens shots inside the requested frame range, including visible insets. `work.rasterPixels` includes extra aperture views at their own raster sizes. It does not estimate the separate cost of shadow, mirror or bloom passes. A 16-sample lens and four shutter times require 64 views per output frame.
+
 ## Spatial and temporal sampling
 
 `--spatial 2` renders at twice the delivery dimensions on each axis, then resolves each 2 × 2 block to one output pixel. `--temporal 2` through `--temporal 8` evaluate each frame over a shutter interval. The default is 180° with multiple shutter samples. Set `--shutter 360` to expose over an entire frame period. Both controls use a premultiplied-alpha box average in linear sRGB before resolving straight-alpha RGBA8. Both delivery paths accept up to nine million raster pixels per explicit sample. With `--renderer webgl`, the browser still applies its reported MSAA profile to each sample. It resolves the shutter before encoding a single PNG per frame. Frames with layered pictures or textured chase shots keep the same sample grid and shutter times on the software path. [sRGB transfer functions](https://www.w3.org/TR/css-color-4/#color-conversion-code)

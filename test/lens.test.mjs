@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { framePng, graphics } from '../src/artifacts.mjs';
+import { decodeStill } from '../src/ingest.mjs';
+import { capture, estimateRender, prepareRender } from '../src/jobs.mjs';
+import { openOfflineWebGL } from '../src/offline-webgl.mjs';
+import { core, loadProject, validateTake } from '../src/project.mjs';
+import { initializeProject } from '../src/templates.mjs';
+
+const study = `
+const optics = perspective(point3(0m, 0m, 6m), point3(0m, 0m, 0m), fov = 50deg)
+const flag = object3d("front", box(0.45m, 1m, 0.01m).paint("#ff0000"), point3(-0.45m, 0m, 3m))
+const post = object3d("rear", box(0.9m, 2m, 0.01m).paint("#00ff00"), point3(0.9m, 0m, 0m))
+const stageTest = scene3d([flag, post], optics, "#000000").lit(point3(0m, 1m, 0m), sunStrength = 0, skyStrength = 1)
+const shotTest = sceneShot(stageTest, 4s)
+const optical = shotTest.withLens(0.9m, samples = 16, blades = 6)
+const rack = optical.withFocus([focusKey(1s, 3m), focusKey(3s, 6m, "linear")])
+video Pull { sequence [rack] }
+video Plain { sequence [shotTest] }
+video Timing { sequence [rack.trim(1500ms, 3s).retime(2), shotTest] }
+video Layer { sequence [shotTest.overlay(optical, at = 1s, x = 0.1, y = 0.1, width = 0.5, height = 0.5)] }
+video Follow {
+    sequence [optical, rack.focusedOn("front"), optical.aimedAt("front"), optical.withLens(0.03m, 2m)]
+}
+`;
+function workspace(t, extra = '') {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-optics-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const source = study + extra;
+  const exports = [...source.matchAll(/^video (\w+)/gm)].map(([, name]) => `export ${name} to "film/${name.toLowerCase()}.mp4" at 24fps`);
+  appendFileSync(join(root, 'main.rg'), `\n${source}\n${exports.join('\n')}\n`);
+  const project = loadProject(root);
+  const prepare = (name, options) => prepareRender(project, project.target(name), options);
+  return { root, project, prepare, edit: name => prepare(name).timeline };
+}
+const at = (edit, seconds) => edit.sample(core.decimal(seconds));
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} vs ${expected}`);
+
+test('a focus pull uses the picture clock, keeps its source time through trims and retimes, and tracks axial depth', t => {
+  const { edit, prepare } = workspace(t);
+  const pull = edit('Pull');
+  const timing = edit('Timing');
+  const follow = edit('Follow');
+  const focus = (clip, seconds) => at(clip, seconds).view.lens.focus;
+  for (const [seconds, expected] of [[3.4, 6], [0, 3], [2, 4.5], [1, 3], [2.5, 5.25]]) close(focus(pull, seconds), expected);
+  close(focus(timing, 0), 3.75);
+  close(focus(timing, 0.25), 4.5);
+  assert.equal(at(timing, 0.75).view.lens, undefined);
+  close(focus(follow, 0), 6);
+  close(focus(follow, 4), 3);
+  close(focus(follow, 8), Math.hypot(0.45, 3));
+  assert.deepEqual(at(follow, 12).view.lens, { aperture: 0.03, focus: 2, samples: 16, blades: 0 });
+  const options = { range: '17:19', temporal: 2, spatial: 2, size: '128x72' };
+  const { work } = estimateRender(prepare('Timing', options), options);
+  assert.equal(work.subframes, 4);
+  assert.equal(work.lensViews, 32);
+  assert.equal(work.rasterPixels, 256 * 144 * 34);
+  const inset = { frame: '30', size: '128x72' };
+  const layer = estimateRender(prepare('Layer', inset), inset);
+  assert.equal(layer.work.lensViews, 16);
+  assert.equal(layer.work.rasterPixels, 128 * 72 + 15 * 64 * 36);
+});
+
+test('a lens follows the moving world-space subject even when the camera and object have different parents', t => {
+  const { edit } = workspace(t, `
+video Rail {
+    let move = group3d("arm", point3(0m, 0m, 0m)).motion([
+        poseKey(0s, point3(0m, 0m, 0m)), poseKey(2s, point3(0m, 0m, 2m))])
+    let child = object3d("tag", lattice, point3(2m, 0m, 1m), parent = "arm")
+    sequence [sceneShot(scene3d([move, child], optics), 2s).withLens(0.2m).focusedOn("tag")]
+}
+`);
+  const rail = edit('Rail');
+  for (const seconds of [1.2, 0, 1.5, 0.25]) close(at(rail, seconds).view.lens.focus, 5 - seconds);
+});
+
+test('lens keys on a take count from the start of its window', t => {
+  const { project, root } = workspace(t, `
+video Recorded {
+    let clip = docking.window(250ms, 1250ms).withView(optics).withLens(0.05m)
+    sequence [clip.withFocus([focusKey(0s, 2m), focusKey(1s, 6m, "linear")]).trim(500ms, 1s), clip.focusedOn("cargo")]
+}
+`);
+  capture(project, 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  // A recording cannot supply its own unchecked film lens or internal projection shift.
+  const forged = JSON.parse(readFileSync(join(root, 'takes/final.take')));
+  forged.samples[0][0].lens = { samples: 129 };
+  assert.throws(() => validateTake(forged, 'forged.take'), { code: 'RG305', message: /stage camera/ });
+  const built = loadProject(root);
+  const edit = core.timeline(built.plan(built.target('Recorded')).value);
+  close(at(edit, 0).view.lens.focus, 4);
+  close(at(edit, 0.25).view.lens.focus, 5);
+  const frame = at(edit, 0.8);
+  close(frame.view.lens.focus, 6 - frame.objects.find(object => object.id === 'cargo').position[2]);
+});
+
+test('aperture views converge on a plane even with a tilted camera and preserve the original view', () => {
+  const base = { mode: 'perspective', eye: [4, 3, 2], target: [7, -2, -6], size: 45 };
+  const { forward, right, up } = graphics.cameraBasis(base);
+  const focus = 11;
+  const point = base.eye.map((value, i) => value + forward[i] * focus + right[i] * 2 + up[i] * 0.8);
+  for (const [samples, blades] of [[4, 0], [31, 5], [128, 8]]) {
+    const view = { ...base, lens: { aperture: 0.7, samples, blades, focus } };
+    const views = graphics.apertureViews(view);
+    assert.equal(views.length, samples);
+    assert.deepEqual(views, graphics.apertureViews(view));
+    for (const { eye, target, shift = [0, 0], lens } of views) {
+      assert.equal(lens, undefined);
+      const along = direction => point.reduce((sum, x, i) => sum + (x - eye[i]) * direction[i], 0);
+      close(along(forward), focus);
+      close(along(right) + shift[0] * focus, 2);
+      close(along(up) + shift[1] * focus, 0.8);
+      assert.ok(Math.hypot(...shift) * focus < 0.35);
+      target.forEach((value, axis) => close(value - eye[axis], base.target[axis] - base.eye[axis]));
+    }
+  }
+});
+
+test('diagnoses invalid focus keys, projection, clip, sample count, object and aperture', t => {
+  const cases = [
+    ['shotTest.withLens(0m)', 'RG308', /aperture/],
+    ['shotTest.withLens(1m, samples = 3)', 'RG308', /samples/],
+    ['shotTest.withLens(1m, samples = 129)', 'RG308', /samples/],
+    ['shotTest.withLens(1m, blades = 2)', 'RG308', /blades/],
+    ['shotTest.withLens(1m, focus = 0.01m)', 'RG308', /Focus distance/],
+    ['optical.withView(near)', 'RG308', /perspective/],
+    ['shotTest.withFocus([focusKey(0s, 1m)])', 'RG305', /withLens/],
+    ['optical.focusedOn("missing")', 'RG305', /missing/],
+    ['optical.withFocus([focusKey(0s, 0m)])', 'RG308', /Focus distance/],
+    ['optical.withFocus([focusKey(1s, 2m), focusKey(1s, 4m)])', 'RG308', /increasing times/],
+    ['optical.withFocus([focusKey(0s, 2m, "constructor")])', 'RG308', /easing/],
+    ['card("TEXT", "CARD", 1s).withLens(0.1m)', 'RG305', /scene shot/],
+  ];
+  const { edit } = workspace(t, cases.map(([code], i) => `video Bad${i} { sequence [${code}] }`).join('\n'));
+  cases.forEach(([, code, message], i) => assert.throws(() => edit(`Bad${i}`), { code, message }));
+});
+
+function checkEdges(frames) {
+  const width = 240;
+  const edges = (pixels, channel) => Array.from({ length: width }, (_, x) => pixels[(80 * width + x) * 4 + channel])
+    .filter(value => value > 0 && value < 255).length;
+  const widths = frames.map(frame => [edges(frame, 0), edges(frame, 1)]);
+  assert.ok(widths[0][0] <= 3 && widths[0][1] >= 28, JSON.stringify(widths));
+  assert.ok(widths[1][0] >= 28 && widths[1][1] <= 3, JSON.stringify(widths));
+  assert.ok(widths[2].every(n => n > 3), JSON.stringify(widths));
+}
+function software(scene) {
+  const frame = graphics.raster(240, 160);
+  graphics.draw(frame, scene);
+  return frame.pixels;
+}
+
+test('the software lens swaps sharp planes and draws the same frame after a seek', t => {
+  const pull = workspace(t).edit('Pull');
+  const frames = [0, 3, 2].map(time => at(pull, time));
+  checkEdges(frames.map(software));
+  assert.deepEqual(framePng(frames[0], 240, 160), framePng(at(pull, 0), 240, 160));
+});
+
+test('a wider aperture reveals a hidden subject through parallax while the pinhole sees only the obstruction', t => {
+  const { edit } = workspace(t, `
+video Parallax {
+    let cover = object3d("cover", box(0.2m, 0.8m, 0.02m).paint("#00ff00"), point3(0m, 0m, 3m))
+    let hidden = object3d("hidden", box(0.24m, 0.24m, 0.02m).paint("#ff0000"), point3(0m, 0m, 0m))
+    let view = scene3d([cover, hidden], optics, "#000000").lit(point3(0m, 1m, 0m), sunStrength = 0, skyStrength = 1)
+    let clip = sceneShot(view, 1s)
+    sequence [clip, clip.withLens(0.9m, samples = 32)]
+}
+`);
+  const track = edit('Parallax');
+  const sharp = software(at(track, 0));
+  const through = software(at(track, 1));
+  const center = (80 * 240 + 120) * 4;
+  assert.equal(sharp.some((value, at) => at % 4 === 0 && value > 0), false);
+  assert.ok(through[center] > 100 && through[center + 1] > 100);
+  assert.equal(through[center + 4 * 6], 0);
+});
+
+test('the WebGL lens resolves before the caption, follows the same focus planes and does not leak into the next frame', {
+  skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
+}, async t => {
+  const { edit } = workspace(t);
+  const renderer = await openOfflineWebGL(240, 160, process.env.RIFFGLASS_CHROME);
+  t.after(() => renderer.close());
+  const pull = edit('Pull');
+  const plain = at(edit('Plain'), 0);
+  const frames = [0, 3, 2].map(time => at(pull, time));
+  const [before] = await renderer.render([plain]);
+  const results = await renderer.render([...frames, { ...frames[0], caption: 'FOCUS' }, plain]);
+  const bytes = results.map(result => decodeStill(result, 240).pixels);
+  checkEdges(bytes);
+  assert.deepEqual(results.at(-1), before);
+  assert.notDeepEqual(results[0], results[3]);
+  for (const [index, frame] of frames.entries()) {
+    const expected = software(frame);
+    let error = 0;
+    for (let at = 0; at < expected.length; at++) error += Math.abs(expected[at] - bytes[index][at]);
+    assert.ok(error / expected.length < 2, `RGB and alpha error ${error / expected.length}`);
+  }
+});

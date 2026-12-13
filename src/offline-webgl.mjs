@@ -27,6 +27,7 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
   const overlays = new Map();
   const stageMeshes = new Map();
   let stage;
+  let aperture;
 
   function getRenderer(id, game) {
     const previous = scenes.get(id);
@@ -185,8 +186,22 @@ function startOfflinePage(width, height, spatial, temporal, graphics, createChas
         if (!waved.has(rest)) waved.set(rest, rest.map(part => part.waves ? waveMesh(part, wave) : part));
         return waved.get(rest);
       };
-      stage.render({ view, background, light, objects: objects.map(object => ({ ...object, mesh: shown(object) })) });
-      include(stage, caption, captions.get(captionTile));
+      const scene = { view, background, light, objects: objects.map(object => ({ ...object, mesh: shown(object) })) };
+      if (!view.lens) {
+        stage.render(scene);
+        include(stage, caption, captions.get(captionTile));
+        continue;
+      }
+      // Resolve the lens before captions. Subviews share one set of meshes and wave poses.
+      aperture ??= makeCanvas().getContext('2d', { alpha: false, willReadFrequently: true });
+      const frame = graphics.exposure(width, height);
+      for (const pinhole of graphics.apertureViews(view)) {
+        stage.render({ ...scene, view: pinhole });
+        aperture.drawImage(stage.canvas, 0, 0);
+        frame.add(aperture.getImageData(0, 0, width, height).data);
+      }
+      aperture.putImageData(new ImageData(frame.resolve(), width, height), 0, 0);
+      include(aperture, caption, captions.get(captionTile));
     }
     for (const { objects } of frames) for (const { mesh } of objects) {
       const kept = stageMeshes.get(mesh);

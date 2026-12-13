@@ -19,6 +19,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform vec3 right;
     uniform vec3 up;
     uniform vec2 projection;
+    uniform vec2 lensShift;
     uniform bool perspective;
     uniform bool lit;
     flat out vec3 baseTint;
@@ -58,7 +59,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       float near = 0.05;
       float far = 50000.0;
       if (perspective) {
-        gl_Position = vec4(xy, ((far + near) * depth - 2.0 * near * far) / (far - near), depth);
+        gl_Position = vec4(xy + lensShift * projection * depth, ((far + near) * depth - 2.0 * near * far) / (far - near), depth);
       } else {
         gl_Position = vec4(xy, 2.0 * (depth - near) / (far - near) - 1.0, 1.0);
       }
@@ -128,6 +129,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform float mirrorRipple;
     uniform sampler2D mirrorPicture;
     uniform vec2 projection;
+    uniform vec2 lensShift;
     // A drifting mirror: its glitter's light, and its ripples' time (below 0 where the part has none).
     uniform vec4 drift;
     uniform vec3 eye;
@@ -432,7 +434,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     ivec2 seenUnder(vec3 turned, float deep, ivec2 size) {
       float reach = max(0.0, worldPoint.y - mirrorLevel + deep) / max(-turned.y, 0.05);
       vec3 delta = worldPoint + turned * reach - eye;
-      vec2 spot = vec2(dot(right, delta), dot(up, delta)) * projection / (perspective ? max(dot(forward, delta), 0.05) : 1.0);
+      vec2 spot = (vec2(dot(right, delta), dot(up, delta)) / (perspective ? max(dot(forward, delta), 0.05) : 1.0) + lensShift) * projection;
       return ivec2(size.x + clamp(int(floor((spot.x * 0.5 + 0.5) * float(size.x))), 0, size.x - 1), size.y - 1 - clamp(int(floor((0.5 - spot.y * 0.5) * float(size.y))), 0, size.y - 1));
     }
     // Mirrors the mirror read in drawScene3d() in graphics.mjs: where this pixel's place is seen in the level mirror's picture, in pixels from its left and top.
@@ -442,7 +444,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 sight = perspective ? worldPoint - eye : forward;
       float back = rise / min(sight.y, -0.05 * length(sight));
       vec3 delta = vec3(worldPoint.x + sight.x * back, mirrorLevel, worldPoint.z + sight.z * back) - eye;
-      vec2 spot = vec2(dot(right, delta), dot(up, delta)) * projection / (perspective ? max(dot(forward, delta), 0.05) : 1.0);
+      vec2 spot = (vec2(dot(right, delta), dot(up, delta)) / (perspective ? max(dot(forward, delta), 0.05) : 1.0) + lensShift) * projection;
       return vec2(spot.x * 0.5 + 0.5, 0.5 - spot.y * 0.5) * vec2(size);
     }
     void main() {
@@ -776,19 +778,20 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform vec3 right;
     uniform vec3 up;
     uniform vec2 projection;
+    uniform vec2 lensShift;
     uniform vec2 frame;
     uniform bool perspective;
     uniform float skyBlur;
     uniform float skyShownAt;
     vec3 skyShown() {
-      vec2 across = gl_FragCoord.xy / frame * 2.0 - 1.0;
+      vec2 across = gl_FragCoord.xy / frame * 2.0 - 1.0 - lensShift * projection;
       vec3 d = perspective ? normalize(forward + right * across.x / projection.x + up * across.y / projection.y) : forward;
       vec2 at = vec2(abs(d.x) + abs(d.z) < 1e-6 ? 0.5 : atan(d.x, -d.z) / 6.283185307179586 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
       vec3 seen = textureLod(skyImage, at, skyBlur).rgb;
       return clamp(toneMap(skyLight * seen * exposure * skyShownAt), 0.0, 1.0);
     }
   `;
-  const skyNames = ['skyImage', 'skyLight', 'exposure', 'forward', 'right', 'up', 'projection', 'frame', 'perspective', 'tone', 'skyBlur', 'skyShownAt'];
+  const skyNames = ['skyImage', 'skyLight', 'exposure', 'forward', 'right', 'up', 'projection', 'lensShift', 'frame', 'perspective', 'tone', 'skyBlur', 'skyShownAt'];
   const backdropFragment = `#version 300 es
     precision highp float;
     precision highp sampler2D;
@@ -829,7 +832,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
+  const names = ['opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'softMaps', 'tiling', 'normalTiling', 'lit',
     'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -1220,6 +1223,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform3fv(names.right, right);
       gl.uniform3fv(names.up, up);
       gl.uniform2f(names.projection, focal * canvas.height / canvas.width, focal);
+      gl.uniform2f(names.lensShift, view.shift?.[0] ?? 0, view.shift?.[1] ?? 0);
       gl.uniform2f(names.frame, canvas.width, canvas.height);
       gl.uniform1i(names.perspective, perspective ? 1 : 0);
       gl.uniform1i(names.tone, ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none'));
@@ -1273,6 +1277,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.uniform3fv(uniforms.right, right);
     gl.uniform3fv(uniforms.up, up);
     gl.uniform2f(uniforms.projection, focal * canvas.height / canvas.width, focal);
+    gl.uniform2f(uniforms.lensShift, view.shift?.[0] ?? 0, view.shift?.[1] ?? 0);
     if (light) {
       gl.uniform3fv(uniforms.toSun, light.toSun);
       gl.uniform3fv(uniforms.sunLight, rgb(light.sun).map(value => toLinear(value) * light.sunStrength));

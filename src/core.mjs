@@ -255,6 +255,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     return { mode: from.mode, eye: along('eye'), target: along('target'), size: from.size + (to.size - from.size) * phase };
   }
   const blendCamera = (a, b, mix) => ({ ...a, distance: mix(a.distance, b.distance), angle: mix(a.angle, b.angle) });
+  function focusDistance(distance, loc) {
+    if (!(distance >= 0.05 && distance <= 50_000)) fault('RG308', 'Focus distance must be between 0.05m and 50000m.', loc);
+    return distance;
+  }
   function cameraKeys(keys, loc) {
     if (!keys.length || keys.length > 64 || keys.some((key, index) => index > 0 && compare(keys[index - 1].time, key.time) >= 0)) {
       fault('RG308', 'A camera track needs 1–64 keys with increasing times.', loc);
@@ -1773,10 +1777,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', loc);
           return { time: a, amount: b };
+        case 'focusKey':
         case 'viewKey':
         case 'cameraKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
-          if (!(c in easings)) fault('RG308', 'Camera easing must be "linear", "in", "out" or "inOut".', loc);
+          if (!Object.hasOwn(easings, c)) fault('RG308', 'Camera easing must be "linear", "in", "out" or "inOut".', loc);
+          if (name === 'focusKey') return { time: a, distance: focusDistance(b, loc), easing: c };
           return { time: a, [name === 'viewKey' ? 'view' : 'camera']: b, easing: c };
         case 'perspective':
         case 'orthographic': return view3d(name, a, b, c, loc);
@@ -2543,6 +2549,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           return { ...target, cameraKeys: a.map(key => ({ ...key, camera: { ...key.camera, ...(socketOffset && { socketOffset }) } })), cameraOrigin: target.start };
         }
+        case 'withLens': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A lens requires a scene shot or a captured 3D game clip.', node.loc);
+          if (!(a >= 0.001 && a <= 5)) fault('RG308', 'Use an aperture diameter between 0.001m and 5m.', node.loc);
+          if (b !== 0) focusDistance(b, node.loc);
+          if (!(c >= 4 && c <= 128)) fault('RG308', 'A lens needs 4–128 samples.', node.loc);
+          if (d !== 0 && !(d >= 3 && d <= 16)) fault('RG308', 'Use 0 blades for a round aperture or 3–16 for a polygon.', node.loc);
+          return { ...target, lens: { aperture: a, focus: b, samples: c, blades: d, loc: node.loc } };
+        }
+        case 'withFocus':
+          if (!target.lens) fault('RG305', 'Use withLens() before setting focus.', node.loc);
+          cameraKeys(a, node.loc);
+          return { ...target, lens: { ...target.lens, subject: undefined, keys: a, origin: target.start ?? zero } };
+        case 'focusedOn':
         case 'aimedAt':
         case 'travelingWith': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
@@ -2553,6 +2573,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           }
           if (node.name === 'travelingWith') return { ...target, travel: a };
           if (!Number.isFinite(b) || Math.abs(b) > 1000) fault('RG308', 'The lift must be between -1000m and 1000m.', node.loc);
+          if (node.name === 'focusedOn') {
+            if (!target.lens) fault('RG305', 'Use withLens() before setting focus.', node.loc);
+            return { ...target, lens: { ...target.lens, keys: undefined, subject: { object: a, lift: b } } };
+          }
           const lag = c || zero;
           if (compare(lag, zero) < 0 || compare(lag, fraction(5n)) > 0) fault('RG308', 'The lag must be between 0s and 5s.', node.loc);
           return { ...target, aim: { object: a, lift: b, lag } };
@@ -3081,6 +3105,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         leaf.progressOffset = div(sourceStart, sourceDuration);
         leaf.progressRate = div(effectiveSpeed, sourceDuration);
       }
+      if (clip.lens) {
+        // Validate the final view, including a replacement camera and the part of a take left by a trim.
+        const view = clip.viewKeys?.[0].view ?? clip.view ?? clip.scene?.view;
+        let perspective = view?.mode === 'perspective';
+        if (!view) {
+          const { tickRate, startTick, samples } = clip.take;
+          const ticks = time => mul(time, fraction(BigInt(tickRate)));
+          const { n, d } = ticks(leaf.start);
+          const end = Number(ceil(ticks(leaf.end))) - startTick;
+          perspective = true;
+          for (let i = Number(n / d) - startTick; i < end; i++) {
+            if (samples[i][0].mode !== 'perspective') { perspective = false; break; }
+          }
+        }
+        if (!perspective) fault('RG308', 'A lens needs a perspective view. Set one with withView() or withViews().', clip.lens.loc);
+      }
       const start = output.duration;
       output.duration = add(output.duration, outputDuration);
       output.segments.push({ clip: leaf, start, end: output.duration });
@@ -3089,7 +3129,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
     // The view a clip's camera takes among objects at these positions: carried along with one, turned to look at another.
     // The eye is never turned onto its own target.
     // `place(name, back)` is where an object was `back` seconds of the clip's own time ago.
-    function aimed(view, clip, place) {
+    function aimed(view, clip, place, time) {
       const carry = clip.travel && place(clip.travel, zero);
       const eye = carry ? view.eye.map((value, axis) => value + carry[axis]) : view.eye;
       let target = carry ? view.target.map((value, axis) => value + carry[axis]) : view.target;
@@ -3111,7 +3151,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
         const lifted = [at[0], at[1] + clip.aim.lift, at[2]];
         if (Math.hypot(...lifted.map((value, axis) => value - eye[axis])) >= 0.001) target = lifted;
       }
-      return carry || at ? { ...view, eye, target } : view;
+      if (!clip.lens) return carry || at ? { ...view, eye, target } : view;
+      const { aperture, samples, blades, subject, keys, origin } = clip.lens;
+      const direction = target.map((value, axis) => value - eye[axis]);
+      const distance = Math.hypot(...direction);
+      let focus = clip.lens.focus || Math.max(distance, 0.05);
+      if (keys) focus = sampleKeys(keys, sub(time, origin), 'distance', (from, to, mix) => mix(from, to));
+      const point = subject && place(subject.object, zero);
+      if (point) {
+        // A plane perpendicular to the optical axis. Off-centre subjects at equal depth share a focus.
+        const depth = point.reduce((sum, value, axis) => sum + (value + (axis === 1 ? subject.lift : 0) - eye[axis]) * direction[axis], 0) / distance;
+        if (depth >= 0.05) focus = depth;
+      }
+      return { ...view, eye, target, lens: { aperture, samples, blades, focus } };
     }
 
     function sampleLeaf({ clip, start }, time) {
@@ -3128,7 +3180,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view);
           return earlier.get(name)?.position;
         };
-        return { ...sampled, view: aimed(view, clip, place), caption: clip.caption };
+        return { ...sampled, view: aimed(view, clip, place, sceneTime), caption: clip.caption };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
         const exact = mul(add(clip.start, mul(local, clip.speed)), clip.rate ?? fraction(BigInt(clip.media.frameRate)));
@@ -3156,7 +3208,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...cs
           const past = back.n ? take.samples[Math.max(0, Number(ticks.n / ticks.d) - take.startTick)] : take.samples[index];
           return past[2].find(([id]) => id === name)?.slice(2, 5);
         };
-        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place), background, ...(light && { light }), caption: clip.caption,
+        return { kind: 'scene3d', view: aimed(moved || (clip.view ?? view), clip, place, takeTime), background, ...(light && { light }), caption: clip.caption,
           objects: objects.map(([id, mesh, x, y, z, yaw, scale, amounts]) => ({
             id, mesh: clip.bindings?.get(id)?.mesh ?? (amounts ? shapedMesh(take.scene.assets[mesh], amounts) : take.scene.assets[mesh].some(part => part.waves) ? wavedMesh(take.scene.assets[mesh], asNumber(takeTime)) : take.scene.assets[mesh]), position: [x, y, z], yaw, scale,
           })) };

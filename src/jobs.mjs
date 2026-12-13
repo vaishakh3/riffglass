@@ -211,9 +211,28 @@ export function estimateRender(prepared, options = {}) {
   const count = last - first;
   const { quality } = details;
   const subframes = count * quality.temporal;
+  // Each exposure stays inside one edit on every visible track, so counting lens
+  // views is proportional to the number of edits, even for a feature-length film.
+  let lensViews = 0;
+  let rasterPixels = subframes * quality.rasterSize[0] * quality.rasterSize[1];
+  function countLenses(track, origin, w, h) {
+    const boundary = time => Math.min(last, Math.max(first, Number(core.ceil(core.mul(core.add(origin, time), fps)))));
+    for (const { start, end, clip } of track.segments) {
+      if (!clip.lens) continue;
+      const samples = (boundary(end) - boundary(start)) * quality.temporal;
+      lensViews += samples * clip.lens.samples;
+      rasterPixels += samples * (clip.lens.samples - 1) * w * h;
+    }
+    for (const { start, opacity, rectangle, track: inset } of track.overlays) {
+      if (!opacity) continue;
+      const { width, height } = graphics.layerBounds(rectangle, w, h);
+      if (width > 0 && height > 0) countLenses(inset, core.add(origin, start), width, height);
+    }
+  }
+  countLenses(timeline, core.zero, ...quality.rasterSize);
   return { ...base, ...details, layout, renderer: options.renderer ?? 'software',
     kind: options.frame !== undefined || options.range !== undefined ? 'png' : options.pngOnly ? 'png-wav' : 'mp4',
-    work: { frames: count, subframes, rasterPixels: subframes * quality.rasterSize[0] * quality.rasterSize[1], rgbaBytes: count * width * height * 4 },
+    work: { frames: count, subframes, ...(lensViews && { lensViews }), rasterPixels, rgbaBytes: count * width * height * 4 },
     ...(options.frame !== undefined && { sampleTimes: frameExposure(timeline, fps, quality)(first).map(core.show) }),
   };
 }

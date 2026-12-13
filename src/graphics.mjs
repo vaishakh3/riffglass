@@ -998,6 +998,43 @@ export function createGraphics(shapeFilmText, skyTable) {
     return { forward, right, up };
   }
 
+  // A thin lens is a set of parallel cameras with off-axis projections. Their pictures coincide at
+  // the focus plane. Split the pupil into near-square regions of equal area. Rotate successive
+  // rings by the golden angle so adjacent rows do not line up, and keep the pattern fixed on seeks.
+  function apertureViews(view) {
+    if (!view.lens) return [view];
+    const { lens, ...base } = view;
+    const { aperture, samples, blades, focus } = lens;
+    const { right, up } = cameraBasis(view);
+    const rings = Math.round(Math.sqrt(samples / Math.PI));
+    const views = [];
+    for (let row = 0; row < rings; row++) {
+      const start = views.length;
+      const end = Math.round(samples * ((row + 1) / rings) ** 2);
+      const radius = 0.5 * aperture * Math.sqrt((start + end) / (2 * samples));
+      for (let i = 0; i < end - start; i++) {
+        const turn = (row * (3 - Math.sqrt(5)) / 2 + (i + 0.5) / (end - start)) % 1;
+        let x = Math.cos(turn * tau);
+        let y = Math.sin(turn * tau);
+        if (blades) {
+          // Uniform area in each triangular sector. Equal angles on the circle map to equal
+          // distances along a blade. Clipping a disk instead would bias the distribution.
+          const blade = Math.floor(turn * blades);
+          const a = tau * blade / blades;
+          const b = tau * (blade + 1) / blades;
+          const t = turn * blades - blade;
+          x = Math.cos(a) * (1 - t) + Math.cos(b) * t;
+          y = Math.sin(a) * (1 - t) + Math.sin(b) * t;
+        }
+        const dx = radius * x;
+        const dy = radius * y;
+        const move = (value, axis) => value + dx * right[axis] + dy * up[axis];
+        views.push({ ...base, eye: base.eye.map(move), target: base.target.map(move), shift: [dx / focus, dy / focus] });
+      }
+    }
+    return views;
+  }
+
   function stageGeometry(mesh) {
     const vertices = [];
     const indices = [];
@@ -1154,6 +1191,8 @@ export function createGraphics(shapeFilmText, skyTable) {
     }
     const perspective = mode === 'perspective';
     const focal = perspective ? height / (2 * Math.tan(size * Math.PI / 360)) : height / size;
+    const centerX = width / 2 + focal * (scene.view.shift?.[0] ?? 0);
+    const centerY = height / 2 - focal * (scene.view.shift?.[1] ?? 0);
     const near = 0.05;
     const far = 50_000;
 
@@ -1271,7 +1310,7 @@ export function createGraphics(shapeFilmText, skyTable) {
         const projected = clipped.map(([x, y, z, u, v]) => {
           const factor = perspective ? focal / z : focal;
           const depth = perspective ? 1 / z : -z;
-          const point = [width / 2 + x * factor, height / 2 - y * factor, depth];
+          const point = [centerX + x * factor, centerY - y * factor, depth];
           if (u !== undefined) {
             const weight = perspective ? depth : 1;
             point.push(u * weight, v * weight, weight);
@@ -1293,7 +1332,7 @@ export function createGraphics(shapeFilmText, skyTable) {
             const [x, y, z] = point;
             const factor = perspective ? focal / z : focal;
             const weight = perspective ? 1 / z : 1;
-            return [width / 2 + x * factor, height / 2 - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
+            return [centerX + x * factor, centerY - y * factor, perspective ? 1 / z : -z, weight, ...point.slice(3).map(value => value * weight)];
           });
           // A see-through face waits until everything solid is drawn.
           if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
@@ -1333,8 +1372,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       const pixels = surface.pixels;
       for (let index = 0; index < width * height; index++) {
         if (perspective || !index) {
-          const across = perspective ? (index % width + 0.5 - width / 2) / focal : 0;
-          const along = perspective ? (height / 2 - Math.floor(index / width) - 0.5) / focal : 0;
+          const across = perspective ? (index % width + 0.5 - centerX) / focal : 0;
+          const along = perspective ? (centerY - Math.floor(index / width) - 0.5) / focal : 0;
           const [x, y, z] = [0, 1, 2].map(axis => forward[axis] + right[axis] * across + up[axis] * along);
           const length = Math.hypot(x, y, z);
           shader.backdrop(seen, x / length, y / length, z / length);
@@ -1355,8 +1394,8 @@ export function createGraphics(shapeFilmText, skyTable) {
       const record = records[owner[index]];
       const z = perspective ? 1 / nearest[index] : -nearest[index];
       const factor = perspective ? focal / z : focal;
-      const across = (index % width + 0.5 - width / 2) / factor;
-      const along = (height / 2 - Math.floor(index / width) - 0.5) / factor;
+      const across = (index % width + 0.5 - centerX) / factor;
+      const along = (centerY - Math.floor(index / width) - 0.5) / factor;
       for (let axis = 0; axis < 3; axis++) point[axis] = eye[axis] + right[axis] * across + up[axis] * along + forward[axis] * z;
       if (perspective) {
         const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
@@ -1453,7 +1492,7 @@ export function createGraphics(shapeFilmText, skyTable) {
             for (const [slot, other] of [[0, beside], [2, under]]) {
               const depth = perspective ? 1 / nearest[other] : -nearest[other];
               const scale = perspective ? focal / depth : focal;
-              const [dx, dy] = [(other % width + 0.5 - width / 2) / scale, (height / 2 - Math.floor(other / width) - 0.5) / scale];
+              const [dx, dy] = [(other % width + 0.5 - centerX) / scale, (centerY - Math.floor(other / width) - 0.5) / scale];
               steps[slot] = eye[0] + right[0] * dx + up[0] * dy + forward[0] * depth - point[0];
               steps[slot + 1] = eye[2] + right[2] * dx + up[2] * dy + forward[2] * depth - point[2];
             }
@@ -1490,7 +1529,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           const back = rise / Math.min(sight[1], -0.05 * Math.hypot(...sight));
           const delta = [point[0] + sight[0] * back - eye[0], glass.position[1] - eye[1], point[2] + sight[2] * back - eye[2]];
           const factor = perspective ? focal / Math.max(dot(forward, delta), near) : focal;
-          [across, down] = [width / 2 + dot(right, delta) * factor, height / 2 - dot(up, delta) * factor];
+          [across, down] = [centerX + dot(right, delta) * factor, centerY - dot(up, delta) * factor];
         }
         const read = (share, lower = 0) => Math.max(0, Math.min(height - 1, Math.floor(down + lean[2] * reach * height * share) + lower)) * width
           + Math.max(0, Math.min(width - 1, Math.floor(across + lean[0] * reach * width * share)));
@@ -1523,8 +1562,8 @@ export function createGraphics(shapeFilmText, skyTable) {
             const reach = Math.max(0, point[1] - level + deep) / Math.max(-turned[1], 0.05);
             const delta = [0, 1, 2].map(axis => point[axis] + turned[axis] * reach - eye[axis]);
             const factor = perspective ? focal / Math.max(dot(forward, delta), near) : focal;
-            return Math.max(0, Math.min(height - 1, Math.floor(height / 2 - dot(up, delta) * factor))) * width
-              + Math.max(0, Math.min(width - 1, Math.floor(width / 2 + dot(right, delta) * factor)));
+            return Math.max(0, Math.min(height - 1, Math.floor(centerY - dot(up, delta) * factor))) * width
+              + Math.max(0, Math.min(width - 1, Math.floor(centerX + dot(right, delta) * factor)));
           };
           const deep = -Math.log(Math.max(under.cover[index], 1e-4)) * steep;
           let found = seen(deep);
@@ -2403,7 +2442,16 @@ export function createGraphics(shapeFilmText, skyTable) {
     else if (scene.kind === 'shape') surface.fillShape(scene.mask, scene.fill);
     else if (scene.kind === 'showcase') showcase(surface, scene);
     else if (scene.kind === 'media') surface.picture(scene.picture);
-    else if (scene.kind === 'scene3d') drawScene3d(surface, scene);
+    else if (scene.kind === 'scene3d') {
+      if (scene.view.lens) {
+        const frame = exposure(surface.width, surface.height);
+        for (const view of apertureViews(scene.view)) {
+          drawScene3d(surface, { ...scene, view });
+          frame.add(surface.pixels);
+        }
+        frame.resolve(surface.pixels);
+      } else drawScene3d(surface, scene);
+    }
     else if (scene.kind === 'grid') {
       const scale = Math.min(surface.width / scene.width, surface.height / scene.height);
       const left = (surface.width - scale * scene.width) / 2;
@@ -2423,6 +2471,6 @@ export function createGraphics(shapeFilmText, skyTable) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { faces, bounds, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, layerBounds, measureSceneText, exposure, linear, srgb };
 }
