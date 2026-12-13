@@ -9,6 +9,10 @@ const maskEdge = [parameter('feather', 'Float', 0), parameter('invert', 'Bool', 
 
 export const builtins = {
   box: { params: [parameter('width', 'Length'), parameter('height', 'Length'), parameter('depth', 'Length')], result: 'Mesh' },
+  roundedBox: { params: [
+    parameter('width', 'Length'), parameter('height', 'Length'), parameter('depth', 'Length'),
+    parameter('radius', 'Length'), parameter('steps', 'Int', 3),
+  ], result: 'Mesh' },
   wheel: { params: [parameter('radius', 'Length'), parameter('width', 'Length'), parameter('sides', 'Int', 16)], result: 'Mesh' },
   sphere: { params: [parameter('radius', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   cylinder: { params: [parameter('radius', 'Length'), parameter('height', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },

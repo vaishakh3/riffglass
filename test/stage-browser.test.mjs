@@ -14,6 +14,7 @@ const at = 'point3(-3m, 0.6m, -3m)';
 
 // Each case adds one object to the stage template; its mesh is made by code the page must carry itself.
 const cases = {
+  'rounded edges': [`object3d("extra", roundedBox(1m, 1m, 0.5m, 0.2m).paint("#ff00ff"), ${at})`, ''],
   'raised lettering': [`object3d("extra", Logo.paint("#ff00ff"), ${at})`, 'input Logo: Mesh = textMesh("B8", 1m, 0.2m)'],
   'skeletal clip': [`object3d("extra", Arm, ${at}).playing("wave")`, arm],
   'boolean cut': [`object3d("extra", Cut, ${at})`, 'const Cut = box(1m, 1m, 1m).subtract(sphere(0.6m))'],
@@ -64,6 +65,7 @@ test('a packaged 3D game runs every mesh operation in the page', { skip: !proces
     await page.close();
   }
   // The magenta ball stretched to three times its height covers well over twice the pixels.
+  assert.ok(marked['rounded edges'] > 100, JSON.stringify(marked));
   assert.ok(marked['raised lettering'] > 60, JSON.stringify(marked));
   assert.ok(marked['shape at rest'] > 200, JSON.stringify(marked));
   assert.ok(marked['shape in full'] > 2 * marked['shape at rest'], JSON.stringify(marked));

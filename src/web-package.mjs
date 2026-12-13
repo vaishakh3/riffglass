@@ -87,6 +87,7 @@ const operations = {
   'unwrap.mjs': ['unwrap'],
   'simplify.mjs': ['simplify'],
   'loft.mjs': ['loft'],
+  'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
   'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],

@@ -1,5 +1,6 @@
 import { createCollision3d } from './collision3d.mjs';
 import * as loft from './loft.mjs';
+import * as rounding from './rounded-box.mjs';
 import * as csg from './csg.mjs';
 import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
@@ -11,12 +12,12 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'loft.mjs': ['loftGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
+  'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...loft, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
-  const { loftGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
+export function createCore(collisionFactory = createCollision3d, tools = { ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
+  const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -1435,6 +1436,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
       switch (name) {
         case 'box': return part('box', [a, b, c]);
+        case 'roundedBox': {
+          const size = [a, b, c];
+          const box = part('box', size);
+          if (!(d >= 0 && d <= Math.min(...size) / 2)) fault('RG302', 'The corner radius must be from zero to half the smallest side.', loc);
+          if (!(e >= 1 && e <= 8)) fault('RG302', 'Use 1–8 steps for each half of a rounded corner.', loc);
+          if (!d) return box;
+          charge(12 * (e * 2 + 1) ** 2 >> 3, loc);
+          const { polygons, normals, uvs } = roundedBoxGeometry(size, d, e);
+          return [solid(polygons, { color: defaultColor, uvs, normals, wrapped: true })];
+        }
         case 'wheel':
           if (c < 6 || c > 64) fault('RG302', 'Wheel sides must be between 6 and 64.');
           return part('wheel', [b, a * 2, a * 2], c);
