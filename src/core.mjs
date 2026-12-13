@@ -365,7 +365,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
       return skinPoint(point, bound.get(id), transforms);
     };
-    return mesh.map(({ sides, polygons, uvs, skin, bind, normals: _, ...part }) => {
+    return mesh.map(({ sides, polygons, uvs, skin, bind, normals: _, tangents: _t, ...part }) => {
       const triangles = [];
       const corners = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
@@ -796,12 +796,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   // `turns` says the move is a turn or stretch about the origin, which the moves of a shape then follow.
   // `lean` turns a stored normal the way `move` moves a point; without it stored normals are dropped.
   function transformed(mesh, move, turns = false, lean) {
-    return mesh.map(({ sides, polygons, normals, ...kept }) => {
+    return mesh.map(({ sides, polygons, normals, tangents, ...kept }) => {
       const part = !normals || !lean ? kept : { ...kept, normals: normals.map(face => face.map(normal => {
         const turned = lean(normal);
         const length = Math.hypot(...turned);
         return turned.map(value => Math.round(value / length * 1e5) / 1e5);
       })) };
+      if (tangents && turns && lean) {
+        part.tangents = tangents.map(face => face.map(([x, y, z, hand]) => {
+          const t = move([x, y, z]);
+          const length = Math.hypot(...t);
+          return [...t.map(value => value / length), hand];
+        }));
+      }
       return solid(partPolygons({ ...part, sides, polygons }).map(polygon => polygon.map(move)), !turns || !part.shapes ? part : {
         ...part, shapes: part.shapes.map(shape => ({ ...shape, moves: shape.moves.map(face => face.map(move)) })),
       });
@@ -2195,7 +2202,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (target.some(part => part.skin || part.shapes)) fault('RG302', 'A skinned mesh or one with shapes cannot be raised.', node.loc);
           if (target.some(part => !part.uvs)) fault('RG302', 'raised() needs a mesh with a texture layout, such as a sheet().', node.loc);
           const lift = (u, v) => a * noiseShare(u, v, b, c, d, e);
-          return target.flatMap(({ sides, polygons, normals: _, ...part }) => {
+          return target.flatMap(({ sides, polygons, normals: _, tangents: _t, ...part }) => {
             const rest = partPolygons({ ...part, sides, polygons });
             // Where a face lies level with its texture running along x and z, as a sheet's does, the slope of the
             // noise there gives each corner its normal; elsewhere faces stay flat.
@@ -2380,11 +2387,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (node.name === 'union') {
             // The other mesh is fused into the first part; later parts lose what the fusion already covers.
             if (!target.length) return a;
-            const [{ sides: _, polygons: __, uvs: ___, normals: ____, ...first }, ...rest] = target;
+            const [{ sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...first }, ...rest] = target;
             let fused = cut(target[0]);
             const parts = [];
             for (const part of rest) {
-              const { sides: _s, polygons: _p, uvs: _u, normals: _n, ...base } = part;
+              const { sides: _s, polygons: _p, uvs: _u, normals: _n, tangents: _t, ...base } = part;
               const { triangles } = boolean('subtract', partPolygons(part), fused);
               if (triangles.length > 4096) fault('RG302', 'This union needs more than 4,096 faces in one part. Use simpler shapes.', node.loc);
               if (triangles.length) parts.push(solid(triangles, base));
@@ -2392,7 +2399,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
             return [solid(fused, first), ...parts];
           }
           const parts = target.flatMap(part => {
-            const { sides: _, polygons: __, uvs: ___, normals: ____, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...base } = part;
             const triangles = cut(part);
             return triangles.length ? [solid(triangles, base)] : [];
           });
@@ -2415,7 +2422,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!Number.isFinite(a) || a <= 0 || a > 1) fault('RG302', 'The share of faces to keep must be above 0 and at most 1.', node.loc);
           if (!Number.isFinite(b) || b <= 0 || b > 1000) fault('RG302', 'The tolerance must be above 0m and at most 1000m.', node.loc);
           return target.map(part => {
-            const { sides: _, polygons: __, uvs: ___, normals: ____, ...base } = part;
+            const { sides: _, polygons: __, uvs: ___, normals: ____, tangents: _t, ...base } = part;
             const polygons = partPolygons(part);
             const count = polygons.reduce((sum, polygon) => sum + polygon.length - 2, 0);
             if (count > 4096) fault('RG302', 'simplify() takes parts of up to 4,096 triangles.', node.loc);

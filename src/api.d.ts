@@ -38,6 +38,8 @@ export interface Mesh {
   positions: Float32Array;
   normals: Float32Array;
   uvs?: Float32Array;
+  /** xyz unit tangent and w handedness for each vertex. */
+  tangents?: Float32Array;
   bounds: { min: [number, number, number]; max: [number, number, number] };
   groups: SurfaceGroup[];
 }

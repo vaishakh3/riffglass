@@ -207,8 +207,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     return faded.get(key);
   }
 
-  // Tangents stored in a file follow the layout before its transform; Riffglass takes them from the layout after it.
-  // Under a turned layout the two differ by that turn, so the directions a normal image stores are turned to match.
+  // Rigged or morphed primitives derive a new frame from the deformed
+  // surface. Preserve the pre-transform normal-map direction in that case.
   const spun = new Map();
   function turnedBy(texture, angle) {
     if (!texture || !angle) return texture;
@@ -457,6 +457,13 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           read(primitive.attributes.NORMAL, 'VEC3', [5126], 'normals');
         if (stored && stored.length !== count * 3) fail('The GLB normals do not match its vertices.');
         const leans = stored && [];
+        const vectors = stored && primitive.attributes.TANGENT !== undefined ?
+          read(primitive.attributes.TANGENT, 'VEC4', [5126], 'tangents') : undefined;
+        if (vectors && (vectors.length !== count * 4 || !vectors.every((value, index) =>
+          index % 4 === 3 ? Math.abs(value) === 1 : Number.isFinite(value)))) {
+          fail('The GLB needs a finite tangent with handedness +1 or -1 for each vertex.');
+        }
+        const tangents = vectors && [];
         // Coordinates past 0 to 1 repeat the image when its sampler says so (glTF's default). They are moved and
         // shrunk by whole counts to fit 0 to 1, and the part repeats its images by those counts: the same picture.
         // Under any other wrap, or past 64 repeats, the coordinates stay as they are and each pixel past the image
@@ -570,6 +577,19 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
                 if (!(length > 1e-12) || turned[0] * cross[0] + turned[1] * cross[1] + turned[2] * cross[2] <= 0) return cross.map(value => Math.round(value * 1e5) / 1e5);
                 return turned.map(value => Math.round(value / length * 1e5) / 1e5);
               }));
+              if (tangents) tangents.push(picked.map((item, corner) => {
+                // Tangents follow the linear map, normals the inverse transpose.
+                // Restore a unit perpendicular pair after rounding and mirror w
+                // with the winding when the node has a negative determinant.
+                const [x, y, z, hand] = vectors.slice(item * 4, item * 4 + 4);
+                const along = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z);
+                const n = leans.at(-1)[corner];
+                const projected = along.reduce((sum, value, axis) => sum + value * n[axis], 0) / (n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
+                const t = along.map((value, axis) => value - projected * n[axis]);
+                const length = Math.hypot(...t);
+                if (!(length > 1e-12 && Number.isFinite(length))) fail('A GLB tangent has no direction across its surface.');
+                return [...t.map(value => value / length), determinant < 0 ? -hand : hand];
+              }));
               if (leans.at(-1).some(lean => Math.hypot(lean[0] - cross[0], lean[1] - cross[1], lean[2] - cross[2]) > 1e-3)) curved = true;
             }
             bind?.push(picked.map(item => influence[item]));
@@ -649,7 +669,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
         const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
-        const normalMap = uvs && turnedBy(image(material.normalTexture), primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
+        const normalMap = uvs && turnedBy(image(material.normalTexture), tangents || primitive.attributes.TANGENT === undefined ? 0 : shift[2]);
         const turn = material.normalTexture?.scale ?? 1;
         if (normalMap && !(Number.isFinite(turn) && turn >= 0)) fail('A GLB normal image has a scale that is not zero or more.');
         const normalScale = Math.min(4, turn);
@@ -666,6 +686,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         for (let at = 0; at < polygons.length; at += partTriangles) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
+            ...(tangents && { tangents: tangents.slice(at, at + partTriangles) }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
         }

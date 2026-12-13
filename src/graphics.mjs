@@ -272,6 +272,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
+        ...(part.tangents && { tangents: part.tangents[index] }),
         ...((part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) && { uvs: part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points) }),
       };
     });
@@ -1223,7 +1224,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const indices = [];
     const ranges = [];
     const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
-    const stride = textured ? 17 : 15;
+    const tangentData = textured && mesh.some(part => part.normalMap && part.tangents);
+    const stride = tangentData ? 21 : textured ? 17 : 15;
     // Solid parts come first, so that one draw of the first `solid` indices leaves the see-through ones out.
     let solid = 0;
     for (const part of [...mesh.filter(part => !pane(part)), ...mesh.filter(pane)]) {
@@ -1250,13 +1252,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         for (const [index, point] of face.points.entries()) {
           vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint, ...surface, ...glow);
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
+          if (tangentData) vertices.push(...(face.tangents?.[index] ?? [0, 0, 0, 0]));
         }
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
       }
       range.count = indices.length - range.offset;
       if (!opacity) solid = indices.length;
     }
-    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, solid };
+    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, ...(tangentData && { tangentData }), solid };
   }
 
   function stageInstances(objects, buffer, spinning = false) {
@@ -1369,6 +1372,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
   // How a face's surface runs along its texture's two axes, for a normal map. Taken from the first corner that
   // spans an area both on the surface and in the texture.
   function reliefFrame(points, uvs, part) {
+    if (part.tangents) return {
+      map: part.normalMap, pixels: texturePixels(part.normalMap), strength: part.normalScale, soft: part.soft, repeat: part.normalRepeat,
+    };
     for (let index = 1; index < points.length - 1; index++) {
       const [e1, e2] = [minus(points[index], points[0]), minus(points[index + 1], points[0])];
       const [u1, v1, u2, v2] = [uvs[index][0] - uvs[0][0], uvs[index][1] - uvs[0][1], uvs[index + 1][0] - uvs[0][0], uvs[index + 1][1] - uvs[0][1]];
@@ -1384,17 +1390,28 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
   }
   // Turns a shading normal by the map's value at (u, v). The map's red runs along the texture's u, green against
   // its v (the image's up), blue out of the surface: the tangent space glTF uses.
-  function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod) {
+  function bend(normal, { alongU, alongV, map, pixels, strength, soft }, u, v, lod, stored) {
     readTexel(texel, map, pixels, u, v, soft, lod);
     const [x, y, z] = [(texel[0] / 255 * 2 - 1) * strength, (texel[1] / 255 * 2 - 1) * strength, texel[2] / 255 * 2 - 1];
-    // The two directions across the surface in which u and v grow fastest, square to the shading normal.
-    let tangent = cross(alongV, normal);
-    let other = cross(normal, alongU);
-    const side = Math.sign(dot(alongU, tangent));
-    const size = Math.max(dot(tangent, tangent), dot(other, other));
-    if (!side || !(size > 0)) return;
-    const scale = side / Math.sqrt(size);
-    const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x - other[axis] * scale * y + normal[axis] * z);
+    let tangent, other, scale;
+    if (stored) {
+      // Project the interpolated tangent onto the shading plane. Its
+      // handedness determines which way the green channel points.
+      const lean = dot(normal, stored);
+      tangent = normal.map((value, axis) => stored[axis] - value * lean);
+      const length = Math.hypot(...tangent);
+      if (length < 1e-8) return;
+      other = cross(normal, tangent).map(value => stored[3] < 0 ? -value : value);
+      scale = 1 / length;
+    } else {
+      tangent = cross(alongV, normal);
+      other = cross(normal, alongU);
+      const side = Math.sign(dot(alongU, tangent));
+      const size = Math.max(dot(tangent, tangent), dot(other, other));
+      if (!side || !(size > 0)) return;
+      scale = side / Math.sqrt(size);
+    }
+    const turned = [0, 1, 2].map(axis => tangent[axis] * scale * x + other[axis] * scale * (stored ? y : -y) + normal[axis] * z);
     const length = Math.hypot(...turned);
     if (!(length > 0)) return;
     for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
@@ -1468,7 +1485,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const records = [];
     let nearest;
     let owner;
-    let varying;
+    let varying, basis;
     if (lit) {
       nearest = new Float64Array(width * height).fill(-Infinity);
       owner = new Int32Array(width * height).fill(-1);
@@ -1494,6 +1511,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           owner[index] = record;
           const weight = wa * a[3] + wb * b[3] + wc * c[3];
           for (let slot = 0; slot < 5; slot++) varying[index * 5 + slot] = (wa * a[4 + slot] + wb * b[4 + slot] + wc * c[4 + slot]) / weight;
+          if (a.length > 9) {
+            basis ??= new Float32Array(width * height * 4);
+            for (let slot = 0; slot < 4; slot++) basis[index * 4 + slot] = (wa * a[9 + slot] + wb * b[9 + slot] + wc * c[9 + slot]) / weight;
+          }
         }
       }
     }
@@ -1513,6 +1534,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
           else if (!surface.depthOnly && face.uvs) cameraPoint.push(...face.uvs[index]);
+          if (lit && face.tangents && part.normalMap) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
           if (capture) cameraPoint.push(point[1]);
           return cameraPoint;
         });
@@ -1694,7 +1716,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         // A normal map with its own repeats is read that many times across the part's own.
         const times = record.relief.repeat;
         if (times) tiling = [times * (tiling?.[0] ?? 1), times * (tiling?.[1] ?? 1)];
-        bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map));
+        bend(normal, record.relief, varying[index * 5 + 3], varying[index * 5 + 4], lod(record.relief.map),
+          record.part.tangents && basis.subarray(index * 4, index * 4 + 4));
         tiling = record.part.repeat;
       }
       // A face turned from the sun whose smoothed normal still catches it lies where the lit side ends: the smoothing
@@ -2748,10 +2771,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         readTexel(out, map, texturePixels(map), u, v, part.soft);
       },
       reliefFrame,
-      relief(normal, frame, u, v, part) {
+      relief(normal, frame, u, v, part, stored) {
         const times = frame.repeat;
         tiling = times ? [times * (part.repeat?.[0] ?? 1), times * (part.repeat?.[1] ?? 1)] : part.repeat;
-        bend(normal, frame, u, v, still);
+        bend(normal, frame, u, v, still, stored);
       },
     };
   }

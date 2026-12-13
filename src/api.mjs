@@ -26,9 +26,9 @@ export function openProject(directory) {
     mesh(name) {
       const target = item(name);
       if (target.type !== 'Mesh') throw new Diagnostic('RG404', `${name} is not a model target.`);
-      const { positions, normals, uvs, min, max, groups } = meshBuffers(project.plan(target).value);
+      const { positions, normals, uvs, tangents, min, max, groups } = meshBuffers(project.plan(target).value);
       return {
-        positions, normals, ...(uvs && { uvs }), bounds: { min, max },
+        positions, normals, ...(uvs && { uvs }), ...(tangents && { tangents }), bounds: { min, max },
         groups: groups.map(({ color, key, material, opacity, indices }) => ({
           // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
           color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,

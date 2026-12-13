@@ -75,7 +75,8 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
       const frame = tangentFrames.get(face);
       if (frame) {
         const changed = local.slice();
-        tools.relief(changed, frame, x, y, part);
+        const tangent = face.tangents && [0, 1, 2, 3].map(i => interpolate(face.tangents, corner, u, v, i));
+        tools.relief(changed, frame, x, y, part, tangent);
         normal = orient(changed);
       }
     }

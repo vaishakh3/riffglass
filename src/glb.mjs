@@ -40,6 +40,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const normals = [];
     const uvs = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
     const defaultUv = [0, 0];
+    const storedTangents = new Map();
     const skin = mesh[0]?.skin;
     const joints = skin && [];
     const weighting = skin && [];
@@ -59,12 +60,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
+        + (part.tangents ? ':tangents' : '')
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
         + (part.material?.glass ? `:glass:${JSON.stringify(part.material.glass)}` : '')
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
-        color: part.color, ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
+        color: part.color, ...(part.tangents && { storedBasis: true }), ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale, normalRepeat: part.normalRepeat }),
         ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
         ...(part.material && { material: part.material }), ...(part.opacity && { opacity: part.opacity }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
@@ -81,6 +83,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           const flat = face.uvs?.[index] ?? part.uvs?.[at]?.[index] ?? defaultUv;
           // repeatTextures() is written into the coordinates, which then run past 1; the sampler repeats the image.
           const uv = part.repeat ? [flat[0] * part.repeat[0], flat[1] * part.repeat[1]] : flat;
+          const tangent = part.tangents?.[at][index];
           const bound = skin?.rig && part.bind[at][index];
           const shifts = turned.map(shape => {
             if (!shape) return [[0, 0, 0], [0, 0, 0]];
@@ -88,9 +91,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             return [shape.moves[at][index].map(Math.fround), after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0)];
           });
           const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '')
+            + (tangent ? '/' + tangent.map(Math.fround).join(',') : '')
             + (shifts.length ? '/' + shifts.join(',') : '');
           if (!vertices.has(key)) {
             vertices.set(key, positions.length / 3);
+            if (tangent) storedTangents.set(positions.length / 3, tangent);
             positions.push(...position);
             normals.push(...normal);
             uvs?.push(...uv);
@@ -114,7 +119,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       }
     }
     const Index = vertices.size <= 65535 ? Uint16Array : Uint32Array;
-    const tangents = [...groups.values()].some(group => group.normalMap) && vertexTangents(positions, normals, uvs, [...groups.values()]);
+    const tangents = (storedTangents.size || [...groups.values()].some(group => group.normalMap)) &&
+      vertexTangents(positions, normals, uvs, [...groups.values()], storedTangents);
     return {
       ...(tangents && { tangents }),
       positions: Float32Array.from(positions),
@@ -130,12 +136,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
 
   // glTF tangents for the triangles that carry a normal map: at each point, the direction in which u grows, square to
   // the normal, with w telling whether the image's up (falling v) lies to the left of it or the right.
-  function vertexTangents(positions, normals, uvs, groups) {
+  function vertexTangents(positions, normals, uvs, groups, stored) {
     const count = positions.length / 3;
     const along = new Float64Array(count * 3);
     const up = new Float64Array(count * 3);
-    for (const { normalMap, indices } of groups) {
-      if (!normalMap) continue;
+    for (const { normalMap, indices, storedBasis } of groups) {
+      if (!normalMap || storedBasis) continue;
       for (let at = 0; at < indices.length; at += 3) {
         const [a, b, c] = [indices[at], indices[at + 1], indices[at + 2]];
         const [u1, v1, u2, v2] = [uvs[b * 2] - uvs[a * 2], uvs[b * 2 + 1] - uvs[a * 2 + 1], uvs[c * 2] - uvs[a * 2], uvs[c * 2 + 1] - uvs[a * 2 + 1]];
@@ -152,6 +158,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     }
     const tangents = new Float32Array(count * 4);
     for (let point = 0; point < count; point++) {
+      if (stored.has(point)) {
+        tangents.set(stored.get(point), point * 4);
+        continue;
+      }
       const normal = [0, 1, 2].map(axis => normals[point * 3 + axis]);
       let tangent = [0, 1, 2].map(axis => along[point * 3 + axis]);
       const lean = tangent[0] * normal[0] + tangent[1] * normal[1] + tangent[2] * normal[2];
@@ -306,7 +316,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, opacity } of groups) {
+    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, material, unwrapped, storedBasis, opacity } of groups) {
       // One glTF texture per image and filter: plain images keep sharp texels, smoothTextures() blends them.
       const sampler = (soft ? 1 : 0) + (repeat ? 2 : 0);
       // A normal map with its own repeats runs past its edge, whatever the part's other images do.
@@ -359,7 +369,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         ...((key || !material) && { extras: { ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }) } }),
       });
       primitives.push({
-        attributes: texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped ? { ...attributes, TEXCOORD_0: texcoord, ...(normalMap && { TANGENT: tangent }) } : attributes,
+        attributes: {
+          ...attributes,
+          ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped) && { TEXCOORD_0: texcoord }),
+          ...((normalMap || storedBasis) && { TANGENT: tangent }),
+        },
         indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
         material: materials.length - 1,
         ...(targets && { targets }),

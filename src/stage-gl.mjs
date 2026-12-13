@@ -20,6 +20,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     layout(location=6) in vec2 uv;
     layout(location=7) in vec3 surface;
     layout(location=8) in vec3 glow;
+    layout(location=10) in vec4 basis;
     uniform vec3 eye;
     uniform vec3 forward;
     uniform vec3 right;
@@ -50,6 +51,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     flat out vec3 glowLight;
     flat out vec3 faceNormal;
     out vec3 worldNormal;
+    out vec4 worldTangent;
     out vec3 worldPoint;
     // The same point, taken inside the part of the pixel the triangle covers: at a triangle's edge the plain one can
     // lie beyond it, behind a neighbouring face, in that face's shadow.
@@ -74,6 +76,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       modelScale = scale;
       glowLight = glow;
       worldNormal = n;
+      vec3 along = spinning ? turn(basis.xyz) : basis.xyz;
+      vec2 tangent = yaw * along.xz;
+      worldTangent = vec4(tangent.x, along.y, tangent.y, basis.w);
       faceNormal = n;
       worldPoint = world;
       coveredPoint = world;
@@ -150,6 +155,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     flat in vec3 glowLight;
     flat in vec3 faceNormal;
     in vec3 worldNormal;
+    in vec4 worldTangent;
     in vec3 worldPoint;
     centroid in vec3 coveredPoint;
     in float viewDepth;
@@ -598,16 +604,23 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 n = varyingNormals ? normalize(worldNormal) : normalize(faceNormal);
       vec3 plain = n;
       if (normalScale > 0.0) {
-        // Mirrors bend() in graphics.mjs: the texture's axes across the surface come from screen-space changes.
+        // Mirrors bend() in graphics.mjs. Imported tangents can differ
+        // from derivatives even for identical positions and UVs.
         vec3 dx = dFdx(worldPoint), dy = dFdy(worldPoint);
-        vec3 crossY = cross(dy, n), crossX = cross(n, dx);
-        vec3 tangent = crossY * sx.x + crossX * sy.x;
-        vec3 other = crossY * sx.y + crossX * sy.y;
+        vec3 tangent, other;
+        if (dot(worldTangent.xyz, worldTangent.xyz) > 0.0) {
+          tangent = worldTangent.xyz - n * dot(n, worldTangent.xyz);
+          other = cross(n, tangent) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
+        } else {
+          vec3 crossY = cross(dy, n), crossX = cross(n, dx);
+          tangent = crossY * sx.x + crossX * sy.x;
+          other = -crossY * sx.y - crossX * sy.y;
+        }
         float size = max(dot(tangent, tangent), dot(other, other));
-        if (size > 0.0) {
+        if (size > 1e-16) {
           vec3 value = readAt(normalMap, texcoord * normalTiling, sx * normalTiling, sy * normalTiling).xyz * 2.0 - 1.0;
           float scale = inversesqrt(size);
-          n = normalize(tangent * scale * value.x * normalScale - other * scale * value.y * normalScale + n * value.z);
+          n = normalize(tangent * scale * value.x * normalScale + other * scale * value.y * normalScale + n * value.z);
         }
       }
       vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
@@ -1337,7 +1350,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       cache.set(mesh, value);
       return value;
     }
-    const { vertices: packed, indices, ranges, stride, textured, solid } = graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, ranges, stride, textured, tangentData, solid } = graphics.stageGeometry(mesh);
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
@@ -1356,6 +1369,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (textured) {
       gl.enableVertexAttribArray(6);
       gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, 60);
+    }
+    if (tangentData) {
+      gl.enableVertexAttribArray(10);
+      gl.vertexAttribPointer(10, 4, gl.FLOAT, false, stride * 4, 68);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);

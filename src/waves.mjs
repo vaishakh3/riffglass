@@ -4,7 +4,7 @@
 // each drop is laid on it at its start, a wake along its path, and the grid's edges are walls the water bounces off.
 // Keep the last two heights and a bounded set of earlier pairs. A seek restores the closest pair at or before its target.
 // Self-contained, so the WebGL delivery page can run it on the mesh at rest instead of receiving every frame's points.
-export function waveMesh({ waves, polygons, center, normals: _, shapes: __, shapeClips: ___, ...part }, seconds, context = waveMesh) {
+export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, shapes: __, shapeClips: ___, ...part }, seconds, context = waveMesh) {
   const flat = polygons.every(polygon => polygon.every(point => Math.abs(point[1] - polygon[0][1]) < 1e-9) &&
     (polygon[1][2] - polygon[0][2]) * (polygon[2][0] - polygon[0][0]) - (polygon[1][0] - polygon[0][0]) * (polygon[2][2] - polygon[0][2]) > 0);
   const low = [Infinity, Infinity, Infinity];
