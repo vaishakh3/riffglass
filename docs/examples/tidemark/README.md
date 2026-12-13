@@ -71,3 +71,5 @@ The 12-second cut runs at 24 fps. It contains 288 frames and 576,000 stereo samp
 | `blades.glb` | Rotor, with its origin at the hub |
 
 From the repository root, `node --test test/tidemark.test.mjs` checks gate and penalty logic, the race, replay checkpoints, 576 line-of-sight samples against the gate frames and posts, the wave path, package size and the five GLBs with the Khronos validator.
+
+Run `npm run verify:tidemark -- --chrome "$RIFFGLASS_CHROME" --pictures` from the repository root to drive the exported HTML offline. It presses the keys, downloads the browser recording, captures and replays the download, and compares both channels of every played Web Audio buffer with the take. The report and optional screenshots go to `build/tidemark/`. The clock is simulated. This test measures correctness only.
