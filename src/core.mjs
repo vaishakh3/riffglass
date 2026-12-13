@@ -811,6 +811,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     for (let first = 0; first < count; first++) for (let second = first + 2; second < count; second++) {
       if (first === 0 && second === count - 1) continue;
       const [a, b, c, d] = [points[first], points[(first + 1) % count], points[second], points[(second + 1) % count]];
+      // Orientations alone cannot tell two disjoint collinear spans from overlapping edges.
+      if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) ||
+          Math.max(a[1], b[1]) < Math.min(c[1], d[1]) || Math.max(c[1], d[1]) < Math.min(a[1], b[1])) continue;
       if (turn(a, b, c) * turn(a, b, d) <= 0 && turn(c, d, a) * turn(c, d, b) <= 0) {
         fault('RG302', `${what} profile crosses itself between edges ${first + 1} and ${second + 1}.`);
       }

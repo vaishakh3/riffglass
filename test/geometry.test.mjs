@@ -57,6 +57,21 @@ test('extrudes a concave profile into a closed solid with the profile area times
   assert.deepEqual([report.issues.numErrors, report.issues.numWarnings], [0, 0], JSON.stringify(report.issues.messages));
 });
 
+test('separated collinear edges can bound a notch, but touching and overlapping edges cannot', () => {
+  // Reflect the axes, windings and slopes to avoid relying on a horizontal edge test.
+  const notch = [[0, 0], [4, 0], [4, 3], [3, 3], [3, 1], [1, 1], [1, 3], [0, 3]];
+  const outline = points => '[' + points.map(([x, y]) => `point2(${x}m, ${y}m)`).join(', ') + ']';
+  for (const points of [notch, notch.map(([x, y]) => [y, x]), notch.map(([x, y]) => [x, y + x])]) {
+    const { volume, open } = measure(mesh(`extrude(${outline(points)}, 2m)`));
+    near(volume, 16);
+    assert.equal(open, 0);
+  }
+  for (const bottom of [[[2, 0]], [[3, 0], [1, 0]]]) {
+    const touching = [...notch.slice(0, 4), ...bottom, ...notch.slice(6)];
+    assert.throws(() => mesh(`extrude(${outline(touching)}, 1m)`), /crosses itself/);
+  }
+});
+
 test('revolves a profile about Y into a closed solid, including points on the axis', () => {
   // A cone: the 64-gon volume is (1/3)·h·area of the inscribed polygon.
   const cone = measure(mesh('revolve([point2(0m, 0m), point2(1m, 0m), point2(0m, 2m)], 64)'));
