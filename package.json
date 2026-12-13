@@ -28,6 +28,7 @@
     "benchmark:slant": "node benchmarks/slant.mjs",
     "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
+    "benchmark:atelier": "node benchmarks/atelier.mjs",
     "benchmark:court": "node benchmarks/court.mjs",
     "verify:tidemark": "node benchmarks/tidemark-play.mjs",
     "benchmark:session": "node benchmarks/game-session.mjs",
@@ -53,6 +54,8 @@
     "axe-core": "4.10.3",
     "gltf-validator": "2.0.0-dev.3.10",
     "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.31",
+    "three-mesh-bvh": "0.10.1",
     "vscode-jsonrpc": "10.0.2"
   },
   "optionalDependencies": {
