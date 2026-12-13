@@ -1,0 +1,182 @@
+[
+  {
+    "sky": "striped sky",
+    "roughness": 0.1,
+    "meanRGB": 2.51325,
+    "median": 2,
+    "p95": 12,
+    "over2": 0.488725,
+    "over8": 0.0799,
+    "worst": 110
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.2,
+    "meanRGB": 2.5405083333333334,
+    "median": 2,
+    "p95": 12,
+    "over2": 0.4693,
+    "over8": 0.076175,
+    "worst": 115
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.3,
+    "meanRGB": 2.7745416666666665,
+    "median": 3,
+    "p95": 12,
+    "over2": 0.553525,
+    "over8": 0.067375,
+    "worst": 103
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.425,
+    "meanRGB": 2.242783333333333,
+    "median": 1,
+    "p95": 12,
+    "over2": 0.402875,
+    "over8": 0.06655,
+    "worst": 88
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.5,
+    "meanRGB": 2.2874583333333334,
+    "median": 2,
+    "p95": 12,
+    "over2": 0.410575,
+    "over8": 0.06555,
+    "worst": 88
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.6,
+    "meanRGB": 2.2790416666666666,
+    "median": 2,
+    "p95": 12,
+    "over2": 0.402075,
+    "over8": 0.06395,
+    "worst": 88
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.75,
+    "meanRGB": 2.1025666666666667,
+    "median": 1,
+    "p95": 9,
+    "over2": 0.385975,
+    "over8": 0.061675,
+    "worst": 88
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 0.9,
+    "meanRGB": 1.9220333333333333,
+    "median": 1,
+    "p95": 9,
+    "over2": 0.381425,
+    "over8": 0.0604,
+    "worst": 88
+  },
+  {
+    "sky": "striped sky",
+    "roughness": 1,
+    "meanRGB": 1.8850416666666667,
+    "median": 0,
+    "p95": 9,
+    "over2": 0.38,
+    "over8": 0.0604,
+    "worst": 88
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.1,
+    "meanRGB": 1.7592083333333333,
+    "median": 1,
+    "p95": 22,
+    "over2": 0.320325,
+    "over8": 0.060625,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.2,
+    "meanRGB": 2.0989333333333335,
+    "median": 1,
+    "p95": 22,
+    "over2": 0.36605,
+    "over8": 0.0838,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.3,
+    "meanRGB": 1.7323,
+    "median": 1,
+    "p95": 18,
+    "over2": 0.31605,
+    "over8": 0.062675,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.425,
+    "meanRGB": 1.7919583333333333,
+    "median": 1,
+    "p95": 20,
+    "over2": 0.3366,
+    "over8": 0.0612,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.5,
+    "meanRGB": 1.912875,
+    "median": 1,
+    "p95": 22,
+    "over2": 0.358375,
+    "over8": 0.062325,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.6,
+    "meanRGB": 2.146075,
+    "median": 2,
+    "p95": 22,
+    "over2": 0.4149,
+    "over8": 0.067275,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.75,
+    "meanRGB": 2.55155,
+    "median": 2,
+    "p95": 21,
+    "over2": 0.445925,
+    "over8": 0.107575,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 0.9,
+    "meanRGB": 2.824866666666667,
+    "median": 2,
+    "p95": 22,
+    "over2": 0.454125,
+    "over8": 0.131575,
+    "worst": 177
+  },
+  {
+    "sky": "photographed sky file",
+    "roughness": 1,
+    "meanRGB": 3.0757083333333335,
+    "median": 2,
+    "p95": 22,
+    "over2": 0.48165,
+    "over8": 0.154375,
+    "worst": 177
+  }
+]

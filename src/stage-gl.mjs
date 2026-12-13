@@ -338,6 +338,10 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       vec2 at = vec2(abs(d.x) + abs(d.z) < 1e-6 ? 0.5 : atan(d.x, -d.z) / 6.283185307179586 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
       return skyLight * (level < 0.0 ? textureLod(skyMatte, at, 0.0).rgb : textureLod(skyImage, at, level).rgb);
     }
+    vec3 environment(vec3 ray, vec3 n, float roughness) {
+      float alpha = roughness * roughness;
+      return skyAt(normalize(mix(ray, n, alpha * alpha)), shineLevel(roughness));
+    }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
     float spotSolid(int i, vec3 point, vec3 normal);
     float spotOpen(int i, vec3 point, vec3 normal) {
@@ -623,7 +627,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           coatRough = min(1.0, max(coat.y, 0.045) + curve);
           vec2 fittedCoat = texture(skyShine, vec2(coatRough, coatView)).rg;
           vec3 ray = reflect(-toEye, plain);
-          vec3 env = imaged ? skyAt(ray, shineLevel(coatRough)) : grounded
+          vec3 env = imaged ? environment(ray, plain, coatRough) : grounded
             ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp(ray.y / max(coatRough, 0.05), -1.0, 1.0)) : skyLight;
           coatLight = env * (0.04 * fittedCoat.x + fittedCoat.y) * seen;
         }
@@ -636,7 +640,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
-        vec3 shine = imaged ? skyAt(2.0 * dot(n, toEye) * n - toEye, shineLevel(roughness)) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
+        vec3 shine = imaged ? environment(reflect(-toEye, n), n, roughness) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
         if ((glassy == 2 || glassy == 4) && mirrorRipple >= 0.0 && drift.w >= 0.0) {
           // Three.js's Water: four reads of one normal image, each at its own size and drift, make the fine surface;
           // the mirror's picture is read pushed aside by its lean. The mesh's own lean (its waves) is added to it.

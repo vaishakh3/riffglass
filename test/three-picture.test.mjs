@@ -222,7 +222,7 @@ const cases = [
   ['a close view of metal at 0.5 roughness under a striped sky', { HEAD: 'input clouds: Texture = stripes(64, 4, "#ffffff", "#202020")', SURFACE: '.material(1, 0.5)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 6, over8: 0.15 }],
   ['a close view of metal at 0.75 roughness under a striped sky', { HEAD: 'input clouds: Texture = stripes(64, 4, "#ffffff", "#202020")', SURFACE: '.material(1, 0.75)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 6, over8: 0.15 }],
   // A photographed sky with a sun about 7,000 times white (Kloofendal 48d Partly Cloudy, Poly Haven, CC0, shrunk to
-  // 256 by 128). Rough metal agrees least: Three.js keeps more contrast across the ball at high roughness.
+  // 256 by 128). Its concentrated sun is sensitive to both lobe width and lookup direction.
   ['matte paint under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '', VIEW: 'perspective(point3(4m, 3m, 5m), point3(0m, 0.3m, 0m), 40deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 2, over8: 0.08 }],
   ['a close view of metal at 0.3 roughness under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '.material(1, 0.3)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 3, over8: 0.18 }],
   ['a close view of metal at 0.75 roughness under a photographed sky file', { FILE: photographed, HEAD: 'input clouds: Texture = skyFile("sky.hdr")', SURFACE: '.material(1, 0.75)', VIEW: 'perspective(point3(2.9m, 1.3m, 2.5m), point3(1.2m, 0.5m, 0.6m), 32deg)', SUN: '0', SKY: '1', LOOK: '.withSkyImage(clouds, 1).graded(1, "aces")' }, { median: 7, over8: 0.4 }],
@@ -249,11 +249,30 @@ test('lit frames match Three.js renders of the same scene', { skip: !process.env
     const frame = scene(t, values);
     const result = compare(frame, await threeFrame(page, frame), values.SURFACE.includes('.clearcoat('));
     report.push({ name, ...result });
-    for (const [key, limit] of Object.entries(limits)) {
+    for (const [key, limit] of Object.entries({ ...limits, meanRGB: 4 })) {
       assert.ok(result[key] <= limit, `${name}: ${key} is ${result[key]} (limit ${limit}); ${JSON.stringify(result)}`);
     }
   }
   if (process.env.RIFFGLASS_PICTURE_REPORT) writeFileSync(process.env.RIFFGLASS_PICTURE_REPORT, `${JSON.stringify(report, null, 2)}\n`);
+});
+
+// A slower sweep for changes to the image-lighting kernel. Keep both the
+// nearly polished and fully rough limits, with intermediate values off the mip knots.
+test('stripes and a photographed sky light metal across the roughness range', {
+  skip: !process.env.RIFFGLASS_CHROME || !process.env.RIFFGLASS_SKY_REPORT,
+}, async t => {
+  const page = await open(t);
+  const report = [];
+  for (const sky of ['striped sky', 'photographed sky file']) {
+    const [, base] = cases.find(([name]) => name === `a close view of metal at 0.3 roughness under a ${sky}`);
+    for (const roughness of [0.1, 0.2, 0.3, 0.425, 0.5, 0.6, 0.75, 0.9, 1]) {
+      const frame = scene(t, { ...base, SURFACE: `.material(1, ${roughness})` });
+      const result = compare(frame, await threeFrame(page, frame));
+      report.push({ sky, roughness, ...result });
+      assert.ok(result.meanRGB <= 4, `${sky} at ${roughness} has mean RGB difference ${result.meanRGB}`);
+    }
+  }
+  writeFileSync(process.env.RIFFGLASS_SKY_REPORT, `${JSON.stringify(report, null, 2)}\n`);
 });
 
 // The same GLB read by Riffglass's importer and by Three.js's GLTFLoader: stored normals, a paint image, and normal,

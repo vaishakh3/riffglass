@@ -383,7 +383,7 @@ Mean absolute error across all RGB channels at 1280 × 720, including edges, in 
 ## Clear coat and environment lighting
 
 ```sh
-RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_PICTURE_REPORT=/tmp/picture-errors.json node --test test/three-picture.test.mjs
+RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_PICTURE_REPORT=/tmp/picture-errors.json RIFFGLASS_SKY_REPORT=/tmp/sky-errors.json node --test test/three-picture.test.mjs
 ```
 
 The [25-view report](r187-picture-errors.json) compares the software renderer with Three.js r187 on Chromium 159, Linux, SwiftShader. Each comparison uses all 40,000 pixels of a 200 × 200 picture. Mean error is the absolute difference per sRGB channel on a 0–255 scale. Other statistics use the largest channel difference per pixel. The two clear coat cases include that full histogram and use Three.js `MeshPhysicalMaterial`.
@@ -392,9 +392,15 @@ The [25-view report](r187-picture-errors.json) compares the software renderer wi
 | --- | ---: | ---: | ---: | ---: |
 | Coated metal, sun, point and spot lights | 0.079 | 0 | 0.195% | 220 |
 | Coated glowing paint, ACES | 0.048 | 0 | 0.0875% | 223 |
-| Metal with roughness 0.75, photographed sky | 6.225 | 29 | 32.810% | 175 |
+| Matte paint, photographed sky | 1.871 | 9 | 5.050% | 169 |
+| Metal with roughness 0.3, photographed sky | 1.732 | 18 | 6.268% | 177 |
+| Metal with roughness 0.75, photographed sky | 2.552 | 21 | 10.758% | 177 |
 
-24 of the 25 fixtures meet the proposed mean error budget of four. Photographed environment lighting on rough metal misses it. A zero p95 can hide large errors at individual silhouettes. The GLB test separately loads a coated, textured sphere with Three.js GLTFLoader and Riffglass, including a check that the extension survives. These are limited picture tests, with no timing or artistic preference measurement.
+All 25 fixtures meet the mean error budget of four. The largest mean was 2.775 on a close-up of metal at 0.3 roughness under stripes. The [previous report](https://github.com/vaishakh3/riffglass/blob/897b413/docs/benchmarks/r187-picture-errors.json) had one miss. Replacing the fitted Gaussian with a projected GGX filter and accounting for the shift in reflected direction brought rough metal under the photographed sky from 6.225 to 2.552. In the same scene, matte paint moved from 1.058 to 1.871.
+
+The [roughness sweep](r187-sky-errors.json) renders two of those environments at nine values from 0.1 through 1, including five overlapping views from the main report. [Analytic checks](../../test/environment.test.mjs) separately cover a uniform field, a one-pixel source at the longitude seam, a linear sky with a closed-form irradiance and a full half-vector sum.
+
+A zero p95 can hide large errors at individual silhouettes. The GLB test separately loads a coated, textured sphere with Three.js GLTFLoader and Riffglass, including a check that the extension survives. These are limited picture tests, with no timing or artistic preference measurement.
 
 ## Aperture reconstruction
 

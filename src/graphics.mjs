@@ -2201,175 +2201,159 @@ export function createGraphics(shapeFilmText, skyTable) {
     return { ...frame, depths, lit };
   }
 
-  // A sky image as light for shine: level 0 is the image itself, for a mirror; each level below it is half the size
-  // and blurred by angle on the sphere (a Gaussian of `spread[k]` radians), so a rough surface sees a round, soft
-  // sky rather than enlarged texels. The last level, at least 8 by 4, takes the blur of the roughest surface.
-  // `byRoughness` gives the level to read for roughness 0, 1/16, … 1. stage-gl.mjs uploads the same levels and table.
+  // Average linear radiance over the exact angular extent of each destination
+  // cell. Row weights are spherical strip areas. Fractional overlaps preserve
+  // bright sources in the last column and row of odd-sized HDR inputs.
+  function skyReduce(from, width, height) {
+    if (width === from.width && height === from.height) return from;
+    function spans(n, count, lat) {
+      const boundary = x => lat ? -Math.cos(Math.PI * x / n) : x;
+      return Array.from({ length: count }, (_, i) => {
+        const lo = i * n / count, hi = (i + 1) * n / count;
+        const start = Math.floor(lo), total = boundary(hi) - boundary(lo);
+        const weights = new Float64Array(Math.ceil(hi) - start);
+        for (let j = 0; j < weights.length; j++) {
+          const at = start + j;
+          weights[j] = (boundary(Math.min(at + 1, hi)) - boundary(Math.max(at, lo))) / total;
+        }
+        return { start, weights };
+      });
+    }
+    const xs = spans(from.width, width, false), ys = spans(from.height, height, true);
+    const pixels = new Float32Array(width * height * 4).fill(1);
+    for (let y = 0; y < height; y++) {
+      const row = ys[y], vertical = row.weights;
+      for (let x = 0; x < width; x++) {
+        const column = xs[x], horizontal = column.weights;
+        let r = 0, g = 0, b = 0;
+        for (let j = 0; j < vertical.length; j++) {
+          let at = ((row.start + j) * from.width + column.start) * 4;
+          for (let i = 0; i < horizontal.length; i++, at += 4) {
+            const weight = horizontal[i] * vertical[j];
+            r += weight * from.pixels[at];
+            g += weight * from.pixels[at + 1];
+            b += weight * from.pixels[at + 2];
+          }
+        }
+        const to = (y * width + x) * 4;
+        pixels[to] = r;
+        pixels[to + 1] = g;
+        pixels[to + 2] = b;
+      }
+    }
+    return { width, height, pixels };
+  }
+
+  // Split-sum image lighting. For view along the normal, cos²(half angle)
+  // equals (1 + N·L) / 2. In a normalized GGX integral the remaining weight
+  // is the projected lobe times the solid angle of the source texel. At
+  // roughness one this becomes ordinary cosine-weighted diffuse irradiance.
+  function skyIntegral(from, width, height, roughness) {
+    const { width: across, height: down, pixels: source } = from;
+    const pixels = new Float32Array(width * height * 4).fill(1);
+    const alpha = roughness * roughness;
+    const alpha2 = alpha * alpha;
+    const reach = Math.min(Math.PI / 2, 9 * alpha);
+    const edge = Math.cos(reach);
+    // A source row covers a whole number of samples per output column.
+    // Only their relative longitude enters the kernel. Compute it once per
+    // latitude pair and advance the same window around the entire sphere.
+    const step = across / width;
+    const longitude = new Float64Array(across);
+    const middle = across >> 1, shift = step % 2 ? 0 : 0.5;
+    for (let i = 0; i < across; i++) longitude[i] = Math.cos((i - middle + shift) * tau / across);
+    const weights = new Float64Array(across);
+    const sums = new Float64Array(width * 3);
+    for (let row = 0; row < height; row++) {
+      sums.fill(0);
+      let total = 0;
+      const tilt = (row + 0.5) * Math.PI / height;
+      const top = Math.max(0, Math.floor((tilt - reach) * down / Math.PI));
+      const bottom = Math.min(down, Math.ceil((tilt + reach) * down / Math.PI));
+      for (let r = top; r < bottom; r++) {
+        const other = (r + 0.5) * Math.PI / down;
+        const area = Math.sin(other);
+        const near = Math.cos(tilt) * Math.cos(other);
+        const far = Math.sin(tilt) * area;
+        const bound = (edge - near) / far;
+        if (bound >= 1) continue;
+        const angle = bound <= -1 ? Math.PI : Math.acos(bound);
+        const radius = angle * across / tau;
+        const left = Math.max(-middle, Math.ceil(-radius - shift));
+        const right = Math.min(across - middle - 1, Math.floor(radius - shift));
+        const count = right - left + 1;
+        if (count <= 0) continue;
+        for (let i = 0; i < count; i++) {
+          const cosine = Math.max(0, near + far * longitude[middle + left + i]);
+          const d = 1 - cosine + alpha2 * (1 + cosine);
+          total += weights[i] = cosine * area / (d * d);
+        }
+        const line = r * across * 4, end = line + across * 4;
+        for (let x = 0; x < width; x++) {
+          let at = line + (x * step + (step >> 1) + left) * 4;
+          if (at < line) at += across * 4;
+          let red = 0, green = 0, blue = 0;
+          for (let i = 0; i < count; i++, at += 4) {
+            if (at >= end) at = line;
+            const w = weights[i];
+            red += source[at] * w;
+            green += source[at + 1] * w;
+            blue += source[at + 2] * w;
+          }
+          sums[x * 3] += red;
+          sums[x * 3 + 1] += green;
+          sums[x * 3 + 2] += blue;
+        }
+      }
+      for (let x = 0; x < width; x++) {
+        const i = (row * width + x) * 4;
+        pixels[i] = sums[3 * x] / total;
+        pixels[i + 1] = sums[3 * x + 1] / total;
+        pixels[i + 2] = sums[3 * x + 2] / total;
+      }
+    }
+    return { width, height, pixels };
+  }
+
+  // The mirror stays at full resolution. Space the other roughnesses more
+  // closely at the sharp end and share every filtered map with WebGL.
   const skyLevelCache = new WeakMap();
   function skyLevels(texture) {
     if (skyLevelCache.has(texture)) return skyLevelCache.get(texture);
-    const base = texture.rgbe !== undefined ? skyLightPixels(texture) : Float32Array.from(texturePixels(texture), (code, at) => at % 4 === 3 ? 1 : lightOf[code]);
-    const boxes = [{ width: texture.width, height: texture.height, pixels: base }];
-    while (boxes.at(-1).width > 1 || boxes.at(-1).height > 1) {
-      const from = boxes.at(-1);
-      const [width, height] = [Math.max(1, from.width >> 1), Math.max(1, from.height >> 1)];
-      const pixels = new Float32Array(width * height * 4).fill(1);
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const [x1, y1] = [Math.min(from.width - 1, x * 2 + 1), Math.min(from.height - 1, y * 2 + 1)];
-          const [x0, y0] = [Math.min(x * 2, x1), Math.min(y * 2, y1)];
-          for (let channel = 0; channel < 3; channel++) {
-            pixels[(y * width + x) * 4 + channel] = (from.pixels[(y0 * from.width + x0) * 4 + channel] + from.pixels[(y0 * from.width + x1) * 4 + channel]
-              + from.pixels[(y1 * from.width + x0) * 4 + channel] + from.pixels[(y1 * from.width + x1) * 4 + channel]) / 4;
-          }
-        }
-      }
-      boxes.push({ width, height, pixels });
-    }
-    let count = 1;
-    while (texture.width >> count >= 8 && texture.height >> count >= 4) count++;
-    const spread = Array.from({ length: count }, (_, level) => level ? 2 * Math.PI / (texture.width >> level) : 0);
-    if (count > 1) spread[count - 1] = Math.max(spread[count - 1], skySpread(1));
-    const levels = [boxes[0]];
-    for (let level = 1; level < count; level++) {
-      const [width, height, sigma] = [texture.width >> level, texture.height >> level, spread[level]];
-      const from = boxes.findLast(box => box.width >= Math.min(texture.width, width * 2)) ?? boxes[0];
-      // Each source texel's direction and the patch of sky it covers, then each output texel's weighted sum.
-      const [across, down, source] = [from.width, from.height, from.pixels];
-      const ways = new Float32Array(across * down * 4);
-      for (let row = 0; row < down; row++) {
-        const tilt = (row + 0.5) / down * Math.PI;
-        for (let column = 0; column < across; column++) {
-          const turn = ((column + 0.5) / across - 0.5) * 2 * Math.PI;
-          ways.set([Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn), Math.sin(tilt)], (row * across + column) * 4);
-        }
-      }
-      const pixels = new Float32Array(width * height * 4).fill(1);
-      const [reach, sharpness] = [3 * sigma, 1 / (sigma * sigma)];
-      const rows = Math.ceil(reach / Math.PI * down) + 1;
-      for (let row = 0; row < height; row++) {
-        const tilt = (row + 0.5) / height * Math.PI;
-        const centre = Math.floor(tilt / Math.PI * down);
-        const top = Math.max(0, centre - rows), bottom = Math.min(down - 1, centre + rows);
-        // For each source row, how far across the window reaches: the turn at which a texel there is `reach` away.
-        const halves = new Int32Array(bottom - top + 1);
-        for (let r = top; r <= bottom; r++) {
-          const other = (r + 0.5) / down * Math.PI;
-          const spread = (Math.cos(reach) - Math.cos(tilt) * Math.cos(other)) / Math.max(1e-9, Math.sin(tilt) * Math.sin(other));
-          halves[r - top] = spread <= -1 ? across : spread >= 1 ? 1 : Math.ceil(Math.acos(spread) / (2 * Math.PI) * across) + 1;
-        }
-        // The weight of a source texel depends on its row and its turn from the output texel; with a whole number of
-        // source columns to each output column, that turn repeats, so each row's weights are worked out once.
-        const ratio = across / width;
-        const table = Number.isInteger(ratio) && Array.from(halves, (half, index) => {
-          const other = (top + index + 0.5) / down * Math.PI;
-          const [near, far] = [Math.cos(tilt) * Math.cos(other), Math.sin(tilt) * Math.sin(other)];
-          const length = Math.min(half * 2 + 1, across), span = length >> 1;
-          return Float64Array.from({ length }, (_, step) => {
-            const turn = (step - span + 0.5 - ratio / 2 + Math.floor(ratio / 2)) / across * 2 * Math.PI;
-            return Math.exp((near + far * Math.cos(turn) - 1) * sharpness) * Math.sin(other);
-          });
-        });
-        for (let column = 0; column < width; column++) {
-          const turn = ((column + 0.5) / width - 0.5) * 2 * Math.PI;
-          const x = Math.sin(tilt) * Math.sin(turn), y = Math.cos(tilt), z = -Math.sin(tilt) * Math.cos(turn);
-          const middle = Math.floor((column + 0.5) / width * across);
-          let red = 0, green = 0, blue = 0, total = 0;
-          for (let r = top; r <= bottom; r++) {
-            const line = r * across;
-            if (table) {
-              const weights = table[r - top];
-              const span = weights.length >> 1;
-              for (let step = 0; step < weights.length; step++) {
-                const c = middle - span + step;
-                const at = (line + (c < 0 ? c + across : c >= across ? c - across : c)) * 4;
-                const weight = weights[step];
-                red += source[at] * weight;
-                green += source[at + 1] * weight;
-                blue += source[at + 2] * weight;
-                total += weight;
-              }
-              continue;
-            }
-            const half = halves[r - top];
-            const first = half * 2 + 1 >= across ? 0 : middle - half, last = half * 2 + 1 >= across ? across - 1 : middle + half;
-            for (let c = first; c <= last; c++) {
-              const at = (line + (c < 0 ? c + across : c >= across ? c - across : c)) * 4;
-              const weight = Math.exp((x * ways[at] + y * ways[at + 1] + z * ways[at + 2] - 1) * sharpness) * ways[at + 3];
-              red += source[at] * weight;
-              green += source[at + 1] * weight;
-              blue += source[at + 2] * weight;
-              total += weight;
-            }
-          }
-          const at = (row * width + column) * 4;
-          pixels[at] = red / total;
-          pixels[at + 1] = green / total;
-          pixels[at + 2] = blue / total;
-        }
-      }
-      levels.push({ width, height, pixels });
+    const { width, height } = texture;
+    const pixels = texture.rgbe !== undefined ? skyLightPixels(texture) :
+      Float32Array.from(texturePixels(texture), (code, at) => at % 4 === 3 ? 1 : lightOf[code]);
+    const base = { width, height, pixels };
+    const levels = [base];
+    let last = 0;
+    while (width >> (last + 1) >= 8 && height >> (last + 1) >= 4) last++;
+    let grid = base;
+    for (let level = 1; level <= last; level++) {
+      const w = width >> level, h = height >> level;
+      const roughness = 1 - Math.sqrt(1 - level / last);
+      const across = w * Math.max(1, Math.floor(Math.min(64, width) / w));
+      const down = Math.max(h, Math.min(32, height));
+      grid = skyReduce(across <= grid.width && down <= grid.height ? grid : base, across, down);
+      levels.push(skyIntegral(grid, w, h, roughness));
     }
     const byRoughness = Float32Array.from({ length: 17 }, (_, step) => {
-      const want = skySpread(step / 16);
-      if (count === 1 || want <= 0) return 0;
-      if (want <= spread[1]) return want / spread[1];
-      for (let level = 1; level < count - 1; level++) {
-        if (want <= spread[level + 1]) return level + Math.log(want / spread[level]) / Math.log(spread[level + 1] / spread[level]);
-      }
-      return count - 1;
+      const roughness = step / 16;
+      return last * roughness * (2 - roughness);
     });
-    const result = { levels, byRoughness };
+    const glow = skyIntegral(skyReduce(base, 32, 16), 16, 8, 1);
+    const result = { levels, byRoughness, glow };
     skyLevelCache.set(texture, result);
     return result;
   }
-  // The angle, in radians, over which a surface of this roughness spreads its mirrored view of the sky. Fitted to
-  // Three.js r187 (PMREM) on mirror balls at roughness 0.15 to 0.75 under striped, noisy and HDR skies.
-  function skySpread(roughness) {
-    return Math.min(0.6, 1.6 * roughness * roughness);
+
+  function skyGlow(texture) {
+    return skyLevels(texture).glow;
   }
 
   // How much of an even white sky a surface reflects in its shine, as [scale on the base reflectance, added amount],
   // on a 16 by 16 grid of roughness by cosine to the eye. Each cell integrates the same lobe direct() uses, so sky
   // and lamp light agree; an analytic fit used before this read up to a fifth low.
   let reflected = skyTable;
-  // The light a sky image sheds on matte paint facing each of 16 by 8 directions: every texel of a small copy of the
-  // image, weighted by how squarely the paint faces it and by the patch of sky the texel covers.
-  const glowCache = new WeakMap();
-  function skyGlow(texture) {
-    if (!glowCache.has(texture)) {
-      const levels = mipLevels(texture, true);
-      const from = levels.find(level => level.width <= 32 && level.height <= 16) ?? levels.at(-1);
-      const patches = [];
-      for (let row = 0; row < from.height; row++) {
-        const tilt = (row + 0.5) / from.height * Math.PI;
-        for (let column = 0; column < from.width; column++) {
-          const turn = ((column + 0.5) / from.width - 0.5) * 2 * Math.PI;
-          const at = (row * from.width + column) * 4;
-          patches.push([Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn), Math.sin(tilt),
-            ...[0, 1, 2].map(channel => texture.rgbe !== undefined ? from.pixels[at + channel] : lightOf[from.pixels[at + channel]])]);
-        }
-      }
-      const [width, height] = [16, 8];
-      const pixels = new Float32Array(width * height * 4).fill(1);
-      for (let row = 0; row < height; row++) {
-        const tilt = (row + 0.5) / height * Math.PI;
-        for (let column = 0; column < width; column++) {
-          const turn = ((column + 0.5) / width - 0.5) * 2 * Math.PI;
-          const [x, y, z] = [Math.sin(tilt) * Math.sin(turn), Math.cos(tilt), -Math.sin(tilt) * Math.cos(turn)];
-          let [red, green, blue, total] = [0, 0, 0, 0];
-          for (const [px, py, pz, area, r, g, b] of patches) {
-            const share = Math.max(0, x * px + y * py + z * pz) * area;
-            red += r * share; green += g * share; blue += b * share; total += share;
-          }
-          pixels.set([red / total, green / total, blue / total], (row * width + column) * 4);
-        }
-      }
-      glowCache.set(texture, { width, height, pixels });
-    }
-    return glowCache.get(texture);
-  }
-
   function skyReflectance() {
     if (reflected) return reflected;
     const side = 16;
@@ -2471,6 +2455,17 @@ export function createGraphics(shapeFilmText, skyTable) {
       return out;
     };
     const [matteSky, shineSky] = [[0, 0, 0], [0, 0, 0]];
+    // A broad microfacet lobe points nearer to the normal than an ideal
+    // mirror. Use alpha squared as the weight, with alpha = roughness².
+    const environment = (normal, toEye, roughness) => {
+      const weight = roughness ** 4, mirror = 1 - weight;
+      const along = 2 * dot(normal, toEye) * mirror + weight;
+      const x = along * normal[0] - mirror * toEye[0];
+      const y = along * normal[1] - mirror * toEye[1];
+      const z = along * normal[2] - mirror * toEye[2];
+      const inverse = 1 / Math.sqrt(x * x + y * y + z * z);
+      skyAt(shineSky, x * inverse, y * inverse, z * inverse, shineLevel(roughness));
+    };
     const outputFog = light.fog?.space === 'display';
     const srgbFog = light.fog?.space === 'srgb';
     const haze = light.fog && rgba(light.fog.color).slice(0, 3).map(code => srgbFog ? code : linear[code]);
@@ -2572,9 +2567,8 @@ export function createGraphics(shapeFilmText, skyTable) {
         const mirrored = 2 * dot(normal, toEye) * normal[1] - toEye[1];
         const shown = 0.5 + 0.5 * Math.max(-1, Math.min(1, mirrored / Math.max(roughness, 0.05)));
         if (image) {
-          const twice = 2 * dot(normal, toEye);
           skyAt(matteSky, normal[0], normal[1], normal[2], -1);
-          skyAt(shineSky, twice * normal[0] - toEye[0], twice * normal[1] - toEye[1], twice * normal[2] - toEye[2], shineLevel(roughness));
+          environment(normal, toEye, roughness);
         }
         if (shade.water) {
           // Three.js's Water: a matte share lit by the glitter's light and the water's own color seen from above, and a
@@ -2605,7 +2599,7 @@ export function createGraphics(shapeFilmText, skyTable) {
           const twice = 2 * dot(coatNormal, toEye);
           const y = twice * coatNormal[1] - toEye[1];
           const share = 0.5 + 0.5 * Math.max(-1, Math.min(1, y / Math.max(coatRough, 0.05)));
-          if (image) skyAt(shineSky, twice * coatNormal[0] - toEye[0], y, twice * coatNormal[2] - toEye[2], shineLevel(coatRough));
+          if (image) environment(coatNormal, toEye, coatRough);
           coatLight = [0, 1, 2].map(channel => (0.04 * scale + offset) * (image ? shineSky[channel] : skyFrom(channel, share)) * open);
         }
         const direct = (from, cosine, radiance, reaching) => {
