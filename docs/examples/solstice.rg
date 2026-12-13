@@ -277,14 +277,14 @@ video Solstice {
         .withViews([viewKey(0s, ember), viewKey(1.75s, script)])
         .withLens(0.128m, blades = 8)
         .withFocus([focusKey(0s, 1.51m), focusKey(0.38s, 1.59m),
-            focusKey(1.32s, 1.965m), focusKey(1.75s, 2.02m)])
+        focusKey(1.32s, 1.965m), focusKey(1.75s, 2.02m)])
         .pathTraced(samples = 3, bounces = 2, seed = 342, clamp = 16, denoise = true,
-            photons = 131072, radius = 0.01m, sunAngle = 3deg)
+        photons = 131072, radius = 0.01m, sunAngle = 3deg)
     let wide = sceneShot(studio, 3.25s)
         .withViews([viewKey(0s, start), viewKey(3.25s, end)])
         .withLens(0.28m, blades = 8)
         .pathTraced(samples = 3, bounces = 2, seed = 342, clamp = 16, denoise = true,
-            photons = 98304, radius = 0.015m, sunAngle = 3deg)
+        photons = 98304, radius = 0.015m, sunAngle = 3deg)
     let edit = compose([detail.shot("blossom"), wide.shot("solstice")])
     sequence [score(edit)]
 }
