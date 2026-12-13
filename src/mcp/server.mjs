@@ -13,7 +13,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, previewInput, sourceInput, targetInput, targetName,
+  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, filmPreviewInput, sourceInput, targetInput, targetName,
   waveformInput,
 } from '../workspace-input.mjs';
 
@@ -182,10 +182,10 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         const { details, bytes } = project.editControl(args);
         return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
-    tool(server, 'riffglass_preview_frame', 'Sample a zero-based video frame as a software PNG with timings and active masks, without writing files.',
-      previewInput, readOnly,
-      ({ target, frame, width, height }) => {
-        const preview = project.frame(target, frame, width, height);
+    tool(server, 'riffglass_preview_frame', 'Sample a zero-based video frame as a software PNG with timings and masks. Choose layout for a pinhole view, draft for reduced sampling or authored (default).',
+      filmPreviewInput, readOnly,
+      ({ target, frame, width, height, fingerprint, quality }) => {
+        const preview = project.frame(target, frame, width, height, fingerprint, quality);
         return result(preview.meta, [{ type: 'image', mimeType: 'image/png', data: preview.bytes.toString('base64') }]);
       });
     tool(server, 'riffglass_audio_peaks', 'Read left and right peak levels from the first 30 seconds of a video mix or one audio bus.',

@@ -9,7 +9,7 @@ import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
-import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
+import { controlInput, controlPreviewInput, editInput, estimateInput, jobInput, jobId, listInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
 
 const maxRequestBytes = 2 * 1024 * 1024;
 const securityHeaders = {
@@ -123,8 +123,8 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
     }]],
     ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
-    ['preview', [previewInput.extend({ fingerprint: revision.optional() }),
-      ({ target, frame, width, height, fingerprint }) => project.frame(target, frame, width, height, fingerprint)]],
+    ['preview', [filmPreviewInput,
+      ({ target, frame, width, height, fingerprint, quality }) => project.frame(target, frame, width, height, fingerprint, quality)]],
     ['hierarchy', [previewInput.pick({ target: true, frame: true }).extend({ fingerprint: revision.optional() }),
       ({ target, frame, fingerprint }) => project.hierarchy(target, frame, fingerprint)]],
     ['motion', [previewInput.pick({ target: true, frame: true }).extend({ node: z.string().min(1).max(64), fingerprint: revision.optional() }),
@@ -203,6 +203,7 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
       if (action === 'preview' || action === 'picture') {
         send(response, 200, 'image/png', result.bytes, {
           'X-Riffglass-Time': result.meta.time, 'X-Riffglass-SHA256': result.meta.sha256,
+          ...(result.meta.quality && { 'X-Riffglass-Quality': result.meta.quality }),
           ...(result.meta.sourceImage !== undefined ? { 'X-Riffglass-Source-Image': result.meta.sourceImage } : {}),
         });
       } else if (action === 'audio_preview') {

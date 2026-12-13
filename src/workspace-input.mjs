@@ -30,12 +30,14 @@ export const controlInput = targetInput.extend({
   expectedSha256: digest,
   fingerprint: digest.optional(),
 });
-export const controlPreviewInput = controlInput.extend({ frame: frameIndex.optional() });
+const quality = z.enum(['layout', 'draft', 'authored']).optional();
+export const controlPreviewInput = controlInput.extend({ frame: frameIndex.optional(), quality });
 export const previewInput = targetInput.extend({
   frame: frameIndex,
   width: z.number().int().min(64).max(960).default(320),
   height: z.number().int().min(64).max(540).default(180),
 });
+export const filmPreviewInput = previewInput.extend({ quality, fingerprint: digest.optional() });
 const audioBusName = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/);
 export const waveformInput = targetInput.extend({ bins: z.number().int().min(32).max(512).default(192), bus: audioBusName.optional() });
 export const audioMeterInput = targetInput.extend({

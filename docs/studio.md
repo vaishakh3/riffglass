@@ -52,6 +52,12 @@ Unsaved edits are kept as you type, in the browser tab and under `build/_studio-
 
 ### Preview and delivery
 
+For a film with a lens or path tracing, **Preview quality** sits next to the monitor title. Use **Layout** (480 × 270) to check cuts and composition with a pinhole camera. A traced shot uses raster lighting with shadows off. An interior lit entirely by emitting surfaces gets a temporary sky and key light. Filmstrip and library thumbnails also use Layout.
+
+Switch to **Draft** (256 × 144) to check depth of field. It keeps focal distance, aperture and blade count. A traced shot has at most four paths per pixel, one indirect bounce, 8,192 photons and denoising on. A raster lens uses four views. **Authored** (320 × 180) keeps the full lighting and lens settings. All three show one instant of the edit. They also apply to inserts and control previews. The **Delivery** settings, including shutter samples and output dimensions, are independent.
+
+Studio keeps the last inspected film in memory for subsequent frames, curves and estimates. Each reuse verifies the bytes of the source files, manifest, lockfile, installed packages and other inputs consumed by that film. Changing a mesh or recording on disk can require reopening a film even when the code stays the same.
+
 Select **Signal Scope** to inspect the feathered camera inset and polygon title. **Details** lists active layer masks. In **Controls**, preview a change to **Scope feather** at the current frame. [Signal Scope recipe and layouts](compositing.md#try-signal-scope)
 
 For a film, **Delivery** offers proxy, 1080p, and 4K MP4 profiles alongside the default sizes. Choose **Shot** to render only a named portion of the timeline. **Sampling** controls spatial edge coverage and shutter averaging, including WebGL delivery. The estimate below the controls shows dimensions, frame count, and the increase in raster work so you can choose a profile before queuing the job. [Render quality](render-quality.md)

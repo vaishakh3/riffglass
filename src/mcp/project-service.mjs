@@ -12,6 +12,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
+import { previewScene } from '../film-preview.mjs';
 import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
 import { validateCommands } from '../game-recording.mjs';
@@ -25,6 +26,7 @@ function describeOverlay(layer) {
     start: core.show(layer.start), end: core.show(layer.end), opacity: layer.opacity,
     rectangle: layer.rectangle, fade: core.show(layer.fade),
     ...(layer.fade.n && { fadeStart: core.show(layer.fadeStart) }),
+    ...(layer.track.segments.some(({ clip }) => clip.tracing || clip.lens) && { sampled: true }),
     kinds: [...new Set(layer.track.segments.map(segment => segment.clip.kind))],
     ...(layer.mask && { mask: describeMask(layer.mask) }),
     ...(layer.track.overlays.length && { overlays: layer.track.overlays.map(describeOverlay) }),
@@ -275,6 +277,7 @@ export function projectService(directory) {
       segments: timeline.segments.map(({ clip, start, end }) => ({
         kind: clip.kind, start: core.show(start), end: core.show(end),
         ...(clip.tracing && { tracing: clip.tracing }),
+        ...(clip.lens && { aperture: clip.lens.aperture }),
         ...(clip.caption ? { caption: clip.caption } : {}),
         ...(clip.kind === 'shape' && { outline: describeMask(clip.mask), fill: clip.fill }),
         ...(clip.kind === 'take' ? {
@@ -313,8 +316,8 @@ export function projectService(directory) {
     };
   }
 
-  function frame(target, index, width, height, fingerprint) {
-    return renderFrame(findTarget(target, fingerprint), index, width, height);
+  function frame(target, index, width, height, fingerprint, quality) {
+    return renderFrame(findTarget(target, fingerprint), index, width, height, quality);
   }
 
   function renderEstimate({ target, fingerprint, ...request }) {
@@ -396,17 +399,18 @@ export function projectService(directory) {
     return { target: item.name, node: id, firstFrame: first, lastFrame: last, easing: node.easing ?? 'linear', samples, keys };
   }
 
-  function renderFrame({ item, plan }, index, width, height, timeline) {
+  function renderFrame({ item, plan }, index, width, height, quality, timeline) {
     if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
     timeline ??= core.timeline(plan.value);
     if (core.compare(plan.fps, core.zero) <= 0) throw new Diagnostic('RG405', 'Choose a positive frame rate.');
     const time = core.frameTime(index, plan.fps);
-    const scene = timeline.sample(time);
+    const scene = previewScene(timeline.sample(time), quality);
     const subtitle = timeline.subtitleAt(time);
     const masks = activeMasks(scene);
     const bytes = framePng(scene, width, height);
     if (bytes.length > maxPreviewBytes) throw new Diagnostic('RG410', 'The preview exceeds the response size limit. Choose a smaller size.');
     return { bytes, meta: { target: item.name, frame: index, time: core.show(time), width, height, sha256: hash(bytes),
+      ...(quality && { quality }),
       ...(scene.sourceImage !== undefined ? { sourceImage: scene.sourceImage } : {}),
       ...(subtitle && { subtitle: subtitleView(subtitle) }),
       ...(masks.length && { masks }),
@@ -513,7 +517,7 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
-  function editControl({ target, id, value, expectedSha256, fingerprint, frame, apply }) {
+  function editControl({ target, id, value, expectedSha256, fingerprint, frame, quality, apply }) {
     const sources = new Map();
     const { project, item } = findTarget(target, fingerprint, load(sources));
     const decl = reachable(project.program, item.id, item.settings).get(id);
@@ -535,7 +539,7 @@ export function projectService(directory) {
       if (frame === undefined) return;
       if (timeline) {
         const frames = Number(core.ceil(core.mul(timeline.duration, result.plan.fps)));
-        picture = renderFrame(result, Math.min(frame, frames - 1), 480, 270, timeline);
+        picture = renderFrame(result, Math.min(frame, frames - 1), 480, 270, quality, timeline);
       } else picture = renderPicture(result, 480, 270);
     });
     return { details: { ...details, target, id, value, fingerprint: nextFingerprint, location,

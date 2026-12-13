@@ -730,7 +730,7 @@ const cube = object3d("cube", box(1m, 1m, 1m).paint("#ffa858"), point3(0m, 0m, 0
 const litStage = scene3d([cube], camera, "#122834")
     .lit(point3(0.7m, 3m, 1m), "#ffeedd", 2, "#ddddff", 0.5)
 video Plates {
-    let hero = sceneShot(litStage, 250ms).pathTraced(1, 0)
+    let hero = sceneShot(litStage, 250ms).pathTraced(8, 2)
     sequence [hero.shot("opening"), sceneShot(litStage, 500ms).shot("close")]
 }
 export Plates to "plates.mp4" at 4fps
@@ -741,7 +741,13 @@ export Plates to "plates.mp4" at 4fps
     const request = { target: 'Plates', shot: 'opening', exr: true, passes: true, size: '128x72', temporal: 2 };
     const info = await success('check', { target: request.target });
     assert.deepEqual(info.shots.map(({ name, range }) => [name, range]), [['opening', [0, 1]], ['close', [1, 3]]]);
-    assert.equal(info.segments[0].tracing.samples, 1);
+    assert.equal(info.segments[0].tracing.samples, 8);
+    const at = { target: request.target, frame: 0, width: 96, height: 64, fingerprint: info.fingerprint };
+    const layout = await success('preview_frame', { ...at, quality: 'layout' });
+    assert.equal(layout.quality, 'layout');
+    assert.notEqual(layout.sha256, (await success('preview_frame', at)).sha256);
+    const stale = await call('preview_frame', { ...at, fingerprint: '0'.repeat(64) });
+    assert.equal(stale.structuredContent.diagnostics[0].code, 'RG426');
     const estimate = await success('render_estimate', request);
     assert.equal(estimate.kind, 'openexr');
     assert.equal(estimate.work.channelBytes, 128 * 72 * 4 * 23);

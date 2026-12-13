@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { openProject } from 'riffglass';
+import { previewScene } from '../src/film-preview.mjs';
 import { projectService } from '../src/mcp/project-service.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -77,3 +78,39 @@ test('a changed external mesh invalidates a film even if its source is unchanged
   assert.throws(() => service.hierarchy('Plates', 0, fingerprint), { code: 'RG426' });
 });
 
+test('layout and draft control the sampled scene inside nested inserts without changing the authored image', t => {
+  const { main, service } = fixture(t);
+  writeFileSync(main, program.replace('.pathTraced(1, 0)', '.pathTraced(9, 2)')
+    .replace('point3(0m, 0m, 5m)', 'point3(1.5m, 1m, 5m)')
+    .replace('hero.shot("opening")', 'card("A", "B", 250ms).overlay(hero.overlay(hero, at = 0s), at = 0s)'));
+  const info = service.inspect('Plates');
+  assert.ok(info.overlays[0].overlays[0].sampled);
+  const preview = (quality, frame = 0) => service.frame('Plates', frame, 96, 72, info.fingerprint, quality).meta;
+  const before = preview().sha256;
+  const draft = preview('draft');
+  const layout = preview('layout');
+  assert.equal(layout.quality, 'layout');
+  assert.equal(new Set([before, layout.sha256, draft.sha256]).size, 3);
+  assert.equal(preview('authored').sha256, before);
+  assert.equal(preview('layout', 1).sha256, preview('authored', 1).sha256);
+  assert.equal(service.renderEstimate({ target: 'Plates', frame: 0, size: '96x72' }).fingerprint, info.fingerprint);
+});
+
+test('composition drops aperture, draft keeps the focus plane and limits indirect work', () => {
+  const view = { eye: [0, 1, 3], lens: { samples: 16, focus: 4, aperture: 0.1 } };
+  const scene = { kind: 'scene3d', view, light: { skyStrength: 0, sunStrength: 0 } };
+  assert.equal(previewScene(scene, 'draft').view.lens.samples, 4);
+  const traced = { ...scene, tracing: { samples: 128, bounces: 4, photons: 65536, seed: 9, denoise: false } };
+  const draft = previewScene(traced, 'draft');
+  const layout = previewScene(traced, 'layout');
+  assert.deepEqual(draft.tracing, { samples: 4, bounces: 1, photons: 8192, seed: 9, denoise: true });
+  assert.equal(draft.view.lens.focus, 4);
+  assert.equal(layout.view.lens, undefined);
+  assert.equal(layout.tracing, undefined);
+  assert.ok(layout.light.skyStrength > 0);
+  assert.deepEqual(layout.view.eye, view.eye);
+  assert.equal(previewScene(traced), traced);
+  assert.equal(traced.light.skyStrength, 0);
+  assert.equal(traced.view.lens.samples, 16);
+  assert.equal(traced.tracing.photons, 65536);
+});

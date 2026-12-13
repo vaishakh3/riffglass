@@ -40,6 +40,11 @@
     <div id="view" class="view" role="tabpanel" aria-labelledby="tab-view">
       <div class="monitor-head">
         <div class="monitor-heading"><h1 id="monitor-title">Preview</h1><div class="monitor-output"><span id="monitor-kind" hidden></span><span id="active-path" class="path" title=""></span></div></div>
+        <select id="preview-quality" aria-label="Preview quality" hidden title="Layout checks framing. Draft reduces sampling. Authored uses the full lens and light settings for one instant. Delivery is unchanged.">
+          <option value="layout">Layout</option>
+          <option value="draft">Draft</option>
+          <option value="authored">Authored</option>
+        </select>
         <button id="focus-monitor" class="icon-button" type="button" aria-label="Focus monitor" aria-pressed="false" aria-keyshortcuts="F" title="Focus monitor (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
       </div>
       <div class="viewport" id="viewport" tabindex="0" role="region" aria-label="Picture monitor">

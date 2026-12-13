@@ -4,6 +4,11 @@ import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFr
 const get = id => document.getElementById(id);
 const editor = get('editor');
 const frame = get('frame');
+const previewQuality = get('preview-quality');
+const sampleOptions = () => previewQuality.hidden ? {} : { quality: previewQuality.value };
+function sampledFilm({ segments, overlays }) {
+  return segments?.some(clip => clip.tracing || clip.aperture) || overlays?.some(layer => layer.sampled || sampledFilm(layer));
+}
 const scrub = get('scrub');
 const audioMute = get('preview-mute');
 const workspace = document.querySelector('.workspace');
@@ -103,7 +108,7 @@ async function api(action, input = {}, signal) {
     body: JSON.stringify({ action, input }),
   });
   if (response.ok && (action === 'preview' || action === 'picture')) {
-    return { image: await response.blob(), time: response.headers.get('X-Riffglass-Time'),
+    return { image: await response.blob(), quality: response.headers.get('X-Riffglass-Quality'), time: response.headers.get('X-Riffglass-Time'),
       sourceImage: response.headers.get('X-Riffglass-Source-Image'),
     };
   }
@@ -355,7 +360,7 @@ function clearLibraryPictures() {
 async function libraryPicture(target) {
   if (target.type !== 'Video') return api('picture', { target: target.name, width: 320, height: 180 });
   const info = await api('inspect', { target: target.name });
-  return api('preview', { target: target.name, frame: Math.floor(info.frames / 2), width: 320, height: 180, fingerprint: info.fingerprint });
+  return api('preview', { target: target.name, frame: Math.floor(info.frames / 2), quality: 'layout', width: 320, height: 180, fingerprint: info.fingerprint });
 }
 async function showLibrary() {
   const run = ++libraryRun;
@@ -1144,7 +1149,7 @@ async function previewControl(control, value, button) {
   stop();
   button.disabled = true;
   try {
-    const { png, ...details } = await api('control_preview', { ...input, frame: targetInfo.frames ? Number(frame.value) : 0 });
+    const { png, ...details } = await api('control_preview', { ...input, ...sampleOptions(), frame: targetInfo.frames ? Number(frame.value) : 0 });
     if (request !== controlRequest || selected?.name !== input.target || targetInfo?.fingerprint !== input.fingerprint) return;
     controlProposal = { input, details };
     get('control-review-title').textContent = control.label;
@@ -1401,7 +1406,7 @@ async function filmstrip(sequence, info) {
     const images = await Promise.all(Array.from(frames, async index => {
       try {
         const response = await api('preview', {
-          target: info.target, frame: index, width: 144, height: 81, fingerprint: info.fingerprint,
+          target: info.target, frame: index, quality: 'layout', width: 144, height: 81, fingerprint: info.fingerprint,
         }, controller.signal);
         if (sequence !== lastTargetRequest || controller.signal.aborted) return;
         const image = make('img', undefined, 'clip-thumb');
@@ -1481,7 +1486,7 @@ function cutShortcut(event) {
   jumpCut(event.key === '[' ? -1 : 1);
 }
 
-function setMonitorPicture(response, alt) {
+function setMonitorPicture(response, alt, width = 768, height = 432) {
   const picture = get('picture');
   if (pictureUrl) URL.revokeObjectURL(pictureUrl);
   pictureUrl = URL.createObjectURL(response.image);
@@ -1490,7 +1495,7 @@ function setMonitorPicture(response, alt) {
   picture.hidden = false;
   get('view-empty').hidden = true;
   get('preview-time').textContent = formatTimecode(response.time);
-  get('monitor-size').textContent = '768 × 432';
+  get('monitor-size').textContent = `${width} × ${height}`;
   get('monitor-size').hidden = false;
   get('guides').disabled = false;
   get('guides-layer').hidden = get('guides').getAttribute('aria-pressed') !== 'true';
@@ -1505,17 +1510,21 @@ async function showFrame(requested) {
   const controller = new AbortController();
   frameRequest = controller;
   try {
+    const { quality } = sampleOptions();
+    const width = quality === 'draft' ? 256 : quality === 'authored' ? 320 : quality === 'layout' ? 480 : 768;
+    const height = width * 9 / 16;
     const response = await api('preview', {
-      target: selectedName, frame: index, width: 768, height: 432, fingerprint: targetInfo.fingerprint,
+      target: selectedName, frame: index, width, height, quality, fingerprint: targetInfo.fingerprint,
     }, controller.signal);
     if (frameRequest !== controller || selected?.name !== selectedName) return;
-    setMonitorPicture(response, `${selectedName}, frame ${index}`);
+    setMonitorPicture(response, `${selectedName}, frame ${index}`, width, height);
     const time = number(response.time);
     const segment = targetInfo.segments.find(segment => time < number(segment.end));
     const overlapping = targetInfo.overlays?.filter(layer => time >= number(layer.start) && time < number(layer.end)).length ?? 0;
-    get('monitor-mode').textContent = response.sourceImage === null ?
+    const projection = response.sourceImage === null ?
       (segment?.projection ? title(segment.projection) : segmentNames[segment?.kind] ?? 'Timeline') :
       `Image sequence · #${response.sourceImage}`;
+    get('monitor-mode').textContent = response.quality ? `${previewQuality.selectedOptions[0].textContent} · ${projection}` : projection;
     const frameKey = `${segment?.start ?? ''}/${overlapping}`;
     if (detailsFrameKey !== frameKey) {
       detailsFrameKey = frameKey;
@@ -1541,6 +1550,7 @@ function clearFrame() {
     'Checking the selected video…' : selected ? 'Preparing a target preview…' : 'Choose a target to preview its output.';
   get('guides').disabled = true;
   get('guides-layer').hidden = true;
+  previewQuality.hidden = true;
   get('monitor-size').hidden = true;
   get('monitor-mode').textContent = '';
   get('monitor-title').textContent = selected ? title(selected.name) : 'Preview';
@@ -1577,7 +1587,11 @@ async function selectTarget(target, { view = false, preserve = false } = {}) {
     const info = await api('inspect', { target: target.name });
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
-    if (info.type === 'Video') deliveryChoices(info);
+    if (info.type === 'Video') {
+      if (!preserve) previewQuality.value = 'layout';
+      previewQuality.hidden = !sampledFilm(info);
+      deliveryChoices(info);
+    }
     showInspector();
     void updateDelivery();
     showBindings();
@@ -2111,6 +2125,7 @@ window.addEventListener('resize', drawRuler);
 // Playback writes each frame number into the field, which would drop a selection about to be typed over.
 frame.addEventListener('focus', () => { if (playing) stop(); });
 frame.addEventListener('input', () => { if (playing) stop(); });
+previewQuality.addEventListener('change', () => { stop(); void showFrame(frame.value); });
 frame.addEventListener('change', () => { stop(); void showFrame(frame.value); });
 scrub.addEventListener('input', () => { stop(); void showFrame(scrub.value); });
 audioMute.addEventListener('click', () => {

@@ -1356,6 +1356,14 @@ export Plates to "plates.mp4" at 4fps
   page.setDefaultTimeout(15_000 * patience);
   await page.goto(url.href);
   await page.locator('#targets').getByRole('button', { name: 'FILM Plates' }).click();
+  const quality = page.getByLabel('Preview quality');
+  await page.locator('#monitor-mode').getByText('Layout · Orthographic').waitFor();
+  assert.equal(await quality.inputValue(), 'layout');
+  for (const [value, width] of [['draft', 256], ['authored', 320], ['layout', 480]]) {
+    await quality.selectOption(value);
+    await page.locator('#monitor-size').getByText(`${width} × ${width * 9 / 16}`).waitFor();
+    assert.equal(await page.locator('#picture').evaluate(async img => { await img.decode(); return img.naturalWidth; }), width);
+  }
   await page.getByLabel('Shot', { exact: true }).selectOption('opening');
   await page.getByLabel('Sound level').selectOption('-16');
   await page.getByLabel('Delivery').selectOption('proxy-exr');
@@ -1367,6 +1375,7 @@ export Plates to "plates.mp4" at 4fps
   await page.getByLabel('Sampling').selectOption('eight');
   await panel.getByText('1,036,800 primary rays').waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.locator('.monitor-head').evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.ok(await page.locator('#render-field').evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.getByLabel('Sampling').selectOption('single');
   await panel.getByText('129,600 primary rays').waitFor();
