@@ -191,7 +191,8 @@ test('a packaged game carries how to make a tone or tune, not its samples', t =>
     assert.equal(soundRecipes.get(id).samples, sound.samples);
   }
   assert.ok(page.includes('"wave":"square"'));
-  assert.ok(page.length < 600_000, `the page is ${page.length} characters`);
+  assert.doesNotMatch(page, /function (?:createGraphics|createStageRenderer|skyReflectance)\(/);
+  assert.ok(page.length < 400_000, `the page is ${page.length} characters`);
 });
 
 test('loops each layer in the browser at the phase its start tick gives, and resumes it after a pause', {
