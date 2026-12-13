@@ -29,6 +29,21 @@ node bin/riffglass.mjs render Atelier --project atelier-study --size 320x180 --f
 
 Start with 4–8 samples and 1–2 bounces while moving the lights. Increase the sample count before judging fine textures, out-of-focus highlights or light reflected through several surfaces. A 1920 × 1080 still at 64 samples starts **132,710,400 primary rays**. Each surface hit can add new rays to the sun, lamps, a sampled emissive triangle, the sky image and other geometry. This mode can take minutes per frame on a CPU. Leave it off the game camera and apply it to a film made from the game.
 
+## Solstice
+
+[Solstice](examples/solstice.rg) is a five-second product film. The opening follows the blossoms up to raised lettering. At frame 42 a second camera reveals the bottle, a cut orange and a moving branch. A warm sun shines through two nested dielectric solids onto the stone. Three strips of emissive geometry shape highlights on the glass and ribbed cap. The score uses seven glass strikes with inharmonic partials, a sustained chord and two filtered noise sweeps around the cut.
+
+```sh
+node bin/riffglass.mjs init citrus --template stage
+cp docs/examples/solstice.rg citrus/main.rg
+node bin/riffglass.mjs build SolsticeBottle --project citrus
+node bin/riffglass.mjs render Solstice --project citrus --frame 66 --preset proxy
+node bin/riffglass.mjs render Solstice --project citrus --audio-only --stems --loudness=-16
+node bin/riffglass.mjs render Solstice --project citrus --preset 1080p --temporal 8 --shutter 82 --stems --loudness=-16 --check --json
+```
+
+The final command estimates the job. Remove `--check` to render all 120 frames. Budget hours on a multicore CPU for 5,971,968,000 camera paths plus secondary rays and 105,381,888 solar photons. Rerun with the same settings to reuse complete frames. Each shot uses three paths per pose and eight poses per frame. Try `--shot blossom` or `--shot solstice` to select one shot. The 16,112-triangle bottle can be built and loaded independently as `build/bottle.glb`.
+
 ## Clip controls
 
 Call `.pathTraced(samples = 32, bounces = 3, seed = 0, clamp = 0, denoise = false, photons = 0, radius = 0.03m, sunAngle = 0deg)` on a `sceneShot` or on a captured 3D `take.window`. Do this before trimming, combining shots or adding titles. Each sampled scene must have been lit with `lit()`. A take preserves the recorded lighting. Replacement meshes can emit light even if they were unlit geometry during play.
@@ -107,7 +122,7 @@ Start at 65536 photons with cells a few percent of the prop's width. For narrowe
 
 ## How light travels
 
-Riffglass traces triangles in the posed scene with a tree of instances over local triangle trees. It samples matte reflection, metallic and dielectric GGX and a smooth clear coat. Light sources are sampled explicitly as well as by following reflected rays. Multiple importance sampling combines the two estimates. Sky images are sampled by luminance and solid angle, including the dim parts of a bright panorama. A separate backdrop intensity and blur affect what the camera sees. Exposure, bloom and the tone curve follow the linear sample average. The existing temporal and spatial delivery resolve combines the developed images.
+Riffglass traces triangles in the posed scene with a tree of instances over local triangle trees. It samples matte reflection, metallic and dielectric GGX and a smooth clear coat. Light sources are sampled explicitly as well as by following reflected rays. Multiple importance sampling combines the two estimates. Sky images are sampled by luminance and solid angle, including the dim parts of a bright panorama. A separate backdrop intensity and blur affect what the camera sees. Exposure, bloom and the tone curve follow the linear sample average. Spatial supersampling and a shutter containing multiple layers combine developed images.
 
 Keep these differences in mind when matching an interactive shot.
 

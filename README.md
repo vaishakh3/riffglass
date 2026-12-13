@@ -54,6 +54,8 @@ The software renderer and WebGL draw the same picture from the same source, so a
 
 [Atelier](docs/examples/atelier.rg) lights a studio with a single emissive panel. The [film path tracer](docs/path-tracing.md) follows the light between the walls, brass and painted surfaces. It also works on a recorded 3D game.
 
+[Solstice](docs/path-tracing.md#solstice) moves from orange blossoms to a bottle of amber perfume. Its five-second film, three stereo stems and reusable glTF model come from [one source file](docs/examples/solstice.rg).
+
 [Meridian](docs/examples/meridian.rg) is a four-second study of a moving brass orrery. Its [lens and focus controls](docs/render-quality.md) work on animated scenes and recorded 3D games. The camera sees behind foreground edges as it moves across the aperture.
 
 ## Measured against Three.js
