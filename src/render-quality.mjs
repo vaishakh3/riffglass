@@ -64,6 +64,26 @@ export function frameExposure(timeline, fps, { temporal, shutterDegrees }) {
   };
 }
 
+// A joint shutter visits the same equal-area pupil as a static frame.
+// Interleave its points between poses, alternating the two halves so
+// that adjacent times do not always follow the same direction of travel.
+// Each pose must carry equal weight, even when the counts are coprime.
+export function viewsPerPose(lens, temporal) {
+  return lens.joint ? Math.ceil(lens.samples / temporal) : lens.samples;
+}
+
+export function shutterPose(scene, index, temporal) {
+  if (temporal === 1) return scene;
+  if (scene.kind === 'layered') return { ...scene, base: shutterPose(scene.base, index, temporal),
+    layers: scene.layers.map(layer => ({ ...layer, scene: shutterPose(layer.scene, index, temporal) })) };
+  if (scene.kind !== 'scene3d' || scene.tracing || !scene.view.lens?.joint) return scene;
+  const { view } = scene;
+  const slot = index % temporal;
+  const phase = (slot >> 1) + (slot & 1) * Math.ceil(temporal / 2);
+  return { ...scene, view: { ...view, lens: { ...view.lens,
+    samples: viewsPerPose(view.lens, temporal) * temporal, phase, phases: temporal } } };
+}
+
 // When the display transform stays fixed, expose all paths together before
 // denoising, grading, bloom or captions. A moving lamp or environment is
 // fine. Layers and changing display transforms use the composited shutter.
@@ -95,7 +115,8 @@ export function sampledPng(timeline, times, width, height, { spatial, rasterSize
   const frame = graphics.exposure(width, height, spatial);
   for (let i = 0; i < times.length; i++) {
     const surface = graphics.raster(rasterWidth, rasterHeight);
-    graphics.draw(surface, i ? scenes?.[i] ?? timeline.sample(times[i]) : first);
+    const pose = i ? scenes?.[i] ?? timeline.sample(times[i]) : first;
+    graphics.draw(surface, shutterPose(pose, i, times.length));
     frame.add(surface.pixels);
   }
   return png({ width, height, pixels: frame.resolve() });

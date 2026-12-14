@@ -509,7 +509,7 @@ export const methods = {
     ], result: 'Clip' },
     withLens: { params: [
       parameter('aperture', 'Length'), parameter('focus', 'Length', 0), parameter('samples', 'Int', 16), parameter('blades', 'Int', 0),
-      parameter('smooth', 'Bool', true),
+      parameter('smooth', 'Bool', true), parameter('sampling', 'String', 'perPose'),
     ], result: 'Clip' },
     withPanelTrack: { params: [parameter('keys', 'List<PanelKey>'), parameter('space', 'String', 'world')], result: 'Clip' },
     withFocus: { params: [parameter('keys', 'List<FocusKey>')], result: 'Clip' },

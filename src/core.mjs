@@ -3407,7 +3407,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (b !== 0) focusDistance(b, node.loc);
           if (!(c >= 4 && c <= 128)) fault('RG308', 'A lens needs 4–128 samples.', node.loc);
           if (d !== 0 && !(d >= 3 && d <= 16)) fault('RG308', 'Use 0 blades for a round aperture or 3–16 for a polygon.', node.loc);
-          return { ...target, lens: { aperture: a, focus: b, samples: c, blades: d, ...(!e && { raw: true }), loc: node.loc } };
+          if (f !== undefined && f !== 'perPose' && f !== 'joint') fault('RG308', 'Lens sampling is "perPose" or "joint".', node.loc);
+          return { ...target, lens: { aperture: a, focus: b, samples: c, blades: d, ...(!e && { raw: true }),
+            ...(f === 'joint' && { joint: true }), loc: node.loc } };
         }
         case 'withFocus':
           if (!target.lens) fault('RG305', 'Use withLens() before setting focus.', node.loc);
@@ -4133,7 +4135,8 @@ function createTimeline({
         const depth = point.reduce((sum, value, axis) => sum + (value + (axis === 1 ? subject.lift : 0) - eye[axis]) * direction[axis], 0) / distance;
         if (depth >= 0.05) focus = depth;
       }
-      return { ...view, eye, target, lens: { aperture, samples, blades, focus, ...(clip.lens.raw && { raw: true }) } };
+      return { ...view, eye, target, lens: { aperture, samples, blades, focus, ...(clip.lens.raw && { raw: true }),
+        ...(clip.lens.joint && { joint: true }) } };
     }
 
     // Interpolate only presentation data. Event, sound, spawn, mesh and game state

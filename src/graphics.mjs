@@ -1180,7 +1180,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // A thin lens is a set of parallel cameras with off-axis projections. Their pictures coincide at
   // the focus plane. Split the pupil into near-square regions of equal area. Rotate successive
   // rings by the golden angle so adjacent rows do not line up, and keep the pattern fixed on seeks.
-  function apertureViews(view) {
+  function apertureViews(view, fullPupil = false) {
     if (!view.lens) return [view];
     const { lens, ...base } = view;
     const { aperture, samples, blades, focus } = lens;
@@ -1211,7 +1211,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         views.push({ ...base, eye: base.eye.map(move), target: base.target.map(move), shift: [dx / focus, dy / focus] });
       }
     }
-    return views;
+    return lens.phases && !fullPupil ? views.filter((_, i) => i % lens.phases === lens.phase) : views;
   }
 
   // Each sample covers a small area of the pupil. Estimate its projected footprint from
@@ -1223,7 +1223,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const scale = 0.6 * focal * aperture / (2 * Math.sqrt(samples));
     const footprint = new Uint8Array(width * height).fill(40);
     const surface = raster(width, height, true);
-    const views = apertureViews(scene.view);
+    // Use the extrema of the full aperture for depth protection, even
+    // when this pose draws only one of the shutter's interleaved subsets.
+    const views = apertureViews(scene.view, true);
     const probes = new Set([scene.view]);
     for (const axis of [0, 1]) {
       probes.add(views.reduce((a, b) => a.shift[axis] < b.shift[axis] ? a : b));

@@ -96,6 +96,10 @@ for (const backend of ['webgl', 'webgpu']) {
         sample('', ''), sample('', warm), sample('.material(1, 0.21)', warm),
         sample('.material(0.15, 0.8).clearcoat(0.7, 0.32)', blue + warm), sample('', blue),
         sample('.material(1, 0.045)', warm + blue), sample('', warm + blue + warm + blue),
+        // Turn a horizon-straddling rectangle through all four choices
+        // of highest corner. Include a diagonal and an axis tie.
+        ...[0, 45, 127, 214, 300].map(angle => sample('.material(0.54, 0.35)',
+          blue.replace('63deg', angle + 'deg'))),
         sample('', warm), sample('', ''),
       ];
       const images = await renderer.render(scenes);

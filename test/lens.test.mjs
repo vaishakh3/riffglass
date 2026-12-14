@@ -8,6 +8,7 @@ import { framePng, graphics } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { capture, estimateRender, prepareRender } from '../src/jobs.mjs';
 import { projectService } from '../src/mcp/project-service.mjs';
+import { pictureQuality, sampledPng, shutterPose } from '../src/render-quality.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -153,6 +154,7 @@ test('diagnoses invalid focus keys, projection, clip, sample count, object and a
     ['shotTest.withLens(0m)', 'RG308', /aperture/],
     ['shotTest.withLens(1m, samples = 3)', 'RG308', /samples/],
     ['shotTest.withLens(1m, samples = 129)', 'RG308', /samples/],
+    ['shotTest.withLens(1m, sampling = "other")', 'RG308', /sampling/],
     ['shotTest.withLens(1m, blades = 2)', 'RG308', /blades/],
     ['shotTest.withLens(1m, focus = 0.01m)', 'RG308', /Focus distance/],
     ['optical.withView(near)', 'RG308', /perspective/],
@@ -306,3 +308,112 @@ video Trip {
     assert.deepEqual(timeline.cameraAt(time), timeline.sample(time).view);
   }
 });
+
+test('joint lens poses partition the pupil, preserve the camera and report exact work across cuts and layers', t => {
+  const { edit, prepare } = workspace(t, `
+const spread = shotTest.withLens(0.9m, samples = 17, blades = 6, sampling = "joint")
+video Split { sequence [spread.trim(0s, 750ms), optical] }
+video Over { sequence [shotTest.overlay(spread, at = 1s, x = 0.1, y = 0.1, width = 0.5, height = 0.5)] }
+`);
+  const original = at(edit('Split'), 0);
+  assert.equal(original.view.lens.joint, true);
+  assert.equal(shutterPose(original, 0, 1), original);
+  const traced = { ...original, tracing: {} };
+  assert.equal(shutterPose(traced, 1, 3), traced);
+  for (const samples of [4, 8, 11, 17, 64, 127, 128]) for (let count = 2; count <= 8; count++) {
+    const view = { ...original.view, lens: { ...original.view.lens, samples } };
+    const scene = { ...original, view };
+    const perPose = Math.ceil(samples / count);
+    const views = [];
+    for (let i = 0; i < count; i++) {
+      const pose = shutterPose(scene, count + i, count);
+      const slice = graphics.apertureViews(pose.view);
+      assert.equal(slice.length, perPose);
+      assert.equal(graphics.apertureViews(pose.view, true).length, count * perPose);
+      views.push(...slice.map(v => JSON.stringify(v.shift)));
+    }
+    const full = graphics.apertureViews({ ...view, lens: { ...view.lens, samples: perPose * count } });
+    assert.deepEqual(views.sort(), full.map(v => JSON.stringify(v.shift)).sort());
+    assert.equal(view.lens.samples, samples);
+    assert.equal(view.lens.phase, undefined);
+  }
+  const options = { range: '17:19', temporal: 4, size: '128x72' };
+  const { work } = estimateRender(prepare('Split', options), options);
+  assert.equal(work.lensViews, 20 + 64);
+  assert.equal(work.rasterPixels, (20 + 64) * 128 * 72);
+  const layer = { frame: '30', temporal: 3, size: '128x72' };
+  const over = estimateRender(prepare('Over', layer), layer);
+  assert.equal(over.work.lensViews, 18);
+  assert.equal(over.work.rasterPixels, 3 * 128 * 72 + 15 * 64 * 36);
+  const composite = at(edit('Over'), 1.25);
+  const current = shutterPose(composite, 1, 3);
+  assert.equal(current.base, composite.base);
+  assert.equal(graphics.apertureViews(current.layers[0].scene.view).length, 6);
+  assert.equal(composite.layers[0].scene.view.lens.phase, undefined);
+});
+
+const moving = `
+const glide = perspective(point3(0.8m, 0.45m, 6m), point3(0m, 0m, 0m), 48deg)
+const move = shotTest.withViews([viewKey(0s, optics), viewKey(0.2s, glide, "linear")])
+video Gather { sequence [move.withLens(0.9m, 4.7m, 16, 6, sampling = "joint")] }
+video Product { sequence [move.withLens(0.9m, 4.7m, 16, 6)] }
+video Still { sequence [shotTest.withLens(0.9m, 4.7m, 16, 6, sampling = "joint")] }
+`;
+
+const filmError = (a, b) => {
+  let delta = 0, worst = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = Math.abs(a[i] - b[i]);
+    worst = Math.max(worst, d);
+    delta += d;
+  }
+  return { mean: delta * 4 / (3 * a.length), worst };
+};
+
+test('a joint static exposure retains the original aperture and a moving one follows the intended light samples', t => {
+  const { edit } = workspace(t, moving);
+  const width = 160, height = 96;
+  const quality = pictureQuality({ temporal: 4 }, width, height);
+  const times = [0.043, 0.048, 0.053, 0.058].map(s => core.decimal(s));
+  const read = bytes => decodeStill(bytes, width).pixels;
+  const draw = (name, stamps = times) => read(sampledPng(edit(name), stamps, width, height, quality));
+  const still = filmError(draw('Still'), draw('Still', [times[0]]));
+  const image = draw('Gather');
+  const motion = filmError(image, draw('Product'));
+  t.diagnostic(JSON.stringify({ still, motion }));
+  assert.ok(still.mean < 0.15 && still.worst <= 2);
+  assert.ok(motion.mean < 1.5);
+  assert.ok(motion.mean > 0);
+  assert.deepEqual(image, draw('Gather'));
+});
+
+for (const renderer of ['webgl', 'webgpu']) {
+  test(renderer + ' joint aperture uses every shutter index again on the next frame and seek', {
+    skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
+    timeout: 90000,
+  }, async t => {
+    const { edit } = workspace(t, moving);
+    const width = 160, height = 96, temporal = 4;
+    const quality = pictureQuality({ temporal }, width, height);
+    const browser = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME,
+      { renderer, temporal, antialias: false }).catch(error => {
+      if (renderer !== 'webgpu' || process.env.RIFFGLASS_WEBGPU_TEST ||
+        !error.notes?.some(note => note.includes('open a WebGPU adapter'))) throw error;
+      t.skip('No WebGPU adapter on this host.');
+    });
+    if (!browser) return;
+    t.after(() => browser.close());
+    const film = edit('Gather');
+    const times = [0.043, 0.048, 0.053, 0.058].map(s => core.decimal(s));
+    const shots = times.map(time => film.sample(time));
+    const [one, plain, two] = await browser.render([...shots, ...times.map(t => edit('Plain').sample(t)), ...shots]);
+    assert.deepEqual(one, two);
+    assert.notDeepEqual(one, plain);
+    const [seek] = await browser.render(shots);
+    assert.deepEqual(one, seek);
+    const decode = png => decodeStill(png, width).pixels;
+    const diff = filmError(decode(one), decode(sampledPng(film, times, width, height, quality)));
+    t.diagnostic(JSON.stringify(diff));
+    assert.ok(diff.mean < 2);
+  });
+}

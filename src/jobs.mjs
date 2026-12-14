@@ -18,7 +18,7 @@ import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredRepla
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { exrChannels, plateExr } from './film-plate.mjs';
-import { frameExposure, pictureQuality, pictureSize, sampledPng, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
+import { frameExposure, pictureQuality, pictureSize, sampledPng, viewsPerPose, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
 const sameLegal = (previous, plan) => JSON.stringify(previous?.legal) === JSON.stringify(plan.legal);
 
@@ -273,8 +273,9 @@ export function estimateRender(prepared, options = {}) {
         causticPhotons += samples * (clip.tracing.photons ?? 0);
         continue;
       }
-      lensViews += samples * clip.lens.samples;
-      rasterPixels += samples * (clip.lens.samples - 1) * w * h;
+      const views = viewsPerPose(clip.lens, quality.temporal);
+      lensViews += samples * views;
+      rasterPixels += samples * (views - 1) * w * h;
     }
     for (const { start, opacity, rectangle, track: inset } of track.overlays) {
       if (!opacity) continue;

@@ -151,29 +151,38 @@ ${fn('f', 'panelArc', { a: 'v', b: 'v' })} {
   return (turn.z / span) * ${gpu ? 'atan2' : 'atan'}(span, dot(a, b));
 }
 ${fn('f', 'panelIntegral', { c: 'v', r: 'v', u: 'v' })} {
-  ${gpu ? 'var corners = array<vec3f, 4>' : 'vec3 corners[4] = vec3[4]'}(c-r-u, c+r-u, c+r+u, c-r+u);
-  ${vector} a = corners[3];
-  ${vector} enter = ${v}(0.0);
-  ${vector} leave = ${v}(0.0);
-  ${scalar} sum = 0.0;
-  for (${gpu ? 'var' : 'int'} j = 0; j < 4; j++) {
-    ${V} b = corners[j];
-    if (a.z > 0.0 && b.z > 0.0) {
-      sum += panelArc(a, b);
-    } else if (a.z > 0.0 || b.z > 0.0) {
-      ${V} h = ${v}(a.xy * abs(b.z) + b.xy * abs(a.z), 0.0);
-      if (a.z > 0.0) {
-        sum += panelArc(a, h);
-        leave = h;
-      } else {
-        sum += panelArc(h, b);
-        enter = h;
-      }
+  // Choose the highest corner and its opposite. The two intermediate
+  // corners may be on either side of the horizon. Reversing one axis
+  // changes the winding, which we undo after summing the signed arcs.
+  ${F} sx = ${gpu ? 'select(1.0, -1.0, r.z < 0.0)' : 'r.z < 0.0 ? -1.0 : 1.0'};
+  ${F} sy = ${gpu ? 'select(1.0, -1.0, u.z < 0.0)' : 'u.z < 0.0 ? -1.0 : 1.0'};
+  ${V} diagonal = sx * r + sy * u;
+  ${V} across = sy * u - sx * r;
+  ${V} a = c + diagonal;
+  if (a.z <= 0.0) { return 0.0; }
+  ${V} b = c + across;
+  ${V} d = c - across;
+  ${V} e = c - diagonal;
+  ${vector} p = b;
+  ${vector} q = e;
+  ${vector} s = e;
+  ${vector} t = d;
+  if (e.z <= 0.0) {
+    if (b.z > 0.0) {
+      q = ${v}(e.xy * b.z - b.xy * e.z, 0.0);
+    } else {
+      p = ${v}(b.xy * a.z - a.xy * b.z, 0.0);
+      q = p;
     }
-    a = b;
+    if (d.z > 0.0) {
+      s = ${v}(e.xy * d.z - d.xy * e.z, 0.0);
+    } else {
+      t = ${v}(d.xy * a.z - a.xy * d.z, 0.0);
+      s = t;
+    }
   }
-  if (dot(leave, leave) > 0.0) { sum += panelArc(leave, enter); }
-  return clamp(sum * 0.15915494309189535, 0.0, 1.0);
+  ${F} sum = panelArc(a, p) + panelArc(p, q) + panelArc(q, s) + panelArc(s, t) + panelArc(t, a);
+  return clamp(sum * (sx * sy * 0.15915494309189535), 0.0, 1.0);
 }
 ${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', rough: 'f', glossy: 'flag' })} {
   ${F} nv = clamp(dot(n, eyeRay), 0.0, 1.0);
@@ -217,7 +226,8 @@ ${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', 
     ${V} r = orient * east;
     ${V} u = orient * north;
     if (c.z + abs(r.z) + abs(u.z) <= 0.0) { continue; }
-    ${vector} color = diffuse * panelIntegral(c, r, u);
+    ${vector} color = ${v}(0.0);
+    if (dot(diffuse, diffuse) > 0.0) { color = diffuse * panelIntegral(c, r, u); }
     if (glossy) { color += shine * panelIntegral(fit * c, fit * r, fit * u); }
     sum += color * ${source}[k + 3].rgb;
   }

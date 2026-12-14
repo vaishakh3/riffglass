@@ -11,6 +11,7 @@ import { createGPUWaves } from './wave-gpu.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { waveMesh, waterGrid, waterPulses } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
+import { shutterPose } from './render-quality.mjs';
 
 async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, createGPUStage, stageWGSL, waveSolver) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
@@ -324,7 +325,8 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
         }
         if (shots.some(scene => scene.tracing)) throw new Diagnostic('RG408', 'Path-traced clips require the software film renderer.');
         const stage = shots[0]?.kind === 'scene3d';
-        const frames = stage ? shots.map(scene => {
+        const frames = stage ? shots.map((shot, index) => {
+          const scene = shutterPose(shot, index, temporal);
           const poses = [], active = new Map();
           const objects = scene.objects.map(object => {
             const { waved, wave, id: name, position, yaw, scale, instance } = object;
