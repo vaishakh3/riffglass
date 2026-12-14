@@ -1,7 +1,7 @@
 use "manta.rg"
 
-const Manta = ReefManta(6, 1)
-const Hero = ReefManta()
+input Manta: Mesh = ReefManta(6, 1)
+input Hero: Mesh = ReefManta()
 export Manta to "models/manta.glb"
 export Hero to "models/hero.glb"
 

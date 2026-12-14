@@ -953,26 +953,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const shader = gl.createShader(kind);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      const reason = gl.getShaderInfoLog(shader);
-      gl.deleteShader(shader);
-      throw new Error(reason);
-    }
     return shader;
   }
 
   const programs = new Set();
   function link(vertexSource, fragmentSource, names, skinned = false) {
     if (skinned) vertexSource = vertexSource.replace('#version 300 es', '#version 300 es\n#define SKIN');
+    // Queue both stages before blocking on the driver. Linking also checks
+    // compilation. Only request the individual logs on a failed link.
     const linked = gl.createProgram();
-    for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
-      const shader = compile(kind, source);
-      gl.attachShader(linked, shader);
-      gl.deleteShader(shader);
-    }
+    const shaders = [compile(gl.VERTEX_SHADER, vertexSource), compile(gl.FRAGMENT_SHADER, fragmentSource)];
+    for (const shader of shaders) gl.attachShader(linked, shader);
     gl.linkProgram(linked);
+    for (const shader of shaders) gl.deleteShader(shader); // retained while attached
     if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
-      const reason = gl.getProgramInfoLog(linked);
+      const reason = [gl.getProgramInfoLog(linked), ...shaders.map(shader => gl.getShaderInfoLog(shader))].filter(Boolean).join('\n');
       gl.deleteProgram(linked);
       throw new Error(reason);
     }
@@ -1382,8 +1377,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wraps ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      for (const [level, { width, height, pixels }] of (soft ? graphics.mipLevels(map, color) : [{ ...map, pixels: graphics.texturePixels(map) }]).entries()) {
-        gl.texImage2D(gl.TEXTURE_2D, level, decode ? gl.SRGB8_ALPHA8 : gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      // The complete pyramid is known up front. Allocate it in one call and
+      // upload without redefining the resource for every level.
+      const { width, height } = map;
+      const pyramid = soft ? graphics.mipLevels(map, color) : [{ width, height, pixels: graphics.texturePixels(map) }];
+      gl.texStorage2D(gl.TEXTURE_2D, pyramid.length, decode ? gl.SRGB8_ALPHA8 : gl.RGBA8, width, height);
+      for (const [level, part] of pyramid.entries()) {
+        gl.texSubImage2D(gl.TEXTURE_2D, level, 0, 0, part.width, part.height, gl.RGBA, gl.UNSIGNED_BYTE, part.pixels);
       }
     }
     maps.set(id, texture);
@@ -1516,9 +1516,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     } else gl.bindTexture(gl.TEXTURE_2D, palette);
     if (grow) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 768, data.length / 3072, 0, gl.RGBA, gl.FLOAT, null);
     for (let i = first; i < last;) {
+      // Consecutive complete rows share a single upload. Handle a
+      // partial first and last row without reading stale transforms.
+      const rows = i % 256 ? 1 : Math.max(1, (last - i) >> 8);
       const count = Math.min(256 - i % 256, last - i);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 3 * (i % 256), i >> 8, count * 3, 1, gl.RGBA, gl.FLOAT, data, i * 12);
-      i += count;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 3 * (i % 256), i >> 8, count * 3, rows, gl.RGBA, gl.FLOAT, data, i * 12);
+      i += count * rows;
     }
     gl.activeTexture(gl.TEXTURE0);
   }
