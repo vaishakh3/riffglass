@@ -811,6 +811,10 @@ On Chromium 159, WebGL2, SwiftShader, 4× MSAA, 320 × 180, the camera selected 
 
 To isolate the instant a tile changes, the test also draws the previous frame's meshes from the new camera with the same lights and shadows. Twelve frames had changes. The largest mean difference from a switch was 0.381 at frame 94. At most 1.08% of pixels changed by more than 8 in any channel. Abrupt changes can still show on ridgelines and at higher resolutions. These figures measure this scene's detail choices and image cost. They leave frame time, memory and streaming unmeasured.
 
+## Picking moving objects
+
+[Carillon screen queries](picking.md) compare the same 20 posed objects and 2,048 pointer rays with the Three.js core raycaster and two accelerated configurations. The report separates the first pick from warmed batches and includes both measurement series.
+
 ## Terrain rays in Chromium
 
 `RIFFGLASS_CHROME=/path/to/chrome npm run benchmark:terrain-rays -- --output terrain-rays.json` · [Driver](../../benchmarks/terrain-rays.mjs) · [Workloads](../../benchmarks/terrain-rays-page.mjs) · [Raw samples, hashes and intervals](terrain-rays.json)
