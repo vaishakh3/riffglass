@@ -33,7 +33,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     ]);
   }
 
-  function meshBuffers(mesh) {
+  function meshBuffers(mesh, { posed = false } = {}) {
     const groups = new Map();
     const vertices = new Map();
     const positions = [];
@@ -43,13 +43,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const normalUvs = mesh.some(part => part.placements && part.normalMap && !part.tangents) ? [] : undefined;
     const defaultUv = [0, 0];
     const storedTangents = new Map();
-    const skin = mesh[0]?.skin;
+    const skin = posed ? undefined : mesh[0]?.skin;
     const joints = skin && [];
     const weighting = skin && [];
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     // A shape is carried as how far each point and its normal move when the shape is fully on.
-    const shapes = [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
+    const shapes = posed ? [] : [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
     for (const part of mesh) {
       const turned = shapes.map(({ name }) => {
         const moves = part.shapes?.find(shape => shape.name === name)?.moves;
@@ -202,12 +202,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     });
   }
 
-  function encodeGlb({ positions, normals, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name, copyright) {
+  // Each file owns one set of accessors, samplers, images and materials.
+  // A model export and a whole scene share the same surface writer.
+  function fileWriter() {
     const buffers = [];
     const bufferViews = [];
     const accessors = [];
     const materials = [];
-    const primitives = [];
     const textureIds = new Map();
     const imageIds = new Map();
     const textures = [];
@@ -236,6 +237,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       return accessors.length - 1;
     }
 
+    return { buffers, bufferViews, accessors, materials, textureIds, imageIds, textures, images,
+      bufferView, accessor, get byteLength() { return byteLength; } };
+  }
+
+  function writeModel(file, { positions, normals, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
+    const { accessor, bufferView, materials, textureIds, imageIds, textures, images } = file;
+    const primitives = [];
     const attributes = {
       POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
       NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
@@ -331,7 +339,6 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    let transforms = false;
     for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat,
       material, unwrapped, storedBasis, opacity, placements, secondary } of groups) {
       const extras = key ? { extras: { riffglassPart: key } } : {};
@@ -358,7 +365,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         if (u * times !== 1 || v * times !== 1) change.scale = [u * times, v * times];
         const result = { index: textureIds.get(id), ...(placement?.set && { texCoord: placement.set }) };
         if (Object.keys(change).length) {
-          transforms = true;
+          file.transforms = true;
           result.extensions = { KHR_texture_transform: change };
         }
         return result;
@@ -384,7 +391,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       if (material?.emissiveStrength !== undefined) extensions.KHR_materials_emissive_strength = {
         emissiveStrength: material.emissiveStrength,
       };
-      materials.push({
+      const description = {
         name: key ?? color,
         pbrMetallicRoughness: { baseColorFactor: [...linearColor(color), opacity ?? 1],
           metallicFactor: material?.metallic ?? 0, roughnessFactor: material?.roughness ?? 0.8,
@@ -399,7 +406,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         ...(shadeMap && { occlusionTexture: reference(shadeMap, 'shadeMap') }),
         // A part with no material() is drawn plainly by Riffglass. The file must still name factors, so this says they were not authored.
         ...((key || !material) && { extras: { ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }) } }),
-      });
+      };
+      const signature = file.materialIds && JSON.stringify(description);
+      let materialIndex = file.materialIds?.get(signature);
+      if (materialIndex === undefined) {
+        materialIndex = materials.push(description) - 1;
+        file.materialIds?.set(signature, materialIndex);
+      }
       primitives.push({
         attributes: {
           ...attributes,
@@ -408,20 +421,40 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           ...((normalMap || storedBasis) && { TANGENT: tangent }),
         },
         indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
-        material: materials.length - 1,
+        material: materialIndex,
         ...(targets && { targets }),
         ...extras,
       });
     }
+    const mesh = { name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) };
+    return { nodes, roots, meshes: [mesh], skins, animations };
+  }
+
+  function encodeGlb(data, name, copyright) {
+    const file = fileWriter();
+    return finish(file, writeModel(file, data, name), copyright);
+  }
+
+  function encodeGlbScene({ models, nodes, cameras, lights, extras }, copyright) {
+    const file = fileWriter();
+    file.materialIds = new Map();
+    const meshes = models.map(({ name, mesh }) => writeModel(file, meshBuffers(mesh, { posed: true }), name).meshes[0]);
+    return finish(file, { nodes, roots: nodes.map((_, i) => i), meshes, cameras, lights, extras }, copyright);
+  }
+
+  function finish(file, { roots, nodes, meshes, skins, animations, cameras, lights, extras }, copyright) {
+    const { buffers, bufferViews, byteLength, accessors, materials, images, textures } = file;
     const extensionsUsed = [];
-    if (transforms) extensionsUsed.push('KHR_texture_transform');
+    if (file.transforms) extensionsUsed.push('KHR_texture_transform');
+    if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
     for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
       'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
     }
     const document = Buffer.from(JSON.stringify({
       asset: { version: '2.0', generator: `Riffglass ${version}`, ...(copyright && { copyright }) },
-      scene: 0, scenes: [{ nodes: roots }], nodes, meshes: [{ name, primitives, ...(shapes && { weights: shapes.map(() => 0), extras: { targetNames: shapes.map(shape => shape.name) } }) }],
+      scene: 0, scenes: [{ nodes: roots, ...(extras && { extras }) }], nodes, meshes,
+      ...(cameras && { cameras }), ...(lights?.length && { extensions: { KHR_lights_punctual: { lights } } }),
       ...(skins && { skins }), ...(animations && { animations }),
       ...(extensionsUsed.length && { extensionsUsed }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
@@ -446,5 +479,5 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     return Buffer.concat([header, jsonHeader, document, padding, binaryHeader, ...buffers]);
   }
 
-  return { png, meshBuffers, linearColor, encodeGlb };
+  return { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene };
 }

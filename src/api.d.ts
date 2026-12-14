@@ -68,6 +68,8 @@ export interface GameRun {
   step(keys?: GameKey[]): GameSnapshot;
   /** A stage game's current view from the software renderer, as PNG bytes. No HUD. */
   framePng(width: number, height: number): Uint8Array;
+  /** Current stage pose, camera and lights as binary glTF. Aspect defaults to 16:9. */
+  frameGlb(width?: number, height?: number): Uint8Array;
 }
 export interface Game { kind: 'grid' | 'stage'; tickRate: number; keys: GameKey[]; start(): GameRun }
 export interface DeliverOptions {
@@ -93,6 +95,8 @@ export interface Film {
   /** One frame drawn by the software renderer: straight RGBA, 8 bits a channel, rows from the top. No sound. */
   frame(index: number, width: number, height: number): { width: number; height: number; pixels: Uint8ClampedArray };
   framePng(index: number, width: number, height: number): Uint8Array;
+  /** Freeze a 3D shot or stage take as binary glTF. Width and height set the camera aspect. */
+  frameGlb(index: number, width?: number, height?: number): Uint8Array;
   /** Lossless scene-linear OpenEXR, associated alpha. Traced 3D shots without layers only. */
   frameExr(index: number, width: number, height: number,
     options?: { spatial?: 1 | 2; temporal?: number; shutter?: number; passes?: boolean }): Uint8Array;

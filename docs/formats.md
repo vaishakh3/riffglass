@@ -6,7 +6,7 @@ This page lists what each delivery format drops from the source, and how the too
 
 ### GLB
 
-A `.glb` export is one node with one static mesh.
+A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. An [editable scene](#editable-scenes) can contain many named objects.
 
 | Kept | Dropped or changed |
 | --- | --- |
@@ -27,6 +27,15 @@ A `.glb` export is one node with one static mesh.
 | | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
 
 Rebuilding the same source with the same toolchain writes the same bytes.
+
+### Editable scenes
+
+`riffglass render KineticSignal --frame 36 --glb` freezes the 3D shot at the start of frame 36. The output in `build/` contains one world-space node per object, shared meshes, the active perspective or orthographic camera and the current sun, points and spots using `KHR_lights_punctual`. Use `--portrait`, `--size` or `--preset` for the camera aspect. No rasterizer or video encoder runs. Add `--check --json` to see counts, camera name and losses without writing a file.
+
+- The selected level of detail, skinned pose, shape weights and wave displacements are baked into the vertices. Rigid rotation and scale remain editable on each node. Groups flatten to world coordinates. Use the original Mesh target for skeletons and morph controls.
+- Light strengths are multiplied by π to return lux or candela. Perfectly sharp spot cones get a 0.0001% feather to satisfy glTF. The name `Camera` gains a numeric suffix if an object already uses it.
+- The scene's `extras.riffglass` and companion manifest describe the result. The background color is recorded in extras. Standard glTF omits the background, environment lighting, cast shadow settings, fog, water shader, depth of field, grade, bloom, captions, sound and path tracer. A non-3D frame or visible picture layer gives `RG405`. The full scene can exceed the size and triangle limits for importing an individual model.
+- [Tests](../test/scene-glb.test.mjs) compare world vertices and camera axes against GLTFLoader and check that a game and its take export identical frames. In Blender 4.3, Saffron Court frame 68 opened as 233 instances of six meshes, with 114,968 triangles in the scene and 2,512 triangles stored. The 168,024-byte GLB had zero Khronos validator errors or warnings.
 
 ### Collision JSON
 

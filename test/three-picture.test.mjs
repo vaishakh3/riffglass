@@ -12,6 +12,7 @@ import { initializeProject } from '../src/templates.mjs';
 import { compile } from '../src/compiler.mjs';
 import { textureFromPixels } from '../src/texture-assets.mjs';
 
+import { stageForGlb } from '../src/scene-glb.mjs';
 import { rigFile, projectText } from './fixtures/light-rig.mjs';
 
 const three = join(dirname(fileURLToPath(import.meta.url)), '../node_modules/three/build');
@@ -439,10 +440,17 @@ test('punctual lights and camera agree with Three.js loading the GLB scene direc
   writeFileSync(join(root, 'main.rg'), projectText);
   const project = loadProject(root);
   const frame = core.timeline(project.plan(project.target('Inspect')).value).sample(core.zero);
-  const other = await threeFrame(await open(t), frame, bytes.toString('base64'), true);
+  const page = await open(t);
+  const other = await threeFrame(page, frame, bytes.toString('base64'), true);
   const lights = compare(frame, other);
   if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ lights }));
   assert.ok(lights.meanRGB < 1 && lights.over8 < 0.01, JSON.stringify(lights));
   const blank = compare({ ...frame, light: { ...frame.light, sunStrength: 0, lamps: [] } }, other);
   assert.ok(blank.meanRGB > 30, JSON.stringify(blank));
+  const turned = { ...frame, view: { ...frame.view, roll: 21 },
+    objects: [{ ...frame.objects[0], yaw: -28, position: [0.1, -0.04, 0.2] }] };
+  const glb = stageForGlb(turned, size, size).encode();
+  const roundTrip = compare(turned, await threeFrame(page, turned, glb.toString('base64'), true));
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ roundTrip }));
+  assert.ok(roundTrip.meanRGB < 1 && roundTrip.over8 < 0.01, JSON.stringify(roundTrip));
 });

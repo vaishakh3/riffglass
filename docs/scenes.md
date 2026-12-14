@@ -7,6 +7,7 @@ riffglass init docking-bay --template stage
 cd docking-bay
 riffglass play DockingBay
 riffglass render KineticSignal --frame 36
+riffglass render KineticSignal --frame 36 --glb
 riffglass capture DockingBay --input solve.json
 riffglass render DockReview
 ```

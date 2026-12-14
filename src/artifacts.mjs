@@ -7,7 +7,7 @@ import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
 
 export const graphics = createGraphics(filmText, undefined, traceFilm);
-export const { png, meshBuffers, linearColor, encodeGlb } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
+export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();

@@ -14,6 +14,7 @@ import { copyrightLine } from './credits.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
+import { stageForGlb } from './scene-glb.mjs';
 import { exrChannels, plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
@@ -143,6 +144,11 @@ export function replay(project, name, path) {
 
 export function prepareRender(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
+  if (options.glb && (options.frame === undefined || options.exr || options.passes || options.pngOnly || options.audioOnly || options.stems ||
+      options.loudness !== undefined || options.temporal !== undefined || options.spatial !== undefined || options.shutter !== undefined ||
+      options.renderer || options.range !== undefined || options.shot !== undefined)) {
+    throw new Diagnostic('RG405', 'Use --glb with one --frame and optional camera size. Omit picture, sound and renderer options.');
+  }
   if (options.passes && !options.exr) throw new Diagnostic('RG405', 'Use --passes with --exr.');
   if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || options.renderer === 'webgl')) {
     throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
@@ -209,6 +215,10 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     }
     details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
   }
+  if (options.glb) {
+    const stage = stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height);
+    return { plan, timeline, fps, layout, first, last, width, height, details, stage, options: { ...options } };
+  }
   const subtitleStreams = !options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
     encodeSubtitleSidecars(timeline.subtitles) : undefined;
   return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
@@ -226,6 +236,7 @@ export function estimateRender(prepared, options = {}) {
   const { plan, timeline, fps, details, first, last, layout, width, height } = prepared;
   const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
     frames: details.frames, range: [first, last] };
+  if (prepared.stage) return { ...base, kind: 'glb', width, height, scene: prepared.stage.description };
   if (options.audioOnly) {
     const begin = sampleBoundary(core.frameTime(first, fps), audioRate);
     const end = sampleBoundary(last === details.frames ? timeline.duration : core.frameTime(last, fps), audioRate);
@@ -660,7 +671,22 @@ export function render(project, item, options = {}) {
   return renderPrepared(project, prepareRender(project, item, options), options);
 }
 
+function writeScene(project, { stage, plan, width, height, first, fps, details }) {
+  const frame = first;
+  const time = core.show(core.frameTime(frame, fps));
+  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/frame-${String(frame).padStart(6, '0')}`;
+  const name = base + '.glb';
+  const manifest = `build/${base}.manifest.json`;
+  const bytes = stage.encode(copyrightLine(plan.legal));
+  const sha256 = hash(bytes);
+  const scene = stage.description;
+  project.write('build/' + name, bytes);
+  project.write(manifest, provenance(plan, [[name, { size: bytes.length, sha256 }]], 'glb-scene', { ...scene, frame, time, width, height }));
+  return { target: details.target, kind: 'glb', frame, time, width, height, scene, output: 'build/' + name, sha256, manifest };
+}
+
 export function renderPrepared(project, prepared, options = {}) {
+  if (prepared.stage) return writeScene(project, prepared);
   if (options.audioOnly) return deliverAudioRange(project, prepared, options);
   const { first, last } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });

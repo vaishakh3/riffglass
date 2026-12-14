@@ -201,6 +201,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   // Keep the original profile for all scenes up to 1024 parts. When a stage
   // instantiates shared meshes, bound distinct storage and expanded work separately.
   const meshTriangles = new WeakMap();
+  function triangleCount(mesh) {
+    if (!meshTriangles.has(mesh)) {
+      let count = 0;
+      for (const part of mesh) {
+        if (part.kind === 'box') count += 12;
+        else if (part.kind === 'wheel') count += part.sides * 4 - 4;
+        else for (const polygon of part.polygons) count += polygon.length - 2;
+      }
+      meshTriangles.set(mesh, count);
+    }
+    return meshTriangles.get(mesh);
+  }
   function validSceneMeshes(meshes) {
     let expanded = 0;
     for (const mesh of meshes) expanded += mesh.length;
@@ -210,16 +222,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     for (const mesh of new Set(meshes)) if ((distinct += mesh.length) > 1024) return false;
     let triangles = 0;
     for (const mesh of meshes) {
-      if (!meshTriangles.has(mesh)) {
-        let count = 0;
-        for (const part of mesh) {
-          if (part.kind === 'box') count += 12;
-          else if (part.kind === 'wheel') count += part.sides * 4 - 4;
-          else for (const polygon of part.polygons) count += polygon.length - 2;
-        }
-        meshTriangles.set(mesh, count);
-      }
-      if ((triangles += meshTriangles.get(mesh)) > 4_194_304) return false;
+      if ((triangles += triangleCount(mesh)) > 4_194_304) return false;
     }
     return true;
   }
@@ -3798,7 +3801,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     };
   }
 
-  return { createEvaluator, soundRecipe, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+  return { createEvaluator, soundRecipe, rotation, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

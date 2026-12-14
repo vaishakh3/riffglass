@@ -1,6 +1,8 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
 import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
+import { stageForGlb } from './scene-glb.mjs';
+import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
@@ -66,6 +68,9 @@ export function openProject(directory) {
           return { width, height, pixels: surface.pixels };
         },
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
+        frameGlb(index, width = 640, height = 360) {
+          return stageForGlb(scene(index, width, height), width, height).encode(copyrightLine(plan.legal));
+        },
         frameExr(index, width, height, { spatial, temporal, shutter, passes = false } = {}) {
           checkFrame(index, width, height);
           const quality = pictureQuality({ spatial, temporal, shutter }, width, height);
@@ -93,7 +98,7 @@ export function openProject(directory) {
     game(name) {
       const target = item(name);
       if (target.type !== 'Game') throw new Diagnostic('RG404', `${name} is not a game target.`);
-      const { value: game, evaluator } = project.game(name);
+      const { value: game, evaluator, legal } = project.game(name);
       if (game.kind !== 'grid' && game.kind !== 'stage') throw new Diagnostic('RG404', `${name} is a rally game; only games written with a step rule can be played from JavaScript.`);
       return {
         kind: game.kind, tickRate: game.tickRate, keys: [...gameKeys],
@@ -112,6 +117,9 @@ export function openProject(directory) {
               if (!Array.isArray(keys) || keys.some(key => !gameKeys.includes(key))) throw new Diagnostic('RG405', `Keys are a list from ${gameKeys.join(', ')}.`);
               now = world.step(Object.fromEntries(keys.map(key => [key, true])));
               return told();
+            },
+            frameGlb(width = 640, height = 360) {
+              return stageForGlb(now.scene, width, height).encode(copyrightLine(legal));
             },
             framePng(width, height) {
               if (!now.scene) throw new Diagnostic('RG404', 'Only a stage game has a picture here; a grid game gives its tiles.');

@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import validator from 'gltf-validator';
+import { Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { openProject } from 'riffglass';
+import { graphics, meshBuffers } from '../src/artifacts.mjs';
+import { importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
+import { capture, estimateRender, prepareRender, render } from '../src/jobs.mjs';
+import { core, hash, loadProject } from '../src/project.mjs';
+import { stageForGlb } from '../src/scene-glb.mjs';
+import { initializeProject } from '../src/templates.mjs';
+import { projectText, rigFile } from './fixtures/light-rig.mjs';
+
+const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+const fixture = (t, source) => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-scene-glb-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  writeFileSync(join(root, 'main.rg'), source);
+  return root;
+};
+const read = bytes => JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+const valid = async bytes => {
+  const { issues } = await validator.validateBytes(bytes);
+  assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+  return read(bytes);
+};
+const load = bytes => new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+const close = (a, b, epsilon = 1e-6) => {
+  assert.equal(a.length, b.length);
+  assert.ok(a.every((v, i) => Math.abs(v - b[i]) < epsilon), `${a} vs ${b}`);
+};
+const rig = `const unit = box(0.8m, 0.4m, 0.2m).paint("#fec751").material(0.3, 0.4).clearcoat()
+const origin = point3(0m, 0m, 0m)
+const view = orthographic(point3(0m, 5m, 0m), origin, 4m).rolled(-72deg)
+const set = scene3d([
+    group3d("root", point3(-0.2m, 0.25m, 0.4m), yaw = 78deg, pitch = -13deg, roll = 43deg, scale = 0.9),
+    object3d("Camera", unit, point3(0m, 0.5m, 0m), parent = "root", yaw = 29deg, roll = 51deg).tumbling(90deg, 10deg),
+    object3d("Sun", unit, origin).motion([
+        poseKey(0s, origin, 170deg),
+        poseKey(1s, point3(1m, 1m, 1m), -170deg, 0.5, pitch = 25deg)
+    ])
+], view, "#566166").lit(point3(0m, 0m, -1m), "#f1efdd", 0.75)
+    .withLamp(point3(-2m, -0.3m, 0m), "#ff8000", 2, 9m)
+    .withSpot(point3(1m, 4m, 0m), point3(1m, 0m, 0m), "#7788ff", 3, 6m, 27deg, 0)
+video Test { sequence [sceneShot(set, 1s).shot("pan")] }
+export Test to "test.mp4" at 24fps
+`;
+const film = (root, name = 'Test') => {
+  const project = loadProject(root);
+  return core.timeline(project.plan(project.target(name)).value);
+};
+
+test('world-space GLB nodes preserve shared meshes, posed vertices, banked top camera and all three lights', async t => {
+  const root = fixture(t, rig);
+  const frame = film(root).sample(core.fraction(1n, 2n));
+  const api = openProject(root).film('Test');
+  const bytes = api.frameGlb(12, 360, 640);
+  assert.deepEqual(api.frameGlb(12, 360, 640), bytes);
+  const doc = await valid(bytes);
+  assert.equal(doc.nodes.length, 6);
+  assert.equal(doc.meshes.length, 1);
+  assert.equal(doc.materials.length, 1);
+  assert.equal(doc.scenes[0].extras.riffglass.storedTriangles, 12);
+  assert.equal(doc.scenes[0].extras.riffglass.triangles, 24);
+  assert.equal(new Set(doc.nodes.map(n => n.name)).size, 6);
+  const { scene, cameras: [camera] } = await load(bytes);
+  assert.equal(camera.name, 'Camera-2');
+  close([camera.top, camera.right], [2, 2 * 360 / 640]);
+  const basis = graphics.cameraBasis(frame.view);
+  for (const [direction, axis] of [[[0, 0, -1], 'forward'], [[1, 0, 0], 'right'], [[0, 1, 0], 'up']]) {
+    close(new Vector3(...direction).applyQuaternion(camera.quaternion).toArray(), basis[axis]);
+  }
+  for (const object of frame.objects) {
+    const visible = scene.getObjectByName(object.id);
+    const data = visible.geometry.attributes.position;
+    const positions = meshBuffers(object.mesh).positions;
+    const yaw = object.yaw * Math.PI / 180;
+    for (let i = 0; i < data.count; i++) {
+      const p = new Vector3().fromArray(positions, i * 3).applyAxisAngle(new Vector3(0, 1, 0), yaw)
+        .multiplyScalar(object.scale).add(new Vector3(...object.position));
+      close(visible.localToWorld(new Vector3().fromBufferAttribute(data, i)).toArray(), p.toArray());
+    }
+  }
+  const imported = importGlbLights(bytes);
+  close(imported.toSun, frame.light.toSun);
+  close([imported.sunStrength], [frame.light.sunStrength]);
+  assert.equal(imported.sun, frame.light.sun);
+  close(imported.lamps[1].toward, frame.light.lamps[1].toward);
+  close([imported.lamps[1].angle, imported.lamps[1].soft], [27, 0], 2e-6);
+  close([importGlbViews(bytes)[0].roll], [-72]);
+  assert.equal(importGlb(bytes).length, 2);
+});
+
+test('a game pose matches the same frame in a captured take and a film, including credits and camera aspect', async t => {
+  const root = fixture(t, projectText);
+  const config = join(root, 'riffglass.json');
+  const manifestInfo = JSON.parse(readFileSync(config));
+  writeFileSync(config, JSON.stringify({ ...manifestInfo, author: 'Studio', license: 'CC-BY-4.0' }));
+  writeFileSync(join(root, 'set.glb'), rigFile());
+  writeFileSync(join(root, 'input.json'), '{"commands":[{"ticks":4,"keys":[]}]}');
+  const project = loadProject(root);
+  capture(project, 'Gallery', 'takes/visit.take', undefined, 'input.json');
+  const api = openProject(root);
+  const play = api.game('Gallery').start();
+  play.step();
+  play.step();
+  const bytes = play.frameGlb();
+  const doc = await valid(bytes);
+  assert.equal(doc.cameras[0].perspective.aspectRatio, 16 / 9);
+  assert.equal(doc.asset.copyright, 'Studio, CC-BY-4.0');
+  assert.deepEqual(api.film('Inspect').frameGlb(0), bytes);
+  assert.deepEqual(api.film('Review').frameGlb(4), bytes);
+  const execute = args => JSON.parse(execFileSync(process.execPath, [cli, 'render', 'Review', '--frame', '4', '--glb', '--json', ...args], { cwd: root }));
+  const plan = execute(['--check']);
+  assert.equal(plan.kind, 'glb');
+  assert.equal(plan.scene.lights, 3);
+  assert.equal(existsSync(join(root, 'build/review.scene')), false);
+  const out = execute([]);
+  assert.equal(out.time, '1/6');
+  assert.equal(out.sha256, hash(bytes));
+  assert.deepEqual(readFileSync(join(root, out.output)), bytes);
+  const manifest = JSON.parse(readFileSync(join(root, out.manifest)));
+  assert.equal(manifest.outputs[out.output.slice(6)].sha256, hash(bytes));
+  assert.equal(manifest.asset.camera, 'Camera');
+  assert.equal(manifest.asset.frame, 4);
+  const portrait = execute(['--portrait']);
+  assert.notEqual(portrait.output, out.output);
+  assert.equal(read(readFileSync(join(root, portrait.output))).cameras[0].perspective.aspectRatio, 9 / 16);
+});
+
+test('images and samplers are shared across models, with texture placement and glass intact', async t => {
+  const root = fixture(t, `input tiles: Texture = checker()
+input grain: Texture = relief(tiles, 0.5)
+const wood = box(1m, 1m, 1m).withTexture(tiles).unwrapShade().withShadeMap(tiles)
+    .withNormalMap(grain).placeTexture("normal", offsetU = 0.2, repeat = true)
+const art = sphere(1m).withTexture(tiles).material().glass()
+const view = perspective(point3(0m, 0m, 5m), point3(0m, 0m, 0m), 60deg)
+const set = scene3d([object3d("stand", wood, point3(0m, -1m, 0m)), object3d("orb", art, point3(0m, 0.5m, 0m))], view)
+video Test { sequence [sceneShot(set, 1s)] }
+export Test to "test.mp4" at 24fps`);
+  const doc = await valid(openProject(root).film('Test').frameGlb(0));
+  assert.equal(doc.images.length, 2);
+  const [a, b] = doc.materials;
+  assert.equal(a.pbrMetallicRoughness.baseColorTexture.index, b.pbrMetallicRoughness.baseColorTexture.index);
+  assert.equal(a.occlusionTexture.texCoord, 1);
+  assert.deepEqual(a.normalTexture.extensions.KHR_texture_transform.offset, [0.2, 0]);
+  assert.equal(b.extensions.KHR_materials_transmission.transmissionFactor, 1);
+});
+
+test('freeze a skin and a morph at the sampled frame, without also exporting the rest animation', async t => {
+  const root = fixture(t, `input puppet: Mesh = meshFile("puppet.glb")
+const ball = sphere(1m)
+const rubber = ball.withShape("tall", ball.scale(1, 2, 1))
+const view = perspective(point3(3m, 1m, 8m), point3(0m, 0m, 0m), 40deg)
+const set = scene3d([
+    object3d("puppet", puppet, point3(1m, 0m, 0m)).playing("clip-1"),
+    object3d("ball", rubber, point3(-1m, 0m, 0m)).shaping("tall", [shapeKey(0s, 0), shapeKey(1s, 1)])
+], view)
+video Test { sequence [sceneShot(set, 1s)] }
+export Test to "test.mp4" at 24fps`);
+  writeFileSync(join(root, 'puppet.glb'), readFileSync(new URL('fixtures/rigged-simple.glb', import.meta.url)));
+  const api = openProject(root).film('Test');
+  const expected = film(root).sample(core.fraction(1n, 2n));
+  const bytes = api.frameGlb(12);
+  const doc = await valid(bytes);
+  assert.equal(doc.skins, undefined);
+  assert.equal(doc.animations, undefined);
+  const { scene } = await load(bytes);
+  for (const object of expected.objects) {
+    const mesh = scene.getObjectByName(object.id);
+    assert.equal(mesh.morphTargetInfluences, undefined);
+    assert.deepEqual(mesh.geometry.attributes.position.array, meshBuffers(object.mesh).positions);
+  }
+  assert.ok(scene.getObjectByName('ball').geometry.boundingBox.max.y > 1.49);
+  assert.notEqual(hash(api.frameGlb(0)), hash(bytes));
+});
+
+test('a GLB export requires one 3D frame and rejects incompatible picture and sound flags', t => {
+  const root = fixture(t, rig);
+  const project = loadProject(root), target = project.target('Test');
+  for (const options of [{ frame: undefined }, { spatial: 2 }, { temporal: 1 }, { exr: true }, { audioOnly: true },
+    { stems: true }, { pngOnly: true }, { renderer: 'webgl' }, { frame: 24 }, { range: '0:2' }]) {
+    assert.throws(() => render(project, target, { frame: 1, glb: true, ...options }), { code: 'RG405' });
+  }
+  for (const kind of ['grid', 'layered', 'media']) assert.throws(() => stageForGlb({ kind }, 180, 180), { code: 'RG405' });
+  assert.throws(() => openProject(root).film('Test').frameGlb(-1), { code: 'RG405' });
+  const planned = estimateRender(prepareRender(project, target, { frame: 1, glb: true }));
+  assert.equal(planned.kind, 'glb');
+  assert.deepEqual(planned.range, [1, 2]);
+  assert.equal(planned.scene.camera, 'Camera-2');
+});
