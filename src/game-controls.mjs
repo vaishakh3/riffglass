@@ -1,5 +1,5 @@
 // Shared browser input host for the standalone web and desktop players.
-export function mountGameControls(model, { id, rally, toggle, pause, watch, resume = toggle }) {
+export function mountGameControls(model, { id, rally, toggle, pause, watch, taps, resume = toggle }) {
   const get = name => document.getElementById('input-' + name);
   const dialog = get('dialog');
   const opener = get('settings');
@@ -181,7 +181,16 @@ export function mountGameControls(model, { id, rally, toggle, pause, watch, resu
     }
     const control = event.target instanceof Element && event.target.closest('button, a, summary');
     const field = event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]');
-    if (field || (control && ['Space', 'Enter'].includes(event.code)) || !model.hasKey(event.code)) return;
+    if (field || (control && ['Space', 'Enter'].includes(event.code))) return;
+    if (!model.hasKey(event.code)) {
+      // User bindings always win over the shortcuts on a tap row.
+      const index = taps && /^Digit[1-8]$/.test(event.code) && !event.shiftKey ? Number(event.code[5]) - 1 : -1;
+      if (taps?.[index]) {
+        event.preventDefault();
+        if (!event.repeat) viewport?.tap(taps[index]);
+      }
+      return;
+    }
     event.preventDefault();
     if (!event.repeat) model.key(event.code, true);
   });
@@ -243,6 +252,7 @@ export function mountGameControls(model, { id, rally, toggle, pause, watch, resu
   opener.disabled = false;
   poll();
   return {
+    tap: point => viewport?.tap(point),
     sample() {
       const input = model.sample();
       const point = viewport?.sample();
@@ -310,6 +320,10 @@ export function watchViewport(view, canDrive) {
   view.addEventListener('pointercancel', cancel);
   view.addEventListener('lostpointercapture', cancel);
   return {
+    tap({ x, y }) {
+      // A button sends one complete gesture. Do not interrupt a drag.
+      if (canDrive() && !active && presses.length < 8) presses.push({ x, y, phase: 'press' });
+    },
     sample: () => presses.shift() ?? current,
     reset() {
       if (active && view.hasPointerCapture(active.id)) view.releasePointerCapture(active.id);

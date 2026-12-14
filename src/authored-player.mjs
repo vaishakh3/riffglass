@@ -130,7 +130,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   const recording = get('download-inputs');
   const recordingStatus = get('recording-status');
   const initialRecordingStatus = recordingStatus.textContent;
-  const controls = mountGameControls(input, { id, toggle, pause, watch, resume: get('menu-play') });
+  const controls = mountGameControls(input, { id, toggle, pause, watch, taps: game.presentation?.taps, resume: get('menu-play') });
   get('recordings').hidden = false;
   let audio;
   if (soundBank.size) {
@@ -147,7 +147,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     });
   }
 
-  const screen = mountTitle?.({ get, game, version, input, ui, say, audio, onSize: () => repaint() });
+  const screen = mountTitle?.({ get, game, version, input, ui, say, audio, tap: controls.tap, onSize: () => repaint() });
   function resize(cover) {
     if (!screen || !stage) return;
     const width = screen.size(cover);
@@ -210,6 +210,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       }
     }
     hudCanvas.dataset.text = spoken.join(' · ');
+    screen?.readout(spoken);
     canvas.setAttribute('aria-label', spoken.length ? `Game viewport. ${spoken.join('. ')}` : 'Game viewport');
   }
 

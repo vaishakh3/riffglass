@@ -312,7 +312,7 @@ export function createWebPackage(read, core, deflate) {
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';
-      const watch = uses(['input.pointing', 'input.pointerX', 'input.pointerY', 'input.pointerDown', 'input.pointerPressed']) ? watchViewport : 'undefined';
+      const watch = value.presentation?.taps || uses(['input.pointing', 'input.pointerX', 'input.pointerY', 'input.pointerDown', 'input.pointerPressed']) ? watchViewport : 'undefined';
       const themed = value.presentation || value.result;
       const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)

@@ -1,6 +1,6 @@
 // Optional presentation for the standalone player. Every label, including translated
 // and user-authored text, goes through textContent. Saved data stays local to this build.
-export function mountGameTitle({ get, game, version, input, ui, say, audio, onSize }) {
+export function mountGameTitle({ get, game, version, input, ui, say, audio, tap, onSize }) {
   const { presentation: options = {} } = game;
   const view = get('view');
   const menu = get('menu');
@@ -57,8 +57,45 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, onSi
       button.textContent = arrows[direction];
     }
   }
+  let row, readout, caption;
+  if (options.taps) {
+    view.dataset.taps = '';
+    caption = document.createElement('strong');
+    caption.id = 'game-caption';
+    caption.setAttribute('aria-hidden', 'true');
+    view.querySelector('.game-head').prepend(caption);
+    row = document.createElement('div');
+    row.id = 'game-taps';
+    row.setAttribute('role', 'group');
+    readout = document.createElement('div');
+    readout.id = 'game-readout';
+    readout.setAttribute('role', 'status');
+    readout.setAttribute('aria-atomic', 'true');
+    for (const item of options.taps) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.setProperty('--tap', item.accent);
+      button.append(document.createElement('kbd'), document.createElement('span'));
+      button.firstChild.setAttribute('aria-hidden', 'true');
+      button.addEventListener('click', () => tap(item));
+      row.append(button);
+    }
+    view.append(readout, row);
+  }
+
   function hints() {
     const keys = input.current().keys;
+    if (row) {
+      row.setAttribute('aria-label', ui('controls', 'Controls'));
+      options.taps.forEach((item, i) => {
+        const key = String(i + 1);
+        const button = row.children[i];
+        button.lastChild.textContent = label(item.label);
+        button.firstChild.textContent = input.hasKey('Digit' + key) ? '' : key;
+        if (button.firstChild.textContent) button.setAttribute('aria-keyshortcuts', key);
+        else button.removeAttribute('aria-keyshortcuts');
+      });
+    }
     const names = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
     const container = get('game-hints');
     container.replaceChildren();
@@ -126,6 +163,7 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, onSi
     const heading = result ? label(result.title) : started ? state : title;
     const action = label(options.action) || 'Action';
     document.title = title + ' · Riffglass';
+    if (caption) caption.textContent = title;
     view.dataset.mode = result ? 'result' : started ? 'paused' : 'title';
     get('game-heading').textContent = heading;
     get('game-heading').classList.toggle('long', heading.length > 11);
@@ -145,6 +183,11 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, onSi
   }
   return {
     finish, show,
+    readout(words) {
+      if (!readout) return;
+      const next = words.join('  ·  ');
+      if (readout.textContent !== next) readout.textContent = next;
+    },
     size: cover => cover ? Math.max(1280, size) : size,
     play() { view.dataset.mode = 'playing'; },
   };

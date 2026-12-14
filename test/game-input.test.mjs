@@ -225,6 +225,67 @@ game Board { initial = State(false, false, false, 0, 0) width = 2 height = 2 ste
 export Board to "board.html"
 `;
 
+const keysOnBoard = entries => pointerGrid.replace('tickRate = 24 }',
+  `tickRate = 24 presentation = titleScreen("Signs").withTapButtons([${entries}]) }`);
+
+test('tap buttons validate coordinates, colors, counts and labels before export', t => {
+  const key = 'tapButton("A", 0.1234567, 1, "#a8C294")';
+  const { root, project } = fixture(t, 'stage', () => keysOnBoard(key));
+  const [{ x, y, label, accent }] = project.game('Board').value.presentation.taps;
+  assert.deepEqual([x, y, label, accent], [0.12346, 1, 'A', '#a8C294']);
+  for (const entry of ['', 'tapButton("  ", 0, 0)', 'tapButton("x", -0.1, 0)', 'tapButton("y", 0, 1.1)',
+    'tapButton("x", 0, 0, "#aaa")', Array(9).fill(key).join(',')]) {
+    writeFileSync(join(root, 'main.rg'), keysOnBoard(entry));
+    assert.throws(() => loadProject(root).game('Board'), { code: 'RG302' });
+  }
+});
+
+test('labeled taps, keyboard shortcuts and direct touch share one recorded pointer stream', {
+  skip: skipBrowser, timeout: 90_000 * patience,
+}, async t => {
+  const { root, project } = fixture(t, 'stage', () => keysOnBoard(
+    'tapButton("<b>Moon</b>", 0.25, 0.75), tapButton("Sun", 0.75, 0.25)'));
+  const { page, errors } = await openPlayer(t, root, project, 'Board', true);
+  await page.locator('#menu-play').click();
+  const buttons = page.locator('#game-taps button');
+  const moon = buttons.first();
+  await moon.waitFor();
+  assert.equal(await moon.locator('b').count(), 0);
+  assert.equal(await moon.locator('span').textContent(), '<b>Moon</b>');
+  assert.equal(await moon.getAttribute('aria-keyshortcuts'), '1');
+  const paper = page.locator('#view canvas[role=img]');
+  for (const [width, height] of [[320, 570], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const box = await moon.boundingBox(), surface = await paper.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44 && box.y + box.height <= height);
+    assert.ok(box.y >= surface.y + surface.height - 1);
+  }
+  await moon.tap();
+  await afterTick(page);
+  await page.keyboard.down('2');
+  await page.keyboard.down('2');
+  await afterTick(page);
+  await page.keyboard.up('2');
+  await moon.focus();
+  await page.keyboard.press('Enter');
+  await afterTick(page);
+  const view = await paper.boundingBox();
+  await page.touchscreen.tap(view.x + view.width / 2, view.y + view.height / 2);
+  await afterTick(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#game-session').click();
+  const path = 'session.inputs.json';
+  await download(page, 'Download inputs', join(root, path));
+  const { commands } = JSON.parse(readFileSync(join(root, path), 'utf8'));
+  const taps = commands.flatMap(c => Array(c.ticks).fill(c.pointer)).filter(p => p?.phase === 'press');
+  assert.equal(taps.length, 4);
+  assert.deepEqual(taps.slice(0, 3).map(p => [p.x, p.y]), [[0.25, 0.75], [0.75, 0.25], [0.25, 0.75]]);
+  assert.ok(Math.abs(taps[3].x - 0.5) < 0.01 && Math.abs(taps[3].y - 0.5) < 0.01);
+  const saved = capture(project, 'Board', 'takes/board.take', undefined, path);
+  assert.equal(replay(loadProject(root), 'Board', saved.replay).ticks, saved.ticks);
+  assert.deepEqual(errors, []);
+});
+
 test('pointer coordinates, edges and absences agree across games, API, seeks, capture and trace', t => {
   const commands = [
     { ticks: 32, keys: [], pointer: { x: 0.242353, y: 0.123456, phase: 'hover' } },

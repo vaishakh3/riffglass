@@ -556,6 +556,36 @@ Omit `pointer` to stop pointing. A command can include keys and axes too.
 The input script limit is 512 KiB for up to 2,048 ticks. Recordings from
 games that never use these fields keep their existing format.
 
+### Labeled controls for taps
+
+Use `.withTapButtons` on a title screen to offer a second way to tap a
+point in the picture. It works for a row of fixed instruments, a grid, or a
+menu inside a stage. Keep moving objects under direct pointer control or
+give them a separate game action. The coordinates stay fixed on the screen.
+
+```riffglass
+const keys = titleScreen("Chimes").withTapButtons([
+    tapButton("Low", 0.25, 0.5, "#ffac50"),
+    tapButton("High", 0.75, 0.5, "#55e3dc")
+])
+```
+
+Set `presentation = keys` in the game. The standalone player supplies native
+buttons below the image in place of the direction pad. It keeps the original
+keyboard and controller controls. The number row triggers buttons from 1 to
+8 unless the player has assigned that key to another control. Tab to a button
+and use Enter or Space to activate it. On tall portrait screens the player also repeats
+the HUD text at a larger size below the picture.
+
+- Pass 1–8 buttons. Each label is a string or localized message of 1–32
+  characters. The optional accent is a six-digit hex color.
+- Coordinates run from 0 to 1, starting at the top left. A button generates
+  one `pointerPressed` tick. The same recording and replay format works for
+  a button, a mouse or a finger. The queue holds eight pending taps.
+  The player ignores buttons during a drag or while the queue is full.
+- Pausing clears pending input. Keep the game playable
+  without touch by using the keyboard or controller fields in your system.
+
 ### Trace a game tick by tick
 
 `riffglass trace Switchyard --input solve.json` plays a game through an input script without a browser and prints what each tick did:

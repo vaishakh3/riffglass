@@ -239,6 +239,9 @@ export const builtins = {
   tilemap: { params: [parameter('rows', 'List<String>'), parameter('kinds', 'List<TileKind>')], result: 'Tilemap' },
   tile: { params: [parameter('x', 'Int'), parameter('y', 'Int'), parameter('color', 'String')], result: 'Tile' },
   text: { params: [parameter('value', 'Float'), parameter('digits', 'Int', 0)], result: 'String' },
+  tapButton: { params: [
+    parameter('label', 'Text'), parameter('x', 'Float'), parameter('y', 'Float'), parameter('accent', 'String', '#ffffff'),
+  ], result: 'TapButton' },
   titleScreen: { params: [
     parameter('title', 'Text'), parameter('subtitle', 'Text', ''), parameter('accent', 'String', '#ff7148'),
     parameter('cover', 'Scene3D', null), parameter('play', 'Text', ''), parameter('action', 'Text', ''),
@@ -348,6 +351,9 @@ export const meshMethods = {
 };
 
 export const methods = {
+  TitleScreen: {
+    withTapButtons: { params: [parameter('buttons', 'List<TapButton>')], result: 'TitleScreen' },
+  },
   Mesh: meshMethods,
   Field: {
     heightField: { params: [

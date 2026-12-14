@@ -188,3 +188,60 @@ main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
   #view[data-mode=playing] .controls { bottom:max(10vh,env(safe-area-inset-bottom)) }
 }
 @media (prefers-reduced-motion:reduce) { #view button, .opening body::after { transition:none; animation:none } }
+
+
+/* A tap row sits outside the fitted image. Both canvases keep the same
+   box so a touch, a visible symbol and its recorded point stay together. */
+#view[data-taps][data-mode=playing] {
+  --tray:clamp(64px,12dvh,92px); --safe:max(9px,env(safe-area-inset-bottom));
+  --floor:calc(var(--tray) + var(--safe)); --ceiling:0px;
+  background:linear-gradient(#06101a 58%,#0c1c2a)
+}
+#view[data-taps][data-mode=playing] canvas {
+  position:absolute; top:var(--ceiling); height:calc(100% - var(--floor) - var(--ceiling)); object-position:center
+}
+#view[data-taps][data-mode=playing] .controls,
+#view:not([data-mode=playing]) :is(#game-readout,#game-taps) { display:none }
+#game-taps {
+  position:absolute; inset-inline:0; margin-inline:auto; bottom:var(--safe);
+  width:min(94%,760px); height:calc(var(--tray) - 9px); gap:clamp(4px,1vw,11px);
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)
+}
+#view #game-taps button {
+  min-width:0; min-height:0; padding:3px; overflow:hidden; touch-action:manipulation;
+  border-top:3px solid var(--tap); color:white; font-size:clamp(13px,2.9vw,16px);
+  background:linear-gradient(color-mix(in srgb,var(--tap) 18%,#102334),#132639);
+  display:flex; justify-content:center; align-items:center; gap:0.78em; user-select:none
+}
+#view #game-taps button:hover { border-color:var(--tap) }
+#view #game-taps button:active { background:color-mix(in srgb,var(--tap) 42%,#102334) }
+#game-taps kbd { font:700 12px/1 var(--type); padding:5px 7px; border-radius:5px; background:#07121e; color:#e2f1fc }
+#game-taps kbd:empty { display:none }
+#game-taps span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
+#game-caption { display:none }
+#game-readout { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media (any-pointer:coarse), (max-width:720px) {
+  #game-taps kbd { display:none }
+}
+@media (max-aspect-ratio:1/1) and (min-height:490px) {
+  #view[data-taps][data-mode=playing] {
+    --ceiling:max(66px,env(safe-area-inset-top)); --floor:calc(var(--tray) + var(--safe) + 20dvh);
+    --tray:clamp(76px,14dvh,142px); --safe:max(6dvh,env(safe-area-inset-bottom))
+  }
+  #view[data-taps][data-mode=playing] #game-caption {
+    display:block; max-width:72%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    font:900 italic clamp(22px,6.4vw,34px)/1.2 var(--type); letter-spacing:-.025em;
+    border-inline-start:4px solid var(--accent); padding-inline:.45em; text-transform:uppercase
+  }
+  #view[data-taps][data-mode=playing] #game-readout {
+    clip-path:none; width:min(87%,480px); height:16dvh; inset-inline:0; margin-inline:auto;
+    bottom:calc(var(--tray) + var(--safe) + 2dvh); color:#fff7de; text-align:center; text-wrap:balance;
+    font-size:clamp(16px,4.5vw,22px); font-weight:700; line-height:1.65; overflow:auto; align-content:safe center
+  }
+  #view #game-taps button { border-radius:12px; border-top-width:5px; font-size:clamp(13px,3.9vw,17px) }
+}
+@media (max-width:520px) {
+  #view[data-taps][data-mode=playing]:has(#game-taps button:nth-child(6)) { --tray:max(128px,16dvh) }
+  #game-taps:has(button:nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:1fr }
+  #game-taps:has(button:nth-child(7)) { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}

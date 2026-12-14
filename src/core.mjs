@@ -2343,6 +2343,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'text':
           if (!Number.isFinite(a) || !Number.isInteger(b) || b < 0 || b > 6) fault('RG302', 'text() shows a finite number with 0–6 decimal places.', loc);
           return a.toFixed(b).replace(/^-(0(\.0*)?)$/, '$1');
+        case 'tapButton': {
+          const [label, x, y, accent] = values;
+          const word = typeof label === 'string' ? label : wording(label);
+          if (!word.trim() || word.length > 32 || !/^#[\da-f]{6}$/i.test(accent)) {
+            fault('RG302', 'Use a tap label of 1–32 characters and a six-digit accent color.', loc);
+          }
+          if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) {
+            fault('RG302', 'A tap button needs picture coordinates from 0 to 1.', loc);
+          }
+          const unit = value => Math.round(value * 100000) / 100000;
+          return { label, x: unit(x), y: unit(y), accent };
+        }
         case 'titleScreen':
         case 'gameResult': {
           const [title, line] = values;
@@ -2463,6 +2475,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           poseIndex: tools.poseIndex, areaVector: tools.areaVector, skinPoint, zero, compare, charge, fault,
         });
         return screenTools[node.name](target, ...values, node.loc);
+      }
+      if (node.target.type === 'TitleScreen' && node.name === 'withTapButtons') {
+        if (a.length < 1 || a.length > 8) fault('RG302', 'Use 1–8 tap buttons.', node.loc);
+        return { ...target, taps: a };
       }
       if (node.target.type === 'Field' && node.name === 'heightField') {
         const time = asNumber(f || zero);
