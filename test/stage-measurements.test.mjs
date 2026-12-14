@@ -83,6 +83,33 @@ function poseReport(name) {
   return JSON.parse(readFileSync(new URL(`../docs/benchmarks/pose-${name}.json`, import.meta.url)));
 }
 
+test('the turned shape comparison accounts for every face and both UV seams', () => {
+  const row = JSON.parse(readFileSync(new URL('../docs/benchmarks/revolve.json', import.meta.url)));
+  assert.deepEqual(row.order, ['current', 'reference', 'reference', 'current']);
+  assert.equal(row.blocks.length, 8);
+  assert.deepEqual(row.digests.map(item => item.faces), [4096, 1536, 1024, 4096, 1388]);
+  for (const model of row.digests) assert.match(model.sha256, /^[\da-f]{64}$/);
+  for (const block of row.blocks) for (const [index, run] of block.entries()) {
+    assert.equal(run.faces, 12140);
+    assert.equal(run.times.length, 48);
+    assert.equal(run.times.every(ms => ms > 0), true);
+    const previous = row.order[index] === 'reference';
+    assert.equal(run.positions, previous ? 45562 : 13639);
+    assert.equal(run.coordinates, previous ? 45562 : 13949);
+  }
+  for (const [name, score] of Object.entries({
+    median: run => percentile(run.times, 0.5), p95: run => percentile(run.times, 0.95),
+    positions: run => run.positions, coordinates: run => run.coordinates, cpuMs: run => run.cpuMs,
+  })) {
+    const { riffglass, three, ratio, ratios, interval } = paired(row.blocks, score);
+    const saved = row.results[name];
+    const actual = [riffglass, three, ratio, ...ratios, ...interval];
+    const reported = [saved.current, saved.reference, saved.ratio, ...saved.ratios, ...saved.interval];
+    assert.equal(reported.length, actual.length);
+    assert.ok(reported.every((v, i) => Math.abs(v - actual[i]) < 1e-9), name);
+  }
+});
+
 function verifyPoseReport(row, blocks, joints) {
   assert.equal(row.processPerRun, true);
   assert.deepEqual([row.verificationFrames, row.warmupFrames, row.frames], [144, 432, 432]);

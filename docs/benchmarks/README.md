@@ -18,6 +18,25 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Building turned shapes
+
+A sphere, cylinder, cone, torus and custom profile form 12,140 faces. Sharing the rings of the surface keeps both ends of a texture seam distinct. All five meshes matched the previous engine at every corner, including signed zero, and produced identical GLB bytes.
+
+| Five shapes in Node 24 | Riffglass [`76fe2d6`](https://github.com/vaishakh3/riffglass/tree/76fe2d6bf88443e3d7a1653e37e9090b29feee52) | Riffglass [`84f63d5`](https://github.com/vaishakh3/riffglass/tree/84f63d592c0c73d5702423efc238869a4964e7a5) | New / previous (95% interval) |
+| --- | ---: | ---: | ---: |
+| Median build time | 19.07 ms | 7.64 ms | 0.400 (0.356–0.453) |
+| p95 build time | 38.02 ms | 21.99 ms | 0.578 (0.471–0.702) |
+| Distinct position arrays | 45,562 | 13,639 | 0.299 |
+| Distinct UV arrays | 45,562 | 13,949 | 0.306 |
+
+[Eight fresh Node processes](revolve.json) each ran current, previous, previous, current on the same compiled recipes. Each run warmed up 16 times and built the five shapes 48 times from a fresh evaluator. The timings exclude parsing, GLB encoding and GPU upload. Array counts describe the live mesh and do not measure heap bytes. Both columns use Riffglass.
+
+To repeat, run the [benchmark](../../benchmarks/revolve.mjs) with the current `src` from `84f63d5` and a copy of `src` from `76fe2d6`, with the project's dependencies available to both.
+
+```sh
+node benchmarks/revolve.mjs --reference ../previous/src --blocks 8
+```
+
 ## Vertex and index memory
 
 Both browser renderers reuse corners with identical attributes and use 16-bit
