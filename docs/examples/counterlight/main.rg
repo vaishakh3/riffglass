@@ -4,6 +4,7 @@ use "bloom.rg"
 use "theatre.rg"
 const runtime = 8s
 input Jewel: Mesh = Sunbird().quantized(0.00005m, 16)
+input Compact: Mesh = Sunbird("compact").quantized(0.00005m, 16)
 const center = point3(0m, 0.16m, 0m)
 const pivot = point3(-1.65m, 0.255m, -1.22m)
 const wheel = object3d("mirror", Halo(), pivot).motion([
@@ -87,5 +88,6 @@ video Counterlight {
     sequence [soundtrack(picture())]
 }
 export Jewel to "models/sunbird.glb"
+export Compact to "models/sunbird-compact.glb"
 export Flower to "models/hibiscus.glb"
 export Counterlight to "film/counterlight.mp4" at 24fps

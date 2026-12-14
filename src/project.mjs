@@ -207,6 +207,7 @@ function validSkin(skin) {
       typeof clip?.name === 'string' && Number.isFinite(clip.duration) && clip.duration > 0) &&
     new Set(skin.clips.map(clip => clip.name)).size === skin.clips.length &&
     (skin.rig ? !rigProblem(skin) : skin.clips.every(clip => {
+      if (clip.gltf !== undefined && clip.gltf !== 'compact') return false;
       if (typeof clip.loop !== 'boolean' || !Array.isArray(clip.keys) || clip.keys.length > jointKeyLimit) return false;
       const last = new Map(skin.joints.map(joint => [joint.name, -1]));
       for (const key of clip.keys) {

@@ -2797,7 +2797,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (skin.clips.length >= clipLimit) fault('RG302', `A skinned mesh has up to ${clipLimit} clips.`, node.loc);
           const stray = b.keys.find(key => !skin.joints.some(joint => joint.name === key.joint));
           if (stray) fault('RG430', `The skeleton has no joint named ${stray.joint}.`, node.loc);
-          const next = { ...skin, clips: [...skin.clips, { name: a, ...b }] };
+          if (c !== undefined && c !== 'portable' && c !== 'compact') {
+            fault('RG308', 'GLB joint interpolation is "portable" or "compact".', node.loc);
+          }
+          const next = { ...skin, clips: [...skin.clips, { name: a, ...b, ...(c === 'compact' && { gltf: c }) }] };
           return target.map(part => ({ ...part, skin: next }));
         }
         case 'at':

@@ -39,22 +39,66 @@ function parents(joints) {
   return slots;
 }
 
-// The rotation track of each keyed joint as [times, quaternions]. An interchange file turns between keys along the
-// shortest arc, whereas a motion runs each angle linearly, so a span is cut into steps of at most 4°.
-export function rotationTracks(joints, motion) {
+// Authored pitch, yaw and roll advance linearly. A single moving axis
+// follows a great circle, but simultaneous turns generally do not. Match
+// each side of a corner independently with glTF's incoming/outgoing
+// quaternion derivatives. A derivative of sin or cos at half angle is
+// the same function shifted by 180 degrees of the original angle.
+function tangent(angles, other, seconds) {
+  const result = [0, 0, 0, 0];
+  if (!other) return result;
+  for (let axis = 0; axis < 3; axis++) {
+    const delta = other[axis] - angles[axis];
+    if (!delta) continue;
+    const shifted = angles.slice();
+    shifted[axis] += 180;
+    const partial = quaternion(shifted);
+    const rate = delta * Math.PI / (360 * seconds);
+    for (let k = 0; k < 4; k++) result[k] += rate * partial[k];
+  }
+  return result;
+}
+
+function trackError(message) {
+  throw Object.assign(new RangeError(message), { code: 'RG308' });
+}
+
+// Cubic Hermite error before rounding and normalization is bounded
+// by (sum of half angles in radians)^4 / 384. For linear export, the
+// leading angular error at midspan is at most (xy + yz + zx)/8 in
+// radians. Aim for two microradians and retain the four-degree limit
+// for tools that linearly interpolate the quaternion components.
+function turnSteps(before, after, cubic, compact) {
+  const [x, y, z] = after.map((v, i) => Math.abs(v - before[i]));
+  if (cubic) return Math.ceil((x + y + z) / 20);
+  if (compact) return Math.ceil((x + y + z) / 120); // Great-circle arcs, always below 180°.
+  const compound = Math.sqrt((x * y + y * z + z * x) / (8 * 2e-6)) * Math.PI / 180;
+  return Math.ceil(Math.max((x + y + z) / 4, compound));
+}
+
+export function rotationTracks(joints, motion, budget = { values: 0 }) {
   const tracks = [];
   joints.forEach(({ name }, joint) => {
     const own = byJoint(motion.keys).get(name);
     if (!own) return;
-    const times = [];
+    const cubic = motion.gltf === 'compact' && own.some(({ angles }, i) =>
+      i > 0 && angles.filter((angle, axis) => angle !== own[i - 1].angles[axis]).length > 1);
+    const times = [], knots = [];
     const add = (time, angles) => {
-      if (times.at(-1)?.time !== time) times.push({ time, angles });
+      const rounded = Math.fround(time);
+      if (!Number.isFinite(rounded) || (times.length && rounded <= times.at(-1))) {
+        trackError(`The rotation keys on ${name} need distinct finite float32 times for GLB export.`);
+      }
+      budget.values += cubic ? 12 : 4;
+      if (budget.values > rigValueLimit) trackError(`GLB animation exceeds ${rigValueLimit} rotation values. Reduce keys or revolutions or use compact export.`);
+      times.push(rounded);
+      knots.push(angles);
     };
-    add(0, own[0].angles);
+    if (own[0].time > 0) add(0, own[0].angles);
     own.forEach((key, index) => {
       const before = own[index - 1];
       if (before) {
-        const steps = Math.ceil(Math.max(...key.angles.map((angle, axis) => Math.abs(angle - before.angles[axis]))) / 4);
+        const steps = turnSteps(before.angles, key.angles, cubic, motion.gltf === 'compact');
         for (let step = 1; step < steps; step++) {
           const mix = step / steps;
           add(before.time + (key.time - before.time) * mix, before.angles.map((angle, axis) => angle + (key.angles[axis] - angle) * mix));
@@ -62,8 +106,21 @@ export function rotationTracks(joints, motion) {
       }
       add(key.time, key.angles);
     });
-    add(motion.duration, own.at(-1).angles);
-    tracks.push({ joint, times: times.map(entry => entry.time), rotations: times.map(entry => quaternion(entry.angles)) });
+    if (own.at(-1).time < motion.duration) add(motion.duration, own.at(-1).angles);
+    const values = new Float32Array(times.length * (cubic ? 12 : 4));
+    for (let i = 0; i < knots.length; i++) {
+      const q = quaternion(knots[i]);
+      if (!cubic) values.set(q, i * 4);
+      else {
+        // Use stored times because a glTF player scales the derivative
+        // by the actual (float32) difference between adjacent keys.
+        values.set(tangent(knots[i], knots[i - 1], times[i - 1] - times[i]), i * 12);
+        values.set(q, i * 12 + 4);
+        values.set(tangent(knots[i], knots[i + 1], times[i + 1] - times[i]), i * 12 + 8);
+      }
+    }
+    if (!values.every(Number.isFinite)) trackError(`Lengthen the turn on ${name} to keep GLB tangents finite.`);
+    tracks.push({ joint, times, values, cubic });
   });
   return tracks;
 }

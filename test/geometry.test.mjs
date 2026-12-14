@@ -574,6 +574,7 @@ test('plays multi-axis and long turns within a millimetre and refuses to move a 
   }
   assert.throws(() => arm('merge([Arm, box(1m, 1m, 1m)])'), { code: 'RG302', message: /share one skin/ });
   assert.throws(() => arm('sleeve.withClip("wave", wave)'), { code: 'RG302' });
+  assert.throws(() => arm('sleeve.skinned(armBones).withClip("spin", wave, gltf = "fast")'), { code: 'RG308' });
   assert.throws(() => arm('Arm.withClip("wave", wave)'), { code: 'RG308', message: /already has a clip named wave/ });
   assert.throws(() => arm('sleeve.skinned(armBones).withClip("kick", jointMotion(1s, [jointKey(0s, "knee")]))'), { code: 'RG430' });
 });

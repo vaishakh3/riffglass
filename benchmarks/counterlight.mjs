@@ -3,7 +3,9 @@
 // position in model space, including the vertices between authored poses.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +15,7 @@ import { encodeGlb, meshBuffers } from '../src/artifacts.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { skinPoint } from '../src/skeleton.mjs';
 
-const { values } = parseArgs({ options: { chrome: { type: 'string' } } });
+const { values } = parseArgs({ options: { chrome: { type: 'string' }, blender: { type: 'string' } } });
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const project = loadProject(join(root, 'docs/examples/counterlight'));
 const plan = name => project.plan(project.target(name)).value;
@@ -21,20 +23,57 @@ const film = core.timeline(plan('Counterlight'));
 const references = new Map();
 const assets = {};
 const hz = 160;
-const cases = [['Jewel', 49], ['Flower', 1]];
+const cases = [['Jewel', 49], ['Compact', 49], ['Flower', 1]];
 
-function reference({ positions, weights, joints }, tick) {
+function reference({ positions, weights, joints }, tick, matrices) {
   if (!joints) return Float64Array.from(positions);
-  const pose = film.sample(core.fraction(BigInt(tick), BigInt(hz))).objects.find(o => o.id === 'glint').actor.pose;
+  const transforms = matrices ?? film.sample(core.fraction(BigInt(tick), BigInt(hz))).objects.find(o => o.id === 'glint').actor.pose.transforms;
   const xyz = new Float64Array(positions.length);
   for (let index = 0; index < positions.length / 3; index++) {
     const influence = [];
     for (let slot = index * 4; slot < index * 4 + 4; slot++) {
       if (weights[slot]) influence.push([joints[slot], weights[slot]]);
     }
-    xyz.set(skinPoint(positions.subarray(3 * index, 3 * index + 3), influence, pose.transforms), 3 * index);
+    xyz.set(skinPoint(positions.subarray(3 * index, 3 * index + 3), influence, transforms), 3 * index);
   }
   return xyz;
+}
+
+// Blender 4.3 synthesizes automatic handles instead of reading glTF
+// CUBICSPLINE tangents. Check the actual imported bone transforms. Use
+// the source weights on both sides so only the motion is under test.
+function armature(name, bytes, data, ticks) {
+  const dir = mkdtempSync(join(tmpdir(), 'riffglass-bird-'));
+  try {
+    const glb = join(dir, 'bird.glb'), report = join(dir, 'motion.json');
+    writeFileSync(glb, bytes);
+    const runner = join(root, 'benchmarks/counterlight-blender.py');
+    const job = spawnSync(values.blender, [
+      '--factory-startup', '--background', '--threads', '1', '--python-exit-code', '1',
+      '--python', runner, '--', glb, report, String(hz), String(ticks),
+    ], { encoding: 'utf8' });
+    if (job.error) throw job.error;
+    assert.equal(job.status, 0, job.stdout + job.stderr);
+    const { version, frames } = JSON.parse(readFileSync(report));
+    const samples = frames.map((pose, tick) => {
+      const transforms = data.skin.joints.map(({ name }) => {
+        const rows = pose[name];
+        return [rows.flatMap(line => line.slice(0, 3)), rows.map(line => line[3])];
+      });
+      const measured = reference(data, tick, transforms);
+      const expected = references.get('/' + name + tick);
+      let maxMm = 0;
+      for (let i = 0; i < measured.length; i += 3) {
+        maxMm = Math.max(maxMm, 1000 * Math.hypot(measured[i] - expected.readDoubleLE(8 * i),
+          measured[i + 1] - expected.readDoubleLE(8 * i + 8), measured[i + 2] - expected.readDoubleLE(8 * i + 16)));
+      }
+      return { tick, maxMm };
+    });
+    assert.equal(samples.length, ticks);
+    return { version, maxMm: Math.max(...samples.map(f => f.maxMm)), frames: samples };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 for (const [name, ticks] of cases) {
@@ -49,6 +88,7 @@ for (const [name, ticks] of cases) {
     references.set('/' + name + tick, Buffer.from(reference(data, tick).buffer));
   }
   assets[name] = {
+    ...(values.blender && data.skin && { armature: armature(name, bytes, data, ticks) }),
     bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
     vertices: data.positions.length / 3, triangles: indices.length / 3, draws: data.groups.length,
     joints: data.skin?.joints.map(joint => joint.name) ?? [], errors: issues.numErrors, warnings: issues.numWarnings,
@@ -126,7 +166,13 @@ try {
     assert.ok(model.textured > 0);
     assert.ok(Number.isFinite(model.maxMm));
   }
-  assert.deepEqual(playback.results.Jewel.clips, ['hover']);
+  for (const name of ['Jewel', 'Compact']) {
+    const result = playback.results[name];
+    assert.deepEqual(result.clips, ['hover']);
+    assert.ok(result.maxMm < 0.01, name);
+  }
+  assert.ok(playback.results.Flower.maxMm <= 0.05);
+  if (values.blender) assert.ok(assets.Jewel.armature.maxMm < 0.02);
   console.log(JSON.stringify({ browser: browser.version(), hz, assets, ...playback }, null, 2));
 } finally {
   await browser.close();

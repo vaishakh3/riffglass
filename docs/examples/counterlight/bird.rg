@@ -248,7 +248,7 @@ fn flutter() -> JointMotion {
     return jointMotion(300ms, keys)
 }
 
-pub asset Sunbird() -> Mesh {
+pub asset Sunbird(exportMode: String = "portable") -> Mesh {
     let pieces = merge([
         breast().namedPart("torso"), face().namedPart("face"),
         wing(-1).namedPart("left"), wing(1).namedPart("right"), train().namedPart("tail")
@@ -261,5 +261,5 @@ pub asset Sunbird() -> Mesh {
         .withWeights([influence("tail", full)], "tail")
         .withWeights([influence("left", tips.oneMinus()), influence("lefttip", tips)], "left")
         .withWeights([influence("right", tips.oneMinus()), influence("righttip", tips)], "right")
-        .withClip("hover", flutter())
+        .withClip("hover", flutter(), gltf = exportMode)
 }

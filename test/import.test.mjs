@@ -10,7 +10,7 @@ import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
 import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { importGlb } from '../src/gltf-import.mjs';
-import { rigProblem } from '../src/skeleton.mjs';
+import { rigProblem, rigValueLimit, rotationTracks } from '../src/skeleton.mjs';
 import { unpackDraco } from '../src/draco.mjs';
 import { createRequire } from 'node:module';
 
@@ -1211,4 +1211,59 @@ test('glass, thin panes, dispersion and attenuation survive GLB and Three.js tog
   }
   assert.throws(() => source('sheet(1m, 1m).mirroring().glass()'), { code: 'RG302' });
   assert.throws(() => source('sheet(1m, 1m).glass().mirroring()'), { code: 'RG302' });
+});
+
+for (const gltf of ['portable', 'compact']) test(`${gltf} turns follow uneven keys through Three.js playback and GLB re-export`, async t => {
+  const scene = source(`scene3d([
+    object3d("test", box(0.31m, 0.13m, 0.27m).at(0.21m, 1.93m, -0.14m)
+        .skinned(skeleton([
+            joint("base", point3(0m, 0m, 0m)),
+            joint("tip", point3(0m, 1m, 0m), parent = "base")]))
+        .withWeights([influence("tip", fieldValue(1))])
+        .withClip("sweep", jointMotion(3s, [
+            jointKey(240ms, "base", roll = -720deg),
+            jointKey(2090ms, "base", roll = 360deg),
+            jointKey(250ms, "tip", 3deg, -7deg, 4deg),
+            jointKey(910ms, "tip", 147deg, 132deg, -83deg),
+            jointKey(1517ms, "tip", -72deg, 184deg, -163deg),
+            jointKey(2690ms, "tip", 20deg, 223deg, 177deg)
+        ]), gltf = "${gltf}"), point3(0m, 0m, 0m)).playing("sweep")
+  ], orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m))`);
+  const bytes = Buffer.from(encodeGlb(meshBuffers(scene.nodes[0].mesh), 'sweep'));
+  const model = imported(bytes);
+  const [spin, curve] = model[0].skin.clips[0].tracks;
+  assert.ok(!spin.cubic && !spin.step);
+  assert.equal(spin.times.length, gltf === 'portable' ? 273 : 12);
+  assert.equal(Boolean(curve.cubic), gltf === 'compact');
+  const times = [0.001, 0.24, 0.25, 0.90999, 0.91, 0.91001, 1.517, 2.09, 2.69, 2.993,
+    ...Array.from({ length: 113 }, (_, i) => i * 3 / 113)];
+  const expected = time => {
+    const { positions } = meshBuffers(core.sampleScene(scene, core.decimal(time)).objects[0].mesh);
+    return Array.from({ length: positions.length / 3 }, (_, i) => positions.subarray(3 * i, 3 * i + 3));
+  };
+  for (const input of [bytes, Buffer.from(encodeGlb(meshBuffers(model), 'again'))]) {
+    const { issues } = await validator.validateBytes(new Uint8Array(input));
+    assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+    const { furthest, count } = await playedGap(input, 'sweep', times, expected);
+    t.diagnostic(`${count} vertices, worst error ${furthest * 1000} mm`);
+    assert.ok(count >= 8 * times.length);
+    assert.ok(furthest < 0.000025);
+  }
+  for (const second of [0.15, 0.419, 0.93, 1.69, 2.81]) {
+    const corners = expected(second);
+    for (const [x, y, z] of played(bytes, 'sweep', second)) {
+      assert.ok(corners.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 0.000025));
+    }
+  }
+});
+
+test('export rejects rotation times that collapse in float32 and caps expanded keys across animations', () => {
+  const rotation = (time, a) => ({ joint: 'turn', time, angles: [a, 0, 0] });
+  const joints = [{ name: 'turn' }];
+  const keys = [rotation(1, 0), rotation(1 + 1e-9, 4)];
+  assert.throws(() => rotationTracks(joints, { duration: 2, keys }), { code: 'RG308', message: /float32/ });
+  const turns = { duration: 2, gltf: 'compact', keys: [rotation(0, 0), rotation(2, 360)] };
+  const budget = { values: rigValueLimit - 16 };
+  assert.equal(rotationTracks(joints, turns, budget)[0].times.length, 4);
+  assert.throws(() => rotationTracks(joints, turns, budget), { code: 'RG308', message: /rotation values/ });
 });

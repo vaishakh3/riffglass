@@ -15,7 +15,9 @@ node ../../../bin/riffglass.mjs build Jewel
 node ../../../bin/riffglass.mjs build Flower
 ```
 
-Open `build/models/sunbird.glb` in a glTF viewer and play **hover** on a loop. `build/models/hibiscus.glb` is the static flower. Both carry their own geometry and textures. The mirror, lights, camera moves and sound belong to [the film](main.rg).
+Open `build/models/sunbird.glb` in a glTF viewer and play **hover** on a loop. `build/models/hibiscus.glb` is the static flower. Both carry their own geometry and textures.
+
+Use `Jewel` for Blender. For Three.js and other viewers that read glTF spline tangents, `node ../../../bin/riffglass.mjs build Compact` also produces a slightly smaller `build/models/sunbird-compact.glb`. The mirror, lights, camera moves and sound belong to [the film](main.rg).
 
 To see the reveal quickly, install Chromium with `npx playwright install chromium` and render one frame. Supply `--chrome /path/to/chrome` for an existing installation.
 
@@ -46,4 +48,4 @@ Each shot trims the same moving scene, so the wing phase at the second cut is 50
 
 ## Check the models
 
-From the repository root, run `npm run benchmark:counterlight` with Chromium installed. The [playback check](../../benchmarks/README.md#counterlight-motion) loads both GLBs in Three.js, checks every triangle index and compares the positions of all 44,796 bird vertices during a full wingbeat.
+From the repository root, run `npm run benchmark:counterlight` with Chromium installed. The [playback check](../../benchmarks/README.md#counterlight-motion) loads both versions of the bird and the flower in Three.js, checks every triangle index and compares the positions of all 44,796 bird vertices during a full wingbeat. Add `-- --blender /path/to/blender` to compare the imported bone motion too.

@@ -839,6 +839,16 @@ The raster approximation evaluates the film at the viewing angle, then recovers 
 
 ## Counterlight motion
 
-Run `npm run benchmark:counterlight` with Playwright Chromium installed or set `RIFFGLASS_CHROME`. The [source](../../benchmarks/counterlight.mjs) validates both [Counterlight](../examples/counterlight/) models with Khronos and opens the textured GLBs with Three.js r187 `GLTFLoader`. It checks triangle indices, joints and vertex counts, then compares `AnimationMixer` against the model-space skin matrices sampled from the film. The camera and the bird's placement in the shot are excluded.
+Run `npm run benchmark:counterlight` with Playwright Chromium installed or set `RIFFGLASS_CHROME`. The [source](../../benchmarks/counterlight.mjs) validates all three [Counterlight](../examples/counterlight/) models with Khronos and opens the textured GLBs with Three.js r187 `GLTFLoader`. It checks triangle indices, joints and vertex counts, then compares `AnimationMixer` against the model-space skin matrices sampled from the film. The camera and the bird's placement in the shot are excluded.
 
-The [linear export](counterlight-linear.json) checks the 300 ms loop at 160 Hz, including its closing pose. These 49 times include all 13 authored keys and three intermediate samples per interval. The largest Euclidean position difference across 2,195,004 samples was 0.8692 mm. The largest difference at the authored keys alone was below 0.00109 mm. The discrepancy comes from interpolating several angles linearly in the source and quaternions along short arcs in glTF. The static 9,091-vertex hibiscus stayed within 0.01155 mm after position quantization.
+The 300 ms loop sampled at 160 Hz includes all 13 authored keys and three intermediate samples per interval. The table shows the largest Euclidean position error over all 44,796 vertices at each of those 49 times. The [old exporter](counterlight-linear.json) at `28df2e0` used a fixed 4° step. Its error at the authored keys alone was below 0.00109 mm. Between those keys, several Euler angles move together and their path departs from a short quaternion arc.
+
+| Bird GLB | Bytes | Three.js r187 | Blender 4.3.2 bone motion |
+| --- | ---: | ---: | ---: |
+| Previous linear | 2,703,324 | 0.86920 mm | — |
+| [Portable](counterlight-motion.json) · adaptive linear | 2,731,256 | 0.00254 mm | 0.00224 mm |
+| Compact · mixed linear and cubic | 2,703,264 | 0.00137 mm | 26.02180 mm |
+
+The [current run](counterlight-motion.json) used Chromium 159. Three.js checks the loaded geometry, quantization, skin and animation together. The static 9,091-vertex hibiscus stayed within 0.01155 mm. All three files passed Khronos validation without warnings or errors.
+
+Run `npm run benchmark:counterlight -- --blender /path/to/blender` to include the [Blender check](../../benchmarks/counterlight-blender.py). It evaluates the imported bones at each sample and applies those transforms to the source positions and weights, isolating joint motion from mesh and material conversion. Blender 4.3.2 replaces cubic tangents with automatic handles. Use **portable** with this importer. Compact assumes the player follows the glTF tangents and uses spherical interpolation for linear rotations. These measurements cover one wingbeat. Error depends on the rig and motion.

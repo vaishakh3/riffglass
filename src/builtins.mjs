@@ -285,7 +285,9 @@ export const meshMethods = {
   simplify: { params: [parameter('keep', 'Float'), parameter('tolerance', 'Length')], result: 'Mesh' },
   skinned: { params: [parameter('skeleton', 'Skeleton'), parameter('blend', 'Length', 0.25)], result: 'Mesh' },
   withWeights: { params: [parameter('weights', 'List<Influence>'), parameter('part', 'String', '')], result: 'Mesh' },
-  withClip: { params: [parameter('name', 'String'), parameter('motion', 'JointMotion')], result: 'Mesh' },
+  withClip: { params: [
+    parameter('name', 'String'), parameter('motion', 'JointMotion'), parameter('gltf', 'String', 'portable'),
+  ], result: 'Mesh' },
   posed: { params: [
     parameter('skeleton', 'Skeleton'), parameter('motion', 'JointMotion'), parameter('time', 'Time'), parameter('blend', 'Length', 0.25),
   ], result: 'Mesh' },

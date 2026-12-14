@@ -39,12 +39,19 @@ test('Counterlight keeps motion, reflections, exposure and foley in sync across 
   }
   assert.ok(strokes[0].envelopes.at(-1).keys[0].gain > strokes.at(-1).envelopes.at(-1).keys[0].gain);
   assert.deepEqual(timeline.audioBuses.map(({ name }) => name), ['echo', 'flight', 'harp', 'strings']);
-  for (const [name, count] of [['Jewel', 1], ['Flower', 0]]) {
+  for (const [name, count] of [['Jewel', 1], ['Compact', 1], ['Flower', 0]]) {
     const data = meshBuffers(project.plan(project.target(name)).value);
     const bytes = encodeGlb(data, name);
     const { issues, info } = await validator.validateBytes(new Uint8Array(bytes));
     assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0]);
     assert.equal(info.animationCount ?? 0, count);
+    if (count) {
+      const buffer = Buffer.from(bytes);
+      const { animations } = JSON.parse(buffer.subarray(20, 20 + buffer.readUInt32LE(12)).toString());
+      const { samplers } = animations[0];
+      assert.equal(samplers.some(s => s.interpolation === 'CUBICSPLINE'), name === 'Compact');
+      assert.ok(samplers.every(s => ['LINEAR', 'CUBICSPLINE'].includes(s.interpolation)));
+    }
     t.diagnostic(JSON.stringify({ name, bytes: bytes.length, draws: info.drawCallCount, triangles: info.totalTriangleCount }));
   }
 });

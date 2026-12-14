@@ -428,6 +428,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       });
       nodes[0].skin = 0;
       skins = [{ name, skeleton: 1, joints: skin.joints.map((_, index) => index + 2), inverseBindMatrices: accessor(bind, 'MAT4', 16, 5126) }];
+      const budget = { values: 0 };
       const clips = skin.clips.flatMap(clip => {
         if (rig) {
           return [{ name: clip.name,
@@ -438,12 +439,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             })),
             channels: clip.tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: track.path } })) }];
         }
-        const tracks = rotationTracks(skin.joints, clip);
+        const tracks = rotationTracks(skin.joints, clip, budget);
         if (!tracks.length) return [];
         const samplers = tracks.map(track => ({
           input: accessor(Float32Array.from(track.times), 'SCALAR', 1, 5126, undefined, { min: [0], max: [Math.fround(track.times.at(-1))] }),
-          output: accessor(Float32Array.from(track.rotations.flat()), 'VEC4', 4, 5126),
-          interpolation: 'LINEAR',
+          output: accessor(track.values, 'VEC4', 4, 5126),
+          interpolation: track.cubic ? 'CUBICSPLINE' : 'LINEAR',
         }));
         return [{ name: clip.name, samplers,
           channels: tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: 'rotation' } })) }];
