@@ -7,6 +7,7 @@ import { framePng, mixWav } from '../src/artifacts.mjs';
 import { execFileSync } from 'node:child_process';
 import { capture, render, replay } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
+import { cameraCurve } from '../src/mcp/camera.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 function workspace(t, template, extra) {
@@ -441,4 +442,72 @@ video Outside { sequence [docking.window(0s, 1s).interpolated(0m)] }
   assert.deepEqual(JSON.parse(readFileSync(path)), take);
   assert.throws(() => timeline(root, 'Lost'), { code: 'RG305', message: /captured 3D/ });
   assert.throws(() => timeline(root, 'Outside'), { code: 'RG308', message: /distance/ });
+});
+
+const rails = `
+const lensView = perspective(point3(0m, 2m, 12m), point3(0m, 0m, 0m), 48deg).rolled(-7deg)
+const railEye = curve3d([point3(0m, 2m, 3m), point3(0m, 2m, 3.5m), point3(0m, 2m, 13m)])
+const railAim = curve3d([point3(0m, 2m, 0m), point3(0m, 2m, -2m)])
+const eyeBall = object3d("p", sphere(0.3m), point3(0m, 2m, 0m)).withDetail(6m, box(1m, 1m, 1m))
+const railWorld = scene3d([eyeBall], lensView)
+fn pathClip() -> Clip { return sceneShot(railWorld, 4s) }
+`;
+test('distance rails drive the film, Studio and MCP cameras, including focus, detail and aim overrides', t => {
+  const root = workspace(t, 'stage', rails + `
+video Dolly { sequence [pathClip().onRail(railEye).aimOnRail(railAim, easing = "in").withLens(0.04m)] }
+video Reverse { sequence [pathClip().onRail(railEye, from = 1, to = 0).aimOnRail(railAim).aimedAt("p").retime(2).trim(0.5s, 1s)] }
+video Offset { sequence [pathClip().travelingWith("p").onRail(railEye, 0.25, 0.75).aimedAt("p").aimOnRail(railAim)] }
+`);
+  const project = loadProject(root);
+  const item = project.target('Dolly'), plan = project.plan(item);
+  const dolly = core.timeline(plan.value);
+  const first = at(dolly, 0);
+  assert.ok(first.objects[0].mesh[0].polygons.length > 100);
+  assert.equal(first.view.lens.focus, 3);
+  const snapshot = at(dolly, 2);
+  assert.equal(snapshot.objects[0].mesh[0].kind, 'box');
+  near(snapshot.view.eye, [0, 2, 8]);
+  near(snapshot.view.target, [0, 2, -0.25]);
+  assert.ok(Math.abs(snapshot.view.lens.focus - 8.25) < 1e-9);
+  assert.equal(snapshot.view.roll, -7);
+  assert.deepEqual(dolly.cameraAt(core.decimal(2)), snapshot.view);
+  const summary = cameraCurve({ item, plan }, 48, false);
+  assert.equal(summary.path, 'rail');
+  assert.deepEqual(summary.rail, { length: 10, closed: false, from: 0, to: 1, easing: 'linear', distance: 10 });
+  assert.equal(summary.aimRail.easing, 'in');
+  near(summary.current.eye, [0, 2, 8]);
+  near(summary.current.aim, [0, 2, -0.25]);
+  const reverse = at(timeline(root, 'Reverse'), 0.25);
+  near(reverse.view.eye, [0, 2, 9.25]);
+  near(reverse.view.target, [0, 2, 0]);
+  const offset = at(timeline(root, 'Offset'), 1);
+  near(offset.view.eye, [0, 4, 6.75]);
+  near(offset.view.target, [0, 4, -0.5]);
+});
+
+test('a rail attached after a retime uses the source window origin and can sample between game ticks', t => {
+  const root = workspace(t, 'stage', rails + `
+video Ride { sequence [docking.window(250ms, 1250ms).withView(lensView).retime(1, 2)
+    .onRail(railEye).aimOnRail(railAim).trim(500ms, 1800ms)] }
+`);
+  capture(loadProject(root), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const ride = timeline(root, 'Ride');
+  for (const seconds of [0.001, 1.2, 0.378, 0]) {
+    const view = at(ride, seconds).view;
+    near(view.eye, [0, 2, 5.5 + 5 * seconds]);
+    near(view.target, [0, 2, -0.5 - seconds]);
+    assert.deepEqual(view, ride.cameraAt(core.decimal(seconds)));
+  }
+});
+
+test('rail diagnostics reject incompatible clips, invalid fractions and intersecting eye and aim', t => {
+  for (const [call, code, message] of [
+    ['pathClip().onRail(railEye, 1.01)', 'RG308', /fractions/],
+    ['pathClip().aimOnRail(railAim, easing = "unknown")', 'RG308', /easing/],
+    ['pathClip().trim(0s, 1s).onRail(railEye)', 'RG305', /camera rail/],
+    ['pathClip().onRail(railEye).aimOnRail(railEye)', 'RG308', /meets/],
+  ]) {
+    const root = workspace(t, 'stage', rails + `video Bad { sequence [${call}] }`);
+    assert.throws(() => at(timeline(root, 'Bad'), 0), { code, message });
+  }
 });

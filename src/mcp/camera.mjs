@@ -43,10 +43,16 @@ export function cameraCurve({ item, plan }, index, currentOnly) {
       });
     }
   }
+  const rail = ({ path, from, to, easing }) => ({
+    length: round(path.length), closed: path.closed, from, to, easing,
+    distance: round(path.length * Math.abs(to - from)),
+  });
   track('view', clip.viewKeys, clip.viewOrigin);
   track('focus', clip.lens?.keys, clip.lens?.origin);
   return { ...result, samples, keys,
-    path: clip.viewKeys ? (clip.viewCurved ? 'curved' : 'straight') : clip.kind === 'take' && !clip.view ? 'recorded' : 'fixed',
+    ...(clip.rail && { rail: rail(clip.rail) }),
+    ...(clip.aimRail && { aimRail: rail(clip.aimRail) }),
+    path: clip.rail ? 'rail' : clip.viewKeys ? (clip.viewCurved ? 'curved' : 'straight') : clip.kind === 'take' && !clip.view ? 'recorded' : 'fixed',
     ...(clip.travel && { travel: clip.travel }),
     ...(clip.aim && { aim: { object: clip.aim.object, lift: clip.aim.lift, lag: core.show(clip.aim.lag) } }),
     ...(clip.lens?.subject && { focus: clip.lens.subject }),

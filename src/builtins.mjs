@@ -1,6 +1,9 @@
 const parameter = (name, annotation, value) => ({
   name, annotation, fallback: value === undefined ? undefined : { kind: 'literal', value },
 });
+const rail = { params: [
+  parameter('path', 'Curve3D'), parameter('from', 'Float', 0), parameter('to', 'Float', 1), parameter('easing', 'String', 'linear'),
+], result: 'Clip' };
 const maskBounds = [
   parameter('x', 'Float', 0), parameter('y', 'Float', 0),
   parameter('width', 'Float', 1), parameter('height', 'Float', 1),
@@ -452,6 +455,8 @@ export const methods = {
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
     interpolated: { params: [parameter('maxDistance', 'Length', 2), parameter('camera', 'Bool', true)], result: 'Clip' },
+    onRail: rail,
+    aimOnRail: rail,
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     pathTraced: { params: [

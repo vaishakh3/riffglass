@@ -3116,6 +3116,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return { ...target, camera: { ...a, socketOffset: socket.position }, cameraKeys: undefined };
           }
           return { ...target, camera: a, cameraKeys: undefined };
+        case 'onRail':
+        case 'aimOnRail': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A camera rail requires a scene shot or a captured 3D game clip.', node.loc);
+          if (!(b >= 0 && b <= 1 && c >= 0 && c <= 1)) fault('RG308', 'Rail endpoints must be fractions from 0 to 1.', node.loc);
+          if (!Object.hasOwn(easings, d)) fault('RG308', 'Rail easing must be "linear", "in", "out" or "inOut".', node.loc);
+          const rail = { path: a, from: b, to: c, easing: d, origin: target.start ?? zero,
+            duration: mul(target.duration, target.speed ?? one), loc: node.loc };
+          return node.name === 'onRail' ? { ...target, rail } : { ...target, aim: undefined, aimRail: rail };
+        }
         case 'withViews': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A 3D view requires a scene shot or a captured 3D game clip.', node.loc);
@@ -3200,7 +3210,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           const lag = c || zero;
           if (compare(lag, zero) < 0 || compare(lag, fraction(5n)) > 0) fault('RG308', 'The lag must be between 0s and 5s.', node.loc);
-          return { ...target, aim: { object: a, lift: b, lag } };
+          return { ...target, aimRail: undefined, aim: { object: a, lift: b, lag } };
         }
         case 'withView':
           if (target.kind === 'scene3d' || (target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
@@ -3587,7 +3597,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
     recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
-    synthesizeSound: tools.synthesizeSound,
+    curveTools, easings, synthesizeSound: tools.synthesizeSound,
   });
   return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
@@ -3598,7 +3608,7 @@ function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
   recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
-  synthesizeSound,
+  curveTools, easings, synthesizeSound,
 }) {
   return function timeline(clips) {
     const raceScenes = new WeakMap();
@@ -3845,6 +3855,18 @@ function createTimeline({
       output.segments.push({ clip: leaf, start, end: output.duration });
     }
 
+    // Sample in the source window before the travelling offset, focus and
+    // level of detail. Retiming or cropping the shot preserves its choreography.
+    function onRails(view, clip, time) {
+      if (!clip.rail && !clip.aimRail) return view;
+      function at({ path, from, to, easing, origin, duration, loc }) {
+        const phase = easings[easing](Math.min(1, Math.max(0, asNumber(div(sub(time, origin), duration)))));
+        const { x, y, z } = curveTools.sample(path, from + (to - from) * phase, true, false, loc);
+        return [x, y, z];
+      }
+      return { ...view, eye: clip.rail ? at(clip.rail) : view.eye, target: clip.aimRail ? at(clip.aimRail) : view.target };
+    }
+
     // The view a clip's camera takes among objects at these positions: carried along with one, turned to look at another.
     // The eye is never turned onto its own target.
     // `place(name, back)` is where an object was `back` seconds of the clip's own time ago.
@@ -3869,6 +3891,9 @@ function createTimeline({
       if (at) {
         const lifted = [at[0], at[1] + clip.aim.lift, at[2]];
         if (Math.hypot(...lifted.map((value, axis) => value - eye[axis])) >= 0.001) target = lifted;
+      }
+      if ((clip.rail || clip.aimRail) && Math.hypot(...target.map((value, axis) => value - eye[axis])) < 0.001) {
+        fault('RG308', 'The camera rail meets its target. Keep the eye and aim at least 0.001m apart.', (clip.aimRail ?? clip.rail).loc);
       }
       if (!clip.lens) return carry || at ? { ...view, eye, target } : view;
       const { aperture, samples, blades, subject, keys, origin } = clip.lens;
@@ -3944,7 +3969,8 @@ function createTimeline({
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
-        const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
+        const base = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
+        const view = onRails(base, clip, sceneTime);
         const world = new Map();
         const tracked = clip.aim || clip.travel || clip.lens?.subject;
         // A travelling camera uses an eye offset. Resolve the world-space
@@ -3989,7 +4015,7 @@ function createTimeline({
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
           return past.find(([id]) => id === name)?.slice(2, 5);
         };
-        const camera = aimed(moved || (clip.view ?? view), clip, place, takeTime);
+        const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime);
         if (cameraOnly) return camera;
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
