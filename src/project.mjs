@@ -16,7 +16,7 @@ import { decodeStill } from './ingest.mjs';
 import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
-import { compactStageFormat, maximumPoseChanges, unpackStageTake } from './stage-take.mjs';
+import { compactStageFormat, indexedStageFormat, legacyStageAssets, maximumAssetParts, maximumPoseChanges, unpackStageTake } from './stage-take.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { lettering } from './lettering.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
@@ -329,7 +329,8 @@ function validValue(value, type) {
 
 export function validateTake(take, path, location, { hydrate = false } = {}) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
-  const packed = take?.format === compactStageFormat;
+  const indexed = take?.format === indexedStageFormat;
+  const packed = indexed || take?.format === compactStageFormat;
   if (packed) take = unpackStageTake(take, invalid);
   const grid = take?.format === 'riffglass.grid-take/1';
   const stage = take?.format === 'riffglass.stage-take/1';
@@ -371,8 +372,8 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       }
     }
   } else if (stage) {
-    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || scene.assets.some(mesh => !Array.isArray(mesh)) ||
-        scene.assets.reduce((parts, mesh) => parts + mesh.length, 0) > 8192) invalid('invalid stage mesh assets.');
+    if (!Array.isArray(scene?.assets) || scene.assets.length > (indexed ? maximumAssetParts : legacyStageAssets) || scene.assets.some(mesh => !Array.isArray(mesh)) ||
+        scene.assets.reduce((parts, mesh) => parts + mesh.length, 0) > maximumAssetParts) invalid('invalid stage mesh assets.');
     // Resolve a shared skin within its own mesh, without changing the bytes
     // validated by the caller. A missing, chained or cross-mesh link is invalid.
     const assets = scene.assets.map(mesh => {

@@ -102,12 +102,19 @@ Exporting a Riffglass mesh and importing the file gives the same triangles, boun
 
 ### Recording a stage
 
-The recorder keeps the original `riffglass.stage-take/1` layout when it fits 85,000 rows and 32 MiB. Larger recordings use `riffglass.stage-take/2`. Both have the same logical tracks, timing, audio, replay checkpoints and [transform channels](#stage-take-transforms). Use the project loader to read either version before sampling a shot.
+The recorder chooses the first format that fits. The loader restores the same ordered list of full [transform channels](#stage-take-transforms) on every tick. It keeps clip clocks, shape weights, blends and local turns intact. Use the project loader before sampling.
 
-- A frame still stores the entire list in draw order. A `null` row copies the same slot from the immediately preceding tick. It keeps the joint clip, its clock, blend, shape weights and local turns. The clip keeps playing. The first frame and any new slots require explicit rows. Deletion shortens the list and a later insertion needs a full row again.
-- Up to 256 objects per frame, 2,048 input ticks plus the initial frame and 85,000 explicit poses fit. A static garden of 170 trees costs 170 poses for the entire take when the order stays fixed. Moving, replacing or reordering a tree writes a row at each affected slot.
-- The `scene` fields are `codec` (the string `deflate-json`), `bytes` (uncompressed byte length), `digest` (lowercase SHA-256 of those bytes) and `data` (standard padded base64 of the zlib stream). The stream holds the UTF-8 JSON representation of the assets array. The reader limits expansion to the declared size, at most 96 MiB, checks length and digest, rejects trailing data and applies the same mesh, texture, rig and per-frame limits as version 1. Textures, sound, events and camera tracks remain separate. The whole file still fits 32 MiB.
-- The immutable take name hashes the exact file bytes, including compression. Replays hash the logical draw inputs before storage. [Round-trip and damage tests](../test/stage-take.test.mjs)
+| File format | How poses are stored | Scene assets |
+| --- | --- | --- |
+| `riffglass.stage-take/1` | Every row is explicit | Up to 256 meshes in plain JSON |
+| `riffglass.stage-take/2` | A `null` row holds the same draw slot from the preceding tick | Up to 256 meshes in `deflate-json` |
+| `riffglass.stage-take/3` | Also accepts a zero-based slot number from the preceding tick | Up to 8,192 meshes in `br-json` |
+
+For example, two objects trade places between frames. After `[a, b]`, version 3 can store `[1, 0]` to draw `[b, a]`. Both poses still advance on their own animation clocks. Only the preceding frame is addressable. A new object, a changed mesh or a return after a gap requires a full row. The first frame has no references. This lets a camera move through a large level without charging a pose every time scenery shifts by one slot.
+
+Every version allows 256 visible objects per frame, 2,048 input ticks plus the initial frame, 85,000 explicit poses, 8,192 mesh parts across the take and a 32 MiB file. A changing strip of ski tracks can contribute one new mesh per tick. The per-frame drawing limits still apply.
+
+The compressed `scene` has four fields. The `codec` identifies zlib in version 2 or Brotli in version 3. `bytes` is the uncompressed UTF-8 length of the JSON assets array, `digest` is the lowercase SHA-256 of those bytes and `data` is the padded base64 stream. The reader limits expansion to the declared size, up to 96 MiB, rejects trailing data and checks the digest. Textures, sound, events and cameras remain separate. The immutable take name hashes the exact file bytes, including compression. Replays hash the logical draw inputs before storage. [Round-trip and damage tests](../test/stage-take.test.mjs)
 
 ### Stage take transforms
 

@@ -2,12 +2,11 @@ import { createHash } from 'node:crypto';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
 import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
-import { maximumPoseChanges, samePose } from './stage-take.mjs';
+import { maximumAssetBytes, maximumAssetParts, maximumPoseChanges, samePose } from './stage-take.mjs';
 import { maxAuthoredRecordingTicks as maximumTicks } from './game-input.mjs';
 
 const controls = ['up', 'down', 'left', 'right', 'action'];
 const maximumTiles = 128_000;
-const maximumAssetParts = 8192;
 function stateDigest(snapshot) {
   const { scene } = snapshot;
   // The mesh already reflects every local turn. Exclude the new recording metadata from legacy replay digests.
@@ -74,7 +73,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
   const identities = new WeakMap();
   const objectRigs = new Map();
   const rigs = [];
-  let assetParts = 0, hasActors = false;
+  let assetParts = 0, assetBytes = 2, hasActors = false;
   let eventBytes = 0;
   let count = 0;
 
@@ -85,15 +84,19 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
     const stored = actor && mesh.length > 1 ? mesh.map((part, index) =>
       index && part.skin === mesh[0].skin ? { ...part, skin: 0 } : part) : mesh;
     const text = JSON.stringify(core.packTextureMeshes([stored]).meshes[0]);
-    if (!contents.has(text)) {
-      if (assets.length === 256 || (assetParts += mesh.length) > maximumAssetParts) {
+    const signature = hash(text);
+    if (!contents.has(signature)) {
+      // Charge the packed JSON as it accumulates, including the array commas.
+      assetBytes += Buffer.byteLength(text) + (assets.length ? 1 : 0);
+      if (assetBytes > maximumAssetBytes) throw new Diagnostic('RG405', 'The take exceeds 96 MiB of uncompressed stage assets.');
+      if (!mesh.length || (assetParts += mesh.length) > maximumAssetParts) {
         throw new Diagnostic('RG405', 'The stage take exceeds its mesh budget.');
       }
       history?.update('mesh ').update(text).update('\n');
-      contents.set(text, assets.length);
+      contents.set(signature, assets.length);
       assets.push(stored);
     }
-    const index = contents.get(text);
+    const index = contents.get(signature);
     identities.set(mesh, index);
     return index;
   }
@@ -116,6 +119,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
       const { view, background, objects } = snapshot.scene;
       const light = packedLight(snapshot.scene.light);
       const previous = samples.at(-1)?.[2];
+      let previousByName;
       samples.push([view, background, objects.map((object, slot) => {
         const { id, shaped, waved, position, yaw, scale, rig, turns } = object;
         // Store the rest mesh once. Each tick holds its active channels.
@@ -143,7 +147,12 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
           } }) });
         } else if (shaped || turns) pose.push(shaped?.amounts ?? null);
         if (turns) pose.push(turns);
-        if (samePose(previous?.[slot], pose)) return previous[slot];
+        let prior = previous?.[slot];
+        if (previous && prior?.[0] !== id) {
+          previousByName ??= new Map(previous.map(row => [row[0], row]));
+          prior = previousByName.get(id);
+        }
+        if (samePose(prior, pose)) return prior;
         if (++count > maximumPoseChanges) throw new Diagnostic('RG405', 'The take exceeds 85,000 changed object poses.');
         return pose;
       }), ...(light ? [light] : [])]);

@@ -54,6 +54,12 @@ test('a forest in a large stage recording persists once alongside the changing p
   assert.equal(replay(loaded, 'Forest', result.replay).ticks, 500);
   const data = validateTake(take, 'walk.take', undefined, { hydrate: true });
   assert.equal(data.format, 'riffglass.stage-take/1');
+  const raw = Buffer.from(JSON.stringify(data.scene.assets));
+  assert.deepEqual(take.scene, {
+    codec: 'deflate-json', bytes: raw.length, digest: hash(raw),
+    data: deflateSync(raw, { level: 6 }).toString('base64'),
+  });
+  assert.deepEqual(take.samples[1][2].slice(0, 170), Array(170).fill(null));
   assert.equal(data.samples[500][2][0], data.samples[0][2][0]);
   assert.equal(data.samples[500][2][170][2], 5);
   const film = core.timeline(loaded.plan(loaded.target('Walk')).value);
@@ -122,4 +128,70 @@ test('compact takes reject oversized, corrupt, trailing or dangling data before 
   badSamples([[{}, '', Array(257).fill(row)]], /compact stage frame/);
   badSamples(Array(2050).fill([{}, '', []]), /track length/);
   badSamples(Array(501).fill([{}, '', Array(170).fill(row)]), /changed/);
+});
+
+test('the recorder follows an unchanged tree across draw slots even when every slot shifts', t => {
+  const root = forest(t);
+  const path = join(root, 'main.rg');
+  const code = readFileSync(path, 'utf8').replace('    return scene3d(trees.append(traveler), view)', `
+    if s.t % 2 == 0 { return scene3d([traveler].concat(trees), view) }
+    return scene3d(trees.append(traveler), view)`);
+  writeFileSync(path, code);
+  const result = capture(loadProject(root), 'Forest', 'takes/walk.take', undefined, 'walk.json');
+  const take = JSON.parse(readFileSync(join(root, result.output)));
+  assert.equal(take.format, 'riffglass.stage-take/3');
+  assert.equal(take.scene.codec, 'br-json');
+  assert.equal(take.samples[1][2][0], 1);
+  assert.equal(take.samples[2][2][1], 0);
+  assert.equal(take.samples.flatMap(frame => frame[2]).filter(Array.isArray).length, 671);
+  const data = validateTake(take, 'walk.take', undefined, { hydrate: true });
+  assert.equal(data.samples[499][2][0], data.samples[0][2][1]);
+  assert.equal(data.samples[500][2][0][0], 'traveler');
+  assert.equal(data.samples[500][2][0][2], 5);
+  assert.equal(replay(loadProject(root), 'Forest', result.replay).ticks, 500);
+  const loaded = loadProject(root);
+  const film = core.timeline(loaded.plan(loaded.target('Walk')).value);
+  const frame = film.sample(core.decimal(0.25), false);
+  assert.equal(frame.objects[0].id, 'tree0');
+  assert.equal(frame.objects.at(-1).id, 'traveler');
+  assert.ok(Math.abs(frame.objects.at(-1).position[0] - 0.075) < 1e-9);
+});
+
+test('a changing mesh counts against the total part budget, not the number of objects in a frame', t => {
+  const root = forest(t);
+  const path = join(root, 'main.rg');
+  writeFileSync(path, readFileSync(path, 'utf8')
+    .replace('"traveler", oak,', '"traveler", box(0.5m, 0.54m + s.t * 0.001m, 0.5m),')
+    .replace('trees.append(traveler)', '[traveler]'));
+  const result = capture(loadProject(root), 'Forest', 'takes/walk.take', undefined, 'walk.json');
+  const take = JSON.parse(readFileSync(join(root, result.output)));
+  assert.equal(take.format, 'riffglass.stage-take/3');
+  const expanded = validateTake(take, 'walk.take', undefined, { hydrate: true });
+  assert.equal(expanded.scene.assets.length, 501);
+  assert.equal(expanded.scene.assets[500][0].size[1], 1.04);
+  assert.equal(replay(loadProject(root), 'Forest', result.replay).ticks, 500);
+  const loaded = loadProject(root);
+  const frame = core.timeline(loaded.plan(loaded.target('Walk')).value).sample(core.decimal(0.9), false);
+  assert.ok(Math.abs(frame.objects[0].instance.mesh[0].size[1] - 0.567) < 1e-8);
+  assert.throws(() => validateTake(expanded, 'not-legacy.take'), /mesh assets/);
+  const tooMany = Array(8193).fill(expanded.scene.assets[0]);
+  for (const assets of [tooMany, Array(17).fill(tooMany.slice(0, 512))]) {
+    const bad = packStageTake({ ...expanded, scene: { assets } }, { indexed: true });
+    assert.throws(() => validateTake(bad, 'large.take'), /mesh assets/);
+  }
+  const wrong = samples => assert.throws(() => validateTake({ ...take, samples }, 'bad.take'),
+    { code: 'RG305', message: /previous|invalid captured object/ });
+  const first = take.samples[0];
+  const change = rows => [first[0], first[1], rows];
+  for (const from of [-1, 0.5, 1, 256]) wrong([first, change([from]), ...take.samples.slice(2)]);
+  wrong([change([0]), ...take.samples.slice(1)]);
+  wrong([first, change([]), change([0]), ...take.samples.slice(3)]);
+  wrong([first, change([0, 0]), ...take.samples.slice(2)]);
+  const raw = Buffer.from(take.scene.data, 'base64');
+  for (const change of [
+    { codec: 'deflate-json' }, { data: Buffer.concat([raw, raw]).toString('base64') },
+    { bytes: take.scene.bytes - 1 }, { bytes: take.scene.bytes + 1 }, { digest: '0'.repeat(64) },
+  ]) {
+    assert.throws(() => validateTake({ ...take, scene: { ...take.scene, ...change } }, 'bad.take'), { code: 'RG305' });
+  }
 });

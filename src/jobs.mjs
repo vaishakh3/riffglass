@@ -13,7 +13,7 @@ import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
 import { openOfflineBrowser } from './offline-webgl.mjs';
-import { maximumPoseChanges, packStageTake } from './stage-take.mjs';
+import { compactStageFormat, legacyStageAssets, maximumPoseChanges, packStageTake } from './stage-take.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
@@ -100,10 +100,15 @@ function persistRecording(project, name, path, take, replay) {
   let bytes;
   if (take.format === 'riffglass.stage-take/1') {
     const poses = take.samples.reduce((sum, frame) => sum + frame[2].length, 0);
-    if (poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
+    if (take.scene.assets.length <= legacyStageAssets && poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
     if (!bytes || Buffer.byteLength(bytes) > maximumTake) {
-      take = packStageTake(take);
+      const original = take;
+      take = packStageTake(original);
       bytes = JSON.stringify(take) + '\n';
+      if (take.format === compactStageFormat && Buffer.byteLength(bytes) > maximumTake) {
+        take = packStageTake(original, { indexed: true });
+        bytes = JSON.stringify(take) + '\n';
+      }
     }
   } else bytes = json(take);
   if (Buffer.byteLength(bytes) > maximumTake) throw new Diagnostic('RG405', 'The baked take exceeds the 32 MiB file limit. Capture a shorter session.');
