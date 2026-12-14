@@ -67,13 +67,17 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     });
   }
 
-  function sample(rest, clip, seconds) {
+  function clipIndex(clip) {
+    if (!clips.has(clip)) clips.set(clip, ++nextClip);
+    return clips.get(clip);
+  }
+  function sample(rest, clip, seconds, blend) {
     if (!poses.has(rest)) poses.set(rest, new Map());
     const cache = poses.get(rest);
     // Characters may reuse the same distant surface while playing
     // different source motions that happen to share a clip name.
-    if (!clips.has(clip)) clips.set(clip, ++nextClip);
-    const key = `${clips.get(clip)}:${seconds}`;
+    const primary = `${clipIndex(clip)}:${seconds}`;
+    const key = blend ? `${primary}:${clipIndex(blend.clip)}:${blend.seconds}:${blend.amount}` : primary;
     if (cache.has(key)) return cache.get(key);
     // Poses retain at most 65,536 posed triangles per character (or one
     // larger pose). The shared rest mesh persists for the life of the asset.
@@ -84,8 +88,8 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     const value = {
       get geometry() { return prepare(rest); },
       get transforms() {
-        return palette ??= skin.rig ? rigTransforms(skin, clip, seconds)
-          : jointTransforms(skin.joints, sampleMotion(skin.joints, clip, seconds));
+        return palette ??= skin.rig ? rigTransforms(skin, clip, seconds, blend)
+          : jointTransforms(skin.joints, sampleMotion(skin.joints, clip, seconds), blend);
       },
       get mesh() { return mesh ??= bend(value); },
     };
@@ -93,10 +97,11 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     return value;
   }
 
-  return (rest, { clip, seconds }, from, full) => {
+  return (rest, { clip, seconds, blend }, from, full) => {
     let result;
     // A reflecting surface needs its moved positions to build the lens grid.
-    return { rest, full, clip, seconds, from, mirror: rest.some(part => part.mirror), get pose() { return result ??= sample(rest, clip, seconds); } };
+    return { rest, full, clip, seconds, from, blend, mirror: rest.some(part => part.mirror),
+      get pose() { return result ??= sample(rest, clip, seconds, blend); } };
   };
 }
 

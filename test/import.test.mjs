@@ -443,7 +443,9 @@ async function playedGap(bytes, clipName, times, corners) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { scene, animations } = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '');
   const mixer = new AnimationMixer(scene);
-  mixer.clipAction(animations.find(clip => clip.name === clipName)).play();
+  for (const [name, weight] of Array.isArray(clipName) ? clipName : [[clipName, 1]]) {
+    mixer.clipAction(animations.find(clip => clip.name === name)).setEffectiveWeight(weight).play();
+  }
   let furthest = 0;
   let count = 0;
   for (const time of times) {
@@ -466,9 +468,9 @@ async function playedGap(bytes, clipName, times, corners) {
   return { furthest, count, names: animations.map(clip => clip.name) };
 }
 
-const played = (bytes, clip, seconds) => {
+const played = (bytes, clip, seconds, mix = '') => {
   const { declarations } = compile('main.rg', () => `input model: Mesh = meshFile("m.glb")
-const Output = scene3d([object3d("body", model, point3(0m, 0m, 0m)).playing("${clip}")], orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m))`);
+const Output = scene3d([object3d("body", model, point3(0m, 0m, 0m)).playing("${clip}")${mix}], orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m))`);
   const scene = core.createEvaluator(JSON.parse(JSON.stringify([...declarations], (_, value) => typeof value === 'bigint' ? `${value}n` : value),
     (_, value) => typeof value === 'string' && /^-?\d+n$/.test(value) ? BigInt(value.slice(0, -1)) : value), { readMesh: () => importGlb(bytes) }).evaluate('main.rg#Output');
   const { positions } = meshBuffers(core.sampleScene(scene, core.decimal(seconds)).objects[0].mesh);
@@ -502,6 +504,20 @@ test('imports a rig with its weights and clips and plays them to the shape Three
   assert.ok(result.furthest < 1e-5, `A re-exported vertex is ${result.furthest}m from every imported vertex.`);
   result = await playedGap(again, 'bend-over', times, time => played(again, 'bend-over', time));
   assert.ok(result.furthest < 1e-5, `A twice-imported vertex is ${result.furthest}m away.`);
+});
+
+test('mix two imported actions with different local channels as the Three.js mixer does', async t => {
+  // Exporting the fixture once leaves only the supported joint tracks.
+  const bytes = Buffer.from(encodeGlb(meshBuffers(imported(riggedStrip())), 'strip'));
+  let worst = 0;
+  for (const weight of [0, 0.25, 0.5, 0.75, 1]) {
+    const result = await playedGap(bytes, [['bend-over', 1 - weight], ['nod', weight]], [0, 0.4, 0.9, 1.1, 1.3, 1.8, 2.2],
+      time => played(bytes, 'bend-over', time, `.blendClip("nod", ${weight})`));
+    assert.ok(result.count >= 40 * 7);
+    worst = Math.max(worst, result.furthest);
+  }
+  t.diagnostic(`Five weights × seven times, maximum distance ${worst} m`);
+  assert.ok(worst < 1e-5);
 });
 
 test('an imported GLB brings its morph targets as shapes and its weight animations as shape clips', async () => {

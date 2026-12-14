@@ -456,9 +456,17 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
                 new Set(skin.clips.map(clip => clip.name)).size !== skin.clips.length) invalid('invalid captured skeleton.');
             actors.set(mesh, new Set(skin.clips.map(clip => clip.name)));
           }
-          if (Object.keys(motion).sort().join() !== 'clip,from' || !motion.clip || !actors.get(mesh).has(motion.clip) ||
-              !validValue(motion.from, 'Time') || !motion.from.split('/').every(value => Number.isFinite(Number(value)))) {
+          const clock = stamp => validValue(stamp, 'Time') && stamp.split('/').every(value => Number.isFinite(Number(value)));
+          const action = item => item?.clip && actors.get(mesh).has(item.clip) && clock(item.from);
+          const blend = motion.blend;
+          if (Object.keys(motion).sort().join() !== (blend ? 'blend,clip,from' : 'clip,from') || !action(motion)) {
             invalid('invalid captured skeletal motion.');
+          }
+          if (blend) {
+            const keys = Object.keys(blend).sort().join();
+            const weight = keys === 'amount,clip,from' && Number.isFinite(blend.amount) && blend.amount >= 0 && blend.amount <= 1;
+            const fade = keys === 'clip,duration,from' && clock(blend.duration) && Number(blend.duration.split('/')[0]) > 0;
+            if (!action(blend) || !(weight || fade)) invalid('invalid captured skeletal blend.');
           }
         } else if (row.length === 8 || row.length === 9 && row[7] !== null) {
           const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));

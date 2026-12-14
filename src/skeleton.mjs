@@ -147,12 +147,16 @@ export function sampleMotion(joints, { duration, loop, keys }, time) {
 }
 
 // One [3 × 3 rotation, translation] per joint taking rest-pose points to posed points.
-export function jointTransforms(joints, angles) {
+export function jointTransforms(joints, angles, blend) {
+  const next = blend?.amount > 0 && sampleMotion(joints, blend.clip, blend.seconds);
   const slots = parents(joints);
   const result = [];
   for (let at = 0; at < joints.length; at++) {
     const joint = joints[at];
-    const r = rotation(angles[at]);
+    // Interpolate local rotations before following the joint's parent.
+    // Blending matrices after composition would shrink rotating limbs.
+    const r = !next ? rotation(angles[at]) : blend.amount === 1 ? rotation(next[at])
+      : rotationMatrix(slerp(quaternion(angles[at]), quaternion(next[at]), blend.amount));
     const p = joint.at;
     // Turn about the joint's own rest position, then follow the parent.
     let turn = r;
@@ -211,6 +215,14 @@ export function invert(m) {
   return [0, 1, 2].flatMap(row => [r[row * 3], r[row * 3 + 1], r[row * 3 + 2], -(r[row * 3] * m[3] + r[row * 3 + 1] * m[7] + r[row * 3 + 2] * m[11])]);
 }
 
+function rotationMatrix([x, y, z, w]) {
+  return [
+    1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+    2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+    2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y),
+  ];
+}
+
 function fromRest([tx, ty, tz, x, y, z, w, sx, sy, sz]) {
   return [
     (1 - 2 * (y * y + z * z)) * sx, 2 * (x * y - z * w) * sy, 2 * (x * z + y * w) * sz, tx,
@@ -256,22 +268,49 @@ export function slerp(before, after, mix) {
 
 // Sample local channels before skinning so an exported scene keeps
 // independently editable joints. Fixed ancestors are separate glTF nodes.
-export function jointChannels({ joints, rig }, { clip, seconds }) {
-  if (rig) return clip.tracks.map(track => ({
-    joint: track.joint, path: track.path, value: sampleTrack(track, seconds),
-  }));
+export function jointChannels({ joints, rig, clips }, { clip, seconds, blend }) {
+  if (rig) {
+    const local = sampleRig(rig, clip, seconds, blend);
+    // Every exported sample needs the same channel order, including
+    // transitions between two clips that key different sets of joints.
+    const active = new Set();
+    for (const action of clips) for (const { joint, path } of action.tracks) active.add(10 * joint + trackOffset[path]);
+    const channels = [];
+    local.forEach((rest, joint) => {
+      for (const [path, offset] of Object.entries(trackOffset)) {
+        if (active.has(10 * joint + offset)) channels.push({ joint, path, value: rest.slice(offset, offset + trackWidth[path]) });
+      }
+    });
+    return channels;
+  }
+  const next = blend?.amount > 0 && sampleMotion(joints, blend.clip, blend.seconds);
   return sampleMotion(joints, clip, seconds).map((angles, joint) => ({
-    joint, path: 'rotation', value: quaternion(angles),
+    joint, path: 'rotation', value: !next ? quaternion(angles) : blend.amount === 1 ? quaternion(next[joint])
+      : slerp(quaternion(angles), quaternion(next[joint]), blend.amount),
   }));
 }
 
-// The [3 × 3 rotation, translation] of every rig joint at a time in a clip; without a clip, the rest pose.
-export function rigTransforms({ joints, rig }, clip, time) {
+function sampleRig(rig, clip, time, blend) {
+  if (blend?.amount === 1) return sampleRig(rig, blend.clip, blend.seconds);
   const local = rig.rest.map(rest => rest.slice());
   for (const track of clip?.tracks ?? []) {
     const value = sampleTrack(track, time);
     for (let part = 0; part < value.length; part++) local[track.joint][trackOffset[track.path] + part] = value[part];
   }
+  if (blend?.amount > 0) {
+    const next = sampleRig(rig, blend.clip, blend.seconds);
+    local.forEach((a, joint) => {
+      const b = next[joint];
+      for (const axis of [0, 1, 2, 7, 8, 9]) a[axis] += (b[axis] - a[axis]) * blend.amount;
+      a.splice(3, 4, ...slerp(a.slice(3, 7), b.slice(3, 7), blend.amount));
+    });
+  }
+  return local;
+}
+
+// The [3 × 3 rotation, translation] of every rig joint at a time in a clip, or its rest pose.
+export function rigTransforms({ joints, rig }, clip, time, blend) {
+  const local = sampleRig(rig, clip, time, blend);
   const slots = parents(joints);
   const world = [];
   joints.forEach((joint, at) => {

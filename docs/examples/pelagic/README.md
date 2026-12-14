@@ -28,6 +28,17 @@ The model spans 5.8 metres at rest. It faces −Z with +Y up. The origin lies ne
 - The sections in `disc` run from one wing tip to the other. Move the corresponding joint positions and falloff intervals in `spanWeights` when changing span.
 - One atlas supplies the whole animal. The upper region wraps around the wing chord. The last fifth contains the swatches for the mouth, eyes and tail. `smoothTextures(1, "linear")` gives the same trilinear filtering policy as the exported GLB.
 
+Use a single rig from a close view out to open water. This node starts on the detailed model, switches to the 1,452-triangle version at 14 m for an animal at unit scale, and eases into a glide at two seconds.
+
+```riffglass
+const swimmer = object3d("manta", Hero, center)
+    .withDetail(14m, Manta)
+    .playing("cruise")
+    .crossfade("glide", 2s, 800ms)
+```
+
+For speed control, replace the last line with `.blendClip("glide", 1 - effort)` where `effort` ranges from 0 to 1. The engine rotates each joint along the shorter arc before composing with its parent. An imported GLB can also animate local translation and scale, which change linearly with the weight. Missing channels use the rest transform. Both clips retain their own start time, duration and looping rule. Recorded games keep both clocks and a film can sample the motion between game ticks.
+
 ## Compare the renderers
 
 From the repository root run `npm run benchmark:shoal -- --pictures` to compare five poses against Three.js. Add `--instanced` for the single-draw baseline or `--webgpu` for WebGPU. The benchmark rejects a frozen actor, a missing draw, a corner displaced by 1 mm or more, or mean full-frame error over 4/255. See [the method](../../../benchmarks/shoal.mjs) and [raw comparisons](../../benchmarks/README.md#animating-72-mantas-on-the-gpu).

@@ -15,6 +15,7 @@ export function createGamePictureKey() {
     return JSON.stringify([view, background, lighting, scene.fieldTime, objects.map(object => [
       asset(object.actor?.rest ?? object.waved ?? object.instance?.mesh ?? object.mesh), object.instance?.spin ?? object.turns?.tilt, object.wave,
       object.actor?.full ? asset(object.actor.clip) : object.actor?.clip.name, object.actor?.seconds,
+      object.actor?.blend && [asset(object.actor.blend.clip), object.actor.blend.seconds, object.actor.blend.amount],
       object.position, object.yaw, object.scale, object.drift,
     ])]);
   };

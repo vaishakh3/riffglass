@@ -431,12 +431,31 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
   const played = new WeakMap();
-  function playbackPose(mesh, { clip: name, from }, time) {
+  function playClock(mesh, { clip: name, from }, time) {
     const clip = mesh[0].skin.clips.find(entry => entry.name === name);
     let seconds = asNumber(sub(time, from));
     // Before its start the clip holds its first pose.
     seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
     return { clip, seconds };
+  }
+  function playbackPose(mesh, action, time) {
+    const current = playClock(mesh, action, time);
+    const blend = action.blend;
+    if (!blend) return current;
+    let amount = blend.amount;
+    if (blend.duration) {
+      const elapsed = sub(time, blend.from);
+      const t = elapsed.n <= 0n ? 0 : compare(elapsed, blend.duration) >= 0 ? 1 : asNumber(div(elapsed, blend.duration));
+      amount = t * t * (3 - 2 * t);
+    }
+    return { ...current, blend: { ...playClock(mesh, blend, time), from: blend.from, duration: blend.duration, amount } };
+  }
+  function recordedAction({ clip, from, blend }) {
+    const readTime = stamp => fraction(...stamp.split('/').map(BigInt));
+    return { clip, from: readTime(from), ...(blend && { blend: {
+      clip: blend.clip, from: readTime(blend.from),
+      ...(blend.duration ? { duration: readTime(blend.duration) } : { amount: blend.amount }),
+    } }) };
   }
   function playedMesh(mesh, { clip, seconds, pose }) {
     if (pose) return pose.mesh;
@@ -804,7 +823,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
-      const actor = playback && !animated && (legacy && mesh === node.mesh ? { rest: mesh, ...playback }
+      const actor = playback && !animated && (legacy && !playback.blend && mesh === node.mesh ? { rest: mesh, ...playback }
         : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh));
       const { tilt, ...placement } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
@@ -2219,8 +2238,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           charge(objects.length, loc);
           const meshes = objects.map(row => {
             const [id, index] = row, next = bindings.get(id)?.mesh;
-            if (next?.[0]?.skin && row[7]?.clip && !next[0].skin.clips.some(({ name }) => name === row[7].clip)) {
-              fault('RG305', `Replacement mesh for ${id} is missing recorded clip ${row[7].clip}.`, loc);
+            if (next?.[0]?.skin && row[7]?.clip) {
+              for (const action of [row[7], row[7].blend]) if (action && !next[0].skin.clips.some(({ name }) => name === action.clip)) {
+                fault('RG305', `Replacement mesh for ${id} is missing recorded clip ${action.clip}.`, loc);
+              }
             }
             return next ?? take.scene.assets[index];
           });
@@ -2937,6 +2958,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
           }
           return { ...target, play: { clip: a, from: b || zero } };
+        }
+        case 'blendClip':
+        case 'crossfade': {
+          const fade = node.name === 'crossfade';
+          if (!target.play) fault('RG308', 'Start a skeletal clip with playing() before blending.', node.loc);
+          if (target.play.blend) fault('RG308', 'An object can mix two skeletal clips at once.', node.loc);
+          if (!target.mesh[0].skin.clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
+          if (fade && (c.n <= 0n || !(asNumber(c) > 0) || !Number.isFinite(asNumber(c)))) {
+            fault('RG308', 'A crossfade needs a positive duration.', node.loc);
+          }
+          if (!fade && !(b >= 0 && b <= 1)) fault('RG308', 'The clip blend amount must be between 0 and 1.', node.loc);
+          const blend = fade ? { clip: a, from: b, duration: c } : { clip: a, amount: b, from: c || zero };
+          return { ...target, play: { ...target.play, blend } };
         }
         case 'withDetail': {
           if (!target.mesh) fault('RG308', 'withDetail() needs an object with a mesh, made by object3d().', node.loc);
@@ -3808,7 +3842,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (amounts?.clip) {
           // Sample the held action on the continuous clock. Do not tween a
           // loop's last second backwards to zero or anticipate a new action.
-          pose.push(amounts);
+          const a = amounts.blend, b = other[7]?.blend;
+          if (a?.amount !== undefined && b?.amount !== undefined && amounts.clip === other[7].clip &&
+              amounts.from === other[7].from && a.clip === b.clip && a.from === b.from) {
+            pose.push({ ...amounts, blend: { ...a, amount: mix(a.amount, b.amount) } });
+          } else pose.push(amounts);
         } else if (amounts) {
           const weights = new Map(Array.isArray(other[7]) ? other[7] : []);
           pose.push(amounts.map(([name, amount]) => [name, mix(amount, weights.get(name) ?? amount)]));
@@ -3889,11 +3927,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             const shaped = Array.isArray(amounts) && !replacement;
             let playback, actor;
             if (amounts?.clip && rest[0]?.skin) {
-              const [n, d = 1n] = amounts.from.split('/').map(BigInt);
-              const from = fraction(n, d);
+              const action = recordedAction(amounts);
               const clock = clip.interpolation ? takeTime : tickTime(take.startTick + index, take.tickRate);
-              playback = playbackPose(rest, { clip: amounts.clip, from }, clock);
-              if (!animated) actor = actorAt(rest, playback, from);
+              playback = playbackPose(rest, action, clock);
+              if (!animated) actor = actorAt(rest, playback, action.from);
             }
             const waved = !shaped && rest.some(part => part.waves);
             const mesh = animated ? rest : shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;

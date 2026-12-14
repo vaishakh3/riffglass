@@ -328,6 +328,39 @@ export Test to "test.mp4" at 24fps`);
   assert.ok(await playback(root, bytes, 0, 24) < 0.00001);
 });
 
+test('two independently blended joints survive a take and a sampled GLB at every film tick', async t => {
+  const root = fixture(t, `const origin = point3(0m, 0m, 0m)
+const bones = skeleton([joint("base", origin), joint("elbow", point3(0m, 1m, 0m), "base")])
+const raise = jointMotion(1s, [jointKey(0s, "base"), jointKey(1s, "base", yaw = 165deg, roll = -42deg)])
+const bend = jointMotion(0.5s, [jointKey(0s, "elbow"), jointKey(0.25s, "elbow", pitch = 88deg, roll = 70deg), jointKey(0.5s, "elbow")])
+const arm = box(0.4m, 2m, 0.3m).at(0m, 1m, 0m).skinned(bones).withClip("up", raise).withClip("fold", bend)
+const view = perspective(point3(2m, 1m, 5m), origin, 55deg)
+const set = scene3d([
+    object3d("left", arm, origin).playing("up", -150ms).blendClip("fold", 0.6, 250ms),
+    object3d("right", arm, point3(1m, 0m, 0m), roll = 15deg).playing("up").crossfade("fold", 170ms, 540ms)
+], view)
+record State(tick: Int)
+system step(s: State, keys: WorldInput) -> State { return State(keys.tick) }
+fn draw(s: State) -> Scene3D { return set }
+game Demo { initial = State(0) step = step draw = draw tickRate = 12 }
+export Demo to "demo.html"
+input run = takeFile("takes/arms.take")
+video Test { sequence [sceneShot(set, 1s)] }
+video Review { sequence [run.window(0s, 1s).interpolated()] }
+export Test to "test.mp4" at 24fps
+export Review to "review.mp4" at 24fps`);
+  writeFileSync(join(root, 'input.json'), '{"commands":[{"keys":[],"ticks":12}]}');
+  capture(loadProject(root), 'Demo', 'takes/arms.take', undefined, 'input.json');
+  for (const target of ['Test', 'Review']) {
+    const bytes = openProject(root).film(target).animationGlb();
+    const doc = await valid(bytes);
+    assert.equal(doc.skins.length, 2);
+    const worst = await playback(root, bytes, 0, 24);
+    t.diagnostic(`${target} maximum distance ${worst} m`);
+    assert.ok(worst < 1e-5);
+  }
+});
+
 test('recorded poses are exportable inside a stable part of a run and a mesh change stops animation', async t => {
   const root = fixture(t, projectText);
   writeFileSync(join(root, 'set.glb'), rigFile());

@@ -123,7 +123,11 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
         const pose = [id, meshIndex(mesh, actor), ...position, heading, scale];
         if (actor) {
           hasActors = true;
-          pose.push({ clip: actor.clip.name, from: core.show(actor.from) });
+          const { blend } = actor;
+          pose.push({ clip: actor.clip.name, from: core.show(actor.from), ...(blend && { blend: {
+            clip: blend.clip.name, from: core.show(blend.from),
+            ...(blend.duration ? { duration: core.show(blend.duration) } : { amount: blend.amount }),
+          } }) });
         } else if (shaped || turns) pose.push(shaped?.amounts ?? null);
         if (turns) pose.push(turns);
         return pose;
