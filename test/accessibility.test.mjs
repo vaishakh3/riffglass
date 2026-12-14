@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { decodeStill } from '../src/ingest.mjs';
 import { loadProject } from '../src/project.mjs';
 import { build } from '../src/jobs.mjs';
 import { buildPlayground } from '../scripts/build-playground.mjs';
@@ -60,6 +61,31 @@ async function tabThrough(page) {
   return { stops: expected.length, missed, plain };
 }
 
+// axe cannot evaluate a gradient. Measure the rendered background behind
+// each of the two text labels against the computed light foreground.
+async function contrast(t, locator) {
+  const { color, previous } = await locator.evaluate(element => {
+    const color = getComputedStyle(element).color;
+    const previous = element.style.color;
+    element.style.color = 'transparent';
+    return { color, previous };
+  });
+  const bytes = await locator.screenshot();
+  await locator.evaluate((element, previous) => { element.style.color = previous; }, previous);
+  const { pixels } = decodeStill(bytes, 2048);
+  const linear = Array.from({ length: 256 }, (_, i) => {
+    const x = i / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  const y = (r, g, b) => linear[r] * 0.2126 + linear[g] * 0.7152 + linear[b] * 0.0722;
+  const text = y(...color.match(/\d+/g).map(Number));
+  let light = 0;
+  for (let i = 0; i < pixels.length; i += 4) light = Math.max(light, y(pixels[i], pixels[i + 1], pixels[i + 2]));
+  const ratio = (text + 0.05) / (light + 0.05);
+  t.diagnostic(locator + ' minimum contrast ' + ratio.toFixed(2));
+  assert.ok(ratio >= 4.5);
+}
+
 async function chrome(t) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
@@ -87,9 +113,18 @@ test('Studio passes the automated WCAG rules, and every control takes keyboard f
   const page = await (await chrome(t)).newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(30_000 * patience);
   await page.goto(studio.url);
-  await page.locator('#preview img, #preview canvas, #view img').first().waitFor().catch(() => {});
+  // The initial film needs a recording. Exercise both the diagnostic
+  // and a loaded preview without waiting for an impossible first frame.
+  await page.locator('#view-empty p').filter({ hasText: 'RG402' }).waitFor();
   await page.waitForLoadState('networkidle');
-  check('Studio', await audit(page), await tabThrough(page));
+  await contrast(t, page.locator('#view-empty p'));
+  await contrast(t, page.locator('#track > .muted'));
+  check('Studio missing input', await audit(page), await tabThrough(page));
+  await page.locator('#targets').getByRole('button', { name: 'GLB Scout', exact: true }).click();
+  await page.locator('#picture').waitFor();
+  await page.waitForLoadState('networkidle');
+  await contrast(t, page.locator('#track > .muted'));
+  check('Studio model', await audit(page), await tabThrough(page));
 });
 
 test('the playground passes the automated WCAG rules, and every control takes keyboard focus and shows it', { skip: !process.env.RIFFGLASS_CHROME, timeout: 120_000 * patience }, async t => {
