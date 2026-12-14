@@ -191,7 +191,10 @@ test('estimates a sampled delivery read-only and runs the same frame plan throug
   const author = await connect('legacy', directory, '--allow-jobs');
   try {
     const { id } = await author.success('job_start', { operation: { kind: 'render', ...request } });
-    const { result, status } = await author.success('job_wait', { id, waitMs: 2500 });
+    const { result, status } = await eventually(async () => {
+      const job = await author.success('job_wait', { id, waitMs: 500 });
+      return !['queued', 'running'].includes(job.status) && job;
+    }, 'the sampled delivery did not finish');
     assert.equal(status, 'succeeded');
     assert.deepEqual(result.quality, estimate.quality);
     assert.deepEqual(result.sampleTimes, estimate.sampleTimes);

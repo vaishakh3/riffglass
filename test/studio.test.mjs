@@ -1051,6 +1051,46 @@ test('with recovered drafts in several files, the entry file opens and the messa
   assert.deepEqual(await marked(), ['main.rg', 'kit.rg']);
 });
 
+test('Studio sends the latest control and source drafts during an immediate navigation', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
+  timeout: 45_000 * patience,
+}, async t => {
+  const { root, url, data } = await workspace(t);
+  const saved = readFileSync(join(root, 'main.rg'), 'utf8');
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.goto(url.href);
+  await page.locator('#targets').getByRole('button', { name: 'FILM SignalBroadcast' }).click();
+  await page.getByRole('tab', { name: 'Controls' }).click();
+  const field = page.getByRole('spinbutton', { name: 'Orthographic height', exact: true });
+  await field.evaluate(input => {
+    const edit = (node, value) => {
+      node.value = value;
+      node.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    edit(input, '7');
+    edit(input, '6.4');
+    const editor = document.querySelector('#editor');
+    edit(editor, editor.value + '// last edit\n');
+    // Leave in this same task, before either debounce timer can fire.
+    location.replace('about:blank');
+  });
+  await page.waitForURL('about:blank');
+  const deadline = Date.now() + 5000 * patience;
+  let controls, drafts;
+  do {
+    ({ controls } = await data('control_draft_list'));
+    ({ drafts } = await data('draft_list'));
+    if (controls.length && drafts.length) break;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  } while (Date.now() < deadline);
+  assert.deepEqual(controls.map(({ target, value }) => [target, value]), [['SignalBroadcast', 6.4]]);
+  assert.deepEqual(drafts.map(({ path, text }) => [path, text]), [['main.rg', saved + '// last edit\n']]);
+  assert.equal(readFileSync(join(root, 'main.rg'), 'utf8'), saved);
+});
+
 test('a control value typed and not applied comes back on a restarted Studio until the source moves on', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1',
   timeout: 90_000 * patience,
@@ -1108,9 +1148,17 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   }
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   const source = await session.height.inputValue();
-  const kept = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
+  // A late reply from removing a departed control is not our edit.
+  const kept = session.page.waitForResponse(response => {
+    const body = response.request().postDataJSON();
+    return body?.action === 'control_draft_keep' && body.input.target === entry.target &&
+      body.input.value === 6.4 && body.input.from === Number(source);
+  });
   await session.height.fill('6.4');
-  await kept;
+  const receipt = await kept;
+  const edited = receipt.request().postDataJSON().input;
+  assert.deepEqual((await receipt.json()).data, { kept: true });
+  assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [edited] });
   await session.page.getByText(`Not applied. The source has ${source}m.`).waitFor();
   await session.browser.close();
   await open.close();
@@ -1124,7 +1172,12 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   await session.page.getByRole('button', { name: 'Preview change' }).first().click();
   const review = session.page.getByRole('dialog', { name: 'Orthographic height' });
   await review.waitFor();
-  const dropped = session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep');
+  const waitForDrop = () => session.page.waitForResponse(response => {
+    const body = response.request().postDataJSON();
+    return body?.action === 'control_draft_keep' && body.input.target === edited.target &&
+      body.input.id === edited.id && body.input.value === undefined;
+  });
+  const dropped = waitForDrop();
   await review.getByRole('button', { name: 'Apply edit' }).click();
   await dropped;
   await review.waitFor({ state: 'hidden' });
@@ -1137,19 +1190,19 @@ test('a control value typed and not applied comes back on a restarted Studio unt
   assert.equal(await reset.isVisible(), false);
   await session.height.fill('7');
   await session.page.getByText('Not applied. The source has 6.4m.').waitFor();
+  const resetComplete = waitForDrop();
   await reset.click();
   assert.equal(await session.height.inputValue(), '6.4');
   assert.equal(await session.page.getByLabel('Orthographic height slider').inputValue(), '6.4');
   assert.equal(await session.page.getByText('Not applied.').count(), 0);
   assert.equal(await reset.isVisible(), false);
-  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep' &&
-    response.request().postDataJSON().input.value === undefined);
+  await resetComplete;
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
   await session.height.fill('7');
   await session.page.getByText('Not applied. The source has 6.4m.').waitFor();
+  const restored = waitForDrop();
   await session.height.fill('6.4');
-  await session.page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep' &&
-    response.request().postDataJSON().input.value === undefined);
+  await restored;
   assert.deepEqual((await call(open, 'control_draft_list')).data, { controls: [] });
 });
 

@@ -95,9 +95,9 @@ function itemIcon(kind) {
   return icon;
 }
 
-async function api(action, input = {}, signal) {
+async function api(action, input = {}, signal, keepalive = false) {
   const response = await fetch('/api', {
-    method: 'POST', signal,
+    method: 'POST', signal, keepalive,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ action, input }),
   });
@@ -465,15 +465,38 @@ function readDraft(path) {
   } catch { /* Browser storage can be unavailable or contain an old draft format. */ }
 }
 
-// The server's copy outlives this tab and this Studio process; it is sent once typing pauses.
+// Coalesce drafts while typing. A tab can disappear inside the 400ms
+// debounce window. Keep the latest request itself so we can send it then.
 const draftTimers = new Map();
-function keepDraft(path, draft, wait = 400) {
-  clearTimeout(draftTimers.get(path));
-  draftTimers.set(path, setTimeout(() => {
-    draftTimers.delete(path);
-    const sent = draft ? api('draft_keep', { path, text: draft.text, expectedSha256: draft.base }) : api('draft_drop', { path });
-    sent.catch(() => { /* The browser's own copy still holds the draft. */ });
-  }, wait));
+const controlDraftTimers = new Map();
+function queueDraft(timers, key, action, input) {
+  clearTimeout(timers.get(key)?.timer);
+  const send = keepalive => {
+    timers.delete(key);
+    api(action, input, undefined, keepalive).catch(() => { /* The edit is still local. */ });
+  };
+  timers.set(key, { action, input, send, timer: setTimeout(() => send(false), 400) });
+}
+
+function keepDraft(path, draft) {
+  if (draft) queueDraft(draftTimers, path, 'draft_keep', { path, text: draft.text, expectedSha256: draft.base });
+  else queueDraft(draftTimers, path, 'draft_drop', { path });
+}
+
+function flushDrafts() {
+  // Fetch shares a 64 KiB keepalive allowance across in-flight requests.
+  // Prioritize small control changes. Larger source files can still use
+  // a regular request when the tab becomes hidden and stay in sessionStorage.
+  let remaining = 60 * 1024;
+  for (const pending of [controlDraftTimers, draftTimers]) {
+    for (const { timer, action, input, send } of pending.values()) {
+      clearTimeout(timer);
+      const bytes = new TextEncoder().encode(JSON.stringify({ action, input })).length;
+      const keepalive = bytes <= remaining;
+      if (keepalive) remaining -= bytes;
+      send(keepalive);
+    }
+  }
 }
 
 async function recoverDrafts() {
@@ -987,19 +1010,14 @@ function syncControlHistory() {
 // A value typed into a control and not applied, kept with the source value it was typed over. Once the source holds
 // another value the kept one is dropped: it was an edit of a value that is gone.
 const controlDrafts = new Map();
-const controlDraftTimers = new Map();
 const controlKey = (target, id) => target + '\n' + id;
 function keepControlDraft(target, control, value) {
   const key = controlKey(target, control.id);
   const changed = value !== undefined && value !== control.value && !(typeof value === 'number' && !Number.isFinite(value));
   if (changed) controlDrafts.set(key, { value, from: control.value });
   else if (!controlDrafts.delete(key)) return false;
-  clearTimeout(controlDraftTimers.get(key));
-  controlDraftTimers.set(key, setTimeout(() => {
-    controlDraftTimers.delete(key);
-    api('control_draft_keep', { target, id: control.id, ...(changed ? { value, from: control.value } : {}) })
-      .catch(() => { /* The value is still in the field. */ });
-  }, 400));
+  queueDraft(controlDraftTimers, key, 'control_draft_keep',
+    { target, id: control.id, ...(changed ? { value, from: control.value } : {}) });
   return changed;
 }
 
@@ -1009,7 +1027,7 @@ function dropControlDrafts(gone) {
     const [target, id] = key.split('\n');
     if (!gone(target, id)) continue;
     controlDrafts.delete(key);
-    clearTimeout(controlDraftTimers.get(key));
+    clearTimeout(controlDraftTimers.get(key)?.timer);
     controlDraftTimers.delete(key);
     api('control_draft_keep', { target, id }).catch(() => { /* It is asked again on the next Studio. */ });
   }
@@ -2134,7 +2152,12 @@ audioMute.addEventListener('click', () => {
   audioMute.setAttribute('aria-pressed', String(muted));
   playingAudio?.mute(muted);
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && playing) stop(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (playing) stop();
+  flushDrafts();
+});
+window.addEventListener('pagehide', flushDrafts);
 get('job-primary').addEventListener('click', () => void launchJob(selected.type === 'Video' ? 'render' : 'build'));
 get('job-capture').addEventListener('click', () => void launchJob('capture'));
 get('job-trace').addEventListener('click', () => void showTrace());
