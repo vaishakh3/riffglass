@@ -90,6 +90,23 @@ compare_poses --output build/rig-even.json
 compare_poses --stagger --output build/rig-stagger.json
 ```
 
+### Preparing animated objects in draw order
+
+[3ddcec4](https://github.com/vaishakh3/riffglass/tree/3ddcec4438f0a96beae716aea668a119c8aeb4fe) skips the world transform map when a flat scene has no tracking request. Rigid morph targets now share the code for evaluating a mesh on demand. Their culling boxes already include every weighted displacement, so they can bypass the identity joint transform. The GPU preparation step assigns each pose to its original draw slot, including repeated objects and gaps for meshes that require software deformation.
+
+We compared this change to [b5e8612](https://github.com/vaishakh3/riffglass/tree/b5e8612) using ten paired blocks per row. All four schedules reproduced the palette and bounds hashes from the earlier tests. Rows report CPU time per frame before drawing.
+
+| Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| [Moths · even](pose-slots-moth-even.json) | 0.202 / 0.252 | 0.800 (0.737–0.870) | 0.381 / 0.435 | 0.877 (0.662–1.178) |
+| [Moths · staggered](pose-slots-moth-stagger.json) | 0.166 / 0.217 | 0.762 (0.625–0.928) | 0.293 / 0.409 | 0.717 (0.563–0.888) |
+| [Mantas · even](pose-slots-rig-even.json) | 0.371 / 0.371 | 0.999 (0.932–1.092) | 0.605 / 0.870 | 0.695 (0.517–0.928) |
+| [Mantas · staggered](pose-slots-rig-stagger.json) | 1.030 / 1.034 | 0.996 (0.883–1.144) | 2.185 / 2.443 | 0.895 (0.764–1.078) |
+
+Median moth cost fell by 20% with even starts and 24% with irregular starts. The p95 improvement is clear only for staggered moths and evenly spaced mantas. Neither manta median changed conclusively. The browser comparison at the top of this page uses its own pinned revision.
+
+Repeat the four commands above with `3ddcec4` and `b5e8612` in place of `c0f2182` and `b07150e`, and add `--blocks 10` to the shared command.
+
 ## Conditions
 
 - Linux on an AMD EPYC 7763 host, Node.js 24.22.3, Chromium 159.0.8154.6, SwiftShader software rendering, 640 × 360, 4× MSAA. The browser and driver shared three logical CPUs. Other film work ran on a separate CPU. Shared memory bandwidth and host scheduling still affect timings.
