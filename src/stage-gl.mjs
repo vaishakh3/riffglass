@@ -1897,7 +1897,8 @@ ${graphics.thinFilm.shader('glsl')}`);
       }
     }
     for (const [mesh, poses] of Map.groupBy(visible, object => object.mesh)) {
-      const batch = geometry(mesh, Boolean(poses[0].jointBase));
+      const skinned = Boolean(poses[0].jointBase);
+      const batch = geometry(light || skinned ? mesh : graphics.unlitMesh(mesh), skinned);
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }

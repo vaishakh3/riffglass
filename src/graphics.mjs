@@ -1846,6 +1846,23 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const Order = data.vertices.length / data.stride <= 65_535 ? Uint16Array : Uint32Array;
     return data.indices instanceof Order ? data : { ...data, indices: new Order(data.indices) };
   }
+  // Unlit surfaces never sample the brush frame. Leaving a brush on
+  // the mesh still splits draw ranges and adds UV seams and tangents,
+  // changing triangle interpolation on some GPUs. Use the same layout
+  // as brushed(0) and leave the lit mesh and its buffers intact. Skin
+  // and simulation buffers must retain their external vertex indices.
+  const unlitMeshes = new WeakMap();
+  function unlitMesh(mesh) {
+    if (!unlitMeshes.has(mesh)) {
+      const plain = mesh.some(part => part.material?.anisotropy) ? mesh.map(part => {
+        if (!part.material?.anisotropy) return part;
+        const { anisotropy, ...material } = part.material;
+        return { ...part, material };
+      }) : mesh;
+      unlitMeshes.set(mesh, plain);
+    }
+    return unlitMeshes.get(mesh);
+  }
   function drawBuffers(mesh, skinned, dynamic = false) {
     if (skinned) return skinBuffers(mesh);
     const data = stageGeometry(mesh, true);
@@ -3690,6 +3707,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, brushing, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, brushing, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

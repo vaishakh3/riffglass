@@ -136,6 +136,20 @@ function picture(frame, w = width, h = height) {
   return canvas.pixels;
 }
 
+test('an unlit static draw uses the same vertices, seams and draw ranges as brushed(0)', () => {
+  for (const expression of ['sample', 'sample.clearcoat(0.5).doubleSided()', 'sample.opacity(0.5)']) {
+    const mesh = value(expression);
+    const plain = graphics.unlitMesh(mesh);
+    assert.notEqual(plain, mesh);
+    assert.equal(plain, graphics.unlitMesh(mesh));
+    assert.equal(plain, graphics.unlitMesh(plain));
+    const expected = value(expression + '.brushed(0)');
+    assert.deepEqual(graphics.drawBuffers(plain), graphics.drawBuffers(expected));
+    assert.ok(graphics.drawBuffers(mesh).tangentData);
+    assert.deepEqual(mesh[0].material.anisotropy, layer);
+  }
+});
+
 test('recordings validate finite directions and strength before playing', () => {
   const { objects: [{ mesh }], view } = scene('brass');
   const frame = [view, '#000000', [['test', 0, 0, 0, 0, 0, 1]]];
@@ -253,6 +267,7 @@ for (const backend of ['webgl', 'webgpu']) test(backend + ' renders the same gra
   const images = (await renderer.render(frames)).map(png => decodeStill(png, width).pixels);
   assert.deepEqual(images[0], images.at(-1));
   assert.ok(pictureDifference(images.at(-3), images.at(-2)).meanRGB > 1);
+  t.diagnostic(JSON.stringify({ unlitDifference: pictureDifference(images[2], images[3]) }));
   assert.equal(Buffer.compare(images[2], images[3]), 0, 'unlit appearance changed with the material');
   t.diagnostic(JSON.stringify({ unlitPlain: pictureDifference(images[3], picture(frames[3])) }));
   assert.ok(pictureDifference(images[0], images[1]).meanRGB > 1);

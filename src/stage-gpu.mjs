@@ -898,7 +898,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
       let group = groups.get(object.mesh);
       if (!group) {
-        const entry = geometry(object.mesh, object.dynamic, Boolean(object.jointBase));
+        const mesh = light || object.dynamic || object.jointBase ? object.mesh : graphics.unlitMesh(object.mesh);
+        const entry = geometry(mesh, object.dynamic, Boolean(object.jointBase));
         if (object.jointBase) entry.revision = skinRevision;
         if (entry.motion?.update(object.wave, stats)) entry.revision++;
         group = { entry, all: [], seen: [] };
