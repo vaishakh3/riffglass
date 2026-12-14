@@ -50,7 +50,7 @@ Keep the performance. Change the [camera and focus](docs/render-quality.md), [tr
 
 Chromium 159 · SwiftShader **software rendering** · 640 × 360 · 4× MSAA. Rows show median frame time after warmup or total export time with the same FFmpeg settings. Hardware performance can differ. Three.js still submits the WebGL2 manta scene faster on the CPU.
 
-[Rectangular lights](docs/benchmarks/README.md#rectangular-studio-lights) · Across 18 test scenes, mean RGB error against numerical integration was **0.31/255** for Riffglass and **1.40/255** for Three.js.
+[Rectangular lights](docs/benchmarks/README.md#rectangular-studio-lights) · Across 18 test scenes, mean RGB error against numerical integration was **0.31/255** for Riffglass and **1.40/255** for Three.js. [See the lights on a mechanical watch.](docs/sidereal.md)
 
 [Methods, images and raw runs](docs/benchmarks/) · [Action plan](docs/release/plan.md) · [Tested platforms](docs/release/support.md)
 

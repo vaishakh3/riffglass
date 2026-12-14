@@ -75,6 +75,8 @@ The joint mode interleaves the same equal-area aperture pattern across time. The
 
 In the [lens test](../test/lens.test.mjs) at 160 × 96 with four time samples, the 16-view joint result differs from the 64-view reference by a mean of 0.006 RGB levels for the fixed view and 0.090 for the moving camera (0–255). The worst moving pixel differs by 19 in one channel. These measurements describe this fixture. View counts exclude other work, so timing reductions depend on scene and machine.
 
+[Sidereal](sidereal.md) uses a seven-bladed iris and a moving strip light for two watch close-ups. Its source shows how to share lens samples across the shutter and cut to a pinhole view.
+
 ## Spatial and temporal sampling
 
 `--spatial 2` renders at twice the delivery dimensions on each axis, then resolves each 2 × 2 block to one output pixel. `--temporal 2` through `--temporal 8` evaluate each frame over a shutter interval. The default is 180° with multiple shutter samples. Set `--shutter 360` to expose over an entire frame period. For raster and layered frames both controls use a premultiplied-alpha box average in linear sRGB before resolving straight-alpha RGBA8. Both delivery paths accept up to nine million raster pixels per explicit sample. With `--renderer webgl`, the browser still applies its reported MSAA profile to each sample. It resolves the shutter before encoding a single PNG per frame. Frames with layered pictures or textured chase shots keep the same sample grid and shutter times on the software path. [sRGB transfer functions](https://www.w3.org/TR/css-color-4/#color-conversion-code)
