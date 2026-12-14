@@ -15,8 +15,11 @@ if (workerData?.kind === 'riffglass.monitor') {
       return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };
     }],
   ]);
-  parentPort.on('message', ({ method, args }) => {
+  parentPort.on('message', request => {
+    if (!request) return parentPort.close();
+    const { method, args } = request;
     try {
+      if (Atomics.load(workerData.shared, 2)) return parentPort.postMessage({});
       parentPort.postMessage({ value: reads.get(method)(...args) });
     } catch (error) {
       parentPort.postMessage({ problem: error instanceof Diagnostic ? error.toJSON() :
@@ -26,7 +29,7 @@ if (workerData?.kind === 'riffglass.monitor') {
 }
 
 export function studioMonitor(root) {
-  let worker, active, closed = false;
+  let worker, shared, active, closed = false;
   const queue = [];
   const stopping = new Set();
   const failure = () => new Diagnostic('RG499', 'The Studio preview stopped.');
@@ -34,8 +37,10 @@ export function studioMonitor(root) {
   function retire(current) {
     if (current !== worker) return;
     worker = undefined;
-    const stopped = current.terminate().finally(() => stopping.delete(stopped));
-    stopping.add(stopped);
+    // Forced termination during module startup can crash Node itself.
+    // Interrupt long traces between tiles and let the port close in order.
+    Atomics.store(shared, 2, 1);
+    current.postMessage(null);
     finish(undefined, failure());
   }
 
@@ -56,14 +61,18 @@ export function studioMonitor(root) {
     if (active.response.destroyed) return finish(undefined, failure());
     try {
       if (!worker) {
-        const current = new Worker(new URL(import.meta.url), { workerData: { kind: 'riffglass.monitor', root }, execArgv: [] });
+        shared = new Int32Array(new SharedArrayBuffer(12));
+        const current = new Worker(new URL(import.meta.url), { workerData: { kind: 'riffglass.monitor', root, shared }, execArgv: [] });
         worker = current;
+        const stopped = new Promise(resolve => current.once('exit', resolve)).finally(() => stopping.delete(stopped));
+        stopping.add(stopped);
         current.on('message', ({ value, problem }) => {
-          if (current === worker) finish(value, problem);
+          if (current === worker) finish(value, Atomics.load(shared, 2) ? failure() : problem);
         });
         current.on('error', () => retire(current));
         current.on('exit', () => retire(current));
       }
+      Atomics.store(shared, 2, 0);
       worker.postMessage({ method: active.method, args: active.args });
     } catch {
       finish(undefined, failure());
@@ -78,7 +87,7 @@ export function studioMonitor(root) {
         if (request === active) {
           // Layout doesn't trace. Finishing one quick raster frame retains
           // expensive texture bakes across a continuous drag of the playhead.
-          if ((method === 'frame' && input.quality !== 'layout') || method === 'controlPreview') retire(worker);
+          if ((method === 'frame' && input.quality !== 'layout') || method === 'controlPreview') Atomics.store(shared, 2, 1);
         } else {
           const index = queue.indexOf(request);
           if (index >= 0) queue.splice(index, 1);

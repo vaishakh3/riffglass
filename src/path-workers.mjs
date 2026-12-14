@@ -113,7 +113,8 @@ export function traceExposure(scenes, width, height, rayTools, first = rayTools(
   }
   const target = pathBuffer(scenes[0], width * height);
   if (passes) target.passes = passes;
-  const worker = workerData?.kind === 'riffglass.frame-worker';
+  const monitor = workerData?.kind === 'riffglass.monitor';
+  const worker = monitor || workerData?.kind === 'riffglass.frame-worker';
   for (let slot = 0; slot < slots; slot++) {
     const scene = scenes[slot];
     const tools = slot ? rayTools(scene) : first;
@@ -123,7 +124,8 @@ export function traceExposure(scenes, width, height, rayTools, first = rayTools(
       continue;
     }
     // Keep long-running film workers alive without sending a partial frame.
-    const step = Math.ceil(65536 / scene.tracing.samples);
+    // Studio checks more frequently to let a new playhead position take over.
+    const step = Math.ceil((monitor ? 4096 : 65536) / scene.tracing.samples);
     for (let start = 0; start < width * height; start += step) {
       sample(start, Math.min(width * height, start + step));
       Atomics.add(workerData.shared, 0, 1);

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { studioMonitor } from '../src/studio/monitor.mjs';
 import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { core, loadProject } from '../src/project.mjs';
@@ -1405,6 +1407,24 @@ export Plates to "plates.mp4" at 4fps
   assert.equal(manifest.profile.shot, 'opening');
   assert.equal(Object.keys(manifest.outputs).length, 1);
   assert.deepEqual(errors, []);
+});
+
+test('closing a monitor during worker startup drains pending reads and closes each port', {
+  skip: process.env.RIFFGLASS_STUDIO_TEST !== '1', timeout: 20000 * patience,
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-monitor-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const monitor = studioMonitor(root);
+    const responses = [new EventEmitter(), new EventEmitter()];
+    const pending = responses.map(response => assert.rejects(
+      monitor.read('inspect')({ target: 'KineticSignal' }, response), { code: 'RG499' }));
+    await Promise.all([monitor.close(), ...pending]);
+    for (const response of responses) assert.equal(response.listenerCount('close'), 0);
+    await assert.rejects(monitor.read('inspect')({}, new EventEmitter()), { code: 'RG499' });
+    await monitor.close();
+  }
 });
 
 test('Studio can read source and replace an expensive frame while the monitor renders', {
