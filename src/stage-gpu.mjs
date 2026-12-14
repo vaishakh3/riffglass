@@ -521,6 +521,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     entry.indices.destroy();
     entry.visible?.buffer.destroy();
     entry.casters?.buffer.destroy();
+    if (entry.shadowSubsets) for (const slot of entry.shadowSubsets) entry[slot]?.buffer.destroy();
     for (const range of entry.ranges) {
       range.parameters.destroy();
       for (const image of range.images) if (--image.references === 0) {
@@ -633,24 +634,41 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     pass.setIndexBuffer(entry.indices, 'uint32');
   }
 
-  function shadowPass(encoder, groups, light, maps, i, kind, key) {
+  function shadowPass(encoder, groups, light, maps, i, kind, key, include) {
     if (maps.keys[i] === key) {
       stats.reusedShadowMaps++;
       return;
     }
     maps.keys[i] = key;
+    // All passes share the same command buffer. A partial batch needs its
+    // own instance stream until submission. Full batches use the shared one.
+    let selected = groups;
+    if (include) {
+      selected = [];
+      const slot = kind + i;
+      for (const group of groups.values()) {
+        const { entry, all } = group;
+        const run = graphics.shadowRange(all, include);
+        if (!run) continue;
+        if (run.poses === all) selected.push({ entry, casters: group.casters, from: run.from, count: run.count });
+        else {
+          (entry.shadowSubsets ??= new Set()).add(slot);
+          selected.push({ entry, casters: poses(entry, run.poses, slot) });
+        }
+      }
+    }
     const layer = { dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 };
     const pass = encoder.beginRenderPass({ colorAttachments: [],
       depthStencilAttachment: depthTarget(maps.solid.createView(layer)) });
     pass.setBindGroup(0, depthGroups[i]);
     stats.shadowPasses++;
-    for (const { entry, casters } of groups.values()) {
+    for (const { entry, casters, from = 0, count = casters.count } of selected.values()) {
       if (!entry.shadowSolid) continue;
       pass.setPipeline(pipeline(entry, undefined, light, kind));
       bindMesh(pass, entry, casters);
-      pass.drawIndexed(entry.shadowSolid, casters.count);
+      pass.drawIndexed(entry.shadowSolid, count, 0, 0, from);
       stats.shadowDraws++;
-      stats.shadowTriangles += casters.count * entry.shadowSolid / 3;
+      stats.shadowTriangles += count * entry.shadowSolid / 3;
     }
     pass.end();
     if (maps.veiled) {
@@ -658,16 +676,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         view: maps.pass.createView(layer), clearValue: [1, 1, 1, 1], loadOp: 'clear', storeOp: 'store',
       }], depthStencilAttachment: depthTarget(maps.panes.createView(layer)) });
       filter.setBindGroup(0, depthGroups[i]);
-      for (const { entry, casters } of groups.values()) {
+      for (const { entry, casters, from = 0, count = casters.count } of selected.values()) {
         if (!entry.panes.length) continue;
         bindMesh(filter, entry, casters);
         for (const range of entry.panes) {
           if (range.noShadow) continue;
           filter.setPipeline(pipeline(entry, range, light, kind));
           filter.setBindGroup(1, range.group);
-          filter.drawIndexed(range.count, casters.count, range.offset);
+          filter.drawIndexed(range.count, count, range.offset, 0, from);
           stats.shadowDraws++;
-          stats.shadowTriangles += casters.count * range.count / 3;
+          stats.shadowTriangles += count * range.count / 3;
         }
       }
       filter.end();
@@ -783,11 +801,12 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const casters = casting && Array.from(groups.values(), group => group.casters.version + '.' + group.entry.revision).join('/');
     for (const [i, area] of areas.entries()) {
       const key = [casters, area.center, area.radius, area.deep, light.toSun].join();
-      shadowPass(encoder, groups, light, sunMaps, i, 'sun', key);
+      shadowPass(encoder, groups, light, sunMaps, i, 'sun', key,
+        area !== projection && graphics.shadowFrustum(projection, area));
     }
     for (const [i, lamp] of views.entries()) {
       const key = [casters, lamp.at, lamp.toward, lamp.reach, lamp.spread].join();
-      shadowPass(encoder, groups, light, lampMaps, i, 'local', key);
+      shadowPass(encoder, groups, light, lampMaps, i, 'local', key, graphics.shadowFrustum(lamp));
     }
     const texture = !capture && (output ?? context.getCurrentTexture());
     const screen = texture && texture.createView();

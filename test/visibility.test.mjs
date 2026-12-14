@@ -60,6 +60,37 @@ function shadowScene() {
   return { kind: 'scene3d', view: orthographic, light, objects, background: '#0a0b0c' };
 }
 
+test('a contiguous caster range selects a buffer offset and gaps compact in order', () => {
+  const shared = { keep: true };
+  const poses = [{}, shared, { dynamic: true }, shared, {}, shared];
+  const visible = item => item.keep;
+  const first = poses.slice(0, 5);
+  const run = graphics.shadowRange(first, visible);
+  assert.equal(run.poses, first);
+  assert.equal(run.from, 1);
+  assert.equal(run.count, 3);
+  const sparse = graphics.shadowRange(poses, visible);
+  assert.deepEqual(sparse, { poses: [shared, { dynamic: true }, shared, shared], from: 0, count: 4 });
+  assert.equal(graphics.shadowRange([{}, {}], visible), undefined);
+});
+
+test('light volumes retain far sunward casters, posed limbs and objects straddling cube faces', () => {
+  const stage = shadowScene();
+  const far = box([1, 1, 1]);
+  stage.objects.push(object(far, [350, -42, 0]));
+  const sun = graphics.shadowFrame(stage);
+  const lit = graphics.shadowFrustum(sun, sun.focus);
+  assert.equal(lit(object(far, [95, 0, 95])), true);
+  assert.equal(lit(object(far, [0, 24, 0])), false);
+  assert.equal(lit({ ...object(far, [0, 24, 0]), skinBox: { center: [0, -20, 0], half: [1, 1, 1] } }), true);
+  const lamps = graphics.lampFrames({ at: [0, 0, 0], reach: 10 });
+  const hit = lamps.map(frame => graphics.shadowFrustum(frame));
+  assert.deepEqual(hit.map(fn => fn(object(far, [4, 0, 0]))), [true, false, false, false, false, false]);
+  assert.equal(hit.filter(fn => fn(object(far, [4, 4, 4]))).length, 3);
+  assert.equal(hit.filter(fn => fn(object(far, [0, 0, 0]))).length, 6);
+  assert.ok(hit.every(fn => !fn(object(far, [0, 0, 11]))));
+});
+
 test('a culled caster still shadows the visible wall in the software renderer', () => {
   const scene = shadowScene();
   const frame = graphics.raster(80, 80);
@@ -99,7 +130,7 @@ test('offscreen casters, mixed batches, near clipping and more than 64 visible m
   const results = await page.evaluate(scene => {
     const draw = (graphics, cull) => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 96 });
-      const renderer = stage(canvas, cull ? graphics : { ...graphics, frustum: () => () => true });
+      const renderer = stage(canvas, cull ? graphics : { ...graphics, frustum: () => () => true, shadowFrustum: () => () => true });
       const { gl } = renderer;
       return frame => {
         renderer.render(frame);
@@ -115,7 +146,8 @@ test('offscreen casters, mixed batches, near clipping and more than 64 visible m
       const { pixels, stats } = fast(frame);
       const control = full(frame);
       output.push({ ...stats, different: pixels.filter((p, i) => p !== control.pixels[i]).length,
-        middle: pixels[(48 * 96 + 48) * 4], controlTriangles: control.stats.triangles });
+        middle: pixels[(48 * 96 + 48) * 4], controlTriangles: control.stats.triangles,
+        fullShadows: control.stats.shadowTriangles });
     };
     compare(scene);
     const [wall, red] = scene.objects;
@@ -134,6 +166,17 @@ test('offscreen casters, mixed batches, near clipping and more than 64 visible m
     compare({ ...unlit, objects: Array.from({ length: 81 }, (_, i) => ({
       ...red, mesh: [{ ...red.mesh[0] }], position: [(i % 9 - 4) * 0.44, (Math.floor(i / 9) - 4) * 0.44, 0], scale: 0.29,
     })) });
+    const reef = { ...mixed, light: { ...mixed.light, shadowMaps: { size: 512, levels: 3 },
+      lamps: [{ at: [2, 1, 2], reach: 10, strength: 6, color: '#fffbd1', shadows: 0.71 }] },
+      objects: objects.concat(...Array.from({ length: 72 }, (_, i) => ({
+        ...red, mesh: i % 3 ? red.mesh : glass,
+        position: [88 * Math.sin(i * 0.39), i - 36, 90 * Math.cos(i * 0.39)],
+      }))) };
+    compare(reef);
+    reef.objects[1].position = [-1, 0, 0];
+    compare(reef);
+    reef.objects[1].position = [3, 0, 1];
+    compare(reef);
     return output;
   }, shadowScene());
   for (const view of results) assert.equal(view.different, 0, JSON.stringify(view));
@@ -145,6 +188,10 @@ test('offscreen casters, mixed batches, near clipping and more than 64 visible m
   assert.equal(results[3].uploads, 0);
   assert.equal(results[6].calls, 0);
   assert.equal(results[7].calls, 81);
+  for (const frame of results.slice(8)) {
+    assert.equal(frame.shadowMaps, 9);
+    assert.ok(frame.shadowTriangles < frame.fullShadows * 0.4, JSON.stringify(frame));
+  }
 });
 
 test('a software lens with reused sun and spot shadows equals freshly painted subviews', () => {

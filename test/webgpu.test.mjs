@@ -726,3 +726,53 @@ export Swim to "swim.html"
   assert.ok(await visible.isVisible());
   assert.deepEqual(errors, []);
 });
+
+test('WebGPU subsets preserve solid and translucent caster order across nine shadow views', webgpu, async t => {
+  const page = await session(t);
+  if (!page) return;
+  await page.addScriptTag({ content: `
+    window.tools = (${createGraphics})();
+    window.make = canvas => (${createGPUStage})(canvas, window.tools, ${stageWGSL}, { antialias: false, readback: true });
+  ` });
+  const report = await page.evaluate(async () => {
+    const gfx = window.tools;
+    const renderer = await window.make(Object.assign(document.createElement('canvas'), { width: 160, height: 90 }));
+    const full = gfx.shadowFrustum;
+    const solid = [{ kind: 'box', size: [0.9, 1, 0.7], center: [0, 0, 0], color: '#ff8456' }];
+    const veil = [{ ...solid[0], opacity: 0.41, color: '#85ffdd' }];
+    const items = [...Array(84)].map((_, i) => ({
+      mesh: i % 3 ? solid : veil, yaw: i * 41, scale: 0.9,
+      position: i % 8 ? [120 * Math.sin(i), i * 2 - 71, 112 * Math.cos(i)] :
+        [2.54 * Math.cos(i * 0.43), 0.9, 2.98 * Math.sin(i * 0.43)],
+    }));
+    const floor = { ...items[0], position: [0, -0.5, 0], mesh: [{ ...solid[0], size: [18, 0.5, 18], color: '#998b72' }] };
+    const scene = {
+      kind: 'scene3d', background: '#394653', view: { mode: 'perspective', eye: [4, 4, 6], target: [0, 0, 0], size: 47 },
+      light: { sun: '#ffeedd', sky: '#ffffff', toSun: [0, 0.8, -0.6], sunStrength: 1, skyStrength: 0.3, shadows: 1,
+        shadowMaps: { size: 512, levels: 3 },
+        lamps: [{ at: [0, 3.2, 0], reach: 16, color: '#ffe29f', strength: 21, shadows: 0.83 }] },
+      objects: [floor, ...items],
+    };
+    const results = [];
+    for (const x of [0, 1.7, -1.5]) {
+      items[0].position[0] = x;
+      const draw = async cull => {
+        gfx.shadowFrustum = cull ? full : () => () => true;
+        // Rebuild entries to avoid reading the other version's cached maps.
+        const stats = await renderer.capture(structuredClone(scene));
+        return { stats, png: renderer.canvas.toDataURL() };
+      };
+      const optimized = await draw(true);
+      const reference = await draw(false);
+      results.push({ identical: optimized.png === reference.png, maps: optimized.stats.shadowPasses,
+        triangles: optimized.stats.shadowTriangles, unculled: reference.stats.shadowTriangles });
+    }
+    renderer.dispose();
+    return results;
+  });
+  t.diagnostic(JSON.stringify(report));
+  for (const frame of report) {
+    assert.equal(frame.maps, 9);
+    assert.ok(frame.identical && frame.triangles < 0.4 * frame.unculled, JSON.stringify(frame));
+  }
+});

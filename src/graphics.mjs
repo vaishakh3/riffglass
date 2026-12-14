@@ -414,6 +414,45 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         planes.push([...normal, perspective ? 0 : extent]);
       }
     }
+    return withinPlanes(eye, planes);
+  }
+
+  // Caster visibility belongs to the light. A sun cascade clips only in
+  // its two image axes: something far toward the sun can still shade it.
+  // A local light has independent side planes for each face and a finite reach.
+  function shadowFrustum(frame, level) {
+    const { right, up } = frame;
+    const planes = [];
+    if (level) {
+      for (const side of [right, up]) {
+        planes.push([...side, level.radius], [...side.map(value => -value), level.radius]);
+      }
+      return withinPlanes(level.center, planes);
+    }
+    const { at, toward, spread, near, reach } = frame;
+    planes.push([...toward, -near], [...toward.map(value => -value), reach]);
+    for (const side of [right, up]) for (const sign of [-1, 1]) {
+      planes.push([...side.map((v, i) => sign * v + spread * toward[i]), 0]);
+    }
+    return withinPlanes(at, planes);
+  }
+
+  // A contiguous run selects existing instances by offset. Compact a
+  // gapped run in source order. GPU waves provide no CPU bounds.
+  function shadowRange(poses, include) {
+    let from = -1, count = 0, compact;
+    for (let i = 0; i < poses.length; i++) {
+      if (!poses[i].dynamic && !include(poses[i])) continue;
+      if (from === -1) from = i;
+      if (from + count !== i) compact ??= poses.slice(from, from + count);
+      compact?.push(poses[i]);
+      count++;
+    }
+    if (!count) return;
+    return compact ? { poses: compact, from: 0, count } : { poses, from, count };
+  }
+
+  function withinPlanes(eye, planes) {
     const magnitude = Math.max(1, Math.abs(eye[0]), Math.abs(eye[1]), Math.abs(eye[2]));
     return ({ mesh, position, yaw, scale, spin, skinBox }) => {
       const { center, half } = skinBox ?? volume(mesh);
@@ -2387,7 +2426,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // Depth of the nearest surface to the sun in each cell of the shadow frame, and of its finer maps where it has them.
   function shadowMap(scene, frame) {
     const { right, up, toSun, size } = frame;
-    const maps = [frame.focus, frame.around, frame].filter(Boolean).map(({ center, radius, deep }) => {
+    const maps = [frame.focus, frame.around, frame].filter(Boolean).map(level => {
+      const { center, radius, deep } = level;
+      const participates = level !== frame && shadowFrustum(frame, level);
       const depths = new Float32Array(size * size).fill(1);
       const place = corner => {
         const offset = minus(corner, center);
@@ -2395,6 +2436,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       };
       let veil;
       for (const object of scene.objects) {
+        if (participates && !participates(object)) continue;
         const sine = Math.sin(object.yaw * Math.PI / 180);
         const cosine = Math.cos(object.yaw * Math.PI / 180);
         for (const part of object.mesh) for (const face of part.noShadow ? [] : faces(part)) {
@@ -2496,7 +2538,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const cell = ([x, y, along]) => [(x / (along * spread) * 0.5 + 0.5) * size, (y / (along * spread) * 0.5 + 0.5) * size, 1 / along];
     const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
     let veil;
+    const participates = shadowFrustum(frame);
     for (const object of scene.objects) {
+      if (!participates(object)) continue;
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
       for (const part of object.mesh) for (const face of part.noShadow ? [] : faces(part)) {
@@ -3140,6 +3184,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
