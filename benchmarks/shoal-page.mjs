@@ -42,9 +42,9 @@ async function riffglassPlayer(canvas) {
       return frame;
     },
     stats() {
-      const { draws, calls, triangles, culled, jointPoses, joints, jointBytes, geometryBytes } = gpu ? renderer.stats : renderer.stats();
+      const { draws, calls, resolvePasses = 0, triangles, culled, jointPoses, joints, jointBytes, geometryBytes } = gpu ? renderer.stats : renderer.stats();
       if (culled || jointPoses !== nodes.length) throw new Error('Culled an actor or shared a phase.');
-      return { draws: draws ?? calls, triangles, jointPoses, joints, jointBytes, geometryBytes };
+      return { draws: (draws ?? calls) + resolvePasses, extra: resolvePasses, triangles, jointPoses, joints, jointBytes, geometryBytes };
     },
   };
 }

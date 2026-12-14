@@ -237,7 +237,7 @@ async function run(block) {
         if (name === 'riffglass') {
           assert.ok(jointBytes > 0 && jointBytes <= bones * total * 48);
           assert.equal(geometryBytes, 0);
-          assert.equal(calls, 1);
+          assert.equal(calls, 1 + Number(gpu), 'one geometry draw and, on WebGPU, one display pass');
         } else assert.ok([instanced ? 1 : total, (instanced ? 1 : total) + +gpu].includes(calls));
       }
       runs.push(rows);

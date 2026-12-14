@@ -2,7 +2,7 @@
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
-  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  capture = '', mirror = false, drift = false, glass = false, raw = false, linearDisplay = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
 @group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
 @group(0) @binding(1) var source: texture_2d<f32>;
@@ -277,6 +277,17 @@ fn shown(position: vec2f) -> vec3f {
   return vec4f(select(-1.0, 3.0, i == 1u), select(-1.0, 3.0, i == 2u), 1.0, 1.0);
 }
 `;
+  if (composite === 'linear') return common + transfer + panorama + screen + `
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@fragment fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  let lit = textureLoad(picture, vec2u(position.xy), 0);
+  var backdrop = frame.background.xyz;
+  if (frame.display.w >= 0.0 && lit.a < 1.0) { backdrop = saturate(toneMap(shown(position.xy))); }
+  // Premultiplied by coverage, already tone mapped. Fill the uncovered
+  // area in linear light, then encode the finished pixel once.
+  return vec4f(srgb(saturate(lit.rgb + backdrop * (1.0 - lit.a))), 1.0);
+}
+`;
   if (composite) return common + transfer + panorama + screen + `
 @group(0) @binding(2) var smoothRead: sampler;
 @group(1) @binding(0) var picture: texture_2d<f32>;
@@ -428,8 +439,14 @@ fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f 
     if (frame.fog.w == 2.0) { result = linear(mix(srgb(c), frame.fog.xyz, amount)); }
   }
   let exposed = result * frame.sky.w${mirror ? ' + beyond' : ''};
-  var code = ${raw ? 'exposed' : toned ? 'srgb(toneMap(exposed))' : 'srgb(exposed)'};
-  if (${fogged ? 'frame.fog.w == 3.0' : 'false'}) { code = mix(code, ${raw ? 'linear(frame.fog.xyz)' : 'frame.fog.xyz'}, amount); }
+  // Outside bloom, refraction reads the tone-mapped opaque picture.
+  // Keep that picture in linear light until after the MSAA resolve.
+  var code = ${linearDisplay ? (toned ? 'toneMap(exposed)' : 'exposed') :
+    raw ? 'exposed' : toned ? 'srgb(toneMap(exposed))' : 'srgb(exposed)'};
+  if (${fogged ? 'frame.fog.w == 3.0' : 'false'}) {
+    code = ${linearDisplay ? 'linear(mix(srgb(code), frame.fog.xyz, amount))' :
+      raw ? 'mix(code, linear(frame.fog.xyz), amount)' : 'mix(code, frame.fog.xyz, amount)'};
+  }
   return vec4f(code, ${capture ? '1.0 - material.finish.z' : 'material.finish.y'});
 }
 `;

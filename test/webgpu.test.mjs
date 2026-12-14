@@ -776,3 +776,42 @@ test('WebGPU subsets preserve solid and translucent caster order across nine sha
     assert.ok(frame.identical && frame.triangles < 0.4 * frame.unculled, JSON.stringify(frame));
   }
 });
+
+test('lit 4x MSAA resolves light and transparency before sRGB without running bloom filters', webgpu, async t => {
+  const page = await setup(t, true);
+  if (!page) return;
+  const get = cases(`
+const at = point3(0m, 0m, 0m)
+const card = box(0.73m, 0.48m, 0.02m).paint("#000000").material(emissive = "#ffffff")
+const lens = orthographic(point3(0m, 0m, 2m), at, 1m)
+const plain = scene3d([object3d("card", card, at, roll = 34deg)], lens, "#000000")
+const lit = plain.lit(point3(0m, 0m, 2m), sunStrength = 0, skyStrength = 0)
+const half = scene3d([object3d("card", card.opacity(0.5), at, roll = 34deg)], lens, "#000000")
+    .lit(point3(0m, 0m, 2m), sunStrength = 0, skyStrength = 0)
+const glow = lit.withBloom(0.8, 4)
+`);
+  const samples = [];
+  for (const [name, width] of [['lit', 183], ['glow', 183], ['plain', 183], ['half', 183], ['lit', 197], ['lit', 183]]) {
+    const { stats, repeated, png } = await picture(page, get(name), width, 135);
+    assert.equal(stats.resolvePasses, name === 'plain' ? 0 : 1);
+    assert.equal(stats.dispatches, name === 'glow' ? 15 : 0);
+    assert.equal(repeated.compilations, 0);
+    if (samples.length >= 4) assert.equal(stats.compilations, 0);
+    samples.push(png);
+    if (name === 'plain') continue;
+    const { pixels } = decodeStill(Buffer.from(png, 'base64'), width);
+    const counts = Array(5).fill(0);
+    const expected = [0, 1, 2, 3, 4].map(count => {
+      const energy = count / (name === 'half' ? 8 : 4);
+      return energy === 0 ? 0 : Math.round(255 * (1.055 * energy ** (1 / 2.4) - 0.055));
+    });
+    for (let i = 0; i < pixels.length; i += 4) {
+      const cover = expected.findIndex(value => Math.abs(value - pixels[i]) <= 1);
+      if (cover < 0) assert.fail(`${name} coverage pixel ${pixels[i]}, expected one of ${expected}`);
+      counts[cover]++;
+    }
+    assert.ok(counts.every(n => n >= 10), name + ' ' + counts);
+  }
+  assert.equal(samples[0], samples[1]);
+  assert.equal(samples[0], samples.at(-1));
+});
