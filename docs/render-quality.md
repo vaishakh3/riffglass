@@ -96,7 +96,21 @@ riffglass render KineticSignal --preset proxy --frame 44 --spatial 2 --temporal 
 
 ## Rendering on several processor cores
 
-The software film renderer draws its first missing frame, and when the rest would take more than about three seconds it shares them among worker threads: one fewer than the machine's cores, up to 8. Each worker loads the project from disk and draws frames; the command itself writes every file, so the frames, cache and manifests are the same bytes as a render on one core. Set `RIFFGLASS_RENDER_WORKERS` to choose the number of workers; `1` turns sharing off. A project held in memory with unsaved edits (Studio or an MCP session with an overlay) is drawn on one core, because a worker would load different code. On an 8-core Linux machine, 60 lit 1920×1080 frames with a shadow-casting spot and bloom took 136 s on one core and 29 s shared, one run each. A `--renderer webgl` delivery shares the frames WebGL does not draw (titles, layered pictures) the same way, and encodes its PNGs on browser worker threads. On Linux, headless Chrome draws in software unless `RIFFGLASS_GPU=1` asks for the graphics card through Vulkan; the device used is recorded in the delivery.
+The software film renderer draws its first missing frame, and when the rest would take more than about three seconds it shares them among worker threads: one fewer than the machine's cores, up to 8. Each worker loads the project from disk and draws frames; the command itself writes every file, so the frames, cache and manifests are the same bytes as a render on one core. Set `RIFFGLASS_RENDER_WORKERS` to choose the number of workers; `1` turns sharing off. A project held in memory with unsaved edits (Studio or an MCP session with an overlay) is drawn on one core, because a worker would load different code. On an 8-core Linux machine, 60 lit 1920×1080 frames with a shadow-casting spot and bloom took 136 s on one core and 29 s shared, one run each. A `--renderer webgl` delivery shares the frames WebGL does not draw (titles, layered pictures) the same way, and encodes its PNGs on browser worker threads.
+
+### Choose a Linux WebGL driver
+
+Headless Chromium normally renders in software on Linux. `RIFFGLASS_GPU=1` requests the graphics card through Vulkan. If you have CPU cores available, `RIFFGLASS_GPU=mesa` asks Chromium to draw WebGL2 through Mesa llvmpipe. It runs without a display or discrete GPU. On Debian 13 this needs `libegl-mesa0` and `libgl1-mesa-dri`. For example, from the repository root run
+
+```sh
+RIFFGLASS_GPU=mesa node bin/riffglass.mjs render Counterlight \
+  --project docs/examples/counterlight --renderer webgl \
+  --preset 1080p --frame 0 --temporal 4 --shutter 116 --json
+```
+
+Read `renderer.device` and `renderer.samples` in the result. If Chromium cannot confirm llvmpipe, delivery reports `RG408`. Remove the environment setting to use automatic selection. The Mesa option applies only to Linux WebGL. It leaves WebGPU, game players and [path tracing](path-tracing.md) unchanged.
+
+Each driver selection has its own saved browser profile. Changing devices can change edge pixels, shader rounding and the cost per frame. Keep the same driver for all frames of a film. Mesa's `LP_NUM_THREADS` controls its raster workers. `RIFFGLASS_RENDER_WORKERS` controls Riffglass software frames.
 
 ## Verify delivery and use it from an agent
 

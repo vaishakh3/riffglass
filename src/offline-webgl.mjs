@@ -237,6 +237,24 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
   };
 }
 
+// Preserve the original boolean cache selectors for automatic and Vulkan
+// rendering. An explicit Mesa request uses its own record and never reuses
+// an automatic delivery without probing the device.
+export function offlineDriver(renderer = 'webgl', setting = process.env.RIFFGLASS_GPU, platform = process.platform) {
+  if (platform === 'linux') {
+    if (setting === '1') return { key: true,
+      args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] };
+    if (setting === 'mesa' && renderer === 'webgl') return {
+      key: 'mesa', args: ['--enable-gpu', '--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'],
+      env: { EGL_PLATFORM: 'surfaceless', LIBGL_ALWAYS_SOFTWARE: '1' },
+    };
+    if (renderer === 'webgpu') return { key: false, args: ['--enable-unsafe-webgpu',
+      '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--use-vulkan=swiftshader',
+      '--enable-features=Vulkan', '--ignore-gpu-blocklist'] };
+  }
+  return { key: false, args: [] };
+}
+
 export { openOfflineBrowser as openOfflineWebGL };
 export async function openOfflineBrowser(outputWidth, outputHeight, executablePath,
   { spatial = 1, temporal = 1, antialias = true, renderer = 'webgl' } = {}) {
@@ -253,13 +271,10 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
   }
 
   let browser;
+  const driver = offlineDriver(renderer);
   try {
-    // Headless Chrome on Linux draws in software unless asked for the graphics card.
-    const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
-    const args = card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan']
-      : gpu && process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-        '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [];
-    browser = await chromium.launch({ headless: true, executablePath, args });
+    browser = await chromium.launch({ headless: true, executablePath, args: driver.args,
+      ...(driver.env && { env: { ...process.env, ...driver.env } }) });
     const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
     const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
     async function newRenderer() {
@@ -281,6 +296,9 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
           return window.rendererProfile;
         });
         if (!reported) throw new Error('Chrome did not initialize ' + label + '.');
+        if (driver.key === 'mesa' && !/llvmpipe/i.test(reported.device)) {
+          throw new Error(`Mesa llvmpipe was requested but Chromium reported ${reported.device}.`);
+        }
         return { page, reported };
       } catch (error) {
         await page.close();
@@ -452,6 +470,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
     await browser?.close();
     throw new Diagnostic('RG408', 'Could not start the ' + label + ' delivery profile.', undefined, [
       error.message,
+      ...(driver.key === 'mesa' ? ['Install the Mesa EGL and DRI software drivers or unset RIFFGLASS_GPU for automatic WebGL.'] : []),
       'Install a Playwright Chromium browser, pass --chrome with a Chrome executable, or choose --renderer software.',
     ]);
   }

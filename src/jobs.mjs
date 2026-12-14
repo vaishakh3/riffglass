@@ -12,7 +12,7 @@ import { frameInput, frameOrder } from './frame-input.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
-import { openOfflineBrowser } from './offline-webgl.mjs';
+import { offlineDriver, openOfflineBrowser } from './offline-webgl.mjs';
 import { compactStageFormat, legacyStageAssets, maximumPoseChanges, packStageTake } from './stage-take.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
@@ -893,12 +893,13 @@ export async function renderPreparedBrowser(project, prepared, options = {}) {
   const { quality } = prepared.details;
   const gpu = options.renderer === 'webgpu';
   const backend = gpu ? 'webgpu' : 'webgl2';
-  const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null, backend,
-    process.env.RIFFGLASS_GPU === '1']));
+  const { key } = offlineDriver(options.renderer);
+  const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null, backend, key]));
   const record = `build/_frames/${selector.slice(0, 24)}.renderer.json`;
   const existing = savedRecord(project, record);
   if (existing?.backend === backend && typeof existing.chrome === 'string' &&
-      typeof existing.device === 'string' && typeof existing.canvas === 'string' &&
+      typeof existing.device === 'string' && (key !== 'mesa' || /llvmpipe/i.test(existing.device)) &&
+      typeof existing.canvas === 'string' &&
       Number.isSafeInteger(existing.samples)) {
     const job = renderJob(project, prepared, options, existing);
     let index = first;

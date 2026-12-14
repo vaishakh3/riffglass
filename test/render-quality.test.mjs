@@ -8,6 +8,7 @@ import { inflateSync } from 'node:zlib';
 import test from 'node:test';
 import { decodeStill } from '../src/ingest.mjs';
 import { graphics } from '../src/artifacts.mjs';
+import { offlineDriver } from '../src/offline-webgl.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
@@ -43,7 +44,7 @@ export GrayCard to "film/gray.mp4" at 10fps
     assert.equal(result.status, 1);
     return JSON.parse(result.stderr);
   };
-  return { root, run, reject, read: result => readFileSync(join(root, result.output)) };
+  return { root, run, reject, args, read: result => readFileSync(join(root, result.output)) };
 }
 
 function pngRow(bytes, y) {
@@ -108,6 +109,44 @@ test('linear exposure weights transparent samples by coverage and resolves spati
   frame.add(new Uint8Array(16));
   assert.deepEqual([...frame.resolve()], [188, 0, 188, 64]);
   assert.throws(() => frame.add(new Uint8Array(4)), RangeError);
+});
+
+test('Mesa has an independent Linux WebGL profile and leaves WebGPU and other platforms alone', () => {
+  const webgl = offlineDriver('webgl', 'mesa', 'linux');
+  assert.equal(webgl.key, 'mesa');
+  assert.ok(webgl.args.includes('--use-angle=gl-egl'));
+  assert.deepEqual(webgl.env, { EGL_PLATFORM: 'surfaceless', LIBGL_ALWAYS_SOFTWARE: '1' });
+  assert.deepEqual(offlineDriver('webgl', 'mesa', 'darwin'), { key: false, args: [] });
+  for (const engine of ['webgl', 'webgpu']) {
+    assert.equal(offlineDriver(engine, '1', 'linux').key, true);
+    assert.equal(offlineDriver(engine, '', 'linux').key, false);
+  }
+  assert.deepEqual(offlineDriver('webgpu', 'mesa', 'linux'), offlineDriver('webgpu', '', 'linux'));
+});
+
+test('Mesa and automatic WebGL cache separate shutters and each can resume without a browser', {
+  skip: process.platform !== 'linux' || !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MESA_TEST !== '1',
+}, t => {
+  const { args, read } = fixture(t);
+  const render = mode => JSON.parse(execFileSync(process.execPath,
+    args('Shutter', '--renderer', 'webgl', '--chrome', process.env.RIFFGLASS_CHROME, '--size', '160x90',
+      '--temporal', '4', '--frame', '0'), { encoding: 'utf8', env: { ...process.env, RIFFGLASS_GPU: mode } }));
+  const auto = render('');
+  const mesa = render('mesa');
+  assert.ok(auto.browserStarted && mesa.browserStarted);
+  assert.match(mesa.renderer.device, /llvmpipe/i);
+  assert.equal(mesa.renderer.samples, auto.renderer.samples);
+  const a = decodeStill(read(auto), 256).pixels;
+  const b = decodeStill(read(mesa), 256).pixels;
+  assert.equal(a.length, b.length);
+  assert.ok(a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length < 1);
+  for (const [mode, first] of [['', auto], ['mesa', mesa]]) {
+    const again = render(mode);
+    assert.equal(again.browserStarted, false);
+    assert.equal(again.reusedFrames, 1);
+    assert.deepEqual(again.renderer, first.renderer);
+    assert.equal(again.output, first.output);
+  }
 });
 
 test('WebGL resolves a moving shutter inside a cut, supersamples and reuses complete frames, including software insets', {

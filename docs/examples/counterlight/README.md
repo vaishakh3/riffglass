@@ -32,7 +32,7 @@ node ../../../bin/riffglass.mjs render Counterlight --preset 1080p --renderer we
   --temporal 4 --shutter 116 --stems --loudness=-16
 ```
 
-Add `--check` to estimate the work first. The full render evaluates 1,176 camera views. On a machine with software graphics this can take hours. Use `--preset proxy --shot enamel` for the first two seconds at a smaller size.
+Add `--check` to estimate the work first. The full render evaluates 1,176 camera views. On a machine with software graphics this can take hours. On Linux, try [Mesa llvmpipe](../../render-quality.md#choose-a-linux-webgl-driver) for WebGL2 on the CPU. Use `--preset proxy --shot enamel` for the first two seconds at a smaller size.
 
 ## Direct the shot
 
