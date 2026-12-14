@@ -31,15 +31,17 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | --- | --- |
 | Meshes and views | Indexed instancing with three-axis transforms, perspective or orthographic cameras, bank, frustum culling, up to 4× MSAA |
 | Materials | Opaque and translucent matte and metallic-roughness surfaces, emission, clear coat, tinted glass with roughness and dispersion, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
-| Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight unshadowed point or spot lights |
+| Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight local lights. Four spots and two point lights may cast shadows |
 | Water | A reflected camera, moving normal layers, Snell refraction, tinted depth falloff and focused lighting below waves |
 | Output | Fog and haze, exposure, HDR bloom, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 
-A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
+A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
 
 ## Reproduction
 
 The offline renderer uses a local, empty page with external requests blocked. On Linux the default headless configuration uses Chromium’s software Vulkan implementation. Set `RIFFGLASS_GPU=1` to request hardware and check the reported device. Each browser profile records the Chrome version, adapter description, canvas format and sample count. Frame cache keys include that profile. A WebGPU MP4 gets a `.webgpu` suffix.
+
+A spotlight uses one shadow view, a point light six. The depth textures are allocated in layers of 1024 × 1024 for the views actually requested. A translucent caster adds a second depth and transmission layer. Static shadow maps are retained per view. Changing a lamp's tint or strength leaves its map intact. Changing a lamp projection refreshes its own views. Moving a caster refreshes all affected maps, including when the caster is out of frame.
 
 With `.withBloom(strength, threshold)`, the stage first draws to a half-float target. Compute shaders select highlights in exposed linear light, filter them at five scales and combine them before tone mapping. The visible sky is filled after the highlight extraction, so a bright backdrop cannot flood a foreground silhouette.
 

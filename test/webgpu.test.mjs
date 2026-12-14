@@ -59,7 +59,8 @@ test('WGSL stage variants compile for solid, vertex-lit, shaded, charted and sha
   }, [{ lit: false }, { matte: true, faceted: true }, { vertexLight: true, spinning: false },
     { vertexLight: true, shadowed: true }, { imaged: true, raw: true, glass: true }, { glass: true }, { composite: true },
     { ...full, mirror: true }, { ...full, mirror: true, imaged: true, drift: true }, { ...full, capture: 'reflection', raw: true },
-    { ...full, capture: 'below', raw: true }, { maps: [false, true], mirror: true, drift: true },
+    { ...full, capture: 'below', raw: true, localShadows: true, filtered: true },
+    { ...full, shadow: 'local' }, { ...full, shadow: 'local', veil: true }, { maps: [false, true], mirror: true, drift: true },
     ...['first', 'half', 'horizontal', 'vertical'].map(bloomStep => ({ bloomStep })), full, { ...full, shadow: true }].map(stageWGSL));
   assert.deepEqual(errors, []);
 });
@@ -435,4 +436,58 @@ export Pond to "pond.mp4" at 24fps
   }
   assert.notEqual(results[2], results[3]);
   assert.equal(results[0], results.at(-1));
+});
+
+test('WebGPU spot and point shadows match software, filter translucent casters and update individual lights', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const get = cases(demonstration + `
+const spot = lit.withSpot(point3(-0.4m, 1.7m, 0.6m), point3(0.25m, -0.6m, 0m), "#ffe4a4", 7, 6m, 34deg, 0.3, 1)
+const lantern = lit.withLamp(point3(-0.72m, 0.98m, 0.57m), "#72efff", 3.8, 5m, 1)
+const both = spot.withLamp(point3(1.23m, 0.73m, -0.32m), "#b8c3ff", 6, 5m, 0.84).graded(0.7, "aces")
+const mixed = both.withShadows(0.7)
+`);
+  const both = get('both');
+  const filtered = { ...both, objects: both.objects.map((o, i) => i === 0 ?
+    { ...o, instance: undefined, mesh: o.mesh.map(part => ({ ...part, opacity: 0.45 })) } : o) };
+  for (const [scene, maps] of [[get('spot'), 1], [get('lantern'), 6], [both, 7], [get('mixed'), 8], [filtered, 7], [get('lit'), 0]]) {
+    const { delta, stats, repeated } = await picture(page, scene);
+    t.diagnostic(maps + ' ' + JSON.stringify(delta));
+    if (maps) {
+      const unshadowed = graphics.raster(192, 144);
+      const lamps = scene.light.lamps.map(lamp => ({ ...lamp, shadows: 0 }));
+      graphics.draw(unshadowed, { ...scene, light: { ...scene.light, lamps } });
+      const reference = graphics.raster(192, 144);
+      graphics.draw(reference, scene);
+      const loss = pictureDifference(reference.pixels, unshadowed.pixels);
+      assert.ok(loss.meanRGB > delta.meanRGB * 2, 'Fixture must reveal missing shadows ' + JSON.stringify(loss));
+    }
+    assert.ok(delta.meanRGB < 0.75 && delta.shareOver8 < 0.02, JSON.stringify(delta));
+    assert.equal(stats.shadowPasses, maps);
+    assert.equal(repeated.reusedShadowMaps, maps);
+    assert.equal(repeated.shadowDraws, 0);
+    assert.equal(repeated.poseBytes, 0);
+  }
+  const counts = await page.evaluate(async scene => {
+    const renderer = await window.renderer;
+    for (const obj of scene.objects) obj.mesh = scene.meshes[obj.mesh];
+    const passes = [];
+    const draw = async () => {
+      const { shadowPasses, reusedShadowMaps } = renderer.render(scene);
+      await renderer.ready();
+      passes.push([shadowPasses, reusedShadowMaps]);
+    };
+    await draw();
+    scene.light.lamps[0].shadows = 0.5;
+    scene.light.lamps[1].color = '#5700ff';
+    await draw();
+    scene.light.lamps[0].at[1] += 0.4;
+    await draw();
+    scene.light.lamps[1].reach *= 1.1;
+    await draw();
+    scene.objects[0].position[1] += 0.08;
+    await draw();
+    return passes;
+  }, packed(both));
+  assert.deepEqual(counts, [[7, 0], [0, 7], [1, 6], [6, 1], [7, 0]]);
 });

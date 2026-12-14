@@ -1,10 +1,13 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
+}
+struct LampView {
+  eye: vec4f, aim: vec4f, right: vec4f, up: vec4f,
 }
 struct Frame {
   eye: vec4f, forward: vec4f, right: vec4f, up: vec4f, projection: vec4f,
@@ -12,7 +15,7 @@ struct Frame {
   lightX: vec4f, lightY: vec4f, area: array<vec4f, 3>, deep: vec4f,
   lamps: array<Lamp, 8>,
   display: vec4f, levels: array<vec4f, 5>, background: vec4f, effects: vec4f,
-  water: vec4f, lens: vec4f,
+  water: vec4f, lens: vec4f, views: array<LampView, 16>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -68,7 +71,32 @@ fn bloom(@builtin(global_invocation_id) id: vec3u) {
 }
 `;
   }
-  if (shadow) return common + `
+  const pane = veil ? `struct Passage { controls: vec4f, layoutUv: vec4f, finish: vec4f }
+@group(1) @binding(0) var<uniform> surface: Passage;` : '';
+  if (shadow === 'local') return common + pane + `
+@group(0) @binding(5) var<uniform> layer: vec4u;
+@vertex fn vs(v: Corner) -> @builtin(position) vec4f {
+  let view = frame.views[layer.x];
+  let delta = placed(v) - view.eye.xyz;
+  let xy = vec2f(dot(delta, view.right.xyz), -dot(delta, view.up.xyz)) / view.eye.w;
+  let along = dot(delta, view.aim.xyz);
+  let near = view.aim.w * 0.001;
+  let far = view.aim.w * 1000.0;
+  return vec4f(xy, (along - near) * far / (far - near), along);
+}
+struct Occluder {
+  @builtin(frag_depth) depth: f32,
+  ${veil ? '@location(0) transmission: f32,' : ''}
+}
+@fragment fn fs(@builtin(position) p: vec4f) -> Occluder {
+  var o: Occluder;
+  // Use reciprocal clip w even when one vertex is behind the light.
+  o.depth = min(1.0, 1.0 / (p.w * frame.views[layer.x].aim.w));
+  ${veil ? 'o.transmission = surface.finish.z;' : ''}
+  return o;
+}
+`;
+  if (shadow) return common + pane + `
 @group(0) @binding(5) var<uniform> layer: vec4u;
 @vertex fn vs(v: Corner) -> @builtin(position) vec4f {
   let area = frame.area[layer.x];
@@ -76,9 +104,7 @@ fn bloom(@builtin(global_invocation_id) id: vec3u) {
   let xy = vec2f(dot(delta, frame.lightX.xyz), -dot(delta, frame.lightY.xyz)) / area.w;
   return vec4f(xy, 0.5 - dot(delta, frame.toSun.xyz) * 0.5 / frame.deep[layer.x], 1.0);
 }
-${veil ? `struct Passage { controls: vec4f, layoutUv: vec4f, finish: vec4f }
-@group(1) @binding(0) var<uniform> surface: Passage;
-@fragment fn fs() -> @location(0) f32 { return surface.finish.z; }` : ''}
+${veil ? `@fragment fn fs() -> @location(0) f32 { return surface.finish.z; }` : ''}
 `;
   const [paint, normals, surface, glow, shade] = maps;
   const mapped = maps.map((present, i) => present ? `
@@ -337,13 +363,13 @@ fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f 
   }
 `;
   const filter = `
-fn nine(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
+fn nine(source: texture_depth_2d_array, cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
   // Four bilinear comparisons form an equally weighted 3 by 3 kernel.
   let u = vec4f(cell - 1.0 / 6.0, cell + 7.0 / 6.0) / size;
-  return 0.25 * (textureSampleCompareLevel(depths, compareDepth, u.xy, i, reference) +
-    textureSampleCompareLevel(depths, compareDepth, u.zy, i, reference) +
-    textureSampleCompareLevel(depths, compareDepth, u.xw, i, reference) +
-    textureSampleCompareLevel(depths, compareDepth, u.zw, i, reference));
+  return 0.25 * (textureSampleCompareLevel(source, compareDepth, u.xy, i, reference) +
+    textureSampleCompareLevel(source, compareDepth, u.zy, i, reference) +
+    textureSampleCompareLevel(source, compareDepth, u.xw, i, reference) +
+    textureSampleCompareLevel(source, compareDepth, u.zw, i, reference));
 }
 fn boundary(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
   var open = 0.0;
@@ -395,7 +421,7 @@ struct Flat {
     let size = frame.lightX.w;
     var open: f32;
     if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
-      open = nine(cell, size, v.sun.z, 0);
+      open = nine(depths, cell, size, v.sun.z, 0);
     } else { open = boundary(cell, size, v.sun.z, 0); }
     result -= v.direct * (1.0 - open);
   }` : ''}
@@ -451,9 +477,94 @@ fn transmit(v: Varying, n: vec3f, toEye: vec3f, rough: f32) -> vec3f {
   return passed;
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + `
+  // An omnidirectional lamp uses the six cardinal directions. The
+  // dominant component picks the same layer at ties as graphics.lampFace.
+  const localLight = localShadows ? `
+@group(0) @binding(13) var lampDepth: texture_depth_2d_array;
+@group(0) @binding(14) var lampScreens: texture_depth_2d_array;
+@group(0) @binding(15) var lampPass: texture_2d_array<f32>;
+
+fn lampLayer(lamp: Lamp, delta: vec3f) -> i32 {
+  let first = i32(lamp.at.w);
+  if (lamp.shape.w > 0.0) { return first; }
+  let a = abs(delta);
+  if (a.x >= a.y && a.x >= a.z) { return first + select(1, 0, delta.x > 0.0); }
+  if (a.y >= a.z) { return first + select(3, 2, delta.y > 0.0); }
+  return first + select(5, 4, delta.z > 0.0);
+}
+
+// A perspective plane has constant slope in reciprocal distance. Use
+// two steps on each side to distinguish its slope from a discontinuity.
+// This is the same nine-cell test as the WebGL and software paths.
+fn lampEdge(cell: vec2i, size: i32, reference: f32, face: i32) -> f32 {
+  var stored: array<f32, 49>;
+  let last = vec2i(size - 1);
+  for (var y = 0; y < 7; y++) {
+    for (var x = 0; x < 7; x++) {
+      let at = clamp(cell + vec2i(x, y) - 3, vec2i(0), last);
+      stored[y * 7 + x] = 1.0 / textureLoad(lampDepth, at, face, 0);
+    }
+  }
+  var open = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let at = cell + vec2i(x, y);
+      if (any(at < vec2i(0)) || any(at > last)) { open += 1.0; continue; }
+      let i = (y + 3) * 7 + x + 3;
+      let here = stored[i];
+      let left = min(abs(stored[i-1] - here), abs(stored[i-2] - stored[i-1]));
+      let right = min(abs(stored[i+1] - here), abs(stored[i+2] - stored[i+1]));
+      let bottom = min(abs(stored[i-7] - here), abs(stored[i-14] - stored[i-7]));
+      let top = min(abs(stored[i+7] - here), abs(stored[i+14] - stored[i+7]));
+      let same = (f32(abs(x)) + 0.5) * max(left, right) + (f32(abs(y)) + 0.5) * max(bottom, top);
+      if (1.0 / reference >= here - same) { open += 1.0; }
+    }
+  }
+  return open / 9.0;
+}
+fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
+  if (lamp.toward.w <= 0.0) { return 1.0; }
+  let delta = point - lamp.at.xyz;
+  let face = lampLayer(lamp, delta);
+  let view = frame.views[face];
+  let spread = view.eye.w;
+  let reach = view.aim.w;
+  let size = view.right.w;
+  let first = dot(delta, view.aim.xyz);
+  if (first <= reach * 0.001) { return 1.0; }
+  let offset = delta + normal * (first * spread / size * 4.0);
+  let along = dot(offset, view.aim.xyz);
+  if (along <= reach * 0.001) { return 1.0; }
+  let plane = vec2f(dot(offset, view.right.xyz), dot(offset, view.up.xyz)) / (along * spread);
+  let cell = floor((plane * 0.5 + 0.5) * size);
+  let reference = along / reach * (1.0 - 1.0 / size);
+  let inside = all(cell >= vec2f(1.0)) && all(cell < vec2f(size - 1.0));
+  var open = 1.0;
+  if (!inside || nine(lampDepth, cell, size, reference, face) <= 0.999) {
+    if (inside && nine(lampDepth, cell, size, reference * 0.95, face) < 0.001) { return 1.0 - lamp.toward.w; }
+    open = lampEdge(vec2i(cell), i32(size), reference, face);
+  }
+  ${filtered ? `if (open > 0.0) {
+    open *= shadeThrough(lampScreens, lampPass, vec2i(cell), i32(size), along / reach * (1.0 - 2.0 / size), face);
+  }` : ''}
+  return 1.0 - lamp.toward.w * (1.0 - open);
+}
+` : '';
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
+fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell: vec2i, size: i32, reference: f32, i: i32) -> f32 {
+  var open = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let at = cell + vec2i(x, y);
+      if (any(at < vec2i(0)) || any(at >= vec2i(size)) || reference <= textureLoad(z, at, i, 0)) {
+        open += 1.0;
+      } else { open += textureLoad(passMap, at, i, 0).r; }
+    }
+  }
+  return open / 9.0;
+}
 fn through(point: vec3f, n: vec3f) -> f32 {
   let size = frame.lightX.w;
   for (var i = 0; i < i32(frame.lightY.w); i++) {
@@ -462,16 +573,7 @@ fn through(point: vec3f, n: vec3f) -> f32 {
     let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
     if (i + 1 < i32(frame.lightY.w) && (any(cell < vec2f(1.0)) || any(cell >= vec2f(size - 1.0)))) { continue; }
     let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - 2.0 * area.w / frame.deep[i] / size;
-    var open = 0.0;
-    for (var y = -1; y <= 1; y++) {
-      for (var x = -1; x <= 1; x++) {
-        let at = vec2i(cell) + vec2i(x, y);
-        if (any(at < vec2i(0)) || any(at >= vec2i(i32(size))) || reference <= textureLoad(veilDepth, at, i, 0)) {
-          open += 1.0;
-        } else { open += textureLoad(veilPass, at, i, 0).r; }
-      }
-    }
-    return open / 9.0;
+    return shadeThrough(veilDepth, veilPass, vec2i(cell), i32(size), reference, i);
   }
   return 1.0;
 }
@@ -485,7 +587,7 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
     let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
     let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - steep * area.w / frame.deep[i] / size;
     if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
-      return nine(cell, size, reference, i);
+      return nine(depths, cell, size, reference, i);
     }
     if (i + 1 == i32(frame.lightY.w)) { return boundary(cell, size, reference, i); }
   }
@@ -676,7 +778,9 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let toward = delta / lengthToLamp;
     let cosine = dot(n, toward);
     let front = dot(axis, toward);
-    let light = lamp.energy.rgb * attending(lamp, toward, lengthToLamp);
+    let share = attending(lamp, toward, lengthToLamp);
+    if (share <= 0.0 || (cosine <= 0.0 && (coat <= 0.0 || front <= 0.0))) { continue; }
+    let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis)' : ''};
     if (cosine > 0.0) {
       if (isMatte) { result += albedo * light * cosine; }
       else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain) * light * cosine; }
