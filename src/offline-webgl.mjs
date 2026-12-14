@@ -226,7 +226,7 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
       // Resolve the lens before captions. Subviews share one set of meshes and wave poses.
       aperture ??= makeCanvas().getContext('2d', { alpha: false, willReadFrequently: true });
       const frame = graphics.exposure(width, height);
-      for (const pinhole of graphics.apertureViews(view)) {
+      for (const pinhole of graphics.apertureViews(view, false, light?.mist)) {
         if (createGPUStage) await stage.capture({ ...scene, view: pinhole });
         else stage.render({ ...scene, view: pinhole });
         aperture.drawImage(stage.canvas, 0, 0);

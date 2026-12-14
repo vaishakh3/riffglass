@@ -1210,7 +1210,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // A thin lens is a set of parallel cameras with off-axis projections. Their pictures coincide at
   // the focus plane. Split the pupil into near-square regions of equal area. Rotate successive
   // rings by the golden angle so adjacent rows do not line up, and keep the pattern fixed on seeks.
-  function apertureViews(view, fullPupil = false) {
+  function apertureViews(view, fullPupil = false, mist = false) {
     if (!view.lens) return [view];
     const { lens, ...base } = view;
     const { aperture, samples, blades, focus } = lens;
@@ -1241,7 +1241,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         views.push({ ...base, eye: base.eye.map(move), target: base.target.map(move), shift: [dx / focus, dy / focus] });
       }
     }
-    return lens.phases && !fullPupil ? views.filter((_, i) => i % lens.phases === lens.phase) : views;
+    const selected = lens.phases && !fullPupil ? views.filter((_, i) => i % lens.phases === lens.phase) : views;
+    if (mist) for (let i = 0; i < selected.length; i++) selected[i].mistSample = (view.mistSample ?? 0) + i;
+    return selected;
   }
 
   const near = 0.05;
@@ -2251,6 +2253,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     if (lit.mist) {
       shader.shadow = shadow;
       shader.capture = capture;
+      shader.mistSample = scene.view.mistSample;
     }
     if (lit.image?.shown && !capture && !air) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
@@ -3467,7 +3470,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           origin[k] = point[k] + toEye[k] * travel;
           direction[k] = -toEye[k];
         }
-        scatter(color, origin, direction, travel, shade.shadow, undefined, index % width, Math.floor(index / width));
+        scatter(color, origin, direction, travel, shade.shadow, undefined, index % width, Math.floor(index / width), shade.mistSample);
       }
       if (haze && !outputFog) {
         const amount = fogAmount(depth);
@@ -3495,7 +3498,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const gain = (light.image.shownAt ?? light.image.strength) / light.image.strength;
         for (let c = 0; c < 3; c++) out[c] *= gain;
       } else for (let c = 0; c < 3; c++) out[c] = background[c];
-      scatter(out, eye, ray, 50_000, shade.shadow, undefined, x, y);
+      scatter(out, eye, ray, 50_000, shade.shadow, undefined, x, y, shade.mistSample);
       for (let c = 0; c < 3; c++) out[c] *= exposure;
     };
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
@@ -3557,7 +3560,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       } else if (scene.view.lens) {
         const frame = exposure(surface.width, surface.height);
         const lighting = {};
-        for (const view of apertureViews(scene.view)) {
+        for (const view of apertureViews(scene.view, false, scene.light?.mist)) {
           drawScene3d(surface, { ...scene, view }, undefined, undefined, undefined, lighting);
           frame.add(surface.pixels);
         }

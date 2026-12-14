@@ -1911,7 +1911,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       Boolean(sunFrame), !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
     if (light?.panels?.length) gl.uniform4fv(uniforms.panelSource, graphics.panels.uniforms(light.panels, graphics.linear));
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
-    if (used.mist) graphics.mist.bind(gl, uniforms, light, rgb(background).map(toLinear), graphics.linear);
+    if (used.mist) graphics.mist.bind(gl, uniforms, light, rgb(background).map(toLinear), graphics.linear, view.mistSample);
     if (used.water) {
       const values = graphics.underwater.uniforms(light, scene.fieldTime, graphics.linear);
       gl.uniform3f(uniforms.waterFrame, canvas.width, canvas.height, left);

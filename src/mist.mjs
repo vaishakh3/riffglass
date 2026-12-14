@@ -45,21 +45,22 @@ export function createMist() {
     return 0.25 * (1 - g * g) / (d * Math.sqrt(d));
   }
 
-  function uniforms(light, linear) {
+  const phaseOffset = sample => sample * 40503 & 65535;
+  function uniforms(light, linear, sample = 0) {
     const { distance, tint, steps, level, fade, anisotropy } = light.mist;
     const rgb = color => [1, 3, 5].map(i => linear[parseInt(color.slice(i, i + 2), 16)]);
     const ground = rgb(light.ground ?? light.sky);
     const ambient = rgb(light.sky).map((v, c) => 0.5 * (v + ground[c]) * light.skyStrength);
-    return [...rgb(tint), distance, level, fade, anisotropy, steps, ...ambient, 0];
+    return [...rgb(tint), distance, level, fade, anisotropy, steps, ...ambient, phaseOffset(sample)];
   }
 
   // A 2D low-discrepancy sequence on the pixel grid. Neighbours
   // sample different positions in their strata so thin shadows don't
-  // turn into broad bands. The phase is fixed to the screen on raster
-  // and advances through the exposure on traced views. Use 16 bits so
+  // turn into broad bands. Advance by one golden-ratio step per camera
+  // sample and reset for every new output frame. Use 16 bits so
   // even the last of 64 samples stays strictly below 1 in float32.
   function jitter(x, y, sample = 0) {
-    return (((49473 * x + 37349 * y + sample * 40503) & 65535) + 0.5) / 65536;
+    return (((49473 * x + 37349 * y + phaseOffset(sample)) & 65535) + 0.5) / 65536;
   }
 
   function prepare(light, linear, sun, lamps, lampLight, toLamp) {
@@ -114,7 +115,7 @@ export function createMist() {
     const v = gpu ? 'let' : 'vec3', V = gpu ? 'var' : 'vec3';
     const i = gpu ? 'var' : 'int', int = gpu ? 'i32' : 'int', float = gpu ? 'f32' : 'float';
     const layer = gpu ? 'frame.mistLayer' : 'mistLayer', fog = gpu ? 'frame.mistColor' : 'mistColor';
-    const sky = gpu ? 'frame.mistSky.rgb' : 'mistSky.rgb';
+    const sky = gpu ? 'frame.mistSky' : 'mistSky';
     const sun = gpu ? 'frame.sun.rgb' : 'sunLight', toward = gpu ? 'frame.toSun.xyz' : 'toSun';
     const visible = gpu ? 'shadow(at, vec3f(0.0), true)' + (filtered ? ' * through(at, vec3f(0.0), true)' : '') :
       'sunSolid(at, vec3(0.0), true)' + (filtered ? ' * ((veiled & 1) == 0 ? 1.0 : sunThrough(at, vec3(0.0), true))' : '');
@@ -158,10 +159,10 @@ ${gpu ? 'fn scatterAir(source: vec3f, start: vec3f, ray: vec3f, reach: f32, pixe
   if (depth < 0.001) { loss = depth * (1.0 - depth * 0.5); }
   ${v} sunlight = ${toward};
   ${v} unit = ${sun} * scatterPhase(dot(ray, sunlight));
-  ${V} incoming = ${sky}${shadowed ? '' : ' + unit'};
+  ${V} incoming = ${sky}.rgb${shadowed ? '' : ' + unit'};
   ${shadowed || lamps ? `${f} count = ${layer}.w;
   ${f} slope = (last - first) / max(1e-20, span);
-  ${f} shift = (${float}((49473 * ${int}(pixel.x) + 37349 * ${int}(pixel.y)) & 65535) + 0.5) / 65536.0;
+  ${f} shift = (${float}((49473 * ${int}(pixel.x) + 37349 * ${int}(pixel.y) + ${int}(${sky}.w)) & 65535) + 0.5) / 65536.0;
   for (${i} k = 0; k < ${int}(count); k++) {
     ${f} u = (${float}(k) + shift) * loss / count;
     ${F} mass = -log(1.0 - u);
@@ -220,8 +221,8 @@ ${gpu ? 'fn scatterAir(source: vec3f, start: vec3f, ray: vec3f, reach: f32, pixe
         return;
       }`;
   const names = ['mistColor', 'mistLayer', 'mistSky', 'mistHorizon', 'mistBackdrop', 'mistDisplay'];
-  function bind(gl, slots, light, background, linear) {
-    const data = uniforms(light, linear);
+  function bind(gl, slots, light, background, linear, sample) {
+    const data = uniforms(light, linear, sample);
     gl.uniform4fv(slots.mistColor, data.slice(0, 4));
     gl.uniform4fv(slots.mistLayer, data.slice(4, 8));
     gl.uniform4fv(slots.mistSky, data.slice(8, 12));

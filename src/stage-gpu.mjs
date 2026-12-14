@@ -468,7 +468,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (lens?.size) f.set([lens.x, lens.z, lens.width, lens.depth], 232);
     }
     if (light?.panels?.length) f.set(graphics.panels.uniforms(light.panels, graphics.linear), panelOffset);
-    if (light?.mist) f.set(graphics.mist.uniforms(light, graphics.linear), mistOffset);
+    if (light?.mist) f.set(graphics.mist.uniforms(light, graphics.linear, view.mistSample), mistOffset);
     if (light?.water) f.set(graphics.underwater.uniforms(light, fieldTime, graphics.linear), seaOffset);
     queue.writeBuffer(camera, 0, f);
   }

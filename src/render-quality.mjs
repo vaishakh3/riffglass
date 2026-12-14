@@ -76,12 +76,18 @@ export function shutterPose(scene, index, temporal) {
   if (temporal === 1) return scene;
   if (scene.kind === 'layered') return { ...scene, base: shutterPose(scene.base, index, temporal),
     layers: scene.layers.map(layer => ({ ...layer, scene: shutterPose(layer.scene, index, temporal) })) };
-  if (scene.kind !== 'scene3d' || scene.tracing || !scene.view.lens?.joint) return scene;
-  const { view } = scene;
+  if (scene.kind !== 'scene3d' || scene.tracing || !(scene.view.lens?.joint || scene.light?.mist)) return scene;
+  const view = { ...scene.view };
   const slot = index % temporal;
-  const phase = (slot >> 1) + (slot & 1) * Math.ceil(temporal / 2);
-  return { ...scene, view: { ...view, lens: { ...view.lens,
-    samples: viewsPerPose(view.lens, temporal) * temporal, phase, phases: temporal } } };
+  const count = view.lens ? viewsPerPose(view.lens, temporal) : 1;
+  // Index actual camera samples inside one exposure. The mist pattern
+  // repeats across frames, including a seek or a new offline batch.
+  if (scene.light?.mist) view.mistSample = slot * count;
+  if (view.lens?.joint) {
+    const phase = (slot >> 1) + (slot & 1) * Math.ceil(temporal / 2);
+    view.lens = { ...view.lens, samples: count * temporal, phase, phases: temporal };
+  }
+  return { ...scene, view };
 }
 
 // When the display transform stays fixed, expose all paths together before

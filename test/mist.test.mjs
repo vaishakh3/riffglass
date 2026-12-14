@@ -13,6 +13,7 @@ import { openOfflineBrowser } from '../src/offline-webgl.mjs';
 import { pathConcurrency, traceExposure } from '../src/path-workers.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
 import { stageForGlb } from '../src/scene-glb.mjs';
+import { shutterPose } from '../src/render-quality.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const chrome = process.env.RIFFGLASS_CHROME;
@@ -161,6 +162,25 @@ test('mist survives a game build, a take and a replay and appears in the GLB omi
   }
 });
 
+test('shutter slots and lens samples visit distinct mist strata, then restart at the next output frame', () => {
+  const flat = sample(sunlit), lens = { aperture: 0.018, focus: 6, samples: 7 };
+  for (const t of [1, 3, 4, 8]) for (const pupil of [undefined, lens, { ...lens, joint: true }]) {
+    const scene = pupil ? { ...flat, view: { ...flat.view, lens: pupil } } : flat;
+    const count = pupil ? pupil.joint ? t * Math.ceil(pupil.samples / t) : t * pupil.samples : t;
+    const phases = frame => Array.from({ length: t }, (_, slot) => {
+      const { view } = shutterPose(scene, frame * t + slot, t);
+      return graphics.apertureViews(view, false, scene.light.mist).map(pose => pose.mistSample ?? 0);
+    }).flat();
+    const order = phases(0);
+    assert.deepEqual(order, Array.from({ length: count }, (_, i) => i));
+    assert.deepEqual(order, phases(87));
+    assert.equal(new Set(order.map(i => mist.jitter(3, 7, i))).size, count);
+    assert.equal(scene.view.mistSample, undefined);
+    const traced = { ...scene, tracing };
+    assert.strictEqual(shutterPose(traced, 2, t), traced);
+  }
+});
+
 test('stratified air samples follow moving slat shadows without stationary rings', t => {
   // Integrate the same moving slats independently at 1,024 equal
   // intervals of transmission. 4 x 4 box means measure broad bands
@@ -168,7 +188,7 @@ test('stratified air samples follow moving slat shadows without stationary rings
   const w = 96, h = 48, samples = 1024, distance = 9.3;
   const light = sample(sun + '.withShadows().withMist(9.3m, "#ffffff", 0, 16)').light;
   const scatter = mist.prepare(light, graphics.linear, [4, 4, 4], []);
-  let midpoint = 0, shifted = 0, pixels = 0, blocks = 0, absolute = 0;
+  let midpoint = 0, shifted = 0, pixels = 0, blocks = 0, absolute = 0, integrated = 0;
   const out = [0, 0, 0];
   const mask = (x, y) => {
     const h = 4.6 - y;
@@ -200,6 +220,13 @@ test('stratified air samples follow moving slat shadows without stationary rings
         assert.ok(out[0] >= 0 && out[0] <= 1);
         error += out[0] - expected;
         absolute += Math.abs(out[0] - expected);
+        let exposed = out[0];
+        for (let k = 1; k < 8; k++) {
+          out.fill(0);
+          scatter(out, origin, ray, reach, undefined, visible, x, y, k);
+          exposed += out[0];
+        }
+        integrated += Math.abs(exposed / 8 - expected);
         pixels++;
       }
       blocks++;
@@ -207,8 +234,9 @@ test('stratified air samples follow moving slat shadows without stationary rings
       shifted += Math.abs(error) / 16;
     }
   }
-  t.diagnostic(JSON.stringify({ pixels, blocks, perPixel: absolute / pixels, midpoint: midpoint / blocks, shifted: shifted / blocks }));
+  t.diagnostic(JSON.stringify({ pixels, blocks, perPixel: absolute / pixels, exposed: integrated / pixels, midpoint: midpoint / blocks, shifted: shifted / blocks }));
   assert.ok(absolute / pixels < 0.05);
+  assert.ok(integrated < absolute / 2);
   assert.ok(shifted < midpoint * 0.5);
 });
 
@@ -245,6 +273,39 @@ test('a misty sky has the same rays across shutter slots, tiles and denoising wo
 });
 
 for (const backend of ['webgl', 'webgpu']) {
+  test(backend + ' integrates a new mist phase per shutter and pupil sample and replays a still exactly',
+    { skip: !chrome, timeout: 120000 }, async t => {
+      const temporal = 3;
+      const browser = await openOfflineBrowser(width, height, chrome, { renderer: backend, antialias: false, temporal }).catch(error => {
+        if (backend !== 'webgpu' || process.env.RIFFGLASS_WEBGPU_TEST ||
+          !error.notes?.some(note => note.includes('open a WebGPU adapter'))) throw error;
+        t.skip('No WebGPU on this host.');
+      });
+      if (!browser) return;
+      t.after(() => browser.close());
+      const still = sample(sunlit.replace('0.58, 13', '0.58, 1'));
+      const lens = (samples, joint) => ({ ...still, view: { ...still.view,
+        lens: { aperture: 0.04, samples, focus: 5, raw: true, joint, blades: 5 } } });
+      const shots = [still, lens(3, false), lens(7, true), still];
+      const render = scenes => browser.render(scenes.flatMap(scene => Array(temporal).fill(scene)));
+      const photos = await render(shots);
+      assert.equal(photos.length, shots.length);
+      assert.deepEqual(photos[0], photos.at(-1));
+      assert.deepEqual(photos[2], (await render([shots[2]]))[0]);
+      for (let i = 0; i < 3; i++) {
+        const exposure = graphics.exposure(width, height);
+        for (let k = 0; k < temporal; k++) {
+          exposure.add(draw(shutterPose(shots[i], k, temporal), width, height));
+        }
+        const pixels = decodeStill(photos[i], width).pixels;
+        const delta = pictureDifference(pixels, exposure.resolve());
+        const fixed = pictureDifference(pixels, draw(still, width, height));
+        t.diagnostic(JSON.stringify({ i, delta, fixed: fixed.meanRGB }));
+        assert.ok(delta.meanRGB < 0.6 && delta.p95MaxRGB <= 2, JSON.stringify(delta));
+        assert.ok(fixed.meanRGB > delta.meanRGB + 1);
+      }
+    });
+
   test(backend + ' integrates lit air up to opaque hits and all the way to the horizon',
     { skip: !chrome, timeout: 120000 }, async t => {
       const renderer = await openOfflineBrowser(width, height, chrome, { renderer: backend, antialias: false }).catch(error => {
