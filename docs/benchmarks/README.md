@@ -16,6 +16,20 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Sampling a school of animated characters
+
+[Pelagic](../examples/pelagic/README.md) exports an original 5.8 m reef manta as a 1,452-triangle game asset and an 11,296-triangle close-up asset. The [model](../examples/pelagic/manta.rg) defines the geometry, weights, markings and skeleton in Riffglass.
+
+The [CPU comparison](../../benchmarks/pose-sampling.mjs) measures a change inside Riffglass. It samples 72 distinct phases of a 17-joint cycle at 60 Hz for 144 frames, including joint boxes, packing and comparison with the previous upload. It excludes the scene graph, browser and draw. Each of six fresh Node processes warmed both implementations through a whole cycle and required **identical float32 joint buffers** across all frames before timing current, previous, previous, current. The reference is the joint sampler at `3f5463e`. The first run with the indexed sampler used `3b3a147`. Compare the same two revisions with
+
+```sh
+mkdir -p build
+git show 3f5463e:src/skeleton.mjs > build/previous-skeleton.mjs
+node benchmarks/pose-sampling.mjs --reference build/previous-skeleton.mjs
+```
+
+[Raw results](pose-sampling.json) on a Linux AMD EPYC 7763 host with Node 24.22.3 show **0.758 vs 5.399 ms per frame**. The geometric mean of paired ratios was 0.140 with a 95% block bootstrap interval of [0.117, 0.175]. Process CPU cost fell from 6.274 to 0.946 ms per frame. The new code groups keys once, uses binary search and reuses parent indices. Each implementation produces the same 58,752-byte joint palette per frame. The other film render on this host was paused during measurement.
+
 ## Atelier path tracing
 
 The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ceiling light and colored studio walls. A white plaster pedestal holds a rough brass sphere. A painted red ball is close to the camera. The other sphere has a clear coat. All runs here use 160 × 90 pixels, four indirect bounces, no path clamp, exposure 0.82 and the same ACES display curve.
