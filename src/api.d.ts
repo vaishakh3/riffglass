@@ -10,6 +10,45 @@ export declare class Diagnostic extends Error {
   toJSON(): DiagnosticJSON;
 }
 
+export interface AudioLevels {
+  samplePeak: number[];
+  peakDbfs: (number | null)[];
+  /** Floating point samples over full scale, per channel, before any playback clipping. */
+  clippedSamples: number[];
+  truePeak: number[];
+  truePeakDbtp: (number | null)[];
+  loudnessLufs: number | null;
+}
+export interface VerifiedFilm {
+  target: string;
+  manifest: string;
+  output: string;
+  sha256: string;
+  files: number;
+  video: {
+    frames: number; range: [number, number]; width: number; height: number; rate: string;
+    codec: 'h264'; pixelFormat: 'yuv420p'; color: 'bt709'; rangeMode: 'limited';
+  };
+  audio: {
+    rate: 48000; channels: 2; samples: number; containerSamples: number; decodedSamples: number;
+    comparedSamples: number; master: AudioLevels; decoded: AudioLevels; snrDb: number | null;
+  };
+  comparison?: {
+    frameDigest: string; digestInManifest: boolean;
+    meanSSIM: number; minSSIM: number; worstSSIM: number;
+    /** Null for zero measured error. Worst frame numbers are absolute in the original film. */
+    psnrDb: number | null; minPsnrDb: number | null; worstPSNR: number;
+  };
+  warnings: string[];
+}
+/** Read a delivered MP4 and its siblings, without rendering or evaluating any source.
+ * Set compare to measure encoding loss against the verified PNG sequence. */
+export declare function verifyFilm(directory: string, manifest: string, options?: {
+  compare?: boolean;
+  /** A native AbortSignal. */
+  signal?: { readonly aborted: boolean; throwIfAborted(): void };
+}): Promise<VerifiedFilm>;
+
 export interface Target { name: string; kind: 'model' | 'game' | 'film'; path: string }
 export type MapSlot = 'texture' | 'normalMap' | 'surfaceMap' | 'glowMap' | 'shadeMap';
 export interface MapImage {
@@ -100,7 +139,13 @@ export interface DeliverOptions {
   /** Also write one WAV for each audio bus. */
   stems?: boolean;
 }
-/** Paths are relative to the project. `output` is absent only where a delivery has no single file. */
+export interface PictureOptions {
+  preset?: 'proxy' | '1080p' | '4k';
+  spatial?: 1 | 2;
+  temporal?: number;
+  shutter?: number;
+}
+/** Paths are relative to the project. */
 export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; [detail: string]: unknown }
 export interface BuildResult { target: string; output: string; manifest: string; fingerprint: string; cached: boolean }
 export interface FrameRequest {
@@ -149,7 +194,13 @@ export interface Film {
   /** The whole film's mixed sound, each channel from -1 to 1, as the WAV delivery holds it (16 bits a sample). */
   sound(sampleRate?: number): { sampleRate: number; left: Float32Array; right: Float32Array };
   /** Writes the film (MP4 and WAV; needs FFmpeg) or only its sound into the project's build folder, as `riffglass render` does. */
-  deliver(options?: DeliverOptions): Delivery;
+  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & { pngOnly: true }): CustomDelivery;
+  deliver(options?: DeliverOptions & PictureOptions & { pngOnly?: false }): Delivery;
+  deliver(options: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & { pngOnly: boolean }): CustomDelivery;
+  /** Same checkpoints, lens, shutter and delivery through headless Chromium. */
+  deliverBrowser(options?: Omit<DeliverOptions, 'audioOnly'> & PictureOptions & {
+    renderer?: 'webgl' | 'webgpu'; chrome?: string; pngOnly?: boolean;
+  }): Promise<CustomDelivery & { browserStarted: boolean }>;
   /** Supply finished pictures for the same resumable timeline, sound mix and MP4 delivery. */
   deliverWith(options: CustomRenderOptions): Promise<CustomDelivery>;
 }

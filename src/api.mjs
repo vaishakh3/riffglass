@@ -8,10 +8,21 @@ import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
-import { build as buildTarget, deliverWith, render } from './jobs.mjs';
+import { build as buildTarget, deliverWith, render, renderBrowser } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
+export { verifyFilm } from './verify-film.mjs';
+
+function deliverySettings({ size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter }) {
+  if (audioOnly && (pngOnly || portrait || [size, preset, spatial, temporal, shutter].some(value => value !== undefined))) {
+    throw new Diagnostic('RG405', 'Choose audioOnly without picture options.');
+  }
+  if (loudness !== undefined && (!Number.isFinite(loudness) || loudness < -40 || loudness > -5)) {
+    throw new Diagnostic('RG405', 'Choose a loudness from -40 to -5 LUFS.');
+  }
+  return { size, preset, portrait, shot, loudness, audioOnly, stems, pngOnly, spatial, temporal, shutter };
+}
 
 const gameKeys = ['up', 'down', 'left', 'right', 'action'];
 const kinds = { Mesh: 'model', Game: 'game', Video: 'film' };
@@ -114,9 +125,10 @@ export function openProject(directory) {
           return { sampleRate, left, right };
         },
         deliverWith: options => deliverWith(project, target, plan, options),
-        deliver({ size, portrait, shot, loudness, audioOnly, stems } = {}) {
-          const options = Object.fromEntries(Object.entries({ size, portrait, shot, loudness, audioOnly, stems }).filter(([, value]) => value !== undefined));
-          return render(project, target, options);
+        deliver: (options = {}) => render(project, target, deliverySettings(options)),
+        async deliverBrowser({ renderer = 'webgl', chrome, ...options } = {}) {
+          if (!['webgl', 'webgpu'].includes(renderer)) throw new Diagnostic('RG405', 'Choose webgl or webgpu for browser delivery.');
+          return renderBrowser(project, target, { ...deliverySettings(options), renderer, chrome });
         },
       };
     },

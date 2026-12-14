@@ -132,13 +132,14 @@ const betweenTaps = [1, 2, 3].map(quarter => {
 const betweenReach = Math.max(...betweenTaps.map(taps => taps.reduce((total, tap) => total + Math.abs(tap), 0)));
 
 // Adds written samples to the meter's true peak: the highest level the sound reaches on or between its samples.
-export function hearBetween(meter, left, right, count = left.length) {
+export function hearBetween(meter, left, right, count = left.length, clamp = true) {
   meter.between ??= { past: [new Float64Array(12), new Float64Array(12)], at: 0, near: [0, 0], peak: [0, 0] };
   const { past, near, peak } = meter.between;
   let { at } = meter.between;
   for (let i = 0; i < count; i++) {
     for (let channel = 0; channel < 2; channel++) {
-      const value = Math.max(-1, Math.min(1, channel ? right[i] : left[i]));
+      const sample = channel ? right[i] : left[i];
+      const value = clamp ? Math.max(-1, Math.min(1, sample)) : sample;
       const size = Math.abs(value);
       past[channel][at] = value;
       if (size > peak[channel]) peak[channel] = size;
@@ -173,14 +174,15 @@ function hearingFilters(sampleRate) {
 }
 
 // Adds mixed samples to the meter's loudness: weighted energy summed over both channels in tenths of a second.
-export function hearLoudness(meter, sampleRate, left, right, count = left.length) {
+export function hearLoudness(meter, sampleRate, left, right, count = left.length, clamp = true) {
   meter.loudness ??= { filters: hearingFilters(sampleRate), memory: new Float64Array(8), tenth: Math.round(sampleRate / 10), filled: 0, energy: 0, tenths: [] };
   const { filters, memory, tenth, tenths } = meter.loudness;
   let { filled, energy } = meter.loudness;
   for (let i = 0; i < count; i++) {
     for (let channel = 0; channel < 2; channel++) {
-      // What is heard is what is written: samples beyond full scale are held there.
-      let value = Math.max(-1, Math.min(1, channel ? right[i] : left[i]));
+      // PCM writes stop at full scale. Decoded AAC may exceed it.
+      const sample = channel ? right[i] : left[i];
+      let value = clamp ? Math.max(-1, Math.min(1, sample)) : sample;
       for (let stage = 0; stage < 2; stage++) {
         const [b0, b1, b2, a1, a2] = filters[stage];
         const at = channel * 4 + stage * 2;

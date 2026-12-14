@@ -1,0 +1,90 @@
+{
+  "target": "Meridian",
+  "manifest": "build/meridian.1080p.webgl.video.manifest.json",
+  "output": "build/meridian.1080p.webgl.mp4",
+  "sha256": "fdc046ac9c696c76449658dfbf60376d196a8ea0ba5af450596dac26011aeb72",
+  "files": 4,
+  "video": {
+    "frames": 96,
+    "range": [
+      0,
+      96
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "9169fb29288e01b1728bf97184415115d8e73555e1c0867658e175d7ed1264c0",
+    "digestInManifest": false,
+    "meanSSIM": 0.997366,
+    "minSSIM": 0.996425,
+    "worstSSIM": 95,
+    "psnrDb": 50.733388,
+    "minPsnrDb": 48.109216,
+    "worstPSNR": 95
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 192000,
+    "containerSamples": 192000,
+    "decodedSamples": 192512,
+    "comparedSamples": 192000,
+    "master": {
+      "samplePeak": [
+        0.417938232,
+        0.427032471
+      ],
+      "peakDbfs": [
+        -7.577758,
+        -7.390782
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.417980246,
+        0.427142122
+      ],
+      "truePeakDbtp": [
+        -7.58,
+        -7.39
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.419511259,
+        0.424439669
+      ],
+      "peakDbfs": [
+        -7.545128,
+        -7.443681
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.419511259,
+        0.424564585
+      ],
+      "truePeakDbtp": [
+        -7.55,
+        -7.44
+      ],
+      "loudnessLufs": -16.01
+    },
+    "snrDb": 35.808089
+  },
+  "warnings": [
+    "This older manifest has no PNG digest. Only individual frame checksums were available.",
+    "This older manifest does not record its alpha conversion. The comparison assumes opaque frames."
+  ]
+}

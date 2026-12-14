@@ -4,7 +4,7 @@
 
 **One typed source for procedural assets, playable games, films, and the files you deliver.**
 
-A statically typed creative programming language and toolchain. No Three.js project beside a separate video workflow: the model, the game, the recording and the cut are the same code.
+A statically typed creative programming language and toolchain. Model a vehicle, drive it in a browser and cut a film from the recording in the same project.
 
 [![Conformance](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml/badge.svg)](https://github.com/vaishakh3/riffglass/actions/workflows/ci.yml)
 [![Toolchain](https://img.shields.io/badge/toolchain-0.1.0-caff69)](package.json)
@@ -103,6 +103,8 @@ The named Creek and Canal bridges encoded at **0.032 ms and 0.021 ms p95** in Ri
 ### Film frame delivery
 
 [Delivering Saffron Court with sound](docs/benchmarks/README.md#delivering-saffron-court-with-sound) took 21.77 seconds with Riffglass and 30.52 with Three.js in chronological order. Requesting all 240 frames in shuffled order took 21.75 and 31.18 seconds. These five-block comparisons used the same warm 640 × 360 software WebGL setup above, including PNG verification, stereo mixing and H.264/AAC encoding. Each renderer produced its own byte-identical MP4 across all 20 deliveries.
+
+The [movie verifier](docs/render-quality.md#check-the-finished-movie) checked all 624 frames of three 1080p exports, with [mean SSIM from 0.9938 to 0.9974](docs/benchmarks/README.md#checking-encoded-movies). It measures what encoding changed and checks file hashes, frame times and stereo audio.
 
 Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shuffled order. The GPU mode of the Riffglass CLI also resumed an interrupted sequence and encoded a three-second H.264/AAC movie with the checkpoint on frame 30.
 

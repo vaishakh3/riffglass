@@ -74,3 +74,19 @@ The test fixture places a 120 ms hard cut in a 10 fps edit. For frame 1, the fou
 MP4 delivery uses system FFmpeg with libx264 and the `colorspace` filter. It converts the sRGB frame transfer to BT.709 and encodes limited-range 8-bit 4:2:0. FFprobe checks all three preset dimensions, decoded frame counts, the color tags, and stereo 48 kHz AAC-LC. The gray-card fixture also reads the decoded luma of an sRGB `#808080` patch and checks it against BT.709's expected code value of 115. [FFmpeg color conversion](https://ffmpeg.org/ffmpeg-filters.html#colorspace) · [FFmpeg libx264 encoder](https://ffmpeg.org/ffmpeg-codecs.html#libx264_002c-libx264rgb)
 
 Call `riffglass_render_estimate` on a read-only MCP session with the same `target`, `preset`, `spatial`, `temporal`, `shutter`, and optional frame range as the planned render. Include the fingerprint from `riffglass_check` to require the inspected source revision. With jobs enabled, send those render settings to `riffglass_job_start` with `kind: "render"`. Batch specs accept the same picture settings per edition and expose work in `actual.work`. [MCP job protocol](mcp.md#build-import-capture-and-render) · [Batch variants](batch.md)
+
+## Check the finished movie
+
+```sh
+riffglass render KineticSignal --preset proxy --stems --loudness=-16
+riffglass verify-film build/film/kinetic-signal.proxy.video.manifest.json
+riffglass verify-film build/film/kinetic-signal.proxy.video.manifest.json --compare --json
+```
+
+Pass the `manifest` path returned by a successful MP4 delivery. `verify-film` reads the files and never renders or edits the film. It works even when the source project has changed. Keep the manifest, MP4, WAV, stems and subtitle files at the same relative paths under `build`. It checks each recorded byte count and SHA-256, probes the H.264 and AAC-LC streams, and decodes every picture and sound with the installed FFmpeg and FFprobe. It rejects unexpected frame or sample counts, broken timing, wrong dimensions and missing limited-range BT.709 tags. These checks establish consistency with the supplied manifest. Keep a trusted copy of that manifest to establish provenance.
+
+The report separates the WAV master from the decoded stereo stream. Each gets its own integrated loudness in LUFS and four-times oversampled true peak in dBTP. The AAC decoder returns floating-point samples, so peaks above full scale remain measurable. `clippedSamples` counts those excursions. `samples` is the WAV length per channel, `containerSamples` comes from the AAC edit list and `decodedSamples` includes any padding returned by the decoder. The meter and signal-to-noise ratio use the common samples. An edit list can round by up to 1 ms. A null loudness means silence or less than 400 ms of measurable programme. A null SNR means zero reference energy or zero error.
+
+With `--compare`, retain `build/_frames` too. The check streams one PNG at a time, verifies each checksum and compares the ordered sequence digest with the manifest. FFmpeg applies the same alpha handling and sRGB to BT.709 conversion used for delivery. The reference and decoded pictures are compared in 8-bit 4:2:0. `meanSSIM` is mean frame structural similarity. `psnrDb` uses the mean squared error across the film. A null PSNR means zero measured error. `worstSSIM` and `worstPSNR` are absolute zero-based frame numbers, including for named shots. Review those frames for compression artifacts. These scores describe encoding loss and cannot judge the scene, lighting or edit.
+
+The command fails for invalid or damaged files. It returns warnings separately for playback risks and older manifests with missing comparison metadata. Choose acceptance thresholds for your own mix and content. The [JavaScript interface](javascript-api.md#render-and-verify-a-film) returns the same report. See [measured deliveries](benchmarks/README.md#checking-encoded-movies) for three full-HD examples.

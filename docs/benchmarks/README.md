@@ -588,3 +588,15 @@ The run fails if the SHA-256 of linear radiance, coverage or denoiser guides cha
 The [fixture](../../test/fixtures/light-rig.mjs) places a directional light, point, spot and camera under transformed parents. The [picture test](../../test/three-picture.test.mjs) hands the file directly to Three.js r187's GLTFLoader and uses the loaded camera. Riffglass reads the model, view and rig separately. Both draw the full 200 × 200 image with no shadow maps. In Chromium 159 on Linux SwiftShader, mean absolute RGB difference was **0.087/255**. The 95th percentile of maximum channel difference was 1 and two pixels differed by more than 8. The test also removes the Riffglass lights and requires the error to rise above 30, guarding against an unlit comparison.
 
 Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --test-name-pattern="punctual lights" test/three-picture.test.mjs`. [Offline and replay tests](../../test/lights.test.mjs) use the same file in a room the player visits after the first tick.
+
+## Checking encoded movies
+
+[Verification](../render-quality.md#check-the-finished-movie) ran on three 1920 × 1080 WebGL exports with FFmpeg 7.1.5 on Linux. All 624 limited-range BT.709 video frames decoded in order. All audio was delivered as 48 kHz stereo. Each row links its full JSON report with the MP4 and ordered PNG hashes. These older exports predate the manifest fields for the full PNG digest and alpha conversion. The comparison checked each cached frame's own SHA-256 and used the opaque conversion for these three opaque films. New manifests record both properties.
+
+| Project and source revision | Frames and rate | Mean SSIM | Lowest SSIM (frame) | PSNR dB | Lowest PSNR dB (frame) | Decoded LUFS | Decoded dBTP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Meridian](verified-meridian.json), 11a9530 | 96 at 24 | 0.997366 | 0.996425 (95) | 50.73 | 48.11 (95) | −16.01 | −7.44 |
+| [Saffron Court](verified-court.json), e66290e | 240 at 30 | 0.995187 | 0.994291 (107) | 45.74 | 44.59 (11) | −16.00 | −3.76 |
+| [Strait](verified-strait.json), 74c1473 with 906ec35 renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
+
+Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0 and −16.1 LUFS and −7.4, −3.8 and −2.4 dBTP in table order. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.

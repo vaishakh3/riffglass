@@ -29,6 +29,7 @@ Usage: riffglass <command> [target] [options]
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
   render <video>         Render PNG frames, a WAV master and an MP4
+  verify-film <manifest> Check the files, picture timestamps and decoded AAC of an MP4 delivery
   render-batch <spec>    Deliver variants from local JSON (use - for stdin)
   ingest <file>          Materialize project-relative H.264 MP4, WAV, PNG or JPEG
   ingest-sequence <pattern>  Materialize a consecutive range of PNG or JPEG frames
@@ -65,6 +66,7 @@ Options:
   --spatial <1|2>        Use a supersampling grid per axis
   --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
+  --compare              Compare every decoded frame to its checked PNG with verify-film
   --png-only             Save PNGs and WAV without encoding MP4
   --glb                  Export an editable 3D frame, range or shot to binary glTF
   --exr                  Write scene-linear, full-float OpenEXR frames from traced 3D shots
@@ -130,7 +132,7 @@ try {
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, 'dry-run': { type: 'boolean' },
-      check: { type: 'boolean' },
+      check: { type: 'boolean' }, compare: { type: 'boolean' },
       input: { type: 'string' },
       port: { type: 'string' },
       transport: { type: 'string' },
@@ -138,7 +140,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -206,7 +208,12 @@ try {
     if (values.chrome !== undefined && !localHost && command !== 'doctor' && !['webgl', 'webgpu'].includes(values.renderer)) {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
-    if (command === 'doctor') {
+    if (values.compare && command !== 'verify-film') throw new Diagnostic('RG000', '--compare is only available for verify-film.');
+    if (command === 'verify-film') {
+      const { verifyFilm, verificationText } = await import('../src/verify-film.mjs');
+      const result = await verifyFilm(values.project ?? '.', name, { compare: values.compare });
+      report(result, verificationText(result));
+    } else if (command === 'doctor') {
       const { doctor, doctorText } = await import('../src/doctor.mjs');
       const found = await doctor(values.project ?? '.', { chrome: values.chrome });
       if (values.out) writeFileSync(resolve(values.out), `${JSON.stringify(found, null, 2)}\n`);

@@ -20,7 +20,9 @@ project.build('CreekCrossing'); // writes build/assets/creek-crossing.glb, as `r
 - `film(name).frameExr(index, width, height, { passes, spatial, temporal, shutter })` returns scene-linear [OpenEXR bytes](path-tracing.md#linear-openexr-plates) from one traced 3D shot. The fourth argument is optional. Set `passes: true` for normals, albedo, depth and Cryptomatte. The sample grid can contain up to nine million pixels.
 - `game(name).start()` plays a grid or stage game without a browser, with the same rules a capture uses: `step(keys)` advances one tick with keys from `up`, `down`, `left`, `right`, `action` held, and returns `tick`, a copy of `state`, the tick's `events`, the `hud` items and a grid game's `tiles`. `framePng(width, height)` draws a stage game's view, without its HUD. Use it to test a game's rules from your own test runner.
 - `film(name).sound(sampleRate = 48000)` returns the film's whole mix as `left` and `right` `Float32Array`s from -1 to 1, the samples the WAV delivery holds.
-- `film(name).deliver(options)` writes the film into the project's `build` folder as `riffglass render` does and returns its paths: an MP4 and WAV (FFmpeg required), or with `audioOnly: true` the sound alone. Other options: `size`, `portrait`, `shot`, `loudness`, `stems`.
+- `film(name).deliver(options)` renders in software and returns the paths of the MP4 and WAV. Use `audioOnly: true` for just the mix or `pngOnly: true` for a PNG sequence and WAV. Options include `size` or `preset`, `portrait`, `shot`, `spatial`, `temporal`, `shutter`, `loudness` and `stems`.
+- `await film(name).deliverBrowser(options)` accepts the same picture and mix controls, a `renderer` of `"webgl"` (default) or `"webgpu"` and an optional `chrome` executable path. Fully traced shots stay in software. Both film methods use the [CLI sampling rules](render-quality.md) and save checksummed frames.
+- `await verifyFilm(directory, manifest, options)` checks an MP4 and its siblings without reading the source. Set `compare: true` to measure picture loss and pass an optional `signal` from an AbortController. See [decoded verification](render-quality.md#check-the-finished-movie).
 - `checkSource(text)` checks one module without a project folder and returns the first error as plain data, or an empty list. It cannot read other modules.
 - `formatSource(text)` returns the text as `riffglass format` writes it.
 
@@ -29,6 +31,20 @@ Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/t
 Only what `riffglass` exports is supported, and it follows the package version. Importing any other file of the package is refused by Node.js.
 
 Not offered yet: WebGL film delivery, a single frame or frame range written to disk, rally games, a game's sound, saves and browser page, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.
+
+## Render and verify a film
+
+```js
+import { openProject, verifyFilm } from 'riffglass';
+
+const studio = openProject('exposure-study');
+const cut = await studio.film('KineticSignal').deliverBrowser({
+  renderer: 'webgl', preset: 'proxy', temporal: 2, shutter: 180, stems: true,
+});
+const result = await verifyFilm(studio.root, cut.manifest, { compare: true });
+console.log(result.comparison.worstSSIM, result.audio.decoded.truePeakDbtp);
+for (const warning of result.warnings) console.warn(warning);
+```
 
 ## Supply pictures from your own renderer
 

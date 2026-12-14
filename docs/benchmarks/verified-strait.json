@@ -1,0 +1,90 @@
+{
+  "target": "Strait",
+  "manifest": "build/film/strait.1080p.aa1.t6-s72.webgl.video.manifest.json",
+  "output": "build/film/strait.1080p.aa1.t6-s72.webgl.mp4",
+  "sha256": "595843d08f49d568fb09106edd10c7f438e4b717a3bed7cace6f960df720eb78",
+  "files": 6,
+  "video": {
+    "frames": 288,
+    "range": [
+      0,
+      288
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "d920b24b8919113ee80471b8fa34a7c9943e57d85cdf0548fa74e407125b6e69",
+    "digestInManifest": false,
+    "meanSSIM": 0.993774,
+    "minSSIM": 0.989145,
+    "worstSSIM": 27,
+    "psnrDb": 47.296614,
+    "minPsnrDb": 44.50022,
+    "worstPSNR": 33
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 576000,
+    "containerSamples": 576000,
+    "decodedSamples": 576512,
+    "comparedSamples": 576000,
+    "master": {
+      "samplePeak": [
+        0.767120361,
+        0.72076416
+      ],
+      "peakDbfs": [
+        -2.30273,
+        -2.844136
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.767120361,
+        0.723596677
+      ],
+      "truePeakDbtp": [
+        -2.3,
+        -2.81
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.758651137,
+        0.71775943
+      ],
+      "peakDbfs": [
+        -2.399158,
+        -2.880422
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.76021873,
+        0.718408566
+      ],
+      "truePeakDbtp": [
+        -2.38,
+        -2.87
+      ],
+      "loudnessLufs": -16.07
+    },
+    "snrDb": 22.678187
+  },
+  "warnings": [
+    "This older manifest has no PNG digest. Only individual frame checksums were available.",
+    "This older manifest does not record its alpha conversion. The comparison assumes opaque frames."
+  ]
+}

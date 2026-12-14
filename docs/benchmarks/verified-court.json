@@ -1,0 +1,90 @@
+{
+  "target": "SaffronCourt",
+  "manifest": "build/court.1080p.webgl.video.manifest.json",
+  "output": "build/court.1080p.webgl.mp4",
+  "sha256": "5b550ae0b9c1e49ac3b80243c251d24544e0ac0f7f1769e77208218b0db20dd9",
+  "files": 5,
+  "video": {
+    "frames": 240,
+    "range": [
+      0,
+      240
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "30",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "0992f8d80b406b3544738d87ca959e903c34c9d976e12796b5ddebadca10606c",
+    "digestInManifest": false,
+    "meanSSIM": 0.995187,
+    "minSSIM": 0.994291,
+    "worstSSIM": 107,
+    "psnrDb": 45.741145,
+    "minPsnrDb": 44.590815,
+    "worstPSNR": 11
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 384000,
+    "containerSamples": 384000,
+    "decodedSamples": 384000,
+    "comparedSamples": 384000,
+    "master": {
+      "samplePeak": [
+        0.638916016,
+        0.645111084
+      ],
+      "peakDbfs": [
+        -3.891125,
+        -3.80731
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.638926875,
+        0.645399775
+      ],
+      "truePeakDbtp": [
+        -3.89,
+        -3.8
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.638670266,
+        0.648233831
+      ],
+      "peakDbfs": [
+        -3.894466,
+        -3.765366
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.63873413,
+        0.64861441
+      ],
+      "truePeakDbtp": [
+        -3.89,
+        -3.76
+      ],
+      "loudnessLufs": -16
+    },
+    "snrDb": 29.238901
+  },
+  "warnings": [
+    "This older manifest has no PNG digest. Only individual frame checksums were available.",
+    "This older manifest does not record its alpha conversion. The comparison assumes opaque frames."
+  ]
+}
