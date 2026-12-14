@@ -1,0 +1,792 @@
+{
+  "command": "node benchmarks/shoal.mjs --webgpu --instanced --prepared --startup --instances 72 --size 640x360 --frames 30 --blocks 16",
+  "model": "prepared mesh + skin buffers + packed atlas",
+  "baseline": "AnimationMixer + InstancedMesh + TSL storage",
+  "completion": "device.queue.onSubmittedWorkDone",
+  "width": 640,
+  "height": 360,
+  "instances": 72,
+  "distinctPoses": 72,
+  "bones": 17,
+  "triangles": 1452,
+  "layoutSHA256": "0f8cb902f7802ee9e56c4d3e3ab3627ee82ebd16b9d0bce898c8009d310ca951",
+  "version": "v24.22.3",
+  "host": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "smoke": false,
+  "sourceSHA256": "01826307c029b1e03a68d43f50d3583bdb51b3192e221b1cfa9d6d33ef3ac9ee",
+  "validator": "2.0.0-dev.3.10",
+  "errors": 0,
+  "warnings": 0,
+  "assets": {
+    "rig.json": {
+      "bytes": 468199,
+      "gzip": 351750,
+      "sha256": "b33344a6de9971677611d10bf999dd228de932d1077c4cb22651252e68ca7a4b"
+    },
+    "manta.glb": {
+      "bytes": 484068,
+      "gzip": 402733,
+      "sha256": "7bbf540375f999adf2890d46ac6cbda73b17cf60a5bb1ffc781857fa79847785"
+    }
+  },
+  "moduleSHA256": {
+    "/src/core.mjs": "047291e3e3ce23dabb886c62b0cd4f96e28e0b1a3d9edeecab98ae0a88bacb36",
+    "/src/collision3d.mjs": "e1e35c44beae1e0f9404b071c2e89276c24e5f005282376db6fd3a988f129ab4",
+    "/src/graphics.mjs": "07741469077e4aae4283746c5d5657b1fa03cf0f80fab263290885e0d3bc3abd",
+    "/src/web-audio.mjs": "1d3b5b3198409e5ba6eb7fb05d1df9069508987e683bdc5b984b8494d2eb31ea",
+    "/src/stage-gl.mjs": "6b8511edf3faaca701f47aaa069f23b95ede42bb30ee753c3645dc5f643f9a3f",
+    "/src/fields.mjs": "1f55035eee108be929d8e129addbb4819e1cf46cafb0fc5335502abb89bbc8c8",
+    "/src/csg.mjs": "f9c17e86afe6fef4ea029b0876a69acc95041fe547e2b277213c16830eb8b7fe",
+    "/src/unwrap.mjs": "67331a616f0da2683325b0e475729ba5a9a77c30704c287a65133ec80c489c6f",
+    "/src/simplify.mjs": "fff4808a00f5142a05dff9d7b1bd4edaca5b70c86625cd7d857da5eba8aad914",
+    "/src/loft.mjs": "3be6eea57545f279b7f5cb87ee0550adfbaeafd78d5b9bc502d5452ab5bf19c0",
+    "/src/rounded-box.mjs": "cc9b78d22f73b9e40e572fe4bf4a499df68af7ceec61fabdbe6943d325f06cf4",
+    "/src/terrain.mjs": "f5a2386c08ada02d1e6e9803f0a54db8e4cde4e3355b4695ee7b011bb6d23490",
+    "/src/skin-motion.mjs": "fcd6649b383622fe12b6e5a57833f7e617570100fcfa2a3e85935450f9462883",
+    "/src/skeleton.mjs": "bdeb1e53aca08b6544577db0e5e97f7957369e0ff6de0ecde4cce18cdf996cfa",
+    "/src/bake.mjs": "d7dd99f08b3d42f7ff84221e6235ee4770946b9a9258e2155eeacb9725111d6d",
+    "/src/waves.mjs": "f62699d23a1fe969b8a306b5e64c6d5cecb0d7fd73ffffc93d42e97de1b13ec9",
+    "/src/stage-gpu.mjs": "c9ab1ba9122e0cd460b65f85d3dba40bb227b0b4603f230a343e51894c7ed77d",
+    "/src/stage-wgsl.mjs": "ef98d93718bf562d18d979194ce129494eac226781cc832b62a8d52fbc338881",
+    "/benchmarks/shoal-page.mjs": "cfebba792a3ed996f16211bccb0add485b778a7cba48e04465a804f1abef529a",
+    "/benchmarks/shoal-three.mjs": "71241281c7c01f51319e60aae0a80f4900d98ed863088f7b4fabfb6ec1501e08",
+    "/models.mjs": "c8881de972d268f4667490463eade774d49247c964f48f21e1b114fa60a7e410",
+    "/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "/three.webgpu.js": "eafead3154ec06093f3108bddceab360f048a6fcebd7c085d5aae0ab5404bd25",
+    "/three.tsl.js": "d8f3cdb8b85b799a5631bd9a8d77e185d88ce1eb1bb051f48b332728a5423e3f",
+    "/three/loaders/GLTFLoader.js": "532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1",
+    "/three/utils/SkeletonUtils.js": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f",
+    "/three/utils/BufferGeometryUtils.js": "7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7"
+  },
+  "indices": [0,4,9,14,19,24,28,33,38,43,48,52,57,62,67,72,76,81,86,91,96,100,105,110,115,120,124,129,134,139],
+  "order": [
+    "riffglass",
+    "three",
+    "three",
+    "riffglass"
+  ],
+  "columns": [
+    "submitMs",
+    "completeMs",
+    "triangles",
+    "draws",
+    "riffglassJointBytes",
+    "riffglassGeometryBytes"
+  ],
+  "firstDraw": [
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 33.064999997615814,
+        "copiesMs": 1.2400000020861626,
+        "submit": 33.854999996721745,
+        "complete": 322.17499999701977,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 21.08500000089407,
+        "copiesMs": 29.339999996125698,
+        "submit": 85.70499999821186,
+        "complete": 721.9699999988079,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 38.32000000029802,
+        "copiesMs": 31.17000000178814,
+        "submit": 67.18999999761581,
+        "complete": 551.7400000020862,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 15.854999996721745,
+        "copiesMs": 0.33000000566244125,
+        "submit": 23.480000004172325,
+        "complete": 354.6550000011921,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 18.83500000089407,
+        "copiesMs": 0.5200000032782555,
+        "submit": 30.910000003874302,
+        "complete": 315.445000000298,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 34.75,
+        "copiesMs": 33.55499999970198,
+        "submit": 78.61999999731779,
+        "complete": 811.2100000008941,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 21.844999998807907,
+        "copiesMs": 30.16499999910593,
+        "submit": 83.72999999672174,
+        "complete": 525.1599999964237,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 13.96000000089407,
+        "copiesMs": 0.3449999988079071,
+        "submit": 28.58500000089407,
+        "complete": 281.0900000035763,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 14.854999996721745,
+        "copiesMs": 0.3500000014901161,
+        "submit": 29.57999999821186,
+        "complete": 265.19999999552965,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 17.774999998509884,
+        "copiesMs": 24.049999997019768,
+        "submit": 57.875,
+        "complete": 518.320000000298,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 34.90500000119209,
+        "copiesMs": 25.83500000089407,
+        "submit": 67.57500000298023,
+        "complete": 570.4200000017881,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 24.20500000566244,
+        "copiesMs": 0.45499999821186066,
+        "submit": 46.375,
+        "complete": 438.8150000050664,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 18.46500000357628,
+        "copiesMs": 0.7999999970197678,
+        "submit": 37.91499999910593,
+        "complete": 362.5649999976158,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 24.5,
+        "copiesMs": 36.16499999910593,
+        "submit": 75.3399999961257,
+        "complete": 756.890000000596,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 85.95000000298023,
+        "copiesMs": 53.060000002384186,
+        "submit": 161.77000000327826,
+        "complete": 889.8699999973178,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 21.890000000596046,
+        "copiesMs": 0.6899999976158142,
+        "submit": 38.80499999970198,
+        "complete": 438.41499999910593,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 16.15999999642372,
+        "copiesMs": 0.880000002682209,
+        "submit": 26.74499999731779,
+        "complete": 294.63499999791384,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 33.15999999642372,
+        "copiesMs": 46.475000001490116,
+        "submit": 87.95000000298023,
+        "complete": 764.5399999991059,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 23.030000001192093,
+        "copiesMs": 30.524999998509884,
+        "submit": 87.49499999731779,
+        "complete": 1154.539999999106,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 19.134999997913837,
+        "copiesMs": 0.5700000002980232,
+        "submit": 46.23499999940395,
+        "complete": 434.0300000011921,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 37.639999993145466,
+        "copiesMs": 0.4350000023841858,
+        "submit": 32.020000003278255,
+        "complete": 297.39500000327826,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 27.155000001192093,
+        "copiesMs": 52.144999995827675,
+        "submit": 126.8449999988079,
+        "complete": 1039.9799999967217,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 24.82999999821186,
+        "copiesMs": 31.814999997615814,
+        "submit": 85.79499999433756,
+        "complete": 605.679999999702,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 15.759999997913837,
+        "copiesMs": 0.6449999958276749,
+        "submit": 32.91500000655651,
+        "complete": 315.95500000566244,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 30.625,
+        "copiesMs": 0.6499999985098839,
+        "submit": 34.900000005960464,
+        "complete": 281.0300000011921,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 20.934999994933605,
+        "copiesMs": 25.78999999910593,
+        "submit": 64.22999999672174,
+        "complete": 642.9649999961257,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 20.964999996125698,
+        "copiesMs": 24.770000003278255,
+        "submit": 70.92000000178814,
+        "complete": 680.359999999404,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 21.520000003278255,
+        "copiesMs": 0.5299999937415123,
+        "submit": 40.67999999970198,
+        "complete": 437.820000000298,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    },
+    {
+      "start": [
+        "riffglass",
+        "three"
+      ],
+      "riffglass": {
+        "modelMs": 19.524999998509884,
+        "copiesMs": 0.48000000417232513,
+        "submit": 30.75,
+        "complete": 590.1499999985099,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      },
+      "three": {
+        "modelMs": 31.990000002086163,
+        "copiesMs": 39.38000000268221,
+        "submit": 84.17000000178814,
+        "complete": 699.2400000020862,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      }
+    },
+    {
+      "start": [
+        "three",
+        "riffglass"
+      ],
+      "three": {
+        "modelMs": 36.37000000476837,
+        "copiesMs": 48.78999999910593,
+        "submit": 110.68500000238419,
+        "complete": 809.929999999702,
+        "stats": {
+          "draws": 2,
+          "triangles": 104544,
+          "extra": 1
+        }
+      },
+      "riffglass": {
+        "modelMs": 25.86999999731779,
+        "copiesMs": 0.9200000017881393,
+        "submit": 43.809999994933605,
+        "complete": 534.4149999991059,
+        "stats": {
+          "draws": 1,
+          "triangles": 104544,
+          "jointPoses": 72,
+          "joints": 1224,
+          "jointBytes": 58752,
+          "geometryBytes": 95864
+        }
+      }
+    }
+  ],
+  "pictures": [
+    {
+      "tick": 0,
+      "worst": 3.29160188613273e-7,
+      "corners": 34848,
+      "meanRGB": 0.8940639467592593,
+      "p95MaxRGB": 6,
+      "shareOver8": 0.0252734375,
+      "foreground": {
+        "pixels": 28143,
+        "meanRGB": 7.319487379928698,
+        "p95MaxRGB": 44,
+        "shareOver8": 0.2069075791493444
+      },
+      "riffglass": {
+        "draws": 1,
+        "triangles": 104544,
+        "jointPoses": 72,
+        "joints": 1224,
+        "jointBytes": 0,
+        "geometryBytes": 0,
+        "pngSHA256": "d6792aaad74aa62724298f7d5603b3a30283bc8bc3fe5cd797aa6857b4bf4d8e",
+        "pixelSHA256": "d827d9b5e03cf948523cbdcc26d9d81b8c16c2b0efa9c7761eec85ec95570d09"
+      },
+      "three": {
+        "draws": 2,
+        "triangles": 104544,
+        "extra": 1,
+        "pngSHA256": "69e5b467cb9ff40fb7024eb21de5ae32eb107c28959afbdfec515b14e7645e5f",
+        "pixelSHA256": "d48fd7197e4d6d0a0d18023741a4feb7e0e4bc736337b65204898d200427a12d"
+      }
+    },
+    {
+      "tick": 31,
+      "worst": 0.0000029148656891843357,
+      "corners": 34848,
+      "meanRGB": 0.8976200810185185,
+      "p95MaxRGB": 6,
+      "shareOver8": 0.025247395833333332,
+      "foreground": {
+        "pixels": 28166,
+        "meanRGB": 7.342599824847926,
+        "p95MaxRGB": 45,
+        "shareOver8": 0.20652559823901157
+      },
+      "riffglass": {
+        "draws": 1,
+        "triangles": 104544,
+        "jointPoses": 72,
+        "joints": 1224,
+        "jointBytes": 58752,
+        "geometryBytes": 0,
+        "pngSHA256": "359d05ac81f6ea0828556fdba277df9367cb72086063f84b3915ef87c5974da5",
+        "pixelSHA256": "d0fc86021e5958b49de19f4d407744919762f81fbfe70005e2a267810aad2d40",
+        "leastChangedPixels": 193
+      },
+      "three": {
+        "draws": 2,
+        "triangles": 104544,
+        "extra": 1,
+        "pngSHA256": "bde1e4d90bdd22e20cd225699ad1c7cba38b8ea896394fd06b647118e4f03f88",
+        "pixelSHA256": "04ce10f355e6cb1b0750f39c769ab6ece52d4a52b9daac17109b82278965e560",
+        "leastChangedPixels": 201
+      }
+    },
+    {
+      "tick": 63,
+      "worst": 3.5604646010896024e-7,
+      "corners": 34848,
+      "meanRGB": 0.9050231481481481,
+      "p95MaxRGB": 6,
+      "shareOver8": 0.024991319444444444,
+      "foreground": {
+        "pixels": 28238,
+        "meanRGB": 7.384281228604481,
+        "p95MaxRGB": 45,
+        "shareOver8": 0.20390962532757279
+      },
+      "riffglass": {
+        "draws": 1,
+        "triangles": 104544,
+        "jointPoses": 72,
+        "joints": 1224,
+        "jointBytes": 58752,
+        "geometryBytes": 0,
+        "pngSHA256": "c3f70ea65ac0b1f28ef861fd91d641fcf4f9cadb157312c7375c306082ecb31f",
+        "pixelSHA256": "30f5876adc763b745e4dfef886e68351dc497ceb67fc3e10af1274599c5dbcd6",
+        "leastChangedPixels": 235
+      },
+      "three": {
+        "draws": 2,
+        "triangles": 104544,
+        "extra": 1,
+        "pngSHA256": "b45e171e4e5962c10d5b88da214ff395422b8313bb9cb7eed3b103aec3828059",
+        "pixelSHA256": "cd72caa01c5dcf169a622828a479de58a98cf256c4fb788f5de602626fb81bec",
+        "leastChangedPixels": 241
+      }
+    },
+    {
+      "tick": 93,
+      "worst": 3.709268500389025e-7,
+      "corners": 34848,
+      "meanRGB": 0.8945775462962963,
+      "p95MaxRGB": 6,
+      "shareOver8": 0.024874131944444444,
+      "foreground": {
+        "pixels": 28158,
+        "meanRGB": 7.319790704832256,
+        "p95MaxRGB": 45,
+        "shareOver8": 0.2035300802613822
+      },
+      "riffglass": {
+        "draws": 1,
+        "triangles": 104544,
+        "jointPoses": 72,
+        "joints": 1224,
+        "jointBytes": 58752,
+        "geometryBytes": 0,
+        "pngSHA256": "00fff4c65e82773168000f1e9e0392c5076980d04826f0bfb582268eae4f6297",
+        "pixelSHA256": "e82a6b0072ac364a5b33b93c99814031e5e3c5db5c25137a6a5b0a1f709b9987",
+        "leastChangedPixels": 245
+      },
+      "three": {
+        "draws": 2,
+        "triangles": 104544,
+        "extra": 1,
+        "pngSHA256": "97d276aa7cca2ea496a7e1178994c5af3f4de7ebc78fa1e4be0674b4923db57c",
+        "pixelSHA256": "b572dea02ea107952fcc13cf61d12f3a1ea3d59958ddbf8f1fd010634c28e080",
+        "leastChangedPixels": 246
+      }
+    },
+    {
+      "tick": 120,
+      "worst": 4.5833533779819195e-7,
+      "corners": 34848,
+      "meanRGB": 0.897505787037037,
+      "p95MaxRGB": 6,
+      "shareOver8": 0.025160590277777777,
+      "foreground": {
+        "pixels": 28141,
+        "meanRGB": 7.3481871054096635,
+        "p95MaxRGB": 44,
+        "shareOver8": 0.2059983653743648
+      },
+      "riffglass": {
+        "draws": 1,
+        "triangles": 104544,
+        "jointPoses": 72,
+        "joints": 1224,
+        "jointBytes": 58752,
+        "geometryBytes": 0,
+        "pngSHA256": "ea98482ab0d4f0f76559ecfd78c806ad698dd7557f5e853b6b747da5c9de279e",
+        "pixelSHA256": "68ddaa7d805f279cab01e20b53bd1b43e60774078e991d4c2f15f01c8e252101",
+        "leastChangedPixels": 168
+      },
+      "three": {
+        "draws": 2,
+        "triangles": 104544,
+        "extra": 1,
+        "pngSHA256": "318316d9e31b6ed5fcd5f0305e00f850d19d7760590a75b3528a3599d4b83ffc",
+        "pixelSHA256": "097be003edd5ce1a7cfbce9af6f3562b66b2097dfd34576033c92ecdc81eab15",
+        "leastChangedPixels": 180
+      }
+    }
+  ],
+  "blocks": [],
+  "failures": [],
+  "chromium": "159.0.8154.6",
+  "profile": {
+    "riffglass": {
+      "backend": "webgpu",
+      "canvas": "rgba8unorm",
+      "samples": 4,
+      "device": "google / swiftshader"
+    },
+    "three": {
+      "backend": "webgpu",
+      "canvas": "rgba8unorm",
+      "samples": 4,
+      "device": "google / swiftshader"
+    },
+    "revision": "187",
+    "isolated": true,
+    "dpr": 1
+  },
+  "moves": true,
+  "passed": true,
+  "startup": {
+    "model": {
+      "riffglass": 20.79559052818037,
+      "three": 28.68994536916523,
+      "ratio": 0.7248389726991467,
+      "ratios": [0.8055042454863021,0.588534725112011,0.761272682228347,0.43811846169748186,0.6363274840078528,0.9379715170332352,1.2253926366088088,0.6588931081765357],
+      "interval": [0.5926711069041531,0.8907576028784832]
+    },
+    "instances": {
+      "riffglass": 21.406106690013935,
+      "three": 63.2948196684696,
+      "ratio": 0.3381968192995327,
+      "ratios": [0.3980622142356827,0.2791713484074868,0.38417967055307906,0.22711946307413933,0.28058923872549685,0.3728985452146106,0.5680727530412195,0.296947695957021],
+      "interval": [0.2827058068757596,0.4108514319842259]
+    },
+    "first": {
+      "riffglass": 362.10985670019215,
+      "three": 714.8982634052546,
+      "ratio": 0.5065194241420653,
+      "ratios": [0.5355772869836551,0.45621761949359635,0.6273806741718655,0.48579828189350266,0.3806251176689459,0.38622940695246044,0.5303481856826602,0.7462488082351212],
+      "interval": [0.43824008964944716,0.5909220206036032]
+    },
+    "total": {
+      "riffglass": 384.8869551154327,
+      "three": 780.3749021072861,
+      "ratio": 0.4932077570358844,
+      "ratios": [0.5248859330121471,0.4413882772439309,0.6062979051293383,0.4574485751078413,0.3723791342125739,0.38781649199912976,0.5355294029482662,0.7045797874886612],
+      "interval": [0.4296965819208923,0.5697219477111335]
+    }
+  }
+}

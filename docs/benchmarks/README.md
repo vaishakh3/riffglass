@@ -62,15 +62,21 @@ Five poses per run check 34,848 deformed corners apiece against the Three.js ski
 
 Which part of the wait comes from rebuilding the model? Use `node benchmarks/shoal.mjs --instanced --startup --prepared --blocks 12 --out build/shoal-load`. Substitute `--packed` to run the mesh recipe in the browser with the same packed textures. The prepared version indexes vertices, stores shared skeletons once and inflates an immutable `input` in parallel with its textures. The control loads a GLB with Three.js r187 and sets up the instanced renderer above.
 
-These WebGL2 runs start after fetching assets, importing code and initializing the device. They include decoding the model, setting up 72 characters with distinct clocks, submitting the first 640 × 360 four-sample frame and waiting for `readPixels`. The first draw includes shader compilation and uploads. Each row alternates the starting engine across twelve fresh Chrome 159 processes on Linux with SwiftShader. Two consecutive processes form one ABBA block. Each column measures Riffglass / Three.js in ms, using geometric means over six pairs. Total times are computed per run before averaging. Payloads use gzip and exclude engine code.
+These WebGL2 runs start after fetching assets, importing code and initializing the device. They include decoding the model, setting up 72 characters with distinct clocks, submitting the first 640 × 360 four-sample frame and waiting for `readPixels`. The first draw includes shader compilation and uploads. The first four rows alternate the starting engine across twelve fresh Chrome 159 processes on Linux with SwiftShader. Later rows use sixteen (`--blocks 16`). Two consecutive processes form one ABBA block. Each column measures Riffglass / Three.js in ms, using geometric means over the paired blocks. Total times are computed per run before averaging. Payloads use gzip and exclude engine code.
 
 | Model and measurements | Payload in bytes | Decode | Decode + setup | First draw | Total | Total ratio [95%] |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Recipe](shoal-load-recipe.json) · `2d160ac` | 292,646 / 402,733 | 103.80 / 24.80 | 104.31 / 50.90 | 356.73 / 269.17 | 464.27 / 321.21 | 1.445 [1.273, 1.599] |
 | [Prepared](shoal-load-prepared.json) · `2d160ac` | 308,845 / 402,733 | 13.00 / 23.99 | 13.48 / 50.59 | 351.52 / 247.48 | 365.09 / 299.67 | 1.218 [1.063, 1.345] |
 | [Prepared, new sRGB filter](shoal-load-mips.json) · `4413f27` | 308,845 / 402,733 | 23.76 / 39.85 | 24.34 / 77.40 | 532.16 / 389.76 | 558.97 / 472.99 | 1.182 [1.013, 1.383] |
+| [Prepared + GPU buffers](shoal-load-buffers.json) · `78f705c` | 351,750 / 402,733 | 21.62 / 26.49 | 22.45 / 60.87 | 359.61 / 283.08 | 384.30 / 348.11 | 1.104 [1.029, 1.191] |
+| [Buffers, texture storage and shader queue](shoal-load-storage.json) · `db998ff`¹ | 351,750 / 402,733 | 18.41 / 27.97 | 19.04 / 61.12 | 315.83 / 283.35 | 335.55 / 349.11 | 0.961 [0.894, 1.029] |
 
-Compare within each row. The host slowed down for both engines on the third run. Preparing the model at build time brings decode and setup below the control, but all three totals miss the 0.90 target. The five Riffglass picture hashes match the animated WebGL2 run above in every case. These numbers measure a loaded scene's path to its first frame. Navigation and download still matter in a full game.
+¹ This row used the engine in `db998ff` with the benchmark in `78f705c`. The updated benchmark preloads the WebGPU shading module and labels the prepared model's extra buffers.
+
+Compare within each row. Both engines slowed down on the third run. Preparing the model, bounding each joint at rest and packing GPU attributes adds 59,104 compressed bytes over the recipe. It brings decode and setup below the control. Total WebGL2 time still misses 0.90 and the last interval includes a tie. The five Riffglass picture hashes match the animated WebGL2 run above in every case. Navigation and download still matter in a full game.
+
+[WebGPU, prepared with buffers](shoal-load-gpu.json) at `db998ff` uses `--prepared --instanced --startup --webgpu --blocks 16`. Both shading modules load before timing. This comparison waits for `onSubmittedWorkDone` on the two WebGPU queues. Riffglass / Three.js took **20.80 / 28.69 ms** to decode, **21.41 / 63.29 ms** through actor setup and **362.11 / 714.90 ms** for the first completed draw. Total **384.89 / 780.37 ms** gave a ratio of **0.493 [0.430, 0.570]**. All five pictures matched their earlier WebGPU hashes. This clears the 0.90 target for this scene on SwiftShader. Separate completion methods and driver stacks make comparisons across APIs unreliable.
 
 ## Atelier path tracing
 
