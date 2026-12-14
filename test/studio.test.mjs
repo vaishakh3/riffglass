@@ -303,8 +303,12 @@ test('works through editing, capture and event-frame preview in the browser', {
   await page.locator('#targets').getByRole('button', { name: 'GAME DockingBay' }).click();
   await page.getByText('Game target checked').waitFor();
   await page.getByAltText('DockingBay, initial view').waitFor();
+  const format = page.getByLabel('Take format');
+  assert.equal(await format.inputValue(), 'auto');
+  await format.selectOption('compact');
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await page.locator('#jobs').getByText('succeeded').waitFor();
+  assert.equal(JSON.parse(readFileSync(join(root, 'takes/final.take'))).format, 'riffglass.stage-take/3');
   // A trace of the same script lists what each tick changed, without a job.
   await page.getByRole('button', { name: 'Trace', exact: true }).click();
   const traceDialog = page.getByRole('dialog', { name: 'Trace of DockingBay' });
@@ -824,6 +828,7 @@ test('pages through a long trace and shows a failing step, with jobs off', {
   await page.locator('#targets').getByRole('button', { name: 'GAME DockingBay' }).click();
   await page.getByAltText('DockingBay, initial view').waitFor();
   // With jobs off, the trace and its script stay and the job buttons go.
+  assert.equal(await page.locator('#capture-field').isHidden(), true);
   assert.deepEqual(await page.locator('#job-primary, #job-capture').evaluateAll(buttons => buttons.map(button => button.hidden)), [true, true]);
   await page.getByLabel('Input script').fill('long.json');
   await page.getByRole('button', { name: 'Trace', exact: true }).click();

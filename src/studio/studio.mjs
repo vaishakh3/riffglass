@@ -880,6 +880,7 @@ function showInspector(clip) {
   // A rally game drives straight with no script; a grid or stage game always plays one.
   const rally = type === 'Game' && Boolean(targetInfo) && !(stage || grid);
   get('script-field').hidden = !(stage || grid || rally);
+  get('capture-field').hidden = !stage || !project.capabilities.runJobs;
   const script = get('script');
   // The project's scripts are offered under the field; a path can still be typed.
   if (!get('script-field').hidden) {
@@ -1776,6 +1777,7 @@ async function launchJob(kind) {
   if (!selected || actionPending) return;
   actionPending = true;
   const operation = { kind, target: selected.name };
+  if (kind === 'capture' && targetInfo?.stage && get('capture-profile').value === 'compact') operation.compact = true;
   if (kind === 'capture' && !get('script-field').hidden && (targetInfo?.grid || targetInfo?.stage || get('script').value.trim())) operation.input = get('script').value.trim();
   if (kind === 'render') Object.assign(operation, deliverySettings(), !get('loudness-field').hidden && get('loudness').value && { loudness: Number(get('loudness').value) });
   try {

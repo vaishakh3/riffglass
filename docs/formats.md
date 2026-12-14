@@ -137,7 +137,7 @@ The regular writer rounds coordinates to float32. Compact export and vertex colo
 
 ### Recording a stage
 
-The recorder chooses the first format that fits. The loader restores the same ordered list of full [transform channels](#stage-take-transforms) on every tick. It keeps clip clocks, shape weights, blends and local turns intact. Use the project loader before sampling.
+By default the recorder chooses the first format that fits. Add `--compact` to `riffglass capture` to request version 3 for an authored 3D game, even on a short run. This changes the file hash and storage cost. It preserves the replay commands, mesh coordinates, animation, events, textures and sound samples. Tiny scenes may grow slightly. The loader restores the same ordered list of full [transform channels](#stage-take-transforms) on every tick. It keeps clip clocks, shape weights, blends and local turns intact. Use the project loader before sampling.
 
 | File format | How poses are stored | Scene assets |
 | --- | --- | --- |

@@ -54,6 +54,7 @@ Options:
   --check                Check formatting, render settings, framing or credits without writes
   --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
+  --compact              Store a 3D game's take with shared poses and lossless asset compression
   --input <path>         Use a project-relative JSON input script for capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
   --count <number>       Set the number of images to import
@@ -127,7 +128,7 @@ try {
     allowPositionals: true,
     options: {
       project: { type: 'string', short: 'p' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-      version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' },
+      version: { type: 'boolean', short: 'v' }, out: { type: 'string' }, ticks: { type: 'string' }, compact: { type: 'boolean' },
       frame: { type: 'string' }, range: { type: 'string' }, shot: { type: 'string' }, portrait: { type: 'boolean' },
       size: { type: 'string' }, preset: { type: 'string' }, spatial: { type: 'string' }, temporal: { type: 'string' }, shutter: { type: 'string' },
       glb: { type: 'boolean' }, exr: { type: 'boolean' }, passes: { type: 'boolean' },
@@ -159,6 +160,7 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
+    if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
@@ -359,7 +361,7 @@ try {
         }
         case 'capture': {
           const result = capture(project, name, values.out ?? 'takes/final.take',
-            values.ticks === undefined ? undefined : Number(values.ticks), values.input);
+            values.ticks === undefined ? undefined : Number(values.ticks), values.input, { compact: values.compact });
           report(result, `${result.output} · ${result.events} events · ${result.ticks} ticks\nReplay ${result.replay}\nImmutable take ${result.object}`);
           break;
         }

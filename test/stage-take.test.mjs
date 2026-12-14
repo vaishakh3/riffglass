@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -39,6 +41,43 @@ export Walk to "walk.mp4" at 24fps
   writeFileSync(join(root, 'walk.json'), JSON.stringify({ commands: [{ ticks: 500, keys: [] }] }));
   return root;
 }
+
+test('unsupported compact CLI requests preserve the existing take', t => {
+  const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-compact-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'game');
+  mkdirSync(join(root, 'takes'), { recursive: true });
+  const path = join(root, 'takes', 'final.take');
+  writeFileSync(path, 'original recording');
+  const run = (...args) => spawnSync(process.execPath,
+    [cli, '--json', '--project', root, ...args, '--compact'], { encoding: 'utf8' });
+  const grid = run('capture', 'Switchyard', '--input', 'solve.json');
+  assert.equal(grid.status, 1, grid.stderr);
+  assert.equal(JSON.parse(grid.stderr).code, 'RG405');
+  assert.match(grid.stderr, /3D game/);
+  const misplaced = run('build', 'Switchyard');
+  assert.equal(misplaced.status, 2, misplaced.stderr);
+  assert.equal(JSON.parse(misplaced.stderr).code, 'RG000');
+  assert.equal(readFileSync(path, 'utf8'), 'original recording');
+});
+
+test('compact capture is opt-in, stable and restores the ordered stage exactly', t => {
+  const root = forest(t);
+  writeFileSync(join(root, 'walk.json'), JSON.stringify({ commands: [{ ticks: 30, keys: [] }] }));
+  const run = compact => capture(loadProject(root), 'Forest', 'takes/walk.take', undefined, 'walk.json', { compact });
+  const original = run(false);
+  const compact = run(true);
+  const raw = readFileSync(join(root, original.object));
+  const packed = readFileSync(join(root, compact.object));
+  assert.equal(JSON.parse(raw).format, 'riffglass.stage-take/1');
+  assert.equal(JSON.parse(packed).format, 'riffglass.stage-take/3');
+  assert.ok(packed.length < raw.length / 2);
+  assert.deepEqual(validateTake(JSON.parse(packed), compact.output), JSON.parse(raw));
+  assert.deepEqual(readFileSync(join(root, compact.replay)), readFileSync(join(root, original.replay)));
+  assert.equal(run(true).content, compact.content);
+  assert.equal(run(undefined).content, original.content);
+});
 
 test('a forest in a large stage recording persists once alongside the changing poses', t => {
   const root = forest(t);

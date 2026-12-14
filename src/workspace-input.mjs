@@ -73,7 +73,7 @@ export const jobInput = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ingest-sequence'), pattern: pathName.regex(/^(?!-)/).regex(sequencePattern),
     first: z.number().int().min(0).max(999_999_999).optional(), count: z.number().int().min(1).max(maxSequenceFrames),
     rate: z.string().refine(value => Boolean(sequenceRate(value)), 'Use a positive rational rate up to 120 fps.') }),
-  z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(),
+  z.strictObject({ kind: z.literal('capture'), target: targetName, path: capturePath.optional(), compact: z.boolean().optional(),
     ticks: z.number().int().min(1).max(72_000).optional(), input: pathName.regex(/^(?!-).+\.json$/).refine(relativePath, 'Expected a portable project-relative path.').optional() }),
   z.strictObject({ kind: z.literal('replay'), target: targetName, path: replayPath }),
   batchInput.extend({ kind: z.literal('render-batch') }),

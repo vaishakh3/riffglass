@@ -58,11 +58,14 @@ export function build(project, item) {
   return { ...result, cached: false };
 }
 
-export function capture(project, name, path, customTicks, inputPath) {
+export function capture(project, name, path, customTicks, inputPath, { compact = false } = {}) {
   if (!/^takes\/(?:[\w.-]+\/)*[\w.-]+\.take$/.test(path) || path.startsWith('takes/objects/')) {
     throw new Diagnostic('RG401', 'Choose a .take path inside takes/ outside the objects directory.');
   }
   const { value: game, evaluator, sounds } = project.game(name);
+  if (compact && game.kind !== 'stage') {
+    throw new Diagnostic('RG405', 'Compact capture requires an authored 3D game.');
+  }
   if (game.kind === 'grid' || game.kind === 'stage') {
     if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
       throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
@@ -73,7 +76,7 @@ export function capture(project, name, path, customTicks, inputPath) {
       throw new Diagnostic('RG405', 'This input recording belongs to a different game or build. Use the matching source and toolchain.');
     }
     const { take, replay } = recordAuthoredGame(game, evaluator, script?.commands, sounds);
-    return persistRecording(project, name, path, take, replay);
+    return persistRecording(project, name, path, take, replay, compact);
   }
   if (inputPath) {
     // A rally run driven by a script of held keys; without one the rover is driven straight at full throttle.
@@ -96,15 +99,15 @@ export function capture(project, name, path, customTicks, inputPath) {
   return { ...persistRecording(project, name, path, race.take(), race.replay()), finishTick: race.snapshot().finishTick };
 }
 
-function persistRecording(project, name, path, take, replay) {
-  // Preserve the bytes of every take that fits the original profile.
+function persistRecording(project, name, path, take, replay, compact = false) {
+  // Automatic capture preserves the bytes of each take that fits the original profile.
   let bytes;
   if (take.format === 'riffglass.stage-take/1') {
     const poses = take.samples.reduce((sum, frame) => sum + frame[2].length, 0);
-    if (take.scene.assets.length <= legacyStageAssets && poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
+    if (!compact && take.scene.assets.length <= legacyStageAssets && poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
     if (!bytes || Buffer.byteLength(bytes) > maximumTake) {
       const original = take;
-      take = packStageTake(original);
+      take = packStageTake(original, { indexed: compact });
       bytes = JSON.stringify(take) + '\n';
       if (take.format === compactStageFormat && Buffer.byteLength(bytes) > maximumTake) {
         take = packStageTake(original, { indexed: true });

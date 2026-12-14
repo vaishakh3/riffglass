@@ -30,6 +30,8 @@ node ../../../bin/riffglass.mjs render Afterglow --audio-only --stems
 node ../../../bin/riffglass.mjs render Afterglow --shot tongues --renderer webgl --preset proxy
 ```
 
+Add `--compact` to `capture` for a smaller take. At 432 ticks the reference performance went from 16,677,204 to 10,284,456 bytes, a 38% saving. Decoding restored the complete take byte for byte. Playing those notes on the same ticks with number keys or phone taps produced the same recording.
+
 For the full 1080p film, install FFmpeg and Chromium, then run
 
 ```sh

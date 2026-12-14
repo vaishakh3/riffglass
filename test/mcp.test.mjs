@@ -435,8 +435,9 @@ test('meters and delivers a named effects stem for a recorded game through MCP',
   const directory = workspace(t, 'stage');
   const { client, call, success, close } = await connect(modern, directory, '--allow-jobs');
   try {
-    const recording = await success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json' } });
+    const recording = await success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json', compact: true } });
     assert.equal((await success('job_wait', { id: recording.id })).status, 'succeeded');
+    assert.equal(JSON.parse(readFileSync(join(directory, 'takes/final.take'))).format, 'riffglass.stage-take/3');
     const target = 'DockReview';
     const { fingerprint, audioBuses } = await success('check', { target });
     assert.deepEqual(audioBuses, [{ name: 'effects', gain: 1, pan: 0 }]);

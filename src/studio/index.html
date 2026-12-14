@@ -155,6 +155,12 @@
     </section>
     <div id="job-actions" class="job-actions" hidden>
       <label id="script-field" hidden for="script">Input script<input id="script" value="solve.json" autocomplete="off" list="scripts"><datalist id="scripts"></datalist></label>
+      <label id="capture-field" hidden for="capture-profile">Take format
+        <select id="capture-profile">
+          <option value="auto">Automatic</option>
+          <option value="compact">Compact · lossless</option>
+        </select>
+      </label>
       <div id="render-field" hidden>
         <label for="render-profile">Delivery</label>
         <select id="render-profile" aria-describedby="render-estimate">

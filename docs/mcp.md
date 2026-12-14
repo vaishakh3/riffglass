@@ -95,6 +95,7 @@ Call `riffglass_job_start` with one of these operation shapes.
 {"operation":{"kind":"capture","target":"TimeTrial3D"}}
 {"operation":{"kind":"capture","target":"TimeTrial3D","input":"drive.json"}}
 {"operation":{"kind":"capture","target":"Switchyard","input":"solve.json"}}
+{"operation":{"kind":"capture","target":"DockingBay","input":"solve.json","compact":true}}
 {"operation":{"kind":"render","target":"Solstice","shot":"blossom","preset":"proxy","exr":true,"passes":true,"temporal":8,"shutter":82}}
 {"operation":{"kind":"render","target":"CheckpointShot","range":[29,32],"pngOnly":true}}
 {"operation":{"kind":"render","target":"Solstice","shot":"blossom","preset":"proxy","exr":true,"passes":true,"temporal":8,"shutter":82}}
@@ -114,7 +115,7 @@ Read the returned `id` with `riffglass_job_status` or `riffglass_job_wait`. Wait
 
 Media import returns a content-addressed object path and hash. Declare it with `input reel: Media = mediaFile("media/objects/…")`, check the target, and preview frames with the read-only tools. An image-sequence clip reports its original numbering and exact playback rate during inspection. A direct preview of the clip reports the sampled filename number as `sourceImage`. [Media profile](media.md)
 
-Use a player's `session.inputs.json` in place of `solve.json` in a capture operation to bake a live grid or 3D session. Place the export inside the active project and use the same game build that recorded it. [Recording and replay contract](language.md#game-controls-and-live-recordings)
+Use `compact: true` for an authored 3D game to force [version 3](formats.md#recording-a-stage) with indexed poses and lossless asset compression. Use a player's `session.inputs.json` in place of `solve.json` in a capture operation to bake a live grid or 3D session. Place the export inside the active project and use the same game build that recorded it. [Recording and replay contract](language.md#game-controls-and-live-recordings)
 
 Check `CheckpointRefresh` after a Rover Rally capture to read the affected binding, rig, sockets, pose channels, and recorded game version in the take segment. The segment also reports `cameraSocket` when its follow camera names a socket. A rig mismatch returns a source diagnostic through the check, preview, and delivery tools. [Appearance rebind syntax](language.md#replace-appearance-in-a-take)
 
