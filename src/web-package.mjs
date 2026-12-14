@@ -95,6 +95,7 @@ const operations = {
   'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
+  'skin-motion.mjs': ['playing'],
   'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
   'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],
 };
@@ -130,7 +131,8 @@ export function createWebPackage(read, core, deflate) {
     // An imported model's images are written once each and handed back to its parts as the page starts; a model
     // split into several parts would otherwise carry a copy of every image in each of them.
     const bank = [...meshes];
-    const shared = core.packTextureMeshes(bank.map(([, mesh]) => mesh));
+    const shared = core.packTextureMeshes(bank.map(([, mesh]) => mesh[0]?.skin && mesh.length > 1 ?
+      mesh.map((part, i) => i && part.skin === mesh[0].skin ? { ...part, skin: 0 } : part) : mesh));
     const named = [...textures];
     const images = [...named.map(([, image]) => image), ...shared.textures ?? []].map(image => packImage(image, deflate));
     const assets = `named.map(([path], at) => [path, images[at]]), models`;
@@ -138,16 +140,20 @@ export function createWebPackage(read, core, deflate) {
   const synthesizeSound = ${synthesizeSound};
   images = await (${openImages})(images);
   const by = new Map(images.slice(named.length).map(image => [image.id, image]));
-  for (const [, parts] of models) for (const part of parts) for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
+  for (const [, parts] of models) for (const part of parts) {
+    if (part.skin === 0) part.skin = parts[0].skin;
+    for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
+  }
   ${start}
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
     const uses = list => !list || !plan.usedNames || list.some(name => plan.usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
+    if (value.kind === 'stage') tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
-      const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}, undefined, runtime.fieldTools), ${createStageRenderer}` : 'undefined, undefined';
+      const renderer = value.kind === 'stage' ? `createGraphics(undefined, ${skyTable()}, undefined, runtime.fieldTools), ${createStageRenderer}` : 'undefined, undefined';
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';
@@ -156,7 +162,8 @@ export function createWebPackage(read, core, deflate) {
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
         .replace('<!-- RIFFGLASS_PRESENTATION -->', () => read('./game-title.html')) : authoredShell;
       return credited(shell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`const runtime = ${runtime};
+        withAssets(`${value.kind === 'stage' ? `const createGraphics = ${createGraphics};` : ''}
+const runtime = ${runtime};
 (${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;

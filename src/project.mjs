@@ -289,7 +289,7 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && !(part.mirror && part.material?.glass) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.tangents === undefined || part.kind === 'solid' && !part.skin && !part.shapes) &&
+    (part.tangents === undefined || part.kind === 'solid' && !part.shapes) &&
     (part.shapes === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && (part !== parts[0] && part.skin === parts[0].skin || validSkin(part.skin))) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)) && validLayouts(part));

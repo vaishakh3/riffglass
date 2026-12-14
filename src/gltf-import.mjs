@@ -525,8 +525,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const coordinates = readLayout(layout);
         const extra = sets.length === 2 ? readLayout(sets[1]) : undefined;
         const uvs = coordinates && [], uvs1 = extra && [];
-        // Stored normals are kept where the file has no skin and no morph targets; a posed or shaped surface turns.
-        const stored = primitive.attributes.NORMAL === undefined || rig || primitive.targets !== undefined ? undefined :
+        // A skin turns the original basis with the joints. Morph targets
+        // still reconstruct their shading from their changed positions.
+        const stored = primitive.attributes.NORMAL === undefined || (!rig && primitive.targets !== undefined) ? undefined :
           read(primitive.attributes.NORMAL, 'VEC3', [5126], 'normals');
         if (stored && stored.length !== count * 3) fail('The GLB normals do not match its vertices.');
         const leans = stored && [];
@@ -631,7 +632,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const product = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
         const cofactors = [product(axes[1], axes[2]), product(axes[2], axes[0]), product(axes[0], axes[1])];
         const turnRows = [0, 1, 2].map(row => cofactors.map(column => column[row] * Math.sign(determinant || 1)));
-        let curved = false;
+        let curved = Boolean(stored && rig);
         const polygons = [];
         for (let at = 0; at < indices.length; at += 3) {
           const picked = indices.slice(at, at + 3);

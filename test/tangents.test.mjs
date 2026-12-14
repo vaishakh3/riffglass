@@ -123,3 +123,30 @@ test('a recorded mesh validates tangent counts and finite unit directions before
     assert.throws(() => validateTake(damaged, 'Bad.take'), { code: 'RG305', message: /stage mesh/ });
   }
 });
+
+test('a turning skin keeps the imported tangent and normal map in software, GLB and path tracing', async () => {
+  const skin = { joints: [{ name: 'root', at: [0, 0, 0] }], blend: 0, clips: [
+    { name: 'turn', loop: false, duration: 2, keys: [
+      { joint: 'root', time: 0, angles: [0, 0, 0] }, { joint: 'root', time: 1, angles: [0, 0, 90] },
+      { joint: 'root', time: 2, angles: [0, 0, 90] },
+    ] },
+  ] };
+  const bytes = encoded([{ ...quad(), skin }]);
+  const { issues } = await validator.validateBytes(bytes);
+  assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+  const source = imported(bytes, `scene3d([object3d("panel", model, point3(0m, 0m, 0m)).playing("turn")],
+    orthographic(point3(0m, 0m, 3m), point3(0m, 0m, 0m), 2.4m))`);
+  const posed = at => core.sampleScene(source, core.decimal(at)).objects[0].mesh;
+  const before = posed(0), after = posed(1);
+  nearVector(before[0].tangents[0][0], [0, 1, 0, 1]);
+  nearVector(posed(0.5)[0].tangents[0][0], [-Math.SQRT1_2, Math.SQRT1_2, 0, 1]);
+  nearVector(after[0].tangents[0][0], [-1, 0, 0, 1]);
+  nearVector(after[0].normals[0][0], [0, 0, 1]);
+  nearVector(imported(encoded(after))[0].tangents[0][0], [-1, 0, 0, 1]);
+  for (const tracing of [undefined, { samples: 2, bounces: 1, seed: 1, clamp: 0 }]) {
+    const bright = center(scene(before), tracing);
+    const turned = center(scene(after), tracing);
+    const left = center(scene(after, [-0.8, 0, 0.6]), tracing);
+    assert.ok(bright > turned + 50 && Math.abs(bright - left) <= 1, `${bright} ${turned} ${left}`);
+  }
+});

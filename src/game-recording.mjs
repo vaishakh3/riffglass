@@ -44,7 +44,7 @@ const tickJson = (_, value) => typeof value === 'bigint' ? value.toString() : va
 
 export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false, bakeActors = legacy) {
   const endTick = validateCommands(commands);
-  const world = core.makeAuthoredGame(game, evaluator);
+  const world = core.makeAuthoredGame(game, evaluator, undefined, bakeActors);
   const stage = game.kind === 'stage';
   // Record each immutable mesh once, then every tick's compact draw inputs. The IDs of
   // textures and sky images are already SHA-256 digests of their dimensions and bytes.

@@ -478,7 +478,8 @@ test('records a skinned clip once and can still verify baked pose checkpoints fo
   const before = read(old.take), after = read(take);
   for (const time of [0, 1.2, 0.76, 0.1, 0.25, 0.041]) {
     const pose = film => at(film, time).objects.find(object => object.id === 'crane').mesh;
-    assert.deepEqual(pose(after), pose(before));
+    // The newer playback also deforms the rest-pose normals.
+    assert.deepEqual(pose(after).map(({ normals, ...part }) => part), pose(before));
   }
   for (const bad of [{ clip: 'other', from: '0' }, { clip: 'wave', from: '1/0' },
     { clip: 'wave', from: '0', bad: true }, { clip: 'wave', from: 0 }, {}]) {

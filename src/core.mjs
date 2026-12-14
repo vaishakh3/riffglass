@@ -6,6 +6,8 @@ import * as csg from './csg.mjs';
 import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
+import { createGraphics } from './graphics.mjs';
+import { createSkinMotion } from './skin-motion.mjs';
 import * as baking from './bake.mjs';
 import * as terrain from './terrain.mjs';
 import * as waving from './waves.mjs';
@@ -14,10 +16,11 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
+  'skin-motion.mjs': ['createSkinMotion'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, createGraphics }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -406,6 +409,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   // A playing object shows its skinned mesh bent at the scene time; equal times share one mesh so renderers can reuse it.
+  const actorAt = tools.createSkinMotion?.({ createGraphics: tools.createGraphics, weights, skinPoint, solid,
+    sampleMotion, jointTransforms, rigTransforms, triangleCount });
   const played = new WeakMap();
   function playbackPose(mesh, { clip: name, from }, time) {
     const clip = mesh[0].skin.clips.find(entry => entry.name === name);
@@ -414,7 +419,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
     return { clip, seconds };
   }
-  function playedMesh(mesh, { clip, seconds }) {
+  function playedMesh(mesh, { clip, seconds, pose }) {
+    if (pose) return pose.mesh;
+    // Pre-trajectory and trajectory/1 replay digests use the old baked geometry.
     const { joints, blend } = mesh[0].skin;
     const name = clip.name;
     if (!played.has(mesh)) played.set(mesh, new Map());
@@ -715,7 +722,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
-  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false) {
+  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false, legacy = false) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
@@ -763,7 +770,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (posesOnly) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       const playback = node.play && playbackPose(node.mesh, node.play, time);
-      const actor = playback && !animated && { rest: node.mesh, from: node.play.from, ...playback };
+      const actor = playback && !animated && (legacy ? { rest: node.mesh, ...playback } : actorAt(node.mesh, playback, node.play.from));
       let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
       if (node.detail && view.mode === 'perspective') {
@@ -2401,7 +2408,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'skinned': {
           if (!Number.isFinite(b) || b < 0 || b > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
           const skin = { joints: a.joints, blend: b, clips: [] };
-          return transformed(target, point => point).map(part => ({ ...part, skin }));
+          return transformed(target, point => point, true, normal => normal).map(part => ({ ...part, skin }));
         }
         case 'withShapeClip': {
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A clip name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
@@ -3193,7 +3200,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     };
   }
 
-  function makeAuthoredGame(game, evaluator, saved) {
+  function makeAuthoredGame(game, evaluator, saved, legacy = false) {
     const stage = game.kind === 'stage';
     if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
     if (!stage && (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64)) {
@@ -3211,7 +3218,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
     function draw(state, time) {
       const layout = evaluator.layout(game.draw, state);
-      if (stage) return { scene: sampleScene(layout, time), ...overlay(state) };
+      if (stage) return { scene: sampleScene(layout, time, undefined, undefined, false, false, legacy), ...overlay(state) };
       const tiles = layout;
       if (tiles.length > 8_192 || tiles.some(({ x, y }) => x < 0 || x >= game.width || y < 0 || y >= game.height)) {
         fault('RG302', 'A grid frame must contain at most 8192 tiles inside the board.');
@@ -3813,7 +3820,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
               const from = fraction(n, d);
               const clock = clip.interpolation ? takeTime : tickTime(take.startTick + index, take.tickRate);
               playback = playbackPose(rest, { clip: amounts.clip, from }, clock);
-              if (!animated) actor = { rest, from, ...playback };
+              if (!animated) actor = actorAt(rest, playback, from);
             }
             const waved = !shaped && rest.some(part => part.waves);
             const mesh = animated ? rest : shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
