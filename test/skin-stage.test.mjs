@@ -189,6 +189,25 @@ for (const backend of ['webgl', 'webgpu']) {
         amounts: morph?.amounts, transforms: actor?.drawPose.transforms };
     }) }));
     assert.equal(meshes.length, 4);
+
+    // Reproduce the same shot with the final weight in lane four or
+    // eight. The jaw moves before skinning and the fin turns its normal.
+    // Both lighting and shadows must match the ungrouped target table.
+    const remap = new Map();
+    const trial = scenes[1];
+    scenes.push({ ...trial, objects: trial.objects.map(object => {
+      if (!object.amounts) return object;
+      const { index, amounts } = object;
+      const count = object.transforms ? 8 : 4;
+      const last = meshes[index][0].shapes.at(-1).name;
+      if (!remap.has(index)) {
+        remap.set(index, meshes.length);
+        meshes.push(meshes[index].map(part => ({ ...part, shapes: Array.from({ length: count }, (_, i) =>
+          i < part.shapes.length ? part.shapes[i] : { ...part.shapes.at(-1), name: 'copy-' + i }) })));
+      }
+      return { ...object, index: remap.get(index),
+        amounts: amounts.map(([id, weight]) => [id === last ? 'copy-' + (count - 1) : id, weight]) };
+    }) });
     const results = await page.evaluate(async ({ scenes, meshes }) => {
       const renderer = await window.renderer, results = [];
       for (const scene of scenes) {
@@ -229,6 +248,9 @@ for (const backend of ['webgl', 'webgpu']) {
     assert.notEqual(results[5].png, results[6].png);
     assert.equal(results[6].png, results[7].png);
     assert.equal(results[0].png, results[8].png);
+    assert.equal(results[9].stats.morphTargets, 12);
+    assert.equal(results[9].stats.morphBytes, 24 * (4 + 2) * 48);
+    assert.equal(results[9].png, results[1].png);
     for (const i of [0, 1, 3, 5, 6]) check(t, Buffer.from(results[i].png, 'base64'), frames[i]);
   });
 

@@ -51,13 +51,25 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
     return layouts.get(mesh);
   }
 
-  // Pack one matrix per target and vertex. The three columns are
-  // displacements of position, normal and tangent. Missing attributes
-  // and targets on other material groups contribute zero.
+  // For a single offset, the columns of a matrix hold position, normal
+  // and tangent. For larger sets transpose the table when it saves space.
+  // Each matrix then maps four weights to one XYZ vector. Zero padding
+  // handles partial groups and missing target channels across parts.
   function prepare(base, { names, size }, rigid) {
     if (prepared.has(base)) return prepared.get(base);
     const geometry = rigid ? base.map(part => ({ ...part, bind: faces(part).map(face => face.points.map(() => fixed)) })) : base;
-    const deltas = new Float32Array(size * 12), stride = names.length * 12;
+    const groups = Math.ceil(names.length / 4);
+    let axes = 1;
+    for (const part of base) for (const target of part.shapes ?? []) {
+      if (target.tangentDeltas) axes = 3;
+      else if (target.normalDeltas && axes < 2) axes = 2;
+    }
+    if (names.length <= 2 || groups * axes >= names.length) axes = 0;
+    const stride = 12 * (axes ? groups * axes : names.length);
+    const deltas = new Float32Array(size / names.length * stride);
+    function write(offset, vector, step) {
+      for (let k = 0; k < 3; k++) deltas[offset + k * step] = vector[k];
+    }
     const boxes = skinBoxes(geometry), ranges = boxes.map(() => names.map(() =>
       [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]));
     const zero = [0, 0, 0];
@@ -66,12 +78,14 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
       deltas, stride,
       part(part) { targets = names.map(name => part.shapes?.find(s => s.name === name)); },
       corner(face, corner, links) {
-        for (let i = 0; i < targets.length; i++, at += 12) {
+        for (let i = 0; i < targets.length; i++) {
           const target = targets[i], move = target?.moves[face][corner] ?? zero;
           if (target) {
-            deltas.set(move, at);
-            if (target.normalDeltas) deltas.set(target.normalDeltas[face][corner], at + 4);
-            if (target.tangentDeltas) deltas.set(target.tangentDeltas[face][corner], at + 8);
+            const offset = at + (axes ? (i >> 2) * axes * 12 + (i & 3) : i * 12);
+            const step = axes ? 4 : 1, next = axes ? 12 : 4;
+            write(offset, move, step);
+            if (target.normalDeltas) write(offset + next, target.normalDeltas[face][corner], step);
+            if (target.tangentDeltas) write(offset + 2 * next, target.tangentDeltas[face][corner], step);
           }
           for (const [joint, weight] of links) if (weight) {
             const bounds = ranges[joint][i];
@@ -81,12 +95,14 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
             }
           }
         }
+        at += stride;
       },
     }), rigid);
     const table = deltas.slice(0, data.vertices.length / data.stride * stride);
     if (!table.every(Number.isFinite)) throw new Error('A shape offset is outside the renderer range.');
-    const drawMesh = Object.defineProperty(geometry.slice(), 'skinBuffers', { value: { ...data, morphed: true } });
-    const entry = { table, boxes, ranges, drawMesh };
+    const buffers = { ...data, morphed: true, morphAxes: axes, morphGroups: axes ? groups : 0 };
+    const drawMesh = Object.defineProperty(geometry.slice(), 'skinBuffers', { value: buffers });
+    const entry = { table, boxes, ranges, drawMesh, axes };
     prepared.set(base, entry);
     return entry;
   }
@@ -162,6 +178,7 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         // A shape without a rig uses the identity only to bound it on
         // the CPU. It has no joint attributes or joint rows on the GPU.
         header[10] = motion ? 0 : 1;
+        header[11] = entry.axes;
         pose = { header, rigid: !motion, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
           rows: motion ? skinRows(motion) : identity };
         matches.set(id, pose);

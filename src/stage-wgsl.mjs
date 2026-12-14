@@ -1,6 +1,6 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, rigid = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, morphAxes = 0, morphGroups = 0, rigid = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, linearDisplay = false, compactColor = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
@@ -78,13 +78,18 @@ fn deform(c: Corner) -> Corner {
   var v = c;
   ${morphed ? `let base = u32(-c.base) - 1u;
   let info = palette[base - 1u];
-  let count = u32(info[2].y);
-  let first = u32(info[2].x) + c.vertex * count;
   var shift: mat3x4f;
+  ${morphAxes ? `let first = u32(info[2].x) + c.vertex * ${morphAxes * morphGroups}u;
+  ${Array.from({ length: morphAxes }, (_, axis) => {
+    const terms = Array.from({ length: morphGroups }, (_, group) =>
+      `info[${group}] * palette[first + ${group * morphAxes + axis}u]`);
+    return `shift[${axis}] = vec4f(${terms.join(' + ')}, 0.0);`;
+  }).join('\n  ')}` : `let count = u32(info[2].y);
+  let first = u32(info[2].x) + c.vertex * count;
   for (var i = 0u; i < count; i++) {
     let weight = info[i >> 2u][i & 3u];
     if (weight != 0.0) { shift += palette[first + i] * weight; }
-  }
+  }`}
   v.position += shift[0].xyz;
   v.normal = changedAxis(c.normal, shift[1].xyz);
   ${tangentData ? 'v.tangent = vec4f(changedAxis(c.tangent.xyz, shift[2].xyz), c.tangent.w);' : ''}`

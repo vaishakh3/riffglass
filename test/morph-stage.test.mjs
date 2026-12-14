@@ -123,12 +123,57 @@ test('indices split coincident rest corners if even the eighth displacement diff
   const frame = pack([object]);
   const { indices } = graphics.skinBuffers(frame.objects[0].mesh);
   assert.deepEqual([...indices], [0, 1, 2, 3, 1, 2]);
-  assert.equal(frame.morphs.morphBytes, 4 * 8 * 48);
-  assert.equal(frame.data[12 * (indices[3] * 8 + 7) + 2], 1);
-  assert.equal(frame.data[12 * 4 * 8 + 7], Math.fround(-0.6));
+  // Two groups of four weights per corner. The last lane in the
+  // Z column of the second group is the only nonzero displacement.
+  assert.equal(frame.morphs.morphBytes, 4 * 2 * 48);
+  assert.equal(frame.data[12 * (indices[3] * 2 + 1) + 11], 1);
+  assert.equal(frame.data[12 * 4 * 2 + 7], Math.fround(-0.6));
   const held = pack([object, object]);
   assert.equal(held.objects[0].jointBase, held.objects[1].jointBase);
   assert.equal(held.bytes, 0);
+});
+
+test('a four-weight dot product per attribute preserves all offset components and pads partial groups', () => {
+  const triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+  const normals = triangle.map(() => [0, 0, 1]);
+  const tangents = triangle.map(() => [1, 0, 0, 1]);
+  const columns = ['moves', 'normalDeltas', 'tangentDeltas'];
+  for (let count = 1; count <= 8; count++) for (let axes = 1; axes <= 3; axes++) {
+    const shapes = Array.from({ length: count }, (_, i) => {
+      const shape = { name: 'target-' + i };
+      for (let field = 0; field < axes; field++) {
+        shape[columns[field]] = [triangle.map((_, v) =>
+          [0, 1, 2].map(k => (1000 * (i + 1) + 100 * field + 10 * v + k) / 16384))];
+      }
+      return shape;
+    });
+    const rest = [{ kind: 'solid', color: '#ffc37d', center: [0, 0, 0], size: [1, 1, 0.01],
+      polygons: [triangle], normals: [normals], tangents: [tangents], shapes }];
+    const amounts = shapes.map(({ name }, i) => [name, i % 2 ? (i + 1) / 4 : -(i + 1) / 8]);
+    const frame = graphics.stageSkins()([{ position: [0, 0, 0], yaw: 0, scale: 1, morph: { rest, amounts } }]);
+    const { indices, morphAxes, morphGroups } = graphics.skinBuffers(frame.objects[0].mesh);
+    const rows = morphAxes ? morphAxes * morphGroups : count;
+    assert.ok(rows <= count);
+    assert.equal(frame.morphs.morphBytes, 3 * rows * 48);
+    assert.equal(frame.data[3 * rows * 12 + 11], morphAxes);
+    if (!morphAxes) continue;
+    assert.equal(morphAxes, axes);
+    assert.equal(morphGroups, Math.ceil(count / 4));
+    const base = 3 * rows * 12;
+    for (const [v, corner] of indices.entries()) for (let field = 0; field < axes; field++) {
+      for (let k = 0; k < 3; k++) {
+        let computed = 0, expected = 0;
+        for (let i = 0; i < morphGroups * 4; i++) {
+          const record = corner * rows + Math.floor(i / 4) * axes + field;
+          const d = frame.data[record * 12 + k * 4 + i % 4];
+          if (i < count) expected += shapes[i][columns[field]][0][v][k] * amounts[i][1];
+          else assert.equal(d, 0);
+          computed += frame.data[base + i] * d;
+        }
+        assert.equal(computed, expected);
+      }
+    }
+  }
 });
 
 test('depth probes follow the same shapes before joint and instance rotations', () => {

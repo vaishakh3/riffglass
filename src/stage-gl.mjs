@@ -20,8 +20,23 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       mat3x4 info = rows(-int(jointBase) - 2);
       jointed = info[2].z == 0.0;
       int count = int(info[2].y);
-      int first = int(info[2].x) + gl_VertexID * count;
+      int axes = int(info[2].w);
       mat3x4 shift = mat3x4(0.0);
+      if (axes > 0) {
+        int groups = (count + 3) >> 2;
+        int address = int(info[2].x) + gl_VertexID * axes * groups;
+        shift[0].xyz = info[0] * rows(address);
+        if (axes > 1) shift[1].xyz = info[0] * rows(address + 1);
+        if (axes > 2) shift[2].xyz = info[0] * rows(address + 2);
+        if (groups > 1) {
+          address += axes;
+          shift[0].xyz += info[1] * rows(address);
+          if (axes > 1) shift[1].xyz += info[1] * rows(address + 1);
+          if (axes > 2) shift[2].xyz += info[1] * rows(address + 2);
+        }
+        return shift;
+      }
+      int first = int(info[2].x) + gl_VertexID * count;
       for (int i = 0; i < count; i++) {
         float weight = info[i >> 2][i & 3];
         if (weight != 0.0) shift += rows(first + i) * weight;
