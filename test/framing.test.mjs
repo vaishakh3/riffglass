@@ -11,6 +11,7 @@ import { compile } from '../src/compiler.mjs';
 import { framingText } from '../src/framing.mjs';
 import { core } from '../src/project.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
+import { voice } from './fixtures/expressions.mjs';
 import { positionRays } from '../src/ray-poses.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -159,6 +160,56 @@ test('CLI framing is read-only and --check fails on flagged samples while preser
   assert.equal(existsSync(join(root, 'build')), false);
 });
 
+
+test('ray refits apply shape tracks before skinning, keep pose matrices separate and never read baked normals', () => {
+  const { declarations } = compile('faces.rg', () => `
+const puppet = ${voice}
+const mask = box(1m, 0.4m, 0.5m).withShape("slide", box(0.3m, 1m, 0.5m).at(0.3m, 0m, 0m)).morphNormals()
+const frames = scene3d([
+    object3d("call", puppet, point3(-1m, 0m, 0m), roll = 21deg).playing("call"),
+    object3d("smile", puppet, point3(0m, 0m, 0m)).playing("call", 125ms)
+        .shaping("wide", [shapeKey(0s, -0.2), shapeKey(2s, 1)]).crossfade("rest", 1s, 500ms),
+    object3d("mask", mask, point3(1m, 0m, 0m), yaw = 19deg)
+        .shaping("slide", [shapeKey(0s, 0), shapeKey(2s, 1.4)]),
+    object3d("copy", puppet, point3(2m, 0m, 0m)).playing("call")
+], perspective(point3(0m, 0m, 5m), point3(0m, 0m, 0m), 45deg))
+`);
+  const scene = core.createEvaluator([...declarations]).evaluate('faces.rg#frames');
+  const rays = positionRays(graphics.faces);
+  const samples = [0, 0.5, 0.3, 1, 1.42, 1.5, 1.75, 1.01, 0].map(t => {
+    const time = core.decimal(t);
+    const direct = core.sampleScene(scene, time);
+    const safe = direct.objects.map(object => {
+      const { rest, amounts } = object.morph;
+      return Object.create(object, { morph: { value: {
+        rest, amounts, get mesh() { throw new Error('baked the full mesh'); },
+      } } });
+    });
+    const quick = rays(safe);
+    assert.equal(quick.instances[0].mesh, quick.instances[3].mesh);
+    return [quick, rayScene(core.sampleScene(scene, time).objects, graphics.faces, new WeakMap(), false)];
+  });
+  let count = 0;
+  for (const [quick, reference] of samples) for (let i = 0; i < quick.instances.length; i++) {
+    const actual = quick.instances[i].mesh.data, expected = reference.instances[i].mesh.data;
+    assert.equal(actual.length, expected.length);
+    for (let j = 0; j < actual.length; j++) {
+      assert.ok(Math.abs(actual[j] - expected[j]) < 1e-12);
+      count++;
+    }
+  }
+  assert.equal(count, 9 * 4 * 12 * 9);
+});
+
+test('coincident rest vertices can separate at a morph seam', () => {
+  const a = [0, 0, 0], b = [1, 0, 0], c = [0, 1, 0], d = [-1, 0, 0];
+  const rest = [{ kind: 'solid', center: a, size: [2, 1, 1], polygons: [[a, b, c], [a, c, d]],
+    shapes: [{ name: 'lift', moves: [[a, a, a], [[0, 0, 1], a, a]] }] }];
+  const instance = { position: a, yaw: 0, scale: 1, morph: { rest, amounts: [['lift', 0.75]] } };
+  const { mesh } = positionRays(graphics.faces)([instance]).instances[0];
+  assert.equal(mesh.data[2], 0);
+  assert.equal(mesh.data[11], 0.75);
+});
 
 test('refit keeps shared poses and earlier frames intact and hits the same triangles as individually bent meshes', () => {
   const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');

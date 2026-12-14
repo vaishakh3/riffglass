@@ -4,21 +4,29 @@
 import { skinPoint } from './skeleton.mjs';
 import { rayGeometry, rayInstances } from './ray-scene.mjs';
 
-function bind(mesh, faces) {
+// A shape moves a point in bind space. The rest hierarchy, fan indices
+// and skin weights survive even a large move across a joint boundary.
+// Corners sharing a position can differ in any of the displacement fields.
+function bind(mesh, faces, shaped = false) {
   const { nodes, order } = rayGeometry(mesh, faces);
-  const points = [], weights = [], indices = new Uint32Array(order.length * 3);
+  const points = [], weights = [], indices = new Uint32Array(order.length * 3), parts = [];
   const unique = new Map();
   let cursor = 0;
   for (const part of mesh) {
+    const shapes = shaped && part.shapes;
+    const first = points.length;
+    const offsets = shapes && new Map(shapes.map(s => [s.name, []]));
+    if (shaped) unique.clear();
     for (const [face, polygon] of faces(part).entries()) {
       const corners = polygon.points.map((point, corner) => {
-        // Different influence weights can split coincident vertices at a seam.
-        const bind = part.bind[face][corner];
-        const key = point.join(',') + '/' + bind.join(',');
+        const links = part.bind?.[face][corner];
+        let key = point.join(',') + '/' + (links?.join(',') ?? '');
+        if (shapes) for (const shape of shapes) key += '/' + shape.moves[face][corner].join(',');
         if (!unique.has(key)) {
           unique.set(key, points.length);
           points.push(point);
-          weights.push(bind);
+          weights.push(links);
+          if (shapes) for (const shape of shapes) offsets.get(shape.name).push(shape.moves[face][corner]);
         }
         return unique.get(key);
       });
@@ -28,13 +36,43 @@ function bind(mesh, faces) {
         indices[cursor++] = corners[i + 1];
       }
     }
+    if (shapes) parts.push({ first, end: points.length, offsets });
   }
-  return { nodes, order, points, weights, indices };
+  return { nodes, order, points, weights, indices, parts };
 }
 
-function refit(rest, transforms) {
-  const { order, indices, points, weights } = rest;
-  const vertices = points.map((point, i) => skinPoint(point, weights[i], transforms));
+function movedPoints({ points, parts }, amounts) {
+  const out = points.slice();
+  for (const { first, end, offsets } of parts) {
+    const active = [];
+    for (const [name, amount] of amounts) if (amount && offsets.has(name)) active.push([offsets.get(name), amount]);
+    if (!active.length) continue;
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (let i = first; i < end; i++) {
+      const p = out[i] = points[i].slice();
+      for (let k = 0; k < active.length; k++) {
+        const change = active[k][0][i - first], weight = active[k][1];
+        for (let axis = 0; axis < 3; axis++) p[axis] += change[axis] * weight;
+      }
+      for (let axis = 0; axis < 3; axis++) {
+        low[axis] = Math.min(low[axis], p[axis]);
+        high[axis] = Math.max(high[axis], p[axis]);
+      }
+    }
+    // Match solid()'s local coordinates and rounding before skinning.
+    // Let the ordinary mesh builder report its own dimension diagnostic.
+    for (let axis = 0; axis < 3; axis++) {
+      const center = (high[axis] + low[axis]) / 2;
+      if (!(high[axis] - low[axis] <= 1000 && Math.abs(center) <= 10000)) return;
+      for (let i = first; i < end; i++) out[i][axis] = (out[i][axis] - center) + center;
+    }
+  }
+  return out;
+}
+
+function refit(rest, transforms, points = rest.points) {
+  const { order, indices, weights } = rest;
+  const vertices = transforms ? points.map((point, i) => skinPoint(point, weights[i], transforms)) : points;
   const data = new Float64Array(9 * order.length);
   const nodes = rest.nodes.slice();
   // The builder writes every parent before both children.
@@ -72,8 +110,30 @@ function refit(rest, transforms) {
 
 export function positionRays(faces) {
   const meshes = new WeakMap(), binds = new WeakMap(), poses = new WeakMap();
+  const targets = new WeakMap();
   function indexOf(object) {
-    const { actor } = object;
+    const { actor, morph } = object;
+    if (morph && !morph.rest.some(part => part.mirror)) {
+      const pose = actor?.drawPose;
+      const geometry = pose?.geometry ?? morph.rest;
+      let rest = targets.get(geometry);
+      if (!rest) {
+        rest = bind(geometry, faces, true);
+        rest.limit = Math.max(1, Math.min(64, Math.floor(65536 / rest.order.length)));
+        rest.poses = new Map();
+        targets.set(geometry, rest);
+      }
+      const id = JSON.stringify(morph.amounts);
+      const saved = rest.poses.get(id);
+      if (saved && saved.pose === pose) return saved.index;
+      const points = movedPoints(rest, morph.amounts);
+      if (points) {
+        const index = refit(rest, pose?.transforms, points);
+        if (rest.poses.size >= rest.limit) rest.poses.delete(rest.poses.keys().next().value);
+        rest.poses.set(id, { pose, index });
+        return index;
+      }
+    }
     if (actor && !actor.mirror) {
       const { pose } = actor;
       if (!poses.has(pose)) {
