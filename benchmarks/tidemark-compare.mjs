@@ -14,7 +14,10 @@ assert.deepEqual(routes.map(r => r.renderer), ['webgl2', 'webgpu']);
 assert.deepEqual({ ...routes[0], renderer: 'webgpu' }, routes[1]);
 
 const fullScreen = {};
-for (const name of ['finish', 'tick-117', 'tick-390', 'tick-42', 'tick-91', 'title']) {
+const pictures = routes[0].game === 'Pelagic'
+  ? ['finish', 'tick-7', 'tick-56', 'tick-140', 'tick-203', 'tick-280', 'tick-385', 'title']
+  : ['finish', 'tick-117', 'tick-390', 'tick-42', 'tick-91', 'title'];
+for (const name of pictures) {
   const file = name + '.png';
   const bytes = read(file);
   const pictures = bytes.map(data => decodeStill(data, 1280));

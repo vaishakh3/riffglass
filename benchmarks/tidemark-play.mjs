@@ -12,13 +12,15 @@ import { build, capture, replay } from '../src/jobs.mjs';
 import { loadProject } from '../src/project.mjs';
 
 const { values } = parseArgs({ options: {
-  out: { type: 'string', default: 'build/tidemark' },
+  out: { type: 'string' }, pelagic: { type: 'boolean' },
   chrome: { type: 'string' }, gpu: { type: 'boolean' }, webgpu: { type: 'boolean' }, pictures: { type: 'boolean' },
 } });
-const out = resolve(values.out);
+const game = values.pelagic ? 'Pelagic' : 'Tidemark';
+const script = values.pelagic ? 'call.json' : 'trial.json';
+const out = resolve(values.out ?? 'build/' + game.toLowerCase());
 const root = mkdtempSync(join(tmpdir(), 'riffglass-play-route-'));
 const read = path => readFileSync(join(root, path));
-const fixture = join(import.meta.dirname, '..', 'docs', 'examples', 'tidemark');
+const fixture = join(import.meta.dirname, '..', 'docs', 'examples', game.toLowerCase());
 const keyNames = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', action: 'Space' };
 
 async function drive(browser, built) {
@@ -75,7 +77,7 @@ async function drive(browser, built) {
   await byId('game-resolution').selectOption('640');
   await click('settings-close');
   await click('menu-play');
-  const route = JSON.parse(read('trial.json')).commands;
+  const route = JSON.parse(read(script)).commands;
   const held = new Set();
   let tick = 0;
   const milliseconds = t => t ? Math.ceil(1000 * t / 30 + 0.2) : 0;
@@ -98,7 +100,7 @@ async function drive(browser, built) {
       await page.clock.fastForward(milliseconds(next) - milliseconds(tick));
       tick = next;
     }
-    if ([42, 91, 117, 390].includes(tick)) await picture('tick-' + tick);
+    if ((values.pelagic ? [7, 56, 140, 203, 280, 385] : [42, 91, 117, 390]).includes(tick)) await picture('tick-' + tick);
     await checkStage();
     const shown = Number((await byId('ticks').textContent()).replace(/\D/g, ''));
     assert.equal(shown, tick, 'tick after the current command');
@@ -107,8 +109,8 @@ async function drive(browser, built) {
   assert.equal(await byId('view').getAttribute('data-mode'), 'result');
   const title = await byId('game-heading').textContent();
   const score = await byId('menu-state').textContent();
-  assert.equal(title, 'Gold');
-  assert.equal(score, '12.98 s');
+  assert.equal(title, values.pelagic ? 'Song of the deep' : 'Gold');
+  assert.equal(score, values.pelagic ? '12.63 s' : '12.98 s');
   await click('game-session');
   const download = page.waitForEvent('download');
   await click('download-inputs');
@@ -123,11 +125,12 @@ async function drive(browser, built) {
 
 try {
   mkdirSync(out, { recursive: true });
-  for (const file of ['main.rg', 'boats.rg', 'course.rg', 'riffglass.json', 'riffglass.lock.json', 'trial.json']) {
+  const sources = values.pelagic ? ['coral.rg', 'reef.rg', 'manta.rg', 'song.rg', 'fusilier.rg'] : ['boats.rg', 'course.rg'];
+  for (const file of ['main.rg', ...sources, 'riffglass.json', 'riffglass.lock.json', script]) {
     cpSync(join(fixture, file), join(root, file));
   }
   const project = loadProject(root);
-  const built = build(project, project.target('Tidemark'));
+  const built = build(project, project.target(game));
   const browser = await chromium.launch({
     headless: true, executablePath: values.chrome ?? process.env.RIFFGLASS_CHROME,
     args: values.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
@@ -139,21 +142,36 @@ try {
   } finally {
     await browser.close();
   }
-  const info = capture(loadProject(root), 'Tidemark', 'takes/test.take', undefined, 'recorded.json');
-  const verified = replay(loadProject(root), 'Tidemark', info.replay);
+  const info = capture(loadProject(root), game, 'takes/test.take', undefined, 'recorded.json');
+  const verified = replay(loadProject(root), game, info.replay);
   assert.equal(verified.ticks, result.tick);
   const { samples, ...played } = result;
-  const { audio } = JSON.parse(read(info.output));
+  const take = JSON.parse(read(info.output));
+  const { audio } = take;
+  let recording;
+  if (values.pelagic) {
+    assert.equal(take.format, 'riffglass.stage-take/2');
+    const joined = take.events.filter(event => event.id === 'song.rg#Joined');
+    assert.deepEqual(joined.map(event => [event.tick, event.fields.ray]), [[60, 0], [158, 1], [284, 2]]);
+    assert.equal(take.events.at(-1).id, 'song.rg#Home');
+    assert.equal(take.events.at(-1).tick, 379);
+    recording = {
+      format: take.format, bytes: read(info.output).length, sha256: info.content,
+      poses: take.samples.reduce((sum, frame) => sum + frame[2].length, 0),
+      stored: take.samples.reduce((sum, frame) => sum + frame[2].filter(Boolean).length, 0),
+      joined: joined.map(event => event.tick), home: take.events.at(-1).tick,
+    };
+  }
   const cues = new Set(audio.cues.map(cue => cue.id));
   for (const { layers } of audio.music) for (const { id, gain } of layers) if (gain) cues.add(id);
   const expected = audio.sounds.filter(([id]) => cues.has(id));
   const buffers = Object.fromEntries(expected.map(([id, { pcm }]) =>
     [id, createHash('sha256').update(Buffer.from(pcm, 'base64')).digest('hex')]));
-  assert.equal(Object.keys(buffers).length, 8);
+  assert.equal(Object.keys(buffers).length, values.pelagic ? 10 : 8);
   assert.deepEqual(samples.sort(), Object.values(buffers).sort());
   const report = {
-    game: 'Tidemark', clock: 'simulated', offline: true, browser: browser.version(), ...played,
-    bytes: read(built.output).length, build: built.fingerprint, replay: verified.digest, buffers,
+    game, clock: 'simulated', offline: true, browser: browser.version(), ...played,
+    bytes: read(built.output).length, build: built.fingerprint, replay: verified.digest, recording, buffers,
   };
   const json = JSON.stringify(report, null, 2) + '\n';
   writeFileSync(join(out, 'route.json'), json);

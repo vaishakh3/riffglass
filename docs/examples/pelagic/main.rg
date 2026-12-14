@@ -1,8 +1,8 @@
-use "manta.rg"
+use "song.rg"
 use "reef.rg"
 
-input Manta: Mesh = ReefManta(6, 1)
-input Hero: Mesh = ReefManta()
+export Pelagic to "play/pelagic.html"
+export Gold to "models/fusilier.glb"
 export Grass to "models/grass.glb"
 export TableCoral to "models/table.glb"
 export Fan to "models/fan.glb"

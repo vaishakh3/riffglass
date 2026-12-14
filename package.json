@@ -33,6 +33,7 @@
     "benchmark:underwater": "node benchmarks/underwater.mjs",
     "benchmark:shoal": "node benchmarks/shoal.mjs",
     "benchmark:court": "node benchmarks/court.mjs",
+    "verify:pelagic": "node benchmarks/tidemark-play.mjs --pelagic",
     "verify:tidemark": "node benchmarks/tidemark-play.mjs",
     "benchmark:session": "node benchmarks/game-session.mjs",
     "benchmark:memory": "node benchmarks/delivery-memory.mjs",
