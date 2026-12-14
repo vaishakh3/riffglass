@@ -1285,6 +1285,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       return result;
     }
 
+    // A self-append can keep its own private array until the local is
+    // read. A read might store a snapshot in a record, loop or closure,
+    // so the next append copies again. Evaluate the item first. It can
+    // itself read the old list. Never mark a caller's array as private.
+    // Only values of bounded size can shed the list growth charge.
+    // Meshes, records, nested lists and unconstrained generic payloads
+    // can retain whole geometry graphs. Keep their existing work limit.
+    const smallLists = /^List<(?:Int|Float|Bool|Length|Angle|Time|Fps|Pixels|Point2|Point3|Section|PoseKey|ShapeKey|ViewKey|FocusKey|PanelKey|AudioKey)>$/;
+    let privateLists;
+    function append(items, item, loc, local = false) {
+      if (items.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.', loc);
+      if (!local || !privateLists?.has(items)) {
+        charge(items.length, loc);
+        if (!local) return [...items, item];
+        items = items.slice();
+        (privateLists ??= new WeakSet()).add(items);
+      }
+      items.push(item);
+      return items;
+    }
     function statements(body, locals, emit) {
       for (const node of body) {
         let returned;
@@ -1294,7 +1314,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           case 'assign': {
             let owner = locals;
             while (!Object.hasOwn(owner, node.name)) owner = Object.getPrototypeOf(owner);
-            owner[node.name] = expr(node.value, locals);
+            const update = node.value;
+            if (update.kind === 'method' && update.name === 'append' && update.target.kind === 'name' &&
+                !update.target.binding && update.target.name === node.name && smallLists.test(update.target.type)) {
+              charge(2, update.loc); // method and receiver
+              owner[node.name] = append(owner[node.name], args(update, locals)[0], update.loc, true);
+            } else owner[node.name] = expr(update, locals);
             break;
           }
           case 'return':
@@ -2665,10 +2690,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           case 'filter':
             charge(target.length, node.loc);
             return node.name === 'map' ? target.map(item => a(item)) : target.filter(item => a(item));
-          case 'append':
-            if (target.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.');
-            charge(target.length, node.loc);
-            return [...target, a];
+          case 'append': return append(target, a, node.loc);
           case 'concat':
             if (target.length + a.length > 4096) fault('RG302', 'Concatenating is limited to 4096 list elements.');
             charge(target.length + a.length, node.loc);
@@ -3660,7 +3682,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             result = decimalTypes.includes(node.type) ? decimal(node.value) : Number(node.value);
             if (node.unit === 'ms') result = div(result, fraction(1000n));
             break;
-          case 'name': result = node.binding ? value(node.binding) : locals[node.name]; break;
+          case 'name':
+            result = node.binding ? value(node.binding) : locals[node.name];
+            if (privateLists && Array.isArray(result)) privateLists.delete(result);
+            break;
           case 'list': result = node.items.map(item => expr(item, locals)); break;
           case 'lambda': result = item => expr(node.body, Object.assign(child(locals), { [node.name]: item })); break;
           case 'field': result = expr(node.target, locals)[node.name]; break;

@@ -558,3 +558,59 @@ const Output = ${body}`);
     assert.throws(() => run(call), { code: 'RG204' });
   }
 });
+
+test('a loop builds the full 4096 items while keeping every previously read list immutable', () => {
+  const build = `
+    fn build(n: Int) -> List<Int> {
+        var entries: List<Int> = []
+        for i in range(n) { entries = entries.append(i) }
+        return entries
+    }
+  `;
+  assert.deepEqual(evaluate(build + 'const Output = build(4096)'), Array.from({ length: 4096 }, (_, i) => i));
+  assert.throws(() => evaluate(build + 'const Output = build(4096).append(0)'), { code: 'RG302' });
+  assert.throws(() => evaluate(build.replace('return entries', 'entries = entries.append(42) return entries') +
+    'const Output = build(4096)'), { code: 'RG302', message: /4096 list/ });
+  assert.deepEqual(evaluate(`
+    record Snapshot(items: List<Int>)
+    const shared = [1]
+    fn collect(first: List<Int>) -> List<List<Int>> {
+        var current = first
+        current = current.append(2)
+        current = current.append(3)
+        let saved = Snapshot(current)
+        current = current.append(4)
+        var other = current
+        other = other.append(9)
+        current = current.append(5)
+        for item in current {
+            if item > 2 { current = current.append(item * 10) }
+        }
+        let captured = [0, 1].map(i => current)
+        current = current.append(6)
+        current = current.append(current.length())
+        return [shared, first, saved.items, other, current].concat(captured)
+    }
+    const Output = collect(shared)
+  `), [[1], [1], [1, 2, 3], [1, 2, 3, 4, 9], [1, 2, 3, 4, 5, 30, 40, 50, 6, 9],
+    [1, 2, 3, 4, 5, 30, 40, 50], [1, 2, 3, 4, 5, 30, 40, 50]]);
+});
+
+test('an appended value can capture its own list through a nested function call', () => {
+  const source = `
+    enum Tree { Tip(value: Int), Branch(items: List<Tree>) }
+    fn branch(items: List<Tree>) -> Tree { return Tree.Branch(items) }
+    fn grow() -> List<Tree> {
+        var trees: List<Tree> = []
+        trees = trees.append(Tree.Tip(1))
+        trees = trees.append(branch(trees))
+        trees = trees.append(Tree.Tip(3))
+        return trees
+    }
+    const Output = grow()
+  `;
+  const [one, middle, three] = evaluate(source);
+  assert.deepEqual(one.values, [1]);
+  assert.deepEqual(middle.values, [[one]]);
+  assert.deepEqual(three.values, [3]);
+});
