@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
-import { Vector3 } from 'three';
+import { AnimationMixer, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { openProject } from 'riffglass';
 import { graphics, meshBuffers } from '../src/artifacts.mjs';
@@ -155,20 +155,31 @@ export Test to "test.mp4" at 24fps`);
 });
 
 test('freeze a skin and a morph at the sampled frame, without also exporting the rest animation', async t => {
+  const root = puppetScene(t);
+  const api = openProject(root).film('Test');
+  const expected = film(root).sample(core.fraction(1n, 2n));
+  const bytes = api.frameGlb(12);
+  await assertFrozen(bytes, expected);
+  assert.notEqual(hash(api.frameGlb(0)), hash(bytes));
+});
+
+function puppetScene(t) {
   const root = fixture(t, `input puppet: Mesh = meshFile("puppet.glb")
 const ball = sphere(1m)
 const rubber = ball.withShape("tall", ball.scale(1, 2, 1))
 const view = perspective(point3(3m, 1m, 8m), point3(0m, 0m, 0m), 40deg)
 const set = scene3d([
     object3d("puppet", puppet, point3(1m, 0m, 0m)).playing("clip-1"),
+    object3d("late", puppet, point3(-2m, 0.3m, 1m), yaw = 53deg, scale = 0.68).playing("clip-1", 0.18s),
     object3d("ball", rubber, point3(-1m, 0m, 0m)).shaping("tall", [shapeKey(0s, 0), shapeKey(1s, 1)])
 ], view)
 video Test { sequence [sceneShot(set, 1s)] }
 export Test to "test.mp4" at 24fps`);
   writeFileSync(join(root, 'puppet.glb'), readFileSync(new URL('fixtures/rigged-simple.glb', import.meta.url)));
-  const api = openProject(root).film('Test');
-  const expected = film(root).sample(core.fraction(1n, 2n));
-  const bytes = api.frameGlb(12);
+  return root;
+}
+
+async function assertFrozen(bytes, expected) {
   const doc = await valid(bytes);
   assert.equal(doc.skins, undefined);
   assert.equal(doc.animations, undefined);
@@ -179,13 +190,12 @@ export Test to "test.mp4" at 24fps`);
     assert.deepEqual(mesh.geometry.attributes.position.array, meshBuffers(object.mesh).positions);
   }
   assert.ok(scene.getObjectByName('ball').geometry.boundingBox.max.y > 1.49);
-  assert.notEqual(hash(api.frameGlb(0)), hash(bytes));
-});
+}
 
-test('a GLB export requires one 3D frame and rejects incompatible picture and sound flags', t => {
+test('a GLB snapshot requires one 3D frame and rejects incompatible picture and sound flags', t => {
   const root = fixture(t, rig);
   const project = loadProject(root), target = project.target('Test');
-  for (const options of [{ frame: undefined }, { spatial: 2 }, { temporal: 1 }, { exr: true }, { audioOnly: true },
+  for (const options of [{ spatial: 2 }, { temporal: 1 }, { exr: true }, { audioOnly: true },
     { stems: true }, { pngOnly: true }, { renderer: 'webgl' }, { frame: 24 }, { range: '0:2' }]) {
     assert.throws(() => render(project, target, { frame: 1, glb: true, ...options }), { code: 'RG405' });
   }
@@ -195,4 +205,137 @@ test('a GLB export requires one 3D frame and rejects incompatible picture and so
   assert.equal(planned.kind, 'glb');
   assert.deepEqual(planned.range, [1, 2]);
   assert.equal(planned.scene.camera, 'Camera-2');
+});
+
+// Ask the Three.js mixer for each frame. Compare triangle corners after
+// morphing, skinning and world transforms, even if vertex welding differs.
+async function playback(root, bytes, first, last) {
+  const track = film(root);
+  const { scene, animations } = await load(bytes);
+  const mixer = new AnimationMixer(scene);
+  const [clip] = animations;
+  close([clip.duration], [(last - first) / 24]);
+  mixer.clipAction(clip).play();
+  let largest = 0;
+  for (let tick = first; tick < last; tick++) {
+    mixer.setTime((tick - first) / 24);
+    scene.updateMatrixWorld(true);
+    const expected = track.sample(core.fraction(BigInt(tick), 24n));
+    for (const object of expected.objects) {
+      const node = scene.getObjectByName(object.id + '-skin') ?? scene.getObjectByName(object.id);
+      const { positions, groups: [{ indices }] } = meshBuffers(object.mesh);
+      assert.equal(node.geometry.index.count, indices.length, object.id);
+      const yaw = object.yaw * Math.PI / 180;
+      const offset = new Vector3(...object.position), up = new Vector3(0, 1, 0);
+      const point = new Vector3(), actual = new Vector3();
+      for (let i = 0; i < indices.length; i++) {
+        point.fromArray(positions, indices[i] * 3).applyAxisAngle(up, yaw).multiplyScalar(object.scale).add(offset);
+        node.getVertexPosition(node.geometry.index.getX(i), actual).applyMatrix4(node.matrixWorld);
+        const distance = point.distanceTo(actual);
+        largest = Math.max(largest, distance);
+        if (!(distance < 0.00001)) assert.fail(`${object.id} tick ${tick} corner ${i} differs by ${distance}m`);
+      }
+    }
+  }
+  return largest;
+}
+
+test('an animated shot preserves parented rotation through 180 degrees and can be trimmed between frames', async t => {
+  const root = fixture(t, rig);
+  const api = openProject(root).film('Test');
+  const bytes = api.animationGlb();
+  const doc = await valid(bytes);
+  const [animation] = doc.animations;
+  assert.equal(new Set(animation.samplers.map(sampler => sampler.input)).size, 1);
+  assert.equal(animation.channels.length, 4);
+  const worst = await playback(root, bytes, 0, 24);
+  const trimmed = api.animationGlb(5, 21);
+  await valid(trimmed);
+  assert.ok(worst < 1e-6);
+  assert.ok(await playback(root, trimmed, 5, 21) < 1e-6);
+  const project = loadProject(root);
+  const result = render(project, project.target('Test'), { glb: true, shot: 'pan' });
+  assert.deepEqual(result.range, [0, 24]);
+  assert.equal(result.sha256, hash(bytes));
+  const range = render(project, project.target('Test'), { glb: true, range: '5:21' });
+  assert.equal(range.sha256, hash(trimmed));
+  assert.notEqual(range.output, result.output);
+  assert.throws(() => api.animationGlb(3, 3), { code: 'RG405' });
+});
+
+test('a GLB animation plays two independent skins sharing one mesh, plus a morph, at every film sample', async t => {
+  const root = puppetScene(t);
+  const api = openProject(root).film('Test');
+  const bytes = api.animationGlb();
+  const doc = await valid(bytes);
+  assert.equal(doc.skins.length, 2);
+  assert.equal(doc.skins[0].inverseBindMatrices, doc.skins[1].inverseBindMatrices);
+  assert.equal(doc.meshes.length, 2);
+  assert.ok(doc.animations[0].channels.some(channel => channel.target.path === 'weights'));
+  assert.ok(await playback(root, bytes, 0, 24) < 0.00001);
+  assert.ok(await playback(root, api.animationGlb(7, 18), 7, 18) < 0.00001);
+});
+
+test('camera motion and zoom use node channels and the glTF animation pointer, with no blend across cuts', async t => {
+  const shot = 'sceneShot(set, 1s).withViews([viewKey(0s, view), viewKey(1s, finish)])';
+  const source = rig.replace('video Test', 'const finish = orthographic(point3(1m, 3m, 0.5m), origin, 2m).rolled(35deg)\nvideo Test')
+    .replace('sceneShot(set, 1s).shot("pan")', shot + ', sceneShot(set, 1s)');
+  const root = fixture(t, source);
+  const api = openProject(root).film('Test');
+  assert.throws(() => api.animationGlb(), { code: 'RG405', message: /single shot/ });
+  assert.throws(() => api.animationGlb(23, 25), { code: 'RG405' });
+  const bytes = api.animationGlb(0, 24, 160, 90);
+  const doc = await valid(bytes);
+  assert.ok(doc.extensionsUsed.includes('KHR_animation_pointer'));
+  const cameraTracks = doc.animations[0].channels.filter(ch => ch.target.path === 'pointer');
+  assert.deepEqual(cameraTracks.map(ch => ch.target.extensions.KHR_animation_pointer.pointer),
+    ['/cameras/0/orthographic/xmag', '/cameras/0/orthographic/ymag']);
+  const { scene, animations, cameras: [camera] } = await load(bytes);
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations[0]).play();
+  const track = film(root);
+  for (let tick = 0; tick < 24; tick++) {
+    mixer.setTime(tick / 24);
+    scene.updateMatrixWorld(true);
+    const view = track.cameraAt(core.fraction(BigInt(tick), 24n));
+    close(camera.position.toArray(), view.eye);
+    close(camera.getWorldDirection(new Vector3()).toArray(), graphics.cameraBasis(view).forward);
+    for (const [axis, ch] of cameraTracks.entries()) {
+      const accessor = doc.accessors[doc.animations[0].samplers[ch.sampler].output];
+      const start = bytes.readUInt32LE(12) + 28 + doc.bufferViews[accessor.bufferView].byteOffset;
+      close([bytes.readFloatLE(start + tick * 4)], [view.size / 2 * (axis ? 1 : 160 / 90)]);
+    }
+  }
+});
+
+test('a Riffglass joint motion with coupled pitch, roll and yaw stays editable across a loop', async t => {
+  const root = fixture(t, `const bones = skeleton([
+    joint("root", point3(0m, 0m, 0m)),
+    joint("hinge", point3(0m, 1m, 0m), parent = "root")
+])
+const twist = jointMotion(0.5s, [
+    jointKey(0s, "root"), jointKey(0.2s, "root", yaw = 66deg), jointKey(0.5s, "root"),
+    jointKey(0s, "hinge"), jointKey(0.35s, "hinge", pitch = 44deg, yaw = 30deg, roll = 70deg), jointKey(0.5s, "hinge")
+])
+const actor = box(0.4m, 2m, 0.3m).at(0m, 1m, 0m).skinned(bones).withClip("twist", twist)
+const view = perspective(point3(2m, 1m, 5m), point3(0m, 1m, 0m), 55deg)
+const stage = scene3d([object3d("arm", actor, point3(1m, 0m, 0m), roll = 15deg).playing("twist")], view)
+video Test { sequence [sceneShot(stage, 1s)] }
+export Test to "test.mp4" at 24fps`);
+  const bytes = openProject(root).film('Test').animationGlb();
+  const doc = await valid(bytes);
+  assert.equal(doc.skins[0].joints.length, 2);
+  assert.ok(await playback(root, bytes, 0, 24) < 0.00001);
+});
+
+test('recorded poses are exportable inside a stable part of a run and a mesh change stops animation', async t => {
+  const root = fixture(t, projectText);
+  writeFileSync(join(root, 'set.glb'), rigFile());
+  writeFileSync(join(root, 'input.json'), '{"commands":[{"ticks":4,"keys":[]}]}');
+  capture(loadProject(root), 'Gallery', 'takes/visit.take', undefined, 'input.json');
+  const api = openProject(root).film('Review');
+  assert.throws(() => api.animationGlb(), { code: 'RG405', message: /Frame 4 changes/ });
+  const doc = await valid(api.animationGlb(4, 6));
+  assert.equal(doc.animations, undefined);
+  assert.equal(doc.scenes[0].extras.riffglass.animation.channels, 0);
 });

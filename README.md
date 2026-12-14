@@ -305,7 +305,7 @@ Render **proxy, 1080p, or 4K** from the same source. Preview the work before ren
 
 ## Own the 3D scene
 
-`riffglass render KineticSignal --frame 36 --glb` opens the same moment to editing in Blender or Three.js. The [GLB scene](docs/formats.md#editable-scenes) includes posed objects, materials, camera and punctual lights. The JavaScript API also exports the current frame of a running stage game.
+`riffglass render KineticSignal --frame 36 --glb` opens the same moment to editing in Blender or Three.js. The [GLB scene](docs/formats.md#editable-scenes) includes posed objects, materials, camera and punctual lights. Use `--glb --shot blossom` on Solstice or `--glb` on Meridian to export the [animation](docs/formats.md#animated-scenes). The JavaScript API also exports the current frame of a running stage game.
 
 Kinetic Signal animates a parented sculpture through perspective and orthographic shots. Docking Bay uses the same scene model to run an authored 3D game and cut a replay from its typed docking event. The scene, game logic, cameras and edit live in one Riffglass project. [Source and walkthrough](docs/scenes.md)
 

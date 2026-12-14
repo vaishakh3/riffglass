@@ -1,7 +1,7 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
 import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
-import { stageForGlb } from './scene-glb.mjs';
+import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality } from './render-quality.mjs';
@@ -70,6 +70,9 @@ export function openProject(directory) {
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
         frameGlb(index, width = 640, height = 360) {
           return stageForGlb(scene(index, width, height), width, height).encode(copyrightLine(plan.legal));
+        },
+        animationGlb(first = 0, last = frames, width = 640, height = 360) {
+          return motionForGlb(timeline, plan.fps, first, last, width, height, name).encode(copyrightLine(plan.legal));
         },
         frameExr(index, width, height, { spatial, temporal, shutter, passes = false } = {}) {
           checkFrame(index, width, height);

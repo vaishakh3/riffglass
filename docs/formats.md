@@ -37,6 +37,14 @@ Rebuilding the same source with the same toolchain writes the same bytes.
 - The scene's `extras.riffglass` and companion manifest describe the result. The background color is recorded in extras. Standard glTF omits the background, environment lighting, cast shadow settings, fog, water shader, depth of field, grade, bloom, captions, sound and path tracer. A non-3D frame or visible picture layer gives `RG405`. The full scene can exceed the size and triangle limits for importing an individual model.
 - [Tests](../test/scene-glb.test.mjs) compare world vertices and camera axes against GLTFLoader and check that a game and its take export identical frames. In Blender 4.3, Saffron Court frame 68 opened as 233 instances of six meshes, with 114,968 triangles in the scene and 2,512 triangles stored. The 168,024-byte GLB had zero Khronos validator errors or warnings.
 
+#### Animated scenes
+
+Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. The last pose holds for one frame. A static selection writes no animation tracks.
+
+- The writer samples object and camera transforms, light poses, morph weights and local joint channels at the export frame rate. glTF interpolates between samples. A skeleton keeps its joints, fixed parents and bind matrices. Instances can share the buffers and play different motions. Captures carry only what was recorded, so an already baked skin cannot regain its joints.
+- A changing lens, light color, intensity, range or cone uses `KHR_animation_pointer`. Check `scene.animation.pointers` in the JSON report for the exact properties. Viewers without support, including Three.js r187's stock GLTFLoader, hold those values at the start. Core transform, joint and weight animation works without the extension.
+- A cut, projection switch, changing object order, mesh change such as a level-of-detail swap, a change of light type or a simulated water grid requires a shorter selection or a static frame. The complete grid of candidate animation values is limited to 64 MiB of float32 samples. Riffglass stores only changing channels and one time accessor in the GLB.
+
 ### Collision JSON
 
 Per-part axis-aligned boxes and the mesh bounds. A rotated, extruded or revolved part is represented by the box around it, not by its shape.

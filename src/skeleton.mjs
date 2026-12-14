@@ -218,6 +218,17 @@ export function slerp(before, after, mix) {
   return out.map(value => value / length);
 }
 
+// Sample local channels before skinning so an exported scene keeps
+// independently editable joints. Fixed ancestors are separate glTF nodes.
+export function jointChannels({ joints, rig }, { clip, seconds }) {
+  if (rig) return clip.tracks.map(track => ({
+    joint: track.joint, path: track.path, value: sampleTrack(track, seconds),
+  }));
+  return sampleMotion(joints, clip, seconds).map((angles, joint) => ({
+    joint, path: 'rotation', value: quaternion(angles),
+  }));
+}
+
 // The [3 × 3 rotation, translation] of every rig joint at a time in a clip; without a clip, the rest pose.
 export function rigTransforms({ joints, rig }, clip, time) {
   const local = rig.rest.map(rest => rest.slice());

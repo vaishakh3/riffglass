@@ -386,12 +386,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
 
   // A playing object shows its skinned mesh bent at the scene time; equal times share one mesh so renderers can reuse it.
   const played = new WeakMap();
-  function playedMesh(mesh, { clip: name, from }, time) {
-    const { joints, blend, clips } = mesh[0].skin;
-    const clip = clips.find(entry => entry.name === name);
+  function playbackPose(mesh, { clip: name, from }, time) {
+    const clip = mesh[0].skin.clips.find(entry => entry.name === name);
     let seconds = asNumber(sub(time, from));
     // Before its start the clip holds its first pose.
     seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
+    return { clip, seconds };
+  }
+  function playedMesh(mesh, play, time) {
+    const { joints, blend } = mesh[0].skin;
+    const { clip, seconds } = playbackPose(mesh, play, time);
+    const name = clip.name;
     if (!played.has(mesh)) played.set(mesh, new Map());
     const poses = played.get(mesh);
     const id = `${name}:${seconds}`;
@@ -679,7 +684,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
   }
 
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
-  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false) {
+  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
@@ -726,7 +731,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       // skinning or baking the entire shot just to read a subject position.
       if (posesOnly) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
-      let mesh = node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
+      // Interchange needs the rest mesh with its live channels. The usual
+      // draw path still consumes posed vertices.
+      let mesh = animated ? node.mesh : node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
@@ -737,10 +744,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
       // Store the full-resolution source before applying rotations. Skinning is already baked by the game.
-      if (waved && turns) mesh = wavedMesh(mesh, asNumber(time));
+      if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.play ? mesh : node.mesh;
       objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
         ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
+        ...(animated && node.play && { playback: playbackPose(node.mesh, node.play, time) }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time)));
@@ -3675,14 +3683,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       return [view, background, poses, light];
     }
 
-    function sampleLeaf({ clip, start }, time, cameraOnly = false) {
+    function sampleLeaf({ clip, start }, time, cameraOnly = false, animated = false) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
         const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const world = new Map();
         const tracked = clip.aim || clip.travel || clip.lens?.subject;
-        const sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly);
+        const sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly, animated);
         const place = (name, back) => {
           if (!back.n) return world.get(name)?.position;
           const earlier = new Map();
@@ -3730,8 +3738,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
             const rest = replacement ?? take.scene.assets[asset];
             const shaped = amounts && !replacement;
             const waved = !shaped && rest.some(part => part.waves);
-            const mesh = shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
+            const mesh = animated ? rest : shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
             return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
+              ...(animated && shaped && { shaped: { rest, amounts } }),
               ...(waved && !turns && { waved: rest, wave: seconds }),
               ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime);
           }) };
@@ -3755,7 +3764,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       if (!segment || compare(time, segment.start) < 0) {
         fault('RG307', `Sample time ${show(time)}s falls outside [0s, ${show(output.duration)}s).`);
       }
-      const base = sampleLeaf(segment, time);
+      const base = sampleLeaf(segment, time, false, budget.animated);
       if (segment.clip.typography) base.typography = segment.clip.typography;
       const layers = [];
       for (const layer of output.overlays) {
@@ -3793,8 +3802,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           return sampleLeaf(segment, time, true);
         }
       },
-      sample(time) {
-        const scene = sampleTrack(output, time, { active: 0 });
+      sample(time, { animated = false } = {}) {
+        const scene = sampleTrack(output, time, { active: 0, animated });
         const subtitle = subtitleAt(time);
         return subtitle?.burn ? { ...scene, timedSubtitle: subtitle } : scene;
       },

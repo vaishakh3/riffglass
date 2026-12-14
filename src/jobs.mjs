@@ -14,7 +14,7 @@ import { copyrightLine } from './credits.mjs';
 import { openOfflineWebGL } from './offline-webgl.mjs';
 import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
-import { stageForGlb } from './scene-glb.mjs';
+import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { exrChannels, plateExr } from './film-plate.mjs';
 import { frameExposure, pictureQuality, pictureSize, sampledPng, ffmpegMinimum, ffmpegRelease, ffmpegTooOld } from './render-quality.mjs';
 
@@ -144,10 +144,10 @@ export function replay(project, name, path) {
 
 export function prepareRender(project, item, options = {}, checkedPlan) {
   if (item.type !== 'Video') throw new Diagnostic('RG404', `${item.name} is not a video target.`);
-  if (options.glb && (options.frame === undefined || options.exr || options.passes || options.pngOnly || options.audioOnly || options.stems ||
+  if (options.glb && (options.exr || options.passes || options.pngOnly || options.audioOnly || options.stems ||
       options.loudness !== undefined || options.temporal !== undefined || options.spatial !== undefined || options.shutter !== undefined ||
-      options.renderer || options.range !== undefined || options.shot !== undefined)) {
-    throw new Diagnostic('RG405', 'Use --glb with one --frame and optional camera size. Omit picture, sound and renderer options.');
+      options.renderer || options.range !== undefined && options.frame !== undefined)) {
+    throw new Diagnostic('RG405', 'Use --glb with an optional --frame, --shot or --range and camera size. Omit picture, sound and renderer options.');
   }
   if (options.passes && !options.exr) throw new Diagnostic('RG405', 'Use --passes with --exr.');
   if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || options.renderer === 'webgl')) {
@@ -216,7 +216,8 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     details.plate = { channels: exrChannels(options.passes), passes: Boolean(options.passes), color: 'linear-srgb', alpha: 'associated' };
   }
   if (options.glb) {
-    const stage = stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height);
+    const stage = options.frame !== undefined ? stageForGlb(timeline.sample(core.frameTime(first, fps)), width, height)
+      : motionForGlb(timeline, fps, first, last, width, height, item.name);
     return { plan, timeline, fps, layout, first, last, width, height, details, stage, options: { ...options } };
   }
   const subtitleStreams = !options.exr && timeline.subtitles.length && options.frame === undefined && options.range === undefined && !shot && !options.audioOnly ?
@@ -671,18 +672,21 @@ export function render(project, item, options = {}) {
   return renderPrepared(project, prepareRender(project, item, options), options);
 }
 
-function writeScene(project, { stage, plan, width, height, first, fps, details }) {
-  const frame = first;
-  const time = core.show(core.frameTime(frame, fps));
-  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/frame-${String(frame).padStart(6, '0')}`;
+function writeScene(project, { stage, plan, width, height, first, last, fps, details }) {
+  const stamp = value => String(value).padStart(6, '0');
+  const animated = Boolean(stage.description.animation);
+  const part = animated ? { range: [first, last], frames: last - first, rate: core.show(fps) } :
+    { frame: first, time: core.show(core.frameTime(first, fps)) };
+  const suffix = animated ? `clip-${stamp(first)}-${stamp(last)}` : 'frame-' + stamp(first);
+  const base = `${plan.item.path.slice(0, -4)}.scene/${width}x${height}/${suffix}`;
   const name = base + '.glb';
   const manifest = `build/${base}.manifest.json`;
   const bytes = stage.encode(copyrightLine(plan.legal));
   const sha256 = hash(bytes);
   const scene = stage.description;
   project.write('build/' + name, bytes);
-  project.write(manifest, provenance(plan, [[name, { size: bytes.length, sha256 }]], 'glb-scene', { ...scene, frame, time, width, height }));
-  return { target: details.target, kind: 'glb', frame, time, width, height, scene, output: 'build/' + name, sha256, manifest };
+  project.write(manifest, provenance(plan, [[name, { size: bytes.length, sha256 }]], 'glb-scene', { ...scene, ...part, width, height }));
+  return { target: details.target, kind: 'glb', ...part, width, height, scene, output: 'build/' + name, sha256, manifest };
 }
 
 export function renderPrepared(project, prepared, options = {}) {

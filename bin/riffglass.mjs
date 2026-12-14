@@ -66,7 +66,7 @@ Options:
   --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
   --png-only             Save PNGs and WAV without encoding MP4
-  --glb                  Freeze the selected 3D frame as an editable GLB scene
+  --glb                  Export an editable 3D frame, range or shot to binary glTF
   --exr                  Write scene-linear, full-float OpenEXR frames from traced 3D shots
   --passes               Include Z, normals, albedo and six Cryptomatte IDs with --exr
   --audio-only           Write the 48 kHz stereo WAV master or a frame-bounded WAV range
@@ -378,6 +378,8 @@ try {
             const result = estimateRender(prepareRender(project, target, settings), settings);
             const count = (value, label) => `${value} ${label}${value === 1 ? '' : 's'}`;
             const work = result.scene ? [
+              ...(result.scene.animation ? [count(result.scene.animation.channels, 'animation channel')] : []),
+              ...(result.scene.animation?.pointers ? ['needs KHR_animation_pointer for lens or light curves'] : []),
               'GLB', count(result.scene.objects, 'object'), `${result.scene.meshes} ${result.scene.meshes === 1 ? 'mesh' : 'meshes'}`, count(result.scene.lights, 'light'),
               count(result.scene.triangles, 'triangle'), `omits ${result.scene.omitted.join(', ')}`,
             ].join(' · ') : result.work ? [
@@ -403,6 +405,7 @@ try {
           const sound = heard?.loudnessLufs == null ? [] : [`sound · ${heard.loudnessLufs.toFixed(1)} LUFS, peak ${peak.toFixed(1)} dBFS${change}`
             + (heard.clippedSamples.some(Boolean) ? `, ${Math.max(...heard.clippedSamples)} samples clipped` : '')];
           report(result, [`${result.output ?? result.sequence} · ${info}`, ...sound,
+            ...(result.scene?.animation?.pointers ? ['Lens or light curves require KHR_animation_pointer support.'] : []),
             ...(result.scene ? [`GLB omits ${result.scene.omitted.join(', ')}`] : []),
             ...Object.values(result.subtitles ?? {}), ...Object.values(result.stems ?? {})].join('\n'));
           break;

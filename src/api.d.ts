@@ -97,6 +97,8 @@ export interface Film {
   framePng(index: number, width: number, height: number): Uint8Array;
   /** Freeze a 3D shot or stage take as binary glTF. Width and height set the camera aspect. */
   frameGlb(index: number, width?: number, height?: number): Uint8Array;
+  /** Animate a single 3D clip over the half-open frame range [first, last). */
+  animationGlb(first?: number, last?: number, width?: number, height?: number): Uint8Array;
   /** Lossless scene-linear OpenEXR, associated alpha. Traced 3D shots without layers only. */
   frameExr(index: number, width: number, height: number,
     options?: { spatial?: 1 | 2; temporal?: number; shutter?: number; passes?: boolean }): Uint8Array;

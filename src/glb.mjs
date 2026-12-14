@@ -33,7 +33,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     ]);
   }
 
-  function meshBuffers(mesh, { posed = false } = {}) {
+  function meshBuffers(mesh, { posed = false, keepShapes = !posed, keepSkin = !posed } = {}) {
     const groups = new Map();
     const vertices = new Map();
     const positions = [];
@@ -43,13 +43,13 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const normalUvs = mesh.some(part => part.placements && part.normalMap && !part.tangents) ? [] : undefined;
     const defaultUv = [0, 0];
     const storedTangents = new Map();
-    const skin = posed ? undefined : mesh[0]?.skin;
+    const skin = keepSkin ? mesh[0]?.skin : undefined;
     const joints = skin && [];
     const weighting = skin && [];
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     // A shape is carried as how far each point and its normal move when the shape is fully on.
-    const shapes = posed ? [] : [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
+    const shapes = !keepShapes ? [] : [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
     for (const part of mesh) {
       const turned = shapes.map(({ name }) => {
         const moves = part.shapes?.find(shape => shape.name === name)?.moves;
@@ -141,7 +141,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(uvs && { uvs: Float32Array.from(uvs) }),
       ...(uvs1 && { uvs1: Float32Array.from(uvs1) }),
       ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
-      ...(shapes.length && mesh.some(part => part.shapeClips) && { shapeClips: mesh.find(part => part.shapeClips).shapeClips }),
+      ...(!posed && shapes.length && mesh.some(part => part.shapeClips) && { shapeClips: mesh.find(part => part.shapeClips).shapeClips }),
       ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
       min, max,
       groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
@@ -435,11 +435,64 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     return finish(file, writeModel(file, data, name), copyright);
   }
 
-  function encodeGlbScene({ models, nodes, cameras, lights, extras }, copyright) {
+  function encodeGlbScene({ models, nodes: sourceNodes, cameras, lights, extras, rigs, animation }, copyright) {
     const file = fileWriter();
     file.materialIds = new Map();
-    const meshes = models.map(({ name, mesh }) => writeModel(file, meshBuffers(mesh, { posed: true }), name).meshes[0]);
-    return finish(file, { nodes, roots: nodes.map((_, i) => i), meshes, cameras, lights, extras }, copyright);
+    const templates = models.map(({ name, mesh, shapes, rigged }) => {
+      const data = meshBuffers(mesh, { posed: true, keepShapes: shapes.length > 0, keepSkin: rigged });
+      if (rigged) data.skin = { ...data.skin, clips: [] };
+      return writeModel(file, data, name);
+    });
+    const meshes = templates.map(entry => entry.meshes[0]);
+    const nodes = sourceNodes.map(node => ({ ...node }));
+    const roots = nodes.map((_, i) => i);
+    const skeletons = new Map();
+    const skins = [];
+    const names = new Set(nodes.map(node => node.name));
+    function label(base) {
+      let name = base;
+      for (let i = 2; names.has(name); i++) name = base + '-' + i;
+      names.add(name);
+      return name;
+    }
+    for (const [node, rest] of rigs) {
+      // A skinned mesh is an untransformed scene root. Its skeleton root
+      // carries the object's world pose, even with a second independent
+      // instance of the same skin and shared vertex and bind buffers.
+      const actor = nodes[node];
+      const { nodes: tree, skins: [skin] } = templates[actor.mesh];
+      roots.push(nodes.length);
+      nodes.push({ name: label(actor.name + '-skin'), mesh: actor.mesh, skin: skins.length });
+      delete actor.mesh;
+      const start = nodes.length;
+      const index = id => id === 1 ? node : start + id - 2;
+      actor.children = tree[1].children.map(index);
+      for (let i = 2; i < tree.length; i++) {
+        const item = tree[i];
+        nodes.push({ ...item, name: label(actor.name + '-' + item.name), ...(item.children && { children: item.children.map(index) }) });
+      }
+      const joints = skin.joints.map(index);
+      for (const { joint, path, value } of rest) nodes[joints[joint]][path] = value;
+      skeletons.set(node, joints);
+      skins.push({ ...skin, name: actor.name, skeleton: node, joints });
+    }
+    let animations;
+    if (animation?.tracks.length) {
+      const { times, tracks, summary } = animation;
+      const input = file.accessor(times, 'SCALAR', 1, 5126, undefined, { min: [0], max: [times.at(-1)] });
+      const samplers = [], channels = [];
+      for (const { node, joint, path, pointer, data, first } of tracks) {
+        const size = path === 'weights' ? 1 : first.length;
+        const output = file.accessor(data, size === 1 ? 'SCALAR' : 'VEC' + size, size, 5126);
+        channels.push({ sampler: samplers.length, target: pointer ?
+          { path: 'pointer', extensions: { KHR_animation_pointer: { pointer } } } :
+          { node: joint === undefined ? node : skeletons.get(node)[joint], path } });
+        samplers.push({ input, output, interpolation: 'LINEAR' });
+      }
+      animations = [{ name: summary.name, channels, samplers }];
+      file.pointers = summary.pointers;
+    }
+    return finish(file, { nodes, roots, meshes, cameras, lights, extras, animations, ...(skins.length && { skins }) }, copyright);
   }
 
   function finish(file, { roots, nodes, meshes, skins, animations, cameras, lights, extras }, copyright) {
@@ -447,6 +500,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const extensionsUsed = [];
     if (file.transforms) extensionsUsed.push('KHR_texture_transform');
     if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
+    if (file.pointers) extensionsUsed.push('KHR_animation_pointer');
     for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
       'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
