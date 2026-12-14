@@ -542,6 +542,7 @@ export const methods = {
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Game' },
   },
   Take: {
+    hasObject: { params: [parameter('id', 'String')], result: 'Bool' },
     entity: { params: [parameter('name', 'String')], result: 'Entity' },
     object: { params: [parameter('id', 'String')], result: 'Entity' },
     wakeOf: { params: [

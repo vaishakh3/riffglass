@@ -3269,6 +3269,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'entity':
           if (target.binding.name !== a) fault('RG305', `Take has no entity binding named ${a}.`, node.loc, [`Available binding: ${target.binding.name}.`]);
           return target.binding;
+        case 'hasObject':
+          return target.format === 'riffglass.stage-take/1' && namesIn({ take: target }).has(a);
         case 'object': {
           const names = target.format === 'riffglass.stage-take/1' ? target.rigs?.map(({ name }) => name) ?? [] : [];
           if (!names.includes(a)) fault('RG305', `Take has no captured rigged object named ${a}.`, node.loc,

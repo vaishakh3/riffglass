@@ -67,10 +67,16 @@ fn draw(s: State) -> Scene3D {
 game Beacon { initial = State(0) step = tick draw = draw tickRate = 10 }
 export Beacon to "play.html"
 input run = takeFile("takes/play.take")
+fn hideMarker(clip: Clip) -> Clip {
+    var cut = clip
+    if run.hasObject("shelf") { cut = cut.withoutObjects(["shelf"]).aimedAt("shelf") }
+    if run.hasObject("missing") { cut = cut.withoutObjects(["missing"]) }
+    return cut
+}
 video Cut {
     let original = run.window(0s, 300ms).interpolated()
     sequence [
-        original.withoutObjects(["shelf"]).aimedAt("shelf"),
+        hideMarker(original),
         original.onlyObjects(["shelf"]),
         original
     ]
