@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -12,6 +12,7 @@ struct Frame {
   lightX: vec4f, lightY: vec4f, area: array<vec4f, 3>, deep: vec4f,
   lamps: array<Lamp, 8>,
   display: vec4f, levels: array<vec4f, 5>, background: vec4f, effects: vec4f,
+  water: vec4f, lens: vec4f,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -87,7 +88,7 @@ ${veil ? `struct Passage { controls: vec4f, layoutUv: vec4f, finish: vec4f }
   const bindings = `
 struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
-  values: array<vec4f, 24>, extinction: vec4f,
+  values: array<vec4f, 24>, extinction: vec4f, pool: vec4f, glitter: vec4f,
 }
 @group(0) @binding(1) var brdf: texture_2d<f32>;
 @group(0) @binding(2) var smoothRead: sampler;
@@ -194,9 +195,117 @@ fn spill(image: texture_2d<f32>, pixel: vec2f) -> vec3f {
   return vec4f(srgb(toneMap(shown(position.xy))), 1.0);
 }
 `;
+  // The two layers share the camera projection. The reflection flips
+  // the world about the waterline, the lower view stores light and the
+  // fraction transmitted along the unbent ray (see graphics.waterLens).
+  const clip = capture === 'reflection' ? 'if (v.point.y < frame.water.x) { discard; }'
+    : capture === 'below' ? 'if (v.point.y > frame.water.z) { discard; }' : '';
+  const under = capture === 'below' ? `
+@group(0) @binding(12) var<storage, read> lens: array<f32>;
+fn curvature(p: vec2i, size: i32) -> f32 {
+  let at = clamp(p, vec2i(0), vec2i(size - 1));
+  return lens[at.x + at.y * size];
+}
+fn lensLight(point: vec3f, toSun: vec3f) -> f32 {
+  let deep = frame.water.x - point.y;
+  let size = frame.water.w;
+  if (size == 0.0 || deep <= 0.0) { return 1.0; }
+  let lean = length(toSun.xz) * 0.75;
+  let along = deep * 0.75 / sqrt(1.0 - lean * lean);
+  let uv = (point.xz + toSun.xz * along - frame.lens.xy) / frame.lens.zw * size - 0.5;
+  if (any(uv < vec2f(-0.5)) || any(uv > vec2f(size - 0.5))) { return 1.0; }
+  let cell = vec2i(floor(uv));
+  let amount = fract(uv);
+  let edge = i32(size);
+  let change = mix(
+    mix(curvature(cell, edge), curvature(cell + vec2i(1, 0), edge), amount.x),
+    mix(curvature(cell + vec2i(0, 1), edge), curvature(cell + 1, edge), amount.x), amount.y);
+  return 1.0 / max(0.25, abs(1.0 + deep * 0.25 * change));
+}
+` : '';
+  const water = mirror ? `
+@group(0) @binding(11) var pool: texture_2d_array<f32>;
+fn inPool(p: vec2f, layer: i32) -> vec4f {
+  return textureLoad(pool, clamp(vec2i(floor(p)), vec2i(0), vec2i(frame.display.xy) - 1), layer, 0);
+}
+fn atPixel(point: vec3f) -> vec2f {
+  let delta = point - frame.eye.xyz;
+  let depth = select(1.0, max(dot(delta, frame.forward.xyz), 0.05), frame.eye.w > 0.0);
+  let plane = vec2f(dot(delta, frame.right.xyz), dot(delta, frame.up.xyz)) / depth + frame.projection.zw;
+  return (plane * frame.projection.xy * vec2f(0.5, -0.5) + 0.5) * frame.display.xy;
+}
+fn atLevel(v: Varying) -> vec2f {
+  let rise = v.point.y - frame.water.x;
+  if (rise <= 1e-6) { return v.projected.xy; }
+  let sight = select(frame.forward.xyz, v.point - frame.eye.xyz, frame.eye.w > 0.0);
+  let back = rise / min(sight.y, -0.05 * length(sight));
+  return atPixel(vec3f(v.point.x + sight.x * back, frame.water.x, v.point.z + sight.z * back));
+}
+fn distortion(v: Varying) -> f32 {
+  return (0.001 + 1.0 / select(v.depth, distance(v.point, frame.eye.xyz), frame.eye.w > 0.0)) * material.pool.x;
+}
+fn reflected(v: Varying, n: vec3f) -> vec4f {
+  let base = atLevel(v);
+  let delta = n.xz * distortion(v) * frame.display.xy;
+  // Search back towards the original pixel at silhouette gaps.
+  for (var i = 0; i < 5; i++) {
+    let p = base + delta * max(1.0 - 0.5 * f32(i), 0.0) + vec2f(0.0, f32(max(0, i - 2)));
+    let held = inPool(p, 0);
+    if (held.a > 0.0) { return held; }
+  }
+  return vec4f(0.0);
+}
+fn below(point: vec3f, ray: vec3f, deep: f32) -> vec4f {
+  let along = max(0.0, point.y - frame.water.x + deep) / max(-ray.y, 0.05);
+  return inPool(atPixel(point + ray * along), 1);
+}
+fn throughWater(v: Varying, n: vec3f, toEye: vec3f) -> vec4f {
+  if (material.pool.y <= 0.0) { return vec4f(0.0); }
+  var held = inPool(v.projected.xy, 1);
+  let cosine = saturate(dot(toEye, n));
+  if (held.a > 0.0) {
+    let turned = -0.75 * toEye + (0.75 * cosine - sqrt(1.0 - 0.5625 * (1.0 - cosine * cosine))) * n;
+    let steep = material.pool.y * max(abs(toEye.y), 0.05);
+    let deep = -log(max(held.a, 1e-4)) * steep;
+    var bent = below(v.point, turned, deep);
+    let shallow = -log(max(bent.a, 1e-4)) * steep;
+    if (bent.a > 0.0 && shallow < deep * 0.6) { bent = below(v.point, turned, shallow); }
+    if (bent.a > 0.0) { held = bent; }
+  }
+  return held * (0.98 - 0.98 * pow(1.0 - cosine, 5.0));
+}
+` : '';
+  // Use exactly the same four drifting ground coordinates as the
+  // software and WebGL renderers, with the image's first row at the bottom.
+  const glints = drift ? `
+fn rippleAt(uv: vec2f) -> vec3f {
+  return texel(image1, read1, uv * vec2f(1.0, -1.0));
+}
+fn drifted(v: Varying, axis: vec3f, toEye: vec3f, albedo: vec3f) -> vec3f {
+  let time = frame.effects.z * material.glitter.w;
+  let uv = v.point.xz;
+  let noise = rippleAt(uv / 103.0 + time / vec2f(17.0, 29.0))
+    + rippleAt(uv / 107.0 - time / vec2f(-19.0, 31.0))
+    + rippleAt(uv / vec2f(8907.0, 9803.0) + time / vec2f(101.0, 97.0))
+    + rippleAt(uv / vec2f(1091.0, 1027.0) - time / vec2f(109.0, -113.0));
+  let sn = normalize((noise.xzy * 0.5 - 1.0) * vec3f(1.5, 1.0, 1.5) + axis - vec3f(0.0, 1.0, 0.0));
+  let delta = sn.xz * distortion(v);
+  let held = inPool(atLevel(v) + delta * frame.display.xy, 0);
+  ${imaged ? `let offset = 2.0 * delta / frame.projection.xy;
+  var ray = select(frame.forward.xyz, (v.point - frame.eye.xyz) / v.depth + frame.right.xyz * offset.x - frame.up.xyz * offset.y, frame.eye.w > 0.0);
+  ray.y = abs(ray.y);
+  let gleam = skyAt(normalize(ray), 0.0);` : 'let gleam = frame.sky.xyz;'}
+  let light = mix(gleam, held.rgb / frame.sky.w, held.a);
+  let spark = pow(max(0.0, dot(toEye, reflect(-frame.toSun.xyz, sn))), 100.0) * 2.0;
+  let matte = max(dot(frame.toSun.xyz, sn), 0.0) * 0.15;
+  let theta = saturate(dot(toEye, sn));
+  let mirrored = 0.02 + 0.98 * pow(1.0 - theta, 5.0);
+  return mix(material.glitter.rgb * matte + theta * albedo, light + material.glitter.rgb * spark, mirrored);
+}
+` : '';
   const finish = `
-@fragment fn cover() -> @location(0) vec4f { return vec4f(0); }
-fn outputColor(c: vec3f, depth: f32) -> vec4f {
+@fragment fn cover(${capture ? 'v: Varying' : ''}) -> @location(0) vec4f { ${clip} return vec4f(0); }
+fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f {
   let f = frame.fogRange;
   var amount = 0.0;
   var result = c;
@@ -208,9 +317,10 @@ fn outputColor(c: vec3f, depth: f32) -> vec4f {
     if (frame.fog.w == 1.0) { result = mix(c, frame.fog.xyz, amount); }
     if (frame.fog.w == 2.0) { result = linear(mix(srgb(c), frame.fog.xyz, amount)); }
   }
-  var code = ${raw ? 'result * frame.sky.w' : 'srgb(toneMap(result * frame.sky.w))'};
+  let exposed = result * frame.sky.w${mirror ? ' + beyond' : ''};
+  var code = ${raw ? 'exposed' : 'srgb(toneMap(exposed))'};
   if (frame.fog.w == 3.0) { code = mix(code, ${raw ? 'linear(frame.fog.xyz)' : 'frame.fog.xyz'}, amount); }
-  return vec4f(code, material.finish.y);
+  return vec4f(code, ${capture ? '1.0 - material.finish.z' : 'material.finish.y'});
 }
 `;
   const project = `
@@ -341,7 +451,7 @@ fn transmit(v: Varying, n: vec3f, toEye: vec3f, rough: f32) -> vec3f {
   return passed;
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn through(point: vec3f, n: vec3f) -> f32 {
@@ -411,7 +521,7 @@ fn texel(image: texture_2d<f32>, texSampler: sampler, uv: vec2f) -> vec3f {
   let across = dot(px, px);
   let down = dot(py, py);
   let wide = sqrt(max(across, down));
-  if (material.finish.x == 0.0 || wide <= 1.0) { return textureSampleLevel(image, texSampler, uv, 0.0).rgb; }
+  if (${drift ? '' : 'material.finish.x == 0.0 || '}wide <= 1.0) { return textureSampleLevel(image, texSampler, uv, 0.0).rgb; }
   let ratio = min(8.0, wide / max(1e-6, sqrt(min(across, down))));
   let level = max(0.0, log2(wide / ratio));
   let taps = u32(ceil(ratio - 0.001));
@@ -491,12 +601,15 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   factors = shading.factors;
   emission = shading.emission;` : ''}
   let separate = material.layoutUv.w > 0.0;
-  ${normals ? `let normalUv = select(v.uv, v.normalSurface.xy, separate);
+  ${normals && !drift ? `let normalUv = select(v.uv, v.normalSurface.xy, separate);
   let relief = ${sample(1, 'normalUv * material.layoutUv.z')};
   let n = mappedNormal(v, axis, normalUv, relief);` : 'let n = axis;'}
   ${surface ? 'factors *= ' + sample(2, 'select(v.uv, v.normalSurface.zw, separate)') + '.bg;' : ''}
   ${glow ? 'emission *= linear(' + sample(3, 'select(v.uv, v.glowShade.xy, separate)') + ');' : ''}
   let seen = ${shade ? sample(4, 'select(v.uv, v.glowShade.zw, separate)') + '.r' : '1.0'};
+  ${mirror ? `let beyond = throughWater(v, n, toEye);
+  albedo *= 1.0 - beyond.a;` : ''}
+  ${drift ? 'let moving = drifted(v, axis, toEye, albedo);' : ''}
   let diffuse = ${imaged ? 'frame.sky.xyz * textureSampleLevel(irradiance, skySampler, directionUv(n), 0.0).rgb' : 'sky(n.y)'} * seen;
   let toSun = frame.toSun.xyz;
   let facing = dot(n, toSun);
@@ -513,6 +626,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (edge > 0.0 && (facing > 0.0 || (coat > 0.0 && outer > 0.0))) {
     sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal)${filtered ? ' * through(v.covered, normal)' : ''});
   }` : ''}
+  ${clip}
+  ${capture === 'below' ? 'sunlit *= lensLight(v.point, toSun);' : ''}
   let isMatte = ${matte ? 'true' : 'v.surface.x < 0.0'};
   let view = max(1e-4, dot(n, toEye));
   let coatView = max(1e-4, dot(axis, toEye));
@@ -540,7 +655,9 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let once = start * fit.x + fit.y;
     let mean = start + (1.0 - start) / 21.0;
     let bounced = once + once * mean / (1.0 - lost * mean) * lost;
-    let shine = environment(reflect(-toEye, n), n, rough) * seen;
+    var shine = environment(reflect(-toEye, n), n, rough) * seen;
+    ${mirror && !drift ? `let held = reflected(v, n);
+    shine = mix(shine, held.rgb * (seen / frame.sky.w), held.a);` : ''}
     result = dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine + emission;
     if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * frame.sun.rgb * (facing * sunlit); }
     if (coat > 0.0) {
@@ -551,6 +668,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
       }
     }
   }
+  ${drift ? 'result = moving;' : ''}
   for (var i = 0; i < ${lamps}; i++) {
     let lamp = frame.lamps[i];
     let delta = lamp.at.xyz - v.point;
@@ -570,8 +688,12 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (coat > 0.0) {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
   }
-  let color = outputColor(result, v.depth);
-  ${glass ? `return vec4f(${raw ? 'color.rgb + transmitted' : 'srgb(linear(color.rgb) + transmitted)'}, color.a);` : 'return color;'}
+  let color = outputColor(result, v.depth${mirror ? ', beyond.rgb' : ''});
+  ${capture === 'below' ? `let distanceToSurface = max(0.0, frame.water.x - v.point.y) / max(abs(toEye.y), 0.05);
+  let left = exp(-distanceToSurface / frame.water.y);
+  if (color.a < 1.0) { return vec4f(color.rgb, color.a * left); }
+  return vec4f(color.rgb * left, left);` : ''}
+  ${capture === 'below' ? '' : glass ? `return vec4f(${raw ? 'color.rgb + transmitted' : 'srgb(linear(color.rgb) + transmitted)'}, color.a);` : 'return color;'}
 }
 `;
 }

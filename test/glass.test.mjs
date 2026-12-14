@@ -154,7 +154,7 @@ for (const backend of ['webgl', 'webgpu']) test(backend + ' and CPU agree on til
     { ...scene, objects: [board, ball] },
     { ...scene, objects: [board, ball], view, light: studio },
     { ...scene, objects: [board, ball], view, light: glow },
-    ...(backend === 'webgl' ? [{ ...scene, objects: [board, ball, floor], view, light: glow }] : []),
+    { ...scene, objects: [board, ball, floor], view, light: glow },
     { ...scene, objects: [slab], view, light: glow },
     scene,
     { ...scene, objects: [board, slab] },

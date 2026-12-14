@@ -58,6 +58,8 @@ test('WGSL stage variants compile for solid, vertex-lit, shaded, charted and sha
     } finally { device.destroy(); }
   }, [{ lit: false }, { matte: true, faceted: true }, { vertexLight: true, spinning: false },
     { vertexLight: true, shadowed: true }, { imaged: true, raw: true, glass: true }, { glass: true }, { composite: true },
+    { ...full, mirror: true }, { ...full, mirror: true, imaged: true, drift: true }, { ...full, capture: 'reflection', raw: true },
+    { ...full, capture: 'below', raw: true }, { maps: [false, true], mirror: true, drift: true },
     ...['first', 'half', 'horizontal', 'vertical'].map(bloomStep => ({ bloomStep })), full, { ...full, shadow: true }].map(stageWGSL));
   assert.deepEqual(errors, []);
 });
@@ -104,7 +106,7 @@ function packed(scene) {
   const objects = scene.objects.map(o => {
     const { mesh, spin } = o.instance ?? o;
     if (!meshes.includes(mesh)) meshes.push(mesh);
-    return { mesh: meshes.indexOf(mesh), spin, position: o.position, yaw: o.yaw, scale: o.scale };
+    return { mesh: meshes.indexOf(mesh), spin, drift: o.drift, position: o.position, yaw: o.yaw, scale: o.scale };
   });
   return { ...scene, objects, meshes };
 }
@@ -393,4 +395,44 @@ const mist = sunlight.withBloom(0.22, 0.65).withFog("#aaccee", 3m, 10m)
       assert.equal(repeated.reusedShadowMaps, 1);
     }
   }
+});
+
+test('WebGPU mirrors a banked view, bends light through waves and moves fine ripples at the authored time', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const film = example(t, `
+input chop: Texture = relief(noise(64, 8, 3, "#000000", "#ffffff", 3), 2)
+input dome: Texture = daylight(point3(-0.3m, 0.17m, -1m))
+const plain = sheet(32m, 30m, 22, 16).paint("#102a42").material(0.0, 0.1).mirroring(1.6)
+const ripples = [wave(5m, 0.24m, 22deg, 0.2, 1)]
+const low = point3(0m, -0.5m, 0m)
+const post = object3d("post", box(2m, 6m, 2m).paint("#ff4020").material(0.05, 0.3), point3(0m, 1.1m, 0m))
+const floor = object3d("tiles", box(28m, 0.2m, 21m).paint("#479e9f"), point3(0m, -2.2m, 0m))
+const view = perspective(point3(2m, 5m, 14m), point3(0m, 0.2m, 0m), 42deg).rolled(5deg)
+fn pond(water: Mesh) -> Scene3D {
+    return scene3d([object3d("pool", water, low), post, floor], view)
+        .lit(point3(1m, 2m, 3m), "#ffffff", 1, "#8090a0", 0.9)
+}
+video Pond {
+    sequence [
+        sceneShot(pond(plain), 1s),
+        sceneShot(pond(plain.waving(ripples).clear(5m)).withShadows(), 1s),
+        sceneShot(pond(plain.drifting(chop, 2, "#ffe8af").waving(ripples)), 1s),
+        sceneShot(pond(plain.drifting(chop, 2).clear(4m)).withSkyImage(dome, 0.6, true).graded(0.4, "aces").withBloom(0.12, 0.9), 1s)
+    ]
+}
+export Pond to "pond.mp4" at 24fps
+`, 'Pond').timeline;
+  const results = [];
+  for (const [at, width, passes] of [[0, 181, 1], [1.3, 181, 2], [2, 196, 1], [2.85, 196, 1], [3.63, 196, 2], [0, 181, 1]]) {
+    const { delta, stats, repeated, png } = await picture(page, film.sample(core.decimal(at)), width, 139);
+    t.diagnostic(at + ' ' + JSON.stringify(delta));
+    assert.equal(stats.waterPasses, passes);
+    assert.equal(repeated.geometryBytes, 0);
+    assert.ok(stats.waterTriangles >= 24);
+    assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.025, JSON.stringify(delta));
+    results.push(png);
+  }
+  assert.notEqual(results[2], results[3]);
+  assert.equal(results[0], results.at(-1));
 });
