@@ -1129,6 +1129,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       let result;
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
       else if (decl.kind === 'input' && decl.prepared !== undefined) result = decl.prepared;
+      else if (decl.kind === 'input' && decl.preparedMesh !== undefined) result = host.readMesh(decl.preparedMesh);
       else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {

@@ -13,6 +13,39 @@ export function encodeProgram(declarations, gameEvaluator) {
   if (gameEvaluator) declarations = declarations.map(([id, decl]) =>
     decl.kind === 'input' && (decl.type === 'View3D' || decl.type === 'LightRig')
       ? [id, { ...decl, value: undefined, prepared: gameEvaluator.evaluate(id) }] : [id, decl]);
+  // Preserve the full source program in the build fingerprint. Only the
+  // standalone player's code can omit dependencies used solely to prepare
+  // immutable inputs. Live geometry still has every reachable branch.
+  const program = serializeProgram(declarations);
+  if (gameEvaluator && declarations.some(([, decl]) => decl.kind === 'input' && decl.type === 'Mesh')) {
+    const graph = new Map(declarations), active = new Map(), models = new Map();
+    const visit = id => {
+      if (active.has(id)) return;
+      const decl = graph.get(id);
+      if (decl.kind === 'input' && decl.type === 'Mesh') {
+        const mesh = gameEvaluator.evaluate(id);
+        if (!models.has(mesh)) models.set(mesh, models.size);
+        active.set(id, { kind: 'input', type: 'Mesh', name: decl.name, preparedMesh: models.get(mesh) });
+        return;
+      }
+      active.set(id, decl);
+      for (const reference of decl.refs) visit(reference);
+      for (const reference of decl.typeRefs ?? []) visit(reference);
+    };
+    // reachable() puts the target first.
+    visit(declarations[0][0]);
+    const player = serializeProgram([...active]);
+    player.meshes = new Map([...models].map(([mesh, index]) => [index, mesh]));
+    for (const mesh of models.keys()) for (const part of mesh) {
+      if (part.fields) player.usedNames.add('withSurface');
+      if (part.waves) player.usedNames.add('waving');
+    }
+    program.player = player;
+  }
+  return program;
+}
+
+function serializeProgram(declarations) {
   const usedNames = new Set();
   const language = JSON.stringify(declarations, (key, entry) => {
     if (compilerMetadata.has(key)) return undefined;

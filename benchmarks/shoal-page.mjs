@@ -1,5 +1,6 @@
 import { createGraphics } from '/src/graphics.mjs';
 import { createCore } from '/src/core.mjs';
+import { openGameAssets } from '/models.mjs';
 import { createStageRenderer } from '/src/stage-gl.mjs';
 import { threePlayer } from './shoal-three.mjs';
 
@@ -19,9 +20,11 @@ async function riffglassPlayer(canvas) {
     if (!renderer) throw new Error('No WebGPU adapter.');
   } else renderer = createStageRenderer(canvas, graphics, options);
   const begin = performance.now();
-  const { program, textures, id } = JSON.parse(asset);
-  const bank = new Map(textures);
-  const evaluator = core.createEvaluator(program, { bakeTexture: key => bank.get(key) });
+  const { program, assets, textures, id } = JSON.parse(asset);
+  const decodedAssets = assets && await openGameAssets(assets, core.mapNames);
+  const bank = new Map(decodedAssets?.textures ?? textures);
+  const models = new Map(decodedAssets?.models);
+  const evaluator = core.createEvaluator(program, { bakeTexture: key => bank.get(key), readMesh: key => models.get(key) });
   const mesh = evaluator.evaluate(id);
   const decoded = performance.now();
   const nodes = layout.instances.map(({ phase, ...pose }, i) => ({

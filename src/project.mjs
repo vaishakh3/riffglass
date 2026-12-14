@@ -815,7 +815,7 @@ export function loadProject(directory, sources = new Map(), {
         .map(([id]) => [id, evaluator.evaluate(id)]);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const { language, usedNames } = encodeProgram(declarations, item.type === 'Game' ? evaluator : undefined);
+    const { language, usedNames, player } = encodeProgram(declarations, item.type === 'Game' ? evaluator : undefined);
     const engine = engineDigest(item.type);
     // Include the actual shaped outlines, even when supplied by a bundled font.
     const outlines = [...meshes].filter(([key]) => key.startsWith('@text/')).map(([, mesh]) => hash(JSON.stringify(mesh)));
@@ -830,7 +830,7 @@ export function loadProject(directory, sources = new Map(), {
     const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
     const legal = credits.license || credits.author || used.length
       ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
-    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
+    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, player, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

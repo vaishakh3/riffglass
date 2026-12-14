@@ -143,13 +143,16 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   const toLinear = code => code <= 0.04045 * 255 ? code / 255 / 12.92 : ((code / 255 + 0.055) / 1.055) ** 2.4;
   const texel = [0, 0, 0];
 
+  function imageBytes(texture, field) {
+    if (texture.decoded instanceof Uint8Array) return texture.decoded;
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(texture[field]);
+    const raw = atob(texture[field]);
+    const pixels = new Uint8Array(raw.length);
+    for (let at = 0; at < raw.length; at++) pixels[at] = raw.charCodeAt(at);
+    return pixels;
+  }
   function texturePixels(texture) {
-    if (!pixelCache.has(texture)) {
-      const raw = atob(texture.rgba);
-      const pixels = new Uint8Array(raw.length);
-      for (let at = 0; at < raw.length; at++) pixels[at] = raw.charCodeAt(at);
-      pixelCache.set(texture, pixels);
-    }
+    if (!pixelCache.has(texture)) pixelCache.set(texture, imageBytes(texture, 'rgba'));
     return pixelCache.get(texture);
   }
 
@@ -162,12 +165,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   // A sky file's pixels as light: each of three amounts times its pixel's shared power of two. No amount passes the
   // largest a 16-bit float holds, which is how a graphics card keeps them.
   function skyLightPixels(texture) {
-    const raw = atob(texture.rgbe);
+    const raw = imageBytes(texture, 'rgbe');
     const pixels = new Float32Array(raw.length).fill(1);
     for (let at = 0; at < raw.length; at += 4) {
-      const power = raw.charCodeAt(at + 3);
+      const power = raw[at + 3];
       const scale = power ? 2 ** (power - 136) : 0;
-      for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.min(65504, raw.charCodeAt(at + channel) * scale);
+      for (let channel = 0; channel < 3; channel++) pixels[at + channel] = Math.min(65504, raw[at + channel] * scale);
     }
     return pixels;
   }

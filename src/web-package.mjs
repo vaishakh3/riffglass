@@ -31,6 +31,14 @@ function skyTable() {
   return `new Float32Array(Uint8Array.from(atob("${sky}"), letter => letter.charCodeAt(0)).buffer)`;
 }
 
+export function assetBytes(text) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
+  const raw = atob(text);
+  const data = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+  return data;
+}
+
 // Reverse the row deltas and put the opaque fourth channel back. A sky's fourth
 // channel is a per-pixel exponent, so it goes through the same predictor as RGB.
 export async function openImages(list) {
@@ -39,23 +47,33 @@ export async function openImages(list) {
     const field = sky ? 'packedSky' : 'packed';
     const packed = image[field];
     if (packed === undefined) return image;
-    const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(packed) : Uint8Array.from(atob(packed), letter => letter.charCodeAt(0));
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const stream = new Blob([assetBytes(packed)]).stream().pipeThrough(new DecompressionStream('deflate'));
     const colors = new Uint8Array(await new Response(stream).arrayBuffer());
-    const channels = sky ? 4 : 3;
-    const row = image.width * channels;
-    if (colors.length !== row * image.height) throw new Error('Game image has the wrong dimensions.');
-    let text = '';
-    const pixels = new Uint8Array(image.width * 4);
-    for (let from = 0; from < colors.length; from += row) {
-      for (let at = 0; at < row; at++) {
-        const to = sky ? at : (at / 3 | 0) * 4 + at % 3;
-        pixels[to] = colors[from + at] + (at < channels ? 0 : pixels[to - 4]);
-        if (!sky) pixels[to | 3] = 255;
+    const { width, height } = image;
+    if (colors.length !== width * height * (sky ? 4 : 3)) throw new Error('Game image has the wrong dimensions.');
+    const pixels = sky ? colors : new Uint8Array(width * height * 4);
+    for (let y = 0, source = 0, i = 0; y < height; y++) {
+      let r = 0, g = 0, b = 0, e = 0;
+      for (let x = 0; x < width; x++) {
+        pixels[i++] = r += colors[source++];
+        pixels[i++] = g += colors[source++];
+        pixels[i++] = b += colors[source++];
+        pixels[i++] = sky ? e += colors[source++] : 255;
       }
-      text += String.fromCharCode(...pixels);
     }
-    return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'rgbe' : 'rgba', btoa(text)] : [name, value]));
+    // Rendering can upload these bytes directly. Only a texture operation
+    // or serialization needs the conventional base64 spelling.
+    const name = sky ? 'rgbe' : 'rgba';
+    const opened = Object.fromEntries(Object.entries(image).map(([key, value]) => key === field ? [name, ''] : [key, value]));
+    Object.defineProperty(opened, 'decoded', { value: pixels });
+    let encoded;
+    return Object.defineProperty(opened, name, { enumerable: true, get() {
+      if (encoded !== undefined) return encoded;
+      if (pixels.toBase64) return encoded = pixels.toBase64();
+      let raw = '';
+      for (let at = 0; at < pixels.length; at += 16384) raw += String.fromCharCode(...pixels.subarray(at, at + 16384));
+      return encoded = btoa(raw);
+    } });
   };
   return Promise.all(list.map(open));
 }
@@ -81,6 +99,78 @@ export function packImage(image, deflate) {
   const packed = btoa(result);
   if (packed.length >= image[field].length) return image;
   return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'packedSky' : 'packed', packed] : [name, value]));
+}
+
+// Group equal corner values without welding attribute seams. Positions,
+// normals, UVs, tangents and skin weights have independent indices.
+function indexCorners(rows) {
+  if (!Array.isArray(rows) || rows.length < 16) return rows;
+  const values = [], slots = new Map();
+  let corners = 0;
+  const indices = rows.map(face => face.map(value => {
+    const key = JSON.stringify(value);
+    corners++;
+    if (!slots.has(key)) { slots.set(key, values.length); values.push(value); }
+    return slots.get(key);
+  }));
+  return values.length * 4 < corners * 3 ? { values, indices } : rows;
+}
+
+// The image list is shared across procedural, imported and baked meshes.
+// The model payload keeps all attributes in the engine's numeric precision.
+export function packGameAssets(core, textures, meshes, deflate) {
+  const images = [], ids = new Map();
+  function imageSlot(image) {
+    const key = image.id ?? image;
+    if (!ids.has(key)) { ids.set(key, images.length); images.push(packImage(image, deflate)); }
+    return ids.get(key);
+  }
+  const named = [...textures].map(([key, image]) => [key, imageSlot(image)]);
+  const skins = [], slots = new Map();
+  const models = [...meshes].map(([key, mesh]) => [key, mesh.map(part => {
+    const packed = { ...part };
+    if (part.skin) {
+      if (!slots.has(part.skin)) { slots.set(part.skin, skins.length); skins.push(part.skin); }
+      packed.skin = slots.get(part.skin);
+    }
+    for (const name of core.mapNames) if (part[name]) packed[name] = imageSlot(part[name]);
+    for (const name of ['polygons', 'uvs', 'uvs1', 'normals', 'tangents', 'bind']) if (part[name]) packed[name] = indexCorners(part[name]);
+    return packed;
+  })]);
+  const payload = { models, skins };
+  if (deflate && models.length) {
+    const raw = new TextEncoder().encode(JSON.stringify(payload));
+    const bytes = deflate(raw);
+    if (bytes.length * 4 < raw.length * 3) {
+      let data = '';
+      for (let i = 0; i < bytes.length; i += 16384) data += String.fromCharCode(...bytes.subarray(i, i + 16384));
+      return { named, images, data: btoa(data) };
+    }
+  }
+  return { named, images, data: payload };
+}
+
+// Also runs verbatim in the standalone player. Images and meshes can
+// decompress at the same time, before the first simulation tick.
+export async function openGameAssets({ named, images: encoded, data }, maps) {
+  async function readModels() {
+    if (typeof data !== 'string') return data;
+    const stream = new Blob([assetBytes(data)]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return new Response(stream).json();
+  }
+  const [images, { models, skins }] = await Promise.all([openImages(encoded), readModels()]);
+  for (const [, mesh] of models) for (const part of mesh) {
+    if (typeof part.skin === 'number') part.skin = skins[part.skin];
+    for (const name of maps) if (typeof part[name] === 'number') part[name] = images[part[name]];
+    for (const name of ['polygons', 'uvs', 'uvs1', 'normals', 'tangents', 'bind']) {
+      const table = part[name];
+      if (table?.indices) {
+        for (const face of table.indices) for (let i = 0; i < face.length; i++) face[i] = table.values[face[i]];
+        part[name] = table.indices;
+      }
+    }
+  }
+  return { textures: named.map(([key, slot]) => [key, images[slot]]), models };
 }
 
 // Include an optional geometry module when any reachable declaration can call it.
@@ -125,28 +215,22 @@ export function createWebPackage(read, core, deflate) {
       rows.map(row => `<li>${text(row)}</li>`).join('')}</ul></details>\n` : '';
     const credited = page => (copyright ? page.replace('<title>', () => `<meta name="copyright" content="${text(copyright)}">\n<title>`) : page)
       .replace('</main>', () => `${credits}</main>`);
-    const { value, language, textures, meshes, locales = [] } = plan;
+    const { value, textures, locales = [] } = plan;
+    const { language, meshes, usedNames } = plan.player ?? plan;
     const sounds = plan.sounds?.map(([id, sound]) => [id, plan.soundRecipes?.get(id) ?? sound]);
     const escape = string => string.replaceAll('<', '\\u003c');
-    // An imported model's images are written once each and handed back to its parts as the page starts; a model
-    // split into several parts would otherwise carry a copy of every image in each of them.
-    const bank = [...meshes];
-    const shared = core.packTextureMeshes(bank.map(([, mesh]) => mesh[0]?.skin && mesh.length > 1 ?
-      mesh.map((part, i) => i && part.skin === mesh[0].skin ? { ...part, skin: 0 } : part) : mesh));
-    const named = [...textures];
-    const images = [...named.map(([, image]) => image), ...shared.textures ?? []].map(image => packImage(image, deflate));
-    const assets = `named.map(([path], at) => [path, images[at]]), models`;
-    const withAssets = start => `(async (named, models, images) => {
+    const packed = packGameAssets(core, textures, meshes, deflate);
+    const assets = 'textures, models';
+    const withAssets = start => `(async () => {
   const synthesizeSound = ${synthesizeSound};
-  images = await (${openImages})(images);
-  const by = new Map(images.slice(named.length).map(image => [image.id, image]));
-  for (const [, parts] of models) for (const part of parts) {
-    if (part.skin === 0) part.skin = parts[0].skin;
-    for (const name of ${JSON.stringify(core.mapNames)}) if (typeof part[name] === 'string') part[name] = by.get(part[name]);
-  }
+  const assetBytes = ${assetBytes};
+  const openImages = ${openImages};
+  ${meshes.size ? `const { textures, models } = await (${openGameAssets})(${escape(JSON.stringify(packed))}, ${JSON.stringify(core.mapNames)});`
+    : `const images = await openImages(${escape(JSON.stringify(packed.images))});
+  const textures = ${escape(JSON.stringify(packed.named))}.map(([key, slot]) => [key, images[slot]]), models = [];`}
   ${start}
-})(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
-    const uses = list => !list || !plan.usedNames || list.some(name => plan.usedNames.has(name));
+})();`;
+    const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
     const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights']));
     if (needsGraphics) tools.push('createGraphics');

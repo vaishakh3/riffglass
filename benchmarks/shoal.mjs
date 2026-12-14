@@ -6,13 +6,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { cpus, platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { gzipSync } from 'node:zlib';
+import { deflateSync, gzipSync } from 'node:zlib';
 import validator from 'gltf-validator';
 import { chromium } from 'playwright';
 import { encodeGlb, graphics, meshBuffers, png } from '../src/artifacts.mjs';
 import { coreTools } from '../src/core.mjs';
 import { decodeStill } from '../src/ingest.mjs';
-import { loadProject } from '../src/project.mjs';
+import { core, loadProject } from '../src/project.mjs';
+import { assetBytes, openGameAssets, openImages, packGameAssets } from '../src/web-package.mjs';
+import { encodeProgram, reachable } from '../src/compiler.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { pictureDifference } from './picture-difference.mjs';
 import { order, paired, percentile } from './paired-samples.mjs';
@@ -23,11 +25,14 @@ const { values } = parseArgs({ options: {
   out: { type: 'string', default: 'build/shoal' }, chrome: { type: 'string' },
   webgpu: { type: 'boolean' }, gpu: { type: 'boolean' }, smoke: { type: 'boolean' },
   pictures: { type: 'boolean' }, instanced: { type: 'boolean' },
+  startup: { type: 'boolean' }, packed: { type: 'boolean' }, prepared: { type: 'boolean' },
 } });
 const out = resolve(values.out), root = resolve(import.meta.dirname, '..');
 const [width, height] = values.size.split('x').map(Number);
 const total = +values.instances, gpu = Boolean(values.webgpu), instanced = Boolean(values.instanced);
 const runs = values.pictures || values.smoke ? 1 : +values.blocks;
+const packed = Boolean(values.packed || values.prepared);
+if (values.startup) assert.ok(!values.smoke && !values.pictures && runs >= 10 && !(runs % 2), 'Use an even number of at least ten fresh browsers.');
 const length = values.smoke ? 6 : +values.frames;
 assert.ok(Number.isInteger(total) && total > 0 && total <= 256);
 assert.ok(Number.isInteger(runs) && (values.pictures || values.smoke || runs >= 5));
@@ -41,10 +46,14 @@ function fixture() {
   try {
     initializeProject(path, 'stage');
     writeFileSync(join(path, 'manta.rg'), source);
-    writeFileSync(join(path, 'main.rg'), 'use "manta.rg"\nconst Manta = ReefManta(6, 1)\nexport Manta to "manta.glb"\n');
+    const declaration = packed ? 'input Manta: Mesh' : 'const Manta';
+    writeFileSync(join(path, 'main.rg'), 'use "manta.rg"\n' + declaration + ' = ReefManta(6, 1)\nexport Manta to "manta.glb"\n');
     const project = loadProject(path);
-    const { value, item, textures, language } = project.plan(project.target('Manta'));
-    const rig = JSON.stringify({ program: JSON.parse(language), textures: [...textures], id: item.id });
+    const { value, item, textures, language, evaluator } = project.plan(project.target('Manta'));
+    const prepared = values.prepared && encodeProgram([...reachable(project.program, item.id)], evaluator).player;
+    const program = JSON.parse(prepared ? prepared.language : language);
+    const assets = packed ? { assets: packGameAssets(core, textures, prepared ? prepared.meshes : [], deflateSync) } : { textures: [...textures] };
+    const rig = JSON.stringify({ program, ...assets, id: item.id });
     const data = meshBuffers(value);
     assert.equal(data.groups.length, 1);
     assert.equal(textures.size, 1);
@@ -83,6 +92,7 @@ function script(url, source = url) {
 for (const file of ['core.mjs', 'collision3d.mjs', 'graphics.mjs', 'web-audio.mjs', 'stage-gl.mjs', ...Object.keys(coreTools),
   ...gpu ? ['stage-gpu.mjs', 'stage-wgsl.mjs'] : []]) script('src/' + file);
 for (const file of ['shoal-page.mjs', 'shoal-three.mjs']) script('benchmarks/' + file);
+routes.set('/models.mjs', ['text/javascript', `${assetBytes}\n${openImages}\nexport ${openGameAssets}`]);
 for (const file of ['three.core.js', main, ...gpu ? ['three.tsl.js'] : []]) script(file, 'node_modules/three/build/' + file);
 for (const file of ['loaders/GLTFLoader.js', 'utils/SkeletonUtils.js', 'utils/BufferGeometryUtils.js']) {
   script('three/' + file, 'node_modules/three/examples/jsm/' + file);
@@ -91,8 +101,10 @@ const blocks = [], pictures = [], failures = [], firstDraw = [];
 const indices = Array.from({ length }, (_, i) => Math.floor(i * 144 / length));
 const report = {
   command: 'node benchmarks/shoal.mjs' + (gpu ? ' --webgpu' : '') + (values.gpu ? ' --gpu' : '') +
-    (instanced ? ' --instanced' : '') + ' --instances ' + total + ' --size ' + values.size +
+    (instanced ? ' --instanced' : '') + (values.prepared ? ' --prepared' : packed ? ' --packed' : '') +
+    (values.startup ? ' --startup' : '') + ' --instances ' + total + ' --size ' + values.size +
     (values.smoke ? ' --smoke' : values.pictures ? ' --pictures' : ' --frames ' + length + ' --blocks ' + runs),
+  model: values.prepared ? 'prepared mesh + packed atlas' : packed ? 'recipe + packed atlas' : 'recipe + raw atlas',
   baseline: instanced ? 'AnimationMixer + InstancedMesh + ' + (gpu ? 'TSL storage' : 'joint texture') : 'AnimationMixer + SkinnedMesh',
   completion: gpu ? 'device.queue.onSubmittedWorkDone' : 'gl.readPixels RGBA8',
   width, height, instances: total, distinctPoses: total, bones, triangles, layoutSHA256: hash(JSON.stringify(layout)),
@@ -214,7 +226,7 @@ async function run(block) {
       await compare(page);
     } else assert.deepEqual(report.profile, profile);
     assert.deepEqual(failures, []);
-    if (values.pictures) return;
+    if (values.pictures || values.startup) return;
     const measure = (name, ticks) => page.evaluate(([name, ticks]) => window.shoal.measure(name, ticks), [name, ticks]);
     for (const name of start) await measure(name, indices.filter((_, i) => i % 4 === 0));
     const runs = [];
@@ -241,6 +253,22 @@ try {
   for (let i = 0; i < runs; i++) {
     await run(i);
     save();
+  }
+  if (values.startup) {
+    // Alternate which engine initializes first. Two fresh browsers
+    // together provide one independent ABBA block for each statistic.
+    const pairs = [];
+    for (let i = 0; i < firstDraw.length; i += 2) {
+      pairs.push([firstDraw[i].riffglass, firstDraw[i].three, firstDraw[i + 1].three, firstDraw[i + 1].riffglass]);
+    }
+    report.startup = {
+      model: paired(pairs, run => run.modelMs),
+      instances: paired(pairs, run => run.modelMs + run.copiesMs),
+      first: paired(pairs, run => run.complete),
+      total: paired(pairs, run => run.modelMs + run.copiesMs + run.complete),
+    };
+    console.table(Object.entries(report.startup).map(([metric, { riffglass, three, ratio, interval: [low, high] }]) =>
+      ({ metric, riffglass, three, ratio, low, high })));
   }
   if (blocks.length) {
     const scores = report.summaries = {};
