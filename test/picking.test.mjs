@@ -196,6 +196,25 @@ test('a pick follows morphs before bones, parent motion, rolls and crossfades, i
   assert.ok(hits > 50);
 });
 
+test('a free spin invalidates a cached pick even without keys, skin, waves or translation', () => {
+  const { call } = runtime(source
+    .replace('box(2m, 2m, 2m)', 'box(2m, 0.25m, 0.25m)')
+    .replace('block, zeroPoint)', 'block, zeroPoint).tumbling(0deg, 90deg)') + `
+fn across(c: Cursor) -> Option<SurfaceHit> {
+    return world.raycast(point3(0.8m, 0m, 3m), point3(0.8m, 0m, -3m), c.time)
+}
+`);
+  for (const seconds of [0, 1, 3, 2, 1, 0]) {
+    const horizontal = seconds % 2 === 0;
+    const cursor = { x: 0.55625, y: 0.5, time: core.decimal(seconds) };
+    assert.equal(call('tap', cursor).variant, horizontal ? 'Some' : 'None');
+    assert.equal(call('across', cursor).variant, horizontal ? 'Some' : 'None');
+    const up = call('tap', { ...cursor, x: 0.5, y: 0.4 });
+    assert.equal(up.variant, horizontal ? 'None' : 'Some');
+    if (!horizontal) close(up.values[0].distance, 3.875 * Math.hypot(1, 0.2));
+  }
+});
+
 const gameSource = source + `
 record Selection(last: Option<SurfaceHit>, location: ScreenPoint)
 event Selected(x: Float, y: Float)

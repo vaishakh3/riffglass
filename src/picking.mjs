@@ -41,7 +41,7 @@ export function createScreenTools({ graphics, sampleScene, triangleCount, poseIn
     let cost = scene.nodes.length, animated = false;
     const seen = new Set();
     for (const node of scene.nodes) {
-      if (node.keys || node.float) animated = true;
+      if (node.keys || node.float || node.tumble) animated = true;
       if (!node.mesh) continue;
       const deform = node.play || node.shaping || node.mesh.some(part => part.waves);
       if (deform) animated = true;
