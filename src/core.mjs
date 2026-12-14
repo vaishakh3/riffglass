@@ -18,13 +18,13 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'deform.mjs': ['fieldGeometry'],
-  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
+  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
-  const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
+  const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -2442,6 +2442,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       if (node.target.type === 'HeightField') {
         if (node.name === 'heightAt') return heightAt(target, a, b);
+        if (node.name === 'surfaceAt') return terrainSurface(target, a, b);
+        if (node.name === 'at') {
+          const origin = [a, b, c].map((value, i) => value + (target.origin?.[i] ?? 0));
+          if (Math.abs(origin[0]) + target.width / 2 > 10000 || Math.abs(origin[2]) + target.depth / 2 > 10000 ||
+              Math.max(Math.abs(origin[1]), Math.abs(origin[1] + target.height)) > 10000) {
+            fault('RG302', 'A translated height field must fit inside ±10,000m.', node.loc);
+          }
+          return { ...target, origin };
+        }
+        if (node.name === 'raycast') {
+          const hit = terrainRay(target, a, b, cost => charge(cost, node.loc));
+          return hit ? { variant: 'Some', values: [hit] } : { variant: 'None', values: [] };
+        }
         charge((target.image.width - 1) * (target.image.height - 1) * 2 >> 3, node.loc);
         return terrainMesh(target, solid, defaultColor);
       }

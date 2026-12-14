@@ -17,6 +17,7 @@ export function createGameSaveCodec(declarations, game, core, evaluator = core.c
   // Built-in value types a state may hold, stored field by field like an authored record.
   const builtinRecords = {
     Point3: { x: 'Length', y: 'Length', z: 'Length' },
+    TerrainHit: { at: 'Point3', distance: 'Length', normalX: 'Float', normalY: 'Float', normalZ: 'Float', slope: 'Angle' },
     Body: {
       id: 'String', at: 'Point3', half: 'Point3', velocity: 'Point3', carry: 'Point3', mass: 'Float', bounce: 'Float', friction: 'Float',
       grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',

@@ -28,6 +28,7 @@
     "benchmark:slant": "node benchmarks/slant.mjs",
     "benchmark:spot-shadow": "node benchmarks/spot-shadow.mjs",
     "benchmark:collision": "node benchmarks/collision.mjs",
+    "benchmark:terrain-rays": "node benchmarks/terrain-rays.mjs",
     "benchmark:rays": "node benchmarks/ray-kernel.mjs",
     "benchmark:atelier": "node benchmarks/atelier.mjs",
     "benchmark:panels": "node benchmarks/panels.mjs",

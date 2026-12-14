@@ -377,6 +377,9 @@ export const methods = {
     ], result: 'Mesh' },
   },
   HeightField: {
+    at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'HeightField' },
+    surfaceAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'TerrainHit' },
+    raycast: { params: [parameter('from', 'Point3'), parameter('to', 'Point3')], result: 'Option<TerrainHit>' },
     mesh: { params: [], result: 'Mesh' },
     heightAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'Length' },
   },
@@ -570,5 +573,6 @@ export const collisionFields = {
   HeightField: { width: 'Length', depth: 'Length', height: 'Length' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },
+  TerrainHit: { at: 'Point3', distance: 'Length', normalX: 'Float', normalY: 'Float', normalZ: 'Float', slope: 'Angle' },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
 };

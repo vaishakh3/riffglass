@@ -64,7 +64,7 @@ const types = new Set([
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
   'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'PanelKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
-  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'Influence', 'HudItem', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'Tilemap', 'TileKind', 'Cell', 'Note', 'Overtone', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
+  'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'Influence', 'HudItem', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'TerrainHit', 'Tilemap', 'TileKind', 'Cell', 'Note', 'Overtone', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
 const inside = (type, outer) => type.startsWith(`${outer}<`) ? type.slice(outer.length + 1, -1) : undefined;

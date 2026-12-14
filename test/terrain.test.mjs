@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import validator from 'gltf-validator';
+import { Ray, Vector3 } from 'three';
 import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
 import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { textureAsset, textureFromPixels, validateTextureAssets } from '../src/texture-assets.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { decodeStill } from '../src/ingest.mjs';
-import { heightAt } from '../src/terrain.mjs';
+import { heightAt, terrainRay, terrainSpans } from '../src/terrain.mjs';
 import { pictureDifference } from '../benchmarks/picture-difference.mjs';
 
 function source(image, body, field = 'heightField(map, 8m, 6m, 4m)') {
@@ -111,5 +112,105 @@ test('compares the fog options in WebGL and software', { skip: !process.env.RIFF
   for (const [i, bytes] of frames.entries()) {
     const result = pictureDifference(decodeStill(bytes, 80).pixels, draw(scenes[i]));
     assert.ok(result.meanRGB <= 1 && result.shareOver8 === 0, JSON.stringify(result));
+  }
+});
+
+test('a translated field shares the same points, normals, slope and bounds as its mesh', () => {
+  const ground = 'heightField(map, 8m, 6m, 4m).at(8m, -1m, 3m).at(-3m, 2m, -4m)';
+  const hit = source(steep, 'ground.surfaceAt(2m, -2.5m)', ground);
+  assert.deepEqual(hit.at, { x: 2, y: 2.5, z: -2.5 });
+  assert.equal(hit.distance, 0);
+  near(hit.normalX, -3 / Math.sqrt(61));
+  near(hit.normalZ, -4 / Math.sqrt(61));
+  near(hit.normalY, 6 / Math.sqrt(61));
+  near(hit.slope, Math.atan(5 / 6) * 180 / Math.PI);
+  const edge = source(steep, 'ground.surfaceAt(99m, 9m)', ground);
+  assert.deepEqual(edge.at, { x: 9, y: 1, z: 2 });
+  near(edge.normalX, -hit.normalX);
+  for (const part of source(steep, 'ground.mesh()', ground)) {
+    for (const point of part.polygons.flat()) {
+      const [x, y, z] = point.map((a, i) => a + part.center[i]);
+      near(source(steep, `ground.heightAt(${x}m, ${z}m)`, ground), y);
+      assert.ok(x === 1 || x === 9);
+    }
+  }
+  assert.throws(() => source(steep, 'ground.at(9992m, 0m, 0m)', ground), { code: 'RG302' });
+  assert.throws(() => source(steep, 'ground.surfaceAt(1s, 0m)'), /Length/);
+  assert.throws(() => source(steep, 'ground.raycast(1m, 0m)'), /Point3/);
+});
+
+test('a terrain ray picks the nearest point in either direction, through the finite footprint only', () => {
+  const cast = (a, b, field) => {
+    const point = p => `point3(${p.join('m, ')}m)`;
+    return source(steep, `ground.raycast(${point(a)}, ${point(b)})`, field).values[0];
+  };
+  const left = cast([-8, 3, 0], [8, 3, 0]);
+  const right = cast([8, 3, 0], [-8, 3, 0]);
+  assert.deepEqual(left.at, { x: -2, y: 3, z: 0 });
+  assert.deepEqual(right.at, { x: 2, y: 3, z: 0 });
+  near(left.normalX, -right.normalX);
+  near(left.distance, 6);
+  assert.equal(cast([5, 7, 0], [5, -7, 0]), undefined);
+  assert.equal(cast([-4, 3, 0], [-2.01, 3, 0]), undefined);
+  assert.equal(cast([0, 0, 0], [0, 0, 0]), undefined);
+  near(cast([0, 4, 0], [0, 4, 0]).distance, 0);
+  near(cast([0, 0, 0], [0, 4, 0]).distance, 4);
+  near(cast([-6, -1, -3], [0, 2, -3]).distance, Math.sqrt(5)); // coplanar from left edge
+  near(cast([-6, 4, 0], [6, 4, 0]).distance, 6); // touches the ridge
+  near(cast([-5, 0, -2], [-3, 0, -4]).distance, Math.SQRT2); // touches a single corner
+  const inverted = cast([8, 6, 3], [8, -4, 3], 'heightField(map, 8m, 6m, -4m).at(8m, 1m, 3m)');
+  near(inverted.distance, 9);
+  assert.ok(inverted.normalY > 0 && inverted.normalX > 0);
+});
+
+test('the diagonal edge walk crosses a full resolution map with bounded work and can stop early', () => {
+  const w = 512, h = 509;
+  const field = { image: gray(w, h, new Array(w * h).fill(0)), width: 10, height: 2, depth: 7 };
+  let cost = 0;
+  const a = { x: -5, z: -3.5, y: 50 }, b = { x: 5, z: 3.5, y: 0 };
+  let spans = 0;
+  terrainSpans(field, a.x, a.z, 10, 7, () => { spans++; });
+  assert.ok(spans >= 1000 && spans <= 2048);
+  const hit = terrainRay(field, a, b, count => { cost += count; });
+  near(hit.distance, Math.hypot(10, 7, 50));
+  assert.ok(cost > 0 && cost < 300);
+  cost = 0;
+  near(terrainRay(field, b, a, count => { cost += count; }).distance, 0);
+  assert.ok(cost <= 2);
+});
+
+test('patch skipping agrees with a two-sided triangle scan on signed, translated, uneven fields', () => {
+  let seed = 602281;
+  const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 2 ** 32;
+  const texture = gray(24, 11, Array.from({ length: 24 * 11 }, () => Math.floor(random() * 256)));
+  for (const size of [5, -5]) {
+    const args = `heightField(map, 15m, 11m, ${size}m).at(0.25m, -1m, 2.5m)`;
+    const field = source(texture, 'ground', args);
+    const faces = source(texture, 'ground.mesh()', args).flatMap(part => part.polygons.map(face =>
+      face.map(p => new Vector3(...p.map((v, axis) => v + part.center[axis])))));
+    let hits = 0;
+    const target = new Vector3();
+    for (let i = 0; i < 400; i++) {
+      const point = () => new Vector3(random() * 28 - 14, -1 + size * (random() * 1.8 - 0.4), random() * 19 - 7);
+      const a = point(), b = point();
+      if (i % 11 === 0) b.x = a.x;
+      if (i % 17 === 0) b.z = a.z;
+      const ray = new Ray(a, b.clone().sub(a).normalize());
+      const length = a.distanceTo(b);
+      let best = Infinity;
+      for (const [p, q, r] of faces) {
+        if (ray.intersectTriangle(p, q, r, false, target)) best = Math.min(best, a.distanceTo(target));
+      }
+      const hit = terrainRay(field, a, b);
+      if (best > length) assert.equal(hit, undefined);
+      else {
+        hits++;
+        near(hit.distance, best);
+        near(hit.at.y, heightAt(field, hit.at.x, hit.at.z));
+        near(Math.hypot(hit.normalX, hit.normalY, hit.normalZ), 1);
+        assert.ok(hit.normalY > 0);
+      }
+    }
+    assert.ok(hits > 100 && hits < 400);
   }
 });

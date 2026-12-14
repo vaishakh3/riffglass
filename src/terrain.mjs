@@ -16,22 +16,198 @@ function levels(image) {
 
 // Use the same diagonal as the mesh, including on the last row and column. Bilinear interpolation
 // would put a foot above or below the visible ground where all four points are not coplanar.
-export function heightAt({ image, width, depth, height }, x, z) {
-  const data = levels(image);
-  const [across, along] = [image.width - 1, image.height - 1];
-  const u = Math.max(0, Math.min(1, x / width + 0.5)) * across;
-  const v = Math.max(0, Math.min(1, z / depth + 0.5)) * along;
-  const column = Math.min(across - 1, Math.floor(u));
-  const row = Math.min(along - 1, Math.floor(v));
-  const [du, dv] = [u - column, v - row];
-  const a = row * image.width + column;
-  const b = a + image.width;
-  return height * (du + dv <= 1
+function interpolate(data, stride, a, du, dv) {
+  const b = a + stride;
+  return du + dv <= 1
     ? data[a] * (1 - du - dv) + data[b] * dv + data[a + 1] * du
-    : data[b + 1] * (du + dv - 1) + data[b] * (1 - du) + data[a + 1] * (1 - dv));
+    : data[b + 1] * (du + dv - 1) + data[b] * (1 - du) + data[a + 1] * (1 - dv);
 }
 
-export function terrainMesh({ image, width, depth, height }, solid, color) {
+// The height and normal come from the same triangle. The vertex normals
+// used to soften a render aren't contact normals.
+function sample(field, x, z, hitDistance) {
+  const { image, width, depth, height, origin = center } = field;
+  const data = levels(image);
+  const across = image.width - 1, along = image.height - 1;
+  const s = Math.max(-width / 2, Math.min(width / 2, x - origin[0]));
+  const t = Math.max(-depth / 2, Math.min(depth / 2, z - origin[2]));
+  const u = (s / width + 0.5) * across;
+  const v = (t / depth + 0.5) * along;
+  const column = Math.min(across - 1, Math.floor(u));
+  const row = Math.min(along - 1, Math.floor(v));
+  const du = u - column, dv = v - row;
+  const a = row * image.width + column, b = a + image.width;
+  const first = du + dv <= 1;
+  const y = origin[1] + height * interpolate(data, image.width, a, du, dv);
+  if (hitDistance === undefined) return y;
+  const gx = (first ? data[a + 1] - data[a] : data[b + 1] - data[b]) * height * across / width;
+  const gz = (first ? data[b] - data[a] : data[b + 1] - data[a + 1]) * height * along / depth;
+  const inverse = 1 / Math.hypot(gx, 1, gz);
+  return { at: { x: origin[0] + s, y, z: origin[2] + t }, distance: hitDistance,
+    normalX: -gx * inverse || 0, normalY: inverse, normalZ: -gz * inverse || 0,
+    slope: Math.atan(Math.hypot(gx, gz)) * 180 / Math.PI };
+}
+
+const center = [0, 0, 0];
+export function heightAt(field, x, z) {
+  return sample(field, x, z);
+}
+
+export function terrainSurface(field, x, z) {
+  return sample(field, x, z, 0);
+}
+
+// Cache the conservative vertical extent of each patch of cells, including
+// its shared boundary vertices. The cache is normalized; independent fields
+// may share one texture and even use opposite signs of relief.
+const bounds = new WeakMap();
+const tile = 4;
+function ranges(image, data) {
+  let list = bounds.get(image);
+  if (list) return list;
+  const columns = Math.ceil((image.width - 1) / tile);
+  const rows = Math.ceil((image.height - 1) / tile);
+  list = new Float64Array(columns * rows * 2);
+  let at = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const lastRow = Math.min((j + 1) * tile, image.height - 1);
+    const lastCol = Math.min((i + 1) * tile, image.width - 1);
+    let low = Infinity, high = -Infinity;
+    for (let v = j * tile; v <= lastRow; v++) {
+      const start = v * image.width;
+      for (let u = i * tile; u <= lastCol; u++) {
+        low = Math.min(low, data[start + u]);
+        high = Math.max(high, data[start + u]);
+      }
+    }
+    list[at++] = low;
+    list[at++] = high;
+  }
+  bounds.set(image, list);
+  return list;
+}
+
+// The sign of the vertical scale only changes which endpoint is higher.
+function candidates(image, data, u, v, du, dv, y, dy, lo, hi, visit, charge) {
+  const table = ranges(image, data);
+  const columns = Math.ceil((image.width - 1) / tile);
+  const rows = Math.ceil((image.height - 1) / tile);
+  const sx = Math.sign(du), sz = Math.sign(dv);
+  const index = (a, delta, count) => {
+    const entry = (a + delta * lo) / tile;
+    return Math.min(count - 1, Math.max(0, delta < 0 ? Math.ceil(entry) - 1 : Math.floor(entry)));
+  };
+  let i = index(u, du, columns), j = index(v, dv, rows);
+  let nextX = du ? ((i + (du > 0 ? 1 : 0)) * tile - u) / du : Infinity;
+  let nextZ = dv ? ((j + (dv > 0 ? 1 : 0)) * tile - v) / dv : Infinity;
+  const stepX = tile / Math.abs(du), stepZ = tile / Math.abs(dv);
+  let from = lo, a = y + dy * from;
+  while (i >= 0 && j >= 0 && i < columns && j < rows) {
+    charge?.(1);
+    const to = Math.min(hi, nextX, nextZ);
+    const b = y + dy * to;
+    const k = (j * columns + i) * 2;
+    if (Math.max(a, b) >= table[k] - 1e-6 && Math.min(a, b) <= table[k + 1] + 1e-6) {
+      if (visit(from, to) === false) return;
+    }
+    if (to === hi) return;
+    if (to === nextX) { i += sx; nextX += stepX; }
+    if (to === nextZ) { j += sz; nextZ += stepZ; }
+    from = to;
+    a = b;
+  }
+}
+
+// Visit only the intervals in which the ground is linear. Vertical,
+// horizontal and diagonal triangle edges all lie on integer levels of
+// u, v or u+v. The next of three crossings gives the next endpoint.
+// A grid corner may advance all three counters. Each is bounded by
+// the number of texels, even along a grid line or in the reverse direction.
+export function terrainSpans(field, x, z, dx, dz, visit, rayY, rayDy, charge) {
+  const { image, width, depth, origin = center } = field;
+  const ax = x - origin[0], az = z - origin[2];
+  let lo = 0, hi = 1;
+  function clip(a, delta, size) {
+    if (!delta) return Math.abs(a) <= size / 2;
+    const edge = delta > 0 ? -size / 2 : size / 2;
+    lo = Math.max(lo, (edge - a) / delta);
+    hi = Math.min(hi, (-edge - a) / delta);
+    return lo <= hi;
+  }
+  if (!clip(ax, dx, width) || !clip(az, dz, depth)) return;
+  const u = (ax / width + 0.5) * (image.width - 1);
+  const v = (az / depth + 0.5) * (image.height - 1);
+  const du = dx / width * (image.width - 1);
+  const dv = dz / depth * (image.height - 1);
+  const data = levels(image);
+  const across = image.width - 1, along = image.height - 1;
+  const value = t => {
+    const s = Math.min(across, Math.max(0, u + du * t));
+    const r = Math.min(along, Math.max(0, v + dv * t));
+    const col = Math.min(across - 1, Math.floor(s)), row = Math.min(along - 1, Math.floor(r));
+    return origin[1] + field.height * interpolate(data, image.width, row * image.width + col, s - col, r - row);
+  };
+  const stepU = 1 / Math.abs(du), stepV = 1 / Math.abs(dv), stepD = 1 / Math.abs(du + dv);
+  const limit = 2 * (image.width + image.height) + 4;
+  function walk(start, finish) {
+    const grid = (a, delta) => {
+      if (!delta) return Infinity;
+      const value = a + delta * start;
+      return ((delta > 0 ? Math.floor(value) + 1 : Math.ceil(value) - 1) - a) / delta;
+    };
+    let nextU = grid(u, du), nextV = grid(v, dv), nextD = grid(u + v, du + dv);
+    let from = start, a = value(start);
+    for (let n = 0; n < limit; n++) {
+      const to = Math.max(from, Math.min(finish, nextU, nextV, nextD));
+      if (from < to || to === finish) {
+        const b = value(to);
+        if (visit(from, to, a, b) === false) return false;
+        if (to === finish) return;
+        a = b;
+      }
+      if (nextU <= to) nextU += stepU;
+      if (nextV <= to) nextV += stepV;
+      if (nextD <= to) nextD += stepD;
+      from = to;
+    }
+  }
+  if (rayY !== undefined && (Math.abs(du) + Math.abs(dv)) * (hi - lo) > 12) {
+    candidates(image, data, u, v, du, dv, (rayY - origin[1]) / field.height, rayDy / field.height, lo, hi, walk, charge);
+  } else {
+    walk(lo, hi);
+  }
+}
+
+export function terrainRay(field, from, to, charge) {
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  // A vertical contact has no grid crossings. This is the common case
+  // for feet, tire suspension and placing objects with gravity.
+  if (dx === 0 && dz === 0) {
+    const origin = field.origin ?? center;
+    if (Math.abs(from.x - origin[0]) > field.width / 2 || Math.abs(from.z - origin[2]) > field.depth / 2) return;
+    charge?.(1);
+    const surface = terrainSurface(field, from.x, from.z);
+    if (surface.at.y < Math.min(from.y, to.y) - 1e-9 || surface.at.y > Math.max(from.y, to.y) + 1e-9) return;
+    surface.distance = Math.min(Math.abs(surface.at.y - from.y), Math.abs(dy));
+    return surface;
+  }
+  let hit;
+  terrainSpans(field, from.x, from.z, dx, dz, (start, end, a, b) => {
+    charge?.(1);
+    const low = from.y + dy * start - a, high = from.y + dy * end - b;
+    // An inclusive two-sided segment. A coplanar run touches at its start.
+    let t;
+    if (Math.abs(low) <= 1e-9) t = start;
+    else if (Math.abs(high) <= 1e-9) t = end;
+    else if ((low > 0) === (high > 0)) return;
+    else t = start + (end - start) * low / (low - high);
+    hit = sample(field, from.x + t * dx, from.z + t * dz, t * Math.hypot(dx, dy, dz));
+    return false;
+  }, from.y, dy, charge);
+  return hit;
+}
+
+export function terrainMesh({ image, width, depth, height, origin = center }, solid, color) {
   const data = levels(image);
   const [across, along] = [image.width - 1, image.height - 1];
   // Keep two rows. A vertex shared across a part boundary has the same normal on both sides.
@@ -43,7 +219,7 @@ export function terrainMesh({ image, width, depth, height }, solid, color) {
     const nx = (data[at - left] - data[at + right]) * height * across / (width * (left + right));
     const nz = (data[at - above * image.width] - data[at + below * image.width]) * height * along / (depth * (above + below));
     const length = Math.hypot(nx, 1, nz);
-    return { point: [(u - 0.5) * width, height * data[at], (v - 0.5) * depth], uv: [u, v],
+    return { point: [origin[0] + (u - 0.5) * width, origin[1] + height * data[at], origin[2] + (v - 0.5) * depth], uv: [u, v],
       normal: [nx, 1, nz].map(value => Math.round(value / length * 1e5) / 1e5) };
   });
   const parts = [];
