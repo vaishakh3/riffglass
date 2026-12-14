@@ -148,15 +148,20 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const weighting = skin && [];
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
-    // A shape is carried as how far each point and its normal move when the shape is fully on.
-    const shapes = !keepShapes ? [] : [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))].map(name => ({ name, positions: [], normals: [] }));
+    // A glTF direction target carries the raw delta. It can be non-unit
+    // even when both the original and resulting directions have unit length.
+    const shapes = !keepShapes ? [] : [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))]
+      .map(name => ({ name, positions: [], normals: [],
+        ...(mesh.some(part => part.shapes?.some(s => s.name === name && s.tangentDeltas)) && { tangents: [] }) }));
     for (const part of mesh) {
       const turned = shapes.map(({ name }) => {
-        const moves = part.shapes?.find(shape => shape.name === name)?.moves;
-        if (!moves) return undefined;
+        const source = part.shapes?.find(shape => shape.name === name);
+        if (!source) return;
+        if (source.normalDeltas) return source;
+        const { moves, tangentDeltas } = source;
         const { sides: _, polygons, shapes: __, ...rest } = part;
         const moved = polygons.map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => value + moves[face][corner][axis])));
-        return { moves, faces: graphics.faces({ ...rest, polygons: moved }) };
+        return { moves, tangentDeltas, faces: graphics.faces({ ...rest, polygons: moved }) };
       });
       const base = part.key ? `${part.key}:${part.color}` : part.color;
       const surface = part.material ? `${base}:${part.material.metallic}:${part.material.roughness}:${part.material.emissive}` : base;
@@ -199,10 +204,15 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           const detail = face.channels?.normalMap?.[index] ?? uv;
           const tangent = part.tangents?.[at][index];
           const bound = skin && part.bind?.[at][index];
-          const shifts = turned.map(shape => {
-            if (!shape) return [[0, 0, 0], [0, 0, 0]];
-            const after = shape.faces[at].normals?.[index] ?? shape.faces[at].normal;
-            return [shape.moves[at][index].map(Math.fround), after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0)];
+          const shifts = turned.map((shape, slot) => {
+            const tangent = shapes[slot].tangents && (shape?.tangentDeltas?.[at][index] ?? [0, 0, 0]);
+            if (!shape) return [[0, 0, 0], [0, 0, 0], tangent];
+            let turn = shape.normalDeltas?.[at][index];
+            if (!turn) {
+              const after = shape.faces[at].normals?.[index] ?? shape.faces[at].normal;
+              turn = after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0);
+            }
+            return [shape.moves[at][index].map(Math.fround), turn, tangent];
           });
           const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '')
             + (rgb ? '/' + rgb.join(',') : '')
@@ -219,9 +229,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             uvs?.push(...uv);
             uvs1?.push(...uv1);
             normalUvs?.push(...detail);
-            for (const [slot, [move, turn]] of shifts.entries()) {
+            for (const [slot, [move, turn, along]] of shifts.entries()) {
               shapes[slot].positions.push(...move);
               shapes[slot].normals.push(...turn);
+              if (along) shapes[slot].tangents.push(...along);
             }
             if (skin) {
               const pairs = bound ?? weights(skin.joints, point, skin.blend);
@@ -248,7 +259,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(colors && { colors: Uint16Array.from(colors) }),
       ...(uvs && { uvs: Float32Array.from(uvs) }),
       ...(uvs1 && { uvs1: Float32Array.from(uvs1) }),
-      ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
+      ...(shapes.length && { shapes: shapes.map(shape => ({
+        name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals),
+        ...(shape.tangents && { tangents: Float32Array.from(shape.tangents) }),
+      })) }),
       ...(!posed && shapes.length && mesh.some(part => part.shapeClips) && { shapeClips: mesh.find(part => part.shapeClips).shapeClips }),
       ...(skin && { skin, joints: Uint8Array.from(joints), weights: Float32Array.from(weighting) }),
       min, max,
@@ -378,7 +392,9 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         low[at % 3] = Math.min(low[at % 3], value);
         high[at % 3] = Math.max(high[at % 3], value);
       }
-      return { POSITION: accessor(shape.positions, 'VEC3', 3, 5126, 34962, { min: low, max: high }), NORMAL: accessor(shape.normals, 'VEC3', 3, 5126, 34962) };
+      return { POSITION: accessor(shape.positions, 'VEC3', 3, 5126, 34962, { min: low, max: high }),
+        NORMAL: accessor(shape.normals, 'VEC3', 3, 5126, 34962),
+        ...(shape.tangents && { TANGENT: accessor(shape.tangents, 'VEC3', 3, 5126, 34962) }) };
     });
     const uv = (values, width) => width === 16 ?
       accessor(Uint16Array.from(values, v => Math.round(v * 65535)), 'VEC2', 2, 5123, 34962, { normalized: true }) :
@@ -598,7 +614,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         },
         indices: accessor(indices, 'SCALAR', 1, indices.BYTES_PER_ELEMENT === 2 ? 5123 : 5125, 34963),
         material: materialIndex,
-        ...(targets && { targets }),
+        ...(targets && { targets: normalMap || storedBasis ? targets :
+          targets.map(({ TANGENT: _, ...attributes }) => attributes) }),
         ...extras,
       });
     }

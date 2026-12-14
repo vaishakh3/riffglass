@@ -868,3 +868,21 @@ The [recorded run](linux-webgl.json) used Riffglass `c2a8350`, Chromium 159, 4×
 Time for all three frames was **7.93 s with Mesa** and **30.75 s with SwiftShader**. The geometric mean ratio was 0.258 with a paired 95% bootstrap interval of 0.241–0.284. Each of five blocks opened two fresh browsers, warmed each with a full sequence, then timed Mesa, SwiftShader, SwiftShader and Mesa. The measurement includes browser submission, lens and shutter resolves, readback, PNG encoding and transfer. It excludes browser launch, scene evaluation, decoding, hashing, disk writes, audio and video encoding.
 
 Every decoded frame repeated byte for byte on its own driver, including during warmup. Differences in the table cover all pixels between drivers. A change of driver can alter highlights and silhouettes. Use one device throughout a delivery. Results apply to these three shots at the measured resolution.
+
+## Animated surface directions
+
+One GLB changes the normal of a matte patch. A second GLB leaves both the normal and every position fixed while turning the tangent through 90°. This changes the orientation of its normal map. Both files pass Khronos validation without warnings or errors. The [benchmark](../../benchmarks/animated-basis.mjs) checks the weight reported by each player at nine instants, including both endpoints. Each time is lit from four directions. A 48 × 48 orthographic view covers only the patch. Every pixel must agree within one code value.
+
+The reference starts with the authored vectors, blends and normalizes the target direction, applies the red, green and blue components of the normal map and evaluates Lambert's cosine law. It then encodes the brightness in sRGB. The table shows mean absolute error in 8-bit code values, with the largest error in parentheses, over 36 samples per asset.
+
+| Playback in [the recorded run](animated-basis.json) | Tilt normal | Turn tangent |
+| --- | ---: | ---: |
+| Riffglass software | 0 (0) | 0 (0) |
+| Riffglass WebGL2 | 0 (0) | 0 (0) |
+| Riffglass WebGPU | 0 (0) | 0 (0) |
+| Three.js r187 · GLTFLoader and AnimationMixer | 0 (0) | 31.56 (83) |
+| Three.js r187 · same loader plus application update | 0 (0) | 0 (0) |
+
+Three.js uses `MeshLambertMaterial` with the imported color, normal map and scale to match Riffglass plain paint. The stock loader exposed position and normal morphs. It kept the original tangent fixed while advancing the weight. The final row reads the target `TANGENT` accessor explicitly, adds its weighted XYZ to the base tangent, normalizes and updates the vertex buffer each frame. With that extra step, Three.js reproduced the same values.
+
+Run `npm run benchmark:animated-basis` with `RIFFGLASS_CHROME` set. The report and both models go to `build/animated-basis/`. The browser used Chromium 159 with SwiftShader, no MSAA. This measures GLB playback for two directional changes. It does not measure frame rate or overall image quality.

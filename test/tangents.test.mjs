@@ -46,14 +46,7 @@ function nearVector(actual, expected) {
 test('authored tangents survive mirrored nodes, stretch, rotation, seams, and a second GLB', async () => {
   const t = Math.SQRT1_2;
   const asset = encoded([quad([t, t, 0, 1])]);
-  const length = asset.readUInt32LE(12);
-  const doc = JSON.parse(asset.subarray(20, 20 + length));
-  doc.nodes[0].scale = [-2, 1, 1];
-  const text = JSON.stringify(doc);
-  const json = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4));
-  const bytes = Buffer.concat([asset.subarray(0, 20), json, asset.subarray(20 + length)]);
-  bytes.writeUInt32LE(bytes.length, 8);
-  bytes.writeUInt32LE(json.length, 12);
+  const bytes = changeModel(asset, doc => { doc.nodes[0].scale = [-2, 1, 1]; });
   const basis = m => m[0].tangents[0][0];
   nearVector(basis(imported(bytes)), [-2 / Math.sqrt(5), 1 / Math.sqrt(5), 0, -1]);
   const changed = imported(bytes, 'model.scale(0.5, 1, 1).rotate(0deg, 0deg, 90deg)');
@@ -149,4 +142,149 @@ test('a turning skin keeps the imported tangent and normal map in software, GLB 
     const left = center(scene(after, [-0.8, 0, 0.6]), tracing);
     assert.ok(bright > turned + 50 && Math.abs(bright - left) <= 1, `${bright} ${turned} ${left}`);
   }
+});
+
+function tiltedPanel(rig) {
+  const four = vector => [Array(4).fill(vector)];
+  const idle = four([0, 0, 0]);
+  return {
+    ...quad([1, 0, 0, 1]),
+    normals: four([0, 0, 1]),
+    shapes: [
+      { name: 'pitch', moves: idle, normalDeltas: four([0.6, 0, -0.2]), tangentDeltas: four([-0.2, 0, -0.6]) },
+      { name: 'lean', moves: idle, normalDeltas: four([0, 0.8, -0.4]) },
+    ],
+    ...(rig && {
+      skin: { joints: [{ name: 'root', at: [0, 0, 0] }], blend: 0, clips: [
+        { name: 'turn', loop: false, duration: 2, keys: [
+          { joint: 'root', time: 0, angles: [0, 0, 0] }, { joint: 'root', time: 1, angles: [0, 0, 90] },
+          { joint: 'root', time: 2, angles: [0, 0, 90] },
+        ] },
+      ] },
+      shapeClips: [{ name: 'turn', tracks: [{ shape: 'pitch', easing: 'linear',
+        keys: [{ time: 0, amount: 0 }, { time: 1, amount: 1 }] }] }],
+    }),
+  };
+}
+
+function changeModel(asset, change) {
+  const length = asset.readUInt32LE(12);
+  const doc = JSON.parse(asset.subarray(20, 20 + length));
+  change(doc, doc.meshes[0].primitives[0]);
+  const text = JSON.stringify(doc);
+  const json = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4));
+  const bytes = Buffer.concat([asset.subarray(0, 20), json, asset.subarray(20 + length)]);
+  bytes.writeUInt32LE(bytes.length, 8);
+  bytes.writeUInt32LE(json.length, 12);
+  return bytes;
+}
+
+const unit = vector => vector.map(x => x / Math.hypot(...vector));
+
+test('normal and tangent morphs survive a missing POSITION, a mirrored scale, an edit and a second GLB', async () => {
+  const asset = changeModel(encoded([tiltedPanel(false)]), (doc, primitive) => {
+    for (const target of primitive.targets) delete target.POSITION;
+    doc.nodes[0].scale = [-2, 3, 1];
+  });
+  const panel = imported(asset, 'model.shaped("pitch", 0.5)')[0];
+  nearVector(panel.normals[0][0], unit([-0.15, 0, 0.9]));
+  nearVector(panel.tangents[0][0], [...unit([-1.8, 0, -0.3]), -1]);
+  const moved = 'model.scale(0.5, 1, 1).rotate(0deg, 0deg, 90deg)';
+  const again = encoded(imported(asset, moved));
+  for (const bytes of [asset, again]) {
+    const { issues } = await validator.validateBytes(bytes);
+    assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+  }
+  for (const mesh of [imported(asset, moved + '.shaped("pitch", 0.5)'), imported(again, 'model.shaped("pitch", 0.5)')]) {
+    nearVector(mesh[0].normals[0][0], unit([0, -0.3, 0.9]));
+    nearVector(mesh[0].tangents[0][0], [...unit([0, -0.9, -0.3]), -1]);
+  }
+  const unwrapped = imported(asset, 'model.unwrap()');
+  assert.equal(unwrapped[0].shapes[0].tangentDeltas, undefined);
+  assert.ok(unwrapped[0].shapes[0].normalDeltas);
+  const smoothed = imported(asset, 'model.smooth()');
+  assert.equal(smoothed[0].shapes[0].normalDeltas, undefined);
+  assert.equal(smoothed[0].shapes[0].tangentDeltas, undefined);
+});
+
+test('two normal offsets add before normalization in a held shape, animated pose and model edit', () => {
+  const asset = encoded([tiltedPanel(false)]);
+  const wanted = unit([0.3, 0.6, 0.6]);
+  const left = 'model.shaped("pitch", 0.5).shaped("lean", 0.75)';
+  const right = 'model.shaped("lean", 0.75).shaped("pitch", 0.5)';
+  const saved = encoded(imported(asset, 'model.shaped("pitch", 0.5)'));
+  for (const mesh of [imported(asset, left), imported(asset, right), imported(saved, 'model.shaped("lean", 0.75)')]) {
+    nearVector(mesh[0].normals[0][0], wanted);
+  }
+  const live = imported(asset, `scene3d([object3d("face", model, point3(0m, 0m, 0m))
+    .shaping("pitch", [shapeKey(0s, 0), shapeKey(1s, 1)])
+    .shaping("lean", [shapeKey(0s, 0), shapeKey(1s, 1.5)])],
+    orthographic(point3(0m, 0m, 3m), point3(0m, 0m, 0m), 2.4m))`);
+  nearVector(core.sampleScene(live, core.decimal(0.5)).objects[0].mesh[0].normals[0][0], wanted);
+});
+
+test('a rig rotates the morphed surface frame, keeps its hand and lights it consistently after GLB export', async () => {
+  const first = encoded([tiltedPanel(true)]);
+  const next = encoded(imported(first));
+  for (const bytes of [first, next]) {
+    const { issues } = await validator.validateBytes(bytes);
+    assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+    const model = imported(bytes, `scene3d([object3d("panel", model, point3(0m, 0m, 0m)).playing("turn")],
+      orthographic(point3(0m, 0m, 3m), point3(0m, 0m, 0m), 2.4m))`);
+    for (const i of [0, 8, 4, 2, 5, 17, 3, 7]) {
+      const at = i / 10;
+      const t = Math.min(1, at), angle = t * Math.PI / 2;
+      const posed = core.sampleScene(model, core.decimal(at)).objects[0].mesh;
+      const [s, c] = unit([0.6 * t, 1 - 0.2 * t]);
+      nearVector(posed[0].normals[0][0], [s * Math.cos(angle), s * Math.sin(angle), c]);
+      nearVector(posed[0].tangents[0][0], [c * Math.cos(angle), c * Math.sin(angle), -s, 1]);
+    }
+    const at = core.sampleScene(model, core.decimal(1)).objects[0].mesh;
+    const bright = scene(at, [0, 0.96, 0.28]), dark = scene(at, [0, 0, 1]);
+    for (const tracing of [undefined, { samples: 2, bounces: 1, seed: 3, clamp: 0 }]) {
+      assert.ok(center(bright, tracing) > center(dark, tracing) + 125);
+    }
+  }
+});
+
+test('invalid basis morphs fail at the import and take boundaries', () => {
+  const asset = encoded([tiltedPanel(false)]);
+  for (const mutate of [
+    (doc, primitive) => { delete primitive.attributes.TANGENT; },
+    (doc, primitive) => { delete primitive.attributes.NORMAL; },
+    (doc, primitive) => { doc.accessors[primitive.targets[0].NORMAL].count--; },
+    (doc, primitive) => { primitive.targets[0] = {}; },
+    (doc, primitive) => { primitive.targets[0].TANGENT = primitive.attributes.TANGENT; },
+  ]) assert.throws(() => imported(changeModel(asset, mutate)), { code: 'RG443', message: /morph target/ });
+
+  const { normalMap, normalScale, ...part } = tiltedPanel(false);
+  const frame = [scene([]).view, '#000000', [['panel', 0, 0, 0, 0, 0, 1, [['pitch', 1]]]]];
+  const take = {
+    format: 'riffglass.stage-take/1', tickRate: 24, startTick: 0, endTick: 1,
+    version: 'a'.repeat(64), game: 'Test', binding: { name: 'panel', id: 'a' },
+    scene: { assets: [[part]] }, samples: [frame, frame], schemas: [], events: [],
+  };
+  validateTake(take, 'Panel.take');
+  for (const [deltas, base] of [['normalDeltas', 'normals'], ['tangentDeltas', 'tangents']]) {
+    for (const bad of [null, [], [[1]], [Array(4).fill([1e50, 0, 0])], [Array(4).fill([0, 1, 0, 0])]]) {
+      const damaged = structuredClone(take);
+      damaged.scene.assets[0][0].shapes[0][deltas] = bad;
+      assert.throws(() => validateTake(damaged, 'Bad.take'), { code: 'RG305', message: /stage mesh/ });
+    }
+    const damaged = structuredClone(take);
+    delete damaged.scene.assets[0][0][base];
+    assert.throws(() => validateTake(damaged, 'Bad.take'), { code: 'RG305', message: /stage mesh/ });
+  }
+});
+
+test('withShape carries both imported directions into a new target and keeps the base hand', () => {
+  const bytes = encoded([tiltedPanel(false)]);
+  const edited = imported(bytes, 'model.withShape("satin", model.shaped("pitch", 1))');
+  const again = imported(encoded(edited), 'model.shaped("satin", 0.5)')[0];
+  nearVector(again.normals[0][0], unit([0.3, 0, 0.9]));
+  nearVector(again.tangents[0][0], [...unit([0.9, 0, -0.3]), 1]);
+  const colliding = changeModel(encoded(edited), doc => {
+    doc.meshes[0].extras.targetNames = ['Lean', 'lean-3', 'Lean'];
+  });
+  assert.deepEqual(imported(colliding)[0].shapes.map(s => s.name), ['lean', 'lean-3', 'lean-4']);
 });

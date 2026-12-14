@@ -242,6 +242,7 @@ const operations = {
   'object-grid.mjs': ['objectGrid'],
   'ground-walk.mjs': ['walkOn'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
+  'shape-motion.mjs': ['withShape', 'withShapeClip', 'shaped', 'shaping', 'meshFile'],
   'skin-motion.mjs': ['playing', 'withWeights'],
   'skeleton.mjs': ['skeleton', 'withWeights', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
   'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],

@@ -39,6 +39,7 @@ export function encodeProgram(declarations, gameEvaluator) {
     for (const mesh of models.keys()) for (const part of mesh) {
       if (part.fields) player.usedNames.add('withSurface');
       if (part.waves) player.usedNames.add('waving');
+      if (part.shapes) player.usedNames.add('withShape');
     }
     program.player = player;
   }

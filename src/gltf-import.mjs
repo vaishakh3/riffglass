@@ -600,9 +600,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const coordinates = readLayout(layout);
         const extra = sets.length === 2 ? readLayout(sets[1]) : undefined;
         const uvs = coordinates && [], uvs1 = extra && [];
-        // A skin turns the original basis with the joints. Morph targets
-        // still reconstruct their shading from their changed positions.
-        const stored = primitive.attributes.NORMAL === undefined || (!rig && primitive.targets !== undefined) ? undefined :
+        // Targets add to the authored frame before skinning. A normal-only
+        // target can animate the lighting without changing the silhouette.
+        const stored = primitive.attributes.NORMAL === undefined ? undefined :
           read(primitive.attributes.NORMAL, 'VEC3', quantized ? [5120, 5122, 5126] : [5126], 'normals', true);
         if (stored && stored.length !== count * 3) fail('The GLB normals do not match its vertices.');
         const leans = stored && [];
@@ -686,11 +686,25 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const whole = [[fixedJoint(nodeIndex, placed), 1]];
           influence = Array.from({ length: count }, () => whole);
         }
-        // Deltas belong to the bind mesh. Skinning happens after morphing.
+        // The offsets of a direction must use exactly the same divisor
+        // as its base vector when the node transform changes its length.
         const targets = list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
-          const moves = read(target?.POSITION, 'VEC3', quantized ? [5120, 5122, 5126] : [5126], 'morph target positions');
-          if (moves.length !== count * 3 || !moves.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('A GLB morph target does not match its vertices.');
-          return { name: shapeName(mesh, slot), moves, faces: [] };
+          function attribute(key, base, what) {
+            if (target?.[key] === undefined) return;
+            if (!base) fail(`A GLB morph target needs a base ${key} attribute.`);
+            const values = read(target[key], 'VEC3', quantized ? [5120, 5122, 5126] : [5126],
+              'morph target ' + what, key !== 'POSITION');
+            if (values.length !== count * 3 || !values.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) {
+              fail(`The GLB morph target ${what} do not match its vertices.`);
+            }
+            return values;
+          }
+          const moves = attribute('POSITION', positions, 'positions');
+          const normals = attribute('NORMAL', stored, 'normals');
+          const tangents = attribute('TANGENT', vectors, 'tangents');
+          if (!moves && !normals && !tangents) fail('A GLB morph target needs position, normal or tangent offsets.');
+          return { name: shapeName(mesh, slot), moves, normals, tangents, faces: [],
+            ...(normals && { normalDeltas: [] }), ...(tangents && { tangentDeltas: [] }) };
         });
         const bind = influence && [];
         const world = [];
@@ -707,7 +721,19 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const product = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
         const cofactors = [product(axes[1], axes[2]), product(axes[2], axes[0]), product(axes[0], axes[1])];
         const turnRows = [0, 1, 2].map(row => cofactors.map(column => column[row] * Math.sign(determinant || 1)));
-        let curved = Boolean(stored && rig);
+        const vector = (values, item, stride, rows) => {
+          const i = item * stride;
+          return rows.map(row => row[0] * values[i] + row[1] * values[i + 1] + row[2] * values[i + 2]);
+        };
+        const linear = [0, 1, 2].map(row => axes.map(column => column[row]));
+        const direction = (values, base, item, rows, stride) => {
+          const length = Math.hypot(...vector(base, item, stride, rows));
+          if (!(length > 1e-12)) return [0, 0, 0];
+          const delta = vector(values, item, 3, rows).map(x => x / length);
+          if (delta.some(x => !Number.isFinite(Math.fround(x)))) fail('A GLB morph direction exceeds the float32 range.');
+          return delta;
+        };
+        let curved = Boolean(stored && (rig || targets.length));
         const polygons = [];
         for (let at = 0; at < indices.length; at += 3) {
           const picked = indices.slice(at, at + 3);
@@ -746,6 +772,14 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
                 // with the winding when the node has a negative determinant.
                 const [x, y, z, hand] = vectors.slice(item * 4, item * 4 + 4);
                 const along = [0, 1, 2].map(row => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z);
+                // A textureless primitive can carry a placeholder tangent
+                // parallel to a face normal (e.g. AnimatedMorphCube).
+                // It has no normal map to project, but its targets and
+                // a later GLB export still need this nonzero base vector.
+                if (!normal && targets.length) {
+                  const length = Math.hypot(...along);
+                  if (length > 1e-12 && Number.isFinite(length)) return [...along.map(v => v / length), determinant < 0 ? -hand : hand];
+                }
                 const n = leans.at(-1)[corner];
                 const projected = along.reduce((sum, value, axis) => sum + value * n[axis], 0) / (n[0] ** 2 + n[1] ** 2 + n[2] ** 2);
                 const t = along.map((value, axis) => value - projected * n[axis]);
@@ -757,8 +791,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             }
             bind?.push(picked.map(item => influence[item]));
             for (const target of targets) {
-              target.faces.push(picked.map(item => [0, 1, 2].map(row =>
-                matrix[row] * target.moves[item * 3] + matrix[4 + row] * target.moves[item * 3 + 1] + matrix[8 + row] * target.moves[item * 3 + 2])));
+              target.faces.push(picked.map(item => target.moves ? vector(target.moves, item, 3, linear) : [0, 0, 0]));
+              target.normalDeltas?.push(picked.map(item => direction(target.normals, stored, item, turnRows, 3)));
+              target.tangentDeltas?.push(picked.map(item => direction(target.tangents, vectors, item, linear, 4)));
             }
           }
         }
@@ -884,7 +919,11 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             ...(colors && { colors: colors.slice(at, at + partTriangles) }),
             ...(tangents && { tangents: tangents.slice(at, at + partTriangles) }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
-            ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });
+            ...(targets.length && { shapes: targets.map(({ name, faces, normalDeltas, tangentDeltas }) => ({
+              name, moves: faces.slice(at, at + partTriangles),
+              ...(normalDeltas && { normalDeltas: normalDeltas.slice(at, at + partTriangles) }),
+              ...(tangentDeltas && { tangentDeltas: tangentDeltas.slice(at, at + partTriangles) }),
+            })) }) });
         }
         if (targets.length) shaped.set(nodeIndex, targets.map(target => target.name));
         if (parts.length > 512) fail('An imported mesh can have up to 512 parts.');

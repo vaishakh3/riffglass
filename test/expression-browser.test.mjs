@@ -18,11 +18,12 @@ const chrome = process.env.RIFFGLASS_CHROME;
 const flags = process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
   '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] : [];
 
-function setup(t) {
+function setup(t, prepared = false) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-faces-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initializeProject(root, 'stage');
-  writeFileSync(join(root, 'main.rg'), performanceSource);
+  const source = prepared ? performanceSource.replace('const puppet =', 'input puppet: Mesh =') : performanceSource;
+  writeFileSync(join(root, 'main.rg'), source);
   writeFileSync(join(root, 'cast.json'), JSON.stringify({ commands: [{ keys: [], ticks: 24 }] }));
   const project = loadProject(root);
   capture(project, 'Cast', 'takes/cast.take', undefined, 'cast.json');
@@ -62,7 +63,13 @@ for (const backend of ['webgl', 'webgpu']) {
   });
 
   test(backend + ' plays the same jaw, expression override and crossfade in a standalone game', options, async t => {
-    const project = setup(t);
+    const project = setup(t, backend === 'webgpu');
+    if (backend === 'webgpu') {
+      const { player } = project.game('Cast');
+      assert.equal(player.meshes.size, 1);
+      assert.doesNotMatch(player.language, /withShapeClip/);
+      assert.ok(player.usedNames.has('withShape'));
+    }
     const { output } = build(project, project.target('Cast'));
     const timeline = core.timeline(project.plan(project.target('Reference')).value);
     const browser = await chromium.launch({ executablePath: chrome, args: flags });
