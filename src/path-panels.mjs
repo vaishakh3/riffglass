@@ -28,11 +28,11 @@ function coordinate(t, d, y0, y1) {
   return d * slope(Math.sin(t) / Math.sqrt(norm));
 }
 
-export function panelLight({ at, right, up, color, strength }, tools) {
+export function panelLight({ at, right, up, color, strength, radiance: energy }, tools) {
   const w = length(right), h = length(up);
   const X = scale(right, 1 / w), Y = scale(up, 1 / h);
   const B = unitVector([X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]]);
-  const radiance = tools.rgba(color).slice(0, 3).map(value => strength * tools.linear[value]);
+  const radiance = energy ?? tools.rgba(color).slice(0, 3).map(value => strength * tools.linear[value]);
   const offset = p => [at[0] - p[0], at[1] - p[1], at[2] - p[2]];
   // Extremely small solid angles are more accurate in area coordinates.
   const pdf = (d, distance, omega) => omega > 1e-7 ? 1 / omega : distance ** 3 / (4 * w * h * d);

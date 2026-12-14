@@ -55,6 +55,26 @@ The graph is evaluated on the visible surface in WebGL2, software and the path t
 - `colorField("#ff601c")` decodes sRGB. `rgbField(red, green, blue)` takes three linear fields. Colors support `.red()`, `.green()`, `.blue()`, `.add(color)`, `.tint(color)`, `.multiply(field)` and `.mix(color, amount)`. All mixing happens in linear light.
 - `surface(color)` accepts `.withMetallic(field)`, `.withRoughness(field)` and `.withEmission(color)`. Color, metalness and roughness clamp to [0, 1]. Emission may exceed 1. A live program supports 96 distinct instructions including constants. Equal subexpressions share one slot. Intermediate computations are single precision, bounded to ±65504.
 
+### Radial finishes
+
+Use `x.hypot(y)` for a distance and `y.atan2(x)` for an angle in radians from the positive X axis. The angle at the origin is zero. The negative X axis returns π even for a negative zero Y. Divide by 2π for a turn, or multiply by the number of repeats divided by 2π. `a.divide(b)` returns zero when |b| is below 10⁻²⁰. The usual ±65504 limit applies.
+
+This pattern cuts 36 curved flutes through concentric rings. Use the finish directly or bake the texture and relief for an exported model.
+
+```riffglass
+const dx = fieldInput("u").scale(2, -1)
+const dy = fieldInput("v").scale(-2, 1)
+const radius = dx.hypot(dy)
+const flutes = dy.atan2(dx).scale(5.72957795).add(radius.scale(1.4)).wave()
+const rings = radius.scale(18).wave()
+const etch = flutes.multiply(rings).multiply(radius.smoothstep(0.03, 0.18))
+const lacquer = colorField("#07142b").mix(colorField("#2ca8ba"), etch)
+const finish = surface(lacquer).withRoughness(etch.scale(0.22, 0.21))
+input reliefMap: Texture = relief(bakeSurface(finish, 512), 1.2)
+const Plaque = box(1m, 1m, 0.1m).withSurface(finish).withNormalMap(reliefMap)
+export Plaque to "plaque.glb"
+```
+
 ## Automatic GLB export
 
 A model target freezes at zero seconds in its own coordinate system. A GLB frame freezes the camera, pose and material clock for that frame. A standalone mesh with a `facing` input needs a camera, so export a frame of a lit scene. An animated GLB can preserve UV-only graphs as static maps. Use `--frame` for graphs that read time, world or view inputs.

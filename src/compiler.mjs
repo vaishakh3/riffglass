@@ -63,7 +63,7 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
-  'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
+  'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'PanelKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
   'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'Influence', 'HudItem', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'Tilemap', 'TileKind', 'Cell', 'Note', 'Overtone', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');

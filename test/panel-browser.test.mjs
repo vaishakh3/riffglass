@@ -37,8 +37,12 @@ fn draw(s: State) -> Scene3D { return world }
 game Gallery { initial = State(0) step = step draw = draw tickRate = 12 }
 export Gallery to "gallery.html"
 input run = takeFile("takes/run.take")
-video Playback { sequence [run.window(0s, 1s).withPanel(point3(1m, 0m, 0m), point3(1m, 0m, -1m),
-    0.5m, 2m, space = "camera")] }
+video Playback {
+    sequence [run.window(250ms, 1s).withPanelTrack([
+        panelKey(0s, point3(1m, 0m, 0m), point3(1m, 0m, -1m), 0.5m, 2m, "#ff0000", 1),
+        panelKey(750ms, point3(-1m, 0m, 0m), point3(-1m, 0m, -1m), 0.5m, 2m, "#0000ff", 3)
+    ], space = "camera")]
+}
 export Playback to "playback.mp4" at 24fps
 `;
 
@@ -60,6 +64,10 @@ test('a panel survives packaging, an immutable take, replay and relighting, and 
   const scene = movie.sample(core.zero);
   const data = JSON.parse(readFileSync(join(dir, saved.output)));
   assert.equal(scene.light.panels.length, 2);
+  const halfway = movie.sample(core.decimal(0.375));
+  assert.deepEqual(halfway.light.panels[1].radiance, [0.5, 0, 1.5]);
+  assert.deepEqual(halfway.light.panels[1].at, halfway.view.eye);
+  assert.deepEqual(movie.sample(core.zero).light, scene.light);
   assert.deepEqual(scene.light.panels.slice(0, 1), data.samples[0][3].panels);
   assert.ok(stageForGlb(scene, width, height).description.omitted.includes('rectangular lights'));
   for (const [name, value] of [['strength', -1], ['color', '#000'], ['at', [1, 2]], ['up', [0, 0, 0]],

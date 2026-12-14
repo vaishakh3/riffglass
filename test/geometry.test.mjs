@@ -601,6 +601,37 @@ test('makes closed round solids centered on the origin whose volume approaches t
   assert.throws(() => mesh('torus(0.2m, 0.2m)'), { code: 'RG302' });
 });
 
+test('close-up rings and turned profiles spend the face budget where the camera sees it', async () => {
+  const profile = '[point2(0m, 0m), point2(1m, 0m), point2(1m, 1m), point2(0m, 1m)]';
+  for (const [source, faces, triangles] of [
+    ['sphere(1m, 128, 32)', 4096, 7936],
+    ['torus(1m, 0.05m, 256, bands = 12)', 3072, 6144],
+    ['torus(1m, 0.05m, 512)', 4096, 8192],
+    ['cylinder(1m, 1m, 512)', 1536, 2048],
+    ['cone(1m, 1m, 512)', 1024, 1024],
+    [`revolve(${profile}, 512)`, 1536, 2048],
+  ]) {
+    const parts = mesh(source);
+    assert.equal(parts[0].polygons.length, faces, source);
+    const solid = measure(parts);
+    assert.equal(solid.open, 0, source);
+    assert.equal(solid.triangles, triangles, source);
+    assert.ok(solid.volume > 0, source);
+    const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(parts), 'macro')));
+    assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages.slice(0, 2)));
+  }
+  assert.deepEqual(mesh('sphere(1m, 64)'), mesh('sphere(1m, 64, 32)'));
+  assert.deepEqual(mesh('torus(1m, 0.05m, 8)'), mesh('torus(1m, 0.05m, 8, 6)'));
+  for (const source of ['sphere(1m, 513)', 'cylinder(1m, 1m, 513)', `revolve(${profile}, 513)`,
+    'sphere(1m, 12, 256)', 'sphere(1m, 12, -1)', 'torus(1m, 0.1m, 12, 5)', 'torus(1m, 0.1m, 12, 257)']) {
+    assert.throws(() => mesh(source), { code: 'RG302', message: /sides|bands/ }, source);
+  }
+  const lathe = Array.from({ length: 10 }, (_, i) => `point2(${2 + Math.cos(i * Math.PI / 5)}m, ${Math.sin(i * Math.PI / 5).toFixed(6)}m)`).join(', ');
+  for (const source of ['torus(1m, 0.01m, 512, 9)', 'sphere(1m, 128, 33)', `revolve([${lathe}], 512)`]) {
+    assert.throws(() => mesh(source), { code: 'RG302', message: /4,096/ }, source);
+  }
+});
+
 test('exports an asset recipe that needs no arguments by its own name and explains one that does', () => {
   const program = source => compile('main.rg', () => source);
   const { declarations, exports } = program('asset Post(height: Length = 2m) -> Mesh {\n    return box(0.2m, height, 0.2m)\n}\nexport Post to "models/post.glb"');

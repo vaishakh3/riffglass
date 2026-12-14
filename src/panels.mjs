@@ -21,9 +21,9 @@ export function createPanels(encoded) {
 
   function uniforms(panels, linear) {
     const result = [];
-    for (const { at, right, up, color, strength } of panels) {
-      const radiance = [1, 3, 5].map(i => linear[parseInt(color.slice(i, i + 2), 16)] * strength);
-      result.push(...at, 0, ...right, 0, ...up, 0, ...radiance, 0);
+    for (const { at, right, up, color, strength, radiance } of panels) {
+      const energy = radiance ?? [1, 3, 5].map(i => linear[parseInt(color.slice(i, i + 2), 16)] * strength);
+      result.push(...at, 0, ...right, 0, ...up, 0, ...energy, 0);
     }
     return result;
   }

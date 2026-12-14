@@ -116,6 +116,30 @@ The Kinetic Signal source shows reusable procedural assets, a parented rotor tra
 
 [Stage template](../templates/stage/main.rg) · [Automated scene and browser checks](../test/scene.test.mjs)
 
+### Moving a light during a shot
+
+For a moving reflection on metal, give the softbox a track. The key light here moves from one side of the camera to the other while its face narrows, rolls and cools. The clip can also come from a stage recording.
+
+```riffglass
+const aim = point3(0m, 0m, 0m)
+const eye = perspective(point3(0m, 0.3m, 4m), aim, 37deg)
+const copper = sphere(0.92m, 56).smooth().paint("#e79a69").material(1, 0.19)
+const set = scene3d([object3d("orb", copper, aim)], eye)
+    .lit(point3(0m, 1m, 0m), sunStrength = 0, skyStrength = 0.04)
+const sweep = [
+    panelKey(0s, point3(-2m, 0.6m, 2m), aim, 1m, 3m, "#ffe7cf", 3),
+    panelKey(2s, point3(2m, 1m, 2m), aim, 0.2m, 4m, "#91d5ff", 6, 30deg)
+]
+video Polish {
+    sequence [sceneShot(set, 2s).withPanelTrack(sweep, space = "target")]
+}
+export Polish to "polish.mp4" at 24fps
+```
+
+`panelKey(time, at, toward, width, height, color = "#ffffff", strength = 1, roll = 0deg, easing = "inOut")` creates a `PanelKey`. Set 1–64 keys in increasing order. Each later key chooses the move into it with `"linear"`, `"in"`, `"out"` or `"inOut"`. The panel holds at either end. Its center, width and height interpolate separately. The orientation follows the shortest rotation between the two aimed rectangles. Changing color or strength interpolates emitted light in linear RGB.
+
+`.withPanelTrack(keys, space = "world")` adds one panel to the shot. Its clock starts at zero when you attach it. Trimming or retiming later cuts or scales its motion with the rest of the shot. Trimming first starts the track at the new beginning. Use `"target"` to follow the camera aim or `"camera"` to move with the eye.
+
 ## Importing a camera and lights
 
 A set from a DCC tool can supply its own lens and lighting in both a game and a film. Export binary glTF with cameras and `KHR_lights_punctual` enabled. Use the same file for three inputs.

@@ -12,17 +12,8 @@ const negate = axis => axis.map(n => -n);
 const origin = [0, 0, 0];
 const punctual = 'KHR_lights_punctual';
 
-// glTF cameras and spots face -Z. Choose the largest component of the
-// quaternion as divisor so that half turns and top views are well defined.
 function orientation(view) {
-  const { right: [a, d, g], up: [b, e, h], forward } = graphics.cameraBasis(view);
-  const [c, f, i] = negate(forward);
-  const trace = a + e + i;
-  const q = trace > 0 ? [h - f, c - g, d - b, 1 + trace] :
-    a > e && a > i ? [1 + a - e - i, b + d, c + g, h - f] :
-      e > i ? [b + d, 1 - a + e - i, f + h, c - g] : [c + g, f + h, 1 - a - e + i, d - b];
-  const length = Math.hypot(...q);
-  return q.map(value => value / length);
+  return core.basisTurn(graphics.cameraBasis(view));
 }
 
 function camera(view, aspectRatio) {

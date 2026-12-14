@@ -5,8 +5,10 @@ export function createFields() {
   const limit = 96, bakeLimit = 512;
   const inputs = ['u', 'v', 'x', 'y', 'z', 'nx', 'ny', 'nz', 'time', 'facing'];
   const arity = { abs: 1, fract: 1, wave: 1, smooth: 1, saturate: 1,
-    add: 2, subtract: 2, multiply: 2, min: 2, max: 2, power: 2, noise: 3, mix: 3 };
+    add: 2, subtract: 2, multiply: 2, divide: 2, hypot: 2, atan2: 2, min: 2, max: 2, power: 2, noise: 3, mix: 3 };
   const clamp = value => Math.min(1, Math.max(0, value));
+  const divide = (a, b) => Math.abs(b) < 1e-20 ? 0 : a / b;
+  const angle = (y, x) => y === 0 ? (x < 0 ? Math.PI : 0) : Math.atan2(y, x);
   const cap = 65504;
   const bounded = value => Math.fround(Math.max(-cap, Math.min(cap, value)));
   const fail = (message, location) => { throw Object.assign(new Error(message), { code: 'RG302', location }); };
@@ -171,6 +173,9 @@ export function createFields() {
           case 'add': result = a + b; break;
           case 'subtract': result = a - b; break;
           case 'multiply': result = a * b; break;
+          case 'divide': result = divide(a, b); break;
+          case 'hypot': result = Math.hypot(a, b); break;
+          case 'atan2': result = angle(a, b); break;
           case 'min': result = Math.min(a, b); break;
           case 'max': result = Math.max(a, b); break;
           case 'mix': result = mix(a, b, clamp(values[row[3]])); break;
@@ -251,6 +256,9 @@ export function createFields() {
         case 'add': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] + y[j]); break;
         case 'subtract': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] - y[j]); break;
         case 'multiply': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] * y[j]); break;
+        case 'divide': for (let j = 0; j < size; j++) dest[j] = bounded(divide(x[j], y[j])); break;
+        case 'hypot': for (let j = 0; j < size; j++) dest[j] = bounded(Math.hypot(x[j], y[j])); break;
+        case 'atan2': for (let j = 0; j < size; j++) dest[j] = angle(x[j], y[j]); break;
         case 'min': for (let j = 0; j < size; j++) dest[j] = Math.min(x[j], y[j]); break;
         case 'max': for (let j = 0; j < size; j++) dest[j] = Math.max(x[j], y[j]); break;
         case 'mix': for (let j = 0; j < size; j++) dest[j] = bounded(mix(x[j], y[j], clamp(z[j]))); break;
@@ -315,6 +323,25 @@ export function createFields() {
       `return mix(mix(fieldHash(base, seed), fieldHash(base + ${v2}(1.0, 0.0), seed), f.x),`,
       `mix(fieldHash(base + ${v2}(0.0, 1.0), seed), fieldHash(base + ${v2}(1.0), seed), f.x), f.y); }`);
     }
+    if (variants.some(({ rows }) => rows.some(([op]) => op === 'divide'))) {
+      lines.push(wg ? 'fn fieldDivide(a: f32, b: f32) -> f32 {' : 'float fieldDivide(float a, float b) {',
+        'if (abs(b) < 1e-20) { return 0.0; } return a / b; }');
+    }
+    if (variants.some(({ rows }) => rows.some(([op]) => op === 'atan2'))) {
+      // Range reduction to ±π/8 keeps the degree 17 series within 4e-9
+      // before rounding. Native atan(y, x) also leaves x = 0 undefined in GLSL.
+      const series = Array.from({ length: 9 }, (_, i) => (i % 2 ? -1 : 1) / (2 * i + 1))
+        .reduceRight((tail, value) => `${value.toFixed(12)} + q * (${tail})`);
+      lines.push(wg ? 'fn fieldAtan2(y: f32, x: f32) -> f32 {' : 'float fieldAtan2(float y, float x) {',
+        'if (y == 0.0) { if (x < 0.0) { return 3.14159265359; } return 0.0; }',
+        'if (x == 0.0) { return sign(y) * 1.57079632679; }',
+        `${decl} r = min(abs(x), abs(y)) / max(abs(x), abs(y));`,
+        `${decl} t = (r - 0.41421356237) / (1.0 + 0.41421356237 * r);`,
+        `${decl} q = t * t;`,
+        `${wg ? 'var' : 'float'} angle = 0.39269908170 + t * (${series});`,
+        'if (abs(y) > abs(x)) { angle = 1.57079632679 - angle; }',
+        'if (x < 0.0) { angle = 3.14159265359 - angle; } return sign(y) * angle; }');
+    }
     if (variants.some(({ rows }) => rows.some(([op]) => op === 'wave'))) {
       // Software GPU sine approximations can move a smooth threshold by
       // 1e-4. Fold to a quarter-cycle and evaluate sin to degree 13.
@@ -343,6 +370,9 @@ export function createFields() {
         case 'add': return `f${a} + f${b}`;
         case 'subtract': return `f${a} - f${b}`;
         case 'multiply': return `f${a} * f${b}`;
+        case 'divide': return `fieldDivide(f${a}, f${b})`;
+        case 'hypot': return `length(${v2}(f${a}, f${b}))`;
+        case 'atan2': return `fieldAtan2(f${a}, f${b})`;
         case 'min': case 'max': return `${op}(f${a}, f${b})`;
         case 'mix': return `mix(f${a}, f${b}, ${unit(c)})`;
         case 'noise': return `fieldNoise(f${a}, f${b}, f${c})`;

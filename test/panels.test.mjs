@@ -137,3 +137,47 @@ test('the raster cosine integral gives exact diffuse light and the fitted mirror
   assert.deepEqual(pixel(frame([matte], [reversed], false)), [0, 0, 0]);
   assert.equal(graphics.panels.data().byteLength, 16384);
 });
+
+const shift = `.withPanelTrack([
+  panelKey(0s, eye, zero, 2m, 1m, "#ff0000"),
+  panelKey(1s, point3(2m, 0m, 6m), point3(2m, 0m, 0m), 4m, 3m, "#0000ff", 3, 90deg, "linear")
+])`;
+test('a moving softbox follows source time through cuts and speed changes and mixes radiance before quantization', () => {
+  const original = film('shot' + shift);
+  const sampled = (movie, t) => movie.sample(core.decimal(t)).light.panels[1];
+  const middle = sampled(original, 0.5);
+  close(middle.at, [1, 0, 6]);
+  close(middle.right, [1.5 * Math.SQRT1_2, 1.5 * Math.SQRT1_2, 0]);
+  close(middle.up, [-Math.SQRT1_2, Math.SQRT1_2, 0]);
+  close(middle.radiance, [0.5, 0, 1.5]);
+  close(graphics.panels.uniforms([middle], graphics.linear).slice(12, 15), middle.radiance);
+  close(panelLight(middle, white).sample(origin, 0.5, 0.5).radiance, middle.radiance);
+  const cut = film('shot' + shift + '.trim(250ms, 750ms).retime(2), shot');
+  for (const t of [0.125, 0.2, 0, 0.1, 0.125]) {
+    assert.deepEqual(sampled(cut, t), sampled(original, 0.25 + t * 2));
+  }
+  assert.equal(sampled(cut, 0.25), undefined);
+  const local = film('shot.trim(250ms, 750ms)' + shift);
+  assert.deepEqual(sampled(local, 0), sampled(original, 0));
+  assert.deepEqual(sampled(local, 0.25), sampled(original, 0.25));
+  const nested = film('shot.retime(2).trim(50ms, 450ms).retime(1, 2).trim(100ms, 700ms)' + shift + '.retime(2)');
+  assert.deepEqual(sampled(nested, 0), sampled(original, 0));
+  assert.deepEqual(sampled(nested, 0.125), sampled(original, 0.25));
+});
+
+test('interpolated panel axes stay orthogonal across an upside-down turn, even when the aim crosses the source', () => {
+  const movie = film(`shot.withPanelTrack([
+    panelKey(100ms, eye, zero, 2m, 1m),
+    panelKey(900ms, eye, point3(0m, 0m, 8m), 2m, 1m)
+  ], "target").withView(camera.rolled(30deg))`);
+  for (const t of [0, 0.1, 0.249, 0.5, 0.7, 0.901]) {
+    const light = movie.sample(core.decimal(t)).light.panels[1];
+    near(dot(light.right, light.up), 0);
+    near(length(light.right), 1);
+    near(length(light.up), 0.5);
+    assert.ok(light.at.every(Number.isFinite));
+  }
+  assert.throws(() => film('shot' + shift.replace('1s, point3', '0s, point3')), /increasing times/);
+  assert.throws(() => film('shot' + shift.replace('90deg, "linear"', '90deg, "fast"')), /Panel easing/);
+  assert.throws(() => film('shot' + shift.replace('0s, eye', '-10ms, eye')), /nonnegative/);
+});

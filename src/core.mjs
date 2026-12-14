@@ -179,6 +179,54 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const u = 2 * (y * c - z * b), v = 2 * (z * a - x * c), s = 2 * (x * b - y * a);
     return [a + w * u + y * s - z * v, b + w * v + z * u - x * s, c + w * s + x * v - y * u];
   }
+  // Cameras and lights face -Z. Choose the largest component of the
+  // quaternion as divisor so that half turns and top views are well defined.
+  function basisTurn(axes) {
+    const { right: [a, d, g], up: [b, e, h], forward } = axes;
+    const [c, f, i] = forward.map(value => -value);
+    const trace = a + e + i;
+    const q = trace > 0 ? [h - f, c - g, d - b, 1 + trace] :
+      a > e && a > i ? [1 + a - e - i, b + d, c + g, h - f] :
+        e > i ? [b + d, 1 - a + e - i, f + h, c - g] : [c + g, f + h, 1 - a - e + i, d - b];
+    const length = Math.hypot(...q);
+    return q.map(value => value / length);
+  }
+
+  function makePanel(position, aim, width, height, color, strength, roll, loc, key = false) {
+    const at = [position.x, position.y, position.z], toward = [aim.x, aim.y, aim.z];
+    const number = value => typeof value === 'number' ? value : asNumber(value);
+    width = number(width);
+    height = number(height);
+    if (Math.hypot(...toward.map((v, i) => v - at[i])) < 1e-6) fault('RG308', 'A panel needs an aim away from its centre.', loc);
+    if (![width, height].every(v => v >= 0.001 && v <= 1000)) fault('RG308', 'Panel dimensions must be between 1mm and 1000m.', loc);
+    if (!colorPattern.test(color)) fault('RG308', 'A panel needs a six-digit hex color.', loc);
+    if (!(strength >= 0 && strength <= 4096)) fault('RG308', 'Panel strength must be between 0 and 4096.', loc);
+    const axes = (coordinateTools ??= tools.createGraphics()).cameraBasis({ eye: at, target: toward, roll: number(roll) });
+    if (key) return { at, width, height, color, strength, turn: basisTurn(axes) };
+    return { at, right: axes.right.map(v => v * width / 2), up: axes.up.map(v => v * height / 2), color, strength };
+  }
+
+  function samplePanel(keys, time) {
+    const sample = sampleKeys(keys, time, 'panel', (a, b, mix) => {
+      const phase = mix(0, 1);
+      if (!phase) return a;
+      const strength = mix(a.strength, b.strength);
+      const panel = { at: a.at.map((value, i) => mix(value, b.at[i])), width: mix(a.width, b.width), height: mix(a.height, b.height),
+        turn: slerp(a.turn, b.turn, phase), color: a.color, strength };
+      if (a.color !== b.color && strength > 0) {
+        const { linear, srgb } = coordinateTools ??= tools.createGraphics();
+        const channel = (key, i) => linear[Number.parseInt(key.color.slice(i, i + 2), 16)] * key.strength;
+        // Interpolate emitted light, retaining full precision through shading.
+        // Only the inspector's swatch rounds back to an sRGB hex string.
+        panel.radiance = [1, 3, 5].map(i => mix(channel(a, i), channel(b, i)));
+        panel.color = '#' + panel.radiance.map(x => Math.round(srgb(x / strength)).toString(16).padStart(2, '0')).join('');
+      }
+      return panel;
+    });
+    const { turn, width, height, ...panel } = sample;
+    return { ...panel, right: rotated(turn, [width / 2, 0, 0]), up: rotated(turn, [0, height / 2, 0]) };
+  }
+
   const heading = yaw => [0, Math.sin(yaw * radians / 2), 0, Math.cos(yaw * radians / 2)];
   const rotation = (yaw, tilt) => tilt ? product(heading(yaw), tilt) : heading(yaw);
   function mixTilt(fromYaw, from, toYaw, to, yaw, phase) {
@@ -364,9 +412,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (!(distance >= 0.05 && distance <= 50_000)) fault('RG308', 'Focus distance must be between 0.05m and 50000m.', loc);
     return distance;
   }
-  function cameraKeys(keys, loc) {
+  function cameraKeys(keys, loc, kind = 'camera') {
     if (!keys.length || keys.length > 64 || keys.some((key, index) => index > 0 && compare(keys[index - 1].time, key.time) >= 0)) {
-      fault('RG308', 'A camera track needs 1–64 keys with increasing times.', loc);
+      fault('RG308', `A ${kind} track needs 1–64 keys with increasing times.`, loc);
     }
   }
 
@@ -1110,7 +1158,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
     const plans = new Map(declarations);
     const cache = new Map();
-    let budget = 0;
+    let budget = 0, meshUnits = 0;
+    function begin(limit) {
+      budget = limit;
+      meshUnits = 0;
+    }
     // How many function calls are running inside one another.
     let depth = 0;
     const empty = () => Object.create(null);
@@ -1205,7 +1257,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           case 'for': {
             for (const item of expr(node.iterable, locals)) {
-              if (--budget < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+              charge(1, node.loc);
               returned = statements(node.body, Object.assign(child(locals), { [node.name]: item }), emit);
               if (returned) break;
             }
@@ -1239,14 +1291,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     };
 
     function charge(cost, loc) {
-      if ((budget -= cost) < 0) fault('RG303', 'Evaluation budget exhausted.', loc);
+      if ((budget -= cost) < 0) {
+        // List growth and argument evaluation can cross the limit just
+        // after a large mesh build. Preserve the cost of that work.
+        const notes = meshUnits ? [
+          `Mesh operations used ${meshUnits.toLocaleString('en-US')} units, one per 8 faces created or processed. Reduce mesh detail or split a heavy build across exports.`,
+        ] : [];
+        fault('RG303', 'Evaluation budget exhausted.', loc, notes);
+      }
     }
 
     function meshCharge(mesh, loc) {
       const count = faces(mesh);
+      meshUnits += count >> 3;
       if ((budget -= count >> 3) < 0) {
         fault('RG303', 'Evaluation budget exhausted.', loc, [
-          `This mesh has ${count.toLocaleString('en-US')} faces. Mesh work is paid for from the same budget, one unit for every 8 faces made or worked on; split a heavy build across exports.`,
+          `This mesh has ${count.toLocaleString('en-US')} faces. Mesh work is paid for from the same budget, one unit for every 8 faces made or worked on. Split a heavy build across exports.`,
         ]);
       }
     }
@@ -1668,26 +1728,34 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'sphere': case 'cylinder': case 'cone': case 'torus': {
           const sides = name === 'sphere' ? b : c;
           if (!(a > 0) || (name !== 'sphere' && !(b > 0))) fault('RG302', `${name}() sizes must be above zero.`);
-          if (sides < 6 || sides > 64) fault('RG302', `${name}() sides must be between 6 and 64.`);
+          if (sides < 6 || sides > 512) fault('RG302', `${name}() sides must be between 6 and 512.`, loc);
+          // Spend the face budget separately on the silhouette and the cross-section.
+          // Old calls through 64 sides keep their exact profile, winding and UVs.
+          const bands = (requested, min, max) => {
+            if (requested === 0 || requested === undefined) return Math.min(Math.floor(4096 / sides), Math.max(min, sides >> 1));
+            if (requested < min || requested > max) fault('RG302', `${name}() bands must be between ${min} and ${max}, or 0 for automatic.`, loc);
+            if (sides * requested > 4096) fault('RG302', `${name}() needs sides × bands to fit 4,096 faces.`, loc);
+            return requested;
+          };
           const arc = (count, from, sweep, radius, x) => Array.from({ length: count + 1 }, (_, index) => {
             const angle = from + sweep * index / count;
             return { x: Math.max(0, x + radius * Math.cos(angle)), y: radius * Math.sin(angle) };
           });
           let profile;
           if (name === 'sphere') {
-            profile = arc(Math.max(3, sides >> 1), -Math.PI / 2, Math.PI, a, 0);
+            profile = arc(bands(c, 3, 255), -Math.PI / 2, Math.PI, a, 0);
             profile[0].x = 0;
             profile.at(-1).x = 0;
           } else if (name === 'cylinder') profile = [{ x: 0, y: -b / 2 }, { x: a, y: -b / 2 }, { x: a, y: b / 2 }, { x: 0, y: b / 2 }];
           else if (name === 'cone') profile = [{ x: 0, y: -b / 2 }, { x: a, y: -b / 2 }, { x: 0, y: b / 2 }];
           else {
             if (b >= a) fault('RG302', 'torus() tube must be thinner than its radius.');
-            profile = arc(Math.max(6, sides >> 1), 0, 2 * Math.PI, b, a).slice(0, -1);
+            profile = arc(bands(d, 6, 256), 0, 2 * Math.PI, b, a).slice(0, -1);
           }
           return builtin('revolve', [profile, sides], loc);
         }
         case 'revolve': {
-          if (b < 3 || b > 64) fault('RG302', 'revolve() sides must be between 3 and 64.');
+          if (b < 3 || b > 512) fault('RG302', 'revolve() sides must be between 3 and 512.', loc);
           if (a.some(point => point.x < 0)) fault('RG302', 'revolve() profile must stay at or right of the Y axis (x ≥ 0).');
           const { points } = outline(a, 'revolve()');
           const around = ([radius, height], step) => {
@@ -1702,6 +1770,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             const to = points[(index + 1) % points.length];
             return from[0] < 1e-9 && to[0] < 1e-9 ? 0 : Math.hypot(to[0] - from[0], to[1] - from[1]);
           });
+          const faces = spans.filter(Boolean).length * b;
+          if (faces > 4096) fault('RG302', `This revolution has ${faces} faces. Reduce sides or profile edges to fit 4,096.`, loc);
           const total = spans.reduce((sum, span) => sum + span, 0);
           let along = 0;
           for (const [index, from] of points.entries()) {
@@ -2201,6 +2271,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', loc);
           if (![c, d].every(value => Number.isFinite(Math.fround(value ?? 0)))) fault('RG302', 'Shape slopes must be finite single-precision values.', loc);
           return { time: a, amount: b, ...(c && { incoming: c }), ...(d && { outgoing: d }) };
+        case 'panelKey': {
+          const easing = values[8];
+          if (compare(a, zero) < 0) fault('RG308', 'A panel key time must be nonnegative.', loc);
+          if (!Object.hasOwn(easings, easing)) fault('RG308', 'Panel easing must be "linear", "in", "out" or "inOut".', loc);
+          return { time: a, panel: makePanel(b, c, d, e, f, g, h, loc, true), easing };
+        }
         case 'focusKey':
         case 'viewKey':
         case 'cameraKey':
@@ -2390,7 +2466,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return node.name === 'map' ? target.map(item => a(item)) : target.filter(item => a(item));
           case 'append':
             if (target.length >= 4096) fault('RG302', 'Appending is limited to 4096 list elements.');
-            if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+            charge(target.length, node.loc);
             return [...target, a];
           case 'concat':
             if (target.length + a.length > 4096) fault('RG302', 'Concatenating is limited to 4096 list elements.');
@@ -2399,7 +2475,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           case 'updated':
             if (a < 0 || a >= target.length) return { variant: 'Err', values: [`List index ${a} is out of bounds.`] };
             if (target.length > 4096) return { variant: 'Err', values: ['Updating is limited to 4096 list elements.'] };
-            if ((budget -= target.length) < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+            charge(target.length, node.loc);
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
@@ -2954,9 +3030,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withLamp':
         case 'withSpot':
         case 'withPanel':
+        case 'withPanelTrack':
         case 'withBloom':
         case 'graded': {
           const clip = node.target.type === 'Clip';
+          // A trim keeps the source clip under a wrapper. Carry its start
+          // through every existing retime, then restore the wrappers in order.
+          const trims = [];
+          let offset = zero, speed = one;
+          while (clip && target.kind === 'trim') {
+            trims.push(target);
+            offset = add(target.start, mul(offset, target.speed ?? one));
+            speed = mul(speed, target.speed ?? one);
+            target = target.clip;
+          }
           if (clip && target.kind !== 'scene3d' && !(target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
             fault('RG305', 'Shot lighting needs a scene shot or a captured 3D game clip.', node.loc);
           }
@@ -2964,28 +3051,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG308', `${node.name}() needs a lit scene: call lit() first.`, node.loc);
           }
           const light = clip ? target.lighting ?? {} : target.light;
-          const change = patch => clip ? { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc } :
-            { ...target, light: { ...light, ...patch } };
+          const change = patch => {
+            if (!clip) return { ...target, light: { ...light, ...patch } };
+            const leaf = { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc };
+            return trims.reduceRight((clip, trim) => ({ ...trim, clip }), leaf);
+          };
           if (node.name === 'withBloom') {
             if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
             if (!(b >= 0 && b <= 64)) fault('RG308', 'Bloom threshold must be between 0 and 64.', node.loc);
             return change({ bloom: { strength: a, threshold: b } });
           }
-          if (node.name === 'withPanel') {
-            const at = [a.x, a.y, a.z], toward = [b.x, b.y, b.z];
-            const number = value => typeof value === 'number' ? value : asNumber(value);
-            const width = number(c), height = number(d);
+          if (node.name === 'withPanel' || node.name === 'withPanelTrack') {
             const panels = light.panels ?? [];
             if (panels.length >= 4) fault('RG308', 'A scene holds at most four rectangular lights.', node.loc);
-            if (Math.hypot(...toward.map((v, i) => v - at[i])) < 1e-6) fault('RG308', 'A panel needs an aim away from its centre.', node.loc);
-            if (![width, height].every(v => v >= 0.001 && v <= 1000)) fault('RG308', 'Panel dimensions must be between 1mm and 1000m.', node.loc);
-            if (!colorPattern.test(e)) fault('RG308', 'A panel needs a six-digit hex color.', node.loc);
-            if (!(f >= 0 && f <= 4096)) fault('RG308', 'Panel strength must be between 0 and 4096.', node.loc);
-            if (clip && !['world', 'camera', 'target'].includes(h)) fault('RG308', 'Choose panel space "world", "camera" or "target".', node.loc);
-            const roll = number(g);
-            const axes = (coordinateTools ??= tools.createGraphics()).cameraBasis({ eye: at, target: toward, roll });
-            const panel = { at, right: axes.right.map(v => v * width / 2), up: axes.up.map(v => v * height / 2),
-              color: e, strength: f, ...(clip && h !== 'world' && { space: h }) };
+            const track = node.name === 'withPanelTrack';
+            const space = track ? b : h;
+            if (clip && !['world', 'camera', 'target'].includes(space)) fault('RG308', 'Choose panel space "world", "camera" or "target".', node.loc);
+            if (track) cameraKeys(a, node.loc, 'panel');
+            const panel = track ? { keys: a, origin: add(target.start ?? zero, mul(offset, target.speed ?? one)),
+              speed: mul(speed, target.speed ?? one) } : makePanel(a, b, c, d, e, f, g, node.loc);
+            if (clip && space !== 'world') panel.space = space;
             return change({ panels: [...panels, panel] });
           }
           if (node.name === 'withLamp' || node.name === 'withSpot') {
@@ -3429,7 +3514,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
 
     function expr(node, locals) {
-      if (--budget < 0) fault('RG303', 'Evaluation budget exhausted.', node.loc);
+      charge(1, node.loc);
       let result;
       try {
         switch (node.kind) {
@@ -3478,11 +3563,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
 
     return {
-      evaluate(id) { budget = 500_000; return value(id); },
-      stepRule(id, values, emit) { budget = 20_000; invoke(id, values, emit); },
-      stepSystem(id, state, input, emit) { budget = 20_000; return invoke(id, [state, input], emit); },
-      migrateState(id, state) { budget = 20_000; return invoke(id, [state]); },
-      layout(id, state) { budget = 120_000; return invoke(id, [state]); },
+      evaluate(id) { begin(500_000); return value(id); },
+      stepRule(id, values, emit) { begin(20_000); invoke(id, values, emit); },
+      stepSystem(id, state, input, emit) { begin(20_000); return invoke(id, [state, input], emit); },
+      migrateState(id, state) { begin(20_000); return invoke(id, [state]); },
+      layout(id, state) { begin(120_000); return invoke(id, [state]); },
       wording,
       schemas: [...plans]
         .filter(([, decl]) => decl.kind === 'event')
@@ -3736,11 +3821,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const timeline = tools.createTimeline?.({
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-    recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
     curveTools, easings, synthesizeSound: tools.synthesizeSound,
   });
-  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
@@ -3748,7 +3833,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-  recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+  recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, synthesizeSound,
 }) {
   return function timeline(clips) {
@@ -4108,7 +4193,7 @@ function createTimeline({
 
     // Apply overrides after sampling the final tracked and rolled view.
     // A lens exposure shares one physical light rig across its sub-apertures.
-    function shotLighting(clip, original, camera) {
+    function shotLighting(clip, original, camera, time) {
       if (!clip.lighting && !clip.shadowMaps) return original;
       if (!original) {
         if (clip.lighting) fault('RG305', 'Shot lighting requires a lit scene at each selected tick.', clip.lightingLoc);
@@ -4118,6 +4203,7 @@ function createTimeline({
       if (clip.shadowMaps) light.shadowMaps = clip.shadowMaps;
       let axes;
       function placement({ space, ...source }) {
+        if (source.keys) source = samplePanel(source.keys, div(sub(time, source.origin), source.speed));
         if (!space) return source;
         axes ??= cameraBasis(camera);
         const origin = space === 'camera' ? camera.eye : camera.target;
@@ -4162,7 +4248,7 @@ function createTimeline({
         if (cameraOnly) return camera;
         if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated, false, clip.selection);
         if (sampled.light && (clip.shadowMaps || clip.lighting)) {
-          sampled.light = shotLighting(clip, sampled.light, camera);
+          sampled.light = shotLighting(clip, sampled.light, camera, sceneTime);
           if (clip.lighting?.water) Object.assign(sampled, fieldClock(clip.scene.fields, asNumber(sceneTime), sampled.light));
         }
         return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
@@ -4195,7 +4281,7 @@ function createTimeline({
         };
         const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime);
         if (cameraOnly) return camera;
-        const light = shotLighting(clip, recorded, camera);
+        const light = shotLighting(clip, recorded, camera, takeTime);
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
         const selected = clip.selection ? objects.filter(([id]) => visibleObject(clip.selection, id)) : objects;

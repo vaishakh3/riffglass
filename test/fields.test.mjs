@@ -83,6 +83,21 @@ test('typed scalar and color fields use linear light, bounded output and reused 
   for (const [i, expected] of [0.25, graphics.linear[16], 0.35].entries()) close(rgb[i], expected);
 });
 
+test('polar fields define the axes, signed zero, the center and finite ratios', () => {
+  const graph = program('surface(rgbField(u.hypot(v), v.atan2(u), u.divide(v)))', head);
+  const sample = tools.sampler(graph);
+  const read = (x, y) => sample(x, y, 0, undefined, undefined, 1, true);
+  for (const x of [-2, -0, 0, 3]) for (const y of [-4, -0, 0, 1]) {
+    const [radius, theta, ratio] = read(x, y);
+    close(radius, Math.hypot(x, y));
+    close(theta, x === 0 && y === 0 ? 0 : Math.atan2(y || 0, x));
+    close(ratio, y === 0 ? 0 : x / y);
+  }
+  assert.equal(read(1, 1e-25)[2], 0);
+  assert.equal(read(1, -1e-10)[2], -65504);
+  assert.equal(read(65504, 65504)[0], 65504);
+});
+
 test('validated programs forbid unknown instructions, forward references and view-dependent emitters', () => {
   const graph = program('look', head);
   for (const edit of [
@@ -138,7 +153,7 @@ test('scanline bakes match the scalar VM in every channel, including clamping, p
       u.scale(-11, -0.21).fract().add(v).wave(),
       v.subtract(u).abs().power(0.5).max(mist).min(fieldValue(0.79)),
       u.multiply(v).scale(65000).scale(3).saturate()
-    )).withMetallic(band).withRoughness(factor.scale(3, -0.2))
+    )).withMetallic(v.atan2(u).divide(u.hypot(v)).saturate()).withRoughness(factor.scale(3, -0.2))
       .withEmission(colorField("#e2f012").multiply(mist.scale(3, -0.2)))`, head);
   const sample = tools.sampler(graph);
   const expected = { color: [], glow: [], surface: [] };
@@ -252,7 +267,8 @@ test('WGSL evaluates the compiled material over negative UVs, world normals, vie
 const edge = fieldInput("facing").oneMinus().power(2.5)
 const n = fieldInput("nz").abs().fract()
 const m = fieldInput("x").scale(2).saturate()
-const other = rgbField(n, m, n.mix(m, u)).tint(colorField("#4a59be"))`);
+const radial = rgbField(u.hypot(v), v.atan2(u).scale(0.15, 0.5), u.divide(v).scale(0.5, 0.5))
+const other = rgbField(n, m, n.mix(m, u)).tint(colorField("#4a59be")).mix(radial, fieldValue(0.84))`);
   const generated = tools.shader([graph], 'wgsl');
   const { data } = generated.bindings.get(graph);
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, args: [
@@ -384,10 +400,11 @@ test('WebGL2 and software agree across timed metal, emission, normal and facing 
   skip: !process.env.RIFFGLASS_CHROME, timeout: 90000,
 }, async t => {
   const width = 200, height = 144;
-  const project = loadProject(fixture(t, live));
+  const polar = live.replace('u.scale(3).subtract(v)', 'v.atan2(u).add(u.hypot(v)).add(v.divide(u.add(fieldValue(1))))');
+  const project = loadProject(fixture(t, polar));
   const film = timeline(project, 'Study');
   const scenes = [0, 2, 19, 21, 0].map(frame => at(film, frame));
-  const tiled = at(timeline(loadProject(fixture(t, live.replace('.withSurface(look)', '.withSurface(look).repeatTextures(2, 3)'))), 'Study'), 0);
+  const tiled = at(timeline(loadProject(fixture(t, polar.replace('.withSurface(look)', '.withSurface(look).repeatTextures(2, 3)'))), 'Study'), 0);
   scenes.splice(1, 0, tiled);
   const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME, { antialias: false });
   t.after(() => renderer.close());

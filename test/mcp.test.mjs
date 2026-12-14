@@ -22,6 +22,9 @@ function workspace(t, template = 'rover-rally') {
 async function connect(mode, directory, ...options) {
   const transport = new StdioClientTransport({
     command: process.execPath, args: [cli, 'mcp', '--project', directory, ...options], stderr: 'pipe',
+    // The SDK filters env by default. Keep media staging on the test volume
+    // even when the system temp directory is read-only.
+    env: { TMPDIR: tmpdir() },
   });
   const client = new Client({ name: 'riffglass-conformance', version: '1.0.0' }, { versionNegotiation: { mode } });
   await client.connect(transport);
@@ -516,7 +519,7 @@ test('imports a still and numbered sequence, checks their pins and previews thro
   try {
     const job = await success('job_start', { operation: { kind: 'ingest', path: 'slate.png' } });
     const imported = await success('job_wait', { id: job.id });
-    assert.equal(imported.status, 'succeeded');
+    assert.equal(imported.status, 'succeeded', JSON.stringify(imported.diagnostic));
     const { output, sha256 } = imported.result;
     assert.equal(imported.artifacts[0].mimeType, 'application/octet-stream');
     const object = await client.readResource({ uri: imported.artifacts[0].uri });
@@ -525,7 +528,7 @@ test('imports a still and numbered sequence, checks their pins and previews thro
       kind: 'ingest-sequence', pattern: 'art-%03d.png', first: 1, count: 2, rate: '24000/1001',
     } });
     sequenceJob = await success('job_wait', { id: queued.id });
-    assert.equal(sequenceJob.status, 'succeeded');
+    assert.equal(sequenceJob.status, 'succeeded', JSON.stringify(sequenceJob.diagnostic));
     const sequenceMedia = sequenceJob.result;
     assert.equal(sequenceMedia.rate, '24000/1001');
     const source = await success('source_read', { path: 'main.rg' });

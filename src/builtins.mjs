@@ -18,10 +18,10 @@ export const builtins = {
     parameter('radius', 'Length'), parameter('steps', 'Int', 3),
   ], result: 'Mesh' },
   wheel: { params: [parameter('radius', 'Length'), parameter('width', 'Length'), parameter('sides', 'Int', 16)], result: 'Mesh' },
-  sphere: { params: [parameter('radius', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
+  sphere: { params: [parameter('radius', 'Length'), parameter('sides', 'Int', 24), parameter('bands', 'Int', 0)], result: 'Mesh' },
   cylinder: { params: [parameter('radius', 'Length'), parameter('height', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
   cone: { params: [parameter('radius', 'Length'), parameter('height', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
-  torus: { params: [parameter('radius', 'Length'), parameter('tube', 'Length'), parameter('sides', 'Int', 24)], result: 'Mesh' },
+  torus: { params: [parameter('radius', 'Length'), parameter('tube', 'Length'), parameter('sides', 'Int', 24), parameter('bands', 'Int', 0)], result: 'Mesh' },
   point2: { params: [parameter('x', 'Length'), parameter('y', 'Length')], result: 'Point2' },
   section: { params: [
     parameter('z', 'Length'), parameter('width', 'Length'), parameter('height', 'Length'),
@@ -205,6 +205,11 @@ export const builtins = {
     parameter('length', 'Length'), parameter('height', 'Length'), parameter('toward', 'Angle', 0), parameter('steep', 'Float', 0.5), parameter('speed', 'Float', 0),
   ], result: 'Wave' },
   viewKey: { params: [parameter('time', 'Time'), parameter('view', 'View3D'), parameter('easing', 'String', 'inOut')], result: 'ViewKey' },
+  panelKey: { params: [
+    parameter('time', 'Time'), parameter('at', 'Point3'), parameter('toward', 'Point3'),
+    parameter('width', 'Length'), parameter('height', 'Length'), parameter('color', 'String', '#ffffff'),
+    parameter('strength', 'Float', 1), parameter('roll', 'Angle', 0), parameter('easing', 'String', 'inOut'),
+  ], result: 'PanelKey' },
   focusKey: { params: [parameter('time', 'Time'), parameter('distance', 'Length'), parameter('easing', 'String', 'inOut')], result: 'FocusKey' },
   cameraKey: { params: [parameter('time', 'Time'), parameter('camera', 'Camera'), parameter('easing', 'String', 'inOut')], result: 'CameraKey' },
   perspective: { params: [parameter('eye', 'Point3'), parameter('target', 'Point3'), parameter('fov', 'Angle', 45)], result: 'View3D' },
@@ -331,7 +336,7 @@ export const meshMethods = {
 export const methods = {
   Mesh: meshMethods,
   Field: {
-    ...Object.fromEntries(['add', 'subtract', 'multiply', 'min', 'max'].map(name =>
+    ...Object.fromEntries(['add', 'subtract', 'multiply', 'divide', 'hypot', 'atan2', 'min', 'max'].map(name =>
       [name, { params: [parameter('other', 'Field')], result: 'Field' }])),
     ...Object.fromEntries(['abs', 'fract', 'wave', 'saturate', 'oneMinus'].map(name =>
       [name, { params: [], result: 'Field' }])),
@@ -506,6 +511,7 @@ export const methods = {
       parameter('aperture', 'Length'), parameter('focus', 'Length', 0), parameter('samples', 'Int', 16), parameter('blades', 'Int', 0),
       parameter('smooth', 'Bool', true),
     ], result: 'Clip' },
+    withPanelTrack: { params: [parameter('keys', 'List<PanelKey>'), parameter('space', 'String', 'world')], result: 'Clip' },
     withFocus: { params: [parameter('keys', 'List<FocusKey>')], result: 'Clip' },
     focusedOn: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0)], result: 'Clip' },
     aimedAt: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0), parameter('lag', 'Time', 0)], result: 'Clip' },
