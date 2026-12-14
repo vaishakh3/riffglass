@@ -7,6 +7,7 @@ import validator from 'gltf-validator';
 import { createAudioMeter, describeAudioMeter, graphics, mixWav } from '../src/artifacts.mjs';
 import { build } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
+import { frameExposure } from '../src/render-quality.mjs';
 import { rayScene } from '../src/ray-scene.mjs';
 
 function projectCopy(t) {
@@ -119,5 +120,27 @@ test('the five turntable assemblies export as standalone glTF models', async t =
     const { issues, info } = await validator.validateBytes(readFileSync(join(root, output)));
     assert.equal(issues.numErrors + issues.numWarnings, 0, id);
     assert.ok(info.totalTriangleCount > 4000);
+  }
+});
+
+test('Slip repeats one camera and one platter pose as the exposure opens', t => {
+  const { project } = projectCopy(t);
+  const { value, fps } = project.plan(project.target('Slip'));
+  const film = core.timeline(value);
+  const clock = frameExposure(film, fps, { temporal: 8, shutterDegrees: 108 });
+  assert.equal(core.show(fps), '30');
+  assert.equal(core.show(film.duration), '27/5');
+  const pose = time => item(film.sample(time), 'disc').yaw;
+  for (const [i, angle] of [[0, 0], [54, 180], [108, 360], [156, 0]]) {
+    const time = core.frameTime(i, fps);
+    assert.equal(film.shutterAt(time), angle);
+    assert.deepEqual(film.cameraAt(time), film.cameraAt(core.zero));
+    if (i !== 156) assert.ok(Math.abs(pose(time) % 360) < 1e-8);
+    const times = clock(i);
+    assert.equal(times.length, 8);
+    const delta = core.show(core.sub(times[7], times[0]));
+    assert.equal(delta, angle === 0 ? '0' : angle === 180 ? '7/480' : '7/240');
+    const swept = (pose(times[0]) - pose(times[7]) + 360) % 360;
+    assert.ok(Math.abs(swept - 200 * 7 / 8 / 30 * (angle / 360)) < 1e-8);
   }
 });

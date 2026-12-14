@@ -31,6 +31,22 @@ Try `--shot meter` or `--shot label`. Each cut starts its own camera and softbox
 - **Move the needle.** The sprung needle measures the [stereo programme](../../audio-mix.md#animate-from-the-mix) every 30 ms. Add `bus = "upright",` just before `attack = 34ms` in `audioLevels` to make it follow just the bass. The other instruments are `tines`, `lead` and `brushes`. Motor noise bypasses the meter.
 - **Spin the room.** In `locked`, remove `.mountedOn("disc")` to let the lettering turn under the camera. Restore the [mount](../../scenes.md) to keep the title still. The motor uses `rotation = "unwrapped"` to complete 6⅔ turns.
 
+## Change the shutter during a shot
+
+**Slip** follows the same label through three complete turns. Each frame below starts with the letters upright at the same 33⅓ rpm. The spindle stays sharp as the print blurs.
+
+![Runout label from above with zero, half and full exposure at frames 0, 54 and 108](shutter.png)
+
+At 30 fps, 180° exposes for 1/60 s and 360° for 1/30 s. To change how the blur builds, edit the [shutter keys](../../render-quality.md#shutter-angle-by-shot) in `main.rg`. To compare these three frames from inside this directory, run
+
+```sh
+for i in 0 54 108; do
+  node ../../../bin/riffglass.mjs render Slip --renderer webgl --size 960x540 --temporal 8 --frame "$i"
+done
+```
+
+Remove `--frame "$i"` and run the command once to make a silent loop. At 5.2 seconds the shutter returns to zero, 0.2 seconds before the loop point.
+
 ## Take the deck apart
 
 From this directory, run `node ../../../bin/riffglass.mjs build LP` for the record. Use `Wheel`, `base`, `wand` or `cart` for the platter, cabinet, arm or pickup. The GLBs in `build/models/` contain 84,916 triangles in total. The model uses ten scene metres per physical metre.

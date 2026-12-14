@@ -603,3 +603,23 @@ video Runout {
     sequence [room(picture.overlay(song, 0s, opacity = 0, sound = true))]
 }
 export Runout to "runout.mp4" at 24fps
+
+// Watch the lettering on three consecutive revolutions. Frames 0, 54
+// and 108 begin with identical geometry under the same light.
+video Slip {
+    let eye = perspective(point3(0m, 2.71m, 0.83m), point3(0m, 0m, 0.066m), 24.6deg)
+    let stage = scene3d([motor, vinyl, pin], eye, "#070a15")
+        .lit(point3(-1.3m, 3.79m, 2.72m), "#ffecd4", 1.5, "#d6e0ff", 0.21)
+        .withPanel(point3(-2.7m, 2.2m, -1.2m), zero, 2.6m, 0.54m, "#ffce8f", 6, 18deg)
+        .withPanel(point3(1.7m, 2.3m, -0.9m), zero, 0.65m, 3m, "#accdff", 5.1, 32deg)
+        .withPanel(point3(-2.4m, 1.2m, 2.93m), zero, 1.21m, 2.8m, "#fff1d0", 3.1, 12deg)
+        .withBloom(0.095, 1.5).graded(0.93, "aces")
+    let study = sceneShot(stage, 5.4s).withShutterTrack([
+        shutterKey(0s, 0deg),
+        shutterKey(1.8s, 180deg, "linear"),
+        shutterKey(3.6s, 360deg, "linear"),
+        shutterKey(5.2s, 0deg)
+    ])
+    sequence [study]
+}
+export Slip to "slip.mp4" at 30fps
