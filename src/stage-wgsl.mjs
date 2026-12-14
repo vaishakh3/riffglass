@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
@@ -18,6 +18,7 @@ struct Frame {
   lamps: array<Lamp, 8>,
   display: vec4f, levels: array<vec4f, 5>, background: vec4f, effects: vec4f,
   water: vec4f, lens: vec4f, views: array<LampView, 16>,
+  sea: vec4f, swell: vec4f, shaft: vec4f,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -588,7 +589,7 @@ fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
   return 1.0 - lamp.toward.w * (1.0 - open);
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell: vec2i, size: i32, reference: f32, i: i32) -> f32 {
@@ -731,6 +732,9 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let flatLight = 0.48 + 0.48 * max(0.0, dot(face, vec3f(-0.34, 0.78, 0.49)));`}
     return vec4f(color * flatLight, material.finish.y);
   }
+  ${medium ? `let sampleAt = waterPoint(v.point, v.projected.xy);
+  let sightLine = select(-frame.forward.xyz, normalize(frame.eye.xyz - sampleAt), frame.eye.w > 0.0);
+  let rayDepth = dot(sampleAt - frame.eye.xyz, frame.forward.xyz);` : ''}
   let axis = normalize(v.normal);
   let toEye = select(-frame.forward.xyz, normalize(frame.eye.xyz - v.point), frame.eye.w > 0.0);
   var albedo = ${baseColor} * tex;
@@ -785,8 +789,9 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   var regain = vec3f(1.0);
   var result = vec3f(0.0);
   var top = vec3f(0.0);
+  let directSun = ${medium ? 'waterSun(frame.sun.rgb, sampleAt, 2.0 * select(1.0, rayDepth, frame.eye.w > 0.0) / (frame.projection.y * frame.display.y), axis, sightLine)' : 'frame.sun.rgb'};
   if (isMatte) {
-    result = albedo * (diffuse + frame.sun.rgb * (max(facing, 0.0) * sunlit));
+    result = albedo * (diffuse + directSun * (max(facing, 0.0) * sunlit));
   } else {
     let fit = reflectance(rough, view);
     regain = 1.0 + base * (1.0 / (fit.x + fit.y) - 1.0);
@@ -800,12 +805,12 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     shine = mix(shine, held.rgb * (seen / frame.sky.w), held.a);` : ''}
     result = ${dielectricOnly ? 'dull * (1.0 - bounced) * diffuse + bounced * shine' :
       'dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine'} + emission;
-    if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * frame.sun.rgb * (facing * sunlit); }
+    if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * directSun * (facing * sunlit); }
     if (coat > 0.0) {
       let fitted = reflectance(coatRough, coatView);
       top = environment(reflect(-toEye, axis), axis, coatRough) * (0.04 * fitted.x + fitted.y) * seen;
       if (outer > 0.0) {
-        top += direct(axis, toEye, toSun, outer, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * frame.sun.rgb * (outer * sunlit);
+        top += direct(axis, toEye, toSun, outer, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * directSun * (outer * sunlit);
       }
     }
   }
@@ -831,6 +836,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (coat > 0.0) {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
   }
+  ${medium ? 'result = waterSight(result, sampleAt, sightLine, select(rayDepth, length(frame.eye.xyz - sampleAt), frame.eye.w > 0.0));' : ''}
   let color = outputColor(result, v.depth${mirror ? ', beyond.rgb' : ''});
   ${capture === 'below' ? `let distanceToSurface = max(0.0, frame.water.x - v.point.y) / max(abs(toEye.y), 0.05);
   let left = exp(-distanceToSurface / frame.water.y);

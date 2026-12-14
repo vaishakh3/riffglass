@@ -33,10 +33,10 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'wave-gpu.mjs'],
+  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
   Video: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -404,6 +404,11 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           value.filter(lamp => lamp.shadows && lamp.toward).length <= 4 && value.filter(lamp => lamp.shadows && !lamp.toward).length <= 2,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
+        water: value => value && typeof value === 'object' &&
+          Object.keys(value).sort().join() === 'caustics,scale,scatter,shafts,speed,surface,visibility' &&
+          coordinate(value.surface, 50_000) && coordinate(value.speed, 16) && color(value.scatter) &&
+          coordinate(value.visibility, 50_000) && value.visibility >= 0.01 && coordinate(value.scale, 10_000) && value.scale >= 0.1 &&
+          coordinate(value.caustics, 4) && value.caustics >= 0 && coordinate(value.shafts, 4) && value.shafts >= 0,
         fog: value => {
           if (!value || typeof value !== 'object' || !color(value.color) || (value.space !== undefined && !['srgb', 'display'].includes(value.space))) return false;
           if (value.falloff !== undefined && (value.falloff !== 'smooth' || value.density !== undefined)) return false;

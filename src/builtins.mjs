@@ -394,6 +394,10 @@ export const methods = {
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withGround: { params: [parameter('color', 'String')], result: 'Scene3D' },
     withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1), parameter('shown', 'Bool', false), parameter('blur', 'Float', 0), parameter('shownAt', 'Float', 0)], result: 'Scene3D' },
+    underwater: { params: [
+      parameter('surface', 'Length'), parameter('visibility', 'Length', 18), parameter('scatter', 'String', '#08677d'),
+      parameter('caustics', 'Float', 1), parameter('shafts', 'Float', 1), parameter('scale', 'Length', 5), parameter('speed', 'Float', 1),
+    ], result: 'Scene3D' },
     withHaze: { params: [parameter('color', 'String'), parameter('density', 'Float'), parameter('space', 'String', 'linear')], result: 'Scene3D' },
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length'), parameter('space', 'String', 'linear'), parameter('falloff', 'String', 'linear')], result: 'Scene3D' },
     withLights: { params: [parameter('rig', 'LightRig'), parameter('gain', 'Float', 1), parameter('shadows', 'Float', 0)], result: 'Scene3D' },

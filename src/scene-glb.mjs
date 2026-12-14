@@ -112,6 +112,7 @@ function graphForGlb(scene, width, height, animated = false) {
   if (!light) omitted.add('preview shading');
   if (light?.skyStrength || light?.ground || light?.image) omitted.add('environment lighting');
   if (light?.fog) omitted.add('fog');
+  if (light?.water) omitted.add('underwater lighting');
   if (light?.shadows || light?.lamps?.some(lamp => lamp.shadows)) omitted.add('shadow settings');
   if (light?.bloom || light?.tone || light?.exposure) omitted.add('display effects');
   if (view.lens) omitted.add('depth of field');

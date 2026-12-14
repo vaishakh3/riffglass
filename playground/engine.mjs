@@ -1,6 +1,7 @@
 import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
+import { createUnderwater } from '../src/underwater.mjs';
 import { traceScene } from '../src/path-tracer.mjs';
 import { freezeSurfaces } from '../src/freeze-surface.mjs';
 import { createGlb } from '../src/glb.mjs';
@@ -67,7 +68,7 @@ function stored(bytes) {
 }
 
 const core = createCore();
-const graphics = createGraphics(undefined, undefined, traceScene, core.fieldTools);
+const graphics = createGraphics(undefined, undefined, traceScene, core.fieldTools, createUnderwater());
 const glb = createGlb({ Buffer: Bytes, deflate: stored, graphics, core, weights, rotationTracks, version: 'playground' });
 // The page hands over its WebGL canvas once; software pictures go back to it as pixels.
 let stage;

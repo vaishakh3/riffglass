@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os';
 import { isMainThread, Worker, workerData } from 'node:worker_threads';
 import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
+import { createUnderwater } from './underwater.mjs';
 import { pathBuffer, pathSampler, traceScene } from './path-tracer.mjs';
 
 const sharedFloats = count => new Float32Array(new SharedArrayBuffer(count * 4));
@@ -47,7 +48,7 @@ function takeTiles({ width, height, scene, target, control, span, slot, slots },
 
 if (workerData?.kind === 'riffglass.path-worker') {
   try {
-    takeTiles(workerData, createGraphics(undefined, undefined, undefined, createFields()).rayTools(workerData.scene));
+    takeTiles(workerData, createGraphics(undefined, undefined, undefined, createFields(), createUnderwater()).rayTools(workerData.scene));
   } catch {
     // A partial tile cannot be accepted. The calling thread retries with
     // fresh private buffers and reports any underlying rendering error.

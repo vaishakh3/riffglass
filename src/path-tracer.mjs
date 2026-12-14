@@ -81,6 +81,7 @@ function integrator(scene, tools, forward, sequence, total) {
       radiance = passing(p, direction, epsilon, far, radiance, media);
       if (!radiance) return;
     } else if (intersect(p, direction, epsilon, far) < far) return;
+    if (sunlight && rays.water) radiance = rays.water.sunlight(radiance, p);
     if (pdf !== undefined) gain *= weight(pdf, f[3]) / pdf;
     accumulate(result, throughput, radiance, f, gain);
   }
@@ -129,6 +130,11 @@ function integrator(scene, tools, forward, sequence, total) {
         guide.normal = s.normal;
         guide.albedo = s.albedo;
         guide.object = hit.instance.id;
+        if (rays.water) {
+          guide.point = p;
+          guide.toward = eye;
+          guide.travel = distance;
+        }
       }
       const epsilon = margin(p);
       if (s.glass && sequence.extra(-1000 - depth * 32 - (optics?.crossings ?? 0)) < s.glass.amount * (1 - s.metal)) {
@@ -219,7 +225,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
   const sequence = samples({ ...tracing, samples: total });
   const primary = camera(view, basis, width, height);
   const path = integrator(scene, tools, basis.forward, sequence, total);
-  const { haze, fogAmount } = tools.shader.rays;
+  const { haze, fogAmount, water } = tools.shader.rays;
   const guide = {};
   return function sample(first, last) {
     for (let i = first; i < last; i++) {
@@ -236,6 +242,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
           const brightest = Math.max(color[0], color[1], color[2]);
           if (brightest > tracing.clamp) for (let c = 0; c < 3; c++) color[c] *= tracing.clamp / brightest;
         }
+        if (water && guide.depth) water.sight(color, guide.point, guide.toward, guide.travel);
         if (haze && guide.depth) {
           const amount = fogAmount(guide.depth);
           if (displayFog) displayFog[i] += amount;

@@ -617,6 +617,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       return passed;
     }
+    // WATER_PROGRAM
     void finishColor(vec3 result, vec3 through) {
       // A range that ends at 0 is haze: its start is the density.
       float amount = 0.0;
@@ -732,6 +733,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           sunlit *= 1.0 / max(0.25, abs(1.0 + deep * 0.25 * change));
         }
       }
+      vec3 directSun = sunLight;
       float facing = max(0.0, cosine) * sunlit;
       vec3 result;
       float seen = mapped.z > 0 ? readDetail(shadeMap, glowShadeUv.zw, sx, sy).r : 1.0;
@@ -745,7 +747,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec3 transmitted = vec3(0.0);
       vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0);
       if (matte) {
-        result = albedo * (openSky + sunLight * facing);
+        result = albedo * (openSky + directSun * facing);
       } else {
         vec2 scaled = mapped.x > 0 ? readDetail(surfaceMap, normalSurfaceUv.zw, sx, sy).bg : vec2(1.0);
         float metallic = factors.x * scaled.x;
@@ -825,10 +827,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             shine = mix(shine, held.rgb / exposure * seen, held.a);
           }
           result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? emission * mapColor(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : emission);
-          if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
+          if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * directSun * facing;
           float outer = dot(plain, toSun);
           if (coat.x > 0.0 && outer > 0.0) coatLight += direct(plain, toEye, toSun, outer, coatView, coatRough,
-            vec3(0.0), vec3(0.04), vec3(1.0)) * sunLight * (outer * sunlit);
+            vec3(0.0), vec3(0.04), vec3(1.0)) * directSun * (outer * sunlit);
         }
       }
       // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
@@ -854,6 +856,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float edge = exp2((-5.55473 * coatView - 6.98316) * coatView);
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
+      // WATER_SIGHT
       finishColor(result, through);
       if (optical.x > 0.0) color.rgb = raw ? color.rgb + transmitted : toSRGB(toLinear(color.rgb) + transmitted);
       if (glassy == 3) {
@@ -1090,7 +1093,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
     let variant = variants.get(key);
     if (!variant) {
-      const vertexLight = lit && !lamps && !imaged && !glassy && !focused && !surrounded &&
+      const vertexLight = lit && !used.water && !lamps && !imaged && !glassy && !focused && !surrounded &&
         !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
@@ -1140,14 +1143,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('float metallic = factors.x * scaled.x;', used.dielectricOnly ? 'const float metallic = 0.0;' : '$&')
         .replace('uniform vec2 coat;', used.coat ? '$&' : 'const vec2 coat = vec2(0.0);')
         .replace('uniform ivec3 mapped;', used.maps ? '$&' : 'const ivec3 mapped = ivec3(0);');
-      const shade = fieldShader ? fragment
+      let shade = fieldShader ? fragment
         .replace('// FIELD_PROGRAM', fieldShader.source())
         .replace('// FIELD_APPLY', `FieldSample field = fieldAt(fieldIndex, texcoord, worldPoint, plain,
             dot(plain, toEye), fieldClock, factors, emission);
           albedo *= field.color;
           factors = field.factors;
           emission = field.emission;`) : fragment;
-      variant = link(fixed(vertex), fixed(shade), fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names, used.skinned);
+      const slots = fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names;
+      if (used.water) shade = shade.replace('// WATER_PROGRAM', graphics.underwater.shader('glsl'))
+        .replace('vec3 directSun = sunLight;', `vec3 sampleAt = waterPoint(worldPoint, gl_FragCoord.xy);
+          vec3 sightLine = perspective ? normalize(eye - sampleAt) : -forward;
+          float rayDepth = dot(sampleAt - eye, forward);
+          vec3 directSun = waterSun(sunLight, sampleAt, waterPixel * (perspective ? rayDepth : 1.0), plain, sightLine);`)
+        .replace('// WATER_SIGHT', 'result = waterSight(result, sampleAt, sightLine, perspective ? length(eye - sampleAt) : rayDepth);');
+      variant = link(fixed(vertex), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
@@ -1657,7 +1667,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
+    const used = { water: Boolean(light?.water), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
@@ -1680,6 +1690,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
       light?.shadows > 0, !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
+    if (used.water) {
+      const values = graphics.underwater.uniforms(light, scene.fieldTime, graphics.linear);
+      gl.uniform3f(uniforms.waterFrame, canvas.width, canvas.height, left);
+      gl.uniform1f(uniforms.waterPixel, 2 / (canvas.height * focal));
+      gl.uniform4fv(uniforms.sea, values.slice(0, 4));
+      gl.uniform4fv(uniforms.swell, values.slice(4, 8));
+      gl.uniform4fv(uniforms.shaft, values.slice(8));
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(left, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow || capture ? [0, 0, 0, 0] : [...rgb(background), 1]));

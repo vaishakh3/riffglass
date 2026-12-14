@@ -138,7 +138,8 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin,
     const state = { crossings: 0, media: [] };
     // The proposal covers all projected areas anywhere on the disk.
     // Correct its density with this ray's actual projected area.
-    const flux = disk ? scale(energy, disk.gain * Math.abs(facing) / bound) : energy.slice();
+    const incident = tools.shader.rays.water ? tools.shader.rays.water.sunlight(energy, p) : energy;
+    const flux = disk ? scale(incident, disk.gain * Math.abs(facing) / bound) : incident.slice();
     Object.assign(hit, { instance, triangle, u, v, front: facing > 0 });
     for (;;) {
       const s = materialAt(hit, scale(direction, -1), tools);

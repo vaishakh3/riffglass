@@ -246,6 +246,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return fieldUsage.get(mesh);
   }
   function fieldClock(usage, time, light) {
+    if (light?.water?.speed && (light.water.caustics || light.water.shafts)) return { fieldTime: time };
     if (!usage) return;
     if (!light) fault('RG308', 'A programmable surface needs a lit scene. Use lit() or withLights().');
     if (usage === 2) return { fieldTime: time };
@@ -855,7 +856,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time), actor));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),
-      ...(scene.fields && fieldClock(scene.fields, asNumber(time), scene.light)), objects };
+      ...((scene.fields || scene.light?.water) && fieldClock(scene.fields, asNumber(time), scene.light)), objects };
   }
   function part(kind, size, sides) {
     if (size.some(value => !Number.isFinite(value) || value < 0.001 || value > 1000)) {
@@ -2851,6 +2852,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withShadows':
         case 'withGround':
         case 'withSkyImage':
+        case 'underwater':
         case 'withFog':
         case 'withHaze':
         case 'withLamp':
@@ -2914,6 +2916,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (node.name === 'withGround') {
             if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);
             return { ...target, light: { ...target.light, ground: a } };
+          }
+          if (node.name === 'underwater') {
+            const [surface, visibility, scale] = [a, b, f].map(value => typeof value === 'number' ? value : asNumber(value));
+            if (!(Math.abs(surface) <= 50_000)) fault('RG308', 'Water surface height must be between -50000m and 50000m.', node.loc);
+            if (!(visibility >= 0.01 && visibility <= 50_000)) fault('RG308', 'Water visibility must be between 0.01m and 50000m.', node.loc);
+            if (!colorPattern.test(c)) fault('RG308', 'Water scatter needs a six-digit hex color.', node.loc);
+            if (!(d >= 0 && d <= 4 && e >= 0 && e <= 4)) fault('RG308', 'Caustic and shaft strengths must be between 0 and 4.', node.loc);
+            if (!(scale >= 0.1 && scale <= 10_000)) fault('RG308', 'Water light scale must be between 0.1m and 10000m.', node.loc);
+            if (!(Math.abs(g) <= 16)) fault('RG308', 'Water speed must be between -16 and 16.', node.loc);
+            const water = { surface, visibility, scatter: c, caustics: d, shafts: e, scale, speed: g };
+            return { ...target, light: { ...target.light, water } };
           }
           if (node.name === 'withHaze') {
             if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);

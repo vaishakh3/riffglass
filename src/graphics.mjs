@@ -1,6 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -1888,7 +1888,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
     }
     const shadow = lighting.shadow;
-    const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)));
+    const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)), false, scene.fieldTime);
     if (lit.image?.shown && !capture) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
       // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
@@ -1958,9 +1958,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       const across = (index % width + 0.5 - centerX) / factor;
       const along = (centerY - Math.floor(index / width) - 0.5) / factor;
       for (let axis = 0; axis < 3; axis++) point[axis] = eye[axis] + right[axis] * across + up[axis] * along + forward[axis] * z;
+      let travel = z;
       if (perspective) {
-        const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
-        for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / distance;
+        travel = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
+        for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / travel;
       }
       // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
       let neighborX, neighborY;
@@ -2004,7 +2005,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         glow = sample.emission ?? glow;
       }
       // The film of varnish follows the original surface, independent of the paint's normal map.
-      const coatNormal = record.surface?.clearcoat && record.relief ? normal.slice() : normal;
+      const coatNormal = (lit.water || record.surface?.clearcoat) && record.relief ? normal.slice() : normal;
       if (record.relief) {
         selectMap('normalMap', record.relief.map, record.relief.repeat);
         bend(normal, record.relief, u, v, lod, record.part.tangents && basis.subarray(index * 4, index * 4 + 4));
@@ -2157,7 +2158,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         const kept = 1 - submerged.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal);
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up);
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
       const transmitted = surface?.glass && backdrop ? throughGlass(record, surface, albedo, normal, coatNormal) : undefined;
       let opacity = surface?.glass && capture ? shadowOpacity(record.part) : record.opacity;
@@ -2793,8 +2794,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
-  function surfaceShader(light, covers = [], tracing = false) {
+  function surfaceShader(light, covers = [], tracing = false, clock) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
+    const water = light.water && underwater.prepare(light, clock, linear, sun);
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
     // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
     const ground = light.ground && rgba(light.ground).slice(0, 3).map(code => linear[code] * light.skyStrength);
@@ -2920,14 +2922,15 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
       return alpha2 / (spread * spread) * visible;
     }
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal) => {
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up) => {
       facet = flat;
+      const directSun = water ? water.sunlight(sun, point, pixel, coatNormal, toEye, right, up) : sun;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
       let color;
       if (!surface) {
         const above = 0.5 + 0.5 * normal[1];
         if (image) skyAt(matteSky, normal[0], normal[1], normal[2], -1);
-        color = albedo.map((value, channel) => value * ((image ? matteSky[channel] : skyFrom(channel, above)) * open + sun[channel] * facing));
+        color = albedo.map((value, channel) => value * ((image ? matteSky[channel] : skyFrom(channel, above)) * open + directSun[channel] * facing));
         for (const lamp of lamps) {
           const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
           if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
@@ -3013,7 +3016,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
             color[channel] += (albedo[channel] * matte * (0.96 - 0.96 * fresnel) + lobe * shine * regain) * radiance[channel] * share;
           }
         };
-        if ((facing > 0 || coat) && !shade.water) direct(light.toSun, dot(normal, light.toSun), sun, sunlit);
+        if ((facing > 0 || coat) && !shade.water) direct(light.toSun, dot(normal, light.toSun), directSun, sunlit);
         for (const lamp of lamps) {
           const reaching = lampLight(lamp, point);
           if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
@@ -3024,6 +3027,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
           for (let channel = 0; channel < 3; channel++) color[channel] = color[channel] * passed + coatLight[channel] * coat;
         }
       }
+      if (water) water.sight(color, point, toEye, travel);
       if (haze && !outputFog) {
         const amount = fogAmount(depth);
         color = srgbFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
@@ -3042,7 +3046,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     shade.tone = tone;
     if (tracing) shade.rays = {
       sun, sky, ground, skyAt, image: image?.[0], backgroundLevel: light.image?.blur ? shineLevel(light.image.blur) : 0,
-      lamps, lampLight, toLamp, haze, fogAmount,
+      lamps, lampLight, toLamp, haze, fogAmount, water,
     };
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
     shade.backdrop = (out, x, y, z) => {
@@ -3063,7 +3067,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
 
   function rayTools(scene) {
     return {
-      forScene: rayTools, fields, fieldTime: scene.fieldTime, faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
+      forScene: rayTools, fields, fieldTime: scene.fieldTime, faces, cameraBasis, shader: surfaceShader(scene.light, [], true, scene.fieldTime), emitted, bloom, linear, rgba, srgb, toLinear,
       sample: sampleMap,
       reliefFrame,
       relief(normal, frame, u, v, part, stored) {
@@ -3129,6 +3133,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
