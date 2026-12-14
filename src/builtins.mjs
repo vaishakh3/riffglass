@@ -246,6 +246,9 @@ export const meshMethods = {
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
   smooth: { params: [parameter('crease', 'Angle', 40)], result: 'Mesh' },
   unwrap: { params: [], result: 'Mesh' },
+  uvRegion: { params: [
+    parameter('left', 'Float'), parameter('top', 'Float'), parameter('width', 'Float'), parameter('height', 'Float'),
+  ], result: 'Mesh' },
   unwrapShade: { params: [], result: 'Mesh' },
   placeTexture: { params: [
     parameter('channel', 'String'), parameter('scaleU', 'Float', 1), parameter('scaleV', 'Float', 1),

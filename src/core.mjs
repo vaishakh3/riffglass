@@ -27,6 +27,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
   const collision = collisionFactory(fault);
   const fieldTools = tools.createFields?.();
+  let coordinateTools;
 
   function fraction(n, d = 1n) {
     if (d === 0n) fault('RG301', 'Division by zero.');
@@ -2501,6 +2502,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (stray) fault('RG430', `The skeleton has no joint named ${stray.joint}.`, node.loc);
           if (!Number.isFinite(d) || d < 0 || d > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
           return bent(target, a.joints, b, Number(c.n) / Number(c.d), d, node.loc);
+        }
+        case 'uvRegion': {
+          if (!(a >= 0 && b >= 0 && c > 0 && d > 0 && a + c <= 1 && b + d <= 1)) {
+            fault('RG302', 'A UV region needs positive width and height inside the unit square.', node.loc);
+          }
+          // Move the actual primary coordinates. Pieces sharing an atlas
+          // can keep one material and one draw, including in a GLB.
+          return target.map(({ wrapped, ...part }) => {
+            let uv = part.uvs;
+            if (!uv) {
+              coordinateTools ??= tools.createGraphics();
+              uv = coordinateTools.faces(part, true).map(face => face.primary ?? face.uvs);
+            }
+            const { sides, ...base } = part;
+            const layout = { ...base, uvs: uv.map(face => face.map(([u, v]) => [a + c * u, b + d * v])) };
+            return part.kind === 'solid' ? layout : solid(partPolygons(part), layout);
+          });
         }
         case 'unwrapShade': {
           if (target.some(part => Object.entries(part.placements ?? {}).some(([key, value]) =>

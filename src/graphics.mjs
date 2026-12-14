@@ -264,8 +264,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const faceCache = new WeakMap();
-  function faces(part) {
-    if (faceCache.has(part)) return faceCache.get(part);
+  function faces(part, includeUVs = false) {
+    const saved = faceCache.get(part);
+    if (saved && (!includeUVs || saved[0]?.uvs)) return saved;
     const { kind, size, color, center, sides } = part;
     const [x, y, z] = size.map(value => value / 2);
     let polygons;
@@ -296,7 +297,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
         ...(part.tangents && { tangents: part.tangents[index] }),
-        ...((part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
+        ...((includeUVs || part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
           layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
       };
     });

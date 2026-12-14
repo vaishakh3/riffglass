@@ -96,6 +96,34 @@ test('a two-layout GLB keeps five independent placements and two samplers for th
   assert.equal(meshBuffers([panel(), seam]).positions.length / 3, 5);
 });
 
+test('a texture atlas remaps implicit and explicit UVs before sampling and shares one draw and GLB material', async () => {
+  const model = encode([panel()]);
+  const tiles = read(model, `merge([
+    box(1m, 1m, 1m).uvRegion(0, 0, 0.5, 0.5),
+    wheel(0.5m, 0.3m, 8).uvRegion(0.5, 0, 0.5, 0.5),
+    sheet(1m, 1m, 2, 2).uvRegion(0, 0.5, 1, 0.5).uvRegion(0.25, 0, 0.5, 1)
+  ])`).map(part => ({ ...part, texture: paint }));
+  for (const [i, region] of [[0, [0, 0, 0.5, 0.5]], [1, [0.5, 0, 1, 0.5]], [2, [0.25, 0.5, 0.75, 1]]]) {
+    const part = tiles[i], points = part.uvs.flat();
+    assert.equal(part.kind, 'solid');
+    const u = points.map(p => p[0]), v = points.map(p => p[1]);
+    assert.deepEqual([Math.min(...u), Math.min(...v), Math.max(...u), Math.max(...v)], region);
+  }
+  assert.equal(graphics.stageGeometry(tiles).ranges.length, 1);
+  const file = encode(tiles), { issues } = await validator.validateBytes(file);
+  assert.equal(issues.numErrors + issues.numWarnings, 0);
+  assert.equal(documentOf(file).meshes[0].primitives.length, 1);
+  assert.deepEqual(meshBuffers(read(file)).uvs, meshBuffers(tiles).uvs);
+  const [stored] = read(model), [next] = read(model, 'model.uvRegion(0.5, 0.25, 0.25, 0.5)');
+  assert.deepEqual(next.placements, stored.placements);
+  assert.deepEqual(next.uvs1, stored.uvs1);
+  assert.deepEqual(next.uvs, stored.uvs.map(face => face.map(([u, v]) => [0.5 + u * 0.25, 0.25 + v * 0.5])));
+  assert.deepEqual(next.tangents, stored.tangents);
+  for (const invalid of ['0, 0, 0, 1', '-0.01, 0, 1, 1', '0.5, 0, 0.51, 1', '0, 0.5, 1, 0.51']) {
+    assert.throws(() => read(model, 'model.uvRegion(' + invalid + ')'), { code: 'RG302' });
+  }
+});
+
 test('independent paint, normals, material, occlusion and light agree with hand-placed corners', () => {
   for (const key of Object.keys(layouts)) {
     for (const soft of [false, true]) {

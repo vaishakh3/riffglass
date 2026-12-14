@@ -148,7 +148,8 @@ export function createWebPackage(read, core, deflate) {
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
     const uses = list => !list || !plan.usedNames || list.some(name => plan.usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    if (value.kind === 'stage') tools.push('createGraphics');
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion']));
+    if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
@@ -162,7 +163,7 @@ export function createWebPackage(read, core, deflate) {
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
         .replace('<!-- RIFFGLASS_PRESENTATION -->', () => read('./game-title.html')) : authoredShell;
       return credited(shell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`${value.kind === 'stage' ? `const createGraphics = ${createGraphics};` : ''}
+        withAssets(`${needsGraphics ? `const createGraphics = ${createGraphics};` : ''}
 const runtime = ${runtime};
 (${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
     }
