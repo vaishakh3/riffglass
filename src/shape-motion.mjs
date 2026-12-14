@@ -244,17 +244,23 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
   // A live scene also offers exact geometry on demand, for software
   // rendering, reflections, collision queries and frozen frames.
   const baked = new WeakMap();
-  const geometry = { get() {
-    let result = baked.get(this);
-    if (!result) {
-      result = shapedMesh(this.rest, this.amounts);
-      baked.set(this, result);
+  class LiveShape {
+    constructor(rest, amounts) {
+      this.rest = rest;
+      this.amounts = amounts;
     }
-    return result;
-  } };
+    get mesh() {
+      let result = baked.get(this);
+      if (!result) {
+        result = shapedMesh(this.rest, this.amounts);
+        baked.set(this, result);
+      }
+      return result;
+    }
+  }
   function shapeFrame(rest, amounts, keyed, animated) {
-    const frame = { rest, amounts, ...(keyed && { keyed }) };
-    if (!animated) Object.defineProperty(frame, 'mesh', geometry);
+    const frame = animated ? { rest, amounts } : new LiveShape(rest, amounts);
+    if (keyed) frame.keyed = keyed;
     return frame;
   }
 

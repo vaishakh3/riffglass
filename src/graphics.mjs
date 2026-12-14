@@ -1545,7 +1545,25 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     return rows;
   }
+  function skinVolume(low, high) {
+    // Reuse the temporary extrema for the final center and radii.
+    const center = low, half = high;
+    for (let i = 0; i < 3; i++) {
+      const min = low[i], max = high[i];
+      center[i] = (min + max) * 0.5;
+      half[i] = (max - min) * 0.5;
+    }
+    const reach = Math.hypot(half[0] + Math.abs(center[0]), half[1] + Math.abs(center[1]), half[2] + Math.abs(center[2]));
+    return { center, half, reach };
+  }
+
   function skinBounds(pose, rows) {
+    // A rigid target set has exactly one box. Its weighted offsets
+    // already put the bounds in object coordinates.
+    if (pose.rigid) {
+      const box = pose.boxes[0];
+      return skinVolume([box[0], box[1], box[2]], [box[3], box[4], box[5]]);
+    }
     // A reused animation sample can drive multiple sets of vertices.
     // Only share a box when both the sample and rest bounds agree.
     const key = pose.rows ?? pose;
@@ -1568,15 +1586,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         high[axis] = Math.max(high[axis], max);
       }
     }
-    // Reuse the temporary extrema for the final center and radii.
-    const center = low, half = high;
-    for (let i = 0; i < 3; i++) {
-      const min = low[i], max = high[i];
-      center[i] = (min + max) * 0.5;
-      half[i] = (max - min) * 0.5;
-    }
-    const reach = Math.hypot(half[0] + Math.abs(center[0]), half[1] + Math.abs(center[1]), half[2] + Math.abs(center[2]));
-    const result = { center, half, reach };
+    const result = skinVolume(low, high);
     poseBoxes.set(key, { boxes, result });
     return result;
   }
@@ -1595,18 +1605,18 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const offsets = new Map();
       let joints = 0, actors = 0, headers = 0;
       const prefix = morphs?.size ?? 0;
-      const placed = objects.map(object => {
-        const pose = morphs?.instances?.get(object) ?? (!object.actor?.mirror && object.actor?.pose);
+      const placed = objects.map((object, index) => {
+        const pose = morphs?.instances?.[index] ?? (!object.actor?.mirror && object.actor?.pose);
         if (!pose) return object;
         actors++;
         let entry = offsets.get(pose);
         if (!entry) {
-          const rows = skinRows(pose);
+          const rows = pose.rigid ? undefined : skinRows(pose);
           if (pose.header) headers++;
           const offset = prefix + joints + headers;
-          entry = { rows: pose.rigid ? undefined : rows, offset, box: skinBounds(pose, rows), header: pose.header };
+          entry = { rows, offset, box: skinBounds(pose, rows), header: pose.header };
           offsets.set(pose, entry);
-          if (!pose.rigid) joints += rows.length / 12;
+          if (rows) joints += rows.length / 12;
         }
         const { position, yaw, scale } = object;
         return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
@@ -1645,7 +1655,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       const first = Math.floor(begin / 12), last = grow ? total : Math.ceil(end / 12);
       if (last > first) revision++;
-      const metrics = morphs && { morphActors: morphs.instances.size, morphPoses: headers,
+      const metrics = morphs && { morphActors: morphs.actors, morphPoses: headers,
         morphMeshes: resident.length, morphTargets: morphs.count, morphBytes: changed ? prefix * 48 : 0 };
       return { objects: placed, actors, poses: offsets.size, joints, data, first, last, grow, revision,
         ...(metrics && { morphs: metrics }), bytes: Math.max(0, last - first) * 48 };

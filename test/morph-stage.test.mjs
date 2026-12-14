@@ -213,6 +213,45 @@ test('a shape-only draw omits the joint attributes and uploads one weight record
   assert.equal(pack([at(0.15), at(0.55), at(0.8)]).bytes, 144);
 });
 
+test('rigid, skinned and fallback slots stay aligned, including a repeated object', () => {
+  const { sample } = study(), pack = graphics.stageSkins();
+  const [actor, , , first, floor] = sample(0.37).objects;
+  const [fallback] = sample(0.37, 'defaultNormals').objects;
+  const last = sample(0.81).objects[3];
+  const objects = [first, floor, actor, fallback, first, last];
+  const result = pack(objects);
+  assert.equal(result.actors, 4);
+  assert.equal(result.morphs.morphActors, 4);
+  assert.equal(result.morphs.morphPoses, 3);
+  assert.equal(result.objects[1], floor);
+  assert.equal(result.objects[3], fallback);
+  assert.equal(result.objects[0].jointBase, result.objects[4].jointBase);
+  assert.equal(result.objects[0].skinBox, result.objects[4].skinBox);
+  assert.notDeepEqual(result.objects[0].skinBox, result.objects[5].skinBox);
+  assert.equal(pack(objects).bytes, 0);
+  assert.deepEqual(pack([actor, first, last]).objects.map(item => item.skinBox),
+    [2, 0, 5].map(i => result.objects[i].skinBox));
+});
+
+test('flat playback, tracking and hidden parents give the same final transforms', () => {
+  const { read } = study(), scene = read('ensemble');
+  const at = core.decimal(0.29), world = new Map();
+  const tracked = core.sampleScene(scene, at, world);
+  const flat = core.sampleScene(scene, at);
+  assert.equal(world.size, scene.nodes.length);
+  assert.deepEqual(flat.objects.map(o => o.morph?.amounts), tracked.objects.map(o => o.morph?.amounts));
+  const carrier = { id: 'carrier', pose: { position: [1, 2, 3], yaw: 90, scale: 2 } };
+  const child = { ...scene.nodes[3], parent: 'carrier' };
+  const grouped = { ...scene, nodes: [carrier, child] };
+  const [pose] = core.sampleScene(grouped, at).objects;
+  const positions = new Map();
+  core.sampleScene(grouped, at, positions, undefined, true);
+  assert.deepEqual(pose.position, positions.get(child.id).position);
+  assert.equal(pose.yaw, 90);
+  assert.equal(pose.scale, 2);
+  assert.ok(Math.abs(pose.position[2] + 0.6) < 1e-12);
+});
+
 test('equal numeric hashes never merge different poses, even below GPU precision', () => {
   const { sample } = study(), pack = graphics.stageSkins();
   const { morph: { rest }, position, yaw, scale } = sample(0).objects[3];

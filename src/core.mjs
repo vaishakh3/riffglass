@@ -846,11 +846,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     Object.defineProperty(object, 'morph', { value: shaped });
     return object;
   }
-  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false, legacy = false, selection) {
+  function sampleScene(scene, time, world, view = scene.view, posesOnly = false, animated = false, legacy = false, selection) {
     const objects = [];
+    // A flat display list does not need an id map. Tracking and inspection
+    // pass their own map and still receive every pose, including groups.
+    if (!world && scene.nodes.some(node => node.parent !== undefined)) world = new Map();
+    let previousMesh, drift, waves;
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
-      const parent = world.get(node.parent);
+      const parent = world?.get(node.parent);
       let pose = local;
       if (parent) {
         const offset = local.position.map(value => value * parent.scale);
@@ -869,7 +873,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (!Number.isFinite(pose.scale) || pose.scale > 1e6 || pose.scale < 1e-9 || pose.position.some(value => Math.abs(value) > 1e7)) {
         fault('RG308', `World transform for ${node.id} exceeds the scene coordinate limits.`);
       }
-      world.set(node.id, pose);
+      world?.set(node.id, pose);
       if (!node.mesh) continue;
       let lean;
       if (node.float) {
@@ -881,7 +885,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const [x, y, z] = pose.position.map((value, axis) => value - node.float.at[axis]);
         const under = waveMesh({ waves: node.float.waves, polygons: [[[0, 0, 0], [0, 0, 1e-3], [1e-3, 0, 0]]], center: [x, 0, z] }, asNumber(time));
         pose = { ...pose, position: [pose.position[0], pose.position[1] + under.center[1] + under.polygons[0][0][1], pose.position[2]] };
-        world.set(node.id, pose);
+        world?.set(node.id, pose);
         const [nx, ny, nz] = under.normals[0][0];
         const [cosine, sine] = [Math.cos(pose.yaw * radians), Math.sin(pose.yaw * radians)];
         // The slope as the object's own axes see it, which its yaw has turned.
@@ -901,7 +905,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const amounts = allShapes(playback, keyed);
       const shaped = amounts && shapeFrame(node.mesh, amounts, playback && keyed, animated);
       let mesh = node.mesh;
-      const waved = !amounts && !node.detail && mesh.some(part => part.waves);
+      if (mesh !== previousMesh) {
+        previousMesh = mesh;
+        drift = mesh.some(part => part.mirror?.drift);
+        waves = undefined;
+      }
+      const waved = !amounts && !node.detail && (waves ??= mesh.some(part => part.waves));
       // Keep animated GLB topology stable over camera moves. A single
       // frame can still freeze the mesh chosen by its own camera.
       if (node.detail && !(animated && playback) && view.mode === 'perspective') {
@@ -914,7 +923,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const { tilt, position, yaw, scale } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
-      if (shaped && !animated && !actor && !turns && !node.rig && !mesh.some(part => part.mirror?.drift)) {
+      if (shaped && !animated && !actor && !turns && !node.rig && !drift) {
         objects.push(shapeObject(node.id, shaped, position, yaw, scale));
         continue;
       }
@@ -925,7 +934,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         ...(shaped && { shaped }), ...(turns && { turns }),
         ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
-        ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), position, yaw, scale,
+        ...(drift && { drift: asNumber(time) }), position, yaw, scale,
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time), actor));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),
@@ -4300,8 +4309,8 @@ function createTimeline({
         const sceneTime = add(clip.start, mul(local, clip.speed));
         const base = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const view = onRails(base, clip, sceneTime);
-        const world = new Map();
         const tracked = emitter || clip.aim || clip.travel || clip.lens?.subject;
+        const world = tracked ? new Map() : undefined;
         // A travelling camera uses an eye offset. Resolve the world-space
         // eye before picking the detail level, even for a stationary model.
         const travelDetail = !cameraOnly && clip.travel && clip.scene.nodes.some(node => node.detail);
@@ -4316,7 +4325,7 @@ function createTimeline({
         const camera = aimed(view, clip, place, sceneTime);
         if (emitter) return { camera, position: place(emitter, zero) };
         if (cameraOnly) return camera;
-        if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated, false, clip.selection);
+        if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, undefined, camera, false, animated, false, clip.selection);
         if (sampled.light && (clip.shadowMaps || clip.lighting)) {
           sampled.light = shotLighting(clip, sampled.light, camera, sceneTime);
           if (clip.lighting?.water) Object.assign(sampled, fieldClock(clip.scene.fields, asNumber(sceneTime), sampled.light));

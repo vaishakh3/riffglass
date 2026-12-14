@@ -3,7 +3,6 @@
 // players. This factory is included only in players that use shapes.
 export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, faces }) {
   const layouts = new WeakMap(), prepared = new WeakMap();
-  const identity = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
   const fixed = [[0, 1]];
   // Leave room for 65,536 joint matrices and 256 weight records under
   // WebGL2's guaranteed 2048 rows of 256 matrices each. Cap the working
@@ -128,13 +127,17 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
 
   // Use the same decision when preparing offline frames on the host.
   // Only these objects can travel as weights instead of changed meshes.
-  function select(objects) {
-    const chosen = new Map(), seen = new Set();
-    let budget = limit;
-    for (const object of objects) {
+  function visit(objects, accept) {
+    const seen = new Set();
+    let budget = limit, rest, info;
+    for (let i = 0; i < objects.length; i++) {
+      const object = objects[i];
       const { morph, actor } = object;
       if (!morph) continue;
-      const info = layout(morph.rest);
+      if (morph.rest !== rest) {
+        rest = morph.rest;
+        info = layout(rest);
+      }
       if (!info) continue;
       const motion = actor?.drawPose;
       if (actor && !motion) continue;
@@ -144,16 +147,22 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         budget -= info.size;
         seen.add(base);
       }
-      chosen.set(object, { info, motion, base });
+      accept(i, info, motion, base);
     }
+  }
+  function select(objects) {
+    const chosen = new Map();
+    visit(objects, (i, info, motion, base) => chosen.set(objects[i], { info, motion, base }));
     return chosen;
   }
 
   function frame(objects) {
-    const tables = new Map(), instances = new Map(), variants = new Map();
-    let size = 0, count = 0;
-    for (const [object, { info, motion, base }] of select(objects)) {
-      const { morph } = object;
+    // Keep slots aligned with the draw list. The same object can occur
+    // more than once, and some entries take the CPU fallback.
+    const tables = new Map(), instances = new Array(objects.length), variants = new Map();
+    let size = 0, count = 0, actors = 0;
+    visit(objects, (index, info, motion, base) => {
+      const { morph } = objects[index];
       let entry = tables.get(base);
       if (!entry) {
         const data = prepare(base, info, !motion);
@@ -188,13 +197,14 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         // shared table, which stays resident across changing expressions.
         // A shape without a rig needs no joint attributes or joint rows.
         pose = { header, rigid: !motion, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
-          rows: motion ? skinRows(motion) : identity, next: head };
+          rows: motion ? skinRows(motion) : undefined, next: head };
         matches.set(sum, pose);
       }
-      instances.set(object, pose);
-    }
+      instances[index] = pose;
+      actors++;
+    });
     if (size) return { tables: Array.from(tables.values(), entry => entry.table),
-      instances, size, count };
+      instances, size, count, actors };
   }
   return { frame, select, layout, limit };
 }
