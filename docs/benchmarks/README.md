@@ -731,15 +731,16 @@ Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --t
 
 ## Checking encoded movies
 
-[Verification](../render-quality.md#check-the-finished-movie) ran on three 1920 × 1080 WebGL exports with FFmpeg 7.1.5 on Linux. All 624 limited-range BT.709 video frames decoded in order. All audio was delivered as 48 kHz stereo. Each row links its full JSON report with the MP4 and ordered PNG hashes. These older exports predate the manifest fields for the full PNG digest and alpha conversion. The comparison checked each cached frame's own SHA-256 and used the opaque conversion for these three opaque films. New manifests record both properties.
+[Verification](../render-quality.md#check-the-finished-movie) ran on four 1920 × 1080 WebGL exports with FFmpeg 7.1.5 on Linux. All 1,008 limited-range BT.709 video frames decoded in order. All audio was delivered as 48 kHz stereo. Each row links its full JSON report with the MP4 and ordered PNG hashes. The first three exports predate the manifest fields for the full PNG digest and alpha conversion. The comparison checked each cached frame's own SHA-256 and used the opaque conversion for these three opaque films. New manifests record both properties.
 
 | Project and source revision | Frames and rate | Mean SSIM | Lowest SSIM (frame) | PSNR dB | Lowest PSNR dB (frame) | Decoded LUFS | Decoded dBTP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Meridian](verified-meridian.json), 11a9530 | 96 at 24 | 0.997366 | 0.996425 (95) | 50.73 | 48.11 (95) | −16.01 | −7.44 |
 | [Saffron Court](verified-court.json), e66290e | 240 at 30 | 0.995187 | 0.994291 (107) | 45.74 | 44.59 (11) | −16.00 | −3.76 |
 | [Strait](verified-strait.json), 74c1473 with 906ec35 renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
+| [First Light](verified-first-light.json), c2a8350 · Mesa | 384 at 24 | 0.994637 | 0.990555 (227) | 47.58 | 45.38 (8) | −16.06 | −4.48 |
 
-Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0 and −16.1 LUFS and −7.4, −3.8 and −2.4 dBTP in table order. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
+Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0, −16.1 and −16.1 LUFS and −7.4, −3.8, −2.4 and −4.5 dBTP in table order. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
 
 ## A game and seven moving cameras under water
 
