@@ -141,11 +141,38 @@ fn courtyard() -> Scene3D {
         .withFog("#ffdfc1", 11m, 48m, "display", "smooth")
 }
 
+// Four bars at 120 BPM. A picked phrase answers from across the arcade.
+sound ArcadeBass = tune(120, [
+    note("D2", 3), note("A2", 1), note("D3", 2), note("A2", 2),
+    note("G2", 2), note("A2", 2), note("D2", 4)
+], "sine")
+sound ArcadeBells = tune(120, [
+    note("A4", 0.75), rest(0.25), note("D5", 0.5), note("E5", 0.5),
+    note("F5", 1.5), rest(0.5), note("E5", 0.75), rest(0.25),
+    note("D5", 0.5), note("C#5", 0.5), note("A4", 2)
+], "triangle")
+
 video SaffronCourt {
-    sequence [
-        sceneShot(courtyard(), 8s)
-            .withViews([viewKey(0s, from), viewKey(8s, until, "linear")])
-    ]
+    let bells = audioBus("bells")
+    let rhythm = audioBus("rhythm")
+    let garden = audioBus("garden")
+    var shot = sceneShot(courtyard(), 8s)
+        .withViews([viewKey(0s, from), viewKey(8s, until, "linear")])
+        .score(ArcadeBass, gain = 0.32, bus = rhythm)
+        .score(ArcadeBells, 0s, 0.16, -0.34, bells)
+        .score(ArcadeBells, 250ms, 0.048, 0.63, bells)
+        .score(ArcadeBells, 4s, 0.14, 0.29, bells)
+        .score(tone(293.66, 1.5s), 6s, 0.17, -0.19, bells)
+        .score(tone(440, 1.69s), 6250ms, 0.11, 0.13, bells)
+    for bar in range(4) {
+        let beat = bar * 2s
+        shot = shot.score(noiseBand(440, 2s, 950, seed = bar, attack = 410ms, release = 1280ms), beat, 0.13, -0.55, garden)
+            .score(noiseBand(800, 2s, 360, seed = 25 + bar, attack = 1s, release = 850ms), beat, 0.09, 0.62, garden)
+            .score(tone(132, 172ms, 54), beat, 0.36, 0, rhythm)
+            .score(noiseBand(1750, 156ms, 350, q = 1.7, seed = 12, release = 150ms), beat + 750ms, 0.24, 0.26, rhythm)
+            .score(tone(150, 135ms, 68), beat + 1250ms, 0.17, -0.15, rhythm)
+    }
+    sequence [shot.audioGain(1, fadeIn = 30ms, fadeOut = 595ms)]
 }
 
 export SaffronCourt to "court.mp4" at 30fps
