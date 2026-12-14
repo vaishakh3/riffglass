@@ -491,8 +491,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       meshes.set(mesh, entry);
       return entry;
     }
-    const raw = graphics.stageGeometry(mesh, dynamic || skinned, skinned);
-    const data = skinned ? graphics.compactSkin(raw) : raw;
+    const data = skinned ? graphics.skinBuffers(mesh) : graphics.stageGeometry(mesh, dynamic);
     const compact = Boolean(data.paint);
     const ranges = data.ranges.map(range => material(range, data.paint));
     const vertices = buffer(data.vertices, GPUBufferUsage.VERTEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
@@ -504,7 +503,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       shape: { textured, tangentData, channelData, skinned, compact,
         dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
         matte: !mesh.some(part => part.material),
-        faceted: !motion && !mesh.some(part => part.normals || part.smooth) },
+        faceted: !motion && !skinned && !mesh.some(part => part.normals || part.smooth) },
       vertices, motion, revision: 0,
       indices,
       layout: vertexLayout(data), count: data.indices.length,

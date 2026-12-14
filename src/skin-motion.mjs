@@ -86,6 +86,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     const skin = rest[0].skin;
     let palette, mesh;
     const value = {
+      drawMesh: rest.drawMesh,
       get geometry() { return prepare(rest); },
       get transforms() {
         return palette ??= skin.rig ? rigTransforms(skin, clip, seconds, blend)
@@ -97,12 +98,14 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     return value;
   }
 
-  return (rest, { clip, seconds, blend }, from, full) => {
+  function actor(rest, { clip, seconds, blend }, from, full) {
     let result;
     // A reflecting surface needs its moved positions to build the lens grid.
     return { rest, full, clip, seconds, from, blend, mirror: rest.some(part => part.mirror),
       get pose() { return result ??= sample(rest, clip, seconds, blend); } };
-  };
+  }
+  actor.prepare = prepare;
+  return actor;
 }
 
 // Evaluate painted weights only at bind time. A seam may assign different

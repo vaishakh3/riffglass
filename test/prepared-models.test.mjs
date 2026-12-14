@@ -67,9 +67,26 @@ test('an immutable mesh keeps one atlas, one skin and live motion after its cons
     assert.equal(hash(JSON.stringify(mesh)), hash(JSON.stringify(original)));
     assert.deepEqual(graphics.texturePixels(mesh[0].texture), graphics.texturePixels(original[0].texture));
     const actual = clock(evaluator), expected = clock(plan.evaluator);
+    const draw = graphics.stageSkins(), live = graphics.stageSkins();
+    assert.ok(mesh.drawMesh && mesh !== mesh.drawMesh && !original.drawMesh);
+    assert.ok(!mesh.skinBuffers);
+    const stored = graphics.skinBuffers(mesh.drawMesh);
+    const baked = core.prepareSkin(original);
+    const built = graphics.skinBuffers(baked);
+    assert.deepEqual(Buffer.from(stored.vertices.buffer), Buffer.from(built.vertices.buffer));
+    assert.deepEqual(stored.indices, built.indices);
+    assert.deepEqual(stored.boxes, Array.from(graphics.skinBoxes(baked), box => box ?? null));
+    assert.deepEqual(stored.ranges.map(range => range.count), built.ranges.map(range => range.count));
+    assert.ok(stored.ranges.every(range => range.texture === mesh[0].texture));
+    for (const [key, value] of Object.entries(built.paint)) assert.deepEqual(stored.paint[key], [...value]);
     for (let i = 0; i < 5; i++) {
       const got = actual.step({}).scene, reference = expected.step({}).scene;
       assert.equal(got.fieldTime, reference.fieldTime);
+      const render = draw(got.objects), baseline = live(reference.objects);
+      assert.equal(render.objects[0].mesh, mesh.drawMesh);
+      assert.deepEqual(render.data, baseline.data);
+      assert.deepEqual(render.objects.map(o => o.skinBox), baseline.objects.map(o => o.skinBox));
+      if (!i) assert.equal(hash(JSON.stringify(got.objects[0].actor.pose.mesh)), hash(JSON.stringify(reference.objects[0].actor.pose.mesh)));
       assert.deepEqual(got.objects.map(o => o.id), reference.objects.map(o => o.id));
       for (let k = 0; k < got.objects.length; k++) {
         const a = got.objects[k], b = reference.objects[k];

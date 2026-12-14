@@ -78,6 +78,13 @@ export async function openImages(list) {
   return Promise.all(list.map(open));
 }
 
+function encodeBytes(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 16384) text += String.fromCharCode(...bytes.subarray(i, i + 16384));
+  return btoa(text);
+}
+
 // Write each channel less its value to the left, then deflate. Keep an image
 // verbatim if the result would be larger or it has non-opaque alpha.
 export function packImage(image, deflate) {
@@ -94,9 +101,7 @@ export function packImage(image, deflate) {
   }
   const bytes = deflate(colors);
   if (bytes.length >= text.length) return image;
-  let result = '';
-  for (let i = 0; i < bytes.length; i += 16384) result += String.fromCharCode(...bytes.subarray(i, i + 16384));
-  const packed = btoa(result);
+  const packed = encodeBytes(bytes);
   if (packed.length >= image[field].length) return image;
   return Object.fromEntries(Object.entries(image).map(([name, value]) => name === field ? [sky ? 'packedSky' : 'packed', packed] : [name, value]));
 }
@@ -137,14 +142,42 @@ export function packGameAssets(core, textures, meshes, deflate) {
     for (const name of ['polygons', 'uvs', 'uvs1', 'normals', 'tangents', 'bind']) if (part[name]) packed[name] = indexCorners(part[name]);
     return packed;
   })]);
-  const payload = { models, skins };
+  // A rest mesh is also a language value. Keep it in double precision
+  // for edits, collision queries and software rendering. Both GPU backends
+  // can share this optional upload copy. Bound the extra work and storage.
+  const draws = [];
+  let graphics, triangles = 65_536, remaining = 8 * 1024 * 1024;
+  const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+  if (core.prepareSkin && littleEndian) for (const [key, mesh] of meshes) {
+    const skin = mesh[0]?.skin;
+    if (!skin || mesh.some(part => part.skin !== skin || part.mirror) || core.triangleCount(mesh) > triangles) continue;
+    triangles -= core.triangleCount(mesh);
+    graphics ??= createGraphics();
+    const geometry = core.prepareSkin(mesh);
+    const { vertices, indices, paint, ranges, ...layout } = graphics.skinBuffers(geometry);
+    const short = vertices.length / layout.stride <= 65_536;
+    const order = short ? Uint16Array.from(indices) : indices;
+    const size = vertices.byteLength + order.byteLength;
+    if (size > remaining) continue;
+    remaining -= size;
+    // Encode joint IDs as raw bytes, even if their bit pattern is a NaN.
+    const bytes = array => encodeBytes(new Uint8Array(array.buffer, array.byteOffset, array.byteLength));
+    draws.push([key, { ...layout, short, vertices: bytes(vertices), indices: bytes(order),
+      boxes: graphics.skinBoxes(geometry),
+      paint: paint && Object.fromEntries(Object.entries(paint).map(([name, value]) => [name, [...value]])),
+      ranges: ranges.map(source => {
+        const range = { ...source };
+        for (const name of core.mapNames) if (range[name]) range[name] = imageSlot(range[name]);
+        return range;
+      }),
+    }]);
+  }
+  const payload = { models, skins, draws };
   if (deflate && models.length) {
     const raw = new TextEncoder().encode(JSON.stringify(payload));
     const bytes = deflate(raw);
     if (bytes.length * 4 < raw.length * 3) {
-      let data = '';
-      for (let i = 0; i < bytes.length; i += 16384) data += String.fromCharCode(...bytes.subarray(i, i + 16384));
-      return { named, images, data: btoa(data) };
+      return { named, images, data: encodeBytes(bytes) };
     }
   }
   return { named, images, data: payload };
@@ -158,7 +191,7 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
     const stream = new Blob([assetBytes(data)]).stream().pipeThrough(new DecompressionStream('deflate'));
     return new Response(stream).json();
   }
-  const [images, { models, skins }] = await Promise.all([openImages(encoded), readModels()]);
+  const [images, { models, skins, draws }] = await Promise.all([openImages(encoded), readModels()]);
   for (const [, mesh] of models) for (const part of mesh) {
     if (typeof part.skin === 'number') part.skin = skins[part.skin];
     for (const name of maps) if (typeof part[name] === 'number') part[name] = images[part[name]];
@@ -168,6 +201,21 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
         for (const face of table.indices) for (let i = 0; i < face.length; i++) face[i] = table.values[face[i]];
         part[name] = table.indices;
       }
+    }
+  }
+  if (draws?.length && new Uint8Array(new Uint16Array([1]).buffer)[0] === 1) {
+    const bank = new Map(models);
+    for (const [key, { short, indices, vertices, ...buffers }] of draws) {
+      for (const range of buffers.ranges) for (const name of maps) {
+        if (typeof range[name] === 'number') range[name] = images[range[name]];
+      }
+      buffers.vertices = new Float32Array(assetBytes(vertices).buffer);
+      const order = assetBytes(indices).buffer;
+      buffers.indices = short ? Uint32Array.from(new Uint16Array(order)) : new Uint32Array(order);
+      // Unposed and animated instances need separate GPU cache keys.
+      const mesh = bank.get(key), drawMesh = mesh.slice();
+      Object.defineProperty(drawMesh, 'skinBuffers', { value: buffers });
+      Object.defineProperty(mesh, 'drawMesh', { value: drawMesh });
     }
   }
   return { textures: named.map(([key, slot]) => [key, images[slot]]), models };

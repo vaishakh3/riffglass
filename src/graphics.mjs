@@ -1318,9 +1318,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   // joint boxes. Their union gives a conservative bound without skinning
   // vertices on the CPU, even with translated joints and negative scale.
   const jointBoxes = new WeakMap(), poseBoxes = new WeakMap();
-  function skinBounds(pose) {
-    if (poseBoxes.has(pose)) return poseBoxes.get(pose);
-    const { geometry, transforms } = pose;
+  function skinBoxes(geometry) {
     let boxes = jointBoxes.get(geometry);
     if (!boxes) {
       boxes = [];
@@ -1336,8 +1334,15 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
       jointBoxes.set(geometry, boxes);
     }
+    return boxes;
+  }
+  function skinBounds(pose) {
+    if (poseBoxes.has(pose)) return poseBoxes.get(pose);
+    const { transforms } = pose;
+    const boxes = pose.drawMesh?.skinBuffers.boxes ?? skinBoxes(pose.geometry);
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     boxes.forEach((box, joint) => {
+      if (!box) return; // an unused joint becomes null through JSON
       const [r, t] = transforms[joint];
       for (let axis = 0; axis < 3; axis++) {
         let min = t[axis], max = min;
@@ -1376,7 +1381,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
           joints += pose.transforms.length;
         }
         const { position, yaw, scale } = object;
-        return { mesh: pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
+        return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
           skinBox: skinBounds(pose), jointBase: offsets.get(pose) + 1 };
       });
       // 256 actors × 256 joints × three vec4s = 3 MiB. WebGL stores one
@@ -1493,6 +1498,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
     }
     return { ...data, vertices, stride: width, paint };
+  }
+
+  function skinBuffers(mesh) {
+    return mesh.skinBuffers ?? compactSkin(stageGeometry(mesh, true, true));
   }
 
   function stageInstances(objects, buffer, spinning = false, skinned = false) {
@@ -3120,6 +3129,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

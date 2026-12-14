@@ -1450,10 +1450,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       cache.set(mesh, value);
       return value;
     }
-    const raw = graphics.stageGeometry(mesh, skinned, skinned);
-    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid, paint } =
-      skinned ? graphics.compactSkin(raw) : raw;
-    if (paint) for (const range of ranges) range.paint = paint;
+    const data = skinned ? graphics.skinBuffers(mesh) : graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, stride, textured, tangentData, channelData, solid, paint } = data;
+    const ranges = paint ? data.ranges.map(range => ({ ...range, paint })) : data.ranges;
     geometryBytes += packed.byteLength + indices.byteLength;
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
@@ -1496,7 +1495,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     pointInstances({ instances, skinned }, 0, true);
     const result = { vao, vertices, index, instances, ranges, solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
       dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
-      material: mesh.some(part => part.material), normals: mesh.some(part => part.normals || part.smooth) };
+      material: mesh.some(part => part.material), normals: skinned || mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
     return result;
   }
