@@ -101,7 +101,7 @@ function tree(boxes) {
   return { nodes: Float64Array.from(nodes), order };
 }
 
-function geometry(mesh, faces) {
+export function rayGeometry(mesh, faces) {
   const parts = [], polygons = [], corners = [];
   for (const part of mesh) {
     for (const face of faces(part)) {
@@ -184,13 +184,20 @@ function entry(nodes, at, x, y, z, ix, iy, iz, near, far) {
 }
 
 export function rayScene(objects, faces, cache = new WeakMap(), accelerate = true) {
+  return rayInstances(objects, object => {
+    const source = object.instance?.mesh ?? object.mesh;
+    if (!cache.has(source)) cache.set(source, rayGeometry(source, faces));
+    return cache.get(source);
+  }, accelerate);
+}
+
+// Non-shading queries can supply a position-only hierarchy for moving skins.
+export function rayInstances(objects, indexOf, accelerate = false) {
   const instances = [];
   const limits = [];
   for (const object of objects) {
     const { position, yaw, scale } = object;
-    const source = object.instance?.mesh ?? object.mesh;
-    if (!cache.has(source)) cache.set(source, geometry(source, faces));
-    const mesh = cache.get(source);
+    const mesh = indexOf(object);
     if (!mesh.order.length) continue;
     const axes = rotation(object.instance?.spin, yaw);
     const { nodes } = mesh;

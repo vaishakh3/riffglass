@@ -4244,20 +4244,24 @@ function createTimeline({
       const cue = subtitles[firstAfter(subtitles, ({ end }) => compare(end, time) <= 0)];
       return cue && compare(cue.start, time) <= 0 ? cue : undefined;
     }
+    // Restrict camera queries to the base track. Don't decode footage, composite
+    // overlays, or step unrelated simulations to check a 3D camera path.
+    function base3d(time, cameraOnly) {
+      const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
+      if (!segment || compare(time, segment.start) < 0) return;
+      const { clip } = segment;
+      if (clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1') {
+        return sampleLeaf(segment, time, cameraOnly);
+      }
+    }
     return {
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
       shots: shots.sort((a, b) => compare(a.start, b.start)),
       audioBuses: [...buses.keys()].sort().map(name => buses.get(name)),
       // Sample the base clip with the same interpolation, subject tracking,
       // focus and retiming as the picture, without preparing mesh data.
-      cameraAt(time) {
-        const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
-        if (!segment || compare(time, segment.start) < 0) return;
-        const { clip } = segment;
-        if (clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1') {
-          return sampleLeaf(segment, time, true);
-        }
-      },
+      cameraAt: time => base3d(time, true),
+      sceneAt: time => base3d(time, false),
       sample(time, { animated = false } = {}) {
         const scene = sampleTrack(output, time, { active: 0, animated });
         const subtitle = subtitleAt(time);

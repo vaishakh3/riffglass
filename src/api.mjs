@@ -4,12 +4,13 @@ import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
+import { framing } from './framing.mjs';
 import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
 import { commandInput } from './game-recording.mjs';
-import { build as buildTarget, deliverWith, render, renderBrowser } from './jobs.mjs';
+import { build as buildTarget, deliverWith, prepareRender, render, renderBrowser } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
@@ -103,6 +104,15 @@ export function openProject(directory) {
           return { width, height, pixels: surface.pixels };
         },
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
+        framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance } = {}) {
+          if (frame !== undefined) checkFrame(frame, 1, 1);
+          if (range !== undefined && (frame !== undefined || !Array.isArray(range) || range.length !== 2 ||
+              !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1]))) {
+            throw new Diagnostic('RG405', 'Choose a frame or a half-open frame range [first, last].');
+          }
+          const options = { frame, range: range?.join(':'), shot, size, portrait, preset };
+          return framing(prepareRender(project, target, options, plan), { subject, stride, clearance });
+        },
         frameGlb(index, width = 640, height = 360) {
           return stageForGlb(scene(index, width, height), width, height).encode(copyrightLine(plan.legal));
         },

@@ -179,12 +179,42 @@ export interface CustomDelivery {
   frameDigest: string; reusedFrames: number; reusedDelivery: boolean;
   [detail: string]: unknown;
 }
+export interface FramingOptions extends Pick<DeliverOptions, 'size' | 'portrait' | 'shot'> {
+  preset?: PictureOptions['preset'];
+  /** Use at most one selector. A range includes its first frame and excludes its last. */
+  frame?: number;
+  range?: readonly [number, number];
+  subject?: string;
+  stride?: number;
+  /** Minimum camera depth in metres, including geometry before the near plane. */
+  clearance?: number;
+}
+export type FramingFlag = 'no-camera' | 'missing' | 'unsampled' | 'blocked' | 'mostly-blocked' | 'clearance';
+export interface FramingSample {
+  frame: number; shot?: string; flags: FramingFlag[];
+  close?: number;
+  nearest?: { object: string; depth: number };
+  subject?: {
+    depth: number;
+    /** Projected origin relative to the picture's top-left. Can fall outside [0, 1]. */
+    anchor?: [number, number];
+    visible: number; potential: number; coverage: number; visibility: number | null;
+    blockers: { object: string; count: number }[];
+  };
+}
+export interface FramingReport {
+  target: string; width: number; height: number;
+  range: [number, number]; grid: [number, number]; stride: number; clearance: number;
+  subject?: string; flagged: number; samples: FramingSample[];
+}
 export interface Film {
   frames: number;
   fps: number;
   seconds: number;
   /** One frame drawn by the software renderer: straight RGBA, 8 bits a channel, rows from the top. No sound. */
   frame(index: number, width: number, height: number): { width: number; height: number; pixels: Uint8ClampedArray };
+  /** Sample the 3D base track with a centre-of-lens grid, treating triangles as opaque. */
+  framing(options?: FramingOptions): FramingReport;
   framePng(index: number, width: number, height: number): Uint8Array;
   /** Freeze a 3D shot or stage take as binary glTF. Width and height set the camera aspect. */
   frameGlb(index: number, width?: number, height?: number): Uint8Array;

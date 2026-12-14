@@ -28,6 +28,7 @@ Usage: riffglass <command> [target] [options]
   trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
+  framing <video>        Find camera obstructions and measure subject visibility
   render <video>         Render PNG frames, a WAV master and an MP4
   verify-film <manifest> Check the files, picture timestamps and decoded AAC of an MP4 delivery
   render-batch <spec>    Deliver variants from local JSON (use - for stdin)
@@ -50,7 +51,7 @@ Options:
   --template <name>      Select ${templateNames.join(', ')} for init
   --json                 Print machine-readable results or diagnostics
   --dry-run              Print what migrate would change, as a diff, without writing
-  --check                Check formatting, render settings or credits without writes
+  --check                Check formatting, render settings, framing or credits without writes
   --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
   --ticks <number>       Limit a scripted capture
   --input <path>         Use a project-relative JSON input script for capture or trace (optional for a rally game)
@@ -66,6 +67,9 @@ Options:
   --spatial <1|2>        Use a supersampling grid per axis
   --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
+  --subject <id>         Check this object's silhouette in framing
+  --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
+  --stride <frames>      Sample every Nth frame in framing (default 1)
   --compare              Compare every decoded frame to its checked PNG with verify-film
   --png-only             Save PNGs and WAV without encoding MP4
   --glb                  Export an editable 3D frame, range or shot to binary glTF
@@ -132,6 +136,7 @@ try {
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, 'dry-run': { type: 'boolean' },
+      subject: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' },
       input: { type: 'string' },
       port: { type: 'string' },
@@ -140,7 +145,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -156,7 +161,8 @@ try {
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
       const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
-        command === 'render' || (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
+        command === 'render' || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
+        (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
     }
@@ -170,8 +176,11 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
-    if (!['fmt', 'render', 'render-batch', 'credits'].includes(command) && values.check !== undefined) {
-      throw new Diagnostic('RG000', '--check is only available for fmt, render, render-batch and credits.');
+    for (const option of ['subject', 'clearance', 'stride']) {
+      if (command !== 'framing' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for framing.`);
+    }
+    if (!['fmt', 'render', 'render-batch', 'framing', 'credits'].includes(command) && values.check !== undefined) {
+      throw new Diagnostic('RG000', '--check is only available for fmt, render, render-batch, framing and credits.');
     }
     for (const option of ['profile', 'runtime', 'offline']) {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
@@ -377,6 +386,20 @@ try {
             ...result.stateChanges.map(({ field, before, after }) =>
               `${field}  ${JSON.stringify(before) ?? '(absent)'} → ${JSON.stringify(after) ?? '(absent)'}`),
           ].join('\n'));
+          break;
+        }
+        case 'framing': {
+          const { framing, framingText } = await import('../src/framing.mjs');
+          const { subject, stride, clearance } = values;
+          if (stride !== undefined && !/^\d+$/.test(stride)) throw new Diagnostic('RG000', '--stride takes a whole number of frames.');
+          if (clearance !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(clearance)) {
+            throw new Diagnostic('RG000', '--clearance takes a nonnegative distance in metres, such as 0.25.');
+          }
+          const result = framing(prepareRender(project, project.target(name), settings), {
+            subject, stride: stride === undefined ? undefined : Number(stride), clearance: clearance === undefined ? undefined : Number(clearance),
+          });
+          report(result, framingText(result));
+          if (values.check && result.flagged) process.exitCode = 1;
           break;
         }
         case 'render': {

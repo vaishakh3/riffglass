@@ -20,6 +20,30 @@ Use `--size 1280x720` for custom dimensions. With no sizing option, render uses 
 
 The JSON estimate gives the half-open frame range, output settings, scene evaluation count (`work.subframes`), and `work.rasterPixels` across all subframes before cache reuse. `work.rgbaBytes` is the uncompressed size of the final picture sequence. A `--frame` estimate includes every exact exposure timestamp as a rational number of seconds. Time depends on the project, machine, and encoder. At 1080p with 2× spatial and four shutter samples, the 150-frame Kinetic Signal edit uses 600 scene evaluations and **4,976,640,000 raster pixels**, 16× the single-sample workload.
 
+## Check the framing
+
+Use `framing` to spot a camera passing through scenery or a character disappearing behind it. The command reads the 3D base track without drawing pictures or writing a build. Select one `--frame`, `--shot` or half-open `--range` as for `render`. Set the final aspect with `--size`, `--portrait` or `--preset`. This example uses the [Pelagic project](examples/pelagic/) after capturing the swim.
+
+```sh
+riffglass framing Homewater --subject guide --stride 12
+riffglass framing Homewater --subject guide --shot passage --clearance 0.5 --json
+riffglass framing Homewater --subject guide --preset 1080p --check
+```
+
+`--stride N` samples the first frame and then every Nth frame. The default is every frame. `--check` exits with status 1 if any sampled frame has a flag. Plain output groups affected samples by shot and obstacle. JSON includes all samples.
+
+| Flag | What to check |
+| --- | --- |
+| `clearance` | A surface lies closer than `--clearance` metres along the camera's forward axis. The default is 0.25 m. Even geometry clipped by the 0.05 m near plane counts for this test. Set 0 to disable it. |
+| `missing` | The requested object ID is absent in this frame, possibly due to a visibility edit. |
+| `unsampled` | The subject alone covered no samples. Check for a small, offscreen or clipped subject. |
+| `blocked` or `mostly-blocked` | Other objects cover all or more than half of the on-screen subject samples. See `subject.blockers` for names and counts. |
+| `no-camera` | The base clip has no 3D camera. Select a 3D shot when checking a mixed edit. |
+
+The test casts a 65 × 37 grid (37 × 65 in portrait) from the centre of the lens at the frame time. It follows tracks, game motion, bones and roll. It measures the model's actual silhouette, so a prop with an offset pivot still counts. `subject.anchor` is the projected object origin measured from the top left in fractions of the picture. It can lie outside the picture and is omitted behind a perspective camera. `coverage` is the visible fraction of the whole grid. `visibility` divides the visible samples by the number the same model would cover alone, or is `null` if no rays touch it. Cropping can reduce coverage even at 100% visibility.
+
+This is a geometric check. It treats every triangle as opaque and two-sided. It ignores reflections, atmosphere, focus blur, shutter motion, captions and overlays. Thin obstacles can fall between rays. Use a rendered proxy to judge the finished composition.
+
 ## Light bouncing between objects
 
 Use [path tracing](path-tracing.md) to let an emissive panel light a room or to reflect one moving object in another. A scene shot or a captured 3D window can opt in with `.pathTraced(samples = 32, bounces = 3)`. Its ray budget includes the aperture. Preflight reports primary rays separately from raster lens views.
