@@ -144,6 +144,7 @@ export const builtins = {
     parameter('time', 'Time'), parameter('joint', 'String'),
     parameter('pitch', 'Angle', 0), parameter('yaw', 'Angle', 0), parameter('roll', 'Angle', 0),
   ], result: 'JointKey' },
+  influence: { params: [parameter('joint', 'String'), parameter('weight', 'Field')], result: 'Influence' },
   jointMotion: { params: [parameter('duration', 'Time'), parameter('keys', 'List<JointKey>'), parameter('loop', 'Bool', true)], result: 'JointMotion' },
   rigidRig: { params: [parameter('id', 'String'), parameter('sockets', 'List<Socket3D>')], result: 'RigidRig' },
   boxCollider: { params: [
@@ -257,6 +258,7 @@ export const meshMethods = {
   ], result: 'Mesh' },
   simplify: { params: [parameter('keep', 'Float'), parameter('tolerance', 'Length')], result: 'Mesh' },
   skinned: { params: [parameter('skeleton', 'Skeleton'), parameter('blend', 'Length', 0.25)], result: 'Mesh' },
+  withWeights: { params: [parameter('weights', 'List<Influence>')], result: 'Mesh' },
   withClip: { params: [parameter('name', 'String'), parameter('motion', 'JointMotion')], result: 'Mesh' },
   posed: { params: [
     parameter('skeleton', 'Skeleton'), parameter('motion', 'JointMotion'), parameter('time', 'Time'), parameter('blend', 'Length', 0.25),

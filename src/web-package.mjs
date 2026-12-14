@@ -95,7 +95,7 @@ const operations = {
   'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
-  'skin-motion.mjs': ['playing'],
+  'skin-motion.mjs': ['playing', 'withWeights'],
   'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
   'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],
 };
@@ -148,7 +148,7 @@ export function createWebPackage(read, core, deflate) {
 })(${escape(JSON.stringify(named.map(([path]) => [path])))}, ${escape(JSON.stringify(bank.map(([path], at) => [path, shared.meshes[at]])))}, ${escape(JSON.stringify(images))});`;
     const uses = list => !list || !plan.usedNames || list.some(name => plan.usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion']));
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights']));
     if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {

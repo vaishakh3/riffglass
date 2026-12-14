@@ -12,7 +12,7 @@ import { openProject } from 'riffglass';
 import { graphics, meshBuffers } from '../src/artifacts.mjs';
 import { importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
 import { capture, estimateRender, prepareRender, render } from '../src/jobs.mjs';
-import { core, hash, loadProject } from '../src/project.mjs';
+import { core, hash, loadProject, validateTake } from '../src/project.mjs';
 import { stageForGlb } from '../src/scene-glb.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { projectText, rigFile } from './fixtures/light-rig.mjs';
@@ -377,4 +377,96 @@ export Held to "held.mp4" at 24fps
     assert.deepEqual(held.sample(now).objects[1].mesh, direct.sample(before).objects[1].mesh);
     assert.deepEqual(smooth.sample(now).objects[1].mesh, direct.sample(now).objects[1].mesh);
   }
+});
+
+const weightStudy = `const origin = point3(0m, 0m, 0m)
+const center = joint("center", origin)
+const pins = skeleton([
+    center, joint("a", origin, "center"), joint("b", origin, "center"),
+    joint("c", origin, "center"), joint("d", origin, "center")
+])
+const turn = jointMotion(1s, [
+    jointKey(0s, "a"), jointKey(1s, "a", roll = 70deg),
+    jointKey(0s, "d"), jointKey(1s, "d", pitch = -32deg)
+])
+const custom = [
+    influence("d", fieldInput("x").smoothstep(-0.5, 0.5)),
+    influence("c", fieldValue(0.25)), influence("b", fieldValue(0.25)),
+    influence("a", fieldValue(0.25)), influence("center", fieldValue(0.25))
+]
+const panel = sheet(1m, 1m, 2, 2)
+const Weighted = panel.skinned(pins).withClip("turn", turn).withWeights(custom)
+const eye = orthographic(point3(0m, 3m, 1m), origin, 1.6m)
+const set = scene3d([object3d("wing", Weighted, origin).playing("turn")], eye)
+export Weighted to "wing.glb"
+video Test { sequence [sceneShot(set, 1s)] }
+export Test to "study.mp4" at 24fps
+record State(tick: Int)
+system step(s: State, keys: WorldInput) -> State { return State(keys.tick) }
+fn draw(s: State) -> Scene3D { return set }
+game Demo { initial = State(0) step = step draw = draw tickRate = 24 }
+export Demo to "demo.html"
+input run = takeFile("takes/wing.take")
+video Review { sequence [run.window(0s, 1s).interpolated()] }
+export Review to "review.mp4" at 24fps
+`;
+
+test('painted joints use the four strongest weights at rest and keep them in GLB, playback and game takes', async t => {
+  const root = fixture(t, weightStudy);
+  const project = loadProject(root);
+  const [part] = project.plan(project.target('Weighted')).value;
+  const at = new Set();
+  for (const [i, face] of graphics.faces(part).entries()) for (const [j, [x]] of face.points.entries()) {
+    const links = part.bind[i][j];
+    const sum = links.reduce((n, p) => n + p[1], 0);
+    assert.equal(links.length, 4);
+    assert.ok(Math.abs(sum - 1) < 1e-12);
+    assert.deepEqual(links.map(([joint]) => joint), x < 0 ? [0, 1, 2, 3] : [4, 0, 1, 2]);
+    assert.equal(links[0][1], x < 0 ? 0.25 : x === 0 ? 0.4 : 4 / 7);
+    at.add(x);
+  }
+  assert.equal(at.size, 3);
+  const model = openProject(root).film('Test').animationGlb();
+  const doc = await valid(model);
+  assert.equal(doc.skins[0].joints.length, 5);
+  assert.ok(await playback(root, model, 0, 24) < 0.000001);
+  writeFileSync(join(root, 'trial.json'), '{"commands":[{"ticks":24,"keys":[]}]}');
+  const result = capture(project, 'Demo', 'takes/wing.take', undefined, 'trial.json');
+  const take = JSON.parse(readFileSync(join(root, result.output)));
+  assert.deepEqual(take.scene.assets[0][0].bind, part.bind);
+  const review = openProject(root).film('Review').animationGlb();
+  assert.ok(await playback(root, review, 0, 24) < 0.000001);
+  for (const bad of [undefined, [[[0, 1]]], part.bind.map(face => face.map(() => [[0, 0.3], [1, 0.4]]))]) {
+    take.scene.assets[0][0].bind = bad;
+    assert.throws(() => validateTake(take, 'takes/wing.take'), { code: 'RG305' });
+  }
+});
+
+test('painted joints use primary UVs at texture seams and reject uncovered points and changing inputs', t => {
+  const root = fixture(t, weightStudy);
+  const evaluate = expression => {
+    writeFileSync(join(root, 'main.rg'), weightStudy.replace('panel.skinned(pins).withClip("turn", turn).withWeights(custom)', expression));
+    const project = loadProject(root);
+    return project.plan(project.target('Weighted')).value[0];
+  };
+  const weighted = terms => 'panel.skinned(pins).withWeights([' + terms + '])';
+  const [u, other] = ['fieldInput("u")', 'fieldInput("u").oneMinus()'];
+  const seam = evaluate(weighted(`influence("b", ${u}), influence("a", ${other})`)
+    .replace('panel.', 'box(1m, 1m, 1m).uvRegion(0.25, 0, 0.5, 1).'));
+  const found = new Map();
+  for (const [i, face] of graphics.faces(seam).entries()) for (const [j, p] of face.points.entries()) {
+    const [first, second] = seam.bind[i][j];
+    assert.deepEqual([first[1], second[1]], [0.75, 0.25]);
+    assert.equal(first[0], seam.uvs[i][j][0] === 0.25 ? 1 : 2);
+    if (!found.has(p.join())) found.set(p.join(), new Set());
+    found.get(p.join()).add(first[0]);
+  }
+  assert.ok([...found.values()].some(names => names.size === 2));
+  for (const [given, pattern] of [
+    ['panel.withWeights(custom)', /skinned mesh/],
+    [weighted('influence("lost", fieldValue(1))'), /Unknown joint/],
+    [weighted('influence("a", fieldValue(1)), influence("a", fieldValue(1))'), /Duplicate/],
+    [weighted('influence("a", fieldInput("x"))'), /No positive/],
+    ...['time', 'nx', 'ny', 'nz', 'facing'].map(input => [weighted(`influence("a", fieldInput("${input}"))`), /rest position/]),
+  ]) assert.throws(() => evaluate(given), { message: pattern });
 });

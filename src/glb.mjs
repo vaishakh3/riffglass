@@ -93,7 +93,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           // Keep the untransformed coordinates in their glTF accessors.
           const detail = face.channels?.normalMap?.[index] ?? uv;
           const tangent = part.tangents?.[at][index];
-          const bound = skin?.rig && part.bind[at][index];
+          const bound = skin && part.bind?.[at][index];
           const shifts = turned.map(shape => {
             if (!shape) return [[0, 0, 0], [0, 0, 0]];
             const after = shape.faces[at].normals?.[index] ?? shape.faces[at].normal;

@@ -199,13 +199,14 @@ function validSkin(skin) {
         skin.joints.some(joint => joint.name === key.joint))));
 }
 
-// An imported rig binds every corner to up to four of its joints.
+// Explicit weights imported from GLB or painted by a field must cover every corner.
 function validBind({ bind, skin, polygons }) {
-  if (!skin?.rig) return bind === undefined;
+  if (!skin?.rig && skin?.weighted !== true) return bind === undefined;
   return Array.isArray(bind) && bind.length === polygons.length && bind.every((corners, index) =>
     Array.isArray(corners) && corners.length === polygons[index].length && corners.every(corner =>
       Array.isArray(corner) && corner.length >= 1 && corner.length <= 4 && corner.every(pair => Array.isArray(pair) && pair.length === 2 &&
-        Number.isInteger(pair[0]) && pair[0] >= 0 && pair[0] < skin.joints.length && Number.isFinite(pair[1]) && pair[1] >= 0 && pair[1] <= 1)));
+        Number.isInteger(pair[0]) && pair[0] >= 0 && pair[0] < skin.joints.length && Number.isFinite(pair[1]) && pair[1] >= 0 && pair[1] <= 1) &&
+        Math.abs(corner.reduce((sum, pair) => sum + pair[1], 0) - 1) < 1e-6));
 }
 
 function validShapeClips({ shapes, shapeClips }) {

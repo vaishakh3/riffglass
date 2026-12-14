@@ -95,3 +95,51 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     return { rest, clip, seconds, from, mirror: rest.some(part => part.mirror), get pose() { return result ??= sample(rest, clip, seconds); } };
   };
 }
+
+// Evaluate painted weights only at bind time. A seam may assign different
+// weights on each side, so UV-dependent rules cache by corner as well.
+export function bindInfluences(mesh, influences, fields, graphics, charge, fault, loc) {
+  const original = mesh[0]?.skin;
+  if (!original || mesh.some(part => part.skin !== original)) {
+    fault('RG302', 'withWeights() needs one skinned mesh.', loc);
+  }
+  if (!influences.length || influences.length > original.joints.length) {
+    fault('RG302', 'Specify at least one influence and at most one per joint.', loc);
+  }
+  let uv = false, cost = 0;
+  const seen = new Set();
+  const rules = influences.map(({ name, program }) => {
+    const joint = original.joints.findIndex(entry => entry.name === name);
+    if (joint < 0) fault('RG430', 'Unknown joint "' + name + '" in withWeights().', loc);
+    if (seen.has(joint)) fault('RG302', 'Duplicate influence for joint "' + name + '".', loc);
+    seen.add(joint);
+    uv ||= program.code.some(([op]) => op === 'u' || op === 'v');
+    cost += program.code.length;
+    return [joint, fields.sampler(program)];
+  });
+  const skin = { ...original, weighted: true };
+  const byPoint = new Map();
+  const weights = (p, coords) => {
+    const key = uv ? p.join() + '/' + coords.join() : p.join();
+    if (byPoint.has(key)) return byPoint.get(key);
+    charge(Math.ceil(cost / 64), loc);
+    const active = [];
+    for (const [joint, sample] of rules) {
+      const share = sample(coords?.[0] ?? 0, coords?.[1] ?? 0, 0, p).color[0];
+      if (share > 0) active.push([joint, share]);
+    }
+    if (!active.length) fault('RG302', 'No positive joint weight at (' + p.join(', ') + ').', loc,
+      ['Cover every rest point with at least one positive influence.']);
+    active.sort(([a, x], [b, y]) => y - x || a - b);
+    if (active.length > 4) active.length = 4;
+    const total = active.reduce((sum, pair) => sum + pair[1], 0);
+    for (const pair of active) pair[1] /= total;
+    byPoint.set(key, active);
+    return active;
+  };
+  return mesh.map(part => {
+    const bind = graphics.faces(part, uv).map(face => face.points.map((p, i) =>
+      weights(p, uv ? (face.primary ?? face.uvs)[i] : undefined)));
+    return { ...part, skin, bind };
+  });
+}

@@ -208,6 +208,27 @@ test('a packaged offline game can look up every material bake with only the embe
   skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
 }, t => offline(t, baked));
 
+test('a standalone player can paint and animate its skin from local fields', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
+}, async t => {
+  const text = `const origin = point3(0m, 0m, 0m)
+const arms = skeleton([joint("hold", origin), joint("bend", origin, "hold")])
+const turn = jointMotion(2s, [jointKey(0s, "bend"), jointKey(2s, "bend", roll = 90deg)])
+const x = fieldInput("x").smoothstep(-0.5, 0.5)
+const panel = box(1m, 1m, 0.1m).uvRegion(0, 0, 0.5, 1).skinned(arms)
+    .withWeights([influence("hold", x.oneMinus()), influence("bend", x)])
+    .withClip("turn", turn)
+record State(count: Int)
+system step(s: State, input: WorldInput) -> State { return State(s.count + 1) }
+fn draw(s: State) -> Scene3D {
+    return scene3d([object3d("panel", panel, origin).playing("turn")],
+        perspective(point3(0m, 0m, 3m), origin, 44deg)).lit(point3(1m, 2m, 3m))
+}
+game Demo { initial = State(0) step = step draw = draw tickRate = 12 }
+export Demo to "demo.html"`;
+  await checkMotion(await offline(t, text));
+});
+
 test('field code uses only checked instructions and keeps material values out of the shader key', () => {
   const copper = program('look', head), silver = program('look', head.replace('#c28046', '#73a6d4'));
   const solid = program('surface(colorField("#223344"))');
@@ -388,13 +409,17 @@ test('a packaged player draws an animated surface on a stationary mesh without u
   skip: !process.env.RIFFGLASS_CHROME, timeout: 90000,
 }, async t => {
   const page = await offline(t, live.replace('fieldInput("time")', 'fieldInput("time").scale(0.125)'));
+  await checkMotion(page);
+});
+
+async function checkMotion(page) {
   const canvas = page.locator('canvas[data-renderer="webgl2"]');
   const first = await canvas.screenshot();
   const tick = await page.locator('#ticks').evaluate(label => Number(label.value.split(' ')[1]));
   await page.waitForFunction(tick => Number(document.getElementById('ticks').value.split(' ')[1]) >= tick + 3, tick);
   const second = await canvas.screenshot();
   assert.notEqual(hash(first), hash(second));
-});
+}
 
 test('traced procedural emitters illuminate other objects in scene linear light at the shutter time', () => {
   // A square light at z=2 spans [-1,1] in x and y. Its emission varies

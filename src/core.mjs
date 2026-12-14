@@ -7,7 +7,7 @@ import * as unwrapping from './unwrap.mjs';
 import * as simplifying from './simplify.mjs';
 import * as skeleton from './skeleton.mjs';
 import { createGraphics } from './graphics.mjs';
-import { createSkinMotion } from './skin-motion.mjs';
+import { createSkinMotion, bindInfluences } from './skin-motion.mjs';
 import * as baking from './bake.mjs';
 import * as terrain from './terrain.mjs';
 import * as waving from './waves.mjs';
@@ -16,11 +16,11 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
-  'skin-motion.mjs': ['createSkinMotion'],
+  'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, createGraphics }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -384,7 +384,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   // Bending leaves larger faces non-planar, so every face becomes triangles first.
-  // An imported rig carries its own weights per corner in `bind`; an authored skeleton weighs each point by distance.
+  // Explicit per-corner weights take precedence over distance to the bones.
   function bent(mesh, joints, motion, seconds, blend, loc, rigged) {
     const transforms = rigged ? rigTransforms(rigged, motion, seconds) : jointTransforms(joints, sampleMotion(joints, motion, seconds));
     const bound = new Map();
@@ -397,7 +397,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const triangles = [];
       const corners = [], secondary = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
-        const moved = rigged ? polygon.map((point, corner) => skinPoint(point, bind[face][corner], transforms)) : polygon.map(move);
+        const moved = bind ? polygon.map((point, corner) => skinPoint(point, bind[face][corner], transforms)) : polygon.map(move);
         for (let index = 1; index + 1 < polygon.length; index++) {
           triangles.push([moved[0], moved[index], moved[index + 1]]);
           if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
@@ -1885,6 +1885,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (problem) fault('RG308', problem, loc);
           return { joints: a };
         }
+        case 'influence': {
+          const program = fieldTools.compile({ color: [b, b, b] }, loc);
+          if (program.code.some(([op]) => ['time', 'nx', 'ny', 'nz', 'facing'].includes(op))) {
+            fault('RG302', 'A joint weight can read only rest position (x, y, z) and primary texture coordinates (u, v).', loc);
+          }
+          return { name: a, program };
+        }
         case 'jointKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           if ([c, d, e].some(angle => !Number.isFinite(angle) || Math.abs(angle) > 36000)) fault('RG308', 'Joint angles must stay within ±36,000°.', loc);
@@ -2421,6 +2428,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const next = clip ? clips.map(entry => entry === clip ? { ...clip, tracks: [...clip.tracks, track] } : entry) : [...clips, { name: a, tracks: [track] }];
           return target.map(part => ({ ...part, shapeClips: next }));
         }
+        case 'withWeights':
+          coordinateTools ??= tools.createGraphics();
+          return tools.bindInfluences(target, a, fieldTools, coordinateTools, charge, fault, node.loc);
         case 'withClip': {
           const skin = target[0].skin;
           if (!skin || target.some(part => part.skin !== skin)) fault('RG302', 'withClip() needs a mesh made by skinned().', node.loc);

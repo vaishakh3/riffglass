@@ -69,3 +69,29 @@ A bake is a finite-resolution snapshot. Check the result at the intended camera 
 
 - `"color"` and `"glow"` encode the color and emission respectively as 8-bit sRGB. A glow map requires an emission expression. Values above 1 clip in the texture. To keep bright highlights divide the emission by your maximum before baking and use that maximum as the material's emissive strength.
 - `"surface"` writes linear roughness to green and metalness to blue. Unspecified channels are 1. Choose white paint and material factors of 1 to apply the maps at their full values.
+
+## Joint weights
+
+Use a field to bind each vertex of a skinned mesh. This example gives the lower part of a sleeve to one joint and the top to another. A smooth curve over half a metre spreads the elbow bend.
+
+```riffglass
+const armature = skeleton([
+    joint("shoulder", point3(0m, 0m, 0m)),
+    joint("elbow", point3(0m, 1m, 0m), "shoulder")
+])
+const turn = jointMotion(2s, [
+    jointKey(0s, "elbow"), jointKey(1s, "elbow", roll = 85deg), jointKey(2s, "elbow")
+])
+const above = fieldInput("y").smoothstep(0.75, 1.25)
+const Sleeve = revolve([
+    point2(0m, 0m), point2(0.17m, 0m), point2(0.14m, 0.75m),
+    point2(0.14m, 1m), point2(0.13m, 1.25m), point2(0.11m, 2m), point2(0m, 2m)
+], 20).smooth().skinned(armature)
+    .withWeights([influence("shoulder", above.oneMinus()), influence("elbow", above)])
+    .withClip("turn", turn)
+export Sleeve to "sleeve.glb"
+```
+
+Each `influence(joint, weight)` uses a scalar program of up to 96 instructions. Read `x`, `y` and `z` in metres at rest, relative to the mesh origin, or `u` and `v` in the primary layout before map repeats or transforms. Two face corners at the same position can have different weights across a UV seam. Match the values across a seam to avoid pulling a surface apart. A constant like `fieldValue(1)` attaches a piece to one joint.
+
+Specify each joint at most once. The compiler clamps each result to [0, 1]. Every corner must have a positive contribution. The four strongest survive, with ties resolved in skeleton order. Their weights are divided by their sum. This replaces the previous automatic or imported weights. The stored numbers travel with the mesh into a game take, a movie or an animated GLB. No weight program runs during a draw.

@@ -21,7 +21,7 @@ A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. 
 | `mesh.opacity()` as the base-color factor's alpha with `alphaMode` `BLEND` | |
 | Textures as embedded PNG with edge clamp; nearest filtering, or trilinear after `smoothTextures()` | The mipmap images themselves (a reader makes its own) and tiling |
 | Part keys as `extras.riffglassPart` on primitives and materials. A part with no `material()` gets `extras.riffglassPlain` on its material, beside the default factors (metallic 0, roughness 0.8) the file must name. | Part hierarchy. Each key and surface becomes one primitive of the same mesh. |
-| After `mesh.skinned()`: joint nodes, two weighted joints per point, inverse bind matrices, and one rotation animation per `withClip()` | Whether a clip loops; the original keys (a key is added for every 4° of turn); joint translation and scale tracks |
+| `mesh.skinned()` joint nodes, inverse bind matrices and one rotation animation per `withClip()`. Automatic binding uses up to two joints per vertex. [Painted weights](fields.md#joint-weights) support up to four. | The weight expressions, whether a clip loops, and the original rotation keys (one is added for every 4° of turn). Authored clips contain rotations only. |
 | After `mesh.withShape()`: named morph targets with positions and normals, and one weights animation per `withShapeClip()` clip | Keys given to a scene object with `shaping()` |
 | | Collision shapes and sockets. Collision is a separate JSON file. |
 | | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
