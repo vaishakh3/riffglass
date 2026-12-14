@@ -605,7 +605,12 @@ export Slate to "slate.mp4" at 24fps
     const noGPU = await first.call('job_start', { operation: { kind: 'render-batch', renderer: 'webgl', spec } });
     assert.equal(noGPU.structuredContent.diagnostics[0].code, 'RG414');
     const job = await first.success('job_start', { operation: { kind: 'render-batch', spec } });
-    complete = await first.success('job_wait', { id: job.id });
+    // job_wait returns the current state after its deadline. On Windows the
+    // encoder can take longer than one poll even for a six-frame delivery.
+    complete = await eventually(async () => {
+      const result = await first.success('job_wait', { id: job.id, waitMs: 500 });
+      return !['queued', 'running'].includes(result.status) && result;
+    }, 'the batch did not finish');
     assert.equal(complete.status, 'failed');
     assert.equal(complete.result.status, 'partial');
     assert.equal(complete.result.specSha256, preflight.specSha256);

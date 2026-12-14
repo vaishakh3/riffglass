@@ -81,3 +81,16 @@ test('Pelagic garden assets preserve their materials and eelgrass animation thro
     }
   }
 });
+
+test('a fusilier keeps its five-joint dart cycle and three material groups in GLB', async t => {
+  const { root, project } = fixture(t);
+  const artifact = build(project, project.target('Gold'));
+  const bytes = readFileSync(join(root, artifact.output));
+  const { issues, info } = await validator.validateBytes(bytes);
+  assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+  assert.equal(info.totalTriangleCount, 420);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+  assert.equal(gltf.meshes[0].primitives.length, 3);
+  assert.equal(gltf.skins[0].joints.length, 5);
+  assert.deepEqual(gltf.animations.map(clip => clip.name), ['dart']);
+});

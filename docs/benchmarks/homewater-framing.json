@@ -1,0 +1,287 @@
+{
+  "take": "07eaa8b9a90eafd595ce05a5a1256e9f33cbb9831ddd23cb269327156ee1f924",
+  "subject": "guide",
+  "width": 1920,
+  "height": 1080,
+  "grid": [
+    65,
+    37
+  ],
+  "stride": 1,
+  "clearance": 0.25,
+  "range": [
+    0,
+    336
+  ],
+  "flagged": 0,
+  "control": {
+    "first": 0,
+    "last": 41,
+    "flagged": 16,
+    "nearest": {
+      "frame": 3,
+      "object": "pots9",
+      "depth": 0.000957
+    },
+    "minimumCoverage": {
+      "frame": 0,
+      "fraction": 0
+    },
+    "leastVisible": {
+      "frame": 0,
+      "depth": 6.287305,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visible": 0,
+      "potential": 114,
+      "coverage": 0,
+      "visibility": 0,
+      "blockers": [
+        {
+          "object": "pots9",
+          "count": 112
+        },
+        {
+          "object": "fan9",
+          "count": 2
+        }
+      ]
+    }
+  },
+  "shots": {
+    "sunward": {
+      "first": 0,
+      "last": 41,
+      "flagged": 0,
+      "nearest": {
+        "frame": 0,
+        "object": "guide",
+        "depth": 2.347646
+      },
+      "minimumCoverage": {
+        "frame": 22,
+        "fraction": 0.061954
+      },
+      "leastVisible": {
+        "frame": 21,
+        "depth": 5.453065,
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "visible": 154,
+        "potential": 157,
+        "coverage": 0.064033,
+        "visibility": 0.980892,
+        "blockers": [
+          {
+            "object": "gold5",
+            "count": 3
+          }
+        ]
+      }
+    },
+    "mio": {
+      "first": 42,
+      "last": 83,
+      "flagged": 0,
+      "nearest": {
+        "frame": 50,
+        "object": "gold7",
+        "depth": 3.197969
+      },
+      "minimumCoverage": {
+        "frame": 42,
+        "fraction": 0.026611
+      },
+      "leastVisible": {
+        "frame": 46,
+        "depth": 6.763805,
+        "anchor": [
+          0.655674,
+          0.428589
+        ],
+        "visible": 94,
+        "potential": 104,
+        "coverage": 0.039085,
+        "visibility": 0.903846,
+        "blockers": [
+          {
+            "object": "pup0",
+            "count": 10
+          }
+        ]
+      }
+    },
+    "kea": {
+      "first": 84,
+      "last": 125,
+      "flagged": 0,
+      "nearest": {
+        "frame": 89,
+        "object": "dust",
+        "depth": 2.188945
+      },
+      "minimumCoverage": {
+        "frame": 105,
+        "fraction": 0.019543
+      },
+      "leastVisible": {
+        "frame": 107,
+        "depth": 6.229483,
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "visible": 48,
+        "potential": 62,
+        "coverage": 0.019958,
+        "visibility": 0.774194,
+        "blockers": [
+          {
+            "object": "pup1",
+            "count": 14
+          }
+        ]
+      }
+    },
+    "current": {
+      "first": 126,
+      "last": 173,
+      "flagged": 0,
+      "nearest": {
+        "frame": 130,
+        "object": "gold18",
+        "depth": 1.313856
+      },
+      "minimumCoverage": {
+        "frame": 133,
+        "fraction": 0.013306
+      },
+      "leastVisible": {
+        "frame": 140,
+        "depth": 6.651724,
+        "anchor": [
+          0.519058,
+          0.501277
+        ],
+        "visible": 32,
+        "potential": 35,
+        "coverage": 0.013306,
+        "visibility": 0.914286,
+        "blockers": [
+          {
+            "object": "gold16",
+            "count": 2
+          },
+          {
+            "object": "gold18",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "luma": {
+      "first": 174,
+      "last": 221,
+      "flagged": 0,
+      "nearest": {
+        "frame": 220,
+        "object": "silt",
+        "depth": 2.030626
+      },
+      "minimumCoverage": {
+        "frame": 221,
+        "fraction": 0.053222
+      },
+      "leastVisible": {
+        "frame": 187,
+        "depth": 7.07896,
+        "anchor": [
+          0.500449,
+          0.555197
+        ],
+        "visible": 151,
+        "potential": 154,
+        "coverage": 0.062786,
+        "visibility": 0.980519,
+        "blockers": [
+          {
+            "object": "pup2",
+            "count": 3
+          }
+        ]
+      }
+    },
+    "passage": {
+      "first": 222,
+      "last": 275,
+      "flagged": 0,
+      "nearest": {
+        "frame": 269,
+        "object": "dust",
+        "depth": 0.366704
+      },
+      "minimumCoverage": {
+        "frame": 222,
+        "fraction": 0.006237
+      },
+      "leastVisible": {
+        "frame": 251,
+        "depth": 10.828646,
+        "anchor": [
+          0.468206,
+          0.449431
+        ],
+        "visible": 32,
+        "potential": 35,
+        "coverage": 0.013306,
+        "visibility": 0.914286,
+        "blockers": [
+          {
+            "object": "gold23",
+            "count": 2
+          },
+          {
+            "object": "gold22",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "home": {
+      "first": 276,
+      "last": 335,
+      "flagged": 0,
+      "nearest": {
+        "frame": 309,
+        "object": "silt",
+        "depth": 0.780922
+      },
+      "minimumCoverage": {
+        "frame": 276,
+        "fraction": 0.027443
+      },
+      "leastVisible": {
+        "frame": 312,
+        "depth": 5.640674,
+        "anchor": [
+          0.5,
+          0.461888
+        ],
+        "visible": 124,
+        "potential": 125,
+        "coverage": 0.051559,
+        "visibility": 0.992,
+        "blockers": [
+          {
+            "object": "silt",
+            "count": 1
+          }
+        ]
+      }
+    }
+  }
+}

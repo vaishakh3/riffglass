@@ -679,3 +679,13 @@ Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --t
 | [Strait](verified-strait.json), 74c1473 with 906ec35 renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
 
 Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0 and −16.1 LUFS and −7.4, −3.8 and −2.4 dBTP in table order. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
+
+## A game and seven moving cameras under water
+
+[Pelagic](../examples/pelagic/) records a keyboard swim. *Homewater* takes its cuts from that run. `npm run verify:homewater` uses a fresh temporary project. It tests one discarded camera path and all 336 frames of the edited film, without opening a browser.
+
+- [Framing report](homewater-framing.json) at `e39cd79`. The first rail put a sponge and a fan across 114 of 114 samples of the guide in frame zero. Sixteen out of 42 frames in the opening lost over half the subject or put geometry closer than 25 cm. Moving the camera to the opposite flank cleared the opening. Across all seven shots, at least 77.4% of the guide's sampled on-screen silhouette remained visible. The closest sample was 0.367 m ahead. These [measurements](../render-quality.md#check-the-framing) use a grid of 2,405 rays per camera with a second query for the subject where needed.
+- [Offline game comparison](pelagic-renderers.json) at `6dbb21a`. On Chromium 159 with SwiftShader, WebGL2 and WebGPU reproduced the same 43 controls, ten sound hashes, three joins at ticks 60, 158 and 284, finish at tick 379, replay checkpoints and final take. The take stores 15,749 of 118,300 object placements explicitly. The remaining placements reuse their value from the preceding tick. In eight 1280 × 720 pictures the mean absolute RGB difference ranged from 0.050 to 0.392 code values. The browser clock was simulated, so this run only checks correctness.
+- [Game tests](../../test/pelagic-game.test.mjs) steer using directional buttons every seven ticks. All six approach orders finish inside the 18-second top tier. This demonstrates reachability for those input sequences. It does not estimate player difficulty.
+
+See [reproduction commands](../examples/pelagic/README.md#check-a-change). Capture again after changing source. The project identity in a take changes with the build.

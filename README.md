@@ -48,6 +48,10 @@ The software renderer and WebGL draw the same picture from the same source, so a
 
 **Rover Rally** is the sample project that exercises all of it: it builds a procedural rover and a pair of browser games, the race emits typed checkpoint events, and a film uses an event to decide exactly when to cut. It is one example, not what the language is for.
 
+[**Pelagic**](docs/examples/pelagic/README.md) turns a swim through an underwater reef into a 14-second film. Three young rays respond to your call. Seven moving shots follow the family home, and the [framing check](docs/render-quality.md#check-the-framing) finds scenery between the camera and the guide.
+
+[![Pelagic underwater game](docs/examples/pelagic/opening.jpg)](docs/examples/pelagic/README.md)
+
 [**Tidemark**](docs/examples/tidemark/README.md) builds an offline hydrofoil slalom, five glTF models and a 12-second film from a keyboard recording. The film cuts on gate events, replaces the racing mesh with a higher-detail hull and drives the simulated water from the recorded path. [Play or render the supplied run](docs/examples/tidemark/README.md#play).
 
 [![Tidemark on Caldera Strait](docs/examples/tidemark/opening.jpg)](docs/examples/tidemark/README.md)
