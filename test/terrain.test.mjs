@@ -214,3 +214,95 @@ test('patch skipping agrees with a two-sided triangle scan on signed, translated
     assert.ok(hits > 100 && hits < 400);
   }
 });
+
+test('a scalar field samples a rectangular lattice at the vertices, in meters and with linear precision', () => {
+  const dimensions = (field, expr = 'ground') => source(steep, expr, field);
+  const ramp = 'fieldInput("u").heightField(20m, 8m, 30m, columns = 9, rows = 5)';
+  const ground = dimensions(ramp);
+  assert.deepEqual([ground.columns, ground.rows, ground.image.heights.length], [9, 5, 45]);
+  assert.deepEqual(dimensions(ramp, '[ground.columns, ground.rows]'), [9, 5]);
+  near(heightAt(ground, -10, 0), 0);
+  near(heightAt(ground, 10, 0), 30);
+  near(heightAt(ground, -5, 0), 7.5);
+  const ridge = dimensions('fieldInput("x").hypot(fieldInput("z")).scale(-0.25, 1).heightField(8m, 6m, 3m, 17, 13)');
+  near(heightAt(ridge, 0, 0), 3);
+  near(heightAt(ridge, 3, 0), 0.75);
+  near(heightAt(ridge, -4, -3), 0);
+  const wave = dimensions('fieldInput("time").add(fieldInput("v")).heightField(8m, 4m, -2m, time = 125ms)');
+  near(heightAt(wave, 0, -2), -0.25);
+  near(heightAt(wave, 0, 2), -2);
+  const delta = dimensions('fieldInput("v").scale(0.0001, 0.5).heightField(8m, 6m, 30m, 2, 2)');
+  near(heightAt(delta, 0, 3) - heightAt(delta, 0, -3), 0.003);
+  near(terrainRay(delta, { x: 0, y: 20, z: 3 }, { x: 0, y: 0, z: 3 }).distance, 4.997);
+  const sample = dimensions('fieldInput("ny").heightField(2m, 2m, 1m)');
+  assert.equal(heightAt(sample, 0, 0), 1);
+  assert.throws(() => dimensions('fieldValue(1).heightField(2m, 2m, 1m, 1, 100)'), { code: 'RG302' });
+  assert.throws(() => dimensions('fieldValue(1).heightField(2m, 2m, 1m, 9, 513)'), { code: 'RG302' });
+  assert.throws(() => dimensions('fieldValue(1).heightField(0m, 2m, 1m)'), { code: 'RG302' });
+  assert.throws(() => dimensions('fieldValue(1).heightField(1s, 2m, 1m)'), /Length/);
+});
+
+test('mixed terrain detail keeps all edge vertices, orientation, UVs and normals on a rectangular field', async () => {
+  const args = 'noiseField(fieldInput("x"), fieldInput("z"), 53).heightField(23m, 17m, -4m, 24, 18).at(2m, 3m, -1m)';
+  const ground = source(steep, 'ground', args);
+  const original = source(steep, 'ground.mesh()', args);
+  assert.deepEqual(source(steep, 'ground.patch(0, 0, 23, 17)', args), original);
+  const normals = new Map();
+  for (const part of original) part.uvs.forEach((face, i) => face.forEach((uv, j) => {
+    normals.set(uv.join(), part.normals[i][j]);
+  }));
+  function patch(col, row, width, depth, stride) {
+    const parts = source(steep, `ground.patch(${col}, ${row}, ${width}, ${depth}, ${stride})`, args);
+    const edges = new Map();
+    let area = 0, count = 0;
+    for (const part of parts) part.polygons.forEach((face, index) => {
+      const p = face.map((vertex, j) => {
+        const [x, y, z] = vertex.map((n, k) => n + part.center[k]);
+        const uv = part.uvs[index][j];
+        near((x - 2) / 23 + 0.5, uv[0]);
+        near((z + 1) / 17 + 0.5, uv[1]);
+        near(y, heightAt(ground, x, z));
+        assert.deepEqual(part.normals[index][j], normals.get(uv.join()));
+        return [Math.round(23 * uv[0]), Math.round(17 * uv[1])];
+      });
+      const [[x, z], [u, v], [a, b]] = p;
+      const signed = (v - z) * (a - x) - (u - x) * (b - z);
+      assert.ok(signed > 0, 'no folded or degenerate faces');
+      area += signed / 2;
+      count++;
+      for (let i = 0; i < 3; i++) {
+        const key = [p[i].join(), p[(i + 1) % 3].join()].sort().join('/');
+        edges.set(key, (edges.get(key) ?? 0) + 1);
+      }
+    });
+    const nx = Math.ceil(width / stride), nz = Math.ceil(depth / stride);
+    assert.equal(count, 2 * (nx * nz + width - nx + depth - nz));
+    assert.equal(area, width * depth);
+    const boundary = [];
+    for (const [key, n] of edges) {
+      if (n === 2) continue;
+      const [[x, z], [u, v]] = key.split('/').map(pair => pair.split(',').map(Number));
+      assert.equal(n, 1);
+      assert.equal(Math.abs(x - u) + Math.abs(z - v), 1, 'unit edge');
+      assert.ok(x === u && (x === col || x === col + width) || z === v && (z === row || z === row + depth));
+      boundary.push(key);
+    }
+    assert.equal(boundary.length, 2 * (width + depth));
+    return { parts, boundary };
+  }
+  const a = patch(0, 0, 11, 17, 1);
+  for (const stride of [2, 3, 4, 5, 7, 11, 32]) {
+    const b = patch(11, 0, 12, 17, stride);
+    assert.equal(a.boundary.filter(edge => b.boundary.includes(edge)).length, 17);
+  }
+  patch(2, 1, 1, 1, 3);
+  patch(2, 1, 17, 1, 4);
+  patch(0, 3, 1, 11, 5);
+  const glb = encodeGlb(meshBuffers([...a.parts, ...patch(11, 0, 12, 17, 5).parts]), 'patches');
+  const { issues } = await validator.validateBytes(new Uint8Array(glb));
+  assert.equal(issues.numErrors, 0);
+  assert.equal(issues.numWarnings, 0);
+  for (const spec of ['0, 0, 0, 1', '1, 1, 23, 1', '0, 0, 23, 18', '0, 0, 1, 1, 0', '-1, 0, 2, 2']) {
+    assert.throws(() => source(steep, `ground.patch(${spec})`, args), { code: 'RG302' });
+  }
+});

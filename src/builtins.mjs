@@ -336,6 +336,10 @@ export const meshMethods = {
 export const methods = {
   Mesh: meshMethods,
   Field: {
+    heightField: { params: [
+      parameter('width', 'Length'), parameter('depth', 'Length'), parameter('height', 'Length'),
+      parameter('columns', 'Int', 65), parameter('rows', 'Int', 65), parameter('time', 'Time', 0),
+    ], result: 'HeightField' },
     ...Object.fromEntries(['add', 'subtract', 'multiply', 'divide', 'hypot', 'atan2', 'min', 'max'].map(name =>
       [name, { params: [parameter('other', 'Field')], result: 'Field' }])),
     ...Object.fromEntries(['abs', 'fract', 'wave', 'saturate', 'oneMinus'].map(name =>
@@ -377,6 +381,10 @@ export const methods = {
     ], result: 'Mesh' },
   },
   HeightField: {
+    patch: { params: [
+      parameter('column', 'Int'), parameter('row', 'Int'), parameter('across', 'Int'), parameter('along', 'Int'),
+      parameter('stride', 'Int', 1),
+    ], result: 'Mesh' },
     at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'HeightField' },
     surfaceAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'TerrainHit' },
     raycast: { params: [parameter('from', 'Point3'), parameter('to', 'Point3')], result: 'Option<TerrainHit>' },
@@ -575,7 +583,7 @@ export const collisionFields = {
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
   Curve3D: { length: 'Length', closed: 'Bool' },
-  HeightField: { width: 'Length', depth: 'Length', height: 'Length' },
+  HeightField: { width: 'Length', depth: 'Length', height: 'Length', columns: 'Int', rows: 'Int' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },
   TerrainHit: { at: 'Point3', distance: 'Length', normalX: 'Float', normalY: 'Float', normalZ: 'Float', slope: 'Angle' },

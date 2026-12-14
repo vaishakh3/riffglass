@@ -711,3 +711,13 @@ At pixel (5, 5) and every tenth pixel in both directions, a separate calculation
 | Three.js r187 WebGL2 | 1.399 | 9 | 5.90% |
 
 Riffglass had lower mean error on 17 finishes. Three.js was closer on the strip light with metalness 0.4 and roughness 0.45, at 0.296 against 0.368. These measurements cover direct illumination of an unoccluded plane. They leave shadow quality, complex geometry and throughput unmeasured. The [browser tests](../../test/panel-browser.test.mjs) separately check clear coat, four panels and changing a scene's lights between frames.
+
+## Varying terrain detail in Switchback
+
+Run `npm run benchmark:terrain-detail -- --output switchback.json` with `RIFFGLASS_CHROME` set. [Source](../../benchmarks/terrain-detail.mjs) · [120 frames and 12 transitions](terrain-detail.json) · [Terrain guide](../fields.md#terrain-from-a-function)
+
+[Switchback](../examples/switchback.rg) covers 48 × 64 metres with 16 tiles. The first 26 m use every cell. From 26 m to 45 m, tiles use stride two. At 45 m and beyond they use stride four. Each stride preserves the original perimeter vertices and normals. The camera measures distance to each tile's centre on the surface.
+
+On Chromium 159, WebGL2, SwiftShader, 4× MSAA, 320 × 180, the camera selected **22,667 terrain triangles on average**, down 30.8% from 32,768 at full detail. The count includes off-camera tiles before culling and excludes the river plane. Mean absolute RGB error against an otherwise identical full-detail render was **0.186/255** across the five seconds. The largest single-frame mean was 0.486 at frame 93. The 95th percentile of each pixel's worst channel stayed at or below 3 in every frame.
+
+To isolate the instant a tile changes, the test also draws the previous frame's meshes from the new camera with the same lights and shadows. Twelve frames had changes. The largest mean difference from a switch was 0.381 at frame 94. At most 1.08% of pixels changed by more than 8 in any channel. Abrupt changes can still show on ridgelines and at higher resolutions. These figures measure this scene's detail choices and image cost. They leave frame time, memory and streaming unmeasured.

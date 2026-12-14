@@ -19,7 +19,7 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
-  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans'],
+  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
@@ -1645,6 +1645,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       return { ...wake, path, ...(smooth && { smooth: true }) };
     }
 
+    function heightField(width, depth, height, columns, rows, loc, makeImage) {
+      if (![columns, rows].every(size => Number.isInteger(size) && size >= 2 && size <= 512)) {
+        fault('RG302', 'A height field needs 2 to 512 vertices on each axis.', loc);
+      }
+      if (![width, depth, Math.abs(height)].every(size => size >= 0.001 && size <= 1000)) {
+        fault('RG302', 'Height field width, depth and vertical range must be 0.001m to 1000m. Only the vertical range may be negative.', loc);
+      }
+      return { image: makeImage(), width, depth, height, columns, rows };
+    }
+
     function builtin(name, values, loc) {
       const [a, b, c, d, e, f, g, h] = values;
       if (values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', loc);
@@ -2202,11 +2212,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           return { time: a, pose: spatialPose(b, c, d, e, f, loc) };
         case 'heightField': {
-          if (!a.rgba || a.width < 2 || a.height < 2 || a.width > 512 || a.height > 512) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
-          if (![b, c, Math.abs(d)].every(size => size >= 0.001 && size <= 1000)) {
-            fault('RG302', 'Height field width, depth and vertical range must be 0.001m to 1000m. Only the vertical range may be negative.', loc);
-          }
-          return { image: a, width: b, depth: c, height: d };
+          if (!a.rgba) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
+          return heightField(b, c, d, a.width, a.height, loc, () => a);
         }
         case 'sheet': {
           if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 512)) fault('RG302', 'A sheet has 1 to 512 faces each way.', loc);
@@ -2405,6 +2412,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
+      if (node.target.type === 'Field' && node.name === 'heightField') {
+        const time = asNumber(f || zero);
+        const program = fieldTools.compile({ color: [target, target, target] }, node.loc);
+        return heightField(a, b, c, d, e, node.loc, () => {
+          charge(Math.ceil(d * e * program.code.length / 64), node.loc);
+          return tools.fieldGrid(fieldTools.sampler(program), d, e, a, b, time);
+        });
+      }
       if (['Field', 'ColorField', 'Surface'].includes(node.target.type)) {
         return fieldTools.operate(node.target.type, target, node.name, values, node.loc);
       }
@@ -2449,6 +2464,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
       }
       if (node.target.type === 'HeightField') {
+        if (node.name === 'patch') {
+          if (![a, b, c, d, e].every(Number.isSafeInteger) || a < 0 || b < 0 || c < 1 || d < 1 ||
+              a + c >= target.columns || b + d >= target.rows || e < 1 || e > 511) {
+            fault('RG302', 'A terrain patch must fit inside the field, cover at least one cell each way and have a stride of 1 to 511.', node.loc);
+          }
+          const nx = Math.ceil(c / e), nz = Math.ceil(d / e);
+          // Two triangles per coarse cell plus one per extra perimeter vertex.
+          charge(Math.ceil((nx * nz + c - nx + d - nz) / 4), node.loc);
+          return terrainMesh(target, solid, defaultColor, [a, b, c, d, e]);
+        }
         if (node.name === 'heightAt') return heightAt(target, a, b);
         if (node.name === 'surfaceAt') return terrainSurface(target, a, b);
         if (node.name === 'at') {

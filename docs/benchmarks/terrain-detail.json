@@ -1,0 +1,929 @@
+{
+  "fingerprint": "1c5d6d3c15ff146026003f271c4191ffd146b18a307ef5e3edcc1827bb2ed9f4",
+  "renderer": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "samples": 4
+  },
+  "width": 320,
+  "height": 180,
+  "fps": 24,
+  "frames": 120,
+  "summary": {
+    "fullTriangles": 32768,
+    "averageTriangles": 22667.466666666667,
+    "reduction": 0.30824381510416665,
+    "meanRGB": 0.18583907214506182,
+    "worstFrame": 93,
+    "peakMeanRGB": 0.4863425925925926,
+    "worstP95MaxRGB": 3,
+    "switches": 12,
+    "worstSwitch": 94,
+    "peakSwitchMeanRGB": 0.3811863425925926,
+    "peakSwitchShareOver8": 0.01078125
+  },
+  "records": [
+    {
+      "frame": 0,
+      "triangles": 18112,
+      "meanRGB": 0.2688831018518518,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011857638888888888
+    },
+    {
+      "frame": 1,
+      "triangles": 18112,
+      "meanRGB": 0.2688946759259259,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011857638888888888
+    },
+    {
+      "frame": 2,
+      "triangles": 18112,
+      "meanRGB": 0.26980902777777777,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011927083333333333
+    },
+    {
+      "frame": 3,
+      "triangles": 18112,
+      "meanRGB": 0.2707407407407407,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011909722222222223
+    },
+    {
+      "frame": 4,
+      "triangles": 18112,
+      "meanRGB": 0.2696064814814815,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011666666666666667
+    },
+    {
+      "frame": 5,
+      "triangles": 18112,
+      "meanRGB": 0.2679050925925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011770833333333333
+    },
+    {
+      "frame": 6,
+      "triangles": 18112,
+      "meanRGB": 0.26977430555555554,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012083333333333333
+    },
+    {
+      "frame": 7,
+      "triangles": 18112,
+      "meanRGB": 0.2731712962962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0121875
+    },
+    {
+      "frame": 8,
+      "triangles": 18112,
+      "meanRGB": 0.2708622685185185,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012256944444444445
+    },
+    {
+      "frame": 9,
+      "triangles": 18112,
+      "meanRGB": 0.27077546296296295,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012013888888888888
+    },
+    {
+      "frame": 10,
+      "triangles": 18112,
+      "meanRGB": 0.27295138888888887,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012170138888888888
+    },
+    {
+      "frame": 11,
+      "triangles": 18112,
+      "meanRGB": 0.2723900462962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011961805555555555
+    },
+    {
+      "frame": 12,
+      "triangles": 18112,
+      "meanRGB": 0.2737326388888889,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.011996527777777778
+    },
+    {
+      "frame": 13,
+      "triangles": 18112,
+      "meanRGB": 0.27807291666666667,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012395833333333333
+    },
+    {
+      "frame": 14,
+      "triangles": 18112,
+      "meanRGB": 0.2785185185185185,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.01234375
+    },
+    {
+      "frame": 15,
+      "triangles": 18112,
+      "meanRGB": 0.2823726851851852,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.012760416666666666
+    },
+    {
+      "frame": 16,
+      "triangles": 18112,
+      "meanRGB": 0.28421296296296295,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.012361111111111111
+    },
+    {
+      "frame": 17,
+      "triangles": 18112,
+      "meanRGB": 0.28974537037037035,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.012864583333333334
+    },
+    {
+      "frame": 18,
+      "triangles": 18112,
+      "meanRGB": 0.2926099537037037,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.012916666666666667
+    },
+    {
+      "frame": 19,
+      "triangles": 18112,
+      "meanRGB": 0.2991898148148148,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.013159722222222222
+    },
+    {
+      "frame": 20,
+      "triangles": 18112,
+      "meanRGB": 0.30424189814814817,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.013541666666666667
+    },
+    {
+      "frame": 21,
+      "triangles": 18112,
+      "meanRGB": 0.31169560185185186,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.013645833333333333
+    },
+    {
+      "frame": 22,
+      "triangles": 18112,
+      "meanRGB": 0.3186400462962963,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.013940972222222223
+    },
+    {
+      "frame": 23,
+      "triangles": 18112,
+      "meanRGB": 0.33185185185185184,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.014982638888888889
+    },
+    {
+      "frame": 24,
+      "triangles": 18112,
+      "meanRGB": 0.34490162037037037,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.015329861111111112
+    },
+    {
+      "frame": 25,
+      "triangles": 18112,
+      "meanRGB": 0.36041666666666666,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.01659722222222222
+    },
+    {
+      "frame": 26,
+      "triangles": 18112,
+      "meanRGB": 0.38067708333333333,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.016979166666666667
+    },
+    {
+      "frame": 27,
+      "triangles": 18464,
+      "meanRGB": 0.3660300925925926,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.01545138888888889,
+      "transition": {
+        "meanRGB": 0.030896990740740742,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0017534722222222222
+      }
+    },
+    {
+      "frame": 28,
+      "triangles": 19936,
+      "meanRGB": 0.3892071759259259,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.016006944444444445,
+      "transition": {
+        "meanRGB": 0,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      }
+    },
+    {
+      "frame": 29,
+      "triangles": 19936,
+      "meanRGB": 0.42247685185185185,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.017638888888888888
+    },
+    {
+      "frame": 30,
+      "triangles": 20640,
+      "meanRGB": 0.4078877314814815,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.016631944444444446,
+      "transition": {
+        "meanRGB": 0.05816550925925926,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0027083333333333334
+      }
+    },
+    {
+      "frame": 31,
+      "triangles": 22112,
+      "meanRGB": 0.2768865740740741,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.010729166666666666,
+      "transition": {
+        "meanRGB": 0.16190972222222222,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.006857638888888889
+      }
+    },
+    {
+      "frame": 32,
+      "triangles": 22112,
+      "meanRGB": 0.27439814814814817,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.010381944444444444
+    },
+    {
+      "frame": 33,
+      "triangles": 22112,
+      "meanRGB": 0.2772685185185185,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.01046875
+    },
+    {
+      "frame": 34,
+      "triangles": 22112,
+      "meanRGB": 0.2803009259259259,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.010260416666666666
+    },
+    {
+      "frame": 35,
+      "triangles": 22112,
+      "meanRGB": 0.2691261574074074,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.009809027777777778
+    },
+    {
+      "frame": 36,
+      "triangles": 25408,
+      "meanRGB": 0.16328125,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0047395833333333335,
+      "transition": {
+        "meanRGB": 0.1275462962962963,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.005208333333333333
+      }
+    },
+    {
+      "frame": 37,
+      "triangles": 25408,
+      "meanRGB": 0.1438136574074074,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0038888888888888888
+    },
+    {
+      "frame": 38,
+      "triangles": 25408,
+      "meanRGB": 0.14601851851851852,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003993055555555555
+    },
+    {
+      "frame": 39,
+      "triangles": 23936,
+      "meanRGB": 0.14691550925925925,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036631944444444446,
+      "transition": {
+        "meanRGB": 0,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      }
+    },
+    {
+      "frame": 40,
+      "triangles": 23936,
+      "meanRGB": 0.1478125,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.00359375
+    },
+    {
+      "frame": 41,
+      "triangles": 23936,
+      "meanRGB": 0.1473900462962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0035069444444444445
+    },
+    {
+      "frame": 42,
+      "triangles": 23936,
+      "meanRGB": 0.1515625,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036458333333333334
+    },
+    {
+      "frame": 43,
+      "triangles": 23936,
+      "meanRGB": 0.15213541666666666,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.00359375
+    },
+    {
+      "frame": 44,
+      "triangles": 23936,
+      "meanRGB": 0.1529050925925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003576388888888889
+    },
+    {
+      "frame": 45,
+      "triangles": 23936,
+      "meanRGB": 0.15525462962962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003628472222222222
+    },
+    {
+      "frame": 46,
+      "triangles": 23936,
+      "meanRGB": 0.1557175925925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036805555555555554
+    },
+    {
+      "frame": 47,
+      "triangles": 23936,
+      "meanRGB": 0.15996527777777778,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036458333333333334
+    },
+    {
+      "frame": 48,
+      "triangles": 23936,
+      "meanRGB": 0.1604861111111111,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036631944444444446
+    },
+    {
+      "frame": 49,
+      "triangles": 23936,
+      "meanRGB": 0.1621238425925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003611111111111111
+    },
+    {
+      "frame": 50,
+      "triangles": 23936,
+      "meanRGB": 0.16372106481481483,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003576388888888889
+    },
+    {
+      "frame": 51,
+      "triangles": 23936,
+      "meanRGB": 0.16436921296296297,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0035416666666666665
+    },
+    {
+      "frame": 52,
+      "triangles": 23936,
+      "meanRGB": 0.16554976851851852,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036805555555555554
+    },
+    {
+      "frame": 53,
+      "triangles": 23936,
+      "meanRGB": 0.1674826388888889,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003767361111111111
+    },
+    {
+      "frame": 54,
+      "triangles": 23936,
+      "meanRGB": 0.16814814814814816,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003732638888888889
+    },
+    {
+      "frame": 55,
+      "triangles": 23936,
+      "meanRGB": 0.16910300925925925,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003715277777777778
+    },
+    {
+      "frame": 56,
+      "triangles": 23936,
+      "meanRGB": 0.1685474537037037,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003975694444444444
+    },
+    {
+      "frame": 57,
+      "triangles": 23936,
+      "meanRGB": 0.16902199074074073,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0040625
+    },
+    {
+      "frame": 58,
+      "triangles": 23936,
+      "meanRGB": 0.1684664351851852,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003975694444444444
+    },
+    {
+      "frame": 59,
+      "triangles": 23936,
+      "meanRGB": 0.16837962962962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003975694444444444
+    },
+    {
+      "frame": 60,
+      "triangles": 23936,
+      "meanRGB": 0.16870370370370372,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0040104166666666665
+    },
+    {
+      "frame": 61,
+      "triangles": 23936,
+      "meanRGB": 0.16868055555555556,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0040104166666666665
+    },
+    {
+      "frame": 62,
+      "triangles": 23936,
+      "meanRGB": 0.16895833333333332,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004027777777777778
+    },
+    {
+      "frame": 63,
+      "triangles": 23936,
+      "meanRGB": 0.16870370370370372,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0039409722222222224
+    },
+    {
+      "frame": 64,
+      "triangles": 23936,
+      "meanRGB": 0.1696585648148148,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003871527777777778
+    },
+    {
+      "frame": 65,
+      "triangles": 23936,
+      "meanRGB": 0.16949074074074075,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0039409722222222224
+    },
+    {
+      "frame": 66,
+      "triangles": 23936,
+      "meanRGB": 0.1697048611111111,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003871527777777778
+    },
+    {
+      "frame": 67,
+      "triangles": 23936,
+      "meanRGB": 0.1705787037037037,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0037847222222222223
+    },
+    {
+      "frame": 68,
+      "triangles": 23936,
+      "meanRGB": 0.17085648148148147,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036631944444444446
+    },
+    {
+      "frame": 69,
+      "triangles": 23936,
+      "meanRGB": 0.17357638888888888,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0039409722222222224
+    },
+    {
+      "frame": 70,
+      "triangles": 23936,
+      "meanRGB": 0.1732349537037037,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0036805555555555554
+    },
+    {
+      "frame": 71,
+      "triangles": 23936,
+      "meanRGB": 0.1773900462962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004045138888888889
+    },
+    {
+      "frame": 72,
+      "triangles": 23936,
+      "meanRGB": 0.17924189814814814,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004149305555555555
+    },
+    {
+      "frame": 73,
+      "triangles": 23936,
+      "meanRGB": 0.18221643518518518,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.003923611111111111
+    },
+    {
+      "frame": 74,
+      "triangles": 23936,
+      "meanRGB": 0.18703125,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004409722222222222
+    },
+    {
+      "frame": 75,
+      "triangles": 23936,
+      "meanRGB": 0.18998842592592594,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004253472222222222
+    },
+    {
+      "frame": 76,
+      "triangles": 23936,
+      "meanRGB": 0.1935127314814815,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004392361111111111
+    },
+    {
+      "frame": 77,
+      "triangles": 23936,
+      "meanRGB": 0.1982928240740741,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004600694444444445
+    },
+    {
+      "frame": 78,
+      "triangles": 23936,
+      "meanRGB": 0.20348958333333333,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004618055555555556
+    },
+    {
+      "frame": 79,
+      "triangles": 23936,
+      "meanRGB": 0.21370949074074075,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.005104166666666667
+    },
+    {
+      "frame": 80,
+      "triangles": 23936,
+      "meanRGB": 0.2180613425925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004826388888888889
+    },
+    {
+      "frame": 81,
+      "triangles": 23936,
+      "meanRGB": 0.2248784722222222,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.005069444444444444
+    },
+    {
+      "frame": 82,
+      "triangles": 23936,
+      "meanRGB": 0.23103587962962963,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.005190972222222222
+    },
+    {
+      "frame": 83,
+      "triangles": 25408,
+      "meanRGB": 0.1610763888888889,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004340277777777778,
+      "transition": {
+        "meanRGB": 0.07591435185185186,
+        "p95MaxRGB": 1,
+        "shareOver8": 0.0007638888888888889
+      }
+    },
+    {
+      "frame": 84,
+      "triangles": 25408,
+      "meanRGB": 0.1635011574074074,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0044444444444444444
+    },
+    {
+      "frame": 85,
+      "triangles": 25408,
+      "meanRGB": 0.16259837962962964,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004461805555555556
+    },
+    {
+      "frame": 86,
+      "triangles": 25408,
+      "meanRGB": 0.15671296296296297,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004496527777777778
+    },
+    {
+      "frame": 87,
+      "triangles": 25408,
+      "meanRGB": 0.1550462962962963,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.00421875
+    },
+    {
+      "frame": 88,
+      "triangles": 23936,
+      "meanRGB": 0.1600925925925926,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004479166666666667,
+      "transition": {
+        "meanRGB": 0,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      }
+    },
+    {
+      "frame": 89,
+      "triangles": 23936,
+      "meanRGB": 0.16513310185185184,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004548611111111111
+    },
+    {
+      "frame": 90,
+      "triangles": 23936,
+      "meanRGB": 0.18139467592592592,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.005069444444444444
+    },
+    {
+      "frame": 91,
+      "triangles": 23936,
+      "meanRGB": 0.20252314814814815,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.005850694444444445
+    },
+    {
+      "frame": 92,
+      "triangles": 23936,
+      "meanRGB": 0.24822916666666667,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.007309027777777778
+    },
+    {
+      "frame": 93,
+      "triangles": 23936,
+      "meanRGB": 0.4863425925925926,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.0134375
+    },
+    {
+      "frame": 94,
+      "triangles": 26880,
+      "meanRGB": 0.15372106481481482,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004756944444444445,
+      "transition": {
+        "meanRGB": 0.3811863425925926,
+        "p95MaxRGB": 1,
+        "shareOver8": 0.01078125
+      }
+    },
+    {
+      "frame": 95,
+      "triangles": 25408,
+      "meanRGB": 0.16697916666666668,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.004965277777777778,
+      "transition": {
+        "meanRGB": 0,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      }
+    },
+    {
+      "frame": 96,
+      "triangles": 25408,
+      "meanRGB": 0.18028935185185185,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.005590277777777777
+    },
+    {
+      "frame": 97,
+      "triangles": 25408,
+      "meanRGB": 0.19558449074074075,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.006145833333333333
+    },
+    {
+      "frame": 98,
+      "triangles": 25408,
+      "meanRGB": 0.20934606481481483,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.006736111111111111
+    },
+    {
+      "frame": 99,
+      "triangles": 25408,
+      "meanRGB": 0.22272569444444446,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.007048611111111111
+    },
+    {
+      "frame": 100,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0,
+      "transition": {
+        "meanRGB": 0.23396990740740742,
+        "p95MaxRGB": 2,
+        "shareOver8": 0.007430555555555556
+      }
+    },
+    {
+      "frame": 101,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 102,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 103,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 104,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 105,
+      "triangles": 25408,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 106,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0,
+      "transition": {
+        "meanRGB": 0,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      }
+    },
+    {
+      "frame": 107,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 108,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 109,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 110,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 111,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 112,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 113,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 114,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 115,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 116,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 117,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 118,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    },
+    {
+      "frame": 119,
+      "triangles": 23936,
+      "meanRGB": 0,
+      "p95MaxRGB": 0,
+      "shareOver8": 0
+    }
+  ]
+}

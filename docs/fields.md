@@ -135,3 +135,45 @@ export rock to "stone.glb"
 - Each subdivision splits each triangle into four by linear interpolation. Use 0–4 rounds. The mesh can have at most 131,072 final triangles, with 4,096 per named part. The evaluator charges for the number of triangles and field instructions. Each call accepts up to 96 shared field instructions. Keep `amount` within ±1,000 m and respect the normal mesh size limits.
 - Corners sharing a position move together, even across material boundaries and UV seams. Offsets from different UVs at a seam are averaged by corner angle. Both UV sets survive and the result includes the new positions in GLB exports. Stored normals and tangents are discarded. Apply `.smooth()` for continuous shading.
 - Deform before adding a skin, morph targets or waves. Keep the shift small relative to the local curvature and triangle size. Exact collapses are diagnosed. The operation does not detect self-intersections or inverted faces.
+
+## Terrain from a function
+
+[Switchback](examples/switchback.rg) follows a valley through sixteen independently drawn tiles. The same `Field` expression supplies the elevation grid and the colors of the rock. Move the meander or change the noise seed and both update.
+
+```riffglass excerpt=examples/switchback.rg
+const brook = v.scale(1.1, -0.1).wave().scale(0.39, 0.31)
+const sides = u.subtract(brook).abs().smoothstep(0.02, 0.28)
+const cliffs = ridge.scale(-0.62, 0.77).add(rock.scale(2.1))
+const exitBank = v.scale(-1, 0.12).smoothstep(0, 0.12)
+const y = sides.mix(fieldValue(1), exitBank).multiply(cliffs).add(v.scale(0.09))
+const land = y.heightField(48m, 64m, 11m, 129, 129)
+```
+
+`pattern.heightField(width, depth, height, columns = 65, rows = 65, time = 0s)` samples a scalar at each vertex and stores the clamped 0–1 value as a 32-bit float. Multiply by the signed `height` to get elevation. This path preserves a 3 mm difference across a 30 m range [in the precision test](../test/terrain.test.mjs). The [image form](language.md) reads sRGB byte values. Both produce a `HeightField` and share the same mesh, query and [walker](collision.md#walking-on-terrain) operations.
+
+Each axis takes 2–512 vertices. Both endpoints are present. `u` runs from 0 to 1 along X and `v` along Z. `x` and `z` are metres from the field centre before translation, `y` is zero, the normal is up and `facing` is one. The time input is fixed when you build the grid. Put the grid in a constant so game ticks can reuse it.
+
+### Vary detail without opening cracks
+
+`land.patch(column, row, across, along, stride = 1)` returns a mesh in field coordinates. Start at a zero-based vertex and count **cells** across and along. A 129 × 129 grid therefore has 128 × 128 cells. At stride one a patch uses exactly the same faces as `land.mesh()`. Every patch keeps the UV layout of the whole field.
+
+For coarser interiors, supply a stride of 2–511. Short final cells are fine. Both sides keep every original boundary vertex and its full-resolution normal, even if their strides differ. Two 32 × 32 patches can meet directly with 2,048 triangles in one and 224 in the other at stride four. Keep the full grid near the player. Collision always follows the full surface, and a coarse interior can visibly depart from it.
+
+[Object detail](scenes.md) uses camera distance to the object's origin. In `block`, shift the mesh by the negative tile centre, then place the object at that centre. This gives each tile its own distance without moving the landscape.
+
+```riffglass excerpt=examples/switchback.rg
+let pivot = land.surfaceAt(x, z).at
+let near = block(i * 32, j * 32, 1, pivot)
+let middle = block(i * 32, j * 32, 2, pivot)
+let far = block(i * 32, j * 32, 4, pivot)
+let piece = object3d("patch" + text(i + 4 * j), near, pivot)
+    .withDetail(26m, middle).withDetail(45m, far)
+```
+
+Render one view from the repository root with dependencies installed.
+
+```sh
+node bin/riffglass.mjs init valley --template stage
+cp docs/examples/switchback.rg valley/main.rg
+node bin/riffglass.mjs render Switchback --project valley --frame 40 --preset proxy
+```

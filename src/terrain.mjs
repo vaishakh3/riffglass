@@ -2,6 +2,7 @@
 // A texture may drive several landscapes. Decode once, without putting a second copy in a game or a take.
 const samples = new WeakMap();
 function levels(image) {
+  if (image.heights) return image.heights;
   if (!samples.has(image)) {
     const bytes = atob(image.rgba);
     const values = new Float64Array(image.width * image.height);
@@ -12,6 +13,23 @@ function levels(image) {
     samples.set(image, values);
   }
   return samples.get(image);
+}
+
+// Evaluate at the vertices, including both ends. Texture bakes use pixel
+// centres and sRGB encoding, neither of which belongs in a height sample.
+export function fieldGrid(read, columns, rows, width, depth, time) {
+  const heights = new Float32Array(columns * rows);
+  const normal = [0, 1, 0], position = [0, 0, 0];
+  for (let row = 0; row < rows; row++) {
+    const v = row / (rows - 1);
+    position[2] = (v - 0.5) * depth;
+    for (let col = 0; col < columns; col++) {
+      const u = col / (columns - 1);
+      position[0] = (u - 0.5) * width;
+      heights[row * columns + col] = read(u, v, time, position, normal).color[0];
+    }
+  }
+  return { width: columns, height: rows, heights };
 }
 
 // Use the same diagonal as the mesh, including on the last row and column. Bilinear interpolation
@@ -207,11 +225,15 @@ export function terrainRay(field, from, to, charge) {
   return hit;
 }
 
-export function terrainMesh({ image, width, depth, height, origin = center }, solid, color) {
+export function terrainMesh({ image, width, depth, height, origin = center }, solid, color, patch) {
   const data = levels(image);
   const [across, along] = [image.width - 1, image.height - 1];
-  // Keep two rows. A vertex shared across a part boundary has the same normal on both sides.
-  const line = row => Array.from({ length: image.width }, (_, column) => {
+  const [leftEdge, topEdge, cellsX, cellsZ, stride] = patch ?? [0, 0, across, along, 1];
+  const rightEdge = leftEdge + cellsX, bottomEdge = topEdge + cellsZ;
+  const columns = Math.ceil(cellsX / stride);
+  // Always sample gradients from the full field, including neighbors on
+  // the other side of a patch border. All levels share a single UV layout.
+  function vertex(column, row) {
     const [u, v] = [column / across, row / along];
     const at = row * image.width + column;
     const [left, right] = [column > 0 ? 1 : 0, column < across ? 1 : 0];
@@ -221,7 +243,7 @@ export function terrainMesh({ image, width, depth, height, origin = center }, so
     const length = Math.hypot(nx, 1, nz);
     return { point: [origin[0] + (u - 0.5) * width, origin[1] + height * data[at], origin[2] + (v - 0.5) * depth], uv: [u, v],
       normal: [nx, 1, nz].map(value => Math.round(value / length * 1e5) / 1e5) };
-  });
+  }
   const parts = [];
   let polygons = [], uvs = [], normals = [];
   function flush() {
@@ -234,12 +256,42 @@ export function terrainMesh({ image, width, depth, height, origin = center }, so
     normals.push([a.normal, b.normal, c.normal]);
     if (polygons.length === 4096) flush();
   }
-  let top = line(0);
-  for (let row = 1; row <= along; row++) {
-    const bottom = line(row);
-    for (let x = 0; x < across; x++) {
-      face(top[x], bottom[x], top[x + 1]);
-      face(bottom[x], bottom[x + 1], top[x + 1]);
+  // Retain every boundary vertex. March the two legs of this triangle
+  // from the right-angle corner to the diagonal, splitting only along
+  // outer edges. Adjacent patches need not know one another's stride.
+  function stitch(a, b, c, col, row, vertical, horizontal) {
+    const n = Math.abs(vertical), m = Math.abs(horizontal);
+    const nextB = i => i === n ? b : vertex(col, row + i * Math.sign(vertical));
+    const nextC = j => j === m ? c : vertex(col + j * Math.sign(horizontal), row);
+    let i = 1, j = 1;
+    let p = nextB(i), q = nextC(j);
+    face(a, p, q);
+    while (i < n || j < m) {
+      if (j === m || i < n && (i + 1) * m <= (j + 1) * n) {
+        const next = nextB(++i);
+        face(p, next, q);
+        p = next;
+      } else {
+        const next = nextC(++j);
+        face(p, next, q);
+        q = next;
+      }
+    }
+  }
+  const xAt = i => Math.min(rightEdge, leftEdge + stride * i);
+  const line = row => Array.from({ length: columns + 1 }, (_, i) => vertex(xAt(i), row));
+  let top = line(topEdge);
+  for (let z = topEdge; z < bottomEdge; z += stride) {
+    const end = Math.min(bottomEdge, z + stride);
+    const bottom = line(end);
+    for (let i = 0; i < columns; i++) {
+      const x = xAt(i), next = xAt(i + 1);
+      if (stride > 1 && (!i || z === topEdge)) {
+        stitch(top[i], bottom[i], top[i + 1], x, z, i ? 1 : end - z, z === topEdge ? next - x : 1);
+      } else face(top[i], bottom[i], top[i + 1]);
+      if (stride > 1 && (next === rightEdge || end === bottomEdge)) {
+        stitch(bottom[i + 1], top[i + 1], bottom[i], next, end, next === rightEdge ? z - end : -1, end === bottomEdge ? x - next : -1);
+      } else face(bottom[i], bottom[i + 1], top[i + 1]);
     }
     top = bottom;
   }
