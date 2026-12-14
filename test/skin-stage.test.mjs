@@ -70,6 +70,44 @@ function study() {
   return (time, id = 'set') => core.sampleScene(evaluator.evaluate('test.rg#' + id), core.decimal(time));
 }
 
+// Reconstruct the exact corner stream including the sign of zero, float32
+// normals and every material field, independently of raster precision.
+function corners({ vertices, indices, stride }) {
+  const words = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.length);
+  const result = new Uint32Array(indices.length * stride);
+  for (let i = 0; i < indices.length; i++) {
+    const start = indices[i] * stride;
+    assert.ok(start + stride <= words.length);
+    result.set(words.subarray(start, start + stride), i * stride);
+  }
+  return Buffer.from(result.buffer);
+}
+
+function offsetScene() {
+  const scene = study()(0, 'compact');
+  // An odd index count exercises both mapped-buffer padding and the
+  // firstIndex offsets of subsequent opaque and transparent passes.
+  const mesh = scene.objects[0].mesh;
+  mesh.unshift({
+    kind: 'solid', size: [0.8, 0.8, 0.01], color: '#a32c41', center: [0, 0, 0],
+    polygons: [[[-0.4, 0, 0], [0.4, 0, 0], [0, 0.8, 0]]], material: mesh[0].material,
+  });
+  return scene;
+}
+
+test('index compaction preserves every attribute bit, triangle order and draw range', () => {
+  for (const { mesh } of offsetScene().objects) {
+    const packed = graphics.drawBuffers(mesh, false);
+    const original = graphics.stageGeometry(mesh);
+    assert.ok(packed.indices instanceof Uint16Array);
+    assert.equal(packed.stride, original.stride);
+    assert.equal(packed.solid, original.solid);
+    assert.equal(packed.shadowSolid, original.shadowSolid);
+    assert.deepEqual(packed.ranges, original.ranges);
+    assert.ok(corners(packed).equals(corners(original)));
+  }
+});
+
 test('narrow indices reserve WebGL primitive restart and leave simulation storage uint32', () => {
   const mesh = study()(0).objects.at(-1).mesh;
   const ordinary = graphics.drawBuffers(mesh, false);
@@ -201,17 +239,11 @@ for (const backend of ['webgl', 'webgpu']) {
     { skip: !chrome, timeout: 120000 }, async t => {
       const page = await stagePage(t, backend);
       if (!page) return;
-      const scene = study()(0, 'compact');
+      const scene = offsetScene();
       const photos = await page.evaluate(async scene => {
         const renderer = await window.renderer;
         const graphics = window.testGraphics;
         const compact = graphics.drawBuffers;
-        // An odd number of indices needs padding at mapped WebGPU buffer creation.
-        const part = scene.objects[0].mesh[0];
-        scene.objects[0].mesh.unshift({
-          kind: 'solid', size: [0.8, 0.8, 0.01], color: '#a32c41', center: [0, 0, 0],
-          polygons: [[[-0.4, 0, 0], [0.4, 0, 0], [0, 0.8, 0]]], material: part.material,
-        });
         const observed = [];
         graphics.drawBuffers = (...args) => {
           const data = compact(...args);
@@ -229,7 +261,23 @@ for (const backend of ['webgl', 'webgpu']) {
       assert.ok(a.stats.geometryBytes < b.stats.geometryBytes);
       assert.equal(a.stats.triangles, b.stats.triangles);
       assert.ok(a.stats.triangles > 500);
-      assert.equal(a.png, b.png);
+      // Metal can round interpolated fragments differently after changing
+      // the index format. Check decoded channels and keep the exact attribute
+      // proof above. Blank pixels, shifted edges and alpha changes must fail.
+      const left = decodeStill(Buffer.from(a.png, 'base64'), width).pixels;
+      const right = decodeStill(Buffer.from(b.png, 'base64'), width).pixels;
+      const delta = pictureDifference(left, right);
+      let peak = 0, changed = 0;
+      for (let i = 0; i < left.length; i += 4) {
+        const d = Math.max(...[0, 1, 2].map(c => Math.abs(left[i + c] - right[i + c])));
+        if (d) changed++;
+        peak = Math.max(peak, d);
+        assert.equal(left[i + 3], right[i + 3], 'alpha at pixel ' + i / 4);
+      }
+      const report = JSON.stringify({ ...delta, peak, changed });
+      t.diagnostic(report);
+      assert.ok(peak <= 4 && delta.meanRGB <= 0.01 && changed <= width * height * 0.005, report);
+      if (backend !== 'webgpu' || process.platform !== 'darwin') assert.equal(changed, 0, report);
       t.diagnostic(`${a.stats.geometryBytes} vs ${b.stats.geometryBytes} bytes`);
     });
 
