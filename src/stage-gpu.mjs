@@ -527,7 +527,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const group = device.createBindGroup({ layout, entries });
     return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, linearFilter, isotropic, glass: Boolean(glass),
-      coated: Boolean(range.clearcoat), noShadow: range.noShadow,
+      coated: Boolean(range.clearcoat), noShadow: range.noShadow, doubleSided: Boolean(range.doubleSided),
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
@@ -546,7 +546,9 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
     const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * (compact ? 544 : 496) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
-    const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes: ranges.filter(range => range.pane),
+    const panes = ranges.filter(range => range.pane);
+    const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes,
+      depthSpans: graphics.paneSpans(panes),
       shape: { textured, tangentData, channelData, skinned, compact, vertexColors: Boolean(data.vertexColors),
         dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
         matte: !mesh.some(part => part.material),
@@ -611,6 +613,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const glass = !capture && range?.glass;
     const veil = shadow && Boolean(range);
     const pane = Boolean(!shadow && range?.pane);
+    const doubleSided = Boolean(!shadow && range?.doubleSided);
     const filtered = Boolean((sunMaps.veiled || lampMaps.veiled) && !pane && !shadow);
     const localShadows = lampMaps.size > 1;
     const fogged = Boolean(light?.fog), toned = Boolean(light?.tone && light.tone !== 'none');
@@ -620,8 +623,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const { layout, shape, spinning } = entry;
     const submerged = Boolean(light?.water && !shadow);
     const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
-      shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+      shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
+    const key = [doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
@@ -629,7 +632,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     } else {
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
       const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
-      const code = shader({ ...shape, medium, panelProgram, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const code = shader({ ...shape, medium, panelProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -638,7 +641,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         ...((!shadow || veil || shadow === 'local') && { fragment: { module, entryPoint: cover ? 'cover' : 'fs',
           targets: shadow && !veil ? [] : [{ format: veil ? 'r8unorm' : raw ? hdr : format,
             ...(cover ? { writeMask: 0 } : pane ? { blend } : {}) }] } }),
-        primitive: { topology: 'triangle-list', cullMode: shadow ? 'none' : 'back', frontFace: capture === 'reflection' ? 'cw' : 'ccw' },
+        primitive: { topology: 'triangle-list', cullMode: shadow || doubleSided ? 'none' : 'back', frontFace: capture === 'reflection' ? 'cw' : 'ccw' },
         depthStencil: { format: depth, depthCompare: pane ? 'less-equal' : 'less', depthWriteEnabled: !pane || cover },
         multisample: { count: shadow || capture ? 1 : samples },
       });
@@ -897,11 +900,12 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     // firstInstance selects a pose from the same immutable visible buffer.
     for (const { group: { entry, visible }, place } of panes.sort((a, b) => b.ahead - a.ahead)) {
       bindMesh(pass, entry, visible);
-      const first = entry.panes[0];
-      pass.setPipeline(pipeline(entry, first, light, false, capture, true));
-      pass.setBindGroup(1, first.group);
-      pass.drawIndexed(entry.count - entry.solid, 1, entry.solid, 0, place);
-      stats.draws++;
+      for (const { range, count } of entry.depthSpans) {
+        pass.setPipeline(pipeline(entry, range, light, false, capture, true));
+        pass.setBindGroup(1, range.group);
+        pass.drawIndexed(count, 1, range.offset, 0, place);
+        stats.draws++;
+      }
       for (const range of entry.panes) {
         pass.setPipeline(pipeline(entry, range, light, false, capture));
         pass.setBindGroup(1, range.group);

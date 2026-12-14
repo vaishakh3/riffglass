@@ -270,6 +270,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     uniform highp sampler2D spotVeil;
     uniform int veiled;
     uniform bool varyingNormals;
+    const bool twoSides = false;
     uniform bool vertexLight;
     // One entry for each spot that casts shadows. Their depths share one texture, in a grid of spotGrid by spotGrid.
     uniform vec3 spotAt[16];
@@ -645,7 +646,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       vec2 wx = dFdx(worldPoint.xz), wy = dFdy(worldPoint.xz);
       if (!lit) {
         vec3 tint = textured ? toSRGB(mapColor(read(materialMap, sx, sy).rgb) * toLinear(baseTint)) : baseTint;
-        color = vec4(tint * lighting, opacity);
+        float level = twoSides && !gl_FrontFacing ?
+          0.48 + 0.48 * max(0.0, dot(-faceNormal, vec3(-0.34, 0.78, 0.49))) : lighting;
+        color = vec4(tint * level, opacity);
         return;
       }
       if (vertexLight) {
@@ -684,6 +687,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         }
       }
       vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
+      // Flip the completed tangent frame as a unit, including imported
+      // tangents. The clearcoat follows the unperturbed surface.
+      float side = twoSides && !gl_FrontFacing ? -1.0 : 1.0;
+      n *= side;
+      plain *= side;
       vec2 factors = surfaceValues.xy;
       vec3 emission = glowLight;
       // FIELD_APPLY
@@ -718,6 +726,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec3 geometric = cross(dFdx(worldPoint), dFdy(worldPoint));
         if (dot(geometric, geometric) > 0.0) flatNormal = normalize(geometric) * (dot(geometric, faceNormal) < 0.0 ? -1.0 : 1.0);
       }
+      flatNormal *= side;
       float edgeOn = dot(flatNormal, toSun);
       float sunlit = shadowed && (cosine > 0.0 || (coat.x > 0.0 && dot(plain, toSun) > 0.0)) && edgeOn > 0.0 ? 1.0 - shadows * min(1.0, edgeOn * 5.0) * (1.0 - sunShare(coveredPoint, flatNormal)) : 1.0;
       if (glassy == 3 && lensSize > 0.0 && worldPoint.y < mirrorLevel) {
@@ -847,7 +856,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float reaching = lampShare(i, toLamp, distance);
         float outer = coat.x > 0.0 ? dot(plain, toLamp) : 0.0;
         if (reaching > 0.0 && (lampCosine > 0.0 || outer > 0.0)) {
-          float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal);
+          float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal * side);
           if (lampCosine > 0.0) {
             vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
             if (matte) result += albedo * lampLit;
@@ -1100,7 +1109,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     let variant = variants.get(key);
     if (!variant) {
       const vertexLight = lit && !used.water && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
-        !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
+        !used.doubleSided && !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
         .replace('uniform bool raw;', `const bool raw = ${raw};`)
@@ -1135,6 +1144,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('if (jointBase > 0.0) {', used.compact ? '{' : '$&')
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
+        .replace('const bool twoSides = false;', used.doubleSided ? 'const bool twoSides = true;' : '$&')
         .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
         // Only painted scenes need a smooth varying. Transfer to sRGB
         // after perspective interpolation, including on unlit stages.
@@ -1762,12 +1772,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const fieldPrograms = new Set();
     const used = { water: Boolean(light?.water), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
-      material: false, normals: false, transparent: false, transmission: false, veils };
+      material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
       used.normals ||= normals;
       for (const range of ranges) {
         if (light && range.fields) fieldPrograms.add(range.fields);
+        used.doubleSided ||= Boolean(range.doubleSided);
         used.transparent ||= Boolean(range.opacity);
         used.transmission ||= Boolean(light && !capture && range.glass);
         used.texture ||= Boolean(range.texture);
@@ -2136,16 +2147,26 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.bindTexture(gl.TEXTURE_2D, mirrorTarget.texture);
       gl.activeTexture(gl.TEXTURE0);
     }
+    let openFaces = false;
+    function drawSides(range) {
+      const both = Boolean(range?.doubleSided);
+      if (both === openFaces) return;
+      if (both) gl.disable(gl.CULL_FACE);
+      else gl.enable(gl.CULL_FACE);
+      openFaces = both;
+    }
     for (const [{ vao, ranges }, count] of batches) {
       gl.bindVertexArray(vao);
       for (const range of ranges) {
         if (range.opacity) continue;
+        if (used.doubleSided) drawSides(range);
         prepare(range);
         gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
         triangles += range.count / 3 * count;
         calls++;
       }
     }
+    if (openFaces) drawSides();
     if (light?.image?.shown && !glow && !capture) {
       // The shown sky image, at the farthest depth: only pixels that no solid surface covers are shaded.
       const [backdrop, names] = backdropPass();
@@ -2203,14 +2224,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           gl.bindVertexArray(vao);
           current = batch;
           current.seen ??= ranges.filter(range => range.opacity);
+          current.depthSpans ??= graphics.paneSpans(current.seen);
           current.places ??= new Map(poses.map((pose, place) => [pose, place]));
         }
         pointInstances(current[0], current.places.get(object));
         const seen = current.seen;
         gl.uniform1f(uniforms.opacity, 0);
-        gl.drawElementsInstanced(gl.TRIANGLES, seen.at(-1).offset + seen.at(-1).count - seen[0].offset, gl.UNSIGNED_INT, seen[0].offset * 4, 1);
-        calls++;
+        for (const { range, count } of current.depthSpans) {
+          if (used.doubleSided) drawSides(range);
+          gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, range.offset * 4, 1);
+          calls++;
+        }
         for (const range of seen) {
+          if (used.doubleSided) drawSides(range);
           if (range !== prepared) prepare(prepared = range);
           else gl.uniform1f(uniforms.opacity, opacityOf(range));
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
@@ -2222,6 +2248,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.depthFunc(gl.LESS);
       gl.disable(gl.BLEND);
     }
+    if (openFaces) drawSides();
     if (capture) gl.frontFace(gl.CCW);
     if (mirrored || used.transmission) {
       // The picture leaves its unit, so the next frame can draw into it.

@@ -298,6 +298,7 @@ function validWater({ waves, walls, mirror, skin, normalMap, shapes, kind }) {
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
+    (part.doubleSided === undefined || part.doubleSided === true) &&
     (part.noShadow === undefined || part.noShadow === true) &&
     (part.quantization === undefined || part.quantization && [8, 16].includes(part.quantization.normalBits) &&
       Number.isFinite(part.quantization.tolerance) && part.quantization.tolerance > 0 && part.quantization.tolerance <= 1) &&

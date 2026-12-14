@@ -849,6 +849,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
   };
 
+  function flipNormal(v) {
+    for (let i = 0; i < 3; i++) v[i] = -v[i];
+  }
+
   function meshLayer(items, mesh, position, project, yaw = 0, camera, tint) {
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
@@ -858,7 +862,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const world = face.points.map(([x, y, z]) => [
           x * cos + z * sin + position[0], y + position[1], z * cos - x * sin + position[2],
         ]);
-        if (camera && dot(normal, minus(camera, world[0])) <= 0) continue;
+        if (camera && dot(normal, minus(camera, world[0])) <= 0) {
+          if (!part.doubleSided) continue;
+          flipNormal(normal);
+        }
         if (face.uvs || face.colors) world.forEach((point, index) => {
           point.push(...(face.uvs?.[index] ?? [0, 0]));
           if (face.colors) point.push(...face.colors[index]);
@@ -1511,6 +1518,19 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     };
   }
 
+  // Nearest-surface transparency prepass. Adjacent translucent
+  // materials can share one depth draw only if their culling agrees.
+  function paneSpans(ranges) {
+    const spans = [];
+    for (const range of ranges) {
+      const last = spans.at(-1);
+      if (last && last.range.doubleSided === range.doubleSided && last.range.offset + last.count === range.offset) {
+        last.count += range.count;
+      } else spans.push({ range, count: range.count });
+    }
+    return spans;
+  }
+
   function stageGeometry(mesh, indexed = false, skinned = false) {
     const vertices = [];
     const indices = [];
@@ -1529,13 +1549,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const strength = part.normalMap ? part.normalScale : 0;
       const { clearcoat, clearcoatRoughness, glass } = part.material ?? {};
       const opacity = part.opacity ?? (glass ? 1 : undefined);
-      if (!range || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
+      if (!range || range.doubleSided !== part.doubleSided || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.filter?.taps !== part.filter?.taps || range.filter?.linear !== part.filter?.linear
         || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), filter: part.filter, repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = opacity;
+        if (part.doubleSided) range.doubleSided = true;
         if (opacity && part.noShadow) range.noShadow = true;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
       }
@@ -2030,7 +2051,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       for (const part of object.mesh) for (const face of faces(part)) {
         const normal = rotate(face.normal);
         const world = face.points.map(point => rotate(point).map((value, axis) => value * object.scale + object.position[axis]));
-        if (perspective ? dot(normal, minus(eye, world[0])) <= 0 : dot(normal, forward) >= 0) continue;
+        const back = perspective ? dot(normal, minus(eye, world[0])) <= 0 : dot(normal, forward) >= 0;
+        if (back && !part.doubleSided) continue;
         const view = world.map((point, index) => {
           const offset = minus(point, eye);
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
@@ -2055,10 +2077,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           }
           return point;
         });
+        // Preserve the original tangent frame in the varyings. Only
+        // the light-facing normal and its perturbed result change sign.
+        if (back) flipNormal(normal);
         if (lit) {
           const record = records.length;
           records.push({
-            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
+            albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, back, opacity: part.opacity ?? 1,
             field: part.fields && fields.forPart(part), surface: part.material, scale: object.scale, glow: part.material && emitted(part.material),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
@@ -2229,6 +2254,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
+      if (record.back) flipNormal(normal);
       let { surface, glow } = record;
       if (record.field) {
         const sample = record.field(varying[index * 5 + 3], varying[index * 5 + 4], scene.fieldTime, point, normal, dot(normal, toEye));
@@ -2240,7 +2266,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const coatNormal = (lit.water || record.surface?.clearcoat) && record.relief ? normal.slice() : normal;
       if (record.relief) {
         selectMap('normalMap', record.relief.map, record.relief.repeat);
+        if (record.back) flipNormal(normal);
         bend(normal, record.relief, u, v, lod, record.part.tangents && basis.subarray(index * 4, index * 4 + 4));
+        if (record.back) flipNormal(normal);
       }
       // A face turned from the sun whose smoothed normal still catches it lies where the lit side ends: the smoothing
       // dims it there, and its own shadow would only cut that into facets.
@@ -3379,6 +3407,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

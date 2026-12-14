@@ -320,6 +320,7 @@ export const meshMethods = {
     parameter('distance', 'Length', 1), parameter('amount', 'Float', 1), parameter('dispersion', 'Float', 0),
   ], result: 'Mesh' },
   clearcoat: { params: [parameter('amount', 'Float', 1), parameter('roughness', 'Float', 0.1)], result: 'Mesh' },
+  doubleSided: { params: [parameter('enabled', 'Bool', true)], result: 'Mesh' },
   castsShadow: { params: [parameter('enabled', 'Bool')], result: 'Mesh' },
   opacity: { params: [parameter('amount', 'Float')], result: 'Mesh' },
   opacityPart: { params: [parameter('key', 'String'), parameter('amount', 'Float')], result: 'Mesh' },

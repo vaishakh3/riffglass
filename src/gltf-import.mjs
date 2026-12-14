@@ -754,6 +754,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         if ((triangles += polygons.length) > glbTriangleLimit) fail(`An imported mesh can have up to ${glbTriangleLimit} triangles.`);
         if (!polygons.length) continue;
         const material = primitive.material === undefined ? {} : index(primitive.material, materials, 'material') ?? {};
+        const { doubleSided } = material;
+        if (doubleSided !== undefined && typeof doubleSided !== 'boolean') fail('A GLB material needs a boolean doubleSided value.');
         const pbr = material.pbrMetallicRoughness ?? {};
         const factor = (value, fallback) => value === undefined ? fallback :
           Number.isFinite(value) && value >= 0 && value <= 1 ? value : fail('A GLB material factor is outside 0 to 1.');
@@ -845,11 +847,11 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           }
         }
         const filtering = sampling(material, references);
-        const signature = JSON.stringify([hex(base), filtering, placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
+        const signature = JSON.stringify([hex(base), !!doubleSided, filtering, placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
-          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...filtering, ...(!plain && { material: surface }), ...(opacity && { opacity }),
+          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...filtering, ...(doubleSided && { doubleSided }), ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(uvs1 && { uvs1: uvs1.slice(at, at + partTriangles) }), ...(Object.keys(placements).length && { placements }),
             ...(colors && { colors: colors.slice(at, at + partTriangles) }),

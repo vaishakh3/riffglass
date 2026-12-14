@@ -45,6 +45,17 @@ test('opens a project, lists its targets, and hands over a model as triangles gr
   assert.throws(() => api.openProject(root), error => error instanceof api.Diagnostic && error.code === 'RG206');
 });
 
+test('a surface group can show the back of a thin material without extra triangles', t => {
+  const root = project(t);
+  writeFileSync(join(root, 'main.rg'), `
+const panel = sheet(1m, 1m, 1, 1)
+const Model = merge([panel, panel.doubleSided().at(1m, 0m, 0m)])
+export Model to "model.glb"
+`);
+  const { groups } = api.openProject(root).mesh('Model');
+  assert.deepEqual(groups.map(g => [g.doubleSided, g.indices.length]), [[undefined, 6], [true, 6]]);
+});
+
 test('mesh exposes normalized vertex color data without retaining edits to the returned buffer', t => {
   const root = project(t);
   writeFileSync(join(root, 'main.rg'), `

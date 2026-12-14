@@ -11,6 +11,7 @@ A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. 
 | Kept | Dropped or changed |
 | --- | --- |
 | By default, triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
+| `mesh.doubleSided()` as glTF `material.doubleSided` | Keeps the original triangle count. |
 | Flat normals, or shared normals after `mesh.smooth()`; tangents on a mesh with a normal map | |
 | UVs on textured or unwrapped primitives, including a second set from `unwrapShade()` or an imported asset. Individual images can select a set and carry their own `KHR_texture_transform`. | Vertex colors |
 | [Vertex colors](fields.md#vertex-colors) as linear `COLOR_0`, normalized 16-bit unsigned `VEC4` | RGB rounds to the nearest 1/65,535. Alpha is one. Colors travel with each corner, including at UV and normal seams. |
@@ -100,6 +101,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Indexed and unindexed triangle lists with 32-bit float positions | Points, lines, strips and fans are refused. |
 | Node hierarchy, with each node's transform applied to its geometry | The hierarchy itself. The import is one flat mesh. |
 | Base-color, metallic, roughness and emissive factors | |
+| `material.doubleSided` on each primitive | Omitted or false keeps back-face culling in raster views. |
 | `KHR_materials_emissive_strength` | A multiplier of 0 to 65,504. Other values fail with RG443. |
 | `KHR_materials_transmission`, `KHR_materials_ior`, `KHR_materials_volume`, `KHR_materials_dispersion` | Scalar factors for transmitting materials within the [glass ranges](path-tracing.md#glass-and-refraction). A thin pane ignores absorption and dispersion. Opaque materials use the default index. Optional transmission and thickness maps are ignored. Required maps or a required non-default index on opaque paint fail with RG443. |
 | `KHR_materials_clearcoat` scalar amount and roughness | Clear coat strength, roughness and normal images are ignored for optional extensions. A required clear coat with images is refused with RG443. |

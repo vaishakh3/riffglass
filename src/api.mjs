@@ -69,6 +69,7 @@ export function openProject(directory) {
             // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
             color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,
             ...maps(group),
+            ...(group.doubleSided && { doubleSided: true }),
             ...(placements && { placements: structuredClone(placements) }),
             ...(material?.glass && { glass: { ...material.glass } }),
             ...(material?.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),

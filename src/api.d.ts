@@ -65,6 +65,8 @@ export interface SurfaceGroup {
   part: string | null;
   /** True where the source gave no material(); metallic and roughness are then the values a GLB export writes. */
   plain: boolean;
+  /** Display both sides of each triangle. Defaults to false. */
+  doubleSided?: boolean;
   metallic: number;
   roughness: number;
   /** Strength and roughness of a dielectric top layer, when present. */

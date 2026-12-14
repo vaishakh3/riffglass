@@ -3,12 +3,12 @@ const origin = point3(0m, 0m, 0m)
 const face = disk(1.38m, 128).reflecting(1.2px).rotate(90deg, 0deg, 0deg)
 const rim = torus(1.43m, 0.064m, 128, 14).smooth().paint("#ffd59a").material(0.91, 0.22)
     .rotate(90deg, 0deg, 0deg)
-// The normal of a disk points up. Turn a second disk over so we can
-// also see the underside of the band in the mirror.
-const band = disk(0.86m, 128, inner = 0.823m).paint("#ffc278").material(0.45, 0.25, "#ff862d", 1.6)
+// The mirror sees the underside of the band.
+const band = disk(0.86m, 128, inner = 0.823m).doubleSided()
+    .paint("#ffc278").material(0.45, 0.25, "#ff862d", 1.6)
 const moon = merge([
     sphere(0.54m, 72).smooth().paint("#ea4d19").material(0.26, 0.24),
-    merge([band, band.rotate(180deg, 0deg, 0deg)]).rotate(42deg, 0deg, -16deg)
+    band.rotate(42deg, 0deg, -16deg)
 ])
 const pivot = point3(-0.8m, 0m, 0m)
 const view = perspective(point3(0m, 0m, 6.16m), origin, 37deg)

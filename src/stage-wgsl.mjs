@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', panelProgram = '', vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', panelProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
 @group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
@@ -749,18 +749,22 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   return fall * f * f * (3.0 - 2.0 * f);
 }
 
-@fragment fn fs(v: Varying) -> @location(0) vec4f {
+@fragment fn fs(v: Varying${doubleSided ? ', @builtin(front_facing) showingFront: bool' : ''}) -> @location(0) vec4f {
+  let side = ${doubleSided ? 'select(-1.0, 1.0, showingFront)' : '1.0'};
   let tex = ${paint ? colorSample(0, 'v.uv') : 'vec3f(1.0)'};
   if (!${lit}) {
     let color = ${vertexColors ? 'srgb(' + baseColor + ' * tex)' : paint ? 'srgb(linear(' + baseColor + ') * tex)' : baseColor};
-    ${faceted && !compact ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
+    ${faceted && !compact ? doubleSided ?
+      'let flatLight = 0.48 + 0.48 * max(0.0, dot(v.normal * side, vec3f(-0.34, 0.78, 0.49)));' :
+      'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
     let flatLight = 0.48 + 0.48 * max(0.0, dot(face, vec3f(-0.34, 0.78, 0.49)));`}
     return vec4f(color * flatLight, material.finish.y);
   }
   ${medium ? `let sampleAt = waterPoint(v.point, v.projected.xy);
   let sightLine = select(-frame.forward.xyz, normalize(frame.eye.xyz - sampleAt), frame.eye.w > 0.0);
   let rayDepth = dot(sampleAt - frame.eye.xyz, frame.forward.xyz);` : ''}
-  let axis = normalize(v.normal);
+  let original = normalize(v.normal);
+  let axis = original * side;
   let toEye = select(-frame.forward.xyz, normalize(frame.eye.xyz - v.point), frame.eye.w > 0.0);
   var albedo = ${baseColor} * tex;
   var factors = ${compact ? 'vec2f(material.paint.w, material.glow.w)' : 'v.surface.xy'};
@@ -772,7 +776,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let separate = material.layoutUv.w > 0.0;
   ${normals && !drift ? `let normalUv = ${coords('normalSurface.xy')};
   let relief = ${sample(1, 'normalUv * material.layoutUv.z')};
-  let n = mappedNormal(v, axis, normalUv, relief);` : 'let n = axis;'}
+  let n = mappedNormal(v, original, normalUv, relief) * side;` : 'let n = axis;'}
   ${surface ? 'factors *= ' + sample(2, coords('normalSurface.zw')) + '.bg;' : ''}
   ${glow ? 'emission *= ' + colorSample(3, coords('glowShade.xy')) + ';' : ''}
   let seen = ${shade ? sample(4, coords('glowShade.zw')) + '.r' : '1.0'};
@@ -788,7 +792,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let toView = transpose(mat3x3f(frame.right.xyz, frame.up.xyz, frame.forward.xyz));
   let d = max(abs(toView * dpdx(axis)), abs(toView * dpdy(axis)));
   let curve = max(d.x, max(d.y, d.z));
-  ${shadowed ? `var normal = v.axis;
+  ${shadowed ? `var normal = v.axis * side;
   ${faceted ? '' : `let geometric = cross(dpdx(v.point), dpdy(v.point));
   if (dot(geometric, geometric) > 0.0) { normal = normalize(geometric) * select(1.0, -1.0, dot(geometric, normal) < 0.0); }`}
   let edge = dot(normal, toSun);
@@ -850,7 +854,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let front = dot(axis, toward);
     let share = attending(lamp, toward, lengthToLamp);
     if (share <= 0.0 || (cosine <= 0.0 && (coat <= 0.0 || front <= 0.0))) { continue; }
-    let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis)' : ''};
+    let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis * side)' : ''};
     if (cosine > 0.0) {
       if (isMatte) { result += albedo * light * cosine; }
       else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain) * light * cosine; }
