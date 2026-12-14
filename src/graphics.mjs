@@ -1,6 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -2848,6 +2848,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   function surfaceShader(light, covers = [], tracing = false, clock) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
     const water = light.water && underwater.prepare(light, clock, linear, sun);
+    const panel = !tracing && light.panels?.length && panels.prepare(light.panels, linear);
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
     // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
     const ground = light.ground && rgba(light.ground).slice(0, 3).map(code => linear[code] * light.skyStrength);
@@ -2982,6 +2983,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const above = 0.5 + 0.5 * normal[1];
         if (image) skyAt(matteSky, normal[0], normal[1], normal[2], -1);
         color = albedo.map((value, channel) => value * ((image ? matteSky[channel] : skyFrom(channel, above)) * open + directSun[channel] * facing));
+        if (panel) panel(color, point, normal, toEye, albedo);
         for (const lamp of lamps) {
           const share = lampLight(lamp, point) * Math.max(0, dot(normal, toLamp));
           if (share > 0) for (let channel = 0; channel < 3; channel++) color[channel] += albedo[channel] * lamp.light[channel] * share;
@@ -3071,6 +3073,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         for (const lamp of lamps) {
           const reaching = lampLight(lamp, point);
           if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
+        }
+        if (panel) {
+          panel(color, point, normal, toEye, albedo.map(v => v * matte), base, roughness);
+          if (coat) panel(coatLight, point, coatNormal, toEye, undefined, [0.04, 0.04, 0.04], coatRough);
         }
         if (coat) {
           const edge = 2 ** ((-5.55473 * coatView - 6.98316) * coatView);
@@ -3184,6 +3190,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

@@ -72,7 +72,9 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   // Three sun maps and up to four spots + two six-sided lamp views.
   const maxLampViews = 16;
   const seaOffset = 59 * 4 + maxLampViews * 16;
-  const globals = new Float32Array(seaOffset + 12);
+  const panelOffset = seaOffset + 12;
+  const globals = new Float32Array(panelOffset + 4 * 16);
+  let panelTable;
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
   const constant = (slot, buffer) => binding(slot, { buffer });
@@ -97,6 +99,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     { binding: 13, visibility: F, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
     { binding: 14, visibility: F, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
     { binding: 15, visibility: F, texture: { viewDimension: '2d-array' } },
+    { binding: 17, visibility: F, buffer: {} },
   ];
   // Keep the sky and bloom composite independent of the stage maps.
   // The portable limit is sixteen sampled textures per fragment stage.
@@ -342,7 +345,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       binding(10, (refracted ?? reflective).createView()),
       binding(11, array(reflections ?? reflective)), constant(12, lens),
       binding(13, array(lampMaps.solid)), binding(14, array(lampMaps.panes ?? lampMaps.solid)),
-      binding(15, array(lampMaps.pass ?? clearVeil)), constant(16, palette),
+      binding(15, array(lampMaps.pass ?? clearVeil)), constant(16, palette), constant(17, panelTable ?? camera),
     ];
     frameGroup = device.createBindGroup({ layout: mainLayout, entries });
     if (!skyGroup || currentSky !== sky) {
@@ -400,6 +403,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       f.set([level, clear, lens?.top ?? level, lens?.size ?? 0], 228);
       if (lens?.size) f.set([lens.x, lens.z, lens.width, lens.depth], 232);
     }
+    if (light?.panels?.length) f.set(graphics.panels.uniforms(light.panels, graphics.linear), panelOffset);
     if (light?.water) f.set(graphics.underwater.uniforms(light, fieldTime, graphics.linear), seaOffset);
     queue.writeBuffer(camera, 0, f);
   }
@@ -570,19 +574,21 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const localShadows = lampMaps.size > 1;
     const fogged = Boolean(light?.fog), toned = Boolean(light?.tone && light.tone !== 'none');
     const lamps = light?.lamps?.length ?? 0;
+    const panels = shadow ? 0 : (light?.panels?.length ?? 0);
     const shadowed = light?.shadows > 0;
     const { layout, shape, spinning } = entry;
     const submerged = Boolean(light?.water && !shadow);
-    const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && sunMaps.layers === 1 &&
+    const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
     const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
-      Boolean(light), submerged, lamps, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
+      Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
-      const code = shader({ ...shape, medium, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
+      const code = shader({ ...shape, medium, panelProgram, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -787,6 +793,10 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
       if (visible) group.seen.push(object);
       if (casting) group.all.push(object);
+    }
+    if (!panelTable && light?.panels?.length) {
+      panelTable = buffer(graphics.panels.data(), uniform);
+      frameGroup = undefined;
     }
     frameTextures(projection?.size ?? 1, areas.length || 1, views, panorama(light?.image?.texture), veiled, glass,
       water && !capture ? pool : undefined, capture, water?.lens?.map);

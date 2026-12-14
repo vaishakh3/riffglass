@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', panelProgram = '', coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
@@ -19,6 +19,7 @@ struct Frame {
   display: vec4f, levels: array<vec4f, 5>, background: vec4f, effects: vec4f,
   water: vec4f, lens: vec4f, views: array<LampView, 16>,
   sea: vec4f, swell: vec4f, shaft: vec4f,
+  panels: array<vec4f, 16>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -589,7 +590,7 @@ fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
   return 1.0 - lamp.toward.w * (1.0 - open);
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + panelProgram + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell: vec2i, size: i32, reference: f32, i: i32) -> f32 {
@@ -833,6 +834,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
       top += direct(axis, toEye, toward, front, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * light * front;
     }
   }
+  ${panelProgram ? `result += panelLight(v.point, n, toEye, select(dull, albedo, isMatte), base, rough, !isMatte);
+  if (coat > 0.0) { top += panelLight(v.point, axis, toEye, vec3f(0.0), vec3f(0.04), coatRough, true); }` : ''}
   if (coat > 0.0) {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
   }

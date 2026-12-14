@@ -122,6 +122,14 @@ For a sun or point light, a straight shadow connection estimates the transmitted
 
 In a game or an ordinary film shot, software and WebGL take one snapshot after the opaque draw. They project the bent ray through an estimated slab, sample the picture, attenuate it and add the surface reflection. Rough glass uses a five-tap blur. This has no view of objects beyond the screen or other panes behind the glass. Shadow maps store the nearest pane's average transmitted brightness. A mirror capture uses that brightness for transparency. The [GLB format guide](formats.md) describes what travels to another engine.
 
+## Rectangular studio lights
+
+Use [`.withPanel`](scenes.md#scene-and-camera-contract) to light a product without showing a bright rectangle behind it. A narrow strip gives a line of light across polished metal. A wider source softens a cast shadow. Use an emissive mesh when you want to model a visible lamp.
+
+A panel emits from one side. It stays out of direct camera views and does not block the background or other lights. Reflected and refracted paths can see it. At each surface the tracer samples one direction within each panel's solid angle. For very small angles it samples by area and converts the density. A second estimate follows the material's scattered direction. The two use the same solid-angle density and the power heuristic, so a mirror does not receive the same energy twice. This also works with a zero indirect bounce budget.
+
+The live renderers use a clipped polygon integral for diffuse light and a linearly transformed cosine approximation for GGX reflections. Live panels do not cast shadows. See the [light transport tests](../test/panels.test.mjs) and [independent image comparison](benchmarks/README.md#rectangular-studio-lights).
+
 ## Soft sunlight
 
 Try `.pathTraced(32, sunAngle = 0.53deg)` for a clear day. Increasing the angle to 3deg softens the shadows without changing the power on a flat surface facing the sun. The penumbra grows with the distance between a prop and its shadow. To make the edge of a shadow 0.2m wide at 1m from its caster, choose 2 × arctan(0.1), about 11.42deg.

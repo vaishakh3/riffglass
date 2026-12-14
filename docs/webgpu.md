@@ -31,7 +31,7 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | --- | --- |
 | Meshes and views | Indexed instancing with three-axis transforms, perspective or orthographic cameras, bank, frustum culling, up to 4× MSAA |
 | Materials | Opaque and translucent matte and metallic-roughness surfaces, emission, clear coat, tinted glass with roughness and dispersion, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
-| Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight local lights. Four spots and two point lights may cast shadows |
+| Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight local lights. Four spots and two point lights may cast shadows. Four rectangular lights support glossy and diffuse reflections without shadows |
 | Water | A reflected camera, moving normal layers, Snell refraction, tinted depth falloff and focused lighting below waves |
 | Output | Fog and haze, exposure, HDR bloom, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 

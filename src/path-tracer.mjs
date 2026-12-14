@@ -6,11 +6,12 @@ import { rayScene } from './ray-scene.mjs';
 import { along, camera, dot, length, luminance, samples, scale, sunDisk } from './path-sampling.mjs';
 import { attenuate, crossGlass, shadowBoundary } from './path-glass.mjs';
 import { finish, materialAt, response, scatter } from './path-materials.mjs';
+import { panelLight } from './path-panels.mjs';
 import { emitters, environment, weight } from './path-lights.mjs';
 import { denoise, guideBuffer, record } from './path-filter.mjs';
 
 // Included in the video cache fingerprint and the static playground.
-export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-caustics.mjs', 'path-lights.mjs', 'path-filter.mjs', 'ray-scene.mjs', 'ray-wasm.mjs', 'ray-kernel.mjs'];
+export const pathFiles = ['path-tracer.mjs', 'path-materials.mjs', 'path-sampling.mjs', 'path-glass.mjs', 'path-caustics.mjs', 'path-lights.mjs', 'path-panels.mjs', 'path-filter.mjs', 'ray-scene.mjs', 'ray-wasm.mjs', 'ray-kernel.mjs'];
 
 const geometry = new WeakMap();
 const margin = p => 1e-7 + 1e-12 * Math.max(Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
@@ -32,6 +33,8 @@ function integrator(scene, tools, forward, sequence, total) {
   const disk = light.sunStrength > 0 && tracing.sunAngle ? sunDisk(light.toSun, tracing.sunAngle, rays.sun) : undefined;
   const focus = glass && caustics(scene, index, tools, margin, disk);
   const area = emitters(instances, tools);
+  const panels = light.panels?.filter(p => p.strength > 0).map(p => panelLight(p, tools));
+  const panelLane = (tracing.bounces + 1) * (tracing.sunAngle ? 6 : 5) + 2;
   const blockers = {}, hit = {};
   let extra;
 
@@ -97,6 +100,17 @@ function integrator(scene, tools, forward, sequence, total) {
     let depth = 0, optics;
     for (;;) {
       const distance = intersect(origin, direction, near, far, hit);
+      // A studio panel lights the scene without blocking a camera, the sky
+      // or another light. A reflected or refracted ray can still find it.
+      if (panels && (depth || optics)) for (const panel of panels) {
+        const found = panel.hit(origin, direction, near, distance);
+        if (!found) continue;
+        const medium = optics?.media.at(-1);
+        const incoming = medium ? found.radiance.slice() : found.radiance;
+        if (medium) attenuate(incoming, medium, found.distance, tools);
+        const share = previousPdf ? weight(previousPdf, found.pdf) : 1;
+        accumulate(result, throughput, incoming, undefined, share);
+      }
       if (distance === far) {
         const solar = disk?.contains(direction);
         if (!depth && !optics) {
@@ -170,7 +184,12 @@ function integrator(scene, tools, forward, sequence, total) {
           direct(result, throughput, s, p, epsilon, rays.toLamp, lamp.light, reach, Math.PI * share, undefined, optics?.media);
         }
       }
-      if (!ambient.active && !area && !disk && depth === tracing.bounces) break;
+      if (panels) for (let i = 0; i < panels.length; i++) {
+        const [u, v] = sequence.pair(panelLane + depth * panels.length + i);
+        const source = panels[i].sample(p, u, v);
+        if (source) direct(result, throughput, s, p, epsilon, source.direction, source.radiance, source.distance, 1, source.pdf);
+      }
+      if (!ambient.active && !area && !disk && !panels?.length && depth === tracing.bounces) break;
       const [whichLight, whichSky] = sequence.pair(lane);
       if (area) {
         const [a, b] = sequence.pair(lane + 1);
@@ -223,7 +242,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
   const basis = tools.cameraBasis(view);
   const total = tracing.samples * slots;
   const offset = slot * tracing.samples;
-  const sequence = samples({ ...tracing, samples: total });
+  const sequence = samples({ ...tracing, samples: total, panels: light.panels?.length });
   const primary = camera(view, basis, width, height);
   const path = integrator(scene, tools, basis.forward, sequence, total);
   const { haze, fogAmount, water } = tools.shader.rays;

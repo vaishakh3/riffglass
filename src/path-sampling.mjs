@@ -16,8 +16,8 @@ function reverse(x) {
   return ((x & 0x55555555) << 1) | ((x >>> 1) & 0x55555555);
 }
 
-export function samples({ seed, samples: count, bounces, sunAngle }) {
-  const pairs = (bounces + 1) * (sunAngle ? 6 : 5) + 2;
+export function samples({ seed, samples: count, bounces, sunAngle, panels = 0 }) {
+  const pairs = (bounces + 1) * ((sunAngle ? 6 : 5) + panels) + 2;
   const order = new Uint16Array(count * pairs);
   for (let pair = 0; pair < pairs; pair++) {
     const offset = pair * count;

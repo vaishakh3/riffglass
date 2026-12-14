@@ -372,6 +372,8 @@ export function projectService(directory) {
       ...(light && { lights: [
         { kind: 'sun', color: light.sun, shadows: Boolean(light.shadows) },
         ...(light.lamps ?? []).map(lamp => ({ kind: lamp.toward ? 'spot' : 'lamp', color: lamp.color, position: lamp.at.map(round) })),
+        ...(light.panels ?? []).map(panel => ({ kind: 'panel', color: panel.color, position: panel.at.map(round),
+          width: round(2 * Math.hypot(...panel.right)), height: round(2 * Math.hypot(...panel.up)) })),
       ] }),
     };
   }

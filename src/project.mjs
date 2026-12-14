@@ -34,10 +34,10 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs'],
+  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'wave-gpu.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
   Video: ['stage-take.mjs', 'game-input.mjs', 'artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -400,6 +400,14 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           allTextureIds.has(value.texture) && value.strength > 0 && value.strength <= (skyIds.has(value.texture) ? 4 : 16),
         exposure: value => value > 0 && value <= 64,
         tone: value => ['none', 'aces', 'neutral'].includes(value),
+        panels: value => Array.isArray(value) && value.length >= 1 && value.length <= 4 && value.every(panel => {
+          if (!panel || typeof panel !== 'object' || Object.keys(panel).sort().join() !== 'at,color,right,strength,up' ||
+              !point(panel.at) || !point(panel.right) || !point(panel.up) || !color(panel.color) ||
+              !Number.isFinite(panel.strength) || panel.strength < 0 || panel.strength > 4096) return false;
+          const w = Math.hypot(...panel.right), h = Math.hypot(...panel.up);
+          return [w, h].every(side => side >= 0.0005 - 1e-10 && side <= 500 + 1e-10) &&
+            Math.abs(panel.right.reduce((sum, v, i) => sum + v * panel.up[i], 0)) < w * h * 1e-6;
+        }),
         lamps: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(lamp => lamp && typeof lamp === 'object' &&
           Object.keys(lamp).sort().join() === (lamp.toward ? lamp.shadows === undefined ? 'angle,at,color,reach,soft,strength,toward' :
             'angle,at,color,reach,shadows,soft,strength,toward' : lamp.shadows === undefined ? 'at,color,reach,strength' : 'at,color,reach,shadows,strength') &&

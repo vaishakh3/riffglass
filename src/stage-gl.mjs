@@ -617,6 +617,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       return passed;
     }
+    // PANEL_PROGRAM
     // WATER_PROGRAM
     void finishColor(vec3 result, vec3 through) {
       // A range that ends at 0 is haze: its start is the density.
@@ -852,6 +853,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             vec3(0.0), vec3(0.04), vec3(1.0)) * lampLight[i] * (reaching * open * outer);
         }
       }
+      // PANEL_LIGHT
       if (coat.x > 0.0) {
         float edge = exp2((-5.55473 * coatView - 6.98316) * coatView);
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
@@ -1088,12 +1090,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
   const variants = new Map();
   let program;
-  let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy, fieldShader) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
+  let uniforms, panelTable;
+  function choose(lit, perspective, raw, tone, lamps, panels, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy, fieldShader) {
+    const key = [lit, perspective, raw, tone, lamps, panels, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
     let variant = variants.get(key);
     if (!variant) {
-      const vertexLight = lit && !used.water && !lamps && !imaged && !glassy && !focused && !surrounded &&
+      const vertexLight = lit && !used.water && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
         !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
@@ -1150,7 +1152,13 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           albedo *= field.color;
           factors = field.factors;
           emission = field.emission;`) : fragment;
-      const slots = fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names;
+      let slots = fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names;
+      if (panels) {
+        slots = [...slots, 'panelSource'];
+        shade = shade.replace('// PANEL_PROGRAM', graphics.panels.shader('glsl', panels))
+          .replace('// PANEL_LIGHT', `result += panelLight(worldPoint, n, toEye, dull, base, roughness, !matte);
+            if (coat.x > 0.0) coatLight += panelLight(worldPoint, plain, toEye, vec3(0.0), vec3(0.04), coatRough, true);`);
+      }
       if (used.water) shade = shade.replace('// WATER_PROGRAM', graphics.underwater.shader('glsl'))
         .replace('vec3 directSun = sunLight;', `vec3 sampleAt = waterPoint(worldPoint, gl_FragCoord.xy);
           vec3 sightLine = perspective ? normalize(eye - sampleAt) : -forward;
@@ -1159,6 +1167,18 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('// WATER_SIGHT', 'result = waterSight(result, sampleAt, sightLine, perspective ? length(eye - sampleAt) : rayDepth);');
       variant = link(fixed(vertex), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned);
       gl.useProgram(variant[0]);
+      if (panels) {
+        const index = gl.getUniformBlockIndex(variant[0], 'PanelFit');
+        if (index !== gl.INVALID_INDEX) {
+          if (!panelTable) {
+            panelTable = gl.createBuffer();
+            gl.bindBuffer(gl.UNIFORM_BUFFER, panelTable);
+            gl.bufferData(gl.UNIFORM_BUFFER, graphics.panels.data(), gl.STATIC_DRAW);
+            gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, panelTable);
+          }
+          gl.uniformBlockBinding(variant[0], index, 1);
+        }
+      }
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
       gl.uniform1i(variant[1].spotDepths, 11);
@@ -1698,8 +1718,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
     }
     const fieldShader = fieldPrograms.size ? graphics.fields.shader(fieldPrograms, 'glsl') : undefined;
-    choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
+    choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0, light?.panels?.length ?? 0,
       Boolean(sunFrame), !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
+    if (light?.panels?.length) gl.uniform4fv(uniforms.panelSource, graphics.panels.uniforms(light.panels, graphics.linear));
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
     if (used.water) {
       const values = graphics.underwater.uniforms(light, scene.fieldTime, graphics.linear);
@@ -2207,6 +2228,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     maps.clear();
     if (palette) gl.deleteTexture(palette);
     gl.deleteTexture(white);
+    if (panelTable) gl.deleteBuffer(panelTable);
     gl.deleteTexture(shine);
     for (const linked of programs) gl.deleteProgram(linked);
     discardGlare();

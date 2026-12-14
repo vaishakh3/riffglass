@@ -689,3 +689,25 @@ Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0 and −16.
 - [Game tests](../../test/pelagic-game.test.mjs) steer using directional buttons every seven ticks. All six approach orders finish inside the 18-second top tier. This demonstrates reachability for those input sequences. It does not estimate player difficulty.
 
 See [reproduction commands](../examples/pelagic/README.md#check-a-change). Capture again after changing source. The project identity in a take changes with the build.
+
+## Rectangular studio lights
+
+```sh
+npm run benchmark:panels -- build/panels
+```
+
+The [driver](../../benchmarks/panels.mjs) checks a wall under a warm rectangle, a blue source crossing the surface horizon and a narrow strip. Each rig runs on six finishes, from diffuse paint to polished metal. The wall, camera, dimensions, light transforms, incident radiance and sRGB output agree. Three.js r187 uses `MeshStandardMaterial`, `RectAreaLight` and `RectAreaLightUniformsLib`. Riffglass uses its own [GGX fit](../../scripts/fit-area.mjs) and clips the spherical polygon at the horizon. Both apply a single sample per pixel and no display tone curve. Chromium 159 used SwiftShader on Linux.
+
+The [raw report](panels.json) includes renderer profiles, comparison module hashes, the source parameters, every picture digest and the errors for each fixture. Rerunning writes all 72 PNGs. At 160 × 90, the full-frame mean absolute RGB difference between Riffglass WebGL2 and Three.js WebGL2 ranged from 0.128 to 3.969 on a 0–255 scale. Both Riffglass browser paths were within 0.003 of software on average in every picture.
+
+### Checking both engines against the lighting equation
+
+At pixel (5, 5) and every tenth pixel in both directions, a separate calculation integrates the projected Lambertian and height-correlated GGX terms over the emitter. It splits the rectangle at the horizon and around the normal projection and reflected eye direction. Increasing the Gauss–Legendre order from 10 to 20 changed the largest unrounded sRGB channel by less than 0.000001 and left every rounded byte unchanged.
+
+| 2,592 probes across 18 images | Mean absolute RGB error | p95 worst channel | Pixels over 8 |
+| --- | ---: | ---: | ---: |
+| Riffglass WebGL2 | 0.310 | 2 | 0% |
+| Riffglass WebGPU | 0.310 | 2 | 0% |
+| Three.js r187 WebGL2 | 1.399 | 9 | 5.90% |
+
+Riffglass had lower mean error on 17 finishes. Three.js was closer on the strip light with metalness 0.4 and roughness 0.45, at 0.296 against 0.368. These measurements cover direct illumination of an unoccluded plane. They leave shadow quality, complex geometry and throughput unmeasured. The [browser tests](../../test/panel-browser.test.mjs) separately check clear coat, four panels and changing a scene's lights between frames.

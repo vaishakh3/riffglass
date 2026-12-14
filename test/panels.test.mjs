@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compile } from '../src/compiler.mjs';
+import { core } from '../src/project.mjs';
+import { graphics } from '../src/artifacts.mjs';
+import { panelLight } from '../src/path-panels.mjs';
+import { dot, length } from '../src/path-sampling.mjs';
+
+const near = (a, b, tol = 1e-8) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
+const close = (a, b) => a.forEach((value, i) => near(value, b[i]));
+const panel = { at: [0, 0, 2], right: [1, 0, 0], up: [0, 1, 0], color: '#ffffff', strength: 1 };
+const white = { rgba: () => [255, 255, 255], linear: { 255: 1 } };
+const origin = [0, 0, 0];
+
+// Independent solid angle of the two triangles, from their edge vectors.
+function angle(x0, x1, y0, y1, d) {
+  const a = [x0, y0, d], b = [x1, y0, d], c = [x1, y1, d], e = [x0, y1, d];
+  const area = (x1 - x0) * (y1 - y0) * d;
+  const triangle = (a, b, c) => 2 * Math.atan2(area, length(a) * length(b) * length(c) +
+    dot(a, b) * length(c) + dot(b, c) * length(a) + dot(c, a) * length(b));
+  return triangle(a, b, c) + triangle(c, e, a);
+}
+
+test('a panel samples uniform solid angle, even off-axis, and agrees with a reflected path', () => {
+  const light = panelLight(panel, white);
+  for (const at of [origin, [0.75, -0.8, 1.99], [-2, 3, 1.6], [3, 4, -1], [2, -1, 1], [0, 0, -1e6]]) {
+    const x0 = -1 - at[0], x1 = x0 + 2, y0 = -1 - at[1], y1 = y0 + 2, d = 2 - at[2];
+    const omega = angle(x0, x1, y0, y1, d);
+    for (let i = 0; i < 128; i++) {
+      const u = (i + 0.5) / 128, v = (0.5 + i * 57 % 128) / 128;
+      const { direction, distance, pdf } = light.sample(at, u, v);
+      const x = direction[0] * distance, y = direction[1] * distance;
+      near(length(direction), 1);
+      const ray = light.hit(at, direction, 0, Infinity);
+      near(ray.pdf / pdf, 1);
+      near(ray.distance / distance, 1);
+      assert.equal(light.hit(at, direction, 0, distance * 0.99), undefined);
+      assert.equal(light.hit(at, direction, distance * 1.01, Infinity), undefined);
+      if (omega > 1e-7) {
+        near(omega * pdf, 1);
+        near(angle(x0, x, y0, y1, d) / omega, u);
+        const f = t => t / Math.hypot(d, x, t);
+        near((f(y) - f(y0)) / (f(y1) - f(y0)), v);
+      } else {
+        near((x - x0) / 2, u);
+        near((y - y0) / 2, v);
+        near(pdf * 4 * d / distance ** 3, 1);
+      }
+    }
+  }
+  assert.equal(light.sample([0, 0, 3], 0.1, 0.3), undefined);
+  assert.equal(light.hit([0, 0, 3], [0, 0, -1], 0, Infinity), undefined);
+  assert.equal(light.hit(origin, [1, 0, 0], 0, Infinity), undefined);
+});
+
+const matte = { kind: 'box', size: [8, 8, 0.05], center: [0, 0, -0.025], color: '#ffffff' };
+const dark = { toSun: [0, 0, 1], sun: '#ffffff', sunStrength: 0, sky: '#ffffff', skyStrength: 0 };
+function frame(parts, panels, traced = true) {
+  const view = { mode: 'orthographic', eye: [0, 0, 1], target: origin, size: 0.001 };
+  return { kind: 'scene3d', view, background: '#031423', light: { ...dark, panels },
+    objects: parts.map((part, i) => ({ id: String(i), mesh: [part], position: origin, scale: 1, yaw: 0 })),
+    ...(traced && { tracing: { samples: 512, seed: 212, bounces: 0, denoise: false, clamp: 0 } }) };
+}
+function pixel(scene) {
+  const target = graphics.raster(1, 1);
+  graphics.draw(target, scene);
+  return Array.from(target.pixels.slice(0, 3));
+}
+const linear = value => ((value / 255 + 0.055) / 1.055) ** 2.4;
+const expected = 4 / Math.PI / Math.sqrt(5) * Math.atan(1 / Math.sqrt(5));
+const reversed = { ...panel, up: [0, -1, 0] };
+
+test('the traced panel gives the projected Lambertian energy once, with shadows and a one-sided emission', () => {
+  near(linear(pixel(frame([matte], [panel]))[0]), expected, 0.005);
+  assert.deepEqual(pixel(frame([matte], [reversed])), [0, 0, 0]);
+  const red = { ...panel, color: '#ff0000' };
+  const fill = { ...panel, color: '#0000ff', strength: 2 };
+  const [r, g, b] = pixel(frame([matte], [red, fill]));
+  near(linear(r), expected, 0.005);
+  near(g, 0);
+  near(linear(b), 2 * expected, 0.008);
+  const shutter = { ...matte, center: [0, 0, 1.4] };
+  assert.deepEqual(pixel(frame([matte, shutter], [panel])), [0, 0, 0]);
+  // No geometry is placed in front of the lens.
+  assert.deepEqual(pixel(frame([], [{ ...reversed, at: [0, 0, 0.5] }])), [3, 20, 35]);
+});
+
+test('a polished reflection can see a softbox at the last bounce', () => {
+  const mirror = { ...matte, material: { metallic: 1, roughness: 0.045, emissive: '#000000' } };
+  const light = { ...panel, color: '#00ff00', strength: 0.4 };
+  const [r, g, b] = pixel(frame([mirror], [light]));
+  assert.deepEqual([r, b], [0, 0]);
+  near(linear(g), 0.4, 0.008);
+});
+
+const program = `
+const zero = point3(0m, 0m, 0m)
+const eye = point3(0m, 0m, 6m)
+const camera = perspective(eye, zero)
+const stage = scene3d([object3d("block", box(1m, 1m, 1m), zero)], camera)
+    .lit(point3(0m, 2m, 3m)).withPanel(eye, zero, 2m, 1m, roll = 90deg)
+const shot = sceneShot(stage, 1s)
+`;
+function film(clips) {
+  const { declarations } = compile('main.rg', () => program + `video Light { sequence [${clips}] }`);
+  return core.timeline(core.createEvaluator([...declarations]).evaluate('main.rg#Light'));
+}
+test('panel axes roll around the aim and clip lights use the final view without changing the stage', () => {
+  const movie = film(`shot.withPanel(zero, point3(0m, 0m, -1m), 3m, 2m, "#ffaa00", 5, space = "camera")
+    .withView(camera.rolled(-90deg)), shot`);
+  const [world, local] = movie.sample(core.decimal(0.5)).light.panels;
+  close(world.right, [0, 1, 0]);
+  close(world.up, [-0.5, 0, 0]);
+  close(local.at, [0, 0, 6]);
+  close(local.right, [0, -1.5, 0]);
+  close(local.up, [1, 0, 0]);
+  assert.equal(local.color, '#ffaa00');
+  assert.equal(local.strength, 5);
+  assert.equal(local.space, undefined);
+  assert.deepEqual(movie.sample(core.decimal(1.5)).light.panels, [world]);
+});
+test('panels reject degenerate shapes, bad parameters and a fifth combined light', () => {
+  for (const parameters of ['eye, eye, 2m, 1m', 'eye, zero, 0m, 1m', 'eye, zero, 1m, 1001m',
+    'eye, zero, 1m, 1m, "white"', 'eye, zero, 1m, 1m, strength = -1', 'eye, zero, 1m, 1m, space = "screen"']) {
+    assert.throws(() => film(`shot.withPanel(${parameters})`).sample(core.decimal(0)), { code: 'RG308' });
+  }
+  assert.throws(() => film('shot' + '.withPanel(eye, zero, 2m, 1m)'.repeat(4)).sample(core.decimal(0)), /four rectangular lights/);
+});
+
+test('the raster cosine integral gives exact diffuse light and the fitted mirror retains its color', () => {
+  near(linear(pixel(frame([matte], [panel], false))[0]), expected, 0.005);
+  const mirror = { ...matte, material: { metallic: 1, roughness: 0.045, emissive: '#000000' } };
+  const green = { ...panel, color: '#00ff00', strength: 0.4 };
+  const [r, g, b] = pixel(frame([mirror], [green], false));
+  assert.deepEqual([r, b], [0, 0]);
+  near(linear(g), 0.4, 0.008);
+  assert.deepEqual(pixel(frame([matte], [reversed], false)), [0, 0, 0]);
+  assert.equal(graphics.panels.data().byteLength, 16384);
+});

@@ -2953,6 +2953,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withHaze':
         case 'withLamp':
         case 'withSpot':
+        case 'withPanel':
         case 'withBloom':
         case 'graded': {
           const clip = node.target.type === 'Clip';
@@ -2969,6 +2970,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
             if (!(b >= 0 && b <= 64)) fault('RG308', 'Bloom threshold must be between 0 and 64.', node.loc);
             return change({ bloom: { strength: a, threshold: b } });
+          }
+          if (node.name === 'withPanel') {
+            const at = [a.x, a.y, a.z], toward = [b.x, b.y, b.z];
+            const number = value => typeof value === 'number' ? value : asNumber(value);
+            const width = number(c), height = number(d);
+            const panels = light.panels ?? [];
+            if (panels.length >= 4) fault('RG308', 'A scene holds at most four rectangular lights.', node.loc);
+            if (Math.hypot(...toward.map((v, i) => v - at[i])) < 1e-6) fault('RG308', 'A panel needs an aim away from its centre.', node.loc);
+            if (![width, height].every(v => v >= 0.001 && v <= 1000)) fault('RG308', 'Panel dimensions must be between 1mm and 1000m.', node.loc);
+            if (!colorPattern.test(e)) fault('RG308', 'A panel needs a six-digit hex color.', node.loc);
+            if (!(f >= 0 && f <= 4096)) fault('RG308', 'Panel strength must be between 0 and 4096.', node.loc);
+            if (clip && !['world', 'camera', 'target'].includes(h)) fault('RG308', 'Choose panel space "world", "camera" or "target".', node.loc);
+            const roll = number(g);
+            const axes = (coordinateTools ??= tools.createGraphics()).cameraBasis({ eye: at, target: toward, roll });
+            const panel = { at, right: axes.right.map(v => v * width / 2), up: axes.up.map(v => v * height / 2),
+              color: e, strength: f, ...(clip && h !== 'world' && { space: h }) };
+            return change({ panels: [...panels, panel] });
           }
           if (node.name === 'withLamp' || node.name === 'withSpot') {
             const spot = node.name === 'withSpot';
@@ -4098,19 +4116,22 @@ function createTimeline({
       }
       const light = { ...original, ...clip.lighting };
       if (clip.shadowMaps) light.shadowMaps = clip.shadowMaps;
-      if (!clip.lighting?.lamps) return light;
-      const lamps = original.lamps?.slice() ?? [];
       let axes;
-      for (const { space, ...lamp } of clip.lighting.lamps) {
-        if (space) {
-          axes ??= cameraBasis(camera);
-          const origin = space === 'camera' ? camera.eye : camera.target;
-          const rotate = ([x, y, z]) => axes.right.map((right, i) => x * right + y * axes.up[i] - z * axes.forward[i]);
-          lamp.at = rotate(lamp.at).map((value, i) => value + origin[i]);
-          if (lamp.toward) lamp.toward = rotate(lamp.toward);
-        }
-        lamps.push(lamp);
+      function placement({ space, ...source }) {
+        if (!space) return source;
+        axes ??= cameraBasis(camera);
+        const origin = space === 'camera' ? camera.eye : camera.target;
+        const rotate = ([x, y, z]) => axes.right.map((right, i) => x * right + y * axes.up[i] - z * axes.forward[i]);
+        source.at = rotate(source.at).map((value, i) => value + origin[i]);
+        for (const field of ['toward', 'right', 'up']) if (source[field]) source[field] = rotate(source[field]);
+        return source;
       }
+      if (clip.lighting?.panels) {
+        light.panels = [...(original.panels ?? []), ...clip.lighting.panels.map(placement)];
+        if (light.panels.length > 4) fault('RG308', 'A shot and its scene together can use four rectangular lights.', clip.lightingLoc);
+      }
+      if (!clip.lighting?.lamps) return light;
+      const lamps = [...(original.lamps ?? []), ...clip.lighting.lamps.map(placement)];
       if (lamps.length > 8 || lamps.filter(lamp => lamp.shadows && lamp.toward).length > 4 ||
           lamps.filter(lamp => lamp.shadows && !lamp.toward).length > 2) {
         fault('RG308', 'A shot and its scene together can use eight lamps, with shadows from up to four spots and two point lights.', clip.lightingLoc);
