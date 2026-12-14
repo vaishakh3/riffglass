@@ -161,8 +161,8 @@ async function webGPUStage() {
   const stage = await createGPUStage(canvas(), graphics, stageWGSL, options);
   if (!stage) throw new Error('No WebGPU adapter.');
   return { ...stage, stats() {
-    const { draws: calls, triangles, instances, culled, poseBytes, geometryBytes, imageBytes, shadowDraws: shadowCalls } = stage.stats;
-    return { calls, triangles, instances, visibleInstances: instances - culled, culled,
+    const { draws, resolvePasses, triangles, instances, culled, poseBytes, geometryBytes, imageBytes, shadowDraws: shadowCalls } = stage.stats;
+    return { calls: draws + resolvePasses, outputTriangles: resolvePasses, triangles, instances, visibleInstances: instances - culled, culled,
       uploadedBytes: poseBytes + geometryBytes + imageBytes, shadowCalls };
   } };
 }

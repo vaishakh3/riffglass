@@ -815,3 +815,39 @@ const glow = lit.withBloom(0.8, 4)
   assert.equal(samples[0], samples[1]);
   assert.equal(samples[0], samples.at(-1));
 });
+
+test('opaque MSAA preserves dark gradients and bright edges against a half-float reference', webgpu, async t => {
+  const page = await setup(t, true);
+  if (!page) return;
+  const ramp = [0.0001, 0.0008, 0.0019, 0.00313, 0.0042, 0.013, 0.055, 0.18, 0.55, 1, 1.39, 2.53, 3.97, 4, 12];
+  const get = cases(demonstration + `
+const ramp = scene3d([
+    ${ramp.map((value, i) => `object3d("light-${i}", box(0.093m, 0.57m, 0.01m).material(emissive = "#ffdbf8", emissiveStrength = ${value}),
+        point3(${(i - 7) * 0.132}m, 0m, 0m), roll = 13deg)`).join(',\n    ')}
+], orthographic(point3(0m, 0m, 3m), origin, 1.35m), "#00172a").lit(point3(0m, 0m, 1m), sunStrength = 0, skyStrength = 0)
+const block = box(0.1m, 0.1m, 0.1m).castsShadow(false)
+const outOfView = point3(0m, -2m, 0m)
+const off = scene3d([object3d("pane", block.opacity(0.5), outOfView), object3d("wall", block, outOfView)], lens)
+`);
+  const [pane, wall] = get('off').objects;
+  const skies = example(t, skyFilm, 'Skies').timeline;
+  const scenes = [get('ramp'), get('stage'), skies.sample(core.fraction(1n)), skies.sample(core.fraction(2n)), get('ramp')];
+  const results = [];
+  for (const [i, scene] of scenes.entries()) {
+    // The invisible pane requests full precision without adding a fragment.
+    const reference = { ...scene, objects: [...scene.objects, pane] };
+    const small = await picture(page, { ...scene, objects: [...scene.objects, wall] }, 247, 137);
+    const full = await picture(page, reference, 247, 137);
+    assert.equal(small.stats.resolveMode, 'opaque');
+    assert.equal(full.stats.resolveMode, 'linear');
+    assert.equal(small.stats.triangles, full.stats.triangles);
+    const px = result => decodeStill(Buffer.from(result.png, 'base64'), 247).pixels;
+    const x = px(small), y = px(full);
+    const error = pictureDifference(x, y);
+    const max = x.reduce((m, c, j) => Math.max(m, Math.abs(c - y[j])), 0);
+    t.diagnostic(JSON.stringify({ i, max, ...error }));
+    assert.ok(error.meanRGB < 0.15 && max <= 1);
+    results.push(small.png);
+  }
+  assert.equal(results[0], results.at(-1));
+});

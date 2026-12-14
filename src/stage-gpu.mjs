@@ -28,7 +28,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
 
   const V = GPUShaderStage.VERTEX, F = GPUShaderStage.FRAGMENT;
   const render = GPUTextureUsage.RENDER_ATTACHMENT;
-  const hdr = 'rgba16float';
+  const hdr = 'rgba16float', packed = 'rgb10a2unorm';
   const sampled = GPUTextureUsage.TEXTURE_BINDING;
   const upload = GPUTextureUsage.COPY_DST | sampled;
   const uniform = GPUBufferUsage.UNIFORM;
@@ -149,7 +149,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return device.createSampler({ ...(id & 1 ? linear : {}), addressModeU: mode, addressModeV: mode });
   });
   let targetDepth, color, output, staging, pitch, targetWidth = 0, targetHeight = 0;
-  let post, bloomPrograms, linearProgram, refracted;
+  let post, bloomPrograms, linearProgram, opaqueProgram, refracted;
   function resize(mode) {
     if (canvas.width === targetWidth && canvas.height === targetHeight && mode === (post?.mode ?? '')) return;
     if (post) {
@@ -167,7 +167,9 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     targetDepth?.destroy();
     targetDepth = device.createTexture({ size, format: depth, sampleCount: samples, usage: render });
-    if (samples > 1) color = device.createTexture({ size, format: mode ? hdr : format, sampleCount: samples, usage: render });
+    if (samples > 1) color = device.createTexture({ size, sampleCount: samples,
+      format: mode === 'opaque' ? packed : mode ? hdr : format,
+      usage: mode === 'opaque' ? render | sampled : render });
     if (mode) post = displayTargets(size, mode);
   }
   function prepareBloom() {
@@ -189,16 +191,27 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   }
   function prepareDisplay(mode) {
     const images = device.createBindGroupLayout({ entries: Array.from({ length: mode === 'bloom' ? 6 : 1 },
-      (_, binding) => ({ binding, visibility: F, texture: {} })) });
-    const module = device.createShaderModule({ code: shader({ composite: mode }), label: mode + ' composite' });
-    const join = device.createRenderPipeline({
-      layout: device.createPipelineLayout({ bindGroupLayouts: [skyLayout, images] }),
-      vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format }] },
-    });
-    stats.compilations++;
-    return { images, join };
+      (_, binding) => ({ binding, visibility: F, texture: mode === 'opaque'
+        ? { multisampled: true, sampleType: 'unfilterable-float' } : {} })) });
+    const layout = device.createPipelineLayout({ bindGroupLayouts: [skyLayout, images] });
+    function compile(backdrop) {
+      const module = device.createShaderModule({ code: shader({ composite: mode, backdrop }), label: mode + ' composite' });
+      stats.compilations++;
+      return device.createRenderPipeline({
+        layout, vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+      });
+    }
+    // The opaque pass has to read four samples per pixel. Keep the
+    // panorama lookup out of that shader when the sky is a solid color.
+    let flat, sky;
+    return { images, join: shown => mode === 'opaque' && !shown ? flat ??= compile(false) : sky ??= compile(true) };
   }
   function displayTargets(size, mode) {
+    if (mode === 'opaque') {
+      const { images, join } = opaqueProgram ??= prepareDisplay(mode);
+      const group = device.createBindGroup({ layout: images, entries: [binding(0, color.createView())] });
+      return { mode, join, group, passes: [], textures: [] };
+    }
     const { steps, images, layout, join } = mode === 'bloom'
       ? bloomPrograms ??= prepareBloom() : linearProgram ??= prepareDisplay(mode);
     const textures = [];
@@ -231,7 +244,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       layout: images, entries: views.map((view, i) => binding(i, view)),
     }) };
   }
-  function displayPass(encoder, screen) {
+  function displayPass(encoder, screen, shown) {
     if (post.passes.length) {
       const spread = encoder.beginComputePass();
       for (const { pipeline, group, x, y } of post.passes) {
@@ -243,10 +256,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       spread.end();
     }
     stats.resolvePasses = 1;
+    stats.resolveMode = post.mode;
     const join = encoder.beginRenderPass({ colorAttachments: [{
       view: screen, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1],
     }] });
-    join.setPipeline(post.join);
+    join.setPipeline(post.join(shown));
     join.setBindGroup(0, skyGroup);
     join.setBindGroup(1, post.group);
     join.draw(3);
@@ -620,7 +634,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   };
   function pipeline(entry, range, light, shadow, capture = '', cover = false) {
     const raw = Boolean(post || capture);
-    const linearDisplay = !capture && post?.mode === 'linear';
+    const compactColor = !capture && !shadow && post?.mode === 'opaque';
+    const linearDisplay = compactColor || !capture && post?.mode === 'linear';
     const mirror = Boolean(light && range?.mirror);
     const glass = !capture && range?.glass;
     const veil = shadow && Boolean(range);
@@ -637,7 +652,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const submerged = Boolean(light?.water && !shadow);
     const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
-    const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, compactColor, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
@@ -646,14 +661,14 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
       const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
       const filmProgram = film ? graphics.thinFilm.shader('wgsl') : '';
-      const code = shader({ ...shape, medium, panelProgram, filmProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const code = shader({ ...shape, medium, panelProgram, filmProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
         layout: veil ? range.veilPipeline : shadow ? depthPipelineLayout : range.pipeline,
         vertex: { module, entryPoint: 'vs', buffers: [layout, shape.skinned ? skinPoseLayout : poseLayout] },
         ...((!shadow || veil || shadow === 'local') && { fragment: { module, entryPoint: cover ? 'cover' : 'fs',
-          targets: shadow && !veil ? [] : [{ format: veil ? 'r8unorm' : raw ? hdr : format,
+          targets: shadow && !veil ? [] : [{ format: veil ? 'r8unorm' : compactColor ? packed : raw ? hdr : format,
             ...(cover ? { writeMask: 0 } : pane ? { blend } : {}) }] } }),
         primitive: { topology: 'triangle-list', cullMode: shadow || doubleSided ? 'none' : 'back', frontFace: capture === 'reflection' ? 'cw' : 'ccw' },
         depthStencil: { format: depth, depthCompare: pane ? 'less-equal' : 'less', depthWriteEnabled: !pane || cover },
@@ -682,7 +697,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     pass.setBindGroup(0, skyGroup);
     pass.draw(3);
   }
-  const surfaces = new WeakMap();
+  const surfaces = new WeakMap(), translucent = new WeakMap();
+  function blends({ mesh }) {
+    if (!translucent.has(mesh)) translucent.set(mesh, mesh.some(part => part.opacity !== undefined || part.material?.glass));
+    return translucent.get(mesh);
+  }
   function mirrors({ mesh }) {
     if (!surfaces.has(mesh)) surfaces.set(mesh, mesh.some(part => part.mirror));
     return surfaces.get(mesh);
@@ -778,9 +797,10 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       geometryBytes: 0, poseBytes: 0, imageBytes: 0 };
     uploadSkins(skin);
     skinRevision = skin.revision;
-    // Resolve coverage and blend lit surfaces before applying the display
-    // transfer. A plain MSAA resolve needs only one texture and no compute.
-    resize(light?.bloom ? 'bloom' : light && samples > 1 ? 'linear' : '');
+    // Opaque samples use one bit of coverage. Reading all four together
+    // avoids allocating and writing an intermediate single-sample image.
+    // Blending needs linear components, and bloom needs full-range light.
+    resize(light?.bloom ? 'bloom' : !light || samples === 1 ? '' : objects.some(blends) ? 'linear' : 'opaque');
     const basis = graphics.cameraBasis(scene.view);
     const surface = light && objects.find(mirrors);
     let water;
@@ -882,11 +902,12 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const target = capture ? pool.createView({ dimension: '2d', baseArrayLayer: +(capture === 'below'), arrayLayerCount: 1 })
       : post?.scene ?? screen;
     const msaa = !capture && color;
-    const attachment = msaa ? { view: color.createView(), resolveTarget: target } : { view: target };
+    const direct = msaa && post?.mode === 'opaque';
+    const attachment = msaa ? { view: color.createView(), ...(!direct && { resolveTarget: target }) } : { view: target };
     const z = depthTarget((capture ? poolDepth : targetDepth).createView());
     let pass = encoder.beginRenderPass({ colorAttachments: [{
       ...attachment, clearValue: post || capture ? [0, 0, 0, 0] : [...display(scene.background), 1],
-      loadOp: 'clear', storeOp: msaa && !glass ? 'discard' : 'store',
+      loadOp: 'clear', storeOp: msaa && !direct && !glass ? 'discard' : 'store',
     }], depthStencilAttachment: z });
     pass.setBindGroup(0, frameGroup);
     for (const { entry, visible } of groups.values()) {
@@ -932,7 +953,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     pass.end();
     if (capture === 'reflection' && water.blur) softenMirror(encoder, water.blur);
-    if (!capture && post) displayPass(encoder, screen);
+    if (!capture && post) displayPass(encoder, screen, light?.image?.shown);
     if (!capture && output) encoder.copyTextureToBuffer({ texture: output }, { buffer: staging, bytesPerRow: pitch }, [targetWidth, targetHeight]);
     queue.submit([encoder.finish()]);
   }
