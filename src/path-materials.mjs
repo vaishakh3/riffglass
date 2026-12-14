@@ -65,7 +65,20 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
   const orient = vector => {
     const sign = front ? 1 : -1;
     const result = rotate(axes, sign * vector[0], sign * vector[1], sign * vector[2]);
-    return dot(result, eye) > 1e-6 && dot(result, geometric) > 0 ? result : geometric;
+    // Keep the component along the surface when a smooth or mapped
+    // normal grazes the view. Snapping to the face normal here makes a
+    // turning highlight jump. Both half-spaces contain the visible face,
+    // so the second projection preserves the first one's positive dot.
+    const facing = dot(result, geometric);
+    if (facing > 1e-6 && dot(result, eye) > 1e-6) return result;
+    if (facing < 1e-6) {
+      for (let i = 0; i < 3; i++) result[i] += (1e-6 - facing) * geometric[i];
+    }
+    const view = dot(result, eye);
+    if (view < 1e-6) {
+      for (let i = 0; i < 3; i++) result[i] += (1e-6 - view) * eye[i];
+    }
+    return dot(result, result) > 1e-12 ? unitVector(result) : geometric;
   };
   const coatNormal = orient(local);
   let normal = coatNormal;

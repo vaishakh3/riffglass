@@ -389,3 +389,23 @@ test('a lens can average noisy mixtures of two depths while retaining a sharp in
     assert.ok(filtered[(y * width + 36) * 3] < 0.102);
   }
 });
+
+test('a shading direction crossing the horizon keeps its tangent component without lighting the underside', t => {
+  const render = (angle, toSun, eye = view.eye) => {
+    const rad = angle * Math.PI / 180, normal = [0, Math.sin(rad), Math.cos(rad)];
+    const part = { kind: 'solid', color: '#ffffff', center: [0, 0, 0], size: [2, 2, 0.001],
+      polygons: [[[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]]], normals: [Array(4).fill(normal)] };
+    return pixel(frame([part], { sunStrength: 1, toSun }, { samples: 1, bounces: 1 }, { view: { ...view, eye } }))[0];
+  };
+  const ramp = toSun => Array.from({ length: 41 }, (_, i) => render(89 + i / 20, toSun));
+  const front = ramp([0, 0, 1]);
+  const high = ramp([0, 0.96, 0.28]);
+  const change = values => Math.max(...values.slice(1).map((value, i) => Math.abs(value - values[i])));
+  // The eye can be reached before the geometric horizon, too.
+  const angled = Array.from({ length: 41 }, (_, i) => render(36 + i / 20, [0, 0, 1], [0, -0.8, 0.6]));
+  assert.ok(change(angled) <= 1 && angled.at(-1) < 235);
+  t.diagnostic(JSON.stringify({ front: change(front), side: change(high), minSide: Math.min(...high), end: front.at(-1) }));
+  assert.ok(change(front) <= 4 && change(high) <= 1);
+  assert.ok(front.at(-1) <= 1 && high.every(value => value > 245));
+  for (const angle of [89, 90, 91]) assert.equal(render(angle, [0, 0.96, -0.28]), 0);
+});
