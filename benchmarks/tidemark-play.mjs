@@ -13,7 +13,7 @@ import { loadProject } from '../src/project.mjs';
 
 const { values } = parseArgs({ options: {
   out: { type: 'string', default: 'build/tidemark' },
-  chrome: { type: 'string' }, gpu: { type: 'boolean' }, pictures: { type: 'boolean' },
+  chrome: { type: 'string' }, gpu: { type: 'boolean' }, webgpu: { type: 'boolean' }, pictures: { type: 'boolean' },
 } });
 const out = resolve(values.out);
 const root = mkdtempSync(join(tmpdir(), 'riffglass-play-route-'));
@@ -51,16 +51,25 @@ async function drive(browser, built) {
   });
   const epoch = new Date('2026-01-01T12:00:00Z');
   await page.clock.install({ time: epoch });
-  await page.goto(pathToFileURL(join(root, built.output)).href);
+  const url = pathToFileURL(join(root, built.output));
+  if (values.webgpu) url.searchParams.set('renderer', 'webgpu');
+  await page.goto(url.href);
   await page.waitForFunction(() => document.querySelector('#view')?.dataset.mode === 'title', null, { polling: 250 });
+  if (values.webgpu) {
+    await page.waitForFunction(() => document.querySelector('canvas[data-renderer="webgpu"], canvas[data-renderer-fallback]'), null, { polling: 250 });
+  }
   await page.clock.pauseAt(new Date(epoch.getTime() + 180_000));
   const byId = id => page.locator('#' + id);
   const click = id => byId(id).evaluate(element => element.click());
   const picture = async name => {
     if (values.pictures) await page.screenshot({ path: join(out, name + '.png') });
   };
-  const renderer = await page.locator('canvas').first().getAttribute('data-renderer');
-  assert.equal(renderer, 'webgl2');
+  const renderer = values.webgpu ? 'webgpu' : 'webgl2';
+  const checkStage = async () => {
+    const dataset = await page.locator('canvas[data-renderer]').first().evaluate(canvas => ({ ...canvas.dataset }));
+    assert.equal(dataset.renderer, renderer, dataset.rendererFallback);
+  };
+  await checkStage();
   await picture('title');
   await click('menu-settings');
   await byId('game-resolution').selectOption('640');
@@ -90,6 +99,7 @@ async function drive(browser, built) {
       tick = next;
     }
     if ([42, 91, 117, 390].includes(tick)) await picture('tick-' + tick);
+    await checkStage();
     const shown = Number((await byId('ticks').textContent()).replace(/\D/g, ''));
     assert.equal(shown, tick, 'tick after the current command');
   }
@@ -120,7 +130,8 @@ try {
   const built = build(project, project.target('Tidemark'));
   const browser = await chromium.launch({
     headless: true, executablePath: values.chrome ?? process.env.RIFFGLASS_CHROME,
-    args: values.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    args: values.gpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+      ...(values.webgpu ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] : [])],
   });
   let result;
   try {

@@ -73,3 +73,11 @@ The 12-second cut runs at 24 fps. It contains 288 frames and 576,000 stereo samp
 From the repository root, `node --test test/tidemark.test.mjs` checks gate and penalty logic, the race, replay checkpoints, 576 line-of-sight samples against the gate frames and posts, the wave path, package size and the five GLBs with the Khronos validator.
 
 Run `npm run verify:tidemark -- --chrome "$RIFFGLASS_CHROME" --pictures` from the repository root to drive the exported HTML offline. It presses the keys, downloads the browser recording, captures and replays the download, and compares both channels of every played Web Audio buffer with the take. The report and optional screenshots go to `build/tidemark/`. The clock is simulated. This test measures correctness only.
+
+On a WebGPU-capable browser, append `?renderer=webgpu` to the game URL to opt into WebGPU. The default renderer still works where WebGPU is unavailable. Run the same race and enforce WebGPU throughout with
+
+```sh
+npm run verify:tidemark -- --webgpu --pictures --out build/tidemark-gpu
+```
+
+The automated check requires Chromium and WebGPU support on local files. It fails if the player falls back at the title or after any of the 25 input commands.
