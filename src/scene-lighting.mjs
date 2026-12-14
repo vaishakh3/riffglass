@@ -1,7 +1,7 @@
 // Shared by the evaluator and the offline player. An unlit game can
 // leave all of the lighting and shot override logic out of its page.
-export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel, cameraKeys, colorPattern }) {
-  return function lighting(node, target, values) {
+export function createLighting({ asNumber, fault, makePanel, cameraKeys, colorPattern }) {
+  return function lighting(node, target, values, clock) {
     const [a, b, c, d, e, f, g, h, i] = values;
     switch (node.name) {
       case 'lit': {
@@ -70,16 +70,6 @@ export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel
       case 'withBloom':
       case 'graded': {
         const clip = node.target.type === 'Clip';
-        // A trim keeps the source clip under a wrapper. Carry its start
-        // through every existing retime, then restore the wrappers in order.
-        const trims = [];
-        let offset = zero, speed = one;
-        while (clip && target.kind === 'trim') {
-          trims.push(target);
-          offset = add(target.start, mul(offset, target.speed ?? one));
-          speed = mul(speed, target.speed ?? one);
-          target = target.clip;
-        }
         if (clip && target.kind !== 'scene3d' && !(target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
           fault('RG305', 'Shot lighting needs a scene shot or a captured 3D game clip.', node.loc);
         }
@@ -89,8 +79,7 @@ export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel
         const light = clip ? target.lighting ?? {} : target.light;
         const change = patch => {
           if (!clip) return { ...target, light: { ...light, ...patch } };
-          const leaf = { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc };
-          return trims.reduceRight((clip, trim) => ({ ...trim, clip }), leaf);
+          return { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc };
         };
         if (node.name === 'withBloom') {
           if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
@@ -104,8 +93,7 @@ export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel
           const space = track ? b : h;
           if (clip && !['world', 'camera', 'target'].includes(space)) fault('RG308', 'Choose panel space "world", "camera" or "target".', node.loc);
           if (track) cameraKeys(a, node.loc, 'panel');
-          const panel = track ? { keys: a, origin: add(target.start ?? zero, mul(offset, target.speed ?? one)),
-            speed: mul(speed, target.speed ?? one) } : makePanel(a, b, c, d, e, f, g, node.loc);
+          const panel = track ? { keys: a, origin: clock.origin, speed: clock.speed } : makePanel(a, b, c, d, e, f, g, node.loc);
           if (clip && space !== 'world') panel.space = space;
           return change({ panels: [...panels, panel] });
         }

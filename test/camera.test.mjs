@@ -504,10 +504,79 @@ test('rail diagnostics reject incompatible clips, invalid fractions and intersec
   for (const [call, code, message] of [
     ['pathClip().onRail(railEye, 1.01)', 'RG308', /fractions/],
     ['pathClip().aimOnRail(railAim, easing = "unknown")', 'RG308', /easing/],
-    ['pathClip().trim(0s, 1s).onRail(railEye)', 'RG305', /camera rail/],
+    ['pathClip().overlay(pathClip(), 0s).trim(0s, 1s).onRail(railEye)', 'RG305', /camera rail/],
     ['pathClip().onRail(railEye).aimOnRail(railEye)', 'RG308', /meets/],
   ]) {
     const root = workspace(t, 'stage', rails + `video Bad { sequence [${call}] }`);
     assert.throws(() => at(timeline(root, 'Bad'), 0), { code, message });
   }
+});
+
+test('directs an edited shot on its own clock while preserving the source performance, score and name', t => {
+  const root = workspace(t, 'stage', rails + `
+const traveller = object3d("move", sphere(0.1m).paint("#ddddee"), point3(0m, 0m, 0m)).motion([
+    poseKey(0s, point3(0m, 0m, 0m)), poseKey(8s, point3(0m, 8m, 0m))])
+const master = sceneShot(scene3d([eyeBall, traveller], lensView).lit(point3(0m, 4m, 3m)), 8s)
+const finish = perspective(point3(4m, 2m, 12m), point3(0m, 0m, 0m), 48deg)
+const moveKeys = [viewKey(0s, lensView), viewKey(2s, finish, "linear")]
+const selected = master.retime(2).trim(500ms, 3500ms).retime(1, 2).trim(1s, 5s)
+    .score(tone(200, 500ms), 1s).audioGain(0.9).shot("insert").retime(2)
+const directed = selected.withViews(moveKeys).withLens(0.02m)
+    .withFocus([focusKey(0s, 1m), focusKey(2s, 3m, "linear")])
+    .withPanelTrack([
+        panelKey(0s, point3(0m, 2m, 6m), point3(0m, 0m, 0m), 2m, 1m),
+        panelKey(2s, point3(4m, 2m, 6m), point3(0m, 0m, 0m), 2m, 1m, easing = "linear")])
+    .onlyObjects(["move"]).withShadowMaps(512, 2)
+video Insert { sequence [directed] }
+video Shorter { sequence [directed.trim(250ms, 1750ms).retime(3, 2)] }
+video RailAfter { sequence [selected.onRail(railEye).aimOnRail(railAim)] }
+video Slow { sequence [master.retime(1, 2).withViews(moveKeys)] }
+video Fast { sequence [master.withViews(moveKeys).retime(2)] }
+`);
+  const insert = timeline(root, 'Insert');
+  assert.deepEqual(insert.shots.map(shot => [shot.name, core.show(shot.end)]), [['insert', '2']]);
+  assert.equal(insert.audio.length, 1);
+  near([at(timeline(root, 'Slow'), 1).view.eye[0], at(timeline(root, 'Fast'), 0.5).view.eye[0]], [2, 2]);
+  const rail = timeline(root, 'RailAfter');
+  const shorter = timeline(root, 'Shorter');
+  for (const seconds of [1.8, 0, 1, 0.5, 0.001]) {
+    const frame = at(insert, seconds);
+    near(frame.view.eye, [2 * seconds, 2, 12]);
+    near([frame.view.lens.focus], [1 + seconds]);
+    near(frame.light.panels[0].at, [2 * seconds, 2, 6]);
+    assert.deepEqual(frame.light.shadowMaps, { size: 512, levels: 2 });
+    assert.equal(frame.objects.length, 1);
+    near(frame.objects[0].position, [0, 2 + 2 * seconds, 0]);
+    near(at(rail, seconds).view.eye, [0, 2, 3 + 5 * seconds]);
+    near(at(rail, seconds).view.target, [0, 2, -seconds]);
+    if (seconds < 1) assert.deepEqual(at(shorter, seconds), at(insert, 0.25 + 1.5 * seconds));
+  }
+});
+
+test('uses local key times on trimmed, slowed stage windows and retimed Rally cameras', t => {
+  const stage = workspace(t, 'stage', views + `
+video DockInsert {
+    sequence [docking.window(250ms, 1250ms).trim(250ms, 1s).retime(1, 2)
+        .interpolated().withViews([viewKey(0s, moveA), viewKey(1s, moveB, "linear")])]
+}
+video DockReference { sequence [docking.window(500ms, 1250ms).interpolated().retime(1, 2)] }
+`);
+  capture(loadProject(stage), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
+  const insert = timeline(stage, 'DockInsert');
+  const reference = timeline(stage, 'DockReference');
+  near(at(insert, 0).view.eye, [8, 5, 9]);
+  near(at(insert, 0.5).view.eye, [2, 4, 9]);
+  assert.deepEqual(at(insert, 0.123).objects, at(reference, 0.123).objects);
+
+  const rally = workspace(t, 'rover-rally', `
+video FollowInsert {
+    let racer = race.entity("Scout")
+    sequence [race.window(1s, 5s).retime(2).trim(500ms, 2s).shot("turn")
+        .withCameras([cameraKey(0s, follow(racer, distance = 4m)),
+            cameraKey(1s, follow(racer, distance = 8m), "linear")])]
+}
+`);
+  capture(loadProject(rally), 'TimeTrial3D', 'takes/final.take');
+  const follow = timeline(rally, 'FollowInsert');
+  near([0, 0.5, 1].map(time => at(follow, time).camera.distance), [4, 6, 8]);
 });

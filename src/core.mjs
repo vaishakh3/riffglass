@@ -1172,7 +1172,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }).join('');
   }
 
-  const lighting = tools.createLighting?.({ zero, one, add, mul, asNumber, fault, makePanel, cameraKeys, colorPattern });
+  const lighting = tools.createLighting?.({ asNumber, fault, makePanel, cameraKeys, colorPattern });
+
+  const shotMethods = new Set([
+    'withView', 'withViews', 'onRail', 'aimOnRail', 'aimedAt', 'travelingWith',
+    'withCamera', 'withCameras', 'withLens', 'withFocus', 'focusedOn', 'pathTraced',
+    'interpolated', 'onlyObjects', 'withoutObjects', 'withShadowMaps', 'withShadows', 'withGround',
+    'underwater', 'withFog', 'withHaze', 'withMist', 'withLamp', 'withSpot',
+    'withPanel', 'withPanelTrack', 'withBloom', 'graded',
+  ]);
+  const shotLayers = new Set(['trim', 'shot', 'score', 'narration', 'subtitled',
+    'audio-route', 'audio-gain', 'audio-automation']);
 
   function createEvaluator(declarations, host = {}) {
     function pitchHz(name) {
@@ -2488,7 +2498,39 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       return edit;
     }
 
-    function method(node, target, values) {
+    // Work in the time of the clip the author sees. Map that interval
+    // through any earlier cuts and speed changes, then rebuild the same
+    // wrappers around the edited shot. Never descend through a mix of
+    // pictures, where the choice of camera would be ambiguous.
+    function editShot(node, target, values) {
+      const layers = [];
+      let source = target, offset = zero, speed = one;
+      while (shotLayers.has(source.kind)) {
+        charge(1, node.loc);
+        layers.push(source);
+        const rate = source.speed ?? one;
+        offset = add(source.kind === 'trim' ? source.start : zero, mul(offset, rate));
+        speed = mul(speed, rate);
+        source = source.clip;
+      }
+      const rate = source.speed ?? one;
+      offset = mul(offset, rate);
+      speed = mul(speed, rate);
+      const clock = { origin: add(source.start ?? zero, offset), speed, duration: mul(target.duration, speed) };
+      // View and focus keys are relative to the original source start.
+      // Apply the affine map once, preserving exact rational times.
+      if (node.name === 'withViews' || node.name === 'withCameras' || node.name === 'withFocus') {
+        const [keys, ...rest] = values;
+        if (keys.length <= 64 && (offset.n || compare(speed, one))) {
+          values = [keys.map(key => ({ ...key, time: add(offset, mul(key.time, speed)) })), ...rest];
+        }
+      }
+      const leaf = method(node, source, values, clock);
+      return layers.reduceRight((clip, layer) => ({ ...layer, clip }), leaf);
+    }
+
+    function method(node, target, values, clock) {
+      if (node.target.type === 'Clip' && !clock && shotMethods.has(node.name)) return editShot(node, target, values);
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
       if ((node.target.type === 'View3D' && (node.name === 'project' || node.name === 'unproject')) ||
@@ -3219,7 +3261,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withPanelTrack':
         case 'withBloom':
         case 'graded':
-          return lighting(node, target, values);
+          return lighting(node, target, values, clock);
         case 'rolled': return rolledView(target, a, node.loc);
         case 'tumbling': {
           if (!target.mesh) fault('RG308', 'tumbling() needs an object with a mesh, made by object3d().', node.loc);
@@ -3410,8 +3452,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A camera rail requires a scene shot or a captured 3D game clip.', node.loc);
           if (!(b >= 0 && b <= 1 && c >= 0 && c <= 1)) fault('RG308', 'Rail endpoints must be fractions from 0 to 1.', node.loc);
           if (!Object.hasOwn(easings, d)) fault('RG308', 'Rail easing must be "linear", "in", "out" or "inOut".', node.loc);
-          const rail = { path: a, from: b, to: c, easing: d, origin: target.start ?? zero,
-            duration: mul(target.duration, target.speed ?? one), loc: node.loc };
+          const rail = { path: a, from: b, to: c, easing: d, origin: clock.origin,
+            duration: clock.duration, loc: node.loc };
           return node.name === 'onRail' ? { ...target, rail } : { ...target, aim: undefined, aimRail: rail };
         }
         case 'withViews': {
