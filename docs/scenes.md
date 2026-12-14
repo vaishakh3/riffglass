@@ -162,3 +162,22 @@ The active scene supplies world positions and directions. The lens and lamps loo
 - Riffglass converts linear RGB to 8-bit sRGB colors. It divides lux (sun) and candela (local lights) by π to use the same diffuse normalization as the built-in lamps, then applies the nonnegative gain. Reduce gain for a very bright set until the sun is at most 16 and each local light at most 4096. One meter is one glTF unit. Local lights use inverse-square attenuation. An omitted range uses the 50 km far limit.
 - The scene supports one sun and eight local lights. Shadows range from 0 to 1. Up to four spots with outer half-angles ≤75° and two points can cast shadows, in addition to the sun. For a larger rig, select the lamps that matter and call `.withLights` separately for shadowed and unshadowed groups.
 - The game package embeds the resolved inputs. A capture stores the resulting view and lighting, so a later edit to the GLB cannot relight a previous take by accident.
+
+## Selecting nearby scenery
+
+[Markers](examples/markers.rg) places 4,096 objects along an eight-kilometre route. The camera moves 15 m/s. At each tick the game asks for a 40 m corridor, with a little extra at its sides and ends.
+
+```riffglass excerpt=examples/markers.rg
+const markers = objectGrid(range(4096).map(i =>
+    object3d("post" + text(i), post, point3(2m, 0.8m, (2048 - i) * 2m))), 16m)
+
+let eye = point3(0m, 1.4m, state.z)
+let ahead = point3(0m, 1.4m, state.z - 40m)
+let close = markers.along(eye, ahead, 3m)
+```
+
+- `objectGrid(objects, cellSize = 16m)` indexes up to 4,096 independent `object3d` nodes by their pivots on the XZ plane. Give each a unique ID and a fixed pivot. Parents, groups, floating objects and pose keys belong outside the grid. Shared meshes, detail levels and local animation stay intact.
+- Keep an `ObjectGrid` in a constant. The `count` field gives its object count and `cellSize` its cell size (1–1,000 m). A cell close to a typical query radius is a useful starting point.
+- `grid.near(at, radius)` returns a `List<Node3D>` inside a horizontal disc. `grid.along(from, to, radius)` uses the distance to a finite segment with round ends. Both include boundary points, ignore height and preserve source order. Keep pivot and query X and Z within ±10,000 m. Radius runs from 0 to 10,000 m.
+- Allow space for large objects, their shadows and off-axis camera angles. Haze can hide distant transitions. These queries use pivots, so even part of a visible mesh can disappear if you choose a short range.
+- The grid stays in memory. Each drawn scene still admits 256 nodes. A game take records only the objects selected for each tick. For a wider film camera, include extra scenery when recording.

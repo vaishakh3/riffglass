@@ -172,6 +172,9 @@ export const builtins = {
     parameter('layer', 'Int', 1), parameter('sensor', 'Bool', false),
   ], result: 'List<BoxCollider>' },
   collisionWorld: { params: [parameter('boxes', 'List<BoxCollider>')], result: 'CollisionWorld' },
+  objectGrid: { params: [
+    parameter('objects', 'List<Node3D>'), parameter('cellSize', 'Length', 16),
+  ], result: 'ObjectGrid' },
   object3d: { params: [
     parameter('id', 'String'), parameter('mesh', 'Mesh'), parameter('at', 'Point3'), parameter('parent', 'String', ''),
     parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1), parameter('pitch', 'Angle', 0), parameter('roll', 'Angle', 0),
@@ -487,6 +490,12 @@ export const methods = {
   View3D: {
     rolled: { params: [parameter('angle', 'Angle')], result: 'View3D' },
   },
+  ObjectGrid: {
+    near: { params: [parameter('at', 'Point3'), parameter('radius', 'Length')], result: 'List<Node3D>' },
+    along: { params: [
+      parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('radius', 'Length'),
+    ], result: 'List<Node3D>' },
+  },
   Node3D: {
     motion: { params: [parameter('keys', 'List<PoseKey>'), parameter('easing', 'String', 'linear')], result: 'Node3D' },
     withRig: { params: [parameter('rig', 'RigidRig')], result: 'Node3D' },
@@ -586,6 +595,7 @@ export const collisionFields = {
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
   Curve3D: { length: 'Length', closed: 'Bool' },
+  ObjectGrid: { count: 'Int', cellSize: 'Length' },
   HeightField: { width: 'Length', depth: 'Length', height: 'Length', columns: 'Int', rows: 'Int' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },

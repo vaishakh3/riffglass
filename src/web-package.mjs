@@ -236,6 +236,7 @@ const operations = {
   'loft.mjs': ['loft'],
   'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],
+  'object-grid.mjs': ['objectGrid'],
   'ground-walk.mjs': ['walkOn'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
   'skin-motion.mjs': ['playing', 'withWeights'],

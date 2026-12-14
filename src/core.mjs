@@ -12,19 +12,21 @@ import { createGraphics } from './graphics.mjs';
 import { createSkinMotion, bindInfluences } from './skin-motion.mjs';
 import * as baking from './bake.mjs';
 import * as terrain from './terrain.mjs';
+import * as objects from './object-grid.mjs';
 import { walkGround } from './ground-walk.mjs';
 import * as waving from './waves.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'object-grid.mjs': ['makeObjectGrid', 'gridObjects'],
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
   'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, walkGround, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, walkGround, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -2206,6 +2208,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'collisionWorld':
           charge(a.length, loc);
           return collision.world(a, loc);
+        case 'objectGrid':
+          charge(a.length, loc);
+          return tools.makeObjectGrid(a, b, message => fault('RG308', message, loc));
         case 'object3d': return transformNode(a, b, c, d, e, f, g, h, loc);
         case 'group3d': return transformNode(a, undefined, b, c, d, e, f, g, loc);
         case 'poseKey':
@@ -2462,6 +2467,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (node.name !== 'tube') return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);
         const { polygons, uvs } = curveTools.tube(target, values, charge, node.loc);
         return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
+      }
+      if (node.target.type === 'ObjectGrid') {
+        const near = node.name === 'near';
+        return tools.gridObjects(target, a, near ? a : b, near ? b : c,
+          cost => charge(cost, node.loc), message => fault('RG308', message, node.loc));
       }
       if (node.target.type === 'HeightField') {
         if (node.name === 'trail') {

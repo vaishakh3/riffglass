@@ -44,6 +44,10 @@ test('an authored walker saves exact contact and ray data and runs again from mi
 const procedural = program.slice(program.indexOf('const ground'))
   .replace('heightField(surfaceMap, 14m, 9m, 1.3m)', 'fieldInput("u").wave().heightField(14m, 9m, 1.3m, 33, 33)')
   .replace('ground.mesh()', 'ground.patch(0, 0, 32, 32, 2)')
+  .replace('record Run(', `const signs = objectGrid(range(120).map(i =>
+    object3d("sign" + text(i), block, point3((i - 60) * 1m, 1m, 2m))), 2m)
+record Run(`)
+  .replace('return scene3d(nodes,', 'return scene3d(nodes.concat(signs.near(focus, 3m)),')
   .replace('object3d("field"', `object3d("trail", ground.trail([point3(-5m, 0m, 0m), point3(6m, 0m, 0m)], 0.12m), point3(0m, 0m, 0m)),
         object3d("field"`);
 
