@@ -96,6 +96,8 @@ export interface Mesh {
   /** x, y, z of each point, in meters, +y up. */
   positions: Float32Array;
   normals: Float32Array;
+  /** Linear RGBA multipliers per vertex. Divide by 65535, or use a normalized GPU attribute. */
+  colors?: Uint16Array;
   uvs?: Float32Array;
   uvs1?: Float32Array;
   /** xyz unit tangent and w handedness for each vertex. */

@@ -1132,6 +1132,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
+        // Only painted scenes need a smooth varying. Transfer to sRGB
+        // after perspective interpolation, including on unlit stages.
+        .replace('flat out vec3 baseTint;', used.vertexColors ? 'out vec3 baseTint;' : '$&')
+        .replace('flat in vec3 baseTint;', used.vertexColors ? 'in vec3 baseTint;' : '$&')
+        .replace('!lit ? tint :', used.vertexColors ? '' : '$&')
+        .replace('toLinear(baseTint)) : baseTint', used.vertexColors ? 'baseTint) : toSRGB(baseTint)' : '$&')
         .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
         .replace('bool matte = surfaceValues.x < 0.0;', used.compact ? 'const bool matte = false;' : used.material ? '$&' : 'const bool matte = true;')
         .replace('flat in vec3 baseTint;', used.compact ? 'uniform vec3 skinColor;\n#define baseTint skinColor\n' : '$&')
@@ -1536,6 +1542,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     pointInstances({ instances, skinned }, 0, true);
     const result = { vao, vertices, index, instances, ranges, solid: data.shadowSolid ?? solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
+      vertexColors: Boolean(data.vertexColors),
       dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
       material: mesh.some(part => part.material), normals: skinned || mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
@@ -1698,7 +1705,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { water: Boolean(light?.water), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
+    const used = { water: Boolean(light?.water), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {

@@ -24,7 +24,8 @@ export function fieldGeometry(mesh, amount, channels, steps, seconds, {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u];
   const middle = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-  const split = (a, b) => ({ p: middle(a.p, b.p), map: middle(a.map, b.map), second: a.second && middle(a.second, b.second) });
+  const split = (a, b) => ({ p: middle(a.p, b.p), map: middle(a.map, b.map), second: a.second && middle(a.second, b.second),
+    color: a.color && middle(a.color, b.color) });
   function corner(item, left, right) {
     const { p, map } = item;
     const key = p.map(v => Math.round(v * 1e8)).join();
@@ -55,13 +56,14 @@ export function fieldGeometry(mesh, amount, channels, steps, seconds, {
         return;
       }
       triangles.push({ vertices: [corner(a, b, c), corner(b, c, a), corner(c, a, b)],
+        color: a.color && [a.color, b.color, c.color],
         map: [a.map, b.map, c.map], second: a.second && [a.second, b.second, c.second] });
     }
     for (const [face, { points, uvs, primary }] of graphics.faces(part, true).entries()) {
-      const corners = points.map((p, i) => ({ p, map: (primary ?? uvs)[i], second: part.uvs1?.[face][i] }));
+      const corners = points.map((p, i) => ({ p, map: (primary ?? uvs)[i], second: part.uvs1?.[face][i], color: part.colors?.[face][i] }));
       for (let i = 2; i < corners.length; i++) triangle(corners[0], corners[i - 1], corners[i], steps);
     }
-    const { sides, polygons, normals, tangents, uvs, uvs1, ...base } = part;
+    const { sides, polygons, normals, tangents, uvs, uvs1, colors, ...base } = part;
     if (base.key && triangles.length > 4096) reject('Keep each named part within 4,096 triangles after deformation.');
     if (!uvs) base.wrapped = true;
     for (let first = 0; first < triangles.length; first += 4096) {
@@ -95,6 +97,7 @@ export function fieldGeometry(mesh, amount, channels, steps, seconds, {
       return [a, b, c];
     });
     return solid(triangles, { ...base, uvs: faces.map(face => face.map),
+      ...(faces[0].color && { colors: faces.map(face => face.color) }),
       ...(faces[0].second && { uvs1: faces.map(face => face.second) }) });
   });
 }

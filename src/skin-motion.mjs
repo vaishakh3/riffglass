@@ -47,9 +47,9 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
 
   function bend({ geometry, transforms }) {
     return geometry.map(part => {
-      const { bind, normals, tangents, uvs, uvs1, polygons, ...base } = part;
+      const { bind, normals, tangents, uvs, uvs1, colors, polygons, ...base } = part;
       const triangles = [];
-      const attributes = { normals: [], ...(tangents && { tangents: [] }), ...(uvs && { uvs: [] }), ...(uvs1 && { uvs1: [] }) };
+      const attributes = { normals: [], ...(colors && { colors: [] }), ...(tangents && { tangents: [] }), ...(uvs && { uvs: [] }), ...(uvs1 && { uvs1: [] }) };
       for (const [face, polygon] of graphics.faces(part).entries()) {
         const influences = bind[face];
         const moved = polygon.points.map((point, i) => skinPoint(point, influences[i], transforms));
@@ -60,6 +60,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
           attributes.normals.push([lean[0], lean[i], lean[i + 1]]);
           if (along) attributes.tangents.push([along[0], along[i], along[i + 1]]);
           if (uvs) attributes.uvs.push([uvs[face][0], uvs[face][i], uvs[face][i + 1]]);
+          if (colors) attributes.colors.push([colors[face][0], colors[face][i], colors[face][i + 1]]);
           if (uvs1) attributes.uvs1.push([uvs1[face][0], uvs1[face][i], uvs1[face][i + 1]]);
         }
       }

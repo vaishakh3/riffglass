@@ -48,6 +48,8 @@ To recut another run, capture its downloaded inputs with the same project and ch
 - [Pip](hare.rg), the [post office](village.rg) and the [gondola](ropeway.rg) export as standalone GLBs. Run `node ../../../bin/riffglass.mjs build Pip`, or use `Car` or `Chalet`. Try `render Postal --renderer webgl` for a five-second turntable.
 - The [score](main.rg) is an eight-bar waltz at 180 beats per minute. Three deliveries bring the descant up to full volume. Speed and steering change the wind.
 
+For a version of Pip that needs five draws in Three.js, run `npm run benchmark:paint -- --pictures build/paint` from the repository root. Open `build/paint/PaintedPip.glb` or [check the size and picture comparison](../../benchmarks/README.md#vertex-paint-on-pip).
+
 ## Reproduce the checks
 
 From the repository root, run

@@ -45,6 +45,25 @@ test('opens a project, lists its targets, and hands over a model as triangles gr
   assert.throws(() => api.openProject(root), error => error instanceof api.Diagnostic && error.code === 'RG206');
 });
 
+test('mesh exposes normalized vertex color data without retaining edits to the returned buffer', t => {
+  const root = project(t);
+  writeFileSync(join(root, 'main.rg'), `
+const Base = box(1m, 1m, 1m).paint("#ff0017")
+const Model = Base.vertexColors()
+export Base to "base.glb"
+export Model to "model.glb"
+`);
+  const opened = api.openProject(root);
+  assert.equal(opened.mesh('Base').colors, undefined);
+  const result = opened.mesh('Model');
+  assert.ok(result.colors instanceof Uint16Array);
+  assert.equal(result.positions.length / 3, result.colors.length / 4);
+  assert.deepEqual([...result.colors.slice(0, 2)], [65535, 0]);
+  assert.equal(result.colors[3], 65535);
+  result.colors[0] = 0;
+  assert.equal(opened.mesh('Model').colors[0], 65535);
+});
+
 test('checks and formats one module without a project', () => {
   assert.deepEqual(api.checkSource('const A = box(1m, 1m, 1m)\n'), []);
   const [problem] = api.checkSource('const A = box(1m, 1m)\n');

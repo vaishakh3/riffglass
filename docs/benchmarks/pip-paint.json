@@ -1,0 +1,170 @@
+{
+  "browser": "159.0.8154.6",
+  "three": "187",
+  "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "width": 384,
+  "height": 384,
+  "antialias": false,
+  "warmupPerModel": 1,
+  "models": {
+    "Pip": {
+      "sha256": "d06700f28cce056a4716bfa20eb2dd4d11e6514009428eda424ce172f560e54e",
+      "bytes": 441272,
+      "gzip9": 215530,
+      "vertices": 12156,
+      "triangles": 21320,
+      "threeDraws": 53,
+      "riffglassMaterialRanges": 3,
+      "validationErrors": 0,
+      "validationWarnings": 0
+    },
+    "PaintedPip": {
+      "sha256": "9ba865c06eaeb48446d977807605387e3df6298102c9bf695945289e853da72c",
+      "bytes": 519608,
+      "gzip9": 213745,
+      "vertices": 12156,
+      "triangles": 21320,
+      "threeDraws": 5,
+      "riffglassMaterialRanges": 2,
+      "validationErrors": 0,
+      "validationWarnings": 0
+    }
+  },
+  "pictures": [
+    {
+      "eye": [
+        -2.0999999999999996,
+        1.32,
+        -3.6373066958946425
+      ],
+      "threeBeforeAfter": {
+        "meanRGB": 0.00025996455439814816,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "riffglassBeforeAfter": {
+        "meanRGB": 0.0002644856770833333,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "crossRendererBefore": {
+        "meanRGB": 0.009914822048611112,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00002712673611111111
+      },
+      "crossRendererAfter": {
+        "meanRGB": 0.0098876953125,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00002712673611111111
+      }
+    },
+    {
+      "eye": [
+        2.9698484809834995,
+        1.32,
+        -2.9698484809835
+      ],
+      "threeBeforeAfter": {
+        "meanRGB": 0.00031421802662037036,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "riffglassBeforeAfter": {
+        "meanRGB": 0.00035716869212962964,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "crossRendererBefore": {
+        "meanRGB": 0.00946949146412037,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00007459852430555556
+      },
+      "crossRendererAfter": {
+        "meanRGB": 0.009494357638888888,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00007459852430555556
+      }
+    },
+    {
+      "eye": [
+        3.8064927055539304,
+        1.32,
+        1.7749966993109372
+      ],
+      "threeBeforeAfter": {
+        "meanRGB": 0.00037525318287037036,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "riffglassBeforeAfter": {
+        "meanRGB": 0.00035264756944444444,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "crossRendererBefore": {
+        "meanRGB": 0.006704824942129629,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00003390842013888889
+      },
+      "crossRendererAfter": {
+        "meanRGB": 0.006659613715277778,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00003390842013888889
+      }
+    },
+    {
+      "eye": [
+        5.143516556418884e-16,
+        1.32,
+        4.2
+      ],
+      "threeBeforeAfter": {
+        "meanRGB": 0.0002486617476851852,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "riffglassBeforeAfter": {
+        "meanRGB": 0.0002825701678240741,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "crossRendererBefore": {
+        "meanRGB": 0.011284722222222222,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.000006781684027777777
+      },
+      "crossRendererAfter": {
+        "meanRGB": 0.011305067274305556,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.000006781684027777777
+      }
+    },
+    {
+      "eye": [
+        -4.056888470414087,
+        1.32,
+        1.0870399894305867
+      ],
+      "threeBeforeAfter": {
+        "meanRGB": 0.0002848307291666667,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "riffglassBeforeAfter": {
+        "meanRGB": 0.00028709129050925923,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "crossRendererBefore": {
+        "meanRGB": 0.011275679976851851,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00002712673611111111
+      },
+      "crossRendererAfter": {
+        "meanRGB": 0.011214644820601851,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00002712673611111111
+      }
+    }
+  ]
+}

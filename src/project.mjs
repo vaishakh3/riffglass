@@ -157,7 +157,7 @@ function validLayouts(part) {
   if (repeat !== undefined && !(Array.isArray(repeat) && repeat.length === 2 &&
       repeat.every(n => Number.isFinite(n) && n > 0 && n <= 64))) return false;
   if (uvs !== undefined && part.kind !== 'solid') return false;
-  if (!validUvs(part, uvs) || !validUvs(part, uvs1)) return false;
+  if (!validCorners(part, uvs) || !validCorners(part, uvs1) || !validCorners(part, part.colors, 3, 0, 1)) return false;
   if (placements === undefined) return true;
   return placements && typeof placements === 'object' && !Array.isArray(placements) &&
     Object.entries(placements).every(([key, value]) =>
@@ -167,13 +167,13 @@ function validLayouts(part) {
       value.shift.every(n => Number.isFinite(n) && Math.abs(n) <= 4096));
 }
 
-function validUvs({ kind, polygons, sides }, uvs) {
-  if (uvs === undefined) return true;
+function validCorners({ kind, polygons, sides }, values, size = 2, min = -64, max = 65) {
+  if (values === undefined) return true;
   const count = kind === 'solid' ? polygons.length : kind === 'box' ? 6 : sides + 2;
   const width = i => kind === 'solid' ? polygons[i].length : kind === 'wheel' && i < 2 ? sides : 4;
-  return Array.isArray(uvs) && uvs.length === count && uvs.every((corners, index) =>
+  return Array.isArray(values) && values.length === count && values.every((corners, index) =>
     Array.isArray(corners) && corners.length === width(index) && corners.every(corner =>
-      Array.isArray(corner) && corner.length === 2 && corner.every(value => Number.isFinite(value) && value >= -64 && value <= 65)));
+      Array.isArray(corner) && corner.length === size && corner.every(value => Number.isFinite(value) && value >= min && value <= max)));
 }
 
 function validGlass(glass) {

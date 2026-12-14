@@ -308,6 +308,8 @@ export const meshMethods = {
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
+  vertexColors: { params: [parameter('color', 'ColorField', null), parameter('time', 'Time', 0)], result: 'Mesh' },
+  withoutVertexColors: { params: [], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },
   material: { params: [parameter('metallic', 'Float', 0), parameter('roughness', 'Float', 0.8), parameter('emissive', 'String', '#000000'), parameter('emissiveStrength', 'Float', 1)], result: 'Mesh' },
   glass: { params: [

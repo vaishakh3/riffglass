@@ -90,6 +90,28 @@ A bake is a finite-resolution snapshot. Check the result at the intended camera 
 - `"color"` and `"glow"` encode the color and emission respectively as 8-bit sRGB. A glow map requires an emission expression. Values above 1 clip in the texture. To keep bright highlights divide the emission by your maximum before baking and use that maximum as the material's emissive strength.
 - `"surface"` writes linear roughness to green and metalness to blue. Unspecified channels are 1. Choose white paint and material factors of 1 to apply the maps at their full values.
 
+## Vertex colors
+
+Give a mesh a color gradient without a texture. This bead goes from midnight blue at its base to warm gold at the top. The dots on the equator are separate pieces with the same finish. All fit in one GLB draw.
+
+```riffglass
+const height = fieldInput("y").scale(0.5, 0.5)
+const glaze = colorField("#071630").mix(colorField("#f99c47"), height.smoothstep(0.22, 0.96))
+const bead = sphere(1m, 48).smooth(62deg).vertexColors(glaze)
+const dot = sphere(0.058m, 12).paint("#ffe5c4").smooth(74deg)
+const ring = merge(range(18).map(i => dot.at(1m, 0m, 0m).rotate(0deg, 20deg * i, 0deg)))
+const Ember = merge([bead, ring]).vertexColors().material(0.35, 0.31)
+export Ember to "models/ember.glb"
+```
+
+`mesh.vertexColors(color, time = 0s)` evaluates a `ColorField` once at every face corner. It replaces earlier paint and vertex colors. Use mesh coordinates, normals, the primary UV layout or a time from 0 to 3,600 seconds. A vertex has no camera, so `facing` is unavailable. The colors stay attached during skinning, morphs and transforms. Subdivision interpolates existing colors. Apply paint after subdivision to sample the field more densely.
+
+`mesh.vertexColors()` with no field moves the current paint into the vertices, multiplying any existing vertex colors. The base tint becomes white. This can join pieces that share the same finish, textures, mapping, opacity and part key. Calling `.paint()` afterwards tints the result. `.withoutVertexColors()` removes the vertex layer and keeps the current base tint. Apply colors after Boolean cuts or `simplify()` since they change the corners.
+
+Each triangle interpolates the three linear RGB values with perspective correction. The result multiplies base paint, color texture and any live surface color. It leaves emission and material factors alone. A sharp edge can have two different colors at the same point. Large, smooth changes work well on a coarse mesh. For tiny lettering or a moving pattern, use a texture or live surface. Rasterized glass shadows use the mean corner color per part.
+
+[Compare Pip in Three.js](benchmarks/README.md#vertex-paint-on-pip) to see how this affects file size and draw calls.
+
 ## Joint weights
 
 Use a field to bind each vertex of a skinned mesh. This example gives the lower part of a sleeve to one joint and the top to another. A smooth curve over half a metre spreads the elbow bend.

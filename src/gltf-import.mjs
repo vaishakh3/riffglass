@@ -213,6 +213,18 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     return out;
   }
 
+  function readColors(id, count) {
+    const accessor = index(id, accessors, 'accessor');
+    const size = accessor?.type === 'VEC3' ? 3 : accessor?.type === 'VEC4' ? 4 : 0;
+    if (!size || accessor.count !== count || (accessor.componentType === 5126
+      ? accessor.normalized !== undefined && accessor.normalized !== false : accessor.normalized !== true)) {
+      fail('COLOR_0 needs one linear VEC3 or VEC4 per position, with floats or normalized unsigned bytes or shorts.');
+    }
+    const values = read(id, accessor.type, [5121, 5123, 5126], 'vertex colors');
+    if (!values.every(v => v >= 0 && v <= 1)) fail('GLB vertex colors must stay between 0 and 1.');
+    return { values, size };
+  }
+
   // KHR_texture_transform on an image reference: [offset u, offset v, rotation, scale u, scale v], and the
   // coordinate set it reads, which the extension can replace.
   function placing(reference) {
@@ -535,6 +547,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         if ((primitive.mode ?? 4) !== 4) fail('Only triangle lists are supported; points, lines, strips and fans are not.');
         const positions = read(primitive.attributes.POSITION, 'VEC3', [5126], 'positions');
         const count = positions.length / 3;
+        const paint = primitive.attributes.COLOR_0 === undefined ? undefined : readColors(primitive.attributes.COLOR_0, count);
+        const colors = paint && [];
+        let alpha, variedAlpha = false;
         const indices = primitive.indices === undefined ? Array.from({ length: count }, (_, at) => at) :
           read(primitive.indices, 'SCALAR', [5121, 5123, 5125], 'indices');
         if (indices.length % 3) fail('A triangle list needs a multiple of three indices.');
@@ -682,6 +697,14 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
           if (area > 1e-12) {
             polygons.push([a, b, c]);
+            colors?.push(picked.map(item => {
+              const at = paint.size * item;
+              if (paint.size === 4) {
+                alpha ??= paint.values[at + 3];
+                variedAlpha ||= alpha !== paint.values[at + 3];
+              }
+              return paint.values.slice(at, at + 3);
+            }));
             const corners = values => picked.map(item => [values[item * 2], values[item * 2 + 1]].map(value => Math.min(Math.max(value, -64), 65)));
             uvs?.push(corners(coordinates));
             uvs1?.push(corners(extra));
@@ -773,8 +796,11 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const clearcoatRoughness = factor(coating.clearcoatRoughnessFactor, 0);
           if (clearcoat) Object.assign(surface, { clearcoat, clearcoatRoughness });
         }
-        // A blended material's base alpha is the part's opacity; images with their own alpha are not read for it.
-        const opacity = material.alphaMode === 'BLEND' && base[3] < 1 ? Math.max(base[3], 1 / 255) : undefined;
+        // OPAQUE ignores alpha. For BLEND, combine a uniform vertex alpha
+        // with the material factor. Images still supply only RGB.
+        if (material.alphaMode === 'BLEND' && variedAlpha) fail('BLEND needs uniform vertex alpha on each GLB primitive.');
+        const coverage = base[3] * (alpha ?? 1);
+        const opacity = material.alphaMode === 'BLEND' && coverage < 1 ? Math.max(coverage, 1 / 255) : undefined;
         // Where a mesh has several primitives, its materials tell them apart and the node's name does not. Blender
         // writes a Riffglass export back this way, with each part key as a material name.
         const several = mesh.primitives.length > 1;
@@ -816,6 +842,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...filtering, ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(uvs1 && { uvs1: uvs1.slice(at, at + partTriangles) }), ...(Object.keys(placements).length && { placements }),
+            ...(colors && { colors: colors.slice(at, at + partTriangles) }),
             ...(tangents && { tangents: tangents.slice(at, at + partTriangles) }),
             ...(bind && { bind: bind.slice(at, at + partTriangles) }),
             ...(targets.length && { shapes: targets.map(({ name, faces }) => ({ name, moves: faces.slice(at, at + partTriangles) })) }) });

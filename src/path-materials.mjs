@@ -69,6 +69,7 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
   const coatNormal = orient(local);
   let normal = coatNormal;
   let albedo = base(part, tools).albedo;
+  if (face.colors) albedo = albedo.map((value, c) => value * interpolate(face.colors, corner, u, v, c));
   const surface = part.material;
   let metal = surface?.metallic ?? 0;
   let roughness = surface?.roughness ?? 1;

@@ -39,6 +39,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const positions = [];
     const normals = [];
     const uvs = mesh.some(part => part.uvs1 || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
+    // Every primitive in a mesh shares the same attribute table. White
+    // is neutral for parts that have a material tint only.
+    const colors = mesh.some(part => part.colors) ? [] : undefined;
+    const white = [65535, 65535, 65535];
     const uvs1 = mesh.some(part => part.uvs1) ? [] : undefined;
     const normalUvs = mesh.some(part => part.placements && part.normalMap && !part.tangents) ? [] : undefined;
     const defaultUv = [0, 0];
@@ -81,6 +85,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const { indices } = groups.get(group);
       for (const [at, face] of graphics.faces(part).entries()) {
         const polygon = face.points.map((point, index) => {
+          const rgb = colors && (part.colors?.[at][index].map(v => Math.round(v * 65535)) ?? white);
           const normal = (face.normals?.[index] ?? face.normal).map(Math.fround);
           for (let axis = 0; axis < 3; axis++) {
             min[axis] = Math.min(min[axis], point[axis]);
@@ -102,6 +107,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             return [shape.moves[at][index].map(Math.fround), after.map((value, axis) => Number.isFinite(value) ? Math.fround(value) - normal[axis] : 0)];
           });
           const key = position.join(',') + '/' + normal.join(',') + (uvs ? '/' + uv.map(Math.fround).join(',') : '') + (bound ? '/' + bound.join(',') : '')
+            + (rgb ? '/' + rgb.join(',') : '')
             + (uvs1 ? '/' + uv1.map(Math.fround).join(',') : '')
             + (normalUvs ? '/' + detail.map(Math.fround).join(',') : '')
             + (tangent ? '/' + tangent.map(Math.fround).join(',') : '')
@@ -111,6 +117,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             if (tangent) storedTangents.set(positions.length / 3, tangent);
             positions.push(...position);
             normals.push(...normal);
+            if (colors) colors.push(...rgb, 65535);
             uvs?.push(...uv);
             uvs1?.push(...uv1);
             normalUvs?.push(...detail);
@@ -140,6 +147,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(tangents && { tangents }),
       positions: Float32Array.from(positions),
       normals: Float32Array.from(normals),
+      ...(colors && { colors: Uint16Array.from(colors) }),
       ...(uvs && { uvs: Float32Array.from(uvs) }),
       ...(uvs1 && { uvs1: Float32Array.from(uvs1) }),
       ...(shapes.length && { shapes: shapes.map(shape => ({ name: shape.name, positions: Float32Array.from(shape.positions), normals: Float32Array.from(shape.normals) })) }),
@@ -243,12 +251,15 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       bufferView, accessor, get byteLength() { return byteLength; } };
   }
 
-  function writeModel(file, { positions, normals, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
+  function writeModel(file, { positions, normals, colors, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
     const { accessor, bufferView, materials, textureIds, imageIds, textures, images } = file;
     const primitives = [];
     const attributes = {
       POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
       NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
+      // Normalized linear UNORM16 preserves every 8-bit sRGB code, even
+      // in deep shadows. Alpha pads each vertex to a 4-byte boundary.
+      ...(colors && { COLOR_0: accessor(colors, 'VEC4', 4, 5123, 34962, { normalized: true }) }),
     };
     const targets = shapes?.map(shape => {
       const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];

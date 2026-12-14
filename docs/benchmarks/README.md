@@ -347,6 +347,25 @@ The exporter test runs on Node without a browser. It prepares one shared set of 
 
 After 64 warmup exports per engine per asset, two 64-sample runs per engine measure encoding to GLB bytes in memory. They exclude procedural generation, input buffer setup, disk I/O, validation and reimport. Both outputs are validated by Khronos and independently reloaded with `GLTFLoader`. The comparison hashes every indexed position and normal in triangle order per material and compares decoded material values. The geometry check preserves winding and catches changes hidden by file-size and triangle-count comparisons. This profile covers solid-material static geometry. [Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html) · [Raw export samples and geometry hashes](glb-export.json)
 
+### Vertex paint on Pip
+
+<img src="pip-painted.png" width="272" alt="Pip with a red parka, amber goggles and turquoise scarf, rendered from the vertex-painted GLB">
+
+Run `npm run benchmark:paint -- --pictures build/paint` with Chromium installed. Set `RIFFGLASS_CHROME` or pass `--chrome` for a particular executable. The [script](../../benchmarks/pip-paint.mjs) builds [Pip](../examples/rimepost/hare.rg) twice, adding `Pip.vertexColors()` to the second export. The files in the output folder are the same GLBs passed to both importers.
+
+| [Five views](pip-paint.json) | Material colors | Vertex colors |
+| --- | ---: | ---: |
+| Three.js WebGL draw calls per frame | 53 | 5 |
+| Riffglass material ranges on import | 3 | 2 |
+| Distinct position rows | 12,156 | 12,156 |
+| Triangles | 21,320 | 21,320 |
+| GLB bytes | 441,272 | 519,608 |
+| Gzip bytes at level 9 | 215,530 | 213,745 |
+
+Chromium 159 with SwiftShader, Three.js r187, 384 × 384, no antialiasing. Each GLB passed Khronos validation with zero warnings or errors. `WebGLRenderer.info.render.calls` counts the draws after one warm-up per model for the environment map. Riffglass batches compatible materials into ranges. The table gives range counts from the imported geometry, separate from actual Three.js submissions. Both exports share one position accessor across primitives.
+
+The two loaders use the file’s PBR factors, the same camera, a directional light and a uniform sky. Three.js uses a constant equirectangular light map so glossy materials see the sky. The script compares every pixel. Switching between the two GLBs changed mean absolute RGB by at most 0.00038 out of 255 within either renderer. The largest mean difference across renderers was 0.01131 out of 255. These are image, size and batching results. They do not measure frame time.
+
 ### Named bridge GLB export
 
 ```sh

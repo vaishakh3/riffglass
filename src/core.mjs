@@ -449,19 +449,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (!bound.has(id)) bound.set(id, weights(joints, point, blend));
       return skinPoint(point, bound.get(id), transforms);
     };
-    return mesh.map(({ sides, polygons, uvs, uvs1, skin, bind, normals: _, tangents: _t, ...part }) => {
+    return mesh.map(({ sides, polygons, uvs, uvs1, colors, skin, bind, normals: _, tangents: _t, ...part }) => {
       const triangles = [];
-      const corners = [], secondary = [];
+      const corners = [], secondary = [], paint = [];
       partPolygons({ ...part, sides, polygons }).forEach((polygon, face) => {
         const moved = bind ? polygon.map((point, corner) => skinPoint(point, bind[face][corner], transforms)) : polygon.map(move);
         for (let index = 1; index + 1 < polygon.length; index++) {
           triangles.push([moved[0], moved[index], moved[index + 1]]);
           if (uvs) corners.push([uvs[face][0], uvs[face][index], uvs[face][index + 1]]);
+          if (colors) paint.push([colors[face][0], colors[face][index], colors[face][index + 1]]);
           if (uvs1) secondary.push([uvs1[face][0], uvs1[face][index], uvs1[face][index + 1]]);
         }
       });
       if (triangles.length > 4096) fault('RG302', 'A posed part can have up to 4,096 triangles.', loc);
-      return solid(triangles, { ...part, ...(uvs && { uvs: corners }), ...(uvs1 && { uvs1: secondary }) });
+      return solid(triangles, { ...part, ...(colors && { colors: paint }), ...(uvs && { uvs: corners }), ...(uvs1 && { uvs1: secondary }) });
     });
   }
 
@@ -2547,6 +2548,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         Array.isArray(target) && target.some(part => part.shapes)) {
         fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
       }
+      if (['subtract', 'intersect', 'union', 'simplify'].includes(node.name) && Array.isArray(target) &&
+        (target.some(part => part.colors) || node.name !== 'simplify' && a.some(part => part.colors))) {
+        fault('RG302', `${node.name}() changes the faces. Apply vertexColors() afterwards or clear the colors with withoutVertexColors().`, node.loc);
+      }
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
@@ -2609,17 +2614,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
               return polygon.map(([x, y, z], index) => [x, y + lift(...uvs[index]), z]);
             });
             // A raised face is no longer flat, so each is cut into triangles: a bent face seen edge-on would be judged by one corner.
-            const [faces, uvs, uvs1, normals] = [[], [], [], []];
+            const [faces, uvs, uvs1, normals, colors] = [[], [], [], [], []];
             for (const [face, polygon] of moved.entries()) for (let index = 1; index < polygon.length - 1; index++) {
               const corners = [0, index, index + 1];
               faces.push(corners.map(corner => polygon[corner]));
               uvs.push(corners.map(corner => part.uvs[face][corner]));
+              if (part.colors) colors.push(corners.map(corner => part.colors[face][corner]));
               if (part.uvs1) uvs1.push(corners.map(corner => part.uvs1[face][corner]));
               if (smooth) normals.push(corners.map(corner => leans[face][corner]));
             }
             const parts = [];
             for (let from = 0; from < faces.length; from += 4096) {
-              parts.push(solid(faces.slice(from, from + 4096), { ...part, uvs: uvs.slice(from, from + 4096), ...(part.uvs1 && { uvs1: uvs1.slice(from, from + 4096) }), ...(smooth && { normals: normals.slice(from, from + 4096) }) }));
+              parts.push(solid(faces.slice(from, from + 4096), { ...part, uvs: uvs.slice(from, from + 4096),
+                ...(part.colors && { colors: colors.slice(from, from + 4096) }),
+                ...(part.uvs1 && { uvs1: uvs1.slice(from, from + 4096) }), ...(smooth && { normals: normals.slice(from, from + 4096) }) }));
             }
             return parts;
           });
@@ -2870,6 +2878,32 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
           return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true, normal => normal.map((value, axis) => value / [a, b, c][axis]));
+        case 'vertexColors': {
+          // Snapshot the color at each face corner, before any later transforms or skinning.
+          // The material's new white tint lets identically finished parts share a draw.
+          const seconds = asNumber(b || zero);
+          if (!(seconds >= 0 && seconds <= 3600)) fault('RG302', 'Sample vertex colors between 0s and 3600s.', node.loc);
+          if (!a && seconds) fault('RG302', 'Supply a color field before setting its sample time.', node.loc);
+          const program = a && fieldTools.compile({ color: a }, node.loc);
+          if (program?.code.some(([op]) => op === 'facing')) {
+            fault('RG302', 'Vertex colors have no camera. Use a position, normal, time or UV instead of facing.', node.loc);
+          }
+          if (program) charge(Math.ceil(3 * triangleCount(target) * program.code.length / 32), node.loc);
+          const read = program && fieldTools.sampler(program);
+          coordinateTools ??= tools.createGraphics();
+          return target.map(part => {
+            const paint = [1, 3, 5].map(i => coordinateTools.linear[parseInt(part.color.slice(i, i + 2), 16)]);
+            const colors = coordinateTools.faces(part, Boolean(read)).map((face, i) => face.points.map((p, j) => {
+              const stored = part.colors?.[i][j];
+              if (!read) return stored ? paint.map((v, c) => v * stored[c]) : paint;
+              const [u, v] = (face.primary ?? face.uvs)[j];
+              return read(u, v, seconds, p, face.normals?.[j] ?? face.normal).color;
+            }));
+            return { ...part, color: '#ffffff', colors };
+          });
+        }
+        case 'withoutVertexColors':
+          return target.map(({ colors, ...part }) => part);
         case 'withSurface': {
           const fields = fieldTools.compile(a, node.loc);
           return target.map(part => ({ ...part, fields, color: '#ffffff',

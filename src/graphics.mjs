@@ -264,6 +264,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture, repeat, filter };
   }
 
+  function faceStyle(part, face, tint, light) {
+    const map = part.texture && textureStyle(part.texture, tint, light, part.soft, mapRepeat(part, 'texture'), part.filter);
+    return face.colors ? { ...map, lighting: light, vertexColor: rgba(tint).slice(0, 3).map(v => linear[v]) } : map;
+  }
+
   function faceUvs(kind, size, sides, index, normal, points) {
     if (kind === 'wheel' && index >= 2) {
       const begin = (index - 2) / sides;
@@ -335,6 +340,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
+        ...(part.colors && { colors: part.colors[index] }),
         ...(part.tangents && { tangents: part.tangents[index] }),
         ...((includeUVs || part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
           layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
@@ -744,14 +750,25 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           }
           if (pane) pane.shares[index] = pane.opacity;
           if (material) {
-            const { width, height, pixels, tint, lighting } = material;
+            const { pixels, tint, lighting, vertexColor } = material;
             tiling = material.repeat;
             const divisor = wa * a[5] + wb * b[5] + wc * c[5];
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
             const lod = rates ? texelSpread(material, (rates[0][0] - u * rates[2][0]) / divisor, (rates[1][0] - v * rates[2][0]) / divisor,
               (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor, material.filter?.taps) : still;
-            readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true, material.filter?.linear);
+            if (pixels) readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true, material.filter?.linear);
+            if (vertexColor) {
+              let packed = 0xff000000;
+              for (let channel = 0; channel < 3; channel++) {
+                const at = 6 + channel;
+                const factor = (wa * a[at] + wb * b[at] + wc * c[at]) / divisor;
+                const code = srgb(vertexColor[channel] * factor * (pixels ? toLinear(texel[channel]) : 1));
+                packed |= Math.min(255, Math.max(0, Math.round(code * lighting))) << (channel * 8);
+              }
+              target[index] = packed;
+              continue;
+            }
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
             const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
@@ -797,10 +814,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const depth = point => (point[2] - z) * cos + (point[0] - x) * sin;
-    function point([px, py, pz, u, v], distance = depth([px, py, pz])) {
+    function point([px, py, pz, u, v, r, g, b], distance = depth([px, py, pz])) {
       const projected = [centerX + ((px - x) * cos - (pz - z) * sin) * focal / distance,
         horizon + (y - py) * focal / distance, distance];
       if (u !== undefined) projected.push(u / distance, v / distance, 1 / distance);
+      if (r !== undefined) projected.push(r / distance, g / distance, b / distance);
       return projected;
     }
     function polygon(points) {
@@ -841,12 +859,15 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           x * cos + z * sin + position[0], y + position[1], z * cos - x * sin + position[2],
         ]);
         if (camera && dot(normal, minus(camera, world[0])) <= 0) continue;
-        if (face.uvs) world.forEach((point, index) => point.push(...face.uvs[index]));
+        if (face.uvs || face.colors) world.forEach((point, index) => {
+          point.push(...(face.uvs?.[index] ?? [0, 0]));
+          if (face.colors) point.push(...face.colors[index]);
+        });
         const points = project.polygon(world);
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
         items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length,
-          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft, mapRepeat(part, 'texture'), part.filter),
+          color: shade(tint ?? face.color, lighting), material: faceStyle(part, face, tint ?? face.color, lighting),
         });
       }
     }
@@ -969,7 +990,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   function sprite(surface, mesh, x, y, scale, angle = 0) {
     const items = [];
     const project = {
-      polygon: points => points.map(([px, py, pz, u, v]) => [x + px * scale, y - pz * scale - py * scale * 0.57, -py + pz * -0.27, u, v, 1]),
+      polygon: points => points.map(([px, py, pz, u, v, ...color]) => [x + px * scale, y - pz * scale - py * scale * 0.57, -py + pz * -0.27, u, v, 1, ...color]),
     };
     meshLayer(items, mesh, [0, 0, 0], project, angle, [0, 20, -8]);
     layer(surface, items);
@@ -1081,8 +1102,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const scale = Math.min(w * 0.67, h * 0.63) / extent;
     const yaw = Math.PI * 0.38 + scene.progress * tau;
     const project = {
-      polygon: points => points.map(([px, py, pz, u, v]) => [
-        w / 2 + px * scale, h * 0.58 - py * scale - pz * scale * 0.28, pz - py * 0.28, u, v, 1,
+      polygon: points => points.map(([px, py, pz, u, v, ...color]) => [
+        w / 2 + px * scale, h * 0.58 - py * scale - pz * scale * 0.28, pz - py * 0.28, u, v, 1, ...color,
       ]),
     };
     const offset = [
@@ -1317,7 +1338,19 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const f = normalFresnel(glass.ior);
     const distance = glass.distance ? glass.thickness / glass.distance : 0;
     const tint = rgba(glass.tint), paint = rgba(part.color ?? '#ffffff');
-    const light = (index) => linear[paint[index]] * linear[tint[index]] ** distance;
+    // Raster glass shadows have one density per part. Retain a baked
+    // solid tint exactly and approximate gradients with the mean color.
+    const base = paint.slice(0, 3).map(code => linear[code]);
+    if (part.colors) {
+      const total = [0, 0, 0];
+      let count = 0;
+      for (const face of part.colors) for (const color of face) {
+        for (let c = 0; c < 3; c++) total[c] += color[c];
+        count++;
+      }
+      for (let c = 0; c < 3; c++) base[c] *= total[c] / count;
+    }
+    const light = (index) => base[index] * linear[tint[index]] ** distance;
     const passed = glass.amount * (1 - part.material.metallic) * (1 - f) / (1 + f);
     const opacity = (part.opacity ?? 1) * (1 - passed * (0.2126 * light(0) + 0.7152 * light(1) + 0.0722 * light(2)));
     shadowDensities.set(part, opacity);
@@ -1496,8 +1529,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const surface = part.material ? [part.material.metallic, part.material.roughness, 0] : [-1, 1, 0];
         // Matte vertices use the otherwise idle glow attribute for a precomputed linear tint.
         const glow = part.material ? emitted(part.material) : codes.map(code => linear[code]);
+        const base = face.colors && (part.material ? codes.map(code => linear[code]) : glow);
         for (const [index, point] of face.points.entries()) {
-          vertices.push(...point, ...(face.normals?.[index] ?? face.normal), ...tint, ...surface, ...glow);
+          const rgb = base && base.map((v, c) => v * face.colors[index][c]);
+          vertices.push(...point, ...(face.normals?.[index] ?? face.normal),
+            ...(rgb ? rgb.map(v => srgb(v) / 255) : tint), ...surface, ...(rgb && !part.material ? rgb : glow));
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
           if (tangentData) vertices.push(...(face.tangents?.[index] ?? [0, 0, 0, 0]));
           if (channelData) for (const name of detailMaps) vertices.push(...(face.channels?.[name]?.[index] ?? [0, 0]));
@@ -1517,7 +1553,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     const packed = Float32Array.from(vertices);
     const order = Uint32Array.from(indices);
-    return { vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
+    return { ...(mesh.some(part => part.colors) && { vertexColors: true }),
+      vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
       ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid, ...(shadowSolid !== solid && { shadowSolid }) };
   }
 
@@ -1527,7 +1564,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // float32 precision. This copy is only made once per rest mesh.
   function compactSkin(data) {
     const { vertices: v, stride } = data;
-    if (!data.skinned || !v.length || v[9] < 0) return data;
+    if (!data.skinned || !v.length || v[9] < 0 || data.vertexColors) return data;
     for (let i = stride; i < v.length; i += stride) {
       for (let j = 6; j < 15; j++) if (v[i + j] !== v[j]) return data;
     }
@@ -1794,7 +1831,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const records = [];
     let nearest;
     let owner;
-    let varying, basis;
+    let varying, basis, paintPixels;
     // Only allocate the extra interpolants actually used in this frame.
     const channelPixels = [];
     if (lit) {
@@ -1806,7 +1843,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     function plot(a, b, c, record) {
       const hasBasis = Boolean(records[record].part.tangents && records[record].part.normalMap);
       const firstChannel = hasBasis ? 13 : 9;
-      for (let from = firstChannel, slot = 0; from < a.length; from += 2, slot++) {
+      // Color comes last, after any secondary texture coordinates.
+      const painted = Boolean(records[record].part.colors);
+      const end = a.length - (painted ? 3 : 0);
+      if (painted) paintPixels ??= new Float32Array(width * height * 3);
+      for (let from = firstChannel, slot = 0; from < end; from += 2, slot++) {
         channelPixels[slot] ??= new Float32Array(width * height * 2);
       }
       const edge = (start, end, x, y) => (end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0]);
@@ -1831,7 +1872,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
             basis ??= new Float32Array(width * height * 4);
             for (let slot = 0; slot < 4; slot++) basis[index * 4 + slot] = (wa * a[9 + slot] + wb * b[9 + slot] + wc * c[9 + slot]) / weight;
           }
-          for (let from = firstChannel, slot = 0; from < a.length; from += 2, slot++) {
+          if (painted) for (let j = 0; j < 3; j++) {
+            const at = end + j;
+            paintPixels[index * 3 + j] = (wa * a[at] + wb * b[at] + wc * c[at]) / weight;
+          }
+          for (let from = firstChannel, slot = 0; from < end; from += 2, slot++) {
             const buffer = channelPixels[slot];
             buffer[index * 2] = (wa * a[from] + wb * b[from] + wc * c[from]) / weight;
             buffer[index * 2 + 1] = (wa * a[from + 1] + wb * b[from + 1] + wc * c[from + 1]) / weight;
@@ -1854,21 +1899,23 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           const offset = minus(point, eye);
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
-          else if (!surface.depthOnly && face.uvs) cameraPoint.push(...face.uvs[index]);
+          else if (!surface.depthOnly && (face.uvs || face.colors)) cameraPoint.push(...(face.uvs?.[index] ?? [0, 0]));
           if (lit && face.tangents && part.normalMap) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
           if (lit && face.channels) for (const layout of Object.values(face.channels)) cameraPoint.push(...layout[index]);
+          if (face.colors && !surface.depthOnly) cameraPoint.push(...face.colors[index]);
           if (capture) cameraPoint.push(point[1]);
           return cameraPoint;
         });
         const clipped = clipPlane(clipPlane(capture ? clipLevel(view).map(point => point.slice(0, -1)) : view, near, true), far, false);
         if (clipped.length < 3) continue;
-        const projected = clipped.map(([x, y, z, u, v]) => {
+        const projected = !lit && clipped.map(([x, y, z, u, v, r, g, b]) => {
           const factor = perspective ? focal / z : focal;
           const depth = perspective ? 1 / z : -z;
           const point = [centerX + x * factor, centerY - y * factor, depth];
           if (u !== undefined) {
             const weight = perspective ? depth : 1;
             point.push(u * weight, v * weight, weight);
+            if (r !== undefined) point.push(r * weight, g * weight, b * weight);
           }
           return point;
         });
@@ -1903,7 +1950,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
-        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft, mapRepeat(part, 'texture'), part.filter);
+        const material = faceStyle(part, face, face.color, light);
         if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([projected, color, material, part.opacity]);
         else for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
@@ -2038,10 +2085,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         }
       };
       let albedo = record.albedo;
+      if (record.part.colors) albedo = albedo.map((value, c) => value * paintPixels[index * 3 + c]);
       if (record.texture) {
         selectMap('texture', record.texture);
         readTexel(texel, record.texture, record.pixels, u, v, record.part.soft, lod, true, record.part.filter?.linear);
-        albedo = [0, 1, 2].map(channel => record.albedo[channel] * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
+        albedo = albedo.map((value, channel) => value * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];

@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', panelProgram = '', coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', panelProgram = '', vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
@@ -160,6 +160,7 @@ ${field}
 `;
   const casts = shadowed || localShadows;
   const baseColor = compact ? (lit ? 'material.paint.xyz' : 'material.tint.xyz') : 'v.base.xyz';
+  const flatTint = vertexColors ? '' : '@interpolate(flat) ';
   const coords = slot => channelData ? `select(v.uv, v.${slot}, separate)` : 'v.uv';
   const varyings = `
 struct Varying {
@@ -168,7 +169,7 @@ struct Varying {
   ${casts ? `@location(1) @interpolate(perspective, centroid) covered: vec3f,
   @location(3) @interpolate(flat) axis: vec3f,` : ''}
   @location(2) normal: vec3f,
-  ${compact ? '' : `@location(4) @interpolate(flat) base: vec4f,
+  ${compact ? '' : `@location(4) ${flatTint}base: vec4f,
   @location(5) @interpolate(flat) surface: vec3f,
   @location(6) @interpolate(flat) glow: vec3f,`}
   ${textured ? '@location(7) uv: vec2f,' : ''}
@@ -428,7 +429,7 @@ fn boundary(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
   if (vertexLight) return common + bindings + transfer + finish + filter + `
 struct Flat {
   @builtin(position) projected: vec4f,
-  @location(0) @interpolate(flat) base: vec3f,
+  @location(0) ${flatTint}base: vec3f,
   @location(1) depth: f32,
   ${shadowed ? '@location(2) @interpolate(flat) direct: vec3f, @location(3) @interpolate(perspective, centroid) sun: vec3f,' : ''}
 }
@@ -642,7 +643,7 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
   ${casts ? 'o.covered = o.point; o.axis = n;' : ''}
   ${compact ? '' : `o.surface = v.surface;
   o.glow = v.glow;
-  o.base = vec4f(${lit ? 'select(linear(v.tint), v.glow, v.surface.x < 0.0)' : 'v.tint'},
+  o.base = vec4f(${lit || vertexColors ? 'select(linear(v.tint), v.glow, v.surface.x < 0.0)' : 'v.tint'},
     0.48 + 0.48 * max(0.0, dot(n, vec3f(-0.34, 0.78, 0.49))));`}
   ${glass ? 'o.scale = v.yawScale.z;' : ''}
   ${textured ? 'o.uv = v.uv * material.layoutUv.xy;' : ''}
@@ -728,7 +729,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
 @fragment fn fs(v: Varying) -> @location(0) vec4f {
   let tex = ${paint ? colorSample(0, 'v.uv') : 'vec3f(1.0)'};
   if (!${lit}) {
-    let color = ${paint ? 'srgb(linear(' + baseColor + ') * tex)' : baseColor};
+    let color = ${vertexColors ? 'srgb(' + baseColor + ' * tex)' : paint ? 'srgb(linear(' + baseColor + ') * tex)' : baseColor};
     ${faceted && !compact ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
     let flatLight = 0.48 + 0.48 * max(0.0, dot(face, vec3f(-0.34, 0.78, 0.49)));`}
     return vec4f(color * flatLight, material.finish.y);

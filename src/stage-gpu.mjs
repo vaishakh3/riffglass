@@ -506,7 +506,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * (compact ? 544 : 496) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes: ranges.filter(range => range.pane),
-      shape: { textured, tangentData, channelData, skinned, compact,
+      shape: { textured, tangentData, channelData, skinned, compact, vertexColors: Boolean(data.vertexColors),
         dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
         matte: !mesh.some(part => part.material),
         faceted: !motion && !skinned && !mesh.some(part => part.normals || part.smooth) },
@@ -580,7 +580,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const submerged = Boolean(light?.water && !shadow);
     const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {

@@ -42,7 +42,7 @@ export function openProject(directory) {
       const target = item(name);
       if (target.type !== 'Mesh') throw new Diagnostic('RG404', `${name} is not a model target.`);
       const plan = project.plan(target);
-      const { positions, normals, uvs, uvs1, tangents, min, max, groups } = meshBuffers(plan.value);
+      const { positions, normals, colors, uvs, uvs1, tangents, min, max, groups } = meshBuffers(plan.value);
       // Material slots share images within one export. Keep mutable copies
       // separate from the renderer's immutable cached input textures.
       const images = new Map();
@@ -61,7 +61,7 @@ export function openProject(directory) {
           ...(group.normalMap && { normalScale: group.normalScale, normalRepeat: group.normalRepeat ?? 1 }) };
       }
       return {
-        positions, normals, ...(uvs && { uvs }), ...(uvs1 && { uvs1 }), ...(tangents && { tangents }), bounds: { min, max },
+        positions, normals, ...(colors && { colors }), ...(uvs && { uvs }), ...(uvs1 && { uvs1 }), ...(tangents && { tangents }), bounds: { min, max },
         ...(plan.surfaceBake && { surfaceBake: plan.surfaceBake }),
         groups: groups.map(group => {
           const { color, key, material, opacity, indices, placements } = group;

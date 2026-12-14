@@ -106,6 +106,10 @@ export function createChaseEngine(graphics) {
       } else {
         float mist = smoothstep(18.0, 115.0, vDepth);
         vec3 tint = vTint;
+        if (tint.x < 0.0) {
+          tint.x = -1.0 - tint.x;
+          tint = mix(tint * 12.92, 1.055 * pow(max(tint, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, greaterThan(tint, vec3(0.0031308)));
+        }
         if (vKind > 0.0) {
           // The eye rides at beam height, so an arch thins out as it nears instead of covering the picture.
           if (vWorld.y > 0.1 && vDepth < 2.4 + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
@@ -141,11 +145,17 @@ export function createChaseEngine(graphics) {
   function geometry(game) {
     const data = [];
     const rgb = color => [1, 3, 5].map(index => Number.parseInt(color.slice(index, index + 2), 16) / 255);
-    function polygon(points, normal, color, kind, normals) {
+    function polygon(points, normal, color, kind, normals, colors) {
       if (data.length > 3_000_000) throw new Error('The course exceeds the WebGL preview geometry budget.');
       const tint = rgb(color);
+      // A negative first component marks linear paint, including black.
+      // All three corners share the encoding, so the tag interpolates too.
+      const paint = colors && colors.map(values => {
+        const [r, g, b] = values.map((value, c) => value * graphics.linear[Math.round(tint[c] * 255)]);
+        return [-1 - r, g, b];
+      });
       for (let index = 1; index + 1 < points.length; index++) {
-        for (const at of [0, index, index + 1]) data.push(...points[at], ...(normals?.[at] ?? normal), ...tint, kind);
+        for (const at of [0, index, index + 1]) data.push(...points[at], ...(normals?.[at] ?? normal), ...(paint?.[at] ?? tint), kind);
       }
     }
     const white = '#fff0d8';
@@ -160,7 +170,7 @@ export function createChaseEngine(graphics) {
       for (const part of parts) {
         for (const face of graphics.faces(part)) {
           const points = face.points.map(([px, y, pz]) => [px + x, y, pz + z]);
-          polygon(points, face.normal, part.color, kind, face.normals);
+          polygon(points, face.normal, part.color, kind, face.normals, face.colors);
         }
       }
     }

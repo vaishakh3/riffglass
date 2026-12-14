@@ -14,17 +14,19 @@ export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = crea
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {
   const parts = new Map();
   const textures = new Map();
-  for (const { key, color, texture, normalMap, surfaceMap, glowMap, shadeMap } of mesh) {
+  for (const { key, color, colors, texture, normalMap, surfaceMap, glowMap, shadeMap } of mesh) {
     for (const map of [texture, normalMap, surfaceMap, glowMap, shadeMap]) if (map) textures.set(map.id, { id: map.id, width: map.width, height: map.height });
     if (!key) continue;
     if (!parts.has(key)) parts.set(key, { key, pieces: 0, colors: new Set() });
     const part = parts.get(key);
     part.pieces++;
     part.colors.add(color);
+    if (colors) part.vertexColors = true;
     for (const map of [texture, normalMap, surfaceMap, glowMap, shadeMap]) if (map) (part.textures ??= new Set()).add(map.id);
   }
   return {
     units: 'meters', coordinates: 'right-handed-y-up', bounds, pieces: mesh.length,
+    ...(mesh.some(part => part.colors) && { vertexColors: true }),
     triangles: mesh.reduce((sum, part) => sum + graphics.faces(part).reduce((count, face) => count + face.points.length - 2, 0), 0),
     parts: [...parts.values()].map(part => ({ ...part, colors: [...part.colors], ...(part.textures && { textures: [...part.textures] }) })),
     ...(textures.size && { textures: [...textures.values()] }),
