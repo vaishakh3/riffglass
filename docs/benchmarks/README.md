@@ -537,6 +537,27 @@ Each row uses five independent browser launches with 24 views per run in the sam
 
 With the specialized shader, median submission was 0.423 vs 1.090 ms. Both completed-time intervals fall below 0.90. This result applies to instanced matte geometry, one static sunlight map and a moving camera. It leaves animated scenes, gameplay, hardware and large film deliveries unmeasured.
 
+### Delivering Saffron Court with sound
+
+```sh
+npm run benchmark:court -- --chrome /path/to/chrome --film --out build/ordered
+npm run benchmark:court -- --chrome /path/to/chrome --film --shuffled --out build/shuffled
+node benchmarks/verify-court.mjs build/ordered build/shuffled
+```
+
+The [delivery runner](../../benchmarks/court-film.mjs) gives each engine the same 240 camera poses, the courtyard's original 48 kHz stereo score, the [external frame API](../javascript-api.md#supply-pictures-from-your-own-renderer) and the same FFmpeg process settings. Each order uses five fresh Chromium sessions, each with two deliveries per renderer in ABBA order. Every delivery starts with an empty project cache. The clock covers opening the project, compiling the edit, rendering all eight seconds at 30 fps, reading back the frames, producing and checking PNGs, mixing the score, encoding the MP4 and writing its manifest. Camera sampling for the shared fixture, starting the browser, loading geometry, warming shaders and the static sun map, and the independent post-run checks are outside the clock. These results measure warm delivery including encoding. Cold startup and performance at 1080p need separate measurements.
+
+The runs used `e66290e` on the same Linux host as the WebGL comparison above with Chromium 159, SwiftShader, 640 × 360, 4× MSAA and FFmpeg 7.1.5. The table gives geometric means and paired 95% intervals. The last column measures the 95th percentile from requesting a picture through receiving its PNG bytes.
+
+| Request order | Delivery seconds, Riffglass / Three.js | Ratio (95% interval) | Render and verify seconds | p95 per PNG, ms |
+| --- | ---: | ---: | ---: | ---: |
+| [Chronological](court-film-ordered.json) | 21.77 / 30.52 | 0.713 (0.697–0.728) | 18.30 / 26.91 | 101.55 / 152.10 |
+| [Shuffled](court-film-shuffled.json) | 21.75 / 31.18 | 0.698 (0.665–0.732) | 18.12 / 27.48 | 98.75 / 152.81 |
+
+Both orders cleared the 0.90 target on this workload. The same engine produced the same ordered frame digest and byte-identical MP4 across every delivery, including the out-of-order requests. The engines agreed on each frame's visible instance and triangle counts and produced identical PCM mixes. Riffglass delivered 3,239,038 bytes and Three.js 3,278,811 bytes. Each movie decoded to 240 BT.709 H.264 frames and reported a stereo AAC duration of 384,000 samples per channel. On the first pair in each order, mean absolute RGB differences over all pixels and frames averaged 1.466/255 for the source pictures and 3.194/255 for decoded video. The worst frames measured 1.792 at frame 134 and 3.590 at frame 165, respectively. Encoding magnified differences between the shaded pictures.
+
+Use `node benchmarks/verify-court.mjs docs/benchmarks/court-film-ordered.json docs/benchmarks/court-film-shuffled.json` to [audit the two reports](../../benchmarks/verify-court.mjs) without a browser. Passing the two output directories also hashes the actual MP4 and WAV files. The verifier checks historical results and recalculates the intervals from raw samples. Run both commands again on a new adapter before making claims for that adapter.
+
 ## Seeking in a water shot
 
 ```sh

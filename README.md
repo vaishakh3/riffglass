@@ -102,6 +102,8 @@ The named Creek and Canal bridges encoded at **0.032 ms and 0.021 ms p95** in Ri
 
 ### Film frame delivery
 
+[Delivering Saffron Court with sound](docs/benchmarks/README.md#delivering-saffron-court-with-sound) took 21.77 seconds with Riffglass and 30.52 with Three.js in chronological order. Requesting all 240 frames in shuffled order took 21.75 and 31.18 seconds. These five-block comparisons used the same warm 640 × 360 software WebGL setup above, including PNG verification, stereo mixing and H.264/AAC encoding. Each renderer produced its own byte-identical MP4 across all 20 deliveries.
+
 Both WebGL pipelines exported the same 90 checkpoint PNGs in sequence and in shuffled order. The GPU mode of the Riffglass CLI also resumed an interrupted sequence and encoded a three-second H.264/AAC movie with the checkpoint on frame 30.
 
 | Film profile | Riffglass | Three.js |
