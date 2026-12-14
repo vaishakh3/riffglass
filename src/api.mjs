@@ -106,14 +106,14 @@ export function openProject(directory) {
           return { width, height, pixels: surface.pixels };
         },
         framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
-        framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance } = {}) {
+        framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance, margin } = {}) {
           if (frame !== undefined) checkFrame(frame, 1, 1);
           if (range !== undefined && (frame !== undefined || !Array.isArray(range) || range.length !== 2 ||
               !Number.isSafeInteger(range[0]) || !Number.isSafeInteger(range[1]))) {
             throw new Diagnostic('RG405', 'Choose a frame or a half-open frame range [first, last].');
           }
           const options = { frame, range: range?.join(':'), shot, size, portrait, preset };
-          return framing(prepareRender(project, target, options, plan), { subject, stride, clearance });
+          return framing(prepareRender(project, target, options, plan), { subject, stride, clearance, margin });
         },
         frameGlb(index, width = 640, height = 360) {
           return stageForGlb(scene(index, width, height), width, height).encode(copyrightLine(plan.legal));

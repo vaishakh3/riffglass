@@ -28,6 +28,7 @@ Use `framing` to spot a camera passing through scenery or a character disappeari
 riffglass framing Homewater --subject guide --stride 12
 riffglass framing Homewater --subject guide --shot passage --clearance 0.5 --json
 riffglass framing Homewater --subject guide --preset 1080p --check
+riffglass framing Homewater --subject guide --margin 0.05 --portrait --preset 1080p --json
 ```
 
 `--stride N` samples the first frame and then every Nth frame. The default is every frame. `--check` exits with status 1 if any sampled frame has a flag. Plain output groups affected samples by shot and obstacle. JSON includes all samples.
@@ -35,12 +36,17 @@ riffglass framing Homewater --subject guide --preset 1080p --check
 | Flag | What to check |
 | --- | --- |
 | `clearance` | A surface lies closer than `--clearance` metres along the camera's forward axis. The default is 0.25 m. Even geometry clipped by the 0.05 m near plane counts for this test. Set 0 to disable it. |
+| `margin` | The posed subject crosses an edge of the requested composition or the camera's depth range. See `subject.extent.outside`. |
 | `missing` | The requested object ID is absent in this frame, possibly due to a visibility edit. |
 | `unsampled` | The subject alone covered no samples. Check for a small, offscreen or clipped subject. |
 | `blocked` or `mostly-blocked` | Other objects cover all or more than half of the on-screen subject samples. See `subject.blockers` for names and counts. |
 | `no-camera` | The base clip has no 3D camera. Select a 3D shot when checking a mixed edit. |
 
 The test casts a 65 × 37 grid (37 × 65 in portrait) from the centre of the lens at the frame time. It follows tracks, game motion, bones and roll. It measures the model's actual silhouette, so a prop with an offset pivot still counts. `subject.anchor` is the projected object origin measured from the top left in fractions of the picture. It can lie outside the picture and is omitted behind a perspective camera. `coverage` is the visible fraction of the whole grid. `visibility` divides the visible samples by the number the same model would cover alone, or is `null` if no rays touch it. Cropping can reduce coverage even at 100% visibility.
+
+Add `--margin 0` to check for crops or `--margin 0.05` to keep 5% of the picture width clear on each side and 5% of its height at the top and bottom. Supply `--subject` and a fraction from 0 up to, but excluding, 0.5. A close-up can intentionally fill the frame, so the check is optional.
+
+The margin check projects every corner of the posed triangles before clipping or occlusion. It catches a narrow antenna even if the visibility grid misses it. `subject.extent.rect` gives normalized left, top, right and bottom edges relative to the top-left corner. Values can extend outside the picture. `depth` gives the nearest and farthest depths in metres. The camera accepts 0.05 to 50,000 m. A perspective subject touching or crossing the eye plane has no finite rectangle and trips the near edge. The test compares full precision before rounding the report to six decimals.
 
 This is a geometric check. It treats every triangle as opaque and two-sided. It ignores reflections, atmosphere, focus blur, shutter motion, captions and overlays. Thin obstacles can fall between rays. Use a rendered proxy to judge the finished composition.
 

@@ -43,6 +43,10 @@ video Switch { sequence [
     sceneShot(scene3d([lamp], perspective(eye, point3(0m, 0m, 10m), 45deg)), 250ms),
     lead.overlay(alley, at = 0s, x = 0, y = 0, width = 1, height = 1)
 ] }
+video Through { sequence [
+    sceneShot(scene3d([object3d("bee", box(0.1m, 0.1m, 0.2m), eye)], front), 250ms)
+] }
+export Through to "through.mp4" at 12fps
 export Reel to "reel.mp4" at 12fps
 export Switch to "switch.mp4" at 12fps
 `);
@@ -88,6 +92,45 @@ test('rolled and perspective cameras report normalized coordinates, even when th
   assert.equal(reel.framing({ range: [9, 12], subject: 'performer' }).flagged, 0, 'overlays do not occlude the base track');
 });
 
+test('a margin measures the posed subject beyond the picture even when every on-screen sample is visible', t => {
+  const { film } = setup(t);
+  const reel = film('Reel');
+  const lead = { subject: 'performer', size: '360x360', shot: 'one' };
+  const fits = reel.framing({ ...lead, margin: 0.25 });
+  assert.equal(fits.flagged, 0);
+  assert.deepEqual(fits.samples[0].subject.extent, { rect: [0.25, 0.25, 0.75, 0.75], depth: [4.9, 5.1], outside: [] });
+  const tight = reel.framing({ ...lead, margin: 0.25000001 });
+  assert.equal(tight.flagged, 3, 'compare before rounding');
+  assert.deepEqual(tight.samples[0].subject.extent.outside, ['left', 'top', 'right', 'bottom']);
+  const crop = reel.framing({ subject: 'performer', shot: 'one', size: '180x720', margin: 0 });
+  assert.equal(crop.margin, 0);
+  assert.deepEqual(crop.samples[0].flags, ['margin']);
+  assert.equal(crop.samples[0].subject.visibility, 1);
+  assert.deepEqual(crop.samples[0].subject.extent.rect, [-0.5, 0.25, 1.5, 0.75]);
+  assert.ok(framingText(crop).includes('frames 0–2 · one · margin · left/right'));
+  assert.deepEqual(reel.framing({ ...lead, shot: 'two', margin: 0 }).samples[0].subject.extent,
+    fits.samples[0].subject.extent, 'obstructions do not shrink the rectangle');
+  const plain = reel.framing(lead);
+  assert.ok(!('margin' in plain || 'extent' in plain.samples[0].subject));
+});
+
+test('margin uses camera roll and depth, flags near clips and omits a rectangle behind the eye', t => {
+  const { film } = setup(t);
+  const [bank, front, back] = film('Switch').framing({ subject: 'lamp', size: '360x360', margin: 0.2, stride: 3 }).samples;
+  assert.deepEqual(bank.subject.extent, {
+    depth: [4.875, 5.125], rect: [0.4375, 0.6875, 0.5625, 0.8125], outside: ['bottom'],
+  });
+  assert.deepEqual(front.subject.extent, {
+    depth: [4.875, 5.125], rect: [0.573171, 0.474359, 0.628205, 0.525641], outside: [],
+  });
+  assert.deepEqual(back.subject.extent, { depth: [-5.125, -4.875], outside: ['near'] });
+  const [cross] = film('Through').framing({ frame: 0, subject: 'bee', margin: 0 }).samples;
+  assert.deepEqual(cross.subject.extent, { depth: [-0.1, 0.1], outside: ['near'] });
+  const [dust] = film('Reel').framing({ frame: 9, subject: 'dust', margin: 0, clearance: 0 }).samples;
+  assert.deepEqual(dust.subject.extent.outside, ['near', 'left', 'top', 'right', 'bottom']);
+  assert.deepEqual(dust.flags, ['margin', 'unsampled']);
+});
+
 test('CLI framing is read-only and --check fails on flagged samples while preserving the JSON report', t => {
   const { root, film } = setup(t);
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8' });
@@ -95,18 +138,22 @@ test('CLI framing is read-only and --check fails on flagged samples while preser
   assert.equal(blocked.status, 1, blocked.stderr);
   const reel = film('Reel');
   assert.deepEqual(JSON.parse(blocked.stdout), reel.framing({ shot: 'two', subject: 'performer' }));
+  const crop = run('framing', 'Reel', '--subject', 'performer', '--shot', 'one', '--margin', '.26', '--check', '--json');
+  assert.equal(crop.status, 1, crop.stderr);
+  assert.deepEqual(JSON.parse(crop.stdout), reel.framing({ shot: 'one', subject: 'performer', margin: 0.26 }));
   const blockedText = run('framing', 'Reel', '--range', '3:6', '--subject', 'performer');
   assert.equal(blockedText.status, 0);
   assert.match(blockedText.stdout, /frames 3–5 · two · blocked · behind flag/);
   assert.equal(run('framing', 'Reel', '--frame', '9', '--check', '--clearance', '.02').status, 0);
   for (const [args, word] of [[['framing', '--stride', '0'], 'stride'], [['framing', '--clearance', 'nan'], 'clearance'],
-    [['render', '--subject', 'a'], 'subject']]) {
+    [['render', '--subject', 'a'], 'subject'], [['render', '--margin', '0'], 'margin'], [['framing', '--margin', 'x'], 'margin']]) {
     const failure = run(args[0], 'Reel', ...args.slice(1));
     assert.equal(failure.status, word === 'stride' ? 1 : 2, failure.stderr);
     assert.match(failure.stderr, new RegExp(word));
   }
   for (const options of [{ frame: -1 }, { range: [-1, 1] }, { range: [1, 2], frame: 0 }, { frame: 0, shot: 'one' },
-    { stride: 0.5 }, { clearance: NaN }, { subject: '' }, { range: [0, 1, 2] }]) {
+    { margin: 0 }, { margin: 0.5, subject: 'actor' }, { margin: -0.1, subject: 'actor' }, { margin: NaN, subject: 'actor' },
+    { margin: '0.1', subject: 'actor' }, { stride: 0.5 }, { clearance: NaN }, { subject: '' }, { range: [0, 1, 2] }]) {
     assert.throws(() => reel.framing(options), { code: 'RG405' });
   }
   assert.equal(existsSync(join(root, 'build')), false);

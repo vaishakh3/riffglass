@@ -10,7 +10,60 @@ import { positionRays } from './ray-poses.mjs';
 const rounded = value => Number(value.toFixed(6));
 const ratio = (part, total) => rounded(part / total);
 
-function inspect({ view, objects }, subject, clearance, grid, width, height, rays) {
+// Obstructions can hide an on-screen wingtip. A frame edge can cut it off
+// entirely. Test every posed triangle for the latter, before occlusion.
+// For positive depths a projected line segment stays between its endpoints.
+// The ray index already holds the skinned positions as local A, B-A and C-A.
+function extent({ axes, position, scale, mesh }, view, basis, span, aspect, margin) {
+  const origin = position.map((p, i) => p - view.eye[i]);
+  const projection = side => {
+    const column = i => scale * (axes[i] * side[0] + axes[i + 1] * side[1] + axes[i + 2] * side[2]);
+    const a = column(0), b = column(3), c = column(6), d = dot(origin, side);
+    return (x, y, z) => x * a + y * b + z * c + d;
+  };
+  const across = projection(basis.right), up = projection(basis.up), depth = projection(basis.forward);
+  const perspective = view.mode === 'perspective';
+  const [dx, dy] = view.shift ?? [0, 0];
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  let near = Infinity, far = -Infinity;
+  function point(x, y, z) {
+    const d = depth(x, y, z);
+    near = Math.min(near, d);
+    far = Math.max(far, d);
+    if (perspective && d <= 0) return;
+    const distance = perspective ? d : 1;
+    const u = 0.5 + (across(x, y, z) / distance + dx) / (span * aspect);
+    const v = 0.5 - (up(x, y, z) / distance + dy) / span;
+    left = Math.min(left, u);
+    right = Math.max(right, u);
+    top = Math.min(top, v);
+    bottom = Math.max(bottom, v);
+  }
+  const { data } = mesh;
+  for (let i = 0; i < data.length; i += 9) {
+    const x = data[i], y = data[i + 1], z = data[i + 2];
+    point(x, y, z);
+    point(x + data[i + 3], y + data[i + 4], z + data[i + 5]);
+    point(x + data[i + 6], y + data[i + 7], z + data[i + 8]);
+  }
+  const outside = [];
+  // A point exactly on a plane fits. Compare before rounding the report.
+  const epsilon = 1e-12;
+  if (near < 0.05 - epsilon) outside.push('near');
+  if (far > 50000 + epsilon) outside.push('far');
+  const result = { depth: [rounded(near), rounded(far)], outside };
+  // A triangle crossing a perspective eye plane has no finite screen bounds.
+  if (!perspective || near > 0) {
+    result.rect = [left, top, right, bottom].map(rounded);
+    if (left < margin - epsilon) outside.push('left');
+    if (top < margin - epsilon) outside.push('top');
+    if (right > 1 - margin + epsilon) outside.push('right');
+    if (bottom > 1 - margin + epsilon) outside.push('bottom');
+  }
+  return result;
+}
+
+function inspect({ view, objects }, subject, clearance, grid, width, height, rays, margin) {
   const [cols, rows] = grid;
   const flags = [];
   const model = subject === undefined ? undefined : objects.find(object => object.id === subject);
@@ -70,18 +123,26 @@ function inspect({ view, objects }, subject, clearance, grid, width, height, ray
     coverage: ratio(visible, cols * rows), visibility: potential ? ratio(visible, potential) : null,
     blockers: Array.from(blockers, ([object, count]) => ({ object, count })).sort((a, b) => b.count - a.count),
   };
+  if (margin !== undefined && alone.instances.length) {
+    row.subject.extent = extent(alone.instances[0], view, basis, span, width / height, margin);
+    if (row.subject.extent.outside.length) flags.push('margin');
+  }
   if (!potential) flags.push('unsampled');
   else if (!visible) flags.push('blocked');
   else if (2 * visible < potential) flags.push('mostly-blocked');
   return row;
 }
 
-export function framing({ details, timeline, fps, first, last, width, height }, { subject, stride = 1, clearance = 0.25 } = {}) {
+export function framing({ details, timeline, fps, first, last, width, height }, { subject, stride = 1, clearance = 0.25, margin } = {}) {
   if (subject !== undefined && (typeof subject !== 'string' || !subject.trim())) {
     throw new Diagnostic('RG405', 'Name a scene object or recorded node as the framing subject.');
   }
   if (!Number.isSafeInteger(stride) || stride < 1) throw new Diagnostic('RG405', 'Choose a positive whole frame stride.');
   if (!Number.isFinite(clearance) || clearance < 0) throw new Diagnostic('RG405', 'Camera clearance must be a nonnegative distance in metres.');
+
+  if (margin !== undefined && (subject === undefined || !Number.isFinite(margin) || margin < 0 || margin >= 0.5)) {
+    throw new Diagnostic('RG405', 'Choose a framing subject and a margin from 0 to less than 0.5 of the picture width and height.');
+  }
 
   const rays = positionRays(graphics.faces);
   const grid = width >= height ? [65, 37] : [37, 65];
@@ -94,12 +155,12 @@ export function framing({ details, timeline, fps, first, last, width, height }, 
     while (next < shots.length && frame >= shots[next].end) next++;
     const shot = next < shots.length && frame >= shots[next].start ? shots[next].name : undefined;
     const scene = timeline.sceneAt(core.frameTime(frame, fps));
-    const row = scene ? inspect(scene, subject, clearance, grid, width, height, rays) : { flags: ['no-camera'] };
+    const row = scene ? inspect(scene, subject, clearance, grid, width, height, rays, margin) : { flags: ['no-camera'] };
     samples.push({ frame, ...(shot && { shot }), ...row });
     if (row.flags.length) flagged++;
   }
   return { target: details.target, width, height, range: [first, last], grid, stride, clearance,
-    ...(subject !== undefined && { subject }), flagged, samples };
+    ...(subject !== undefined && { subject }), ...(margin !== undefined && { margin }), flagged, samples };
 }
 
 export function framingText({ target, width, height, subject, samples, flagged, stride }) {
@@ -111,7 +172,8 @@ export function framingText({ target, width, height, subject, samples, flagged, 
   for (const row of samples) {
     if (!row.flags.length) continue;
     const blocker = row.subject?.blockers[0]?.object;
-    const line = [row.shot, ...row.flags, row.close && 'near ' + row.nearest.object, blocker && 'behind ' + blocker].filter(Boolean).join(' · ');
+    const edges = row.subject?.extent?.outside.join('/');
+    const line = [row.shot, ...row.flags, edges, row.close && 'near ' + row.nearest.object, blocker && 'behind ' + blocker].filter(Boolean).join(' · ');
     if (previous !== line || end + stride !== row.frame) {
       flush();
       previous = line;

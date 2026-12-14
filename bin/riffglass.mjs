@@ -68,6 +68,7 @@ Options:
   --temporal <1–8>       Take multiple shutter samples per frame
   --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
   --subject <id>         Check this object's silhouette in framing
+  --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
   --stride <frames>      Sample every Nth frame in framing (default 1)
   --compare              Compare every decoded frame to its checked PNG with verify-film
@@ -136,7 +137,7 @@ try {
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, 'dry-run': { type: 'boolean' },
-      subject: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
+      subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' },
       input: { type: 'string' },
       port: { type: 'string' },
@@ -176,7 +177,7 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
-    for (const option of ['subject', 'clearance', 'stride']) {
+    for (const option of ['subject', 'clearance', 'stride', 'margin']) {
       if (command !== 'framing' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for framing.`);
     }
     if (!['fmt', 'render', 'render-batch', 'framing', 'credits'].includes(command) && values.check !== undefined) {
@@ -390,13 +391,17 @@ try {
         }
         case 'framing': {
           const { framing, framingText } = await import('../src/framing.mjs');
-          const { subject, stride, clearance } = values;
+          const { subject, stride, clearance, margin } = values;
           if (stride !== undefined && !/^\d+$/.test(stride)) throw new Diagnostic('RG000', '--stride takes a whole number of frames.');
           if (clearance !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(clearance)) {
             throw new Diagnostic('RG000', '--clearance takes a nonnegative distance in metres, such as 0.25.');
           }
+          if (margin !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(margin)) {
+            throw new Diagnostic('RG000', '--margin takes a fraction of the picture, such as 0.05.');
+          }
           const result = framing(prepareRender(project, project.target(name), settings), {
-            subject, stride: stride === undefined ? undefined : Number(stride), clearance: clearance === undefined ? undefined : Number(clearance),
+            subject, margin: margin === undefined ? undefined : Number(margin),
+            stride: stride === undefined ? undefined : Number(stride), clearance: clearance === undefined ? undefined : Number(clearance),
           });
           report(result, framingText(result));
           if (values.check && result.flagged) process.exitCode = 1;

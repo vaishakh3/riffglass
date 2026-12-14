@@ -194,8 +194,10 @@ export interface FramingOptions extends Pick<DeliverOptions, 'size' | 'portrait'
   stride?: number;
   /** Minimum camera depth in metres, including geometry before the near plane. */
   clearance?: number;
+  /** With a subject, require this fraction of each dimension at all four edges. 0 checks for crops. */
+  margin?: number;
 }
-export type FramingFlag = 'no-camera' | 'missing' | 'unsampled' | 'blocked' | 'mostly-blocked' | 'clearance';
+export type FramingFlag = 'no-camera' | 'missing' | 'unsampled' | 'blocked' | 'mostly-blocked' | 'clearance' | 'margin';
 export interface FramingSample {
   frame: number; shot?: string; flags: FramingFlag[];
   close?: number;
@@ -204,6 +206,12 @@ export interface FramingSample {
     depth: number;
     /** Projected origin relative to the picture's top-left. Can fall outside [0, 1]. */
     anchor?: [number, number];
+    /** Present with margin and posed triangles. The rectangle is undefined across a perspective eye plane. */
+    extent?: {
+      depth: [number, number];
+      rect?: [left: number, top: number, right: number, bottom: number];
+      outside: ('near' | 'far' | 'left' | 'top' | 'right' | 'bottom')[];
+    };
     visible: number; potential: number; coverage: number; visibility: number | null;
     blockers: { object: string; count: number }[];
   };
@@ -211,7 +219,7 @@ export interface FramingSample {
 export interface FramingReport {
   target: string; width: number; height: number;
   range: [number, number]; grid: [number, number]; stride: number; clearance: number;
-  subject?: string; flagged: number; samples: FramingSample[];
+  subject?: string; margin?: number; flagged: number; samples: FramingSample[];
 }
 export interface Film {
   frames: number;
