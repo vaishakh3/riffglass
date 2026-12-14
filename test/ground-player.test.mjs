@@ -43,7 +43,9 @@ test('an authored walker saves exact contact and ray data and runs again from mi
 
 const procedural = program.slice(program.indexOf('const ground'))
   .replace('heightField(surfaceMap, 14m, 9m, 1.3m)', 'fieldInput("u").wave().heightField(14m, 9m, 1.3m, 33, 33)')
-  .replace('ground.mesh()', 'ground.patch(0, 0, 32, 32, 2)');
+  .replace('ground.mesh()', 'ground.patch(0, 0, 32, 32, 2)')
+  .replace('object3d("field"', `object3d("trail", ground.trail([point3(-5m, 0m, 0m), point3(6m, 0m, 0m)], 0.12m), point3(0m, 0m, 0m)),
+        object3d("field"`);
 
 for (const [name, source] of [['textured field', program], ['procedural patch', procedural]]) {
   test(`the packaged ${name} downloads a portable save and replayable route offline`, {

@@ -381,6 +381,9 @@ export const methods = {
     ], result: 'Mesh' },
   },
   HeightField: {
+    trail: { params: [
+      parameter('points', 'List<Point3>'), parameter('width', 'Length'), parameter('lift', 'Length', 0.01),
+    ], result: 'Mesh' },
     patch: { params: [
       parameter('column', 'Int'), parameter('row', 'Int'), parameter('across', 'Int'), parameter('along', 'Int'),
       parameter('stride', 'Int', 1),

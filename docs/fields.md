@@ -177,3 +177,28 @@ node bin/riffglass.mjs init valley --template stage
 cp docs/examples/switchback.rg valley/main.rg
 node bin/riffglass.mjs render Switchback --project valley --frame 40 --preset proxy
 ```
+
+## Trails across a slope
+
+`heightField.trail(points, width, lift = 0.01m)` returns a mesh for tire marks, paths and painted course lines. Give it two to 256 `Point3` values. It uses their X and Z coordinates, so a character can leave a mark directly from the positions in a replay. Split the list when the character jumps.
+
+```riffglass
+const rolls = fieldInput("z").scale(0.16).wave()
+const ground = rolls.heightField(12m, 18m, 1.6m)
+const path = [
+    point3(-3m, 0m, 8m), point3(-2m, 0m, 3m),
+    point3(2m, 0m, -2m), point3(3m, 0m, -8m)
+]
+const border = fieldInput("u").scale(2, -1).abs().smoothstep(0.8, 0.83)
+const chalk = colorField("#33586a").mix(colorField("#ffeaae"), border)
+input marks: Texture = bakeSurface(surface(chalk), 128)
+const track = ground.trail(path, 1.2m).withTexture(marks).smoothTextures().castsShadow(false)
+const course = merge([ground.mesh().paint("#b5cfdf"), track])
+export course to "course.glb"
+```
+
+- The strip is clipped to the grid. Each piece follows a triangle of the full terrain, including its shading normals. Draw those tiles at stride one under the strip. The strip has no collision response.
+- Measure `width` in the horizontal plane (0.001–1000 m). Consecutive points at the same X and Z merge. Tight bends taper to keep the inside edge from folding. Split a path where it reverses. Separate crossings can overlap.
+- `lift` offsets the strip vertically by 0–10 m. Zero is useful for export. Use a positive value for drawing to avoid depth flicker.
+- The texture runs from left to right across the strip in `u` and from beginning to end in `v`, proportional to horizontal distance along the path. Clipping at the edge of the field preserves those coordinates.
+- A strip must touch enough ground to form at least one triangle. The limit is 65,536 triangles. Reuse static paths as constants. For a moving trail keep a short history of recent positions.

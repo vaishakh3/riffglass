@@ -225,15 +225,12 @@ export function terrainRay(field, from, to, charge) {
   return hit;
 }
 
-export function terrainMesh({ image, width, depth, height, origin = center }, solid, color, patch) {
+function terrainVertices({ image, width, depth, height, origin = center }) {
   const data = levels(image);
   const [across, along] = [image.width - 1, image.height - 1];
-  const [leftEdge, topEdge, cellsX, cellsZ, stride] = patch ?? [0, 0, across, along, 1];
-  const rightEdge = leftEdge + cellsX, bottomEdge = topEdge + cellsZ;
-  const columns = Math.ceil(cellsX / stride);
   // Always sample gradients from the full field, including neighbors on
   // the other side of a patch border. All levels share a single UV layout.
-  function vertex(column, row) {
+  return function vertex(column, row) {
     const [u, v] = [column / across, row / along];
     const at = row * image.width + column;
     const [left, right] = [column > 0 ? 1 : 0, column < across ? 1 : 0];
@@ -243,7 +240,10 @@ export function terrainMesh({ image, width, depth, height, origin = center }, so
     const length = Math.hypot(nx, 1, nz);
     return { point: [origin[0] + (u - 0.5) * width, origin[1] + height * data[at], origin[2] + (v - 0.5) * depth], uv: [u, v],
       normal: [nx, 1, nz].map(value => Math.round(value / length * 1e5) / 1e5) };
-  }
+  };
+}
+
+function terrainParts(solid, color) {
   const parts = [];
   let polygons = [], uvs = [], normals = [];
   function flush() {
@@ -256,6 +256,21 @@ export function terrainMesh({ image, width, depth, height, origin = center }, so
     normals.push([a.normal, b.normal, c.normal]);
     if (polygons.length === 4096) flush();
   }
+  function finish() {
+    if (polygons.length) flush();
+    return parts;
+  }
+  return { face, finish };
+}
+
+export function terrainMesh(field, solid, color, patch) {
+  const { image } = field;
+  const [across, along] = [image.width - 1, image.height - 1];
+  const [leftEdge, topEdge, cellsX, cellsZ, stride] = patch ?? [0, 0, across, along, 1];
+  const rightEdge = leftEdge + cellsX, bottomEdge = topEdge + cellsZ;
+  const columns = Math.ceil(cellsX / stride);
+  const vertex = terrainVertices(field);
+  const { face, finish } = terrainParts(solid, color);
   // Retain every boundary vertex. March the two legs of this triangle
   // from the right-angle corner to the diagonal, splitting only along
   // outer edges. Adjacent patches need not know one another's stride.
@@ -295,6 +310,132 @@ export function terrainMesh({ image, width, depth, height, origin = center }, so
     }
     top = bottom;
   }
-  if (polygons.length) flush();
-  return parts;
+  return finish();
+}
+
+// Build a continuous strip in XZ. Bisect turns and limit the miter when
+// its inside edge would run back past the middle of an adjacent segment.
+// A near hairpin narrows the marking instead of folding its triangles.
+function trailEdges(points, width, field, fail) {
+  const { image, origin = center } = field;
+  const knots = [], sides = [];
+  let distance = 0;
+  for (const { x, z } of points) {
+    if (!(Math.abs(x) <= 10000 && Math.abs(z) <= 10000)) fail('Keep trail points within ±10,000m in X and Z.');
+    const last = knots.at(-1);
+    if (last) {
+      const dx = x - last.x, dz = z - last.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 1e-7) continue;
+      sides.push({ x: -dz / length, z: dx / length, length });
+      distance += length;
+    }
+    knots.push({ x, z, distance });
+  }
+  if (!sides.length) fail('A trail needs at least two distinct points in X and Z.');
+  return knots.map((p, index) => {
+    const a = sides[index - 1] ?? sides[0], b = sides[index] ?? a;
+    const cosine = a.x * b.x + a.z * b.z;
+    if (cosine < -0.99999999) fail('Split a trail at a reversal or round the turn with more points.');
+    const turn = Math.abs(a.x * b.z - a.z * b.x);
+    const scale = Math.min(width / (2 * (1 + cosine)), turn ? 0.49 * Math.min(a.length, b.length) / turn : Infinity);
+    return [0, 1].map(u => {
+      const t = (2 * u - 1) * scale;
+      const x = p.x + (a.x + b.x) * t, z = p.z + (a.z + b.z) * t;
+      return [((x - origin[0]) / field.width + 0.5) * (image.width - 1),
+        ((z - origin[2]) / field.depth + 0.5) * (image.height - 1), u, p.distance / distance];
+    });
+  });
+}
+
+// Interpolate the UVs at each cut, not just at the ends of the path.
+// Keep points on the plane in both halves without inserting duplicates.
+function clipTrail(polygon, plane, sign) {
+  if (!polygon.length) return polygon;
+  const out = [];
+  let a = polygon.at(-1), da = plane(a) * sign;
+  for (const b of polygon) {
+    const db = plane(b) * sign;
+    if (da * db < 0) {
+      const t = da / (da - db);
+      out.push(a.map((value, i) => value + (b[i] - value) * t));
+    }
+    if (db >= 0) out.push(b);
+    a = b;
+    da = db;
+  }
+  return out;
+}
+
+// Sweep along occupied rows before finding cells. A diagonal across a
+// 512x512 grid then visits hundreds of cells, not a quarter of a million.
+function trailBands(polygon, axis, count, visit) {
+  const coords = polygon.map(p => p[axis]);
+  const end = Math.min(count, Math.ceil(Math.max(...coords)));
+  for (let i = Math.max(0, Math.floor(Math.min(...coords))); i < end; i++) {
+    const strip = clipTrail(clipTrail(polygon, p => p[axis] - i, 1), p => p[axis] - (i + 1), -1);
+    if (strip.length >= 3) visit(strip, i);
+  }
+}
+
+// Intersect the strip with both triangles of each touched cell. Sampling
+// the path at regular intervals alone would miss narrow crests and saddles.
+export function terrainTrail(field, points, width, lift, solid, color, charge, fail) {
+  if (points.length < 2 || points.length > 256) fail('A trail needs 2 to 256 points.');
+  if (!(width >= 0.001 && width <= 1000)) fail('A trail width must be between 0.001m and 1000m.');
+  if (!(lift >= 0 && lift <= 10)) fail('Trail lift must be between 0m and 10m.');
+  charge(points.length);
+  const edges = trailEdges(points, width, field, fail);
+  const { image } = field;
+  const { face, finish } = terrainParts(solid, color);
+  const vertex = terrainVertices(field), corners = new Map();
+  const corner = (x, z) => {
+    const key = z * image.width + x;
+    if (!corners.has(key)) corners.set(key, vertex(x, z));
+    return corners.get(key);
+  };
+  let faces = 0;
+  function emit(polygon, x, z, lower) {
+    if (polygon.length < 3) return;
+    const a = lower ? corner(x, z) : corner(x + 1, z + 1);
+    const b = corner(x + 1, z), c = corner(x, z + 1);
+    function surface([s, t, u, v]) {
+      const wb = lower ? s - x : z + 1 - t;
+      const wc = lower ? t - z : x + 1 - s;
+      const wa = 1 - wb - wc;
+      const mix = prop => a[prop].map((value, i) => value * wa + b[prop][i] * wb + c[prop][i] * wc);
+      const point = mix('point');
+      point[1] += lift;
+      const normal = mix('normal');
+      const length = Math.hypot(...normal);
+      return { point, uv: [u, v], normal: normal.map(n => n / length) };
+    }
+    const first = polygon[0], start = surface(first);
+    let last = surface(polygon[1]);
+    for (let i = 2; i < polygon.length; i++) {
+      const p = polygon[i - 1], q = polygon[i];
+      const area = (p[1] - first[1]) * (q[0] - first[0]) - (p[0] - first[0]) * (q[1] - first[1]);
+      const next = surface(q);
+      if (area > 1e-13) {
+        if (++faces > 65536) fail('A trail may cover up to 65,536 triangles. Split a long path or reduce its width.');
+        face(start, last, next);
+      }
+      last = next;
+    }
+  }
+  for (let i = 1; i < edges.length; i++) {
+    const [left, right] = edges[i];
+    const strip = [...edges[i - 1], right, left];
+    trailBands(strip, 1, image.height - 1, (row, z) => {
+      charge(1);
+      trailBands(row, 0, image.width - 1, (cell, x) => {
+        charge(1);
+        const diagonal = p => p[0] + p[1] - (x + z + 1);
+        emit(clipTrail(cell, diagonal, -1), x, z, true);
+        emit(clipTrail(cell, diagonal, 1), x, z, false);
+      });
+    });
+  }
+  if (!faces) fail('The trail needs to cover part of the field.');
+  return finish();
 }

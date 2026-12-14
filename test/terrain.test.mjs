@@ -8,7 +8,7 @@ import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { textureAsset, textureFromPixels, validateTextureAssets } from '../src/texture-assets.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { decodeStill } from '../src/ingest.mjs';
-import { heightAt, terrainRay, terrainSpans } from '../src/terrain.mjs';
+import { heightAt, terrainRay, terrainSpans, terrainTrail } from '../src/terrain.mjs';
 import { pictureDifference } from '../benchmarks/picture-difference.mjs';
 
 function source(image, body, field = 'heightField(map, 8m, 6m, 4m)') {
@@ -305,4 +305,84 @@ test('mixed terrain detail keeps all edge vertices, orientation, UVs and normals
   for (const spec of ['0, 0, 0, 1', '1, 1, 23, 1', '0, 0, 23, 18', '0, 0, 1, 1, 0', '-1, 0, 2, 2']) {
     assert.throws(() => source(steep, `ground.patch(${spec})`, args), { code: 'RG302' });
   }
+});
+
+function checkTrail(field, parts, lift, check = () => {}) {
+  const seen = new Map();
+  let area = 0;
+  for (const part of parts) for (const [index, triangle] of part.polygons.entries()) {
+    const [a, b, c] = triangle.map(point => point.map((value, axis) => value + part.center[axis]));
+    const signed = (b[2] - a[2]) * (c[0] - a[0]) - (c[2] - a[2]) * (b[0] - a[0]);
+    assert.ok(signed > 0, 'faces point upward');
+    area += signed / 2;
+    for (const [i, [x, y, z]] of [a, b, c].entries()) {
+      near(heightAt(field, x, z) + lift, y);
+      const uv = part.uvs[index][i], normal = part.normals[index][i];
+      assert.ok(uv.every(n => n >= 0 && n <= 1) && normal[1] > 0);
+      near(Math.hypot(...normal), 1);
+      const key = [x, z].map(n => Math.round(n * 1e7)).join();
+      const values = [...uv, ...normal];
+      if (seen.has(key)) values.forEach((value, j) => near(value, seen.get(key)[j]));
+      seen.set(key, values);
+      check(x, z, uv);
+    }
+    // Coincident corners alone cannot prove the strip hugs a saddle.
+    const [x, y, z] = a.map((value, axis) => value * 0.275 + b[axis] * 0.4 + c[axis] * 0.325);
+    near(heightAt(field, x, z) + lift, y);
+  }
+  return area;
+}
+
+test('a trail follows both faces of a saddle, clips at the field edge and preserves distance UVs', () => {
+  const parts = source(steep, 'ground.trail([point3(0m, 7m, 4m), point3(0m, -2m, -4m)], 4m)');
+  const area = checkTrail(source(steep, 'ground'), parts, 0.01, (x, z, [u, v]) => {
+    assert.ok(Math.abs(x) <= 2 && Math.abs(z) <= 3);
+    near(u, (x + 2) / 4);
+    near(v, (4 - z) / 8);
+  });
+  near(area, 24);
+});
+
+test('translated tracks turn without splitting UVs or crossing crests, and export as glTF', async () => {
+  const args = 'noiseField(fieldInput("u").scale(25), fieldInput("v").scale(16), 248).heightField(18m, 11m, -3m, 44, 33).at(1m, 2m, -0.25m)';
+  const path = '[point3(-4m, 0m, 4m), point3(-4m, 0m, -2m), point3(-4m, 9m, -2m), point3(2m, 0m, -2m), point3(5m, 0m, 2m)]';
+  const parts = source(steep, `ground.trail(${path}, 1.25m, lift = 0.027m)`, args);
+  near(checkTrail(source(steep, 'ground', args), parts, 0.027), (6 + 6 + 5) * 1.25);
+  const bytes = encodeGlb(meshBuffers(parts), 'trail');
+  const { issues } = await validator.validateBytes(new Uint8Array(bytes));
+  assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+});
+
+test('long diagonal trails visit only occupied rows and cells, including grid-aligned vertices', () => {
+  const args = 'fieldValue(0.5).heightField(511m, 511m, 1m, 512, 512)';
+  const path = '[point3(-251m, 0m, 249m), point3(249m, 0m, -251m)]';
+  const trail = source(steep, `ground.trail(${path}, 3.25m, 0m)`, args);
+  assert.ok(trail.length > 1);
+  const field = source(steep, 'ground', args);
+  let visited = 0;
+  terrainTrail(field, [{ x: -251, z: 249 }, { x: 249, z: -251 }], 3.25, 0, () => ({}), '#ffffff',
+    units => { visited += units; }, assert.fail);
+  assert.ok(visited > 500 && visited < 5000, `visited ${visited} rows, cells and points`);
+  near(checkTrail(field, trail, 0), Math.hypot(500, 500) * 3.25);
+  const grid = source(steep, 'ground.trail([point3(1m, 0m, -4m), point3(1m, 0m, 3m)], 1m)', args);
+  near(checkTrail(source(steep, 'ground', args), grid, 0.01), 7);
+});
+
+test('trails taper through tight turns and reject ambiguous, empty or oversized paths', () => {
+  const p = 'point3(0m, 0m, 0m)', q = 'point3(0m, 0m, 1m)';
+  const parts = source(steep, `ground.trail([${p}, ${q}, point3(0.01m, 0m, 0m)], 2m)`);
+  assert.ok(parts[0].polygons.length > 0);
+  for (const request of [
+    `[${p}], 1m`, `[${p}, ${p}], 1m`, `[${p}, ${q}, ${p}], 1m`, `[${p}, ${q}], 0m`,
+    `[${p}, ${q}], 1m, -1m`, `[${p}, ${q}], 1m, 11m`, `range(257).map(i => ${p}), 1m`,
+    '[point3(10m, 0m, 0m), point3(10m, 0m, 1m)], 0.1m',
+  ]) assert.throws(() => source(steep, `ground.trail(${request})`), { code: 'RG302' });
+  assert.throws(() => source(steep, `ground.trail([${p}, ${q}], 1s)`), /Length/);
+});
+
+test('bounding the coverage of a trail reports an actionable error before allocating an entire field', () => {
+  const args = 'fieldValue(0.25).heightField(128m, 128m, 3m, 193, 193)';
+  assert.throws(() => source(steep,
+    'ground.trail([point3(0m, 0m, 64m), point3(0m, 0m, -64m)], 128m)', args),
+  error => error.code === 'RG302' && /65,536/.test(error.message));
 });

@@ -19,7 +19,7 @@ import { synthesizeSound } from './web-audio.mjs';
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
-  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans'],
+  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
@@ -2464,6 +2464,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
       }
       if (node.target.type === 'HeightField') {
+        if (node.name === 'trail') {
+          return tools.terrainTrail(target, a, b, c, solid, defaultColor,
+            cost => charge(cost, node.loc), message => fault('RG302', message, node.loc));
+        }
         if (node.name === 'patch') {
           if (![a, b, c, d, e].every(Number.isSafeInteger) || a < 0 || b < 0 || c < 1 || d < 1 ||
               a + c >= target.columns || b + d >= target.rows || e < 1 || e > 511) {
