@@ -852,3 +852,19 @@ The 300 ms loop sampled at 160 Hz includes all 13 authored keys and three interm
 The [current run](counterlight-motion.json) used Chromium 159. Three.js checks the loaded geometry, quantization, skin and animation together. The static 9,091-vertex hibiscus stayed within 0.01155 mm. All three files passed Khronos validation without warnings or errors.
 
 Run `npm run benchmark:counterlight -- --blender /path/to/blender` to include the [Blender check](../../benchmarks/counterlight-blender.py). It evaluates the imported bones at each sample and applies those transforms to the source positions and weights, isolating joint motion from mesh and material conversion. Blender 4.3.2 replaces cubic tangents with automatic handles. Use **portable** with this importer. Compact assumes the player follows the glTF tangents and uses spherical interpolation for linear rotations. These measurements cover one wingbeat. Error depends on the rig and motion.
+
+## Linux WebGL drivers
+
+On Linux, `RIFFGLASS_GPU=mesa` selects [llvmpipe for offline WebGL](../render-quality.md#choose-a-linux-webgl-driver). To evaluate that choice, run `LP_NUM_THREADS=3 npm run benchmark:linux-webgl` with `RIFFGLASS_CHROME` set. Use `-- --width 640` for a larger picture. The [script](../../benchmarks/linux-webgl.mjs) verifies the actual device and writes two sets of PNGs and a report to `build/linux-webgl/`.
+
+The [recorded run](linux-webgl.json) used Riffglass `c2a8350`, Chromium 159, 4× MSAA, 320 × 180 and three logical CPUs of an AMD EPYC 7763. Both sides use Riffglass. Each sequence includes the three [Counterlight](../examples/counterlight/) shots with a 116° shutter and four temporal samples. The first two shots also sample the lens.
+
+| Frame | Shot | Mean absolute RGB error /255 | 95th percentile max channel error /255 | Pixels with a channel off by more than 8 |
+| ---: | --- | ---: | ---: | ---: |
+| 0 | Enamel | 0.488 | 4 | 2.05% |
+| 60 | Nectar | 0.514 | 3 | 2.08% |
+| 166 | Halo | 0.788 | 4 | 3.09% |
+
+Time for all three frames was **7.93 s with Mesa** and **30.75 s with SwiftShader**. The geometric mean ratio was 0.258 with a paired 95% bootstrap interval of 0.241–0.284. Each of five blocks opened two fresh browsers, warmed each with a full sequence, then timed Mesa, SwiftShader, SwiftShader and Mesa. The measurement includes browser submission, lens and shutter resolves, readback, PNG encoding and transfer. It excludes browser launch, scene evaluation, decoding, hashing, disk writes, audio and video encoding.
+
+Every decoded frame repeated byte for byte on its own driver, including during warmup. Differences in the table cover all pixels between drivers. A change of driver can alter highlights and silhouettes. Use one device throughout a delivery. Results apply to these three shots at the measured resolution.

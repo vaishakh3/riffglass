@@ -35,6 +35,7 @@
     "benchmark:atelier": "node benchmarks/atelier.mjs",
     "benchmark:panels": "node benchmarks/panels.mjs",
     "benchmark:counterlight": "node benchmarks/counterlight.mjs",
+    "benchmark:linux-webgl": "node benchmarks/linux-webgl.mjs",
     "benchmark:iridescence": "node benchmarks/iridescence.mjs",
     "benchmark:reflections": "node benchmarks/reflections.mjs",
     "benchmark:underwater": "node benchmarks/underwater.mjs",

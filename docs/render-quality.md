@@ -112,6 +112,8 @@ Read `renderer.device` and `renderer.samples` in the result. If Chromium cannot 
 
 Each driver selection has its own saved browser profile. Changing devices can change edge pixels, shader rounding and the cost per frame. Keep the same driver for all frames of a film. Mesa's `LP_NUM_THREADS` controls its raster workers. `RIFFGLASS_RENDER_WORKERS` controls Riffglass software frames.
 
+To time both drivers on the same shots, run `npm run benchmark:linux-webgl`. Check [the per-shot image differences](benchmarks/README.md#linux-webgl-drivers) before choosing a driver. Results depend on your CPU, Chromium and scene.
+
 ## Verify delivery and use it from an agent
 
 The test fixture places a 120 ms hard cut in a 10 fps edit. For frame 1, the four 180° shutter samples land at **102.5, 107.5, 112.5, and 117.5 ms**. The moving marker softens while the black background stays black. The following frame shows the red background. Rendering out of order and repairing a damaged frame gives back the same PNG bytes. [Fixture and decode checks](../test/render-quality.test.mjs)
