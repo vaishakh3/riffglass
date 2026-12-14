@@ -9,6 +9,8 @@ import { createGamePictureKey, startAuthoredPlayer } from './authored-player.mjs
 import { createStageRenderer } from './stage-gl.mjs';
 import { createGPUStage } from './stage-gpu.mjs';
 import { stageWGSL } from './stage-wgsl.mjs';
+import { createGPUWaves } from './wave-gpu.mjs';
+import { waterGrid, waterPulses } from './waves.mjs';
 import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio, synthesizeSound } from './web-audio.mjs';
 import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
@@ -146,7 +148,9 @@ export function createWebPackage(read, core, deflate) {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
       const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}, undefined, runtime.fieldTools), ${createStageRenderer}` : 'undefined, undefined';
-      const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure })` : '';
+      const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
+        `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
+      const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';
       const themed = value.presentation || value.result;
       const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)

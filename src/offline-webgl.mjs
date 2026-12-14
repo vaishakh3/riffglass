@@ -5,15 +5,16 @@ import { createWebGLBatch } from './webgl-batch.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
 import { createGPUStage } from './stage-gpu.mjs';
 import { stageWGSL } from './stage-wgsl.mjs';
+import { createGPUWaves } from './wave-gpu.mjs';
 import { Diagnostic } from './diagnostic.mjs';
-import { waveMesh } from './waves.mjs';
+import { waveMesh, waterGrid, waterPulses } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
 
-async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, createGPUStage, stageWGSL) {
+async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, createGPUStage, stageWGSL, waveSolver) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
   let stage;
   if (createGPUStage) {
-    stage = await createGPUStage(makeCanvas(), graphics, stageWGSL, { antialias, readback: true });
+    stage = await createGPUStage(makeCanvas(), graphics, stageWGSL, { antialias, readback: true, waveSolver });
     if (!stage) throw new Error('Chrome could not open a WebGPU adapter.');
     window.rendererProfile = stage.profile;
   } else {
@@ -195,7 +196,10 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
         if (!waved.has(rest)) waved.set(rest, rest.map(part => part.waves ? waveMesh(part, wave) : part));
         return waved.get(rest);
       };
-      const scene = { view, background, light, fieldTime, objects: objects.map(object => ({ ...object, mesh: shown(object) })) };
+      const scene = { view, background, light, fieldTime, objects: objects.map(object =>
+        object.wave !== undefined && createGPUStage
+          ? { ...object, waved: meshes.get(object.mesh), get mesh() { return shown(object); } }
+          : { ...object, mesh: shown(object) }) };
       if (!view.lens) {
         if (createGPUStage) await stage.capture(scene);
         else stage.render(scene);
@@ -247,8 +251,8 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
       : gpu && process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
         '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [];
     browser = await chromium.launch({ headless: true, executablePath, args });
-    const extra = gpu ? ', ' + createGPUStage + ', ' + stageWGSL : '';
-    const script = `window.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
+    const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
+    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {

@@ -47,6 +47,29 @@ test('a sheet is a flat grid of faces, split into parts a solid can hold', t => 
   }
 });
 
+test('sharing identical GPU vertices preserves the triangle stream, hard normals, colors and UV seams', t => {
+  const scene = sea(t, { sea: 'sheet(40m, 20m, 32, 24)' })(0);
+  const [water, cube] = scene.objects.map(o => o.mesh);
+  const picture = { id: 'textured' };
+  const first = { ...water[0], texture: picture };
+  const joined = graphics.stageGeometry([first], true);
+  assert.equal(joined.vertices.length / joined.stride, 33 * 25);
+  const mixed = [first, ...cube, { ...first, color: '#ff1234' },
+    { ...first, uvs: first.uvs.map(face => face.map(([u, v]) => [1 - u, v])) }];
+  const before = graphics.stageGeometry(mixed);
+  const after = graphics.stageGeometry(mixed, true);
+  assert.deepEqual(after.ranges, before.ranges);
+  assert.equal(after.solid, before.solid);
+  assert.equal(after.indices.length, before.indices.length);
+  assert.ok(after.vertices.length < before.vertices.length / 2);
+  const stream = ({ indices, vertices, stride }) => {
+    const packed = new Float32Array(indices.length * stride);
+    for (const [i, corner] of indices.entries()) packed.set(vertices.subarray(corner * stride, (corner + 1) * stride), i * stride);
+    return packed;
+  };
+  assert.deepEqual(stream(after), stream(before));
+});
+
 test('a waving mesh stands where its waves put it at the scene time', t => {
   const at = sea(t);
   const still = corners(sea(t, { sea: 'sheet(40m, 20m, 8, 4)' })(0).objects[0].mesh);

@@ -47,6 +47,18 @@ With `.withBloom(strength, threshold)`, the stage first draws to a half-float ta
 
 A level mirror adds a reflected camera pass. Clear water adds a second view for submerged objects. These passes keep one half-float sample per pixel and clip on opposite sides of the surface. They share the first mirror object's level, skip other mirror objects and use the same wave curvature as the software renderer. The main view uses both layers to bend the image and glint in the sunlight. Drifting normals follow the simulation time even when frames are rendered out of order.
 
+### Simulating water
+
+The WebGPU renderer can deform horizontal sheets directly in a vertex buffer. It uploads each distinct corner once. Matching positions with different UVs, colors or normals stay separate. Gerstner waves and spreading rings use the authored time. For `.stepped()`, two grids carry the latest height and its predecessor. One compute dispatch advances the whole pool by one time step. The GPU and [software solver](../src/waves.mjs) share the time grid, the pulse schedule and the rule for a drop on a step boundary. Wakes can follow a recorded path. A splash balances the displaced volume across the pool.
+
+Seeking restores the closest earlier GPU checkpoint, if available, and advances from there. Each sheet keeps at most 32 checkpoints using at most 8 MiB for that history. A repeated timestamp needs no new deformation. A mirror can reuse the shadow maps of everything except the surface across water updates. If those additional maps need more than 64 MiB, both views use one set in turn.
+
+A clear, axis-aligned stepped sheet can also compute its 128 × 128 curvature grid and its highest point on the device. It sums the slope changes contributed by each overlapping quad, with no CPU readback. The focused lighting remains a curvature approximation. Rotated clear pools, clear waves with horizontal displacement, mixed geometry, more than 128 wave terms, and pools needing more than 8,192 simulation steps use the software deformation path and continue drawing on WebGPU. Floaters, collisions, replays and geometry exports still use the CPU simulation. WebGPU computes in 32-bit floats. Test the visual tolerance on the intended device, especially for long simulations and small waves far from the origin.
+
+On Chromium 159 with SwiftShader the [vertex readback test](../test/webgpu.test.mjs) measured at most 0.065 mm difference from CPU coordinates across two pool rules and a Gerstner wave with a spreading ring. Revisited timestamps produced identical values on the same device. A 48 × 36 quad surface moved 1,813 shared vertices per update, down from 6,912 corners. In five clear-pool pictures, including one rotated fallback, full-frame mean RGB error stayed below 0.059/255.
+
+### Glass and capture
+
 Glass bends rays through a slab of the specified thickness. All panes sample one resolved copy of the opaque image, including its environment. With bloom the copy retains the highlights in half-float linear light. This screen-space method cannot recover a hidden object, resolve nested volumes or follow a ray beyond the screen. Use [path tracing](path-tracing.md#glass-and-refraction) for those shots.
 
 During capture, the renderer resolves into its own RGBA texture and copies padded rows to a mapped buffer before exposing the pixels to the shutter and caption compositor. The game presents straight to the browser canvas. A comparison must include the cost of readback on both sides or on neither.

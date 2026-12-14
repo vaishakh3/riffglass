@@ -13,7 +13,7 @@ export function createGamePictureKey() {
     const { view, background, light, objects } = scene;
     const lighting = light?.image ? { ...light, image: { ...light.image, texture: asset(light.image.texture) } } : light;
     return JSON.stringify([view, background, lighting, scene.fieldTime, objects.map(object => [
-      asset(object.instance?.mesh ?? object.mesh), object.instance?.spin,
+      asset(object.waved ?? object.instance?.mesh ?? object.mesh), object.instance?.spin, object.wave,
       object.position, object.yaw, object.scale, object.drift,
     ])]);
   };

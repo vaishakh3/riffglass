@@ -225,12 +225,17 @@ fn spill(image: texture_2d<f32>, pixel: vec2f) -> vec3f {
   // the world about the waterline, the lower view stores light and the
   // fraction transmitted along the unbent ray (see graphics.waterLens).
   const clip = capture === 'reflection' ? 'if (v.point.y < frame.water.x) { discard; }'
-    : capture === 'below' ? 'if (v.point.y > frame.water.z) { discard; }' : '';
+    : capture === 'below' ? 'if (v.point.y > waterTop()) { discard; }' : '';
   const under = capture === 'below' ? `
 @group(0) @binding(12) var<storage, read> lens: array<f32>;
+// A computed sheet stores curvature and height in local units.
+fn waterTop() -> f32 {
+  if (frame.effects.w > 0.0) { return frame.water.x + lens[16384u] * frame.effects.w; }
+  return frame.water.z;
+}
 fn curvature(p: vec2i, size: i32) -> f32 {
   let at = clamp(p, vec2i(0), vec2i(size - 1));
-  return lens[at.x + at.y * size];
+  return lens[at.x + at.y * size] / select(1.0, frame.effects.w, frame.effects.w > 0.0);
 }
 fn lensLight(point: vec3f, toSun: vec3f) -> f32 {
   let deep = frame.water.x - point.y;

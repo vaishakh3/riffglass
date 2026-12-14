@@ -1243,7 +1243,38 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     return opacity;
   }
 
-  function stageGeometry(mesh) {
+  // Merge only identical GPU inputs. A shared position at a UV seam,
+  // opposite face, sharp edge or change of tint still needs both corners.
+  // Work in place, with a checked hash table independent of mesh topology.
+  function shareCorners(vertices, indices, stride) {
+    const words = new Uint32Array(vertices.buffer);
+    const count = vertices.length / stride;
+    const slots = new Uint32Array(2 ** Math.ceil(Math.log2(count * 1.5)));
+    const mask = slots.length - 1;
+    const remap = new Uint32Array(count);
+    let used = 0;
+    for (let corner = 0, from = 0; corner < count; corner++, from += stride) {
+      let hash = 2166136261;
+      for (let k = 0; k < stride; k++) hash = Math.imul(hash ^ words[from + k], 16777619);
+      let slot = (hash ^ hash >>> 16) & mask;
+      while (slots[slot]) {
+        const saved = (slots[slot] - 1) * stride;
+        let k = 0;
+        while (k < stride && words[saved + k] === words[from + k]) k++;
+        if (k === stride) break;
+        slot = (slot + 1) & mask;
+      }
+      if (!slots[slot]) {
+        if (used !== corner) words.copyWithin(used * stride, from, from + stride);
+        slots[slot] = ++used;
+      }
+      remap[corner] = slots[slot] - 1;
+    }
+    for (let i = 0; i < indices.length; i++) indices[i] = remap[indices[i]];
+    return vertices.subarray(0, used * stride);
+  }
+
+  function stageGeometry(mesh, indexed = false) {
     const vertices = [];
     const indices = [];
     const ranges = [];
@@ -1285,7 +1316,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       range.count = indices.length - range.offset;
       if (!opacity) solid = indices.length;
     }
-    return { vertices: Float32Array.from(vertices), indices: Uint32Array.from(indices), ranges, stride, textured, ...(tangentData && { tangentData }), ...(channelData && { channelData }), solid };
+    const packed = Float32Array.from(vertices);
+    const order = Uint32Array.from(indices);
+    return { vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
+      ...(tangentData && { tangentData }), ...(channelData && { channelData }), solid };
   }
 
   function stageInstances(objects, buffer, spinning = false) {
@@ -1334,6 +1368,17 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     const top = grid.top + position[1];
     return grid.size ? { ...grid, top, x: grid.x + position[0], z: grid.z + position[2] } : { top, size: 0 };
   }
+  // A patch narrower than one cell still contributes to its centre.
+  // Stepped water has fixed XZ coverage, so WebGPU can build this once.
+  function lensCells(lens, from, to, visit) {
+    const { size } = lens;
+    const cell = value => Math.max(0, Math.min(size - 1, value));
+    let [c0, c1] = [Math.ceil((from[0] - lens.x) / lens.width * size - 0.5), Math.floor((to[0] - lens.x) / lens.width * size - 0.5)];
+    let [r0, r1] = [Math.ceil((from[1] - lens.z) / lens.depth * size - 0.5), Math.floor((to[1] - lens.z) / lens.depth * size - 0.5)];
+    if (c1 < c0) c0 = c1 = Math.floor(((from[0] + to[0]) / 2 - lens.x) / lens.width * size);
+    if (r1 < r0) r0 = r1 = Math.floor(((from[1] + to[1]) / 2 - lens.z) / lens.depth * size);
+    for (let row = cell(r0); row <= cell(r1); row++) for (let column = cell(c0); column <= cell(c1); column++) visit(row * size + column);
+  }
   function lensGrid(mesh, scale, yaw) {
     const c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180);
     const faces = [];
@@ -1374,15 +1419,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         to[0] = Math.max(to[0], a[0]); to[1] = Math.max(to[1], a[1]);
       }
       if (Math.abs(area) < 1e-12) continue;
-      const cell = value => Math.max(0, Math.min(size - 1, value));
-      let [c0, c1] = [Math.ceil((from[0] - lens.x) / lens.width * size - 0.5), Math.floor((to[0] - lens.x) / lens.width * size - 0.5)];
-      let [r0, r1] = [Math.ceil((from[1] - lens.z) / lens.depth * size - 0.5), Math.floor((to[1] - lens.z) / lens.depth * size - 0.5)];
-      if (c1 < c0) c0 = c1 = Math.floor(((from[0] + to[0]) / 2 - lens.x) / lens.width * size);
-      if (r1 < r0) r0 = r1 = Math.floor(((from[1] + to[1]) / 2 - lens.z) / lens.depth * size);
-      for (let row = cell(r0); row <= cell(r1); row++) for (let column = cell(c0); column <= cell(c1); column++) {
-        lens.values[row * size + column] += flow / area;
-        counts[row * size + column]++;
-      }
+      lensCells(lens, from, to, at => {
+        lens.values[at] += flow / area;
+        counts[at]++;
+      });
     }
     for (let index = 0; index < counts.length; index++) if (counts[index]) lens.values[index] /= counts[index];
     return lens;
@@ -2900,6 +2940,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

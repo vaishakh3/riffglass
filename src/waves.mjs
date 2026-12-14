@@ -1,9 +1,60 @@
+// Use one time grid and one event schedule in CPU and GPU water.
+// In particular, a pulse landing on a boundary belongs to the next step.
+export function waterGrid(pool, seconds) {
+  const { width, depth, speed, fade, cells = 256, plain } = pool;
+  const cell = Math.max(width, depth) / cells;
+  const [across, along] = [Math.max(2, Math.round(width / cell)), Math.max(2, Math.round(depth / cell))];
+  // Half a cell a step: well inside what keeps the stepping stable. Plain water goes as far a step as stays stable, as Three.js's does.
+  const tick = cell / speed * (plain ? Math.SQRT1_2 : 0.5);
+  const wanted = Math.max(0, seconds) / tick;
+  const target = Math.floor(wanted) + 1;
+  const size = across * along;
+  if (!Number.isSafeInteger(target) || target * size > 2 ** 32) {
+    throw Object.assign(new Error('This water frame exceeds 4,294,967,296 simulated cell updates. Reduce cells, speed or duration.'), { code: 'RG302' });
+  }
+  const hold = Math.exp(-(plain ? 1 : 2) * tick / fade);
+  return { width, depth, cell, across, along, tick, plain, hold, wanted, target, size };
+}
+
+export function waterPulses(waves, step, tick, bump) {
+  const from = step * tick, to = (step + 1) * tick;
+  for (let index = 1; index < waves.length; index++) {
+    const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts, push, press, path, smooth } = waves[index];
+    if (push !== undefined) {
+      // A splash: the water under it is pushed down through its time, gaining speed and not yet depth, and all the pool rises by as much as that takes, so no water is lost.
+      const share = (Math.min(to, start + press) - Math.max(from, start)) / press;
+      if (share > 0) bump(wx, wz, reach, -push * share * tick, false);
+    } else if (lasts === undefined) {
+      if (start >= from && start < to) bump(wx, wz, reach, amplitude);
+    } else if (to > start && from < start + lasts) {
+      // A wake: its maker presses a hollow into the water where it comes to and fills the one where it was, so no water is gained or lost.
+      const place = time => {
+        if (path) {
+          let low = 0, high = path.length - 1;
+          while (high > low + 1) {
+            const mid = (low + high) >>> 1;
+            if (path[mid][0] > time) high = mid;
+            else low = mid;
+          }
+          const [t0, x0, z0] = path[low], [t1, x1, z1] = path[high];
+          const phase = Math.min(1, Math.max(0, (time - t0) / (t1 - t0)));
+          const share = smooth ? phase * phase * (3 - 2 * phase) : phase;
+          return [x0 + (x1 - x0) * share, z0 + (z1 - z0) * share];
+        }
+        const share = Math.min(1, Math.max(0, (time - start) / lasts));
+        return [wx + (toX - wx) * share, wz + (toZ - wz) * share];
+      };
+      if (from > start) bump(...place(from), reach, amplitude);
+      if (to < start + lasts) bump(...place(to), reach, -amplitude);
+    }
+  }
+}
+
 // A solid part given waves, as it stands at a time: a ripple lifts points in a spreading ring; each wave moves a point up and down by half its height and, by
 // its steepness, toward the crest (a Gerstner wave). A part that lies flat and faces up gets the waves' own normals.
 // Stepped water (a first wave holding `pool`) is instead a grid of heights stepped through time from 0 by the wave equation:
 // each drop is laid on it at its start, a wake along its path, and the grid's edges are walls the water bounces off.
 // Keep the last two heights and a bounded set of earlier pairs. A seek restores the closest pair at or before its target.
-// Self-contained, so the WebGL delivery page can run it on the mesh at rest instead of receiving every frame's points.
 export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, shapes: __, shapeClips: ___, ...part }, seconds, context = waveMesh) {
   const flat = polygons.every(polygon => polygon.every(point => Math.abs(point[1] - polygon[0][1]) < 1e-9) &&
     (polygon[1][2] - polygon[0][2]) * (polygon[2][0] - polygon[0][0]) - (polygon[1][0] - polygon[0][0]) * (polygon[2][2] - polygon[0][2]) > 0);
@@ -13,19 +64,9 @@ export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, sh
   const pool = waves[0]?.pool;
   let level;
   if (pool) {
-    const { width, depth, speed, fade, cells = 256, plain } = pool;
-    const cell = Math.max(width, depth) / cells;
-    const [across, along] = [Math.max(2, Math.round(width / cell)), Math.max(2, Math.round(depth / cell))];
-    // Half a cell a step: well inside what keeps the stepping stable. Plain water goes as far a step as stays stable, as Three.js's does.
-    const tick = cell / speed * (plain ? Math.SQRT1_2 : 0.5);
     const kept = context.pools ??= new Map();
+    const { width, depth, cell, across, along, tick, plain, hold, wanted, target, size } = waterGrid(pool, seconds);
     const key = JSON.stringify(waves);
-    const wanted = Math.max(0, seconds) / tick;
-    const target = Math.floor(wanted) + 1;
-    const size = across * along;
-    if (!Number.isSafeInteger(target) || target * size > 2 ** 32) {
-      throw Object.assign(new Error('This water frame exceeds 4,294,967,296 simulated cell updates. Reduce cells, speed or duration.'), { code: 'RG302' });
-    }
     let state = kept.get(key);
     if (!state) {
       const capacity = Math.max(0, Math.min(32, Math.floor((context.checkpointBytes ?? 8 * 1024 * 1024) / (size * 16))));
@@ -58,10 +99,9 @@ export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, sh
       }
     }
     if (context.stats) context.stats.steps = (context.stats.steps ?? 0) + target - state.steps;
-    // Even water loses its speed by a share every step; plain water its height, as Three.js's does.
-    const hold = Math.exp(-(plain ? 1 : 2) * tick / fade);
     // A round bump of water `amount` high at its middle and `reach` wide from there, added without any motion of its own.
     const bump = (bx, bz, reach, amount, both = true) => {
+      const original = both ? 0 : state.now.reduce((sum, value) => sum + value, 0);
       const [c0, c1, r0, r1] = [(bx - reach + width / 2) / cell - 0.5, (bx + reach + width / 2) / cell - 0.5, (bz - reach + depth / 2) / cell - 0.5, (bz + reach + depth / 2) / cell - 0.5];
       for (let row = Math.max(0, Math.ceil(r0)); row <= Math.min(along - 1, Math.floor(r1)); row++) {
         for (let column = Math.max(0, Math.ceil(c0)); column <= Math.min(across - 1, Math.floor(c1)); column++) {
@@ -72,9 +112,12 @@ export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, sh
           if (both) state.before[row * across + column] += more;
         }
       }
+      if (!both) {
+        const lift = (original - state.now.reduce((sum, value) => sum + value, 0)) / state.now.length;
+        for (let at = 0; at < state.now.length; at++) state.now[at] += lift;
+      }
     };
     while (state.steps < target) {
-      const [from, to] = [state.steps * tick, (state.steps + 1) * tick];
       const { now, before, next } = state;
       for (let row = 0; row < along; row++) {
         const up = row > 0 ? across : 0, down = row < along - 1 ? across : 0;
@@ -97,41 +140,7 @@ export function waveMesh({ waves, polygons, center, normals: _, tangents: _t, sh
       }
       [state.now, state.before, state.next] = [next, now, before];
       state.steps++;
-      for (let index = 1; index < waves.length; index++) {
-        const { x: wx, z: wz, start, amplitude, reach, toX, toZ, lasts, push, press, path, smooth } = waves[index];
-        if (push !== undefined) {
-          // A splash: the water under it is pushed down through its time, gaining speed and not yet depth, and all the pool rises by as much as that takes, so no water is lost.
-          const share = (Math.min(to, start + press) - Math.max(from, start)) / press;
-          if (share > 0) {
-            const level = state.now.reduce((sum, value) => sum + value, 0);
-            bump(wx, wz, reach, -push * share * tick, false);
-            const lift = (level - state.now.reduce((sum, value) => sum + value, 0)) / state.now.length;
-            for (let at = 0; at < state.now.length; at++) state.now[at] += lift;
-          }
-        } else if (lasts === undefined) {
-          if (start >= from && start < to) bump(wx, wz, reach, amplitude);
-        } else if (to > start && from < start + lasts) {
-          // A wake: its maker presses a hollow into the water where it comes to and fills the one where it was, so no water is gained or lost.
-          const place = time => {
-            if (path) {
-              let low = 0, high = path.length - 1;
-              while (high > low + 1) {
-                const mid = (low + high) >>> 1;
-                if (path[mid][0] > time) high = mid;
-                else low = mid;
-              }
-              const [t0, x0, z0] = path[low], [t1, x1, z1] = path[high];
-              const phase = Math.min(1, Math.max(0, (time - t0) / (t1 - t0)));
-              const share = smooth ? phase * phase * (3 - 2 * phase) : phase;
-              return [x0 + (x1 - x0) * share, z0 + (z1 - z0) * share];
-            }
-            const share = Math.min(1, Math.max(0, (time - start) / lasts));
-            return [wx + (toX - wx) * share, wz + (toZ - wz) * share];
-          };
-          if (from > start) bump(...place(from), reach, amplitude);
-          if (to < start + lasts) bump(...place(to), reach, -amplitude);
-        }
-      }
+      waterPulses(waves, state.steps - 1, tick, bump);
       // Double spacing as a shot grows, keeping early and late checkpoints at the same density.
       if (capacity && state.steps % state.stride === 0 && !saved.has(state.steps)) {
         if (saved.size >= capacity) {

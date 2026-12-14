@@ -16,6 +16,10 @@ import { createFields } from '../src/fields.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createGPUStage } from '../src/stage-gpu.mjs';
 import { stageWGSL } from '../src/stage-wgsl.mjs';
+import { createGPUWaves } from '../src/wave-gpu.mjs';
+import { openOfflineBrowser } from '../src/offline-webgl.mjs';
+import { waterGrid, waterPulses, waveMesh } from '../src/waves.mjs';
+import { waterStudy } from '../benchmarks/water-seek.mjs';
 
 const chrome = process.env.RIFFGLASS_CHROME;
 const webgpu = { skip: !chrome, timeout: 150000 };
@@ -95,30 +99,38 @@ async function setup(t, antialias = false, readback = false) {
   if (!page) return;
   await page.addScriptTag({ content: `
     window.renderer = (${createGPUStage})(document.querySelector('canvas'),
-      (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${stageWGSL}, { antialias: ${antialias}, readback: ${readback} });
+      (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${stageWGSL}, { antialias: ${antialias}, readback: ${readback},
+        waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses}) });
   ` });
   const profile = await page.evaluate(async () => (await window.renderer).profile);
   assert.equal(profile.samples, antialias ? 4 : 1);
   t.diagnostic(profile.device);
   return page;
 }
-function packed(scene) {
+function packed(scene, deferWaves) {
   const meshes = [];
   const objects = scene.objects.map(o => {
-    const { mesh, spin } = o.instance ?? o;
+    const dynamic = deferWaves && o.waved;
+    const { mesh, spin } = dynamic ? { mesh: o.waved } : o.instance ?? o;
     if (!meshes.includes(mesh)) meshes.push(mesh);
-    return { mesh: meshes.indexOf(mesh), spin, drift: o.drift, position: o.position, yaw: o.yaw, scale: o.scale };
+    return { mesh: meshes.indexOf(mesh), spin, ...(dynamic && { wave: o.wave }), drift: o.drift, position: o.position, yaw: o.yaw, scale: o.scale };
   });
   return { ...scene, objects, meshes };
 }
-async function picture(page, scene, width = 192, height = 144) {
+async function picture(page, scene, width = 192, height = 144, deferWaves = false) {
   const result = await page.evaluate(async ({ scene, width, height }) => {
     const renderer = await window.renderer;
     const { canvas } = renderer;
     const copy = document.createElement('canvas');
     copy.width = canvas.width = width;
     copy.height = canvas.height = height;
-    for (const obj of scene.objects) obj.mesh = scene.meshes[obj.mesh];
+    for (const obj of scene.objects) {
+      obj.mesh = scene.meshes[obj.mesh];
+      if (obj.wave !== undefined) {
+        obj.waved = obj.mesh;
+        Object.defineProperty(obj, 'mesh', { get() { throw new Error('Computed water vertices on the CPU'); } });
+      }
+    }
     const stats = renderer.render(scene);
     copy.getContext('2d').drawImage(canvas, 0, 0);
     const png = copy.toDataURL().split(',')[1];
@@ -126,7 +138,7 @@ async function picture(page, scene, width = 192, height = 144) {
     const repeated = renderer.render(scene);
     await renderer.ready();
     return { stats, repeated, png };
-  }, { scene: packed(scene), width, height });
+  }, { scene: packed(scene, deferWaves), width, height });
   const pixels = graphics.raster(width, height);
   graphics.draw(pixels, scene);
   const delta = pictureDifference(decodeStill(Buffer.from(result.png, 'base64'), width).pixels, pixels.pixels);
@@ -426,7 +438,12 @@ export Pond to "pond.mp4" at 24fps
 `, 'Pond').timeline;
   const results = [];
   for (const [at, width, passes] of [[0, 181, 1], [1.3, 181, 2], [2, 196, 1], [2.85, 196, 1], [3.63, 196, 2], [0, 181, 1]]) {
-    const { delta, stats, repeated, png } = await picture(page, film.sample(core.decimal(at)), width, 139);
+    const deform = at >= 2 && at < 3;
+    const { delta, stats, repeated, png } = await picture(page, film.sample(core.decimal(at)), width, 139, deform);
+    if (deform) {
+      assert.ok(stats.waveVertices > 0);
+      assert.equal(repeated.waveVertices, undefined);
+    }
     t.diagnostic(at + ' ' + JSON.stringify(delta));
     assert.equal(stats.waterPasses, passes);
     assert.equal(repeated.geometryBytes, 0);
@@ -490,4 +507,215 @@ const mixed = both.withShadows(0.7)
     return passes;
   }, packed(both));
   assert.deepEqual(counts, [[7, 0], [0, 7], [1, 6], [6, 1], [7, 0]]);
+});
+
+test('GPU wave heights, normals and checkpoints agree with CPU after rewinds, wakes and splashes', webgpu, async t => {
+  const page = await session(t);
+  if (!page) return;
+  await page.addScriptTag({ content: `
+    const waterGrid = ${waterGrid}, waterPulses = ${waterPulses}, waveMesh = ${waveMesh};
+    window.waveFactory = device => (${createGPUWaves})(device, waterGrid, waterPulses);
+    window.deform = waveMesh;
+  ` });
+  const examples = [waterStudy(), waterStudy(true), { ...waterStudy(), waves: [
+    { x: 0.6, z: 0.8, k: 1.3, rate: 1.7, pinch: 0.22, amplitude: 0.28 },
+    { x: -1.3, z: 0.3, k: 2.1, start: 0.5, speed: 1.1, amplitude: 0.18, width: 2, fade: 1.8 },
+  ] }];
+  for (const [i, part] of examples.entries()) {
+    part.kind = 'solid';
+    if (!i) part.waves[3].path = [[0.2, -4.5, -3], [2.2, -0.3, 2.1], [4.3, 3.9, 2.5]];
+  }
+  const reports = await page.evaluate(async examples => {
+    const device = await (await navigator.gpu.requestAdapter()).requestDevice();
+    const errors = [];
+    device.addEventListener('uncapturederror', e => { errors.push(e.error.message); e.preventDefault(); });
+    const solver = window.waveFactory(device);
+    try {
+      const reports = [];
+      for (const part of examples) {
+        const mesh = [part];
+        if (!solver.accepts(mesh, 6)) throw new Error('Unexpected CPU fallback');
+        const stride = 7;
+        const vertices = new Float32Array(part.polygons.flat().flatMap(p => [...p, 0, 1, 0, 42]));
+        const size = vertices.byteLength;
+        const output = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(output, 0, vertices);
+        const read = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+        const motion = solver.prepare(mesh, { vertices, stride }, output);
+        const stats = {};
+        let position = 0, normal = 0;
+        const snapshots = new Map();
+        for (const seconds of [0, 0.375, 0.5, 1.8, 5.98, 0.875, 3.5, 0, 1.8, 5.98]) {
+          motion.update(seconds, stats);
+          if (motion.update(seconds, stats)) throw new Error('Updated unchanged time');
+          const encoder = device.createCommandEncoder();
+          encoder.copyBufferToBuffer(output, 0, read, 0, size);
+          device.queue.submit([encoder.finish()]);
+          await read.mapAsync(GPUMapMode.READ);
+          const data = new Float32Array(read.getMappedRange()).slice();
+          read.unmap();
+          if (errors.length) throw new Error(errors[0]);
+          const previous = snapshots.get(seconds);
+          if (previous && data.some((value, i) => value !== previous[i])) throw new Error('Seek changed GPU values');
+          snapshots.set(seconds, data);
+          const expected = window.deform(part, seconds);
+          const normals = expected.normals.flat();
+          expected.polygons.flat().forEach((point, i) => {
+            if (data[i * stride + 6] !== 42) throw new Error('Changed vertex attributes');
+            for (let j = 0; j < 3; j++) {
+              position = Math.max(position, Math.abs(data[i * stride + j] - point[j] - expected.center[j]));
+              normal = Math.max(normal, Math.abs(data[i * stride + 3 + j] - normals[i][j]));
+            }
+          });
+        }
+        motion.dispose();
+        output.destroy();
+        read.destroy();
+        reports.push({ position, normal, ...stats });
+      }
+      return reports;
+    } finally { device.destroy(); }
+  }, examples);
+  t.diagnostic(JSON.stringify(reports));
+  for (const [i, { position, normal, waveSteps, waveRestores }] of reports.entries()) {
+    assert.ok(position < 0.0001 && normal < 0.0001);
+    if (i < 2) assert.ok(waveRestores > 0 && waveSteps < 500);
+  }
+});
+
+test('WebGPU moves a stepped pool in place, rewinds exactly and invalidates its shadow at each new time', webgpu, async t => {
+  const page = await setup(t, false, true);
+  if (!page) return;
+  const pool = cases(`
+const zero = point3(0m, 0m, 0m)
+const lake = sheet(12m, 9m, 48, 36).paint("#106771").material(0.08, 0.14).mirroring(1.2).stepped([
+    ripple(point3(1m, 0m, 1m), 0s, 0.35m, 2m),
+    wake(point3(-4.5m, 0m, -3m), point3(4m, 0m, 2m), 0.2s, 4.1s, 0.35m, 2m),
+    splash(point3(2.5m, 0m, -1m), 0.43s, 1.4, 1.7m, 0.11s)
+], 12m, 9m, 3, 3.2s, 96)
+const shot = scene3d([object3d("pool", lake, zero),
+    object3d("red", box(1m, 2m, 1m).paint("#ffa037"), point3(-1.5m, 1m, -1m))],
+    perspective(point3(2m, 5m, 9m), zero, 45deg), "#dde6ff")
+    .lit(point3(1m, 4m, 2m)).withShadows()
+`);
+  const seconds = [0, 0.5, 2.05, 0.5, 0.5];
+  const width = 178, height = 120;
+  const results = await page.evaluate(async ({ scene, width, height, seconds }) => {
+    const renderer = await window.renderer;
+    const { canvas } = renderer;
+    canvas.width = width;
+    canvas.height = height;
+    for (const obj of scene.objects) obj.mesh = scene.meshes[obj.mesh];
+    const [water] = scene.objects;
+    water.waved = water.mesh;
+    Object.defineProperty(water, 'mesh', { get() { throw new Error('Baked the animated sheet'); } });
+    const results = [];
+    for (const time of seconds) {
+      water.wave = time;
+      const stats = await renderer.capture(scene);
+      results.push({ stats, png: canvas.toDataURL().split(',')[1] });
+    }
+    renderer.dispose();
+    return results;
+  }, { scene: packed(pool('shot'), true), width, height, seconds });
+  for (const [i, { png, stats }] of results.entries()) {
+    if (i) assert.equal(stats.geometryBytes + stats.poseBytes, 0);
+    if (i < 4) {
+      assert.equal(stats.waveVertices, 49 * 37);
+      assert.ok(stats.shadowPasses > 0);
+      if (i > 0) assert.ok(stats.reusedShadowMaps > 0, 'the reflection can reuse the post shadow');
+      if (i === 3) assert.equal(stats.waveRestores, 1);
+    } else assert.equal((stats.waveVertices ?? 0) + (stats.waveSteps ?? 0) + stats.shadowPasses, 0);
+    if (i >= 3) {
+      assert.equal(png, results[1].png);
+      continue;
+    }
+    const pixels = graphics.raster(width, height);
+    graphics.draw(pixels, pool('shot', seconds[i]));
+    const delta = pictureDifference(decodeStill(Buffer.from(png, 'base64'), width).pixels, pixels.pixels);
+    t.diagnostic(seconds[i] + ' ' + JSON.stringify(delta));
+    assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.025);
+  }
+  assert.ok(results[1].png !== results[2].png);
+});
+
+const clearPool = `
+const origin = point3(0m, 0m, 0m)
+const surface = sheet(8m, 7m, 36, 28).paint("#0b3a5a").material(0.0, 0.06).mirroring(1.5).clear(4m).stepped([
+    ripple(point3(-1m, 0m, 1m), 0s, 0.48m, 2m),
+    splash(point3(0m, 0m, -0.75m), 0.7s, 3, 1.6m, 0.2s)
+], 8m, 7m, 2, 3s, 64, "plain")
+const basin = object3d("floor", box(11m, 0.2m, 11m).paint("#f0dfa2"), point3(0m, -1.9m, 0m))
+const column = object3d("post", box(0.65m, 3.2m, 0.65m).paint("#c84731"), point3(-2m, -0.35m, -2m))
+const camera = perspective(point3(1m, 5.6m, 7m), origin, 46deg)
+fn pool(turn: Angle) -> Scene3D {
+    let water = object3d("water", surface, point3(0.46m, 0.1m, -0.35m), yaw = turn, scale = 1.25)
+    return scene3d([water, basin, column], camera)
+        .lit(point3(0.3m, 1m, -0.7m), "#ffffef", 2.5, "#bbbbee", 0.4)
+        .graded(0.4, "aces")
+}
+const fixed = pool(0deg)
+const rotated = pool(24deg)
+video Lake { sequence [sceneShot(fixed, 4s), sceneShot(rotated, 4s)] }
+export Lake to "lake.mp4" at 24fps
+`;
+
+test('a stepped clear sheet focuses sunlight on WebGPU and falls back to CPU geometry for a rotated pool', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const get = cases(clearPool);
+  for (const at of [0.51, 2.1]) {
+    const { delta, stats, repeated } = await picture(page, get('fixed', at), 168, 120, true);
+    t.diagnostic(at + ' clear ' + JSON.stringify(delta));
+    assert.equal(stats.waveLenses, 1);
+    assert.equal(stats.waveVertices, 37 * 29);
+    assert.equal((repeated.waveLenses ?? 0) + repeated.geometryBytes, 0);
+    assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.02);
+  }
+  const width = 162, height = 122;
+  const renderer = await openOfflineBrowser(width, height, chrome, { renderer: 'webgpu', antialias: false });
+  t.after(() => renderer.close());
+  const list = [get('fixed', 0.46), get('fixed', 1.45), get('rotated', 1.45), get('fixed', 0.46)];
+  const pictures = await renderer.render(list);
+  assert.deepEqual(pictures[0], pictures[3]);
+  for (const [i, png] of pictures.slice(0, 3).entries()) {
+    const pixels = graphics.raster(width, height);
+    graphics.draw(pixels, list[i]);
+    const delta = pictureDifference(decodeStill(png, width).pixels, pixels.pixels);
+    t.diagnostic(i + ' offline ' + JSON.stringify(delta));
+    assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.02);
+  }
+});
+
+test('a standalone offline stage dispatches WebGPU waves as the game clock advances', webgpu, async t => {
+  const source = clearPool + `
+record State(count: Int)
+system step(state: State, keys: WorldInput) -> State { return State(state.count + 1) }
+fn draw(state: State) -> Scene3D { return fixed }
+game Swim { initial = State(0) step = step draw = draw tickRate = 12 }
+export Swim to "swim.html"
+`;
+  const { project } = example(t, source, 'Lake');
+  const result = build(project, project.target('Swim'));
+  const page = await session(t, readFileSync(join(project.root, result.output), 'utf8'));
+  if (!page) return;
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.steps = 0;
+    const dispatch = GPUComputePassEncoder.prototype.dispatchWorkgroups;
+    GPUComputePassEncoder.prototype.dispatchWorkgroups = function (...args) {
+      window.steps++;
+      return dispatch.apply(this, args);
+    };
+  });
+  await page.goto('http://localhost/game?renderer=webgpu');
+  const visible = page.locator('canvas[data-renderer="webgpu"]');
+  await visible.waitFor();
+  const first = await page.evaluate(() => window.steps);
+  assert.ok(first >= 4);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.waitForFunction(n => window.steps >= n + 16, first);
+  assert.ok(await visible.isVisible());
+  assert.deepEqual(errors, []);
 });

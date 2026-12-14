@@ -1,12 +1,13 @@
 // This factory also ships in opt-in game pages. It uses no Node imports.
 // Callers keep the WebGL2 renderer available for unsupported scene features.
-export async function createGPUStage(canvas, graphics, shader, { antialias = true, readback = false, onFailure } = {}) {
+export async function createGPUStage(canvas, graphics, shader, { antialias = true, readback = false, onFailure, waveSolver } = {}) {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) return;
   const context = readback ? canvas.getContext('2d', { alpha: false, willReadFrequently: true }) : canvas.getContext('webgpu');
   if (!context) return;
   const device = await adapter.requestDevice();
   const { queue } = device;
+  const waves = waveSolver?.(device);
   const format = readback ? 'rgba8unorm' : navigator.gpu.getPreferredCanvasFormat();
   const samples = antialias ? 4 : 1;
   let disposed = false, failure;
@@ -217,7 +218,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   // Reflections and underwater visibility need just one sample per pixel.
   // They share a depth texture. Never bind a layer while drawing into it.
   const curvature = device.createBuffer({ size: 128 * 128 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  let pool, poolDepth, lastLens, currentPool;
+  let pool, poolDepth, lastLens, currentPool, currentCurvature;
   function waterTargets(layers, lens) {
     if (pool?.width !== targetWidth || pool.height !== targetHeight || pool.depthOrArrayLayers !== layers) {
       pool?.destroy();
@@ -225,7 +226,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       pool = device.createTexture({ size: [targetWidth, targetHeight, layers], format: hdr, usage: render | sampled });
       poolDepth = device.createTexture({ size: [targetWidth, targetHeight], format: depth, usage: render });
     }
-    if (lens?.size && lens.values !== lastLens) queue.writeBuffer(curvature, 0, lens.values);
+    if (lens?.values && lens.values !== lastLens) queue.writeBuffer(curvature, 0, lens.values);
     lastLens = lens?.values;
   }
   let currentSky, sunMaps, lampMaps, frameGroup, skyGroup;
@@ -256,11 +257,22 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     skies.set(id, stored);
     return stored;
   }
-  function shadowTextures(old, size, layers, veiled) {
-    if (old?.size === size && old.layers === layers && old.veiled === veiled) return old;
+  const mainShadows = {}, mirrorShadows = {};
+  function freeShadow(old) {
     old?.solid.destroy();
     old?.panes?.destroy();
     old?.pass?.destroy();
+  }
+  function freeMirrorShadows() {
+    if (mirrorShadows.sun) {
+      freeShadow(mirrorShadows.sun);
+      freeShadow(mirrorShadows.lamps);
+      mirrorShadows.sun = mirrorShadows.lamps = frameGroup = undefined;
+    }
+  }
+  function shadowTextures(old, size, layers, veiled) {
+    if (old?.size === size && old.layers === layers && old.veiled === veiled) return old;
+    freeShadow(old);
     frameGroup = undefined;
     const settings = { size: [size, size, layers], usage: render | sampled };
     const solid = device.createTexture({ ...settings, format: depth });
@@ -268,7 +280,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const pass = veiled ? device.createTexture({ ...settings, format: 'r8unorm' }) : undefined;
     return { size, layers, solid, panes, pass, veiled, keys: [] };
   }
-  function frameTextures(size, layers, lamps, sky, veiled, glass, reflections) {
+  function frameTextures(size, layers, lamps, sky, veiled, glass, reflections, capture, lens = curvature) {
     const source = glow ? hdr : format;
     if (refracted && (refracted.width !== targetWidth || refracted.height !== targetHeight || refracted.format !== source)) {
       refracted.destroy();
@@ -278,9 +290,19 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       refracted = device.createTexture({ size: [targetWidth, targetHeight], format: source, usage: upload });
       frameGroup = undefined;
     }
-    sunMaps = shadowTextures(sunMaps, size, layers, size > 1 && veiled);
-    lampMaps = shadowTextures(lampMaps, lamps[0]?.size ?? 1, lamps.length || 1, Boolean(lamps.length && veiled));
-    if (frameGroup && currentSky === sky && currentPool === reflections) return;
+    // Mirror views omit the water itself. Keep their caster lists and
+    // projections from displacing the main maps on every frame. Cap the
+    // extra shadow storage at 64 MiB and reuse one set above that size.
+    const lampSize = lamps[0]?.size ?? 1;
+    const bytes = (size * size * layers + lampSize * lampSize * (lamps.length || 1)) * (veiled ? 9 : 4);
+    const separate = capture && bytes <= 64 * 1024 * 1024;
+    if (capture && !separate) freeMirrorShadows();
+    const maps = separate ? mirrorShadows : mainShadows;
+    if (maps.sun !== sunMaps || maps.lamps !== lampMaps) frameGroup = undefined;
+    sunMaps = maps.sun = shadowTextures(maps.sun, size, layers, size > 1 && veiled);
+    lampMaps = maps.lamps = shadowTextures(maps.lamps, lampSize, lamps.length || 1, Boolean(lamps.length && veiled));
+    if (frameGroup && currentSky === sky && currentPool === reflections && currentCurvature === lens) return;
+    currentCurvature = lens;
     currentPool = reflections;
     const array = texture => texture.createView({ dimension: '2d-array' });
     const entries = [
@@ -290,7 +312,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       binding(7, skySampler),
       binding(8, array(sunMaps.panes ?? sunMaps.solid)), binding(9, array(sunMaps.pass ?? clearVeil)),
       binding(10, (refracted ?? reflective).createView()),
-      binding(11, array(reflections ?? reflective)), constant(12, curvature),
+      binding(11, array(reflections ?? reflective)), constant(12, lens),
       binding(13, array(lampMaps.solid)), binding(14, array(lampMaps.panes ?? lampMaps.solid)),
       binding(15, array(lampMaps.pass ?? clearVeil)),
     ];
@@ -346,6 +368,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     if (water) {
       const { level, clear, lens, time } = water;
       f[226] = time;
+      f[227] = lens?.scale ?? 0;
       f.set([level, clear, lens?.top ?? level, lens?.size ?? 0], 228);
       if (lens?.size) f.set([lens.x, lens.z, lens.width, lens.depth], 232);
     }
@@ -427,22 +450,25 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
-  function geometry(mesh) {
+  function geometry(mesh, dynamic) {
     if (meshes.has(mesh)) {
       const entry = meshes.get(mesh);
       meshes.delete(mesh);
       meshes.set(mesh, entry);
       return entry;
     }
-    const data = graphics.stageGeometry(mesh);
+    const data = graphics.stageGeometry(mesh, dynamic);
     const ranges = data.ranges.map(material);
-    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 496;
+    const vertices = buffer(data.vertices, GPUBufferUsage.VERTEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
+    const indices = buffer(data.indices, GPUBufferUsage.INDEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
+    const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
+    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 496 + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
       shape: { textured, tangentData, channelData, matte: !mesh.some(part => part.material),
-        faceted: !mesh.some(part => part.normals || part.smooth) },
-      vertices: buffer(data.vertices, GPUBufferUsage.VERTEX),
-      indices: buffer(data.indices, GPUBufferUsage.INDEX),
+        faceted: !motion && !mesh.some(part => part.normals || part.smooth) },
+      vertices, motion, revision: 0,
+      indices,
       layout: vertexLayout(data), count: data.indices.length,
     };
     stats.geometryBytes += bytes;
@@ -451,6 +477,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return result;
   }
   function discard(entry) {
+    entry.motion?.dispose();
     entry.vertices.destroy();
     entry.indices.destroy();
     entry.visible?.buffer.destroy();
@@ -609,8 +636,15 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const reason = unsupported(scene);
     if (reason) throw new Error(`The WebGPU stage does not yet support ${reason}.`);
     const { light } = scene;
-    const objects = scene.objects.map(o => o.instance
-      ? { ...o.instance, position: o.position, yaw: o.yaw, scale: o.scale, drift: o.drift } : o);
+    const times = new Map();
+    const objects = scene.objects.map(o => {
+      const { position, scale, yaw, drift, waved, wave } = o;
+      if (waved && waves?.accepts(waved, wave, yaw, graphics.lensCells) && (!times.has(waved) || times.get(waved) === wave)) {
+        times.set(waved, wave);
+        return { mesh: waved, dynamic: true, wave, position, scale, yaw, drift };
+      }
+      return o.instance ? { ...o.instance, position, yaw, scale, drift } : o;
+    });
     stats = { instances: objects.length, dispatches: 0, culled: 0, draws: 0, triangles: 0, compilations: 0,
       shadowDraws: 0, shadowTriangles: 0, shadowPasses: 0, reusedShadowMaps: 0,
       geometryBytes: 0, poseBytes: 0, imageBytes: 0 };
@@ -618,10 +652,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const basis = graphics.cameraBasis(scene.view);
     const surface = light && objects.find(mirrors);
     let water;
+    if (!surface) freeMirrorShadows();
     if (surface) {
       const level = surface.position[1];
       const clear = surface.mesh.find(part => part.mirror?.clear)?.mirror.clear ?? 0;
-      const lens = clear ? graphics.waterLens(surface) : undefined;
+      let lens;
+      if (clear && surface.dynamic) {
+        const entry = geometry(surface.mesh, true);
+        if (entry.motion.update(surface.wave, stats)) entry.revision++;
+        lens = entry.motion.lens(surface);
+      } else if (clear) lens = graphics.waterLens(surface);
       const others = objects.filter(object => !mirrors(object));
       const time = objects.find(object => object.drift !== undefined)?.drift ?? 0;
       water = { level, clear, lens, time };
@@ -658,14 +698,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const panes = [];
     let veiled = false, glass = false;
     for (const object of objects) {
-      const visible = inView(object);
+      const visible = object.dynamic || inView(object);
       if (!visible) {
         stats.culled++;
         if (!casting) continue;
       }
       let group = groups.get(object.mesh);
       if (!group) {
-        group = { entry: geometry(object.mesh), all: [], seen: [] };
+        const entry = geometry(object.mesh, object.dynamic);
+        if (entry.motion?.update(object.wave, stats)) entry.revision++;
+        group = { entry, all: [], seen: [] };
         groups.set(object.mesh, group);
       }
       if (group.entry.panes.length) {
@@ -680,7 +722,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (casting) group.all.push(object);
     }
     frameTextures(projection?.size ?? 1, areas.length || 1, views, panorama(light?.image?.texture), veiled, glass,
-      water && !capture ? pool : undefined);
+      water && !capture ? pool : undefined, capture, water?.lens?.map);
     frameUniforms(scene, axes, projection, areas, water, views);
     for (const group of groups.values()) {
       const { entry, all, seen } = group;
@@ -689,7 +731,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (seen.length) group.visible = seen.length === all.length ? group.casters : poses(entry, seen, 'visible');
     }
     const encoder = device.createCommandEncoder();
-    const casters = casting && Array.from(groups.values(), group => group.casters.version).join('/');
+    const casters = casting && Array.from(groups.values(), group => group.casters.version + '.' + group.entry.revision).join('/');
     for (const [i, area] of areas.entries()) {
       const key = [casters, area.center, area.radius, area.deep, light.toSun].join();
       shadowPass(encoder, groups, light, sunMaps, i, 'sun', key);
