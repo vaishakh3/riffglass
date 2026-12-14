@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, hash } from './project.mjs';
 import { capturedGameAudio, maxRecordedCues } from './game-audio.mjs';
+import { maximumPoseChanges, samePose } from './stage-take.mjs';
 import { maxAuthoredRecordingTicks as maximumTicks } from './game-input.mjs';
 
 const controls = ['up', 'down', 'left', 'right', 'action'];
 const maximumTiles = 128_000;
-const maximumObjects = 85_000;
 const maximumAssetParts = 8192;
 function stateDigest(snapshot) {
   const { scene } = snapshot;
@@ -115,8 +115,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
     if (stage) {
       const { view, background, objects } = snapshot.scene;
       const light = packedLight(snapshot.scene.light);
-      if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
-      samples.push([view, background, objects.map(object => {
+      const previous = samples.at(-1)?.[2];
+      samples.push([view, background, objects.map((object, slot) => {
         const { id, shaped, waved, position, yaw, scale, rig, turns } = object;
         // Store the rest mesh once. Each tick holds its active channels.
         const actor = bakeActors ? undefined : object.actor;
@@ -143,6 +143,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
           } }) });
         } else if (shaped || turns) pose.push(shaped?.amounts ?? null);
         if (turns) pose.push(turns);
+        if (samePose(previous?.[slot], pose)) return previous[slot];
+        if (++count > maximumPoseChanges) throw new Diagnostic('RG405', 'The take exceeds 85,000 changed object poses.');
         return pose;
       }), ...(light ? [light] : [])]);
     } else {

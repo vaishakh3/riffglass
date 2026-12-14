@@ -13,6 +13,7 @@ import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
 import { openOfflineBrowser } from './offline-webgl.mjs';
+import { maximumPoseChanges, packStageTake } from './stage-take.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
@@ -95,11 +96,18 @@ export function capture(project, name, path, customTicks, inputPath) {
 }
 
 function persistRecording(project, name, path, take, replay) {
-  validateTake(take, path);
-  // Stage geometry can spend more of the 32 MiB take budget on indentation than
-  // vertices. Compact its numeric arrays and keep existing grid and rally bytes.
-  const bytes = take.format === 'riffglass.stage-take/1' ? JSON.stringify(take) + '\n' : json(take);
+  // Preserve the bytes of every take that fits the original profile.
+  let bytes;
+  if (take.format === 'riffglass.stage-take/1') {
+    const poses = take.samples.reduce((sum, frame) => sum + frame[2].length, 0);
+    if (poses <= maximumPoseChanges) bytes = JSON.stringify(take) + '\n';
+    if (!bytes || Buffer.byteLength(bytes) > maximumTake) {
+      take = packStageTake(take);
+      bytes = JSON.stringify(take) + '\n';
+    }
+  } else bytes = json(take);
   if (Buffer.byteLength(bytes) > maximumTake) throw new Diagnostic('RG405', 'The baked take exceeds the 32 MiB file limit. Capture a shorter session.');
+  validateTake(take, path);
   const content = hash(bytes);
   const object = `takes/objects/${content}.take`;
   const replayPath = `takes/objects/${content}.replay.json`;

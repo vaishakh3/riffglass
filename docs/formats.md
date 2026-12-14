@@ -99,6 +99,15 @@ Import normalizes the source and the film then reads only the normalized copy.
 
 Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
 
+### Recording a stage
+
+The recorder keeps the original `riffglass.stage-take/1` layout when it fits 85,000 rows and 32 MiB. Larger recordings use `riffglass.stage-take/2`. Both have the same logical tracks, timing, audio, replay checkpoints and [transform channels](#stage-take-transforms). Use the project loader to read either version before sampling a shot.
+
+- A frame still stores the entire list in draw order. A `null` row copies the same slot from the immediately preceding tick. It keeps the joint clip, its clock, blend, shape weights and local turns. The clip keeps playing. The first frame and any new slots require explicit rows. Deletion shortens the list and a later insertion needs a full row again.
+- Up to 256 objects per frame, 2,048 input ticks plus the initial frame and 85,000 explicit poses fit. A static garden of 170 trees costs 170 poses for the entire take when the order stays fixed. Moving, replacing or reordering a tree writes a row at each affected slot.
+- The `scene` fields are `codec` (the string `deflate-json`), `bytes` (uncompressed byte length), `digest` (lowercase SHA-256 of those bytes) and `data` (standard padded base64 of the zlib stream). The stream holds the UTF-8 JSON representation of the assets array. The reader limits expansion to the declared size, at most 96 MiB, checks length and digest, rejects trailing data and applies the same mesh, texture, rig and per-frame limits as version 1. Textures, sound, events and camera tracks remain separate. The whole file still fits 32 MiB.
+- The immutable take name hashes the exact file bytes, including compression. Replays hash the logical draw inputs before storage. [Round-trip and damage tests](../test/stage-take.test.mjs)
+
 ### Stage take transforms
 
 The `riffglass.stage-take/1` camera may include a `roll` in degrees from −180 inclusive to 180 exclusive. An omitted roll means zero. Each object starts with `[id, meshIndex, x, y, z, yaw, scale]`. Index 7 holds shape weights or a skeletal action when present. A ninth field stores extra turns. In a nine-field row use `null` at index 7 for an object without either channel.

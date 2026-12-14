@@ -16,6 +16,7 @@ import { decodeStill } from './ingest.mjs';
 import { skyAsset, skyFromPixels, textureAsset, textureBudget, textureFromPixels, validateTextureAssets } from './texture-assets.mjs';
 import { lockedPackages } from './packages.mjs';
 import { createGameSaveCodec } from './game-saves.mjs';
+import { compactStageFormat, maximumPoseChanges, unpackStageTake } from './stage-take.mjs';
 import { bakeGameSounds, decodeGameAudio } from './game-audio.mjs';
 import { lettering } from './lettering.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
@@ -33,9 +34,9 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs'],
+  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
-  Video: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
+  Video: ['stage-take.mjs', 'game-input.mjs', 'artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
     'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
@@ -328,6 +329,8 @@ function validValue(value, type) {
 
 export function validateTake(take, path, location, { hydrate = false } = {}) {
   const invalid = message => { throw new Diagnostic('RG305', `Incompatible take ${path}: ${message}`, location); };
+  const packed = take?.format === compactStageFormat;
+  if (packed) take = unpackStageTake(take, invalid);
   const grid = take?.format === 'riffglass.grid-take/1';
   const stage = take?.format === 'riffglass.stage-take/1';
   const authored = grid || stage;
@@ -430,7 +433,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           !['perspective', 'orthographic'].includes(view.mode) || !point(view.eye) || !point(view.target) ||
           Math.hypot(...view.eye.map((axis, i) => axis - view.target[i])) < 0.001 || !Number.isFinite(view.size) ||
           (view.mode === 'perspective' ? view.size < 10 || view.size > 140 : view.size < 0.01 || view.size > 20_000) ||
-          !color(background) || !Array.isArray(objects) || objects.length > 256 || (count += objects.length) > 85_000) {
+          !color(background) || !Array.isArray(objects) || objects.length > 256 || (!packed && (count += objects.length) > maximumPoseChanges)) {
         invalid('invalid stage camera or frame.');
       }
       const ids = new Set();
