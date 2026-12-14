@@ -32,13 +32,15 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | Meshes and views | Indexed instancing with three-axis transforms, perspective or orthographic cameras, bank, frustum culling, up to 4× MSAA |
 | Materials | Matte, metallic-roughness, emission, clear coat, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
 | Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps and eight unshadowed point or spot lights |
-| Output | Fog and haze, exposure, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
+| Output | Fog and haze, exposure, HDR bloom, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 
-A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Bloom, glass, translucent parts, mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
+A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Glass, translucent parts, mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
 
 ## Reproduction
 
 The offline renderer uses a local, empty page with external requests blocked. On Linux the default headless configuration uses Chromium’s software Vulkan implementation. Set `RIFFGLASS_GPU=1` to request hardware and check the reported device. Each browser profile records the Chrome version, adapter description, canvas format and sample count. Frame cache keys include that profile. A WebGPU MP4 gets a `.webgpu` suffix.
+
+With `.withBloom(strength, threshold)`, the stage first draws to a half-float target. Compute shaders select highlights in exposed linear light, filter them at five scales and combine them before tone mapping. The visible sky is filled after the highlight extraction, so a bright backdrop cannot flood a foreground silhouette.
 
 During capture, the renderer resolves into its own RGBA texture and copies padded rows to a mapped buffer before exposing the pixels to the shutter and caption compositor. The game presents straight to the browser canvas. A comparison must include the cost of readback on both sides or on neither.
 

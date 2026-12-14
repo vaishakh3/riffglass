@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  raw = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -11,7 +11,7 @@ struct Frame {
   toSun: vec4f, sun: vec4f, sky: vec4f, ground: vec4f, fog: vec4f, fogRange: vec4f,
   lightX: vec4f, lightY: vec4f, area: array<vec4f, 3>, deep: vec4f,
   lamps: array<Lamp, 8>,
-  display: vec4f, levels: array<vec4f, 5>,
+  display: vec4f, levels: array<vec4f, 5>, background: vec4f, effects: vec4f,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -35,6 +35,38 @@ fn placed(v: Corner) -> vec3f {
   return rotate(v.spin, v.yawScale, v.position) * v.yawScale.z + v.origin;
 }
 `;
+  if (bloomStep) {
+    const down = bloomStep === 'first' || bloomStep === 'half';
+    const along = bloomStep === 'horizontal' ? 'vec2f(1, 0)' : 'vec2f(0, 1)';
+    // The symmetric nine-tap binomial filter is separable. A bilinear
+    // sample on each pair of taps gives the 1,8,28,56,70,... weights.
+    return common + `
+@group(0) @binding(1) var source: texture_2d<f32>;
+@group(0) @binding(2) var targetImage: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(3) var bilinear: sampler;
+fn kept(pixel: vec2u, last: vec2u) -> vec3f {
+  let light = textureLoad(source, min(pixel, last), 0).rgb;
+  ${bloomStep === 'first' ? `let y = dot(light, vec3f(0.2126, 0.7152, 0.0722));
+  return light * (max(0.0, y - frame.effects.x) / max(y, 1e-12));` : 'return light;'}
+}
+@compute @workgroup_size(8, 8)
+fn bloom(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(targetImage);
+  if (any(id.xy >= size)) { return; }
+  ${down ? `let at = id.xy * 2u;
+  let last = textureDimensions(source) - 1u;
+  let result = (kept(at, last) + kept(at + vec2u(1, 0), last) +
+    kept(at + vec2u(0, 1), last) + kept(at + 1u, last)) * 0.25;` : `let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
+  let step = ${along} / vec2f(size);
+  let close = step * (4.0 / 3.0);
+  let far = step * (28.0 / 9.0);
+  let result = (textureLoad(source, id.xy, 0).rgb * 70.0 +
+    (textureSampleLevel(source, bilinear, uv - close, 0.0).rgb + textureSampleLevel(source, bilinear, uv + close, 0.0).rgb) * 84.0 +
+    (textureSampleLevel(source, bilinear, uv - far, 0.0).rgb + textureSampleLevel(source, bilinear, uv + far, 0.0).rgb) * 9.0) / 256.0;`}
+  textureStore(targetImage, id.xy, vec4f(result, 1.0));
+}
+`;
+  }
   if (shadow) return common + `
 @group(0) @binding(5) var<uniform> layer: vec4u;
 @vertex fn vs(v: Corner) -> @builtin(position) vec4f {
@@ -106,7 +138,7 @@ fn toneMap(c: vec3f) -> vec3f {
   return c;
 }
 `;
-  const panorama = imaged || backdrop ? `
+  const panorama = imaged || backdrop || composite ? `
 @group(0) @binding(5) var radiance: texture_2d<f32>;
 @group(0) @binding(6) var irradiance: texture_2d<f32>;
 @group(0) @binding(7) var skySampler: sampler;
@@ -134,6 +166,23 @@ fn shown(position: vec2f) -> vec3f {
   return vec4f(select(-1.0, 3.0, i == 1u), select(-1.0, 3.0, i == 2u), 1.0, 1.0);
 }
 `;
+  if (composite) return common + transfer + panorama + screen + `
+@group(0) @binding(2) var smoothRead: sampler;
+@group(1) @binding(0) var picture: texture_2d<f32>;
+${Array.from({ length: 5 }, (_, i) => `@group(1) @binding(${i + 1}) var blur${i}: texture_2d<f32>;`).join('\n')}
+fn spill(image: texture_2d<f32>, pixel: vec2f) -> vec3f {
+  return textureSampleLevel(image, smoothRead, pixel / vec2f(textureDimensions(image)), 0.0).rgb;
+}
+@fragment fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  let lit = textureLoad(picture, vec2u(position.xy), 0);
+  let glow = (spill(blur0, position.xy / 2.0) + spill(blur1, position.xy / 4.0) +
+    spill(blur2, position.xy / 8.0) + spill(blur3, position.xy / 16.0) + spill(blur4, position.xy / 32.0)) * (frame.effects.y / 5.0);
+  var backdrop = frame.background.xyz;
+  if (frame.display.w >= 0.0 && lit.a < 1.0) { backdrop = saturate(toneMap(shown(position.xy))); }
+  let covered = toneMap(lit.rgb / max(1e-6, lit.a) + glow);
+  return vec4f(srgb(saturate(mix(backdrop + toneMap(glow), covered, lit.a))), 1.0);
+}
+`;
   if (backdrop) return common + transfer + panorama + screen + `
 @fragment fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   return vec4f(srgb(toneMap(shown(position.xy))), 1.0);
@@ -152,8 +201,8 @@ fn outputColor(c: vec3f, depth: f32) -> vec4f {
     if (frame.fog.w == 1.0) { result = mix(c, frame.fog.xyz, amount); }
     if (frame.fog.w == 2.0) { result = linear(mix(srgb(c), frame.fog.xyz, amount)); }
   }
-  var code = srgb(toneMap(result * frame.sky.w));
-  if (frame.fog.w == 3.0) { code = mix(code, frame.fog.xyz, amount); }
+  var code = ${raw ? 'result * frame.sky.w' : 'srgb(toneMap(result * frame.sky.w))'};
+  if (frame.fog.w == 3.0) { code = mix(code, ${raw ? 'linear(frame.fog.xyz)' : 'frame.fog.xyz'}, amount); }
   return vec4f(code, material.finish.y);
 }
 `;

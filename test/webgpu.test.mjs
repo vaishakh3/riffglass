@@ -57,7 +57,8 @@ test('WGSL stage variants compile for solid, vertex-lit, shaded, charted and sha
       return [...new Set(output)];
     } finally { device.destroy(); }
   }, [{ lit: false }, { matte: true, faceted: true }, { vertexLight: true, spinning: false },
-    { vertexLight: true, shadowed: true }, full, { ...full, shadow: true }].map(stageWGSL));
+    { vertexLight: true, shadowed: true }, { imaged: true, raw: true }, { composite: true },
+    ...['first', 'half', 'horizontal', 'vertical'].map(bloomStep => ({ bloomStep })), full, { ...full, shadow: true }].map(stageWGSL));
   assert.deepEqual(errors, []);
 });
 
@@ -344,4 +345,23 @@ test('RGBE and sRGB skies light matte and polished objects and leave the frame c
   assert.ok(results[0][3] > 0 && results[2][3] > results[0][3]);
   assert.ok([1, 3, 4, 5].every(i => results[i][3] === 0));
   assert.deepEqual(results[1], results.at(-1));
+});
+
+test('WebGPU compute bloom resolves HDR light, skips the backdrop and resizes all five levels', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const film = example(t, skyFilm.replace('1, 0.18)', '1, 0.18, "#ffc169", 4.8)'), 'Skies').timeline;
+  const results = [];
+  for (const [second, size, bloom] of [[1, 201, true], [2, 201, true], [2, 201, false], [2, 201, true], [3, 164, true]]) {
+    const scene = film.sample(core.fraction(BigInt(second)));
+    if (bloom) scene.light = { ...scene.light, bloom: { strength: 0.75, threshold: 0.6 } };
+    const { png, delta, stats, repeated } = await picture(page, scene, size, 143);
+    assert.equal(stats.dispatches, bloom ? 15 : 0);
+    assert.equal(repeated.compilations, 0);
+    results.push({ png, delta });
+  }
+  t.diagnostic('bloom comparisons ' + JSON.stringify(results.map(({ delta }) => delta)));
+  for (const { delta } of results) assert.ok(delta.meanRGB < 1 && delta.p95MaxRGB <= 4);
+  assert.equal(results[1].png, results[3].png);
+  assert.notEqual(results[1].png, results[2].png);
 });
