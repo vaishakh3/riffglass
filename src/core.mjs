@@ -517,15 +517,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
   const played = new WeakMap();
-  const { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
+  const { shapeClip, loopClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets } = tools.createShapeMotion?.({
     asNumber, compare, fault, clipLimit, actorAt, weights, partPolygons, solid, triangleCount, createGraphics: tools.createGraphics,
   }) ?? { shapeClip: () => undefined, allShapes: () => undefined, mergeShapes: parts => parts };
+  // A decimal period such as 0.3 s does not divide its own multiple
+  // exactly in binary64. Resolve a wrap within roundoff to the first key.
+  function clipPhase(seconds, duration, loop) {
+    if (seconds <= 0) return 0;
+    if (!loop || duration <= 0) return Math.min(seconds, duration);
+    const phase = seconds % duration;
+    return Math.min(phase, duration - phase) <= Number.EPSILON * seconds * 2 ? 0 : phase;
+  }
   function playClock(mesh, { clip: name, from }, time) {
     const curves = shapeClip(mesh, name);
     const clip = curves?.joint ?? mesh[0].skin.clips.find(entry => entry.name === name);
-    let seconds = asNumber(sub(time, from));
-    seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
+    const seconds = clipPhase(asNumber(sub(time, from)), clip.duration, clip.loop);
     if (!curves) return { clip, seconds };
     return { clip, seconds, amounts: curves.tracks.map(track => [track.shape, shapeAmount(track, seconds)]) };
   }
@@ -849,7 +856,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // moves its children, the camera, the lens and any lagged aim.
       if (posesOnly || !visibleObject(selection, node.id)) continue;
       const playback = node.play && playbackPose(node.mesh, node.play, time);
-      const keyed = node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
+      const elapsed = node.shaping && asNumber(sub(time, node.shapingFrom ?? zero));
+      const phase = node.shapePeriod ? clipPhase(elapsed, node.shapePeriod, true) : elapsed;
+      const keyed = node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, phase)]);
       const amounts = allShapes(playback, keyed);
       const shaped = amounts && shapeFrame(node.mesh, amounts, playback && keyed, animated);
       let mesh = node.mesh;
@@ -2543,6 +2552,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
+        case 'loopClip':
+          return loopClip(target, a, b, node.loc);
         case 'morphNormals':
           return morphNormals(target, node.loc, meshCharge);
         case 'withShape': {
@@ -3134,7 +3145,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (moving && target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
           if (moving && !clips?.some(clip => clip.name === a)) {
             if (target.shaping) fault('RG308', 'This object already keys its shapes.', node.loc);
-            return { ...target, shaping: moving.tracks, shapingFrom: b || zero };
+            return { ...target, shaping: moving.tracks, shapingFrom: b || zero,
+              ...(moving.loop && { shapePeriod: moving.duration }) };
           }
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}. ${clips.length ? `It has ${clips.map(clip => clip.name).join(', ')}.` : 'It has no clips.'}`, node.loc);

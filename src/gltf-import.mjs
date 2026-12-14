@@ -437,7 +437,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const sampler = index(channel.sampler, samplers, 'animation sampler');
         const mode = sampler?.interpolation ?? 'LINEAR';
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
-        const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
+        const times = animationTimes(animation, sampler);
         const width = path === 'rotation' ? 4 : 3;
         const values = read(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? [5121, 5123, 5126] : [5126], 'animation values');
         const cubic = mode === 'CUBICSPLINE';
@@ -458,7 +458,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       }
       if (!tracks.length) continue;
       const name = animationName(animation);
-      clips.push({ name, duration: Math.max(duration, 1 / 1000), loop: true, tracks });
+      clips.push({ name, duration: Math.max(duration, 1 / 1000), loop: animation.extras?.riffglassLoop !== false, tracks });
     }
     return clips;
   }
@@ -506,6 +506,17 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     return { shape, easing: 'cubic', keys };
   }
 
+  function animationTimes(animation, sampler) {
+    const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
+    const period = animation.extras?.riffglassPeriod;
+    // Only recover precision hidden by float32. Unknown or conflicting
+    // metadata never changes the timeline defined by the accessors.
+    if (animation.extras?.riffglassLoop === true && Number.isFinite(period) && period > 0 &&
+        times.at(-1) > 0 && Math.fround(period) === times.at(-1) && (times.length === 1 || times.at(-2) < period)) {
+      times[times.length - 1] = period;
+    }
+    return times;
+  }
   // Animations of morph weights become shape clips.
   function readShapeClips() {
     const clips = [];
@@ -519,7 +530,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const sampler = index(channel.sampler, samplers, 'animation sampler');
         const mode = sampler?.interpolation ?? 'LINEAR';
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
-        const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
+        const times = animationTimes(animation, sampler);
         const values = read(sampler.output, 'SCALAR', [5126], 'animation weights');
         const cubic = mode === 'CUBICSPLINE';
         const stride = values.length / times.length;
@@ -543,7 +554,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       }
       if (!tracks.length) continue;
       const name = animationName(animation);
-      clips.push({ name, tracks });
+      const loop = animation.extras?.riffglassLoop;
+      clips.push({ name, tracks, ...(typeof loop === 'boolean' && { loop }) });
     }
     return clips;
   }

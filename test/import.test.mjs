@@ -1343,3 +1343,71 @@ test('a GLB animation cannot merge different shape times by rounding them to flo
   wide.keys[0].outgoing = 1e40;
   assert.throws(() => encodeGlb(buffers, 'model'), { code: 'RG308', message: /slopes in call.*float32/ });
 });
+
+test('loopClip shares one period, restores a decimal seam from GLB and ignores conflicting metadata', () => {
+  const pulse = `box(0.4m, 0.3m, 0.2m)
+    .withShape("tip", box(0.6m, 0.3m, 0.2m))
+    .withShape("bend", box(0.4m, 0.1m, 0.2m))
+    .withShapeClip("pulse", "tip", [shapeKey(0s, 0), shapeKey(100ms, 1)])
+    .withShapeClip("pulse", "bend", [shapeKey(0s, 0), shapeKey(300ms, 1)])
+    .morphNormals()`;
+  const play = body => `scene3d([object3d("sheet", ${body}, point3(0m, 0m, 0m)).playing("pulse", 0.4s)],
+    orthographic(point3(0m, 0m, 2m), point3(0m, 0m, 0m), 1m))`;
+  const repeating = pulse + '.loopClip("pulse")';
+  const bytes = exported(repeating);
+  const amounts = (scene, time) => core.sampleScene(scene, core.decimal(time)).objects[0].shaped.amounts.map(pair => pair[1]);
+  for (const scene of [source(play(repeating)), imported(bytes, play('model'))]) {
+    assert.deepEqual(amounts(scene, 0.3), [0, 0]);
+    assert.deepEqual(amounts(scene, 0.4), [0, 0]);
+    assert.deepEqual(amounts(scene, 1.9), [0, 0]);
+    assert.deepEqual(amounts(scene, 300.4), [0, 0]);
+    const before = amounts(scene, 0.699999);
+    assert.equal(before[0], 1);
+    near(before[1], 0.999997, 1e-6);
+    const after = amounts(scene, 0.700001);
+    near(after[0], 0.00001, 1e-8);
+    near(after[1], 0.00000333, 1e-8);
+    const midway = amounts(scene, 0.9);
+    assert.equal(midway[0], 1);
+    near(midway[1], 2 / 3, 1e-6);
+  }
+  assert.deepEqual(amounts(imported(bytes, play('model.loopClip("pulse", false)')), 7), [1, 1]);
+  assert.deepEqual(amounts(source(play(pulse)), 7), [1, 1]);
+  const end = 20 + bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.subarray(20, end));
+  assert.deepEqual(doc.animations[0].extras, { riffglassLoop: true, riffglassPeriod: 0.3 });
+  doc.animations[0].extras.riffglassPeriod = 0.6;
+  const altered = glb(doc, bytes.subarray(end + 8));
+  assert.equal(imported(altered)[0].shapeClips[0].tracks[1].keys.at(-1).time, Math.fround(0.3));
+  assert.throws(() => source(pulse + '.loopClip("missing")'), { code: 'RG430' });
+  assert.throws(() => source('box(1m, 1m, 1m).withShape("o", box(1m, 2m, 1m)).withShapeClip("one", "o", [shapeKey(0s, 1)]).loopClip("one")'),
+    { code: 'RG308' });
+});
+
+test('a loop override holds both channels of a joint and shape action at their common end', () => {
+  const held = voice + '.loopClip("call", false)';
+  const play = body => `scene3d([object3d("face", ${body}, point3(0m, 0m, 0m)).playing("call")],
+    orthographic(point3(0m, 0m, 2m), point3(0m, 0m, 0m), 1m))`;
+  const bytes = exported(held);
+  const at = (scene, time) => core.sampleScene(scene, core.decimal(time)).objects[0];
+  for (const scene of [source(play(held)), imported(bytes, play('model'))]) {
+    assert.deepEqual(at(scene, 2.5).shaped.amounts, [['drop', 0], ['wide', 1]]);
+    assert.deepEqual(at(scene, 2.5).mesh, at(scene, 1.25).mesh);
+  }
+  const repeat = imported(bytes, play('model.loopClip("call")'));
+  assert.deepEqual(at(repeat, 2.5).mesh, at(repeat, 0).mesh);
+  assert.deepEqual(at(repeat, 3).mesh, at(repeat, 0.5).mesh);
+});
+
+test('a named joint loop restores its decimal period even without weight channels', () => {
+  const flap = `box(0.2m, 0.2m, 0.1m).at(0.3m, 0m, 0m)
+    .skinned(skeleton([joint("root", point3(0m, 0m, 0m))]))
+    .withClip("rise", jointMotion(300ms, [jointKey(0ms, "root"), jointKey(300ms, "root", roll = 90deg)]))
+    .loopClip("rise")`;
+  const bytes = exported(flap);
+  const [part] = imported(bytes);
+  assert.equal(part.skin.clips[0].duration, 0.3);
+  assert.equal(part.skin.clips[0].loop, true);
+  assert.deepEqual(played(bytes, 'rise', 300), played(bytes, 'rise', 0));
+  assert.notDeepEqual(played(bytes, 'rise', 299.9999), played(bytes, 'rise', 0));
+});

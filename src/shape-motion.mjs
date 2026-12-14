@@ -9,18 +9,32 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     let set = shapeSets.get(mesh);
     if (!set) {
       set = new Map();
-      for (const { name, tracks } of mesh[0].shapeClips) {
+      for (const { name, tracks, loop } of mesh[0].shapeClips) {
         const rig = mesh[0]?.skin?.clips.find(clip => clip.name === name);
         const end = Math.max(...tracks.map(track => track.keys.at(-1).time));
         // Joint samplers also wrap by duration. Share the extended clip
         // identity across ticks so the two sides loop at the same instant.
         const joint = rig && end > rig.duration ? { ...rig, duration: end } : rig;
-        set.set(name, { tracks, joint });
+        set.set(name, { tracks, joint, loop, duration: end });
       }
       shapeSets.set(mesh, set);
     }
     return set.get(name);
   }
+
+  function loopClip(mesh, name, enabled, loc) {
+    const skin = mesh[0]?.skin;
+    const rig = skin?.clips.some(clip => clip.name === name);
+    const face = shapeClip(mesh, name);
+    if (!rig && !face) fault('RG430', `This mesh has no clip named ${name}.`, loc);
+    if (enabled && !rig && !face.duration) fault('RG308', 'A loop needs at least one key after 0s.', loc);
+    const replacement = rig && { ...skin, clips: skin.clips.map(clip =>
+      clip.name === name ? { ...clip, loop: enabled } : clip) };
+    const shapeClips = face && mesh[0].shapeClips.map(clip =>
+      clip.name === name ? { ...clip, loop: enabled } : clip);
+    return mesh.map(part => ({ ...part, ...(rig && { skin: replacement }), ...(face && { shapeClips }) }));
+  }
+
   function allShapes(playback, keyed) {
     const a = playback?.amounts, b = playback?.blend?.amounts;
     if (!a && !b) return keyed;
@@ -49,8 +63,14 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     checkShapeCount(parts, loc);
     const sources = new Set(parts.map(part => part.shapeClips).filter(Boolean));
     if (!sources.size) return parts;
-    const clips = new Map();
-    for (const source of sources) for (const { name, tracks } of source) {
+    const clips = new Map(), repeat = new Map();
+    for (const source of sources) for (const { name, tracks, loop } of source) {
+      if (loop !== undefined) {
+        if (repeat.has(name) && repeat.get(name) !== loop) {
+          fault('RG308', `The clip ${name} has conflicting loop settings. Set loopClip() after merge().`, loc);
+        }
+        repeat.set(name, loop);
+      }
       if (!clips.has(name)) clips.set(name, new Map());
       if (clips.size > clipLimit) fault('RG302', `A mesh has up to ${clipLimit} shape clips.`, loc);
       const byShape = clips.get(name);
@@ -63,7 +83,8 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
         byShape.set(track.shape, track);
       }
     }
-    const shapeClips = [...clips].map(([name, tracks]) => ({ name, tracks: [...tracks.values()] }));
+    const shapeClips = [...clips].map(([name, tracks]) => ({ name, tracks: [...tracks.values()],
+      ...(repeat.has(name) && { loop: repeat.get(name) }) }));
     return parts.map(part => ({ ...part, shapeClips }));
   }
 
@@ -274,6 +295,6 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     }));
   }
 
-  return { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
+  return { shapeClip, loopClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets };
 }

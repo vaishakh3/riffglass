@@ -293,6 +293,7 @@ export const meshMethods = {
   ], result: 'Mesh' },
   withShapeClip: { params: [parameter('name', 'String'), parameter('shape', 'String'), parameter('keys', 'List<ShapeKey>'), parameter('easing', 'String', 'linear')], result: 'Mesh' },
   morphNormals: { params: [], result: 'Mesh' },
+  loopClip: { params: [parameter('name', 'String'), parameter('enabled', 'Bool', true)], result: 'Mesh' },
   withShape: { params: [parameter('name', 'String'), parameter('shape', 'Mesh')], result: 'Mesh' },
   shaped: { params: [parameter('name', 'String'), parameter('amount', 'Float', 1)], result: 'Mesh' },
   waving: { params: [parameter('waves', 'List<Wave>')], result: 'Mesh' },

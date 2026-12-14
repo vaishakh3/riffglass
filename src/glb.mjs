@@ -521,6 +521,20 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       }
     }
 
+    // glTF stores float32 key times and lets the application decide
+    // whether to loop. Carry an explicit playback choice in extras, and
+    // keep a decimal period from drifting over thousands of repetitions.
+    for (const animation of animations ?? []) {
+      const action = skin?.clips.find(clip => clip.name === animation.name);
+      const face = shapeClips?.find(clip => clip.name === animation.name);
+      const loop = action?.loop ?? face?.loop;
+      const end = Math.max(action?.duration ?? 0, ...(face?.tracks.map(track => track.keys.at(-1).time) ?? []));
+      const precise = loop && Math.fround(end) !== end;
+      if (precise || face?.loop !== undefined || action?.loop === false) {
+        animation.extras = { riffglassLoop: loop, ...(precise && { riffglassPeriod: end }) };
+      }
+    }
+
     for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, filter,
       material, unwrapped, storedBasis, opacity, doubleSided, placements, secondary } of groups) {
       const extras = key ? { extras: { riffglassPart: key } } : {};
