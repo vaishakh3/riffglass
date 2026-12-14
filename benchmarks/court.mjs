@@ -11,12 +11,14 @@ import { graphics, png } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
+import { filmBenchmark } from './court-film.mjs';
 import { pictureDifference } from './picture-difference.mjs';
 import { order, paired, percentile } from './paired-samples.mjs';
 
 const { values } = parseArgs({ options: {
   size: { type: 'string', default: '640x360' }, blocks: { type: 'string', default: '5' },
   frames: { type: 'string', default: '48' }, out: { type: 'string', default: 'build/court' },
+  film: { type: 'boolean' }, shuffled: { type: 'boolean' },
   smoke: { type: 'boolean' }, chrome: { type: 'string' }, gpu: { type: 'boolean' },
   webgpu: { type: 'boolean' }, 'linear-fog': { type: 'boolean' }, 'match-clear': { type: 'boolean' }, pictures: { type: 'boolean' }, 'fixed-bias': { type: 'string' }, 'pre-grade': { type: 'boolean' },
 } });
@@ -29,7 +31,13 @@ assert.ok(Number.isInteger(blockCount) && (values.smoke || blockCount >= 5));
 assert.ok(Number.isInteger(count) && (values.smoke || count >= 24) && count <= 240);
 mkdirSync(out, { recursive: true });
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const authored = readFileSync(join(root, 'docs/examples/court.rg'), 'utf8');
+if (values.shuffled) assert.ok(values.film, '--shuffled requires --film');
+if (values.film) {
+  assert.ok(!values.pictures, '--film and --pictures are separate workloads');
+  assert.equal(values.frames, '48', '--film determines its own frame count');
+}
+const original = readFileSync(join(root, 'docs/examples/court.rg'), 'utf8');
+const authored = values.film && values.smoke ? original.replace('30fps', '3fps') : original;
 // Three.js WebGPURenderer mixes Fog in linear light before tone mapping.
 // Its WebGLRenderer mixes in the output space. Keep the original version
 // available to check the cost of that difference on the same five views.
@@ -93,6 +101,17 @@ const report = { command: 'node benchmarks/court.mjs' + (values.webgpu ? ' --web
   columns: ['submitMs', 'completeMs', 'colorTriangles', 'calls', 'visibleInstances', 'transformBytes', 'shadowCalls'],
   instances: layout.objects.length, parts: layout.objects.reduce((sum, item) => sum + layout.meshes[item.mesh].length, 0),
   indices, pictures, blocks, failures };
+const film = values.film && filmBenchmark(report, source, out, Boolean(values.shuffled), hash);
+if (film) {
+  report.command += ' --film' + (values.shuffled ? ' --shuffled' : '');
+  report.completion = 'verified PNGs, stereo mix, H.264/AAC and manifest';
+}
+report.command += ' --size ' + values.size + (values.smoke ? ' --smoke' : ' --blocks ' + blockCount);
+if (!film && !values.smoke) report.command += ' --frames ' + count;
+if (values.pictures) report.command += ' --pictures';
+if (values.gpu) report.command += ' --gpu';
+if (values['pre-grade']) report.command += ' --pre-grade';
+if (values['fixed-bias']) report.command += ' --fixed-bias ' + values['fixed-bias'];
 const save = () => writeFileSync(join(out, 'court.json'), JSON.stringify(report, null, 2)
   .replace(/\[\n\s+(-?[\d.e+-]+(?:,\n\s+-?[\d.e+-]+)+)\n\s*\]/g, (_, row) => '[' + row.replace(/\s+/g, '') + ']') + '\n');
 
@@ -157,6 +176,13 @@ async function run(block) {
     if (values.pictures) return;
     const measure = (name, indices) => page.evaluate(([name, indices]) => window.court.measure(name, indices), [name, indices]);
     for (const name of ['riffglass', 'three']) await measure(name, indices.filter((_, i) => !(i % 4)));
+    if (film) {
+      const rows = await film.block(page, block);
+      assert.deepEqual(failures, []);
+      blocks.push(rows);
+      console.log('Block', block + 1, 'verified');
+      return;
+    }
     const rows = [];
     for (const name of order) rows.push(await measure(name, indices));
     for (const data of rows) {
@@ -177,8 +203,8 @@ try {
     await run(block);
     save();
   }
-  const summaries = {};
-  if (blocks.length) for (const [column, label] of ['submit', 'complete'].entries()) {
+  const summaries = film ? film.summary(blocks) : {};
+  if (!film && blocks.length) for (const [column, label] of ['submit', 'complete'].entries()) {
     for (const p of [50, 95, 99]) summaries[label + 'P' + p] = paired(blocks, rows => percentile(rows.map(r => r[column]), p / 100));
   }
   report.summaries = summaries;

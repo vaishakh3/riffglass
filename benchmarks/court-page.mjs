@@ -211,9 +211,12 @@ window.court = {
       await player.ready();
       return { stats: player.stats(), png: copy.toDataURL().split(',')[1] };
     }
-    render(player, index);
+    // PNG capture already forces completion and reads all pixels.
+    scene.view = views[index];
+    player.render(scene);
+    const png = player.canvas.toDataURL('image/png').split(',')[1];
     check(player.gl);
-    return { stats: player.stats(), png: player.canvas.toDataURL('image/png').split(',')[1] };
+    return { stats: player.stats(), png };
   },
   async measure(name, indices) {
     const player = paths[name];
