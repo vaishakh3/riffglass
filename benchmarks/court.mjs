@@ -1,5 +1,5 @@
 // Run the authored Saffron Court moving-camera profile against the installed Three.js revision.
-// No network assets. Every measured frame includes a synchronous, full RGBA8 readback.
+// No network assets. WebGL uses a synchronous readback and WebGPU awaits the device queue.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ const { values } = parseArgs({ options: {
   size: { type: 'string', default: '640x360' }, blocks: { type: 'string', default: '5' },
   frames: { type: 'string', default: '48' }, out: { type: 'string', default: 'build/court' },
   smoke: { type: 'boolean' }, chrome: { type: 'string' }, gpu: { type: 'boolean' },
-  pictures: { type: 'boolean' }, 'fixed-bias': { type: 'string' }, 'pre-grade': { type: 'boolean' },
+  webgpu: { type: 'boolean' }, 'linear-fog': { type: 'boolean' }, 'match-clear': { type: 'boolean' }, pictures: { type: 'boolean' }, 'fixed-bias': { type: 'string' }, 'pre-grade': { type: 'boolean' },
 } });
 const root = resolve(import.meta.dirname, '..'), out = resolve(values.out);
 assert.match(values.size, /^\d+x\d+$/);
@@ -29,7 +29,15 @@ assert.ok(Number.isInteger(blockCount) && (values.smoke || blockCount >= 5));
 assert.ok(Number.isInteger(count) && (values.smoke || count >= 24) && count <= 240);
 mkdirSync(out, { recursive: true });
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const source = readFileSync(join(root, 'docs/examples/court.rg'));
+const authored = readFileSync(join(root, 'docs/examples/court.rg'), 'utf8');
+// Three.js WebGPURenderer mixes Fog in linear light before tone mapping.
+// Its WebGLRenderer mixes in the output space. Keep the original version
+// available to check the cost of that difference on the same five views.
+const source = values['linear-fog'] ? authored.replace('"display", "smooth"', '"linear", "smooth"') : authored;
+if (values['linear-fog']) {
+  assert.notEqual(source, authored);
+  assert.ok(!values['pre-grade']);
+}
 function fixture() {
   const project = mkdtempSync(join(tmpdir(), 'riffglass-court-'));
   try {
@@ -56,6 +64,10 @@ function fixture() {
   }
 }
 const layout = fixture();
+if (values['match-clear']) {
+  assert.ok(values.webgpu);
+  layout.matchClear = true;
+}
 if (values['pre-grade']) layout.light.fog = { color: layout.light.fog.color, start: 11, end: 48, space: 'srgb' };
 if (values['fixed-bias']) {
   layout.normalBias = Number(values['fixed-bias']);
@@ -63,17 +75,19 @@ if (values['fixed-bias']) {
 }
 const packed = JSON.stringify(layout);
 const origin = 'http://127.0.0.1:8129';
+const threeEntry = values.webgpu ? 'three.webgpu.js' : 'three.module.js';
 const routes = new Map([
-  ['/', ['text/html', '<!doctype html><script type="importmap">{"imports":{"three":"/three.module.js"}}</script>']],
+  ['/', ['text/html', '<!doctype html><script type="importmap">{"imports":{"three":"/' + threeEntry + '"}}</script>']],
   ['/fixture.json', ['application/json', packed]],
-  ...['src/graphics.mjs', 'src/stage-gl.mjs', 'benchmarks/court-page.mjs']
+  ...['src/graphics.mjs', 'src/stage-gl.mjs', 'benchmarks/court-page.mjs', ...(values.webgpu ? ['src/stage-gpu.mjs', 'src/stage-wgsl.mjs'] : [])]
     .map(file => ['/' + file, ['text/javascript', readFileSync(join(root, file))]]),
-  ...['three.core.js', 'three.module.js'].map(file => ['/' + file, ['text/javascript', readFileSync(join(root, 'node_modules/three/build', file))]]),
+  ...['three.core.js', threeEntry, ...(values.webgpu ? ['three.tsl.js'] : [])].map(file => ['/' + file, ['text/javascript', readFileSync(join(root, 'node_modules/three/build', file))]]),
 ]);
 const indices = Array.from({ length: count }, (_, i) => Math.round(i * 239 / (count - 1)));
 const blocks = [], pictures = [], failures = [];
-const report = { command: 'node benchmarks/court.mjs', smoke: Boolean(values.smoke), picturesOnly: Boolean(values.pictures),
-  width, height, node: process.version, fog: layout.light.fog, normalBias: layout.normalBias ?? '1 texel',
+const report = { command: 'node benchmarks/court.mjs' + (values.webgpu ? ' --webgpu' : '') + (values['linear-fog'] ? ' --linear-fog' : '') + (values['match-clear'] ? ' --match-clear' : ''),
+  completion: values.webgpu ? 'device.queue.onSubmittedWorkDone' : 'gl.readPixels RGBA8', smoke: Boolean(values.smoke), picturesOnly: Boolean(values.pictures),
+  width, height, node: process.version, background: layout.background, fog: layout.light.fog, normalBias: layout.normalBias ?? '1 texel',
   moduleSHA256: Object.fromEntries([...routes].filter(([, [type]]) => type === 'text/javascript').map(([file, [, bytes]]) => [file, hash(bytes)])),
   host: platform(), cpu: cpus()[0].model, sourceSHA256: hash(source), fixtureSHA256: hash(packed), order,
   columns: ['submitMs', 'completeMs', 'colorTriangles', 'calls', 'visibleInstances', 'transformBytes', 'shadowCalls'],
@@ -111,10 +125,15 @@ async function checkFrames(page) {
 
 async function run(block) {
   const browser = await chromium.launch({ executablePath: values.chrome ?? process.env.RIFFGLASS_CHROME,
-    args: values.gpu ? ['--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+    args: values.gpu ? ['--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+      ...(values.webgpu ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] : [])] });
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
     page.on('pageerror', error => failures.push(String(error)));
+    page.on('console', event => {
+      if (event.type() === 'error') failures.push(event.text().slice(0, 640));
+      if (event.type() === 'warning' || event.type() === 'error') console.error(event.text().slice(0, 420));
+    });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       const entry = routes.get(url.pathname);
@@ -134,6 +153,7 @@ async function run(block) {
       report.chromium = browser.version();
       await checkFrames(page);
     } else assert.deepEqual(profile, report.profile);
+    assert.deepEqual(failures, []);
     if (values.pictures) return;
     const measure = (name, indices) => page.evaluate(([name, indices]) => window.court.measure(name, indices), [name, indices]);
     for (const name of ['riffglass', 'three']) await measure(name, indices.filter((_, i) => !(i % 4)));
