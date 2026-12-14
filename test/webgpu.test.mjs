@@ -240,7 +240,8 @@ test('WebGPU maps, independent charts, 4x resolves, padded export rows and shado
 });
 
 const preview = demonstration + `
-video Study { sequence [sceneShot(animated, 1s).withLens(0.08m, 2.4m, 4)] }
+video Study { sequence [sceneShot(animated, 1s).withLens(0.08m, 2.4m, 4)
+    .withShutterTrack([shutterKey(0s, 60deg), shutterKey(1s, 240deg, "linear")])] }
 export Study to "optics.mp4" at 24fps
 `;
 test('WebGPU jobs require the GPU capability and do not accept software-only outputs', async t => {
@@ -265,6 +266,7 @@ test('WebGPU delivery combines timed lens and shutter samples, isolates the cach
   assert.equal(delivery.renderer.backend, 'webgpu');
   assert.equal(delivery.renderer.samples, 4);
   assert.equal(delivery.sampleTimes.length, 4);
+  assert.equal(delivery.frameShutterDegrees, 90);
   const software = render(project, target, { ...options, renderer: 'software' });
   assert.notEqual(delivery.output, software.output);
   const from = file => readFileSync(join(project.root, file));
@@ -280,6 +282,8 @@ test('WebGPU delivery combines timed lens and shutter samples, isolates the cach
   assert.equal(refreshed.reusedFrames, 0);
   assert.deepEqual(from(refreshed.output), original);
   const gl = await renderBrowser(project, target, { ...options, renderer: 'webgl' });
+  assert.deepEqual(gl.sampleTimes, delivery.sampleTimes);
+  assert.deepEqual(software.sampleTimes, delivery.sampleTimes);
   assert.notEqual(gl.output, delivery.output);
   assert.equal(gl.renderer.backend, 'webgl2');
   assert.equal((await run()).browserStarted, false);

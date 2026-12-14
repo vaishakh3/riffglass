@@ -963,6 +963,7 @@ async function updateDelivery() {
       const { spatial, temporal } = estimate.quality;
       const parts = [`${estimate.width} × ${estimate.height}`, `${n(estimate.work.frames)} fr`];
       if (temporal > 1) parts.push(`${n(estimate.work.subframes)} samples`);
+      if (estimate.quality.shutterTrack) parts.push('Shutter from clip');
       output.append(make('span', parts.join(' · ')));
       if (estimate.work.primaryRays) {
         const paths = [n(estimate.work.primaryRays) + ' primary rays'];

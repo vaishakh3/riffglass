@@ -3,12 +3,12 @@
 export function createClipEditor({
   fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime,
   rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
-  cameraKeys, easings, curvedView, blendView, focusDistance, validId, validAudioLevels, fullFrame, gainClip,
+  cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
 }) {
   const stageBinding = (take, name) => ({ id: `${take.game}/objects/${name}`, name });
   const shotMethods = new Set([
     'withView', 'withViews', 'onRail', 'aimOnRail', 'aimedAt', 'travelingWith', 'mountedOn',
-    'withCamera', 'withCameras', 'withLens', 'withFocus', 'focusedOn', 'pathTraced',
+    'withCamera', 'withCameras', 'withLens', 'withFocus', 'withShutter', 'withShutterTrack', 'focusedOn', 'pathTraced',
     'interpolated', 'onlyObjects', 'withoutObjects', 'withShadowMaps', 'withShadows', 'withGround',
     'underwater', 'withFog', 'withHaze', 'withMist', 'withLamp', 'withSpot',
     'withPanel', 'withPanelTrack', 'withBloom', 'graded',
@@ -94,9 +94,9 @@ export function createClipEditor({
     offset = mul(offset, rate);
     speed = mul(speed, rate);
     const clock = { origin: add(source.start ?? zero, offset), speed, duration: mul(target.duration, speed) };
-    // View and focus keys are relative to the original source start.
+    // Camera, focus and shutter keys are relative to the original source start.
     // Apply the affine map once, preserving exact rational times.
-    if (node.name === 'withViews' || node.name === 'withCameras' || node.name === 'withFocus') {
+    if (node.name === 'withViews' || node.name === 'withCameras' || node.name === 'withFocus' || node.name === 'withShutterTrack') {
       const [keys, ...rest] = values;
       if (keys.length <= 64 && (offset.n || compare(speed, one))) {
         values = [keys.map(key => ({ ...key, time: add(offset, mul(key.time, speed)) })), ...rest];
@@ -282,6 +282,16 @@ export function createClipEditor({
         if (h !== 0 && !(h >= 0.001 && h <= 45)) fault('RG308', 'Use a sun diameter of 0.001–45 degrees or 0deg for a point.', node.loc);
         return { ...target, tracing: { samples: a, bounces: b, seed: c, clamp: d, denoise: e,
           ...(f && { photons: f, radius: g }), ...(h && { sunAngle: h }) } };
+      }
+      case 'withShutter':
+      case 'withShutterTrack': {
+        const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+        if (target.kind !== 'scene3d' && !stage) fault('RG305', 'A shutter needs a scene shot or a captured 3D game clip.', node.loc);
+        const keys = node.name === 'withShutter'
+          ? [{ time: sub(clock.origin, target.start ?? zero), angle: shutterAngle(a, node.loc), easing: 'linear' }]
+          : a;
+        cameraKeys(keys, node.loc, 'shutter');
+        return { ...target, shutter: { keys, origin: target.start ?? zero } };
       }
       case 'withLens': {
         const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';

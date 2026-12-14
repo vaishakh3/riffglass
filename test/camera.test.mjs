@@ -522,6 +522,7 @@ const moveKeys = [viewKey(0s, lensView), viewKey(2s, finish, "linear")]
 const selected = master.retime(2).trim(500ms, 3500ms).retime(1, 2).trim(1s, 5s)
     .score(tone(200, 500ms), 1s).audioGain(0.9).shot("insert").retime(2)
 const directed = selected.withViews(moveKeys).withLens(0.02m)
+    .withShutterTrack([shutterKey(0s, 0deg), shutterKey(2s, 360deg, "linear")])
     .withFocus([focusKey(0s, 1m), focusKey(2s, 3m, "linear")])
     .withPanelTrack([
         panelKey(0s, point3(0m, 2m, 6m), point3(0m, 0m, 0m), 2m, 1m),
@@ -543,6 +544,8 @@ video Fast { sequence [master.withViews(moveKeys).retime(2)] }
     const frame = at(insert, seconds);
     near(frame.view.eye, [2 * seconds, 2, 12]);
     near([frame.view.lens.focus], [1 + seconds]);
+    near([insert.shutterAt(core.decimal(seconds))], [seconds * 180]);
+    if (seconds < 1) near([shorter.shutterAt(core.decimal(seconds))], [(0.25 + 1.5 * seconds) * 180]);
     near(frame.light.panels[0].at, [2 * seconds, 2, 6]);
     assert.deepEqual(frame.light.shadowMaps, { size: 512, levels: 2 });
     assert.equal(frame.objects.length, 1);
@@ -557,6 +560,7 @@ test('uses local key times on trimmed, slowed stage windows and retimed Rally ca
   const stage = workspace(t, 'stage', views + `
 video DockInsert {
     sequence [docking.window(250ms, 1250ms).trim(250ms, 1s).retime(1, 2)
+        .withShutterTrack([shutterKey(0s, 17.5deg), shutterKey(1s, 117.5deg, "linear")])
         .interpolated().withViews([viewKey(0s, moveA), viewKey(1s, moveB, "linear")])]
 }
 video DockReference { sequence [docking.window(500ms, 1250ms).interpolated().retime(1, 2)] }
@@ -564,6 +568,12 @@ video DockReference { sequence [docking.window(500ms, 1250ms).interpolated().ret
   capture(loadProject(stage), 'DockingBay', 'takes/final.take', undefined, 'solve.json');
   const insert = timeline(stage, 'DockInsert');
   const reference = timeline(stage, 'DockReference');
+  assert.deepEqual([0.5, 1, 0, 1.25].map(time => insert.shutterAt(core.decimal(time))), [67.5, 117.5, 17.5, 117.5]);
+  assert.equal(reference.shutterAt(core.zero), undefined);
+  const project = loadProject(stage), item = project.target('DockInsert');
+  const report = cameraCurve({ item, plan: project.plan(item) }, 12, false);
+  assert.equal(report.current.shutter, 67.5);
+  assert.deepEqual(report.keys.filter(key => key.track === 'shutter').map(key => [key.frame, key.shutter]), [[0, 17.5], [24, 117.5]]);
   near(at(insert, 0).view.eye, [8, 5, 9]);
   near(at(insert, 0.5).view.eye, [2, 4, 9]);
   assert.deepEqual(at(insert, 0.123).objects, at(reference, 0.123).objects);

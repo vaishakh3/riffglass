@@ -1,11 +1,11 @@
 // The supported JavaScript interface for tools built on Riffglass: exporters to other formats, build scripts and
 // checks in CI. What this module exports follows the package version; every other file in src/ may change without notice.
-import { framePng, graphics, meshBuffers, mixWav } from './artifacts.mjs';
+import { framePng, graphics, meshBuffers, mixWav, png } from './artifacts.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
 import { framing } from './framing.mjs';
-import { frameExposure, pictureQuality } from './render-quality.mjs';
+import { frameExposure, pictureQuality, sampledFrame } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
@@ -92,21 +92,34 @@ export function openProject(directory) {
         if (!Number.isInteger(index) || index < 0 || index >= frames) throw new Diagnostic('RG405', `Frame ${index} is outside 0 to ${frames - 1}.`);
         if (![width, height].every(side => Number.isInteger(side) && side >= 1 && side <= 8192)) throw new Diagnostic('RG405', 'Choose a width and height from 1 to 8192 pixels.');
       };
-      const scene = (index, width, height) => {
+      // Reuse the cut list across sequential frames. Keep only the most
+      // recent sampler so scrubbing shutter angles has bounded memory.
+      let exposure;
+      function sampleTimes(index, quality) {
+        const { temporal, shutterDegrees } = quality;
+        if (exposure?.temporal !== temporal || exposure.shutterDegrees !== shutterDegrees) {
+          exposure = { temporal, shutterDegrees, times: frameExposure(timeline, plan.fps, quality) };
+        }
+        return exposure.times(index);
+      }
+      function frame(index, width, height, options = {}) {
         checkFrame(index, width, height);
-        return timeline.sample(core.frameTime(index, plan.fps));
-      };
+        const quality = pictureQuality(options, width, height);
+        if (quality.spatial > 1 || quality.temporal > 1) {
+          return sampledFrame(timeline, sampleTimes(index, quality), width, height, quality);
+        }
+        const scene = timeline.sample(core.frameTime(index, plan.fps));
+        const surface = graphics.raster(width, height);
+        graphics.draw(surface, scene);
+        return { width, height, pixels: surface.pixels };
+      }
       return {
         frames,
         fps: Number(plan.fps.n) / Number(plan.fps.d),
         seconds: Number(timeline.duration.n) / Number(timeline.duration.d),
         // Straight RGBA, 8 bits a channel, rows from the top.
-        frame(index, width, height) {
-          const surface = graphics.raster(width, height);
-          graphics.draw(surface, scene(index, width, height));
-          return { width, height, pixels: surface.pixels };
-        },
-        framePng: (index, width, height) => framePng(scene(index, width, height), width, height),
+        frame,
+        framePng: (...args) => png(frame(...args)),
         framing({ frame, range, shot, size, portrait, preset, subject, stride, clearance, margin } = {}) {
           if (frame !== undefined) checkFrame(frame, 1, 1);
           if (range !== undefined && (frame !== undefined || !Array.isArray(range) || range.length !== 2 ||
@@ -117,7 +130,9 @@ export function openProject(directory) {
           return framing(prepareRender(project, target, options, plan), { subject, stride, clearance, margin });
         },
         frameGlb(index, width = 640, height = 360) {
-          return stageForGlb(scene(index, width, height), width, height).encode(copyrightLine(plan.legal));
+          checkFrame(index, width, height);
+          const scene = timeline.sample(core.frameTime(index, plan.fps));
+          return stageForGlb(scene, width, height).encode(copyrightLine(plan.legal));
         },
         animationGlb(first = 0, last = frames, width = 640, height = 360) {
           return motionForGlb(timeline, plan.fps, first, last, width, height, name).encode(copyrightLine(plan.legal));
@@ -125,7 +140,7 @@ export function openProject(directory) {
         frameExr(index, width, height, { spatial, temporal, shutter, passes = false } = {}) {
           checkFrame(index, width, height);
           const quality = pictureQuality({ spatial, temporal, shutter }, width, height);
-          const times = frameExposure(timeline, plan.fps, quality)(index);
+          const times = sampleTimes(index, quality);
           return plateExr(timeline, times, width, height, quality, index, plan.fps, passes, graphics.rayTools);
         },
         sound(sampleRate = 48_000) {

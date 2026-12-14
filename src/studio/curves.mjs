@@ -1,6 +1,6 @@
 // A shared motion graph. Coordinates, lens distances and angles use their
 // own vertical ranges. The legend reports each range and the current value.
-const hues = ['#ff9db0', '#def878', '#7bdcc1', '#c3b5fa', '#8ab4ff'];
+const hues = ['#ff9db0', '#def878', '#7bdcc1', '#c3b5fa', '#8ab4ff', '#ffb774'];
 const svgElement = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
 export function make(tag, value, className) {
   const element = document.createElement(tag);
@@ -36,7 +36,7 @@ export function motionPlot(label, { firstFrame, lastFrame, samples }, channels, 
       values.forEach((value, step) => {
         if (!Number.isFinite(value)) return;
         const line = Number.isFinite(values[step - 1]) &&
-          !(unit === '°' && Math.abs(value - values[step - 1]) > 180);
+          !(unit === '°' && name !== 'Shutter' && Math.abs(value - values[step - 1]) > 180);
         path += `${line ? 'L' : 'M'}${across(samples[step].frame).toFixed(2)} ${(96 - (value - low) / (high - low) * 92).toFixed(2)}`;
       });
       const line = svgElement('path');
@@ -70,7 +70,7 @@ export function motionPlot(label, { firstFrame, lastFrame, samples }, channels, 
 const positions = field => ['X', 'Y', 'Z'].map((label, i) => [label, 'm', pose => pose[field][i]]);
 const tracks = {
   Lens: [['Focus', 'm', p => p.focus], ['FOV', '°', p => p.fov], ['Roll', '°', p => p.roll],
-    ['Height', 'm', p => p.height], ['Aperture', 'm', p => p.aperture]],
+    ['Height', 'm', p => p.height], ['Aperture', 'm', p => p.aperture], ['Shutter', '°', p => p.shutter]],
   Eye: positions('eye'), Aim: positions('aim'),
 };
 
@@ -106,7 +106,7 @@ export function cameraPanel({ read, jump, state, frame }) {
     draw();
     for (const key of info.keys) {
       if (key.frame === undefined) continue;
-      const label = key.track === 'focus' ? 'Focus' : 'View';
+      const label = key.track === 'focus' ? 'Focus' : key.track === 'shutter' ? 'Shutter' : 'View';
       const button = make('button', `${label} ${key.number} · ${key.frame}`);
       button.type = 'button';
       button.title = `Frame ${key.frame} · ${key.easing}`;

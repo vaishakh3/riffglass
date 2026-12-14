@@ -100,6 +100,15 @@ riffglass render KineticSignal --preset proxy --frame 44 --json
 riffglass render KineticSignal --preset proxy --frame 44 --spatial 2 --temporal 8 --shutter 360 --json
 ```
 
+## Shutter angle by shot
+
+A long exposure draws the arc of a spinning record. A short one brings the lettering back into focus. To keep both in the same edit, call `.withShutter(36deg)` on a 3D shot or an interpolated game window. To change the angle during a shot, use `.withShutterTrack([shutterKey(0s, 0deg), shutterKey(1s, 270deg, "linear")])`. Half a second in, that exposes 135° of a frame, or 1/64 second at 24 fps.
+
+- Supply 1–64 keys at increasing, nonnegative times in the clip as edited. Keys follow later trims and speed changes. Each incoming key sets the easing with `"linear"`, `"in"`, `"out"` or `"inOut"` (default). Values hold outside the keys.
+- Use `--temporal 2` through `--temporal 8` for delivery. A single sample always shows the instant at frame start. At 0° all samples share that instant while joint lens sampling can still visit different parts of the aperture. At 360° exposure can last the entire frame.
+- One shutter exposes the composite. The base shot sets the angle at frame start, rounded to a millionth of a degree. Inset edits can shorten the interval. Inset angles have no effect. Shots without an authored angle use `--shutter` or 180°.
+- Check one frame with `--frame 12 --check --json` and your temporal settings. For a film with authored shutters, `quality.shutterTrack` is true and `frameShutterDegrees` gives the selected angle. `quality.shutterDegrees` is the fallback. `sampleTimes` gives the actual times in seconds after clipping at cuts.
+
 ## Rendering on several processor cores
 
 The software film renderer draws its first missing frame, and when the rest would take more than about three seconds it shares them among worker threads: one fewer than the machine's cores, up to 8. Each worker loads the project from disk and draws frames; the command itself writes every file, so the frames, cache and manifests are the same bytes as a render on one core. Set `RIFFGLASS_RENDER_WORKERS` to choose the number of workers; `1` turns sharing off. A project held in memory with unsaved edits (Studio or an MCP session with an overlay) is drawn on one core, because a worker would load different code. On an 8-core Linux machine, 60 lit 1920×1080 frames with a shadow-casting spot and bloom took 136 s on one core and 29 s shared, one run each. A `--renderer webgl` delivery shares the frames WebGL does not draw (titles, layered pictures) the same way, and encodes its PNGs on browser worker threads.

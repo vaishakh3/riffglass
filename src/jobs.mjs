@@ -195,6 +195,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     throw new Diagnostic('RG405', 'Frame size must use two even dimensions from 64 to 3840, such as 640x360.');
   }
   const quality = pictureQuality(options, width, height);
+  if (quality.temporal > 1 && timeline.hasShutter) quality.shutterTrack = true;
   let first = 0;
   let last = count;
   if (options.frame !== undefined) {
@@ -224,6 +225,9 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
   }
   const details = { target: item.name, frames: count, rate: core.show(fps), duration: core.show(timeline.duration), width, height,
     ...(options.preset && { preset: options.preset }), quality };
+  if (options.frame !== undefined && quality.shutterTrack) {
+    details.frameShutterDegrees = timeline.shutterAt(core.frameTime(first, fps)) ?? quality.shutterDegrees;
+  }
   if (options.exr) {
     if (quality.rasterSize[0] * quality.rasterSize[1] > 9_000_000) throw new Diagnostic('RG405', 'An OpenEXR sample grid supports up to nine million raster pixels.');
     const boundary = time => Number(core.ceil(core.mul(time, fps)));

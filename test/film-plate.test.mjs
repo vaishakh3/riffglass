@@ -26,7 +26,7 @@ const scene = scene3d([object3d("cube", tile, point3(0m, 0m, 0m))], view, "#44aa
     .lit(point3(2m, 3m, 0.67m), "#ffffff", 0, "#ffffff", 0)
     .graded(0.17, "aces")
 video Light {
-    sequence [sceneShot(scene, 1s).pathTraced(samples = 4, bounces = 1, denoise = true).shot("tile")]
+    sequence [sceneShot(scene, 1s).pathTraced(samples = 4, bounces = 1, denoise = true).shot("tile").withShutter(72deg)]
 }
 export Light to "light.mp4" at 6fps
 video Layers {
@@ -193,5 +193,7 @@ test('an EXR sequence resumes across shots, single frames and different worker c
   const result = render(project, project.target('Light'), { exr: true, frame: '4', size: '80x66', temporal: 2 });
   assert.equal(result.reusedFrames, 0);
   assert.notEqual(result.sequence, first.sequence);
+  assert.equal(result.frameShutterDegrees, 72);
+  assert.deepEqual(result.sampleTimes, ['27/40', '83/120']);
   assert.deepEqual(decode(readFileSync(join(project.root, result.output))).data, decode(original).data);
 });

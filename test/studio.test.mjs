@@ -1540,7 +1540,7 @@ export Plates to "plates.mp4" at 4fps
   assert.equal((await data('hierarchy', at)).nodes[0].id, 'cube');
 });
 
-test('the camera graph follows a retimed lens and jumps to view and focus keys', {
+test('the camera graph follows a retimed lens and jumps to view, shutter and focus keys', {
   skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' || !process.env.RIFFGLASS_CHROME,
   timeout: 75_000 * patience,
 }, async t => {
@@ -1554,6 +1554,7 @@ video Pull {
     let move = sceneShot(set, 4s).withViews([viewKey(0s, a), viewKey(2s, b, "linear")])
         .withLens(0.04m, samples = 4)
         .withFocus([focusKey(0s, 2m), focusKey(1s, 3m, "linear"), focusKey(3s, 6m, "linear")])
+        .withShutterTrack([shutterKey(0s, 0deg), shutterKey(1500ms, 360deg, "linear")])
     sequence [move.retime(2), sceneShot(set, 1s)]
 }
 export Pull to "pull.mp4" at 24fps
@@ -1574,8 +1575,14 @@ export Pull to "pull.mp4" at 24fps
   await section.getByRole('button', { name: 'Go to focus key 2, frame 12' }).click();
   await page.getByAltText('Pull, frame 12').waitFor();
   assert.equal(await section.locator('.motion-now').first().textContent(), '3 m');
-  assert.equal(await section.locator('.motion-plot path').count(), 3);
-  assert.equal((await section.locator('.motion-plot path').last().getAttribute('d')).split('M').length, 3);
+  assert.equal(await section.locator('.motion-plot path').count(), 4);
+  assert.equal((await section.locator('.motion-plot path').nth(2).getAttribute('d')).split('M').length, 3);
+  assert.equal(await section.locator('.motion-now').last().textContent(), '240 °');
+  await section.getByRole('button', { name: 'Go to shutter key 2, frame 18' }).click();
+  await page.getByAltText('Pull, frame 18').waitFor();
+  assert.equal(await section.locator('.motion-now').last().textContent(), '360 °');
+  await section.getByRole('button', { name: 'Go to focus key 2, frame 12' }).click();
+  await page.getByAltText('Pull, frame 12').waitFor();
   await section.getByLabel('Camera curves').selectOption('Eye');
   assert.equal(await section.locator('.motion-now').first().textContent(), '0.5 m');
   await section.getByRole('button', { name: 'Go to view key 2, frame 24' }).click();

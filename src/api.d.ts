@@ -225,22 +225,30 @@ export interface FramingReport {
   range: [number, number]; grid: [number, number]; stride: number; clearance: number;
   subject?: string; margin?: number; flagged: number; samples: FramingSample[];
 }
+export interface FrameSampling {
+  /** Render at one or two times the size on each axis. */
+  spatial?: 1 | 2;
+  /** Sample one to eight poses per frame. One uses the frame start. */
+  temporal?: number;
+  /** Fallback shutter angle in degrees for shots without a shutter track. */
+  shutter?: number;
+}
 export interface Film {
   frames: number;
   fps: number;
   seconds: number;
   /** One frame drawn by the software renderer: straight RGBA, 8 bits a channel, rows from the top. No sound. */
-  frame(index: number, width: number, height: number): { width: number; height: number; pixels: Uint8ClampedArray };
+  frame(index: number, width: number, height: number, options?: FrameSampling): { width: number; height: number; pixels: Uint8ClampedArray };
   /** Sample the 3D base track with a centre-of-lens grid, treating triangles as opaque. */
   framing(options?: FramingOptions): FramingReport;
-  framePng(index: number, width: number, height: number): Uint8Array;
+  framePng(index: number, width: number, height: number, options?: FrameSampling): Uint8Array;
   /** Freeze a 3D shot or stage take as binary glTF. Width and height set the camera aspect. */
   frameGlb(index: number, width?: number, height?: number): Uint8Array;
   /** Animate a single 3D clip over the half-open frame range [first, last). */
   animationGlb(first?: number, last?: number, width?: number, height?: number): Uint8Array;
   /** Lossless scene-linear OpenEXR, associated alpha. Traced 3D shots without layers only. */
   frameExr(index: number, width: number, height: number,
-    options?: { spatial?: 1 | 2; temporal?: number; shutter?: number; passes?: boolean }): Uint8Array;
+    options?: FrameSampling & { passes?: boolean }): Uint8Array;
   /** The whole film's mixed sound, each channel from -1 to 1, as the WAV delivery holds it (16 bits a sample). */
   sound(sampleRate?: number): { sampleRate: number; left: Float32Array; right: Float32Array };
   /** Writes the film (MP4 and WAV; needs FFmpeg) or only its sound into the project's build folder, as `riffglass render` does. */

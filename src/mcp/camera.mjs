@@ -21,13 +21,18 @@ export function cameraCurve({ item, plan }, index, currentOnly) {
   const { clip, start, end } = segment;
   const firstFrame = Number(core.ceil(core.mul(start, plan.fps)));
   const lastFrame = Number(core.ceil(core.mul(end, plan.fps))) - 1;
-  const current = { frame: index, ...describe(at) };
+  const sample = (frame, time, view) => ({
+    frame, ...describe(view), ...(clip.shutter && { shutter: timeline.shutterAt(time) }),
+  });
+  const current = sample(index, time, at);
   const result = { target: item.name, clip: timeline.segments.indexOf(segment), firstFrame, lastFrame, current };
   if (currentOnly) return result;
   const count = Math.min(120, lastFrame - firstFrame + 1);
   const samples = Array.from({ length: count }, (_, step) => {
     const frame = count === 1 ? firstFrame : firstFrame + Math.round(step * (lastFrame - firstFrame) / (count - 1));
-    return frame === index ? current : { frame, ...describe(timeline.cameraAt(core.frameTime(frame, plan.fps))) };
+    if (frame === index) return current;
+    const time = core.frameTime(frame, plan.fps);
+    return sample(frame, time, timeline.cameraAt(time));
   });
   const keys = [];
   function track(name, entries, origin = core.zero) {
@@ -38,7 +43,7 @@ export function cameraCurve({ item, plan }, index, currentOnly) {
       const nearest = Math.round(core.asNumber(core.mul(film, plan.fps)));
       keys.push({
         track: name, number: i + 1, time: core.show(key.time), filmTime: core.show(film), easing: key.easing,
-        ...(key.view ? describe(key.view) : { focus: key.distance }),
+        ...(key.view ? describe(key.view) : key.angle !== undefined ? { shutter: key.angle } : { focus: key.distance }),
         ...(inside && { frame: Math.max(firstFrame, Math.min(lastFrame, nearest)) }),
       });
     }
@@ -49,6 +54,7 @@ export function cameraCurve({ item, plan }, index, currentOnly) {
   });
   track('view', clip.viewKeys, clip.viewOrigin);
   track('focus', clip.lens?.keys, clip.lens?.origin);
+  track('shutter', clip.shutter?.keys, clip.shutter?.origin);
   return { ...result, samples, keys,
     ...(clip.rail && { rail: rail(clip.rail) }),
     ...(clip.aimRail && { aimRail: rail(clip.aimRail) }),

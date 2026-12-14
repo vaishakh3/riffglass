@@ -47,7 +47,8 @@ export function frameExposure(timeline, fps, { temporal, shutterDegrees }) {
     if (burn) { cut(start); cut(end); }
   }
   const boundaries = [...cuts.values()].sort(core.compare);
-  const span = core.mul(core.frameTime(1, fps), core.fraction(BigInt(shutterDegrees), 360n));
+  const perDegree = core.div(core.frameTime(1, fps), core.fraction(360n));
+  const fallback = core.mul(perDegree, core.fraction(BigInt(shutterDegrees)));
   const strata = Array.from({ length: temporal }, (_, i) => core.fraction(BigInt(2 * i + 1), BigInt(2 * temporal)));
   return index => {
     const start = core.frameTime(index, fps);
@@ -58,6 +59,8 @@ export function frameExposure(timeline, fps, { temporal, shutterDegrees }) {
       if (core.compare(boundaries[mid], start) <= 0) low = mid + 1;
       else high = mid;
     }
+    const angle = timeline.hasShutter ? timeline.shutterAt(start) : undefined;
+    const span = angle === undefined ? fallback : core.mul(perDegree, core.decimal(angle));
     const untilCut = core.sub(boundaries[low] ?? timeline.duration, start);
     const length = core.compare(span, untilCut) < 0 ? span : untilCut;
     return strata.map(phase => core.add(start, core.mul(length, phase)));
@@ -103,7 +106,11 @@ export function sharedExposure(scenes) {
   return scenes.every(scene => profile(scene) === first);
 }
 
-export function sampledPng(timeline, times, width, height, { spatial, rasterSize }) {
+export function sampledPng(...args) {
+  return png(sampledFrame(...args));
+}
+
+export function sampledFrame(timeline, times, width, height, { spatial, rasterSize }) {
   const [rasterWidth, rasterHeight] = rasterSize;
   const first = timeline.sample(times[0]);
   let scenes;
@@ -112,10 +119,10 @@ export function sampledPng(timeline, times, width, height, { spatial, rasterSize
     if (sharedExposure(scenes)) {
       const surface = graphics.raster(rasterWidth, rasterHeight);
       graphics.draw(surface, { ...first, shutter: scenes });
-      if (spatial === 1) return png(surface);
+      if (spatial === 1) return { width, height, pixels: surface.pixels };
       const frame = graphics.exposure(width, height, spatial);
       frame.add(surface.pixels);
-      return png({ width, height, pixels: frame.resolve() });
+      return { width, height, pixels: frame.resolve() };
     }
   }
   const frame = graphics.exposure(width, height, spatial);
@@ -125,7 +132,7 @@ export function sampledPng(timeline, times, width, height, { spatial, rasterSize
     graphics.draw(surface, shutterPose(pose, i, times.length));
     frame.add(surface.pixels);
   }
-  return png({ width, height, pixels: frame.resolve() });
+  return { width, height, pixels: frame.resolve() };
 }
 
 // The oldest FFmpeg the media tests pass on; 4.3 lacks the linear-light transfer a film with footage or see-through pictures is encoded through.

@@ -456,6 +456,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return { ...blendView(from, to, (a, b) => a + (b - a) * phase), eye: along('eye'), target: along('target') };
   }
   const blendCamera = (a, b, mix) => ({ ...a, distance: mix(a.distance, b.distance), angle: mix(a.angle, b.angle) });
+  function shutterAngle(angle, loc) {
+    if (!(angle >= 0 && angle <= 360)) fault('RG308', 'Use a shutter angle from 0deg through 360deg.', loc);
+    return angle;
+  }
   function focusDistance(distance, loc) {
     if (!(distance >= 0.05 && distance <= 50_000)) fault('RG308', 'Focus distance must be between 0.05m and 50000m.', loc);
     return distance;
@@ -2392,11 +2396,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!Object.hasOwn(easings, easing)) fault('RG308', 'Panel easing must be "linear", "in", "out" or "inOut".', loc);
           return { time: a, panel: makePanel(b, c, d, e, f, g, h, loc, true), easing };
         }
+        case 'shutterKey':
         case 'focusKey':
         case 'viewKey':
         case 'cameraKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           if (!Object.hasOwn(easings, c)) fault('RG308', 'Camera easing must be "linear", "in", "out" or "inOut".', loc);
+          if (name === 'shutterKey') return { time: a, angle: shutterAngle(b, loc), easing: c };
           if (name === 'focusKey') return { time: a, distance: focusDistance(b, loc), easing: c };
           return { time: a, [name === 'viewKey' ? 'view' : 'camera']: b, easing: c };
         case 'perspective':
@@ -2492,7 +2498,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         editClip ??= tools.createClipEditor({
           fault, charge, plans, schema, payload, zero, one, fraction, add, sub, mul, div, compare, show, tickTime,
           rigChannels, sameRigidRig, reflectionProblem, validSceneMeshes, visibleObject, pathWake, lighting,
-          cameraKeys, easings, curvedView, blendView, focusDistance, validId, validAudioLevels, fullFrame, gainClip,
+          cameraKeys, easings, curvedView, blendView, focusDistance, shutterAngle, validId, validAudioLevels, fullFrame, gainClip,
         });
         return editClip(node, target, values);
       }
@@ -4246,13 +4252,27 @@ function createTimeline({
     }
     // Restrict camera queries to the base track. Don't decode footage, composite
     // overlays, or step unrelated simulations to check a 3D camera path.
+    const baseAt = time => output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
     function base3d(time, cameraOnly) {
-      const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
+      const segment = baseAt(time);
       if (!segment || compare(time, segment.start) < 0) return;
       const { clip } = segment;
       if (sceneSegment(clip)) return sampleLeaf(segment, time, cameraOnly);
     }
+    // A single shutter exposes the whole composite. Use the base shot's
+    // source clock. Layers can shorten the exposure at an edit boundary.
+    function shutterAt(time) {
+      const segment = baseAt(time);
+      if (!segment?.clip.shutter || compare(time, segment.start) < 0) return;
+      const { clip, start } = segment;
+      const { keys, origin } = clip.shutter;
+      const local = add(sub(clip.start, origin), mul(sub(time, start), clip.speed));
+      const degrees = sampleKeys(keys, local, 'angle', (from, to, mix) => mix(from, to));
+      // Quantize the angle once, before converting to exact frame times.
+      return Math.round(degrees * 1e6) / 1e6;
+    }
     return {
+      shutterAt, hasShutter: output.segments.some(({ clip }) => clip.shutter),
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,
       shots: shots.sort((a, b) => compare(a.start, b.start)),
       audioBuses: [...buses.keys()].sort().map(name => buses.get(name)),

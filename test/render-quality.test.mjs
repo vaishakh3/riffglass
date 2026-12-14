@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import test from 'node:test';
+import { openProject } from 'riffglass';
 import { decodeStill } from '../src/ingest.mjs';
 import { graphics } from '../src/artifacts.mjs';
 import { offlineDriver } from '../src/offline-webgl.mjs';
@@ -33,6 +34,15 @@ video Inset {
 video GrayCard {
   sequence [sceneShot(scene3d([fixedMarker], camera, background = "#808080"), duration = 100ms)]
 }
+video Shift {
+  sequence [black.withShutterTrack([shutterKey(0s, 0deg), shutterKey(100ms, 90deg, "linear")]),
+    black.retime(2, 3).withShutter(360deg), red.retime(1, 2)]
+}
+video Overlap {
+  sequence [black.withShutter(360deg).overlay(red.withShutter(0deg), at = 50ms, width = 0.5, height = 0.5)]
+}
+export Shift to "film/shift.mp4" at 10fps
+export Overlap to "film/overlap.mp4" at 10fps
 export Shutter to "film/shutter.mp4" at 10fps
 export Inset to "film/inset.mp4" at 10fps
 export GrayCard to "film/gray.mp4" at 10fps
@@ -100,6 +110,68 @@ test('preflights sampled rendering without writes and keeps exact shutter times 
   const aa = run('Shutter', '--size', '128x72', '--frame', '2', '--spatial', '2');
   const green = raster => pngRow(raster, 35).map(([, g]) => g);
   assert.ok(green(read(aa)).some(value => value > 0 && value < Math.max(...green(read(edge)))));
+});
+
+test('a keyed shutter follows edits, stops at inset cuts and matches the JavaScript still APIs', t => {
+  const { root, run, read } = fixture(t);
+  const options = ['--temporal', '4', '--shutter', '108', '--size', '128x72'];
+  const render = (target, frame, ...extra) => run(target, ...options, '--frame', String(frame), ...extra);
+  const film = openProject(root).film('Shift');
+  const track = [0, 1, 2, 3].map(i => render('Shift', i, '--check'));
+  assert.deepEqual(track.map(r => r.frameShutterDegrees), [0, 90, 360, 108]);
+  assert.equal(track[0].quality.shutterDegrees, 108);
+  assert.equal(track[0].quality.shutterTrack, true);
+  // At 100 ms only 20 ms survive, shorter than 90 degrees at 10 Hz.
+  assert.deepEqual(track[0].sampleTimes, ['0', '0', '0', '0']);
+  assert.deepEqual(track[1].sampleTimes, ['41/400', '43/400', '9/80', '47/400']);
+  assert.deepEqual(track[2].sampleTimes, ['17/80', '19/80', '21/80', '23/80']);
+  assert.deepEqual(track[3].sampleTimes, ['243/800', '249/800', '51/160', '261/800']);
+  const plan = render('Overlap', 0, '--check');
+  assert.deepEqual(plan.sampleTimes, ['1/160', '3/160', '1/32', '7/160']);
+  assert.equal(plan.frameShutterDegrees, 360);
+  assert.deepEqual(render('Overlap', 1, '--check').sampleTimes, track[1].sampleTimes);
+  const sharp = run('Shift', '--size', '128x72', '--frame', '0', '--check');
+  assert.deepEqual(sharp.sampleTimes, ['0']);
+  assert.equal(sharp.quality.shutterTrack, undefined);
+  for (const i of [2, 0, 1, 3]) {
+    const still = render('Shift', i, '--spatial', '2');
+    assert.deepEqual(still.sampleTimes, track[i].sampleTimes);
+    const sampling = { spatial: 2, temporal: 4, shutter: 108 };
+    assert.deepEqual(read(still), film.framePng(i, 128, 72, sampling));
+    assert.deepEqual(Buffer.from(decodeStill(read(still), 128).pixels),
+      Buffer.from(film.frame(i, 128, 72, sampling).pixels));
+  }
+  const sampled = render('Shift', 0);
+  assert.deepEqual(read(sampled), film.framePng(0, 128, 72));
+  assert.throws(() => film.framePng(1, 128, 72, { temporal: 9 }), { code: 'RG405' });
+  assert.throws(() => film.frame(1, 128, 72, { shutter: 250 }), { code: 'RG405' });
+  for (const shutter of [90, 360, 90]) {
+    const png = film.framePng(3, 128, 72, { temporal: 2, shutter });
+    assert.deepEqual(png, read(run('Shift', '--frame', '3', '--size', '128x72', '--temporal', '2', '--shutter', String(shutter))));
+  }
+  const sharpPath = sampled.output;
+  const main = join(root, 'main.rg');
+  writeFileSync(main, readFileSync(main, 'utf8').replace('shutterKey(0s, 0deg)', 'shutterKey(0s, 240deg)'));
+  const changed = render('Shift', 0);
+  assert.notEqual(changed.output, sharpPath);
+  assert.notDeepEqual(read(changed), read(sampled));
+});
+
+test('shutter diagnostics reject invalid angles, tracks, units and subjects', t => {
+  const { root } = fixture(t);
+  const main = join(root, 'main.rg');
+  const initial = readFileSync(main, 'utf8');
+  for (const [shot, code] of [
+    ['red.withShutter(360.1deg)', 'RG308'], ['red.withShutter(-1deg)', 'RG308'],
+    ['red.withShutterTrack([shutterKey(1s, 15deg), shutterKey(1s, 54deg)])', 'RG308'],
+    ['red.withShutterTrack([shutterKey(1s, -1deg)])', 'RG308'],
+    ['red.withShutterTrack([shutterKey(1s, 180deg, "bounce")])', 'RG308'],
+    ['card("A", "", 1s).withShutter(180deg)', 'RG305'],
+    ['red.withShutter(180ms)', 'RG204'],
+  ]) {
+    writeFileSync(main, initial + '\nvideo Bad { sequence [' + shot + '] }\nexport Bad to "film/bad.mp4" at 24fps\n');
+    assert.throws(() => openProject(root).film('Bad'), { code }, shot);
+  }
 });
 
 test('linear exposure weights transparent samples by coverage and resolves spatial and temporal samples together', () => {
@@ -226,13 +298,14 @@ test('a render shared among processor cores writes the same frames, and falls ba
   const { render } = await import('../src/jobs.mjs');
   const frames = (workers, change) => {
     const { root } = fixture(t);
-    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('"film/shutter.mp4" at 10fps', '"film/shutter.mp4" at 50fps'));
+    writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('"film/shutter.mp4" at 10fps', '"film/shutter.mp4" at 50fps')
+      .replace('sequence [black, red]', 'sequence [black.withShutterTrack([shutterKey(0s, 250deg), shutterKey(100ms, 20deg)]), red]'));
     const project = loadProject(root);
     // A worker loads the project from disk; after this edit it loads a different film and must not answer for this one.
     if (change) writeFileSync(join(root, 'main.rg'), readFileSync(join(root, 'main.rg'), 'utf8').replace('"#ff0000"', '"#00ff00"'));
     process.env.RIFFGLASS_RENDER_WORKERS = workers;
     t.after(() => delete process.env.RIFFGLASS_RENDER_WORKERS);
-    const result = render(project, project.target('Shutter'), { range: '0:9', size: '160x90' });
+    const result = render(project, project.target('Shutter'), { range: '0:9', size: '160x90', temporal: 3 });
     return Array.from({ length: 9 }, (_, index) => readFileSync(join(root, result.sequence, `frame-${String(index).padStart(6, '0')}.png`)).toString('base64'));
   };
   const alone = frames('1');
