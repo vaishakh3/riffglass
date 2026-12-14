@@ -134,7 +134,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const vertices = new Map();
     const positions = [];
     const normals = [];
-    const uvs = mesh.some(part => part.uvs1 || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
+    const uvs = mesh.some(part => part.uvs1 || part.material?.anisotropy || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap || part.uvs && !part.wrapped) ? [] : undefined;
     // Every primitive in a mesh shares the same attribute table. White
     // is neutral for parts that have a material tint only.
     const colors = mesh.some(part => part.colors) ? [] : undefined;
@@ -174,13 +174,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         + (part.placements ? `:coordinates:${JSON.stringify(part.placements)}` : '')
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
         + (part.material?.glass ? `:glass:${JSON.stringify(part.material.glass)}` : '')
+        + (part.material?.anisotropy ? `:brushed:${JSON.stringify(part.material.anisotropy)}` : '')
         + (part.material?.iridescence ? `:film:${JSON.stringify(part.material.iridescence)}` : '')
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
         ...(part.doubleSided && { doubleSided: true }), ...(part.filter && { filter: part.filter }),
         ...(part.uvs1 && { secondary: true }), ...(part.placements && { placements: part.placements }),
-        color: part.color, ...(part.tangents && { storedBasis: true }), ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
+        color: part.color, ...((part.tangents || part.material?.anisotropy) && { storedBasis: true }), ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale, normalRepeat: part.normalRepeat }),
         ...(part.surfaceMap && { surfaceMap: part.surfaceMap }), ...(part.glowMap && { glowMap: part.glowMap }), ...(part.shadeMap && { shadeMap: part.shadeMap }), ...(part.soft && { soft: true }), ...(part.repeat && { repeat: true }),
         ...(part.material && { material: part.material }), ...(part.opacity && { opacity: part.opacity }), ...(part.uvs && !part.wrapped && { unwrapped: true }), indices: [],
@@ -202,7 +203,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           // Generate a missing tangent using the actual normal coordinates.
           // Keep the untransformed coordinates in their glTF accessors.
           const detail = face.channels?.normalMap?.[index] ?? uv;
-          const tangent = part.tangents?.[at][index];
+          const tangent = face.tangents?.[index];
           const bound = skin && part.bind?.[at][index];
           const shifts = turned.map((shape, slot) => {
             const tangent = shapes[slot].tangents && (shape?.tangentDeltas?.[at][index] ?? [0, 0, 0]);
@@ -591,6 +592,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           if (dispersion) extensions.KHR_materials_dispersion = { dispersion };
         }
       }
+      if (material?.anisotropy) {
+        const { strength, rotation } = material.anisotropy;
+        extensions.KHR_materials_anisotropy = { anisotropyStrength: strength, anisotropyRotation: rotation };
+      }
       if (material?.iridescence) {
         const { thicknessNm, ior, amount } = material.iridescence;
         extensions.KHR_materials_iridescence = { iridescenceFactor: amount, iridescenceIor: ior,
@@ -632,7 +637,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       primitives.push({
         attributes: {
           ...attributes,
-          ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped || secondary) && { TEXCOORD_0: texcoord }),
+          ...((texture || normalMap || surfaceMap || glowMap || shadeMap || unwrapped || secondary || material?.anisotropy) && { TEXCOORD_0: texcoord }),
           ...(secondary && { TEXCOORD_1: texcoord1 }),
           ...((normalMap || storedBasis) && { TANGENT: tangent }),
         },
@@ -731,7 +736,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     if (file.transforms) extensionsUsed.push('KHR_texture_transform');
     if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
     if (file.pointers) extensionsUsed.push('KHR_animation_pointer');
-    for (const name of ['KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+    for (const name of ['KHR_materials_anisotropy', 'KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
       'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
     }

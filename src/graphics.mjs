@@ -2,7 +2,7 @@ import { createMorphTargets } from './morph-stream.mjs';
 
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist, brushing) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -327,6 +327,56 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return faceUvs(part.kind, part.size, part.sides, index, faceNormal(points), points);
   }
 
+  // A brushed material needs an oriented tangent even without a texture.
+  // Average derivatives at a smooth corner, splitting UV seams and
+  // handedness. A collapsed chart gets a stable in-plane direction.
+  function brushTangents(faces) {
+    const groups = new Map();
+    for (const face of faces) {
+      const { points } = face;
+      const uv = face.primary ?? face.uvs;
+      const slots = face.tangents = new Array(points.length);
+      for (let i = 1; i + 1 < points.length; i++) {
+        const a = minus(points[i], points[0]), b = minus(points[i + 1], points[0]);
+        const u = minus(uv[i], uv[0]), v = minus(uv[i + 1], uv[0]);
+        const det = u[0] * v[1] - u[1] * v[0];
+        if (Math.abs(det) < 1e-12) continue;
+        const along = a.map((x, k) => (x * v[1] - b[k] * u[1]) / det);
+        const up = a.map((x, k) => (x * v[0] - b[k] * u[0]) / det);
+        const length = Math.hypot(...along);
+        if (!(length > 1e-12)) continue;
+        const triangle = [0, i, i + 1];
+        for (let j = 0; j < 3; j++) {
+          const k = triangle[j], p = points[k], n = face.normals?.[k] ?? face.normal;
+          const hand = dot(cross(n, along), up) < 0 ? -1 : 1;
+          const key = [p, n, uv[k], hand].join('/');
+          if (!groups.has(key)) groups.set(key, [0, 0, 0, hand]);
+          const sum = groups.get(key);
+          slots[k] ??= sum;
+          const x = minus(points[triangle[(j + 1) % 3]], p);
+          const y = minus(points[triangle[(j + 2) % 3]], p);
+          const weight = Math.atan2(Math.hypot(...cross(x, y)), dot(x, y)) / length;
+          for (let axis = 0; axis < 3; axis++) sum[axis] += along[axis] * weight;
+        }
+      }
+    }
+    for (const face of faces) {
+      const { tangents } = face;
+      for (let k = 0; k < tangents.length; k++) {
+        const n = face.normals?.[k] ?? face.normal;
+        const t = tangents[k] ?? [0, 0, 0, 1];
+        const lean = dot(n, t);
+        let direction = n.map((x, axis) => t[axis] - lean * x);
+        if (!(dot(direction, direction) > 1e-18)) {
+          const axis = Math.abs(n[0]) < 0.9 ? 0 : 1;
+          direction = n.map((x, i) => Number(i === axis) - x * n[axis]);
+        }
+        const length = Math.hypot(...direction);
+        tangents[k] = [...direction.map(value => value / length), t[3]];
+      }
+    }
+  }
+
   const faceCache = new WeakMap();
   function faces(part, includeUVs = false) {
     const saved = faceCache.get(part);
@@ -360,7 +410,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         normal, color,
         ...(part.colors && { colors: part.colors[index] }),
         ...(part.tangents && { tangents: part.tangents[index] }),
-        ...((includeUVs || part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
+        ...((includeUVs || part.material?.anisotropy || part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
           layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
       };
     });
@@ -395,6 +445,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         });
       }
     }
+    if (part.material?.anisotropy && !part.tangents) brushTangents(result);
     faceCache.set(part, result);
     return result;
   }
@@ -1679,8 +1730,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const vertices = [];
     const indices = [];
     const ranges = [];
-    const textured = mesh.some(part => part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
-    const tangentData = textured && mesh.some(part => part.normalMap && part.tangents);
+    const textured = mesh.some(part => part.material?.anisotropy || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
+    const tangentData = textured && mesh.some(part => part.material?.anisotropy || part.normalMap && part.tangents);
     const channelData = textured && mesh.some(part => part.placements);
     const stride = (textured ? 17 : 15) + (tangentData ? 4 : 0) + (channelData ? 8 : 0) + (skinned ? 8 : 0);
     // Keep each opaque pass to one index span. Casters are a prefix of the
@@ -1691,9 +1742,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (const part of [...opaque, ...mesh.filter(pane)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      const { clearcoat, clearcoatRoughness, glass, iridescence } = part.material ?? {};
+      const { clearcoat, clearcoatRoughness, glass, iridescence, anisotropy } = part.material ?? {};
       const opacity = part.opacity ?? (glass ? 1 : undefined);
-      if (!range || range.iridescence?.thicknessNm !== iridescence?.thicknessNm || range.iridescence?.ior !== iridescence?.ior ||
+      if (!range || range.anisotropy?.strength !== anisotropy?.strength || range.anisotropy?.rotation !== anisotropy?.rotation ||
+          range.iridescence?.thicknessNm !== iridescence?.thicknessNm || range.iridescence?.ior !== iridescence?.ior ||
           range.iridescence?.amount !== iridescence?.amount || range.doubleSided !== part.doubleSided || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.filter?.taps !== part.filter?.taps || range.filter?.linear !== part.filter?.linear
@@ -1702,6 +1754,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         ranges.push(range);
         range.opacity = opacity;
         if (iridescence) range.iridescence = iridescence;
+        if (anisotropy) range.anisotropy = anisotropy;
         if (part.doubleSided) range.doubleSided = true;
         if (opacity && part.noShadow) range.noShadow = true;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
@@ -2147,7 +2200,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     // Keeps, for each pixel, the nearest face with its interpolated normal and texture position.
     function plot(a, b, c, record) {
-      const hasBasis = Boolean(records[record].part.tangents && records[record].part.normalMap);
+      const { part, surface } = records[record];
+      const hasBasis = Boolean(surface?.anisotropy || part.tangents && part.normalMap);
       const firstChannel = hasBasis ? 13 : 9;
       // Color comes last, after any secondary texture coordinates.
       const painted = Boolean(records[record].part.colors);
@@ -2207,7 +2261,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
           else if (face.uvs || face.colors) cameraPoint.push(...(face.uvs?.[index] ?? [0, 0]));
-          if (lit && face.tangents && part.normalMap) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
+          if (lit && face.tangents && (part.normalMap || part.material?.anisotropy)) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
           if (lit && face.channels) for (const layout of Object.values(face.channels)) cameraPoint.push(...layout[index]);
           if (face.colors) cameraPoint.push(...face.colors[index]);
           if (capture) cameraPoint.push(plane ? dot(point, plane) : point[1]);
@@ -2595,7 +2649,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const kept = 1 - submerged.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up, index, width);
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up, index, width,
+        surface?.anisotropy && basis.subarray(index * 4, index * 4 + 4));
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
       const transmitted = surface?.glass && backdrop ? throughGlass(record, surface, albedo, normal, coatNormal) : undefined;
       let opacity = surface?.glass && capture ? shadowOpacity(record.part) : record.opacity;
@@ -3374,7 +3429,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
       return alpha2 / (spread * spread) * visible;
     }
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up, index, width) => {
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up, index, width, tangent) => {
       facet = flat;
       const directSun = water ? water.sunlight(sun, point, pixel, coatNormal, toEye, right, up) : sun;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
@@ -3422,11 +3477,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         // The matte share is lit from the side the surface faces. The shine shows the side the mirrored view
         // direction points to; a rougher surface turns from ground to sky over a wider band.
         const above = 0.5 + 0.5 * normal[1];
-        const mirrored = 2 * dot(normal, toEye) * normal[1] - toEye[1];
+        const grain = surface.anisotropy && brushing.frame(normal, tangent, surface.anisotropy, roughness * roughness);
+        const skyNormal = grain ? brushing.sky(grain, normal, toEye, roughness) : normal;
+        const mirrored = 2 * dot(skyNormal, toEye) * skyNormal[1] - toEye[1];
         const shown = 0.5 + 0.5 * Math.max(-1, Math.min(1, mirrored / Math.max(roughness, 0.05)));
         if (image) {
           skyAt(matteSky, normal[0], normal[1], normal[2], -1);
-          environment(normal, toEye, roughness);
+          environment(skyNormal, toEye, roughness);
         }
         if (shade.water) {
           // Three.js's Water: a matte share lit by the glitter's light and the water's own color seen from above, and a
@@ -3477,7 +3534,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
             for (let channel = 0; channel < 3; channel++) coatLight[channel] += spec * radiance[channel] * (reaching * coatCosine);
           }
           if (cosine <= 0) return;
-          const lobe = ggx(normal, half, size, roughness, cosine, view);
+          const lobe = grain ? Math.PI * brushing.lobe(grain, normal, toEye, from, half.map(x => x / size), view, cosine)[0]
+            : ggx(normal, half, size, roughness, cosine, view);
           const share = reaching * cosine;
           for (let channel = 0; channel < 3; channel++) {
             let shine = base[channel] + (1 - base[channel]) * fresnel;
@@ -3494,7 +3552,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
         }
         if (panel) {
-          panel(color, point, normal, toEye, albedo.map(v => v * matte), panelBase, roughness);
+          panel(color, point, normal, toEye, albedo.map(v => v * matte), panelBase, roughness, grain);
           if (coat) panel(coatLight, point, coatNormal, toEye, undefined, [0.04, 0.04, 0.04], coatRough);
         }
         if (coat) {
@@ -3625,6 +3683,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, brushing, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

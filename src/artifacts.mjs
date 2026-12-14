@@ -1,5 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import { createGraphics } from './graphics.mjs';
+import { createAnisotropy } from './anisotropy.mjs';
 import { thinFilm } from './thin-film.mjs';
 import { panelTools } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
@@ -10,7 +11,7 @@ import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
 
-export const graphics = createGraphics(filmText, undefined, traceFilm, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist());
+export const graphics = createGraphics(filmText, undefined, traceFilm, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist(), createAnisotropy());
 export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {

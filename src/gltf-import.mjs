@@ -169,7 +169,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     Array.isArray(value) && value.length === length && value.every(Number.isFinite) ? value : fail('The GLB has an invalid number list.');
 
   const { document, jsonLength } = glbDocument(bytes, fail);
-  const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+  const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_anisotropy', 'KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
   if (unpack) supported.add('KHR_draco_mesh_compression');
   supported.add('KHR_mesh_quantization');
@@ -855,6 +855,14 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         } else if (ior !== 1.5 && list(document.extensionsRequired).includes('KHR_materials_ior')) {
           fail('A required non-default GLB index of refraction needs a transmitting material.');
         }
+        const grain = glassLayer('anisotropy', 'anisotropyTexture');
+        const strength = factor(grain.anisotropyStrength, 0);
+        const { anisotropyRotation: rotation = 0 } = grain;
+        if (!Number.isFinite(rotation)) fail('Use a finite anisotropy rotation.');
+        if (strength) {
+          if (surface.glass) fail('Use separate GLB materials for brushed reflections and refraction.');
+          surface.anisotropy = { strength, rotation: rotation % (2 * Math.PI) };
+        }
         const iridescence = glassLayer('iridescence', 'iridescenceTexture');
         if ('iridescenceThicknessTexture' in iridescence && list(document.extensionsRequired).includes('KHR_materials_iridescence')) {
           fail('The GLB requires a film thickness map. Riffglass supports a uniform thickness.');
@@ -898,7 +906,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
-        const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.iridescence && !surface.clearcoat && surface.emissiveStrength === undefined;
+        const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.anisotropy && !surface.iridescence && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
         const normalMap = uvs && turnedBy(image(material.normalTexture), tangents || primitive.attributes.TANGENT === undefined ? 0 : placing(normal)[2]);
         const turn = material.normalTexture?.scale ?? 1;

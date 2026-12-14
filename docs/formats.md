@@ -17,6 +17,7 @@ A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. 
 | [Vertex colors](fields.md#vertex-colors) as linear `COLOR_0`, normalized 16-bit unsigned `VEC4` | RGB rounds to the nearest 1/65,535. Alpha is one. Colors travel with each corner, including at UV and normal seams. |
 | Paint as a linear base-color factor | The paint string itself; sRGB hex becomes linear floats |
 | `mesh.glass()` transmission and index in `KHR_materials_transmission` and `KHR_materials_ior` | Solids also write `KHR_materials_volume` with linear attenuation color. A positive dispersion writes `KHR_materials_dispersion`. Distance 0m omits the attenuation distance, giving glTF's default of infinity. |
+| `mesh.brushed()` as `KHR_materials_anisotropy` | Writes strength and rotation in radians, with unit tangents, handedness and primary UVs even on untextured primitives. |
 | `mesh.iridescence()` as `KHR_materials_iridescence` | Writes the film index and coverage with both thickness limits set to the same number of nanometers. |
 | `mesh.clearcoat()` strength and roughness in `KHR_materials_clearcoat` | |
 | `mesh.material()` emissive strength in `KHR_materials_emissive_strength` | Omitted for the default factor of 1. |
@@ -113,6 +114,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | `material.doubleSided` on each primitive | Omitted or false keeps back-face culling in raster views. |
 | `KHR_materials_emissive_strength` | A multiplier of 0 to 65,504. Other values fail with RG443. |
 | `KHR_materials_transmission`, `KHR_materials_ior`, `KHR_materials_volume`, `KHR_materials_dispersion` | Scalar factors for transmitting materials within the [glass ranges](path-tracing.md#glass-and-refraction). A thin pane ignores absorption and dispersion. Opaque materials use the default index. Optional transmission and thickness maps are ignored. Required maps or a required non-default index on opaque paint fail with RG443. |
+| `KHR_materials_anisotropy` strength and rotation | Uses the scalar strength and angle. An optional anisotropy texture is ignored. A required map, strength outside 0–1, nonfinite rotation or combining brushing with transmission on one material gives RG443. |
 | `KHR_materials_iridescence` factor, index and uniform thickness | Uses the maximum thickness (default 400 nm). Optional coverage and thickness maps are ignored. Required maps, indices outside 1–4, thickness outside 0–10,000 nm and combining an active film with transmission on one material give RG443. |
 | `KHR_materials_clearcoat` scalar amount and roughness | Clear coat strength, roughness and normal images are ignored for optional extensions. A required clear coat with images is refused with RG443. |
 | A `BLEND` material's base-color alpha, as the part's opacity | `MASK` materials and their cutoff, and alpha from a base-color image. Both import as solid. |

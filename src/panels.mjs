@@ -73,6 +73,38 @@ export function createPanels(encoded) {
     return saturated(sum / (2 * Math.PI));
   }
 
+  // A brushed reflector has different widths on the two sides of its
+  // tangent frame. Take the projected profile of each circular fit along
+  // its own axis, normalized by the depth scale so the rows can share one
+  // horizon. The two rows turn together, preserving the polygon winding.
+  function profile(alpha, view, p, q) {
+    const fit = coefficients(Math.sqrt(alpha), view);
+    const phi = Math.acos(view) + 2 * alpha * (1.6 * fit[2] - 1.5);
+    const sx = 1.1 * fit[0], sz = sx * 2 * alpha * 1.25 * fit[1];
+    const c = Math.cos(phi), s = Math.sin(phi), skew = fit[3] - 0.125;
+    const x = sx * c / sz, z = sx * s / sz;
+    return [[p * x, q / sz, p * z], [skew * x - s, 0, skew * z + c]];
+  }
+  function ellipse({ x, ax, ay }, view, xAxis, yAxis) {
+    const p = dot(x, xAxis), q = dot(x, yAxis);
+    const [along, a] = profile(ax, view, p, q);
+    const [across, b] = profile(ay, view, -q, p);
+    // Reduce excess widening of the long axis at oblique views.
+    const taper = 1 + (1 - view) * (ax - ay);
+    const horizon = a.map((v, i) => v * p * p + b[i] * q * q);
+    const rows = [along.map(v => v * taper), across, horizon];
+
+    // Match the GGX masking term with a circular lobe of the same
+    // mean squared width. The Fresnel fraction follows the width along
+    // the eye direction. Both estimates agree at equal widths.
+    const rms = Math.sqrt(0.5 * (ax * ax + ay * ay));
+    const eye = Math.hypot(ax * p, ay * q);
+    const nv = view / Math.hypot(view, Math.sqrt(1 - view * view) * eye / rms);
+    const energy = coefficients(Math.sqrt(rms), nv)[4];
+    const fresnel = coefficients(Math.sqrt(eye), view);
+    return { rows, energy, edge: energy * fresnel[5] / fresnel[4] };
+  }
+
   function prepare(panels, linear) {
     const values = uniforms(panels, linear);
     const sources = panels.map(({ at, right, up }, i) => {
@@ -83,14 +115,18 @@ export function createPanels(encoded) {
     // The inverse LTC maps incoming directions to the cosine hemisphere.
     // Align the tangent to the view, then rotate the fitted reflection axis
     // to +Z. A material's coat can have its own normal and lobe width.
-    return function contribute(color, point, normal, eye, diffuse, base, rough) {
+    return function contribute(color, point, normal, eye, diffuse, base, rough, grain) {
       const cosine = dot(normal, eye), view = saturated(cosine);
       let t = eye.map((value, i) => value - cosine * normal[i]);
       if (dot(t, t) < 1e-10) t = cross(Math.abs(normal[1]) < 0.99 ? [0, 1, 0] : [1, 0, 0], normal);
       const inv = 1 / Math.sqrt(dot(t, t));
       const xAxis = t.map(value => value * inv), yAxis = cross(normal, xAxis);
-      let shine, sx, sz, c, s, skew;
-      if (base) {
+      let shine, sx, sz, c, s, skew, rows;
+      if (base && grain) {
+        const fit = ellipse(grain, view, xAxis, yAxis);
+        rows = fit.rows;
+        shine = base.map(f0 => f0 * fit.energy + (1 - f0) * fit.edge);
+      } else if (base) {
         const fit = coefficients(rough, view);
         const width = 2 * rough * rough;
         const phi = Math.acos(view) + width * (1.6 * fit[2] - 1.5);
@@ -109,7 +145,9 @@ export function createPanels(encoded) {
         });
         if (local.every(v => v[2] <= 0)) continue;
         const matte = diffuse ? integral(local) : 0;
-        const spec = base ? integral(local.map(([x, y, z]) => {
+        const spec = base ? integral(local.map(dir => {
+          if (rows) return rows.map(row => dot(row, dir));
+          const [x, y, z] = dir;
           const across = sx * (c * x + s * z);
           return [across, y, sz * (-s * x + c * z) + skew * across];
         })) : 0;
@@ -127,7 +165,8 @@ export function createPanels(encoded) {
       { f: 'float', i: 'int', v: 'vec3', pair: 'vec2', flag: 'bool' };
     const { v, pair } = types, m = gpu ? 'mat3x3f' : 'mat3';
     const F = gpu ? 'let' : 'float', V = gpu ? 'let' : v, P = gpu ? 'let' : pair;
-    const I = gpu ? 'let' : 'int', M = gpu ? 'let' : m;
+    const M = gpu ? 'let' : m;
+    types.matrix = m;
     const vector = gpu ? 'var' : v, scalar = gpu ? 'var' : 'float';
     const fn = (result, name, args) => {
       const params = Object.entries(args).map(([key, t]) => gpu ? key + ': ' + types[t] : types[t] + ' ' + key).join(', ');
@@ -184,7 +223,24 @@ ${fn('f', 'panelIntegral', { c: 'v', r: 'v', u: 'v' })} {
   ${F} sum = panelArc(a, p) + panelArc(p, q) + panelArc(q, s) + panelArc(s, t) + panelArc(t, a);
   return clamp(sum * (sx * sy * 0.15915494309189535), 0.0, 1.0);
 }
-${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', rough: 'f', glossy: 'flag' })} {
+${fn('pair', 'panelValue', { rough: 'f', nv: 'f', part: 'i' })} {
+  ${P} uv = ${pair}(clamp((rough - 0.045) / 0.955, 0.0, 1.0), sqrt(max(0.0, 1.0 - sqrt(nv)))) * 31.0;
+  ${P} loc = min(floor(uv), ${pair}(30.0));
+  return panelPair(${types.i}(loc.y * 32.0 + loc.x), part, uv - loc);
+}
+${fn('matrix', 'panelProfile', { rough: 'f', nv: 'f', size: 'pair' })} {
+  ${P} shape = panelValue(rough, nv, 1);
+  ${F} width = 2.0 * rough * rough;
+  ${F} phi = acos(nv) + width * (1.6 * shape.x - 1.5);
+  ${F} sx = size.x * 1.1;
+  ${F} sz = sx * width * 1.25 * size.y;
+  ${F} skew = shape.y - 0.125;
+  ${F} cp = cos(phi);
+  ${F} sp = sin(phi);
+  return ${m}(${v}(sx * cp, 0.0, skew * sx * cp - sz * sp),
+    ${v}(0.0, 1.0, 0.0), ${v}(sx * sp, 0.0, skew * sx * sp + sz * cp));
+}
+${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', rough: 'f', glossy: 'flag', grain: 'v' })} {
   ${F} nv = clamp(dot(n, eyeRay), 0.0, 1.0);
   ${vector} tangent = eyeRay - n * dot(n, eyeRay);
   if (dot(tangent, tangent) < 1e-10) {
@@ -194,28 +250,39 @@ ${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', 
   ${V} tx = normalize(tangent);
   ${M} orient = transpose(${m}(tx, cross(n, tx), n));
   ${vector} shine = ${v}(0.0);
-  ${vector} axisX = ${v}(0.0);
-  ${vector} axisZ = ${v}(0.0);
+  ${gpu ? 'var' : m} fit = ${m}(${v}(0.0), ${v}(0.0), ${v}(0.0));
   if (glossy) {
-    ${P} uv = ${pair}(clamp((rough - 0.045) / 0.955, 0.0, 1.0), sqrt(1.0 - sqrt(nv))) * 31.0;
-    ${P} loc = min(floor(uv), ${pair}(30.0));
-    ${P} f = uv - loc;
-    ${I} cell = ${types.i}(loc.y * 32.0 + loc.x);
-    ${P} size = panelPair(cell, 0, f);
-    ${P} shape = panelPair(cell, 1, f);
-    ${P} energy = panelPair(cell, 2, f);
-    ${F} width = 2.0 * rough * rough;
-    ${F} phi = acos(nv) + width * (1.6 * shape.x - 1.5);
-    ${F} sx = size.x * 1.1;
-    ${F} sz = sx * width * 1.25 * size.y;
-    ${F} skew = shape.y - 0.125;
-    ${F} cp = cos(phi);
-    ${F} sp = sin(phi);
-    axisX = ${v}(sx * cp, 0.0, skew * sx * cp - sz * sp);
-    axisZ = ${v}(sx * sp, 0.0, skew * sx * sp + sz * cp);
+    ${F} amt = min(1.0, dot(grain, grain));
+    ${gpu ? 'var' : pair} energy = ${pair}(0.0);
+    if (amt > 1e-14 && rough < 1.0) {
+      ${P} dir = (orient * normalize(grain)).xy;
+      ${F} p = dir.x;
+      ${F} q = dir.y;
+      ${F} ay = rough * rough;
+      ${F} ax = mix(ay, 1.0, amt);
+      ${P} sizeA = panelValue(sqrt(ax), nv, 0);
+      ${P} sizeB = panelValue(rough, nv, 0);
+      ${M} a = panelProfile(sqrt(ax), nv, sizeA);
+      ${M} b = panelProfile(rough, nv, sizeB);
+      ${F} szA = ax * 2.75 * sizeA.x * sizeA.y;
+      ${F} szB = ay * 2.75 * sizeB.x * sizeB.y;
+      ${F} taper = 1.0 + (1.0 - nv) * (ax - ay);
+      ${V} along = ${v}(p, q, 0.0) * a * (taper / szA);
+      ${V} across = ${v}(-q, p, 0.0) * b * (1.0 / szB);
+      ${V} horizon = ${v}(0.0, 0.0, 1.0) * (a * (p * p / szA) + b * (q * q / szB));
+      fit = transpose(${m}(along, across, horizon));
+      ${F} rms = sqrt(0.5 * (ax * ax + ay * ay));
+      ${F} eye = length(dir * ${pair}(ax, ay));
+      ${F} view = nv / length(${pair}(nv, sqrt(1.0 - nv * nv) * eye / rms));
+      ${F} white = panelValue(sqrt(rms), view, 2).x;
+      ${P} edge = panelValue(sqrt(eye), nv, 2);
+      energy = ${pair}(white, white * edge.y / edge.x);
+    } else {
+      fit = panelProfile(rough, nv, panelValue(rough, nv, 0));
+      energy = panelValue(rough, nv, 2);
+    }
     shine = f0 * energy.x + (${v}(1.0) - f0) * energy.y;
   }
-  ${M} fit = ${m}(axisX, ${v}(0.0, 1.0, 0.0), axisZ);
   ${vector} sum = ${v}(0.0);
   for (${gpu ? 'var' : 'int'} k = 0; k < ${4 * count}; k += 4) {
     ${V} delta = ${source}[k].xyz - pos;

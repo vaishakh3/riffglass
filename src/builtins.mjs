@@ -326,6 +326,7 @@ export const meshMethods = {
     parameter('thickness', 'Length', 0.01), parameter('ior', 'Float', 1.5), parameter('tint', 'String', '#ffffff'),
     parameter('distance', 'Length', 1), parameter('amount', 'Float', 1), parameter('dispersion', 'Float', 0),
   ], result: 'Mesh' },
+  brushed: { params: [parameter('strength', 'Float', 0.7), parameter('rotation', 'Angle', 0)], result: 'Mesh' },
   iridescence: { params: [parameter('thicknessNm', 'Float', 400), parameter('ior', 'Float', 1.3), parameter('amount', 'Float', 1)], result: 'Mesh' },
   clearcoat: { params: [parameter('amount', 'Float', 1), parameter('roughness', 'Float', 0.1)], result: 'Mesh' },
   doubleSided: { params: [parameter('enabled', 'Bool', true)], result: 'Mesh' },

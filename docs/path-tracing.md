@@ -122,6 +122,27 @@ For a sun or point light, a straight shadow connection estimates the transmitted
 
 In a game or an ordinary film shot, software and WebGL take one snapshot after the opaque draw. They project the bent ray through an estimated slab, sample the picture, attenuate it and add the surface reflection. Rough glass uses a five-tap blur. This has no view of objects beyond the screen or other panes behind the glass. Shadow maps store the nearest pane's average transmitted brightness. A mirror capture uses that brightness for transparency. The [GLB format guide](formats.md) describes what travels to another engine.
 
+## Brushed reflections
+
+A narrow softbox makes a good test light. Set two pieces of copper side by side and turn the grain of the second one by a quarter turn.
+
+```riffglass
+const centre = point3(0m, 0m, 0m)
+const copper = box(0.9m, 1m, 0.06m).paint("#ce895d").material(1, 0.27)
+const view = perspective(point3(0m, 0m, 3.5m), centre, 34deg)
+const study = scene3d([
+    object3d("across", copper.brushed(0.74), point3(-0.5m, 0m, 0m)),
+    object3d("up", copper.brushed(0.74, 90deg), point3(0.5m, 0m, 0m))
+], view).lit(point3(0m, 1m, 1m), skyStrength = 0.04, sunStrength = 0)
+    .withPanel(point3(0m, 0.2m, 2m), centre, 1.6m, 0.18m, "#ffedda", 5)
+video Copper { sequence [sceneShot(study, 1s)] }
+export Copper to "copper.mp4" at 24fps
+```
+
+The two GGX widths start at roughness squared. Brushing widens one toward 1 by strength squared. Rotation follows the material's tangent frame. A GLB can supply that frame. Otherwise Riffglass derives it from the primary UVs, keeps mirrored islands separate and uses a perpendicular direction at collapsed UVs. Use a continuous UV layout to carry the grain around a curved surface.
+
+The tracer samples visible normals of this ellipse, including when a panel or the sky also supplies a light sample. The live renderers use the same GGX equation for point lights, spots and sunlight. They approximate panel reflections with two projected cosine profiles and steer a prefiltered sky lookup with a bent normal. Expect differences on highly polished surfaces at grazing angles. See the [panel study](benchmarks/README.md#brushed-surfaces-under-rectangular-lights).
+
 ## Rectangular studio lights
 
 Use [`.withPanel`](scenes.md#scene-and-camera-contract) to light a product without showing a bright rectangle behind it. A narrow strip gives a line of light across polished metal. A wider source softens a cast shadow. Use an emissive mesh when you want to model a visible lamp.

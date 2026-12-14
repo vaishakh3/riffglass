@@ -521,9 +521,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const maps = slots.map(slot => Boolean(range[slot] && (slot !== 'normalMap' || range.normalScale > 0 || drift)));
     const mask = maps.reduce((bits, yes, i) => bits | (+yes << i), 0);
     const { layout, pipeline, veilPipeline } = materialLayout(mask, maps);
-    const film = range.iridescence;
-    const data = new Float32Array((paint ? 136 : 124) + (film ? 4 : 0));
-    if (film) data.set([film.thicknessNm, film.ior, film.amount], data.length - 4);
+    const film = range.iridescence, grain = range.anisotropy;
+    const base = paint ? 136 : 124;
+    const data = new Float32Array(base + (film ? 4 : 0) + (grain ? 4 : 0));
+    if (film) data.set([film.thicknessNm, film.ior, film.amount], base);
+    if (grain) data.set(graphics.brushing.parameters(grain), data.length - 4);
     if (paint) {
       data.set([...paint.albedo, paint.surface[0], ...paint.glow, paint.surface[1], ...paint.tint], 124);
     }
@@ -556,7 +558,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const group = device.createBindGroup({ layout, entries });
     return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, linearFilter, isotropic, glass: Boolean(glass),
-      iridescent: Boolean(film), coated: Boolean(range.clearcoat), noShadow: range.noShadow, doubleSided: Boolean(range.doubleSided),
+      iridescent: Boolean(film), brushed: Boolean(grain), coated: Boolean(range.clearcoat), noShadow: range.noShadow, doubleSided: Boolean(range.doubleSided),
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
@@ -574,7 +576,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const indices = buffer(data.indices, GPUBufferUsage.INDEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
     const bytes = vertices.size + indices.size + ranges.length * (compact ? 544 : 496) +
-      ranges.reduce((bytes, range) => bytes + (range.iridescent ? 16 : 0), 0) + (motion?.bytes ?? 0);
+      ranges.reduce((bytes, range) => bytes + (range.iridescent ? 16 : 0) + (range.brushed ? 16 : 0), 0) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const panes = ranges.filter(range => range.pane);
     const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes,
@@ -648,6 +650,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const pane = Boolean(!shadow && range?.pane);
     const doubleSided = Boolean(!shadow && range?.doubleSided);
     const film = Boolean(!shadow && light && range?.iridescent);
+    const brushed = Boolean(!shadow && light && range?.brushed);
     const filtered = Boolean((sunMaps.veiled || lampMaps.veiled) && !pane && !shadow);
     const localShadows = lampMaps.size > 1;
     const fogged = Boolean(light?.fog), toned = Boolean(light?.tone && light.tone !== 'none');
@@ -659,7 +662,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const mist = Boolean(light?.mist && !shadow && !capture);
     const vertexLight = Boolean(light && !mist && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
-    const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, compactColor, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.morphAxes, shape.morphGroups, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [film, brushed, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, compactColor, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.morphAxes, shape.morphGroups, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), submerged, mist, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
@@ -669,7 +672,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
       const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
       const filmProgram = film ? graphics.thinFilm.shader('wgsl') : '';
-      const code = shader({ ...shape, medium, air, panelProgram, filmProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const grainProgram = brushed ? graphics.brushing.shader('wgsl') : '';
+      const code = shader({ ...shape, medium, air, panelProgram, filmProgram, grainProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',

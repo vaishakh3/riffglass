@@ -71,6 +71,7 @@ export function openProject(directory) {
             ...maps(group),
             ...(group.doubleSided && { doubleSided: true }),
             ...(placements && { placements: structuredClone(placements) }),
+            ...(material?.anisotropy && { anisotropy: { ...material.anisotropy } }),
             ...(material?.iridescence && { iridescence: { ...material.iridescence } }),
             ...(material?.glass && { glass: { ...material.glass } }),
             ...(material?.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),

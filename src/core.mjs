@@ -3037,11 +3037,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const settings = { thickness: a, ior: b, tint, distance: a ? d : 0, amount: e, dispersion: f };
           return target.map(part => {
             if (!e && !part.material?.glass) return part;
+            if (part.material?.anisotropy && e) fault('RG302', 'Separate brushed reflections and refracting glass into different parts.', node.loc);
             if (part.material?.iridescence && e) fault('RG302', 'Separate thin-film interference and refracting glass into different parts.', node.loc);
             if (part.mirror && e) fault('RG302', 'Choose glass or a mirroring sheet on each part.', node.loc);
             const { glass, ...base } = part.material ?? { metallic: 0, roughness: 0, emissive: '#000000' };
             const color = !part.material && !part.texture && part.color === defaultColor ? '#ffffff' : part.color;
             return { ...part, color, material: e ? { ...base, glass: settings } : base };
+          });
+        }
+        case 'brushed': {
+          if (!(a >= 0 && a <= 1)) fault('RG302', 'Use a brush strength from 0 to 1.', node.loc);
+          if (!Number.isFinite(b)) fault('RG302', 'Use a finite brush rotation.', node.loc);
+          const layer = a ? { strength: a, rotation: (b % 360) * radians } : undefined;
+          return target.map(part => {
+            if (!layer && !part.material?.anisotropy) return part;
+            if (layer && part.material?.glass) fault('RG302', 'Separate brushed reflections and refracting glass into different parts.', node.loc);
+            const { anisotropy, ...base } = part.material ?? { metallic: 0, roughness: 0.8, emissive: '#000000' };
+            return { ...part, material: layer ? { ...base, anisotropy: layer } : base };
           });
         }
         case 'iridescence': {

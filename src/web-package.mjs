@@ -3,6 +3,7 @@ import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
 import { createMorphTargets } from './morph-stream.mjs';
+import { createAnisotropy } from './anisotropy.mjs';
 import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
@@ -304,11 +305,13 @@ export function createWebPackage(read, core, deflate) {
       const targets = value.kind === 'stage' && (uses(['withShape', 'shaping']) ||
         [...meshes].some(([, mesh]) => mesh.some(part => part.shapes)));
       const films = uses(['iridescence']) || [...(meshes ?? [])].some(([, mesh]) => mesh.some(p => p.material?.iridescence));
-      const air = uses(['withMist']) ? `, (${createMist})()` : '';
+      const brushed = uses(['brushed']) || [...(meshes ?? [])].some(([, mesh]) => mesh.some(p => p.material?.anisotropy));
+      const grain = brushed ? `, (${createAnisotropy})()` : '';
+      const air = uses(['withMist']) ? `, (${createMist})()` : grain ? ', undefined' : '';
       const coating = films ? `, (${createThinFilm})()` : air ? ', undefined' : '';
       const panels = uses(['withPanel']) ? `, (${createPanels})("${panelFit}")` : coating ? ', undefined' : '';
       const medium = uses(['underwater']) ? `, (${createUnderwater})()` : panels ? ', undefined' : '';
-      const renderer = value.kind === 'stage' ? `createGraphics(undefined, ${skyTable()}, undefined, runtime.fieldTools${medium}${panels}${coating}${air}), ${createStageRenderer}` : 'undefined, undefined';
+      const renderer = value.kind === 'stage' ? `createGraphics(undefined, ${skyTable()}, undefined, runtime.fieldTools${medium}${panels}${coating}${air}${grain}), ${createStageRenderer}` : 'undefined, undefined';
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';

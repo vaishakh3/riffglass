@@ -129,22 +129,23 @@ export function cosine(n, u, v) {
 
 // Sample the GGX distribution of *visible* normals (Heitz, 2018). Stretch the
 // eye to a hemisphere, sample its projected disk, then undo the stretch.
-export function visibleNormal(n, eye, alpha, u, v) {
-  const [x, y] = basis(n);
-  const h = unitVector([alpha * dot(x, eye), alpha * dot(y, eye), Math.max(0, dot(n, eye))]);
+export function visibleNormal(n, eye, alpha, u, v, grain) {
+  const [x, y] = grain ? [grain.x, grain.y] : basis(n);
+  const ax = grain?.ax ?? alpha, ay = grain?.ay ?? alpha;
+  const h = unitVector([ax * dot(x, eye), ay * dot(y, eye), Math.max(0, dot(n, eye))]);
   const r = Math.sqrt(h[0] * h[0] + h[1] * h[1]);
   const tx = r > 0 ? -h[1] / r : 1, ty = r > 0 ? h[0] / r : 0;
   const a = Math.sqrt(u) * Math.cos(tau * v);
   const s = 0.5 + 0.5 * h[2];
   const b = (1 - s) * Math.sqrt(Math.max(0, 1 - a * a)) + s * Math.sqrt(u) * Math.sin(tau * v);
   const c = Math.sqrt(Math.max(0, 1 - a * a - b * b));
-  const mx = alpha * (a * tx - b * h[2] * ty + c * h[0]);
-  const my = alpha * (a * ty + b * h[2] * tx + c * h[1]);
+  const mx = ax * (a * tx - b * h[2] * ty + c * h[0]);
+  const my = ay * (a * ty + b * h[2] * tx + c * h[1]);
   const mz = Math.max(0, b * r + c * h[2]);
   return unitVector(along(along(scale(n, mz), x, mx), y, my));
 }
 
-export function reflection(n, eye, alpha, u, v) {
-  const m = visibleNormal(n, eye, alpha, u, v);
+export function reflection(n, eye, alpha, u, v, grain) {
+  const m = visibleNormal(n, eye, alpha, u, v, grain);
   return along(scale(eye, -1), m, 2 * dot(eye, m));
 }

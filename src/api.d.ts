@@ -69,6 +69,8 @@ export interface SurfaceGroup {
   doubleSided?: boolean;
   metallic: number;
   roughness: number;
+  /** Directional GGX reflection. Rotation is in radians from the tangent toward the bitangent. */
+  anisotropy?: { strength: number; rotation: number };
   /** Thin-film optical layer, with physical thickness in nanometers. */
   iridescence?: { thicknessNm: number; ior: number; amount: number };
   /** Strength and roughness of a dielectric top layer, when present. */

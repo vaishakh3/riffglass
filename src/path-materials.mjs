@@ -1,7 +1,9 @@
+import { createAnisotropy } from './anisotropy.mjs';
 import { thinFilm } from './thin-film.mjs';
 import { areaVector, rotate, trianglePoint } from './ray-scene.mjs';
 import { cosine, dot, luminance, reflection, scale, unitVector } from './path-sampling.mjs';
 
+const brushing = createAnisotropy();
 const black = [0, 0, 0];
 const colors = new WeakMap();
 const tangentFrames = new WeakMap();
@@ -118,9 +120,14 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
       }
     }
   }
-  return finish({ eye, albedo, normal, coatNormal, geometric, open, metal,
+  const alpha = surface ? Math.max(roughness, 0.045) ** 2 : 0;
+  let grain;
+  if (surface?.anisotropy && face.tangents) {
+    const t = [0, 1, 2, 3].map(i => interpolate(face.tangents, corner, u, v, i));
+    grain = brushing.frame(normal, [...rotate(axes, t[0], t[1], t[2]), t[3]], surface.anisotropy, alpha);
+  }
+  return finish({ eye, albedo, normal, coatNormal, geometric, open, metal, grain, alpha,
     iridescence: surface?.iridescence, glass: surface?.glass, glassAlpha: roughness * roughness,
-    alpha: surface ? Math.max(roughness, 0.045) ** 2 : 0,
     coat: surface?.clearcoat ?? 0, coatAlpha: Math.max(surface?.clearcoatRoughness ?? 0.1, 0.045) ** 2 });
 }
 
@@ -162,7 +169,7 @@ export function finish(surface) {
 
 export function scatter(s, choice, u, v) {
   if (choice < s.coatChance) return reflection(s.coatNormal, s.eye, s.coatAlpha, u, v);
-  if (choice < s.coatChance + s.specChance) return reflection(s.normal, s.eye, s.alpha, u, v);
+  if (choice < s.coatChance + s.specChance) return reflection(s.normal, s.eye, s.alpha, u, v, s.grain);
   return cosine(s.normal, u, v);
 }
 
@@ -190,7 +197,9 @@ export function response(s, incoming) {
   const half = unitVector([eye[0] + incoming[0], eye[1] + incoming[1], eye[2] + incoming[2]]);
   const edge = fifth(1 - Math.min(1, Math.max(0, dot(eye, half))));
   const fresnel = 0.04 + 0.96 * edge;
-  const [shine, density] = ggx(s.alpha, dot(n, half), s.view, cosine);
+  const [spec, density] = s.grain ? brushing.lobe(s.grain, n, eye, incoming, half, s.view, cosine)
+    : ggx(s.alpha, dot(n, half), s.view, cosine);
+  const shine = s.grain ? spec * cosine : spec;
   let film = 0, passed = 1;
   let pdf = matte * Math.max(0, 1 - s.specChance - s.coatChance) + density * s.specChance;
   if (s.coat) {

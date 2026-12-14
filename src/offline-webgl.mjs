@@ -1,6 +1,7 @@
 import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
 import { createMorphTargets } from './morph-stream.mjs';
+import { createAnisotropy } from './anisotropy.mjs';
 import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
@@ -284,7 +285,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
     browser = await chromium.launch({ headless: true, executablePath, args: driver.args,
       ...(driver.env && { env: { ...process.env, ...driver.env } }) });
     const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
-    const script = `const createMorphTargets = ${createMorphTargets}, waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})(), (${createMist})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
+    const script = `const createMorphTargets = ${createMorphTargets}, waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})(), (${createMist})(), (${createAnisotropy})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {

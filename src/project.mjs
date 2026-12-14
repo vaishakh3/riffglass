@@ -184,6 +184,11 @@ function validGlass(glass) {
     (glass.thickness > 0 || (!glass.dispersion && !glass.distance && glass.tint.toLowerCase() === '#ffffff'));
 }
 
+function validAnisotropy(layer) {
+  return layer && Number.isFinite(layer.strength) && layer.strength > 0 && layer.strength <= 1 &&
+    Number.isFinite(layer.rotation) && Math.abs(layer.rotation) <= 2 * Math.PI;
+}
+
 function validIridescence(layer) {
   return layer && Number.isFinite(layer.thicknessNm) && layer.thicknessNm > 0 && layer.thicknessNm <= 10000 &&
     Number.isFinite(layer.ior) && layer.ior >= 1 && layer.ior <= 4 &&
@@ -194,6 +199,7 @@ function validMaterial(material) {
   return material === undefined || material && [material.metallic, material.roughness].every(value =>
     Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive) &&
     validGlass(material.glass) &&
+    (material.anisotropy === undefined || !material.glass && validAnisotropy(material.anisotropy)) &&
     (material.iridescence === undefined || !material.glass && validIridescence(material.iridescence)) &&
     (material.emissiveStrength === undefined || (Number.isFinite(material.emissiveStrength) && material.emissiveStrength >= 0 && material.emissiveStrength <= 65504)) &&
     (material.clearcoat === undefined ? material.clearcoatRoughness === undefined :
