@@ -1,0 +1,42 @@
+[
+  {
+    "model": "Pip.glb",
+    "version": "4.3.2",
+    "triangles": 21320,
+    "materials": 53,
+    "vertices": 12156,
+    "layers": []
+  },
+  {
+    "model": "PaintedPip.glb",
+    "version": "4.3.2",
+    "triangles": 21320,
+    "materials": 5,
+    "vertices": 12156,
+    "layers": [
+      {
+        "name": "Color",
+        "format": "BYTE_COLOR",
+        "domain": "CORNER",
+        "count": 63960
+      }
+    ],
+    "maxNearestVertexDistance": 0.0
+  },
+  {
+    "model": "PackedPip.glb",
+    "version": "4.3.2",
+    "triangles": 21320,
+    "materials": 5,
+    "vertices": 12156,
+    "layers": [
+      {
+        "name": "Color",
+        "format": "BYTE_COLOR",
+        "domain": "CORNER",
+        "count": 63960
+      }
+    ],
+    "maxNearestVertexDistance": 2.4348131773876958e-05
+  }
+]

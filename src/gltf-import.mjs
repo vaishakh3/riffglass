@@ -172,6 +172,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
   if (unpack) supported.add('KHR_draco_mesh_compression');
+  supported.add('KHR_mesh_quantization');
+  const quantized = list(document.extensionsRequired).includes('KHR_mesh_quantization') ||
+    list(document.extensionsUsed).includes('KHR_mesh_quantization');
   const required = list(document.extensionsRequired).filter(name => !supported.has(name));
   if (required.length) fail(`The GLB requires unsupported extensions: ${required.map(String).join(', ').slice(0, 200)}.`);
   let binary = bytes.subarray(0, 0);
@@ -188,12 +191,15 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const [textures, images] = ['textures', 'images'].map(name => list(document[name]));
   if (buffers.length > 1 || buffers[0]?.uri !== undefined) fail('Geometry must be embedded in the GLB; external buffers are not read.');
 
-  function read(accessorIndex, type, allowed, what) {
+  function read(accessorIndex, type, allowed, what, direction = false) {
     const accessor = index(accessorIndex, accessors, 'accessor');
     if (!accessor || accessor.sparse !== undefined) fail('Sparse accessors are not supported.');
     const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type];
     const size = componentSize[accessor.componentType];
     if (accessor.type !== type || !allowed.includes(accessor.componentType)) fail(`The GLB stores ${what} in an unsupported layout.`);
+    if (direction && accessor.componentType !== 5126 && accessor.normalized !== true) {
+      fail(`Quantized GLB ${what} must be normalized signed integers.`);
+    }
     const view = index(accessor.bufferView, views, 'buffer view');
     const count = accessor.count;
     const stride = view?.byteStride ?? width * size;
@@ -205,11 +211,15 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       fail(`The GLB ${what} point outside its binary data.`);
     }
     const data = new DataView(binary.buffer, binary.byteOffset, binary.length);
-    const get = { 5121: at => data.getUint8(at), 5123: at => data.getUint16(at, true), 5125: at => data.getUint32(at, true),
+    const get = { 5120: at => data.getInt8(at), 5122: at => data.getInt16(at, true),
+      5121: at => data.getUint8(at), 5123: at => data.getUint16(at, true), 5125: at => data.getUint32(at, true),
       5126: at => data.getFloat32(at, true) }[accessor.componentType];
-    const unit = accessor.normalized === true ? { 5121: 255, 5123: 65535 }[accessor.componentType] ?? 1 : 1;
+    const unit = accessor.normalized === true ? { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[accessor.componentType] ?? 1 : 1;
     const out = new Array(count * width);
-    for (let item = 0; item < count; item++) for (let part = 0; part < width; part++) out[item * width + part] = get(start + item * stride + part * size) / unit;
+    for (let item = 0; item < count; item++) for (let part = 0; part < width; part++) {
+      const x = get(start + item * stride + part * size);
+      out[item * width + part] = unit === 1 ? x : Math.max(-1, x / unit);
+    }
     return out;
   }
 
@@ -545,7 +555,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       for (const primitive of list(mesh?.primitives)) {
         if (!primitive || typeof primitive !== 'object' || !primitive.attributes) fail('The GLB has an invalid primitive.');
         if ((primitive.mode ?? 4) !== 4) fail('Only triangle lists are supported; points, lines, strips and fans are not.');
-        const positions = read(primitive.attributes.POSITION, 'VEC3', [5126], 'positions');
+        const positions = read(primitive.attributes.POSITION, 'VEC3', quantized ? [5120, 5121, 5122, 5123, 5126] : [5126], 'positions');
         const count = positions.length / 3;
         const paint = primitive.attributes.COLOR_0 === undefined ? undefined : readColors(primitive.attributes.COLOR_0, count);
         const colors = paint && [];
@@ -572,7 +582,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const readLayout = set => {
           const accessor = primitive.attributes[`TEXCOORD_${set}`];
           if (accessor === undefined) return;
-          const values = read(accessor, 'VEC2', [5121, 5123, 5126], 'texture coordinates');
+          const values = read(accessor, 'VEC2', quantized ? [5120, 5121, 5122, 5123, 5126] : [5121, 5123, 5126], 'texture coordinates');
           if (values.length !== count * 2 || !values.every(Number.isFinite)) fail('The GLB texture coordinates do not match its vertices.');
           return values;
         };
@@ -582,11 +592,11 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         // A skin turns the original basis with the joints. Morph targets
         // still reconstruct their shading from their changed positions.
         const stored = primitive.attributes.NORMAL === undefined || (!rig && primitive.targets !== undefined) ? undefined :
-          read(primitive.attributes.NORMAL, 'VEC3', [5126], 'normals');
+          read(primitive.attributes.NORMAL, 'VEC3', quantized ? [5120, 5122, 5126] : [5126], 'normals', true);
         if (stored && stored.length !== count * 3) fail('The GLB normals do not match its vertices.');
         const leans = stored && [];
         const vectors = stored && primitive.attributes.TANGENT !== undefined ?
-          read(primitive.attributes.TANGENT, 'VEC4', [5126], 'tangents') : undefined;
+          read(primitive.attributes.TANGENT, 'VEC4', quantized ? [5120, 5122, 5126] : [5126], 'tangents', true) : undefined;
         if (vectors && (vectors.length !== count * 4 || !vectors.every((value, index) =>
           index % 4 === 3 ? Math.abs(value) === 1 : Number.isFinite(value)))) {
           fail('The GLB needs a finite tangent with handedness +1 or -1 for each vertex.');
@@ -667,7 +677,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         }
         // Morph targets become shapes: per corner, how far the point moves at full amount. A rigged file keeps its rig instead.
         const targets = rig ? [] : list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
-          const moves = read(target?.POSITION, 'VEC3', [5126], 'morph target positions');
+          const moves = read(target?.POSITION, 'VEC3', quantized ? [5120, 5122, 5126] : [5126], 'morph target positions');
           if (moves.length !== count * 3 || !moves.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('A GLB morph target does not match its vertices.');
           return { name: shapeName(mesh, slot), moves, faces: [] };
         });

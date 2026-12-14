@@ -44,7 +44,7 @@ export function assetFiles(mesh, name, copyright) {
     })) }),
     atlas: png(sheet),
     sprites: json({ format: 'riffglass.atlas/1', width: sheet.width, height: sheet.height, pixelsPerMeter: scale, frames }),
-    description: describeAsset(mesh, bounds),
+    description: { ...describeAsset(mesh, bounds), ...(buffers.quantization && { quantization: buffers.quantization }) },
   };
 }
 

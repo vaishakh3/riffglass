@@ -33,6 +33,102 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     ]);
   }
 
+  // Pack whole meshes. Interleaving float and integer positions would
+  // split the shared vertex table and duplicate attributes across draws.
+  function packLayout(mesh) {
+    if (!mesh.length || !mesh.every(part => part.quantization)) return;
+    return {
+      tolerance: Math.min(...mesh.map(part => part.quantization.tolerance)),
+      normalBits: Math.max(...mesh.map(part => part.quantization.normalBits)),
+    };
+  }
+
+  // Compare against the ordinary float32 GLB. The decode scale is
+  // isotropic, so the stored normal/tangent basis needs no extra rotation.
+  function positionGrid(positions, groups, min, max, tolerance) {
+    const center = min.map((v, axis) => (v + max[axis]) * 0.5);
+    const extent = Math.max(...max.map((v, axis) => v - min[axis])) * 0.5;
+    if (!extent || !Number.isFinite(extent)) return;
+    const scale = [extent, extent, extent];
+    const low = [32767, 32767, 32767], high = [-32767, -32767, -32767];
+    const coordinates = new Int16Array(positions.length / 3 * 4);
+    let worst = 0;
+    for (let at = 0, to = 0; at < positions.length; at += 3, to += 4) {
+      let error = 0;
+      for (let c = 0; c < 3; c++) {
+        const p = positions[at + c];
+        const q = Math.max(-32767, Math.min(32767, Math.round((p - center[c]) / extent * 32767)));
+        coordinates[to + c] = q;
+        low[c] = Math.min(low[c], q);
+        high[c] = Math.max(high[c], q);
+        error += (p - (q / 32767 * extent + center[c])) ** 2;
+      }
+      if (error > tolerance * tolerance) return;
+      worst = Math.max(worst, error);
+    }
+    // A user tolerance alone cannot protect small details in a large
+    // model. Fall back on any zero area or flipped triangle.
+    function area(values, step, a, b, c, out) {
+      const x = values[b * step] - values[a * step], y = values[b * step + 1] - values[a * step + 1];
+      const z = values[b * step + 2] - values[a * step + 2], u = values[c * step] - values[a * step];
+      const v = values[c * step + 1] - values[a * step + 1], w = values[c * step + 2] - values[a * step + 2];
+      out[0] = y * w - z * v;
+      out[1] = z * u - x * w;
+      out[2] = x * v - y * u;
+    }
+    const before = [0, 0, 0], after = [0, 0, 0];
+    for (const { indices } of groups) for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      area(positions, 3, a, b, c, before);
+      area(coordinates, 4, a, b, c, after);
+      if (!(before[0] * after[0] + before[1] * after[1] + before[2] * after[2] > 0)) return;
+    }
+    return { center, scale, coordinates, low, high, error: Math.sqrt(worst) };
+  }
+
+  function quantize(data, settings) {
+    // Keep the space used by inverse bind matrices and morph deltas.
+    const grid = data.skin || data.shapes ? undefined :
+      positionGrid(data.positions, data.groups, data.min, data.max, settings.tolerance);
+    const uvBits = values => values && (values.every(x => x >= 0 && x <= 1) ? 16 : 32);
+    data.quantization = {
+      tolerance: settings.tolerance, positionBits: grid ? 16 : 32, maxPositionError: grid?.error ?? 0,
+      normalBits: settings.normalBits,
+      ...(data.tangents && { tangentBits: settings.normalBits }),
+      ...(data.uvs && { uvBits: uvBits(data.uvs) }), ...(data.uvs1 && { uv1Bits: uvBits(data.uvs1) }),
+      ...(data.skin && { weightBits: 16 }),
+    };
+    if (grid) data.grid = grid;
+    return data;
+  }
+
+  function packedDirections(array, size, bits) {
+    const ArrayType = bits === 8 ? Int8Array : Int16Array;
+    const limit = bits === 8 ? 127 : 32767;
+    const packed = new ArrayType(array.length / size * 4);
+    for (let at = 0, to = 0; at < array.length; at += size, to += 4) {
+      const length = Math.hypot(array[at], array[at + 1], array[at + 2]) || 1;
+      for (let i = 0; i < 3; i++) packed[to + i] = Math.round(array[at + i] / length * limit);
+      if (size === 4) packed[to + 3] = array[at + 3] < 0 ? -limit : limit;
+    }
+    return packed;
+  }
+
+  function packedWeights(values) {
+    const packed = new Uint16Array(values.length);
+    for (let at = 0; at < values.length; at += 4) {
+      let peak = at, sum = 0;
+      for (let i = at; i < at + 4; i++) {
+        if (values[i] > values[peak]) peak = i;
+        packed[i] = Math.round(values[i] * 65535);
+        sum += packed[i];
+      }
+      // The four normalized weights must sum to exactly one.
+      packed[peak] += 65535 - sum;
+    }
+    return packed;
+  }
+
   function meshBuffers(mesh, { posed = false, keepShapes = !posed, keepSkin = !posed } = {}) {
     const groups = new Map();
     const vertices = new Map();
@@ -143,7 +239,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const Index = vertices.size <= 65535 ? Uint16Array : Uint32Array;
     const tangents = (storedTangents.size || [...groups.values()].some(group => group.normalMap)) &&
       vertexTangents(positions, normals, normalUvs ?? uvs, [...groups.values()], storedTangents);
-    return {
+    const data = {
       ...(tangents && { tangents }),
       positions: Float32Array.from(positions),
       normals: Float32Array.from(normals),
@@ -156,6 +252,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       min, max,
       groups: [...groups.values()].map(group => ({ ...group, indices: Index.from(group.indices) })),
     };
+    const pack = packLayout(mesh);
+    return pack ? quantize(data, pack) : data;
   }
 
   // glTF tangents for the triangles that carry a normal map: at each point, the direction in which u grows, square to
@@ -236,7 +334,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
 
     function accessor(array, type, components, componentType, target, limits = {}) {
       let bytes = Buffer.from(array.buffer, array.byteOffset, array.byteLength);
-      if (!littleEndian) {
+      if (!littleEndian && array.BYTES_PER_ELEMENT > 1) {
         bytes = Buffer.from(bytes);
         if (array.BYTES_PER_ELEMENT === 2) bytes.swap16();
         else bytes.swap32();
@@ -251,12 +349,23 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       bufferView, accessor, get byteLength() { return byteLength; } };
   }
 
-  function writeModel(file, { positions, normals, colors, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
+  function writeModel(file, { quantization, grid, positions, normals, colors, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
     const { accessor, bufferView, materials, textureIds, imageIds, textures, images } = file;
     const primitives = [];
+    // Pad three-component integer attributes to a four-byte boundary.
+    // The accessor count follows the physical stride. Consumers read xyz.
+    function triplets(array, type, limits = {}) {
+      const id = accessor(array, 'VEC3', 4, type, 34962, { normalized: true, ...limits });
+      file.bufferViews[file.accessors[id].bufferView].byteStride = 4 * array.BYTES_PER_ELEMENT;
+      return id;
+    }
+    const bits = quantization?.normalBits;
+    const component = bits === 8 ? 5120 : 5122;
+    if (quantization) file.quantized = true;
     const attributes = {
-      POSITION: accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
-      NORMAL: accessor(normals, 'VEC3', 3, 5126, 34962),
+      POSITION: grid ? triplets(grid.coordinates, 5122, { min: grid.low, max: grid.high }) :
+        accessor(positions, 'VEC3', 3, 5126, 34962, { min: min.map(Math.fround), max: max.map(Math.fround) }),
+      NORMAL: quantization ? triplets(packedDirections(normals, 3, bits), component) : accessor(normals, 'VEC3', 3, 5126, 34962),
       // Normalized linear UNORM16 preserves every 8-bit sRGB code, even
       // in deep shadows. Alpha pads each vertex to a 4-byte boundary.
       ...(colors && { COLOR_0: accessor(colors, 'VEC4', 4, 5123, 34962, { normalized: true }) }),
@@ -269,16 +378,23 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       }
       return { POSITION: accessor(shape.positions, 'VEC3', 3, 5126, 34962, { min: low, max: high }), NORMAL: accessor(shape.normals, 'VEC3', 3, 5126, 34962) };
     });
-    const texcoord = uvs && accessor(uvs, 'VEC2', 2, 5126, 34962);
-    const texcoord1 = uvs1 && accessor(uvs1, 'VEC2', 2, 5126, 34962);
-    const tangent = tangents && accessor(tangents, 'VEC4', 4, 5126, 34962);
-    const nodes = [{ name, mesh: 0 }];
+    const uv = (values, width) => width === 16 ?
+      accessor(Uint16Array.from(values, v => Math.round(v * 65535)), 'VEC2', 2, 5123, 34962, { normalized: true }) :
+      accessor(values, 'VEC2', 2, 5126, 34962);
+    const texcoord = uvs && uv(uvs, quantization?.uvBits);
+    const texcoord1 = uvs1 && uv(uvs1, quantization?.uv1Bits);
+    const tangent = tangents && (quantization ?
+      accessor(packedDirections(tangents, 4, bits), 'VEC4', 4, component, 34962, { normalized: true }) :
+      accessor(tangents, 'VEC4', 4, 5126, 34962));
+    const nodes = [{ name, mesh: 0, ...(grid && { translation: grid.center, scale: grid.scale }) }];
     const roots = [0];
     let skins;
     let animations;
     if (skin) {
       attributes.JOINTS_0 = accessor(joints, 'VEC4', 4, 5121, 34962);
-      attributes.WEIGHTS_0 = accessor(weighting, 'VEC4', 4, 5126, 34962);
+      attributes.WEIGHTS_0 = quantization ?
+        accessor(packedWeights(weighting), 'VEC4', 4, 5123, 34962, { normalized: true }) :
+        accessor(weighting, 'VEC4', 4, 5126, 34962);
       // Nodes: the mesh, a holder for the root joints, then one node per joint in declared order.
       const at = new Map(skin.joints.map((joint, index) => [joint.name, index]));
       const children = parent => skin.joints.flatMap((joint, index) => joint.parent === parent ? [index + 2] : []);
@@ -488,6 +604,15 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       names.add(name);
       return name;
     }
+    // Leave authored transforms and animation tracks untouched. Reuse
+    // one quantized geometry under a decode node on each rigid instance.
+    for (const node of [...nodes]) {
+      const decode = templates[node.mesh]?.nodes[0];
+      if (!decode?.scale) continue;
+      node.children = [nodes.length];
+      nodes.push({ ...decode, mesh: node.mesh, name: label(node.name + '-geometry') });
+      delete node.mesh;
+    }
     for (const [node, rest] of rigs) {
       // A skinned mesh is an untransformed scene root. Its skeleton root
       // carries the object's world pose, even with a second independent
@@ -531,6 +656,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
   function finish(file, { roots, nodes, meshes, skins, animations, cameras, lights, extras }, copyright) {
     const { buffers, bufferViews, byteLength, accessors, materials, images, textures } = file;
     const extensionsUsed = [];
+    if (file.quantized) extensionsUsed.push('KHR_mesh_quantization');
     if (file.transforms) extensionsUsed.push('KHR_texture_transform');
     if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
     if (file.pointers) extensionsUsed.push('KHR_animation_pointer');
@@ -544,6 +670,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(cameras && { cameras }), ...(lights?.length && { extensions: { KHR_lights_punctual: { lights } } }),
       ...(skins && { skins }), ...(animations && { animations }),
       ...(extensionsUsed.length && { extensionsUsed }),
+      ...(file.quantized && { extensionsRequired: ['KHR_mesh_quantization'] }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
       ...(images.length && { images, textures,
         // Sharp or blended texels, and held at the edge or repeated; only as many as the file uses.

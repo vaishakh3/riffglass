@@ -12,6 +12,8 @@
       "bytes": 441272,
       "gzip9": 215530,
       "vertices": 12156,
+      "maxPositionError": 0,
+      "maxNormalDegrees": 0,
       "triangles": 21320,
       "threeDraws": 53,
       "riffglassMaterialRanges": 3,
@@ -23,6 +25,21 @@
       "bytes": 519608,
       "gzip9": 213745,
       "vertices": 12156,
+      "maxPositionError": 0,
+      "maxNormalDegrees": 0,
+      "triangles": 21320,
+      "threeDraws": 5,
+      "riffglassMaterialRanges": 2,
+      "validationErrors": 0,
+      "validationWarnings": 0
+    },
+    "PackedPip": {
+      "sha256": "78c2f9699d79ae353849d1430db2acbee0ac0e5a81ad37a4015eee2ed8285811",
+      "bytes": 373912,
+      "gzip9": 172452,
+      "vertices": 12156,
+      "maxPositionError": 0.00002436885824767895,
+      "maxNormalDegrees": 0.34944903361117213,
       "triangles": 21320,
       "threeDraws": 5,
       "riffglassMaterialRanges": 2,
@@ -46,6 +63,21 @@
         "meanRGB": 0.0002644856770833333,
         "p95MaxRGB": 0,
         "shareOver8": 0
+      },
+      "threePacked": {
+        "meanRGB": 0.01929841218171296,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00012885199652777778
+      },
+      "riffglassPacked": {
+        "meanRGB": 0.018875687210648147,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0001220703125
+      },
+      "crossRendererPacked": {
+        "meanRGB": 0.010531955295138888,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00003390842013888889
       },
       "crossRendererBefore": {
         "meanRGB": 0.009914822048611112,
@@ -74,6 +106,21 @@
         "p95MaxRGB": 0,
         "shareOver8": 0
       },
+      "threePacked": {
+        "meanRGB": 0.02398907696759259,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00022379557291666666
+      },
+      "riffglassPacked": {
+        "meanRGB": 0.02378562644675926,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00021701388888888888
+      },
+      "crossRendererPacked": {
+        "meanRGB": 0.00824878833912037,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00005425347222222222
+      },
       "crossRendererBefore": {
         "meanRGB": 0.00946949146412037,
         "p95MaxRGB": 0,
@@ -101,6 +148,21 @@
         "p95MaxRGB": 0,
         "shareOver8": 0
       },
+      "threePacked": {
+        "meanRGB": 0.01707175925925926,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00009494357638888889
+      },
+      "riffglassPacked": {
+        "meanRGB": 0.01959228515625,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.0001220703125
+      },
+      "crossRendererPacked": {
+        "meanRGB": 0.007855450665509259,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.000047471788194444445
+      },
       "crossRendererBefore": {
         "meanRGB": 0.006704824942129629,
         "p95MaxRGB": 0,
@@ -125,6 +187,21 @@
       },
       "riffglassBeforeAfter": {
         "meanRGB": 0.0002825701678240741,
+        "p95MaxRGB": 0,
+        "shareOver8": 0
+      },
+      "threePacked": {
+        "meanRGB": 0.007853190104166666,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.000040690104166666664
+      },
+      "riffglassPacked": {
+        "meanRGB": 0.007737901475694444,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00003390842013888889
+      },
+      "crossRendererPacked": {
+        "meanRGB": 0.011060926649305556,
         "p95MaxRGB": 0,
         "shareOver8": 0
       },
@@ -154,6 +231,21 @@
         "meanRGB": 0.00028709129050925923,
         "p95MaxRGB": 0,
         "shareOver8": 0
+      },
+      "threePacked": {
+        "meanRGB": 0.017578125,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00012885199652777778
+      },
+      "riffglassPacked": {
+        "meanRGB": 0.019158257378472224,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00015597873263888888
+      },
+      "crossRendererPacked": {
+        "meanRGB": 0.011101616753472222,
+        "p95MaxRGB": 0,
+        "shareOver8": 0.00002712673611111111
       },
       "crossRendererBefore": {
         "meanRGB": 0.011275679976851851,

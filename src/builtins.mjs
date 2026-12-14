@@ -308,6 +308,7 @@ export const meshMethods = {
   subtract: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   intersect: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
   union: { params: [parameter('other', 'Mesh')], result: 'Mesh' },
+  quantized: { params: [parameter('tolerance', 'Length', 0.0001), parameter('normalBits', 'Int', 8)], result: 'Mesh' },
   vertexColors: { params: [parameter('color', 'ColorField', null), parameter('time', 'Time', 0)], result: 'Mesh' },
   withoutVertexColors: { params: [], result: 'Mesh' },
   paint: { params: [parameter('hex', 'String')], result: 'Mesh' },

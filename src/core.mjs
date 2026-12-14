@@ -2878,6 +2878,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
           return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true, normal => normal.map((value, axis) => value / [a, b, c][axis]));
+        case 'quantized': {
+          if (!(a > 0 && a <= 1)) fault('RG302', 'The GLB position tolerance must be above 0m and at most 1m.', node.loc);
+          if (b !== 8 && b !== 16) fault('RG302', 'Quantized normals need either 8 or 16 bits.', node.loc);
+          const quantization = { tolerance: a, normalBits: b };
+          return target.map(part => ({ ...part, quantization }));
+        }
         case 'vertexColors': {
           // Snapshot the color at each face corner, before any later transforms or skinning.
           // The material's new white tint lets identically finished parts share a draw.

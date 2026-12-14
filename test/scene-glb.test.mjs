@@ -163,10 +163,10 @@ test('freeze a skin and a morph at the sampled frame, without also exporting the
   assert.notEqual(hash(api.frameGlb(0)), hash(bytes));
 });
 
-function puppetScene(t) {
-  const root = fixture(t, `input puppet: Mesh = meshFile("puppet.glb")
+function puppetScene(t, finish = '') {
+  const root = fixture(t, `input puppet: Mesh = meshFile("puppet.glb")${finish}
 const ball = sphere(1m)
-const rubber = ball.withShape("tall", ball.scale(1, 2, 1))
+const rubber = ball.withShape("tall", ball.scale(1, 2, 1))${finish}
 const view = perspective(point3(3m, 1m, 8m), point3(0m, 0m, 0m), 40deg)
 const set = scene3d([
     object3d("puppet", puppet, point3(1m, 0m, 0m)).playing("clip-1"),
@@ -209,7 +209,7 @@ test('a GLB snapshot requires one 3D frame and rejects incompatible picture and 
 
 // Ask the Three.js mixer for each frame. Compare triangle corners after
 // morphing, skinning and world transforms, even if vertex welding differs.
-async function playback(root, bytes, first, last) {
+async function playback(root, bytes, first, last, tolerance = 0.00001) {
   const track = film(root);
   const { scene, animations } = await load(bytes);
   const mixer = new AnimationMixer(scene);
@@ -222,7 +222,8 @@ async function playback(root, bytes, first, last) {
     scene.updateMatrixWorld(true);
     const expected = track.sample(core.fraction(BigInt(tick), 24n));
     for (const object of expected.objects) {
-      const node = scene.getObjectByName(object.id + '-skin') ?? scene.getObjectByName(object.id);
+      const node = scene.getObjectByName(object.id + '-skin') ??
+        scene.getObjectByName(object.id + '-geometry') ?? scene.getObjectByName(object.id);
       const { positions, groups: [{ indices }] } = meshBuffers(object.mesh);
       assert.equal(node.geometry.index.count, indices.length, object.id);
       const yaw = object.yaw * Math.PI / 180;
@@ -233,7 +234,7 @@ async function playback(root, bytes, first, last) {
         node.getVertexPosition(node.geometry.index.getX(i), actual).applyMatrix4(node.matrixWorld);
         const distance = point.distanceTo(actual);
         largest = Math.max(largest, distance);
-        if (!(distance < 0.00001)) assert.fail(`${object.id} tick ${tick} corner ${i} differs by ${distance}m`);
+        if (!(distance < tolerance)) assert.fail(`${object.id} tick ${tick} corner ${i} differs by ${distance}m`);
       }
     }
   }
@@ -502,4 +503,35 @@ test('painted joints use primary UVs at texture seams and reject uncovered point
     [weighted('influence("a", fieldInput("x"))'), /No positive/],
     ...['time', 'nx', 'ny', 'nz', 'facing'].map(input => [weighted(`influence("a", fieldInput("${input}"))`), /rest position/]),
   ]) assert.throws(() => evaluate(given), { message: pattern });
+});
+
+test('quantized instances keep their pivot through parent rotation, translation, and changing scale', async t => {
+  const shape = 'roundedBox(0.815m, 0.392m, 0.241m, 0.069m, 3).at(0.32m, 0.04m, -0.17m).quantized()';
+  const root = fixture(t, rig.replace('box(0.8m, 0.4m, 0.2m)', shape));
+  const film = openProject(root).film('Test');
+  const bytes = film.animationGlb();
+  const file = await valid(bytes);
+  assert.equal(file.meshes.length, 1);
+  assert.equal(file.nodes.filter(node => node.mesh === 0).length, 2);
+  assert.ok(file.extensionsRequired.includes('KHR_mesh_quantization'));
+  assert.ok(await playback(root, bytes, 0, 24, 0.0001) < 0.0001);
+  await valid(film.frameGlb(0));
+});
+
+test('quantization keeps rest coordinates and animated shape deltas in their original space', async t => {
+  const root = puppetScene(t, '.quantized()');
+  const bytes = openProject(root).film('Test').animationGlb();
+  const file = await valid(bytes);
+  assert.ok(file.extensionsRequired.includes('KHR_mesh_quantization'));
+  for (const model of file.meshes) {
+    const { attributes } = model.primitives[0];
+    assert.equal(file.accessors[attributes.POSITION].componentType, 5126);
+    assert.equal(file.accessors[attributes.NORMAL].componentType, 5120);
+    if (attributes.WEIGHTS_0 !== undefined) {
+      const weights = file.accessors[attributes.WEIGHTS_0];
+      assert.equal(weights.componentType, 5123);
+      assert.equal(weights.normalized, true);
+    }
+  }
+  assert.ok(await playback(root, bytes, 0, 24, 0.0001) < 0.0001);
 });

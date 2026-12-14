@@ -135,6 +135,7 @@ Studio and MCP discover controls reachable from the selected export. Each checke
 ## Standard functions at a glance
 
 - `box(width, height, depth)`, `wheel(radius, width, sides = 16)`, and `merge(meshes)` construct meshes. `mesh.at(x, y, z)` translates a mesh and `mesh.paint("#caff69")` sets a solid material. The wheel axle lies on X.
+- [`mesh.quantized(tolerance = 0.0001m, normalBits = 8)`](formats.md#compact-glb-files) requests compact GLB storage. The allowed local position error is above 0 and at most 1 m. Normals use 8 or 16 bits. Apply this after merging parts.
 - [`mesh.vertexColors(field, time = 0s)`](fields.md#vertex-colors) samples a color field at each corner. Omit the field to bake existing paint. A later `paint()` tints the result. `mesh.withoutVertexColors()` clears the vertex layer.
 - `sphere(radius, sides = 24, bands = 0)`, `cylinder(radius, height, sides = 24)`, `cone(radius, height, sides = 24)` and `torus(radius, tube, sides = 24, bands = 0)` make round solids centered on the origin, with the axis along Y. Use 6–512 sides around Y. Add `.smooth()` for rounded shading.
 - For a close-up, spend more sides on a long rim and fewer bands on its narrow cross section. `torus(1m, 0.04m, 256, 12)` uses 3,072 faces. Set 6–256 bands around a tube or 3–255 from pole to pole on a sphere. The product of sides and bands must fit 4,096 faces. Zero picks half the sides rounded down, raised to the minimum and capped to fit. Above 90 sides this can reduce the band count as you add sides.

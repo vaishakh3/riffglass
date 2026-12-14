@@ -351,20 +351,27 @@ After 64 warmup exports per engine per asset, two 64-sample runs per engine meas
 
 <img src="pip-painted.png" width="272" alt="Pip with a red parka, amber goggles and turquoise scarf, rendered from the vertex-painted GLB">
 
-Run `npm run benchmark:paint -- --pictures build/paint` with Chromium installed. Set `RIFFGLASS_CHROME` or pass `--chrome` for a particular executable. The [script](../../benchmarks/pip-paint.mjs) builds [Pip](../examples/rimepost/hare.rg) twice, adding `Pip.vertexColors()` to the second export. The files in the output folder are the same GLBs passed to both importers.
+Run `npm run benchmark:paint -- --pictures build/paint` with Chromium installed. Set `RIFFGLASS_CHROME` or pass `--chrome` for a particular executable. The [script](../../benchmarks/pip-paint.mjs) builds [Pip](../examples/rimepost/hare.rg) three ways. `Pip.vertexColors()` moves the paint into normalized linear RGB. `Pip.vertexColors().quantized()` also uses [compact geometry](../formats.md#compact-glb-files). The files in the output folder are the same GLBs passed to both importers.
 
-| [Five views](pip-paint.json) | Material colors | Vertex colors |
-| --- | ---: | ---: |
-| Three.js WebGL draw calls per frame | 53 | 5 |
-| Riffglass material ranges on import | 3 | 2 |
-| Distinct position rows | 12,156 | 12,156 |
-| Triangles | 21,320 | 21,320 |
-| GLB bytes | 441,272 | 519,608 |
-| Gzip bytes at level 9 | 215,530 | 213,745 |
+| [Five views](pip-paint.json) | Material colors | Vertex colors | Vertex colors + compact geometry |
+| --- | ---: | ---: | ---: |
+| Three.js WebGL draw calls per frame | 53 | 5 | 5 |
+| Riffglass material ranges on import | 3 | 2 | 2 |
+| Distinct position rows | 12,156 | 12,156 | 12,156 |
+| Triangles | 21,320 | 21,320 | 21,320 |
+| GLB bytes | 441,272 | 519,608 | 373,912 |
+| Gzip bytes at level 9 | 215,530 | 213,745 | 172,452 |
 
-Chromium 159 with SwiftShader, Three.js r187, 384 × 384, no antialiasing. Each GLB passed Khronos validation with zero warnings or errors. `WebGLRenderer.info.render.calls` counts the draws after one warm-up per model for the environment map. Riffglass batches compatible materials into ranges. The table gives range counts from the imported geometry, separate from actual Three.js submissions. Both exports share one position accessor across primitives.
+Chromium 159 with SwiftShader, Three.js r187, 384 × 384, no antialiasing. Each GLB passed Khronos validation with zero warnings or errors. `WebGLRenderer.info.render.calls` counts the draws after one warm-up per model for the environment map. Riffglass batches compatible materials into ranges. The table gives range counts from the imported geometry, separate from actual Three.js submissions. Each export shares one position accessor across primitives.
 
-The two loaders use the file’s PBR factors, the same camera, a directional light and a uniform sky. Three.js uses a constant equirectangular light map so glossy materials see the sky. The script compares every pixel. Switching between the two GLBs changed mean absolute RGB by at most 0.00038 out of 255 within either renderer. The largest mean difference across renderers was 0.01131 out of 255. These are image, size and batching results. They do not measure frame time.
+The two loaders use the file’s PBR factors, the same camera, a directional light and a uniform sky. Three.js uses a constant equirectangular light map so glossy materials see the sky. The script compares every pixel. Switching from material to vertex colors changed mean absolute RGB by at most 0.00038 out of 255 within either renderer. Adding compact storage kept that difference from the original under 0.024. The largest motion of any vertex in Three.js was 0.0244 mm. The largest change in normal direction was 0.350°. The largest mean difference across renderers was 0.01131 out of 255. These are image, size and batching results. They do not measure frame time.
+
+[Blender 4.3.2](pip-blender.json) read the same vertex and triangle counts for all three models. Both painted files had 63,960 color entries. The Blender check measures distance to the closest original vertex because the importer can change vertex order. After the Chromium run, reproduce it with
+
+```sh
+blender --factory-startup --background --python-exit-code 1 \
+  --python benchmarks/pip-blender.py -- build/paint
+```
 
 ### Named bridge GLB export
 

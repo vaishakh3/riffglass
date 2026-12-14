@@ -10,7 +10,7 @@ A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. 
 
 | Kept | Dropped or changed |
 | --- | --- |
-| Triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
+| By default, triangle positions and normals as 32-bit floats, in right-handed Y-up meters | Source values are 64-bit. Positions round to the nearest 32-bit float. |
 | Flat normals, or shared normals after `mesh.smooth()`; tangents on a mesh with a normal map | |
 | UVs on textured or unwrapped primitives, including a second set from `unwrapShade()` or an imported asset. Individual images can select a set and carry their own `KHR_texture_transform`. | Vertex colors |
 | [Vertex colors](fields.md#vertex-colors) as linear `COLOR_0`, normalized 16-bit unsigned `VEC4` | RGB rounds to the nearest 1/65,535. Alpha is one. Colors travel with each corner, including at UV and normal seams. |
@@ -28,6 +28,26 @@ A Mesh target produces one glTF mesh and a model node. A skin adds joint nodes. 
 | | The source parameters. A GLB cannot be turned back into its recipe; rebuild from source instead. |
 
 Rebuilding the same source with the same toolchain writes the same bytes.
+
+#### Compact GLB files
+
+Use `mesh.quantized(tolerance = 0.0001m, normalBits = 8)` on the final mesh. This controls the GLB writer. Game logic, collision shapes and `project.mesh()` keep the original coordinates.
+
+```riffglass
+const teal = box(1m, 0.3m, 0.4m).paint("#14978c")
+const amber = sphere(0.13m).paint("#ffaf38").at(0m, 0.22m, 0m)
+const Token = merge([teal, amber]).vertexColors().quantized()
+export Token to "models/token.glb"
+```
+
+Check `asset.quantization` in the model’s `.mesh.manifest.json`. `positionBits` reports the actual choice. `maxPositionError` is the largest displacement in mesh-local meters after decoding, relative to the regular float32 GLB. Scaling an instance also scales that error.
+
+- Rigid meshes can use signed 16-bit positions. The writer checks every vertex and triangle. Positions stay at 32 bits if rounding would exceed the tolerance, flatten a triangle or turn it over. Skin bind coordinates and morph target positions always stay at 32 bits.
+- Normals and tangents use signed normalized 8- or 16-bit values. Use 16 for polished highlights. Each UV set entirely within [0, 1] uses normalized 16-bit values. Repeating layouts outside that range keep floats. Skin weights use 16-bit values that sum to 65,535. The position tolerance applies only to positions.
+- The whole mesh shares an attribute table. Mark the mesh after merging parts, or mark all parts individually. When settings differ, the writer uses the tightest tolerance and highest normal precision. An unmarked part keeps the whole mesh on the standard path.
+- A rigid instance in an exported scene can have a `-geometry` child for the position offset and scale. The original node still carries the animation and pivot. Readers need `KHR_mesh_quantization` support, built into the tested Three.js and Blender loaders. Importing a compact mesh restores decoded geometry. Repeat `.quantized()` to request compact storage on another export.
+
+[See the measured cost and precision on Pip](benchmarks/README.md#vertex-paint-on-pip).
 
 ### Editable scenes
 
@@ -76,6 +96,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 
 | Read | Dropped or refused |
 | --- | --- |
+| [`KHR_mesh_quantization`](#compact-glb-files) signed and unsigned byte or short positions and UVs, signed normalized normals and tangents | Integer attribute storage is decoded at import. |
 | Indexed and unindexed triangle lists with 32-bit float positions | Points, lines, strips and fans are refused. |
 | Node hierarchy, with each node's transform applied to its geometry | The hierarchy itself. The import is one flat mesh. |
 | Base-color, metallic, roughness and emissive factors | |
@@ -90,7 +111,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | The sampler of each image can clamp or repeat in both directions. A stored `riffglassFilter` restores the tap limit and blend space. Otherwise, parts whose mapped samplers all request LINEAR magnification and LINEAR_MIPMAP_LINEAR minification use `.smoothTextures(1, "linear")`. A repeating normal image can also have its own uniform scale up to 256, as written by `withNormalMap`. | Unspecified, mixed or other filter modes use nearest sampling. Single-axis repeats and mirrored wrapping use clamping. Stored UV components are limited to −64 through 65. On a single shared layout, tiled coordinates spanning up to 64 images are normalized to whole repeats. A greater span falls back to clamping. |
 | Part keys from `extras.riffglassPart`, else the node, mesh or material name when it is a valid key, else `part1`, `part2`, … | Names that are not valid keys |
 | `extras.riffglassPlain` on a material: the part comes back with no `material()`, as it was authored | |
-| 32-bit normals on rigid and skinned meshes. During playback the normals follow the weighted joint transforms, ignoring translation. A zero or backward normal gives way to the triangle's own. | Morph targets, cuts and `simplify()` recompute flat normals. Use `.smooth()` to share them. |
+| Normals on rigid and skinned meshes. During playback the normals follow the weighted joint transforms, ignoring translation. A zero or backward normal gives way to the triangle's own. | Morph targets, cuts and `simplify()` recompute flat normals. Use `.smooth()` to share them. |
 | Authored float `TANGENT` with `NORMAL` on rigid and skinned primitives. The tangent follows node, mesh and joint transforms. Mirroring reverses its handedness. Rotating the texture leaves the tangent and pixels intact. Invalid directions or a fourth component other than +1 or −1 give RG443. | Surfaces without stored normals, morphed surfaces and meshes changed by smoothing, unwrapping or remeshing derive directions from their new geometry and UVs. |
 | One skin: up to 256 joints with their rest pose and inverse bind matrices, and up to four weighted joints per vertex. A mesh node without a skin follows the nearest joint above it. | A file that uses more than one skin is refused. |
 | Up to 16 animations of joint translation, rotation and scale as clips for `.playing(name)`. STEP, LINEAR and CUBICSPLINE tracks survive re-export. For splines each tangent is a derivative per second. Rotation splines preserve the signs of all four components and normalize the result. Names are lowercased and other characters become `-`. Unnamed clips become `clip-1`, `clip-2`, … Every imported joint clip loops. | Animations after the sixteenth. Animation of nodes outside the skin. The limit of one million scalar values includes tangents. |
@@ -100,7 +121,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Draco-compressed triangle primitives (`KHR_draco_mesh_compression`), unpacked by Google's decoder, the `draco3d` package installed with Riffglass: positions, normals, UVs, joints and weights, each as its accessor declares it. | A packed primitive that is not a triangle list, or holds more than an imported mesh can, is refused. Not available where the importer runs without that package. |
 | | Files that require any other extension (for example meshopt compression), sparse accessors, external buffers and `.gltf` text files are refused. |
 
-Exporting a Riffglass mesh and importing the file gives the same triangles, bounds, part keys, paint and surface factors, to 32-bit float precision. Textures and smoothing do not survive that round trip.
+The regular writer rounds coordinates to float32. Compact export and vertex colors use the precision described above. Supported images, layouts and stored normals survive a round trip. The importer restores the resulting normals. It cannot reconstruct the original crease-angle operation.
 
 ### Recording a stage
 

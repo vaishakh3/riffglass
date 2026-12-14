@@ -23,7 +23,7 @@ const base = dirname(fileURLToPath(import.meta.url));
 const project = join(base, '../docs/examples/rimepost');
 const three = join(base, '../node_modules/three');
 const width = 384;
-const names = ['Pip', 'PaintedPip'];
+const names = ['Pip', 'PaintedPip', 'PackedPip'];
 const light = { toSun: [0.48, 0.8, -0.36], sun: '#fff1e1', sunStrength: 1.07, sky: '#e2efff', skyStrength: 0.56 };
 const background = '#263348';
 const views = [-30, 45, 115, 180, 255].map(angle => ({
@@ -53,7 +53,8 @@ async function inThree(bytes) {
       const gl = renderer.getContext();
       const debug = gl.getExtension('WEBGL_debug_renderer_info');
       const device = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
-      const frames = [];
+      const frames = [], geometry = [];
+      let original;
       // The Riffglass sky also illuminates glossy surfaces. A bare
       // AmbientLight omits those reflections on MeshStandardMaterial.
       const sky = new THREE.Color(light.sky);
@@ -68,6 +69,23 @@ async function inThree(bytes) {
         sun.position.set(...light.toSun);
         const scene = new THREE.Scene();
         scene.add(sun, model);
+        // All primitives share the same source position/normal rows.
+        // Measure Three.js's decoded values, including the node transform.
+        scene.updateMatrixWorld();
+        const mesh = model.getObjectByProperty('isMesh', true);
+        const { position, normal } = mesh.geometry.attributes;
+        const basis = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+        const points = Array.from({ length: position.count }, (_, i) => ({
+          p: new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld),
+          n: new THREE.Vector3().fromBufferAttribute(normal, i).applyNormalMatrix(basis),
+        }));
+        original ??= points;
+        let maxPositionError = 0, maxNormalDegrees = 0;
+        for (const [i, { p, n }] of points.entries()) {
+          maxPositionError = Math.max(maxPositionError, p.distanceTo(original[i].p));
+          maxNormalDegrees = Math.max(maxNormalDegrees, n.angleTo(original[i].n) * 180 / Math.PI);
+        }
+        geometry.push({ maxPositionError, maxNormalDegrees });
         scene.environment = environment;
         scene.environmentIntensity = light.skyStrength;
         for (const view of views) {
@@ -81,7 +99,7 @@ async function inThree(bytes) {
           frames.push({ calls, triangles, png: renderer.domElement.toDataURL().split(',')[1] });
         }
       }
-      return { revision: THREE.REVISION, device, frames };
+      return { revision: THREE.REVISION, device, frames, geometry };
     }, { width, views, light, background, models: bytes.map(b => b.toString('base64')) });
     return { browser: browser.version(), ...result };
   } finally {
@@ -92,13 +110,18 @@ async function inThree(bytes) {
 const temp = mkdtempSync(join(tmpdir(), 'riffglass-paint-'));
 try {
   cpSync(project, temp, { recursive: true, filter: path => statSync(path).isDirectory() || /\.(?:rg|json)$/.test(path) });
-  appendFileSync(join(temp, 'main.rg'), '\ninput PaintedPip: Mesh = Pip.vertexColors()\nexport PaintedPip to "models/painted.glb"\n');
+  appendFileSync(join(temp, 'main.rg'), `
+input PaintedPip: Mesh = Pip.vertexColors()
+input PackedPip: Mesh = PaintedPip.quantized()
+export PaintedPip to "models/painted.glb"
+export PackedPip to "models/packed.glb"
+`);
   const source = loadProject(temp);
   const glbs = names.map(name => readFileSync(join(temp, build(source, source.target(name)).output)));
   const output = values.pictures;
   if (output) mkdirSync(output, { recursive: true });
   const save = (file, bytes) => { if (output) writeFileSync(join(output, file), bytes); };
-  const { browser, revision, device, frames } = await inThree(glbs);
+  const { browser, revision, device, frames, geometry } = await inThree(glbs);
   const models = {};
   const imports = [];
   for (const [i, name] of names.entries()) {
@@ -128,12 +151,17 @@ try {
     const vertices = [...positions].reduce((n, id) => n + doc.accessors[id].count, 0);
     models[name] = {
       sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, gzip9: gzipSync(bytes, { level: 9 }).length,
-      vertices, triangles: info.totalTriangleCount, threeDraws: info.drawCallCount,
+      vertices, ...geometry[i], triangles: info.totalTriangleCount, threeDraws: info.drawCallCount,
       riffglassMaterialRanges: graphics.stageGeometry(mesh).ranges.length,
       validationErrors: issues.numErrors, validationWarnings: issues.numWarnings,
     };
   }
   assert.ok(models.PaintedPip.threeDraws < models.Pip.threeDraws);
+  assert.equal(models.PackedPip.threeDraws, models.PaintedPip.threeDraws);
+  assert.equal(models.PackedPip.vertices, models.Pip.vertices);
+  assert.ok(models.PackedPip.maxPositionError < 0.0001);
+  assert.ok(models.PackedPip.maxNormalDegrees < 0.5);
+  assert.ok(models.PackedPip.bytes < 0.9 * models.Pip.bytes);
   const stages = imports.flatMap(mesh => views.map(view => ({ kind: 'scene3d', view, light, background,
     objects: [{ id: 'hare', mesh, position: [0, 0, 0], yaw: 0, scale: 1 }] })));
   const renderer = await openOfflineBrowser(width, width, chrome, { antialias: false });
@@ -146,11 +174,15 @@ try {
   const ref = frames.map(({ png }, i) => read('three', Buffer.from(png, 'base64'), i));
   const painted = riffglass.map((png, i) => read('riffglass', png, i));
   const pictures = views.map((view, i) => {
-    const j = i + views.length;
+    const j = i + views.length, k = j + views.length;
     const row = { eye: view.eye, threeBeforeAfter: pictureDifference(ref[i], ref[j]),
       riffglassBeforeAfter: pictureDifference(painted[i], painted[j]),
+      threePacked: pictureDifference(ref[i], ref[k]), riffglassPacked: pictureDifference(painted[i], painted[k]),
+      crossRendererPacked: pictureDifference(painted[k], ref[k]),
       crossRendererBefore: pictureDifference(painted[i], ref[i]), crossRendererAfter: pictureDifference(painted[j], ref[j]) };
     assert.ok(row.threeBeforeAfter.meanRGB < 0.25 && row.riffglassBeforeAfter.meanRGB < 0.25, JSON.stringify(row));
+    assert.ok(row.threePacked.meanRGB < 0.25 && row.riffglassPacked.meanRGB < 0.25, JSON.stringify(row));
+    assert.ok(row.crossRendererPacked.meanRGB < 4, JSON.stringify(row));
     assert.ok(row.crossRendererBefore.meanRGB < 4 && row.crossRendererAfter.meanRGB < 4, JSON.stringify(row));
     return row;
   });
