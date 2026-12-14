@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {"ticks":71,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.116,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.5,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.883,"y":0.485,"phase":"press"}},
+    {"ticks":83,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.694,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.305,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.5,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.116,"y":0.485,"phase":"press"}},
+    {"ticks":95,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.116,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.305,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.694,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.883,"y":0.485,"phase":"press"}},
+    {"ticks":11,"keys":[]},
+    {"ticks":1,"keys":[],"pointer":{"x":0.5,"y":0.485,"phase":"press"}},
+    {"ticks":72,"keys":[]}
+  ]
+}
