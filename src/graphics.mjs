@@ -162,6 +162,32 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   const levelCache = new WeakMap();
   const lightOf = Float32Array.from({ length: 256 }, (_, code) => toLinear(code));
   const codeOf = light => Math.round((light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055) * 255);
+  let bins, cutoffs;
+  function colorBins() {
+    // Sum four float32 light values. The smallest nonzero entry is
+    // between 2^-12 and 2^-11, so every sum is a multiple of 2^-35.
+    // At each half code resolve the one ambiguous sum with the original
+    // transfer function. The minimum distance between cutoffs is
+    // 4/(255*12.92), wider than a bin. One comparison then suffices.
+    const scale = 2 ** 35;
+    cutoffs = new Float64Array(256);
+    for (let code = 0; code < 255; code++) {
+      let point = Math.round(toLinear(code + 0.5) * 4 * scale);
+      if (codeOf(point / (4 * scale)) === code) point++;
+      cutoffs[code] = point / scale;
+    }
+    cutoffs[255] = Infinity;
+    bins = new Uint8Array(4097);
+    for (let i = 0, code = 0; i < bins.length; i++) {
+      if (i / 1024 >= cutoffs[code]) code++;
+      bins[i] = code;
+    }
+  }
+  function quarterLight(a, b, c, d) {
+    const sum = lightOf[a] + lightOf[b] + lightOf[c] + lightOf[d];
+    const code = bins[sum * 1024 | 0];
+    return sum >= cutoffs[code] ? code + 1 : code;
+  }
   // A sky file's pixels as light: each of three amounts times its pixel's shared power of two. No amount passes the
   // largest a 16-bit float holds, which is how a graphics card keeps them.
   function skyLightPixels(texture) {
@@ -201,18 +227,22 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     }
     if (!chains[Number(color)]) {
       const levels = [{ width: texture.width, height: texture.height, pixels: texturePixels(texture) }];
+      if (color && !bins) colorBins();
       while (levels.at(-1).width > 1 || levels.at(-1).height > 1) {
         const from = levels.at(-1);
         const [width, height] = [Math.max(1, from.width >> 1), Math.max(1, from.height >> 1)];
         const pixels = new Uint8Array(width * height * 4);
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            const [x1, y1] = [Math.min(from.width - 1, x * 2 + 1), Math.min(from.height - 1, y * 2 + 1)];
-            const [x0, y0] = [Math.min(x * 2, x1), Math.min(y * 2, y1)];
-            for (let channel = 0; channel < 4; channel++) {
-              const [a, b, c, d] = [from.pixels[(y0 * from.width + x0) * 4 + channel], from.pixels[(y0 * from.width + x1) * 4 + channel],
-                from.pixels[(y1 * from.width + x0) * 4 + channel], from.pixels[(y1 * from.width + x1) * 4 + channel]];
-              pixels[(y * width + x) * 4 + channel] = color && channel < 3 ? codeOf((lightOf[a] + lightOf[b] + lightOf[c] + lightOf[d]) / 4) : Math.round((a + b + c + d) / 4);
+        const p = from.pixels, across = from.width === 1 ? 0 : 4, down = from.height === 1 ? 0 : from.width * 4;
+        for (let y = 0, out = 0; y < height; y++) {
+          for (let x = 0, a = y * from.width * 8; x < width; x++, a += 8, out += 4) {
+            const b = a + across, c = a + down, d = c + across;
+            if (color) {
+              pixels[out] = quarterLight(p[a], p[b], p[c], p[d]);
+              pixels[out + 1] = quarterLight(p[a + 1], p[b + 1], p[c + 1], p[d + 1]);
+              pixels[out + 2] = quarterLight(p[a + 2], p[b + 2], p[c + 2], p[d + 2]);
+              pixels[out + 3] = (p[a + 3] + p[b + 3] + p[c + 3] + p[d + 3] + 2) >> 2;
+            } else {
+              for (let k = 0; k < 4; k++) pixels[out + k] = (p[a + k] + p[b + k] + p[c + k] + p[d + k] + 2) >> 2;
             }
           }
         }

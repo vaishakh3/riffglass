@@ -128,3 +128,37 @@ for (const backend of ['webgl', 'webgpu']) test(backend + ' keeps linear reads s
   const pictures = await renderer.render(frames(get));
   verify(pictures.map(bytes => decodeStill(Buffer.from(bytes), width).pixels));
 });
+
+test('linear-light mipmaps preserve every transfer code, alpha and raw map value through the last level', () => {
+  // The scalar sRGB reference used before the integer-bin optimization.
+  const light = Float32Array.from({ length: 256 }, (_, n) =>
+    n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4);
+  const code = v => Math.round((v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055) * 255);
+  let seed = 187;
+  const noise = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) >>> 24;
+  for (const [width, height] of [[512, 512], [159, 243], [1, 65], [128, 1], [2, 2]]) {
+    const bytes = Uint8Array.from({ length: width * height * 4 }, noise);
+    if (width === 512) for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+      const i = (y * width + x) * 4;
+      bytes[i] = x & 1 ? y >> 1 : x >> 1;
+      bytes[i + 1] = y >> 1;
+    }
+    const image = { width, height, rgba: Buffer.from(bytes).toString('base64') };
+    for (const color of [true, false]) {
+      const levels = graphics.mipLevels(image, color);
+      assert.deepEqual(levels[0].pixels, bytes);
+      assert.equal(levels.at(-1).pixels.length, 4);
+      for (let i = 1; i < levels.length; i++) {
+        const level = levels[i], from = levels[i - 1], p = from.pixels;
+        const expected = new Uint8Array(level.width * level.height * 4);
+        for (let y = 0; y < level.height; y++) for (let x = 0; x < level.width; x++) for (let k = 0; k < 4; k++) {
+          const at = (dx, dy) => p[4 * (Math.min(2 * y + dy, from.height - 1) * from.width + Math.min(2 * x + dx, from.width - 1)) + k];
+          const a = at(0, 0), b = at(1, 0), c = at(0, 1), d = at(1, 1);
+          expected[(y * level.width + x) * 4 + k] = color && k < 3
+            ? code((light[a] + light[b] + light[c] + light[d]) * 0.25) : Math.round((a + b + c + d) / 4);
+        }
+        assert.deepEqual(level.pixels, expected, `${width}x${height}, color=${color}, level ${i}`);
+      }
+    }
+  }
+});
