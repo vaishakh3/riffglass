@@ -1,0 +1,344 @@
+// WGSL for the instanced stage. This factory is serialized with the
+// renderer. Keep color, shadow and BRDF equations paired with stage-gl.
+export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
+  lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  const common = `
+struct Lamp {
+  at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
+}
+struct Frame {
+  eye: vec4f, forward: vec4f, right: vec4f, up: vec4f, projection: vec4f,
+  toSun: vec4f, sun: vec4f, sky: vec4f, ground: vec4f, fog: vec4f, fogRange: vec4f,
+  lightX: vec4f, lightY: vec4f, area: array<vec4f, 3>, deep: vec4f,
+  lamps: array<Lamp, 8>,
+}
+@group(0) @binding(0) var<uniform> frame: Frame;
+struct Corner {
+  @location(0) position: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) tint: vec3f,
+  @location(3) surface: vec3f,
+  @location(4) glow: vec3f,
+  ${textured ? '@location(5) uv: vec2f,' : ''}
+  ${tangentData ? '@location(6) tangent: vec4f,' : ''}
+  ${channelData ? '@location(7) normalSurface: vec4f, @location(8) glowShade: vec4f,' : ''}
+  @location(9) origin: vec3f,
+  @location(10) yawScale: vec3f,
+  @location(11) spin: vec4f,
+}
+fn rotate(q: vec4f, r: vec3f, p: vec3f) -> vec3f {
+  let local = p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
+  return vec3f(r.x * local.x + r.y * local.z, local.y, r.x * local.z - r.y * local.x);
+}
+fn placed(v: Corner) -> vec3f {
+  return rotate(v.spin, v.yawScale, v.position) * v.yawScale.z + v.origin;
+}
+`;
+  if (shadow) return common + `
+@group(0) @binding(5) var<uniform> layer: vec4u;
+@vertex fn vs(v: Corner) -> @builtin(position) vec4f {
+  let area = frame.area[layer.x];
+  let delta = placed(v) - area.xyz;
+  let xy = vec2f(dot(delta, frame.lightX.xyz), -dot(delta, frame.lightY.xyz)) / area.w;
+  return vec4f(xy, 0.5 - dot(delta, frame.toSun.xyz) * 0.5 / frame.deep[layer.x], 1.0);
+}
+`;
+  const [paint, normals, surface, glow, shade] = maps;
+  const mapped = maps.map((present, i) => present ? `
+@group(1) @binding(${1 + 2 * i}) var image${i}: texture_2d<f32>;
+@group(1) @binding(${2 + 2 * i}) var read${i}: sampler;` : '').join('');
+  const sample = (i, uv) => `texel(image${i}, read${i}, ${uv})`;
+  return common + `
+struct Material {
+  controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
+  values: array<vec4f, 24>,
+}
+@group(0) @binding(1) var brdf: texture_2d<f32>;
+@group(0) @binding(2) var smoothRead: sampler;
+@group(0) @binding(3) var depths: texture_depth_2d_array;
+@group(0) @binding(4) var compareDepth: sampler_comparison;
+@group(1) @binding(0) var<uniform> material: Material;
+${mapped}
+${field}
+struct Varying {
+  @builtin(position) projected: vec4f,
+  @location(0) point: vec3f,
+  @location(1) @interpolate(perspective, centroid) covered: vec3f,
+  @location(2) normal: vec3f,
+  @location(3) @interpolate(flat) axis: vec3f,
+  @location(4) @interpolate(flat) base: vec4f,
+  @location(5) @interpolate(flat) surface: vec3f,
+  @location(6) @interpolate(flat) glow: vec3f,
+  @location(7) uv: vec2f,
+  @location(8) tangent: vec4f,
+  @location(9) normalSurface: vec4f,
+  @location(10) glowShade: vec4f,
+  @location(11) depth: f32,
+}
+fn linear(s: vec3f) -> vec3f {
+  return select(s / 12.92, pow((s + 0.055) / 1.055, vec3f(2.4)), s > vec3f(0.04045));
+}
+fn srgb(s: vec3f) -> vec3f {
+  return select(s * 12.92, 1.055 * pow(max(s, vec3f(0)), vec3f(1.0 / 2.4)) - 0.055, s > vec3f(0.0031308));
+}
+fn toneMap(c: vec3f) -> vec3f {
+  if (frame.sun.w == 1.0) {
+    let p = vec3f(dot(vec3f(0.59719, 0.35458, 0.04823), c), dot(vec3f(0.07600, 0.90834, 0.01566), c),
+      dot(vec3f(0.02840, 0.13383, 0.83777), c)) / 0.6;
+    let v = (p * (p + 0.0245786) - 0.000090537) / (p * (0.983729 * p + 0.432951) + 0.238081);
+    return saturate(vec3f(dot(vec3f(1.60475, -0.53108, -0.07367), v), dot(vec3f(-0.10208, 1.10813, -0.00605), v),
+      dot(vec3f(-0.00327, -0.07276, 1.07602), v)));
+  }
+  if (frame.sun.w == 2.0) {
+    let low = min(c.r, min(c.g, c.b));
+    let adjusted = c - select(0.04, low - 6.25 * low * low, low < 0.08);
+    let peak = max(adjusted.r, max(adjusted.g, adjusted.b));
+    if (peak < 0.76) { return adjusted; }
+    let reduced = 1.0 - 0.0576 / (peak - 0.52);
+    let gray = 1.0 - 1.0 / (0.15 * (peak - reduced) + 1.0);
+    return mix(adjusted * reduced / peak, vec3f(reduced), gray);
+  }
+  return c;
+}
+fn outputColor(c: vec3f, depth: f32) -> vec4f {
+  let f = frame.fogRange;
+  var amount = 0.0;
+  var result = c;
+  if (frame.fog.w > 0.0) {
+    let through = f.x * depth;
+    amount = 1.0 - exp(-through * through);
+    if (f.y > 0.0) { amount = saturate((depth - f.x) / (f.y - f.x)); }
+    if (f.z > 0.0) { amount = amount * amount * (3.0 - 2.0 * amount); }
+    if (frame.fog.w == 1.0) { result = mix(c, frame.fog.xyz, amount); }
+    if (frame.fog.w == 2.0) { result = linear(mix(srgb(c), frame.fog.xyz, amount)); }
+  }
+  var code = srgb(toneMap(result * frame.sky.w));
+  if (frame.fog.w == 3.0) { code = mix(code, frame.fog.xyz, amount); }
+  return vec4f(code, material.finish.y);
+}
+@vertex fn vs(v: Corner) -> Varying {
+  var o: Varying;
+  o.point = placed(v);
+  o.covered = o.point;
+  let n = rotate(v.spin, v.yawScale, v.normal);
+  o.normal = n;
+  o.axis = n;
+  o.surface = v.surface;
+  o.glow = v.glow;
+  o.base = vec4f(${lit ? 'select(linear(v.tint), v.glow, v.surface.x < 0.0)' : 'v.tint'},
+    0.48 + 0.48 * max(0.0, dot(n, vec3f(-0.34, 0.78, 0.49))));
+  ${textured ? 'o.uv = v.uv * material.layoutUv.xy;' : ''}
+  ${tangentData ? 'o.tangent = vec4f(rotate(v.spin, v.yawScale, v.tangent.xyz), v.tangent.w);' : ''}
+  ${channelData ? 'o.normalSurface = v.normalSurface; o.glowShade = v.glowShade;' : ''}
+  let delta = o.point - frame.eye.xyz;
+  let xy = vec2f(dot(delta, frame.right.xyz), dot(delta, frame.up.xyz)) * frame.projection.xy;
+  let depth = dot(delta, frame.forward.xyz);
+  o.depth = depth;
+  let near = 0.05;
+  let far = 50000.0;
+  if (frame.eye.w > 0.0) {
+    o.projected = vec4f(xy + frame.projection.zw * frame.projection.xy * depth, (depth - near) * far / (far - near), depth);
+  } else {
+    o.projected = vec4f(xy, (depth - near) / (far - near), 1.0);
+  }
+  return o;
+}
+// Both backends choose a mip for the short axis and up to eight taps
+// on the long one. Derivatives are evaluated before any divergent test.
+fn texel(image: texture_2d<f32>, texSampler: sampler, uv: vec2f) -> vec3f {
+  let sx = dpdx(uv);
+  let sy = dpdy(uv);
+  let size = vec2f(textureDimensions(image));
+  let px = sx * size;
+  let py = sy * size;
+  let across = dot(px, px);
+  let down = dot(py, py);
+  let wide = sqrt(max(across, down));
+  if (material.finish.x == 0.0 || wide <= 1.0) { return textureSampleLevel(image, texSampler, uv, 0.0).rgb; }
+  let ratio = min(8.0, wide / max(1e-6, sqrt(min(across, down))));
+  let level = max(0.0, log2(wide / ratio));
+  let taps = u32(ceil(ratio - 0.001));
+  let stretch = select(sy, sx, across >= down);
+  var sum = vec3f(0.0);
+  for (var j = 0u; j < taps; j++) {
+    let at = uv + stretch * ((f32(j) + 0.5) / f32(taps) - 0.5);
+    sum += textureSampleLevel(image, texSampler, at, level).rgb;
+  }
+  return sum / f32(taps);
+}
+fn mappedNormal(v: Varying, n: vec3f, uv: vec2f, relief: vec3f) -> vec3f {
+  let dx = dpdx(v.point);
+  let dy = dpdy(v.point);
+  let du = dpdx(uv);
+  let dv = dpdy(uv);
+  var tangent = cross(dy, n) * du.x + cross(n, dx) * dv.x;
+  var other = -cross(dy, n) * du.y - cross(n, dx) * dv.y;
+  if (dot(v.tangent.xyz, v.tangent.xyz) > 0.0) {
+    tangent = v.tangent.xyz - n * dot(n, v.tangent.xyz);
+    other = cross(n, tangent) * sign(v.tangent.w);
+  }
+  let size = max(dot(tangent, tangent), dot(other, other));
+  if (size < 1e-16) { return n; }
+  let bump = relief * 2.0 - 1.0;
+  return normalize((tangent * bump.x + other * bump.y) * inverseSqrt(size) * material.controls.w + n * bump.z);
+}
+
+fn shadow(point: vec3f, n: vec3f) -> f32 {
+  let size = frame.lightX.w;
+  let facing = abs(dot(n, frame.toSun.xyz));
+  let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6));
+  for (var i = 0; i < i32(frame.lightY.w); i++) {
+    let area = frame.area[i];
+    let delta = point + n * (area.w / size * 4.0) - area.xyz;
+    let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
+    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - steep * area.w / frame.deep[i] / size;
+    if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
+      // Four bilinear comparisons form an equally weighted 3 by 3 kernel.
+      let u = vec4f(cell - 1.0 / 6.0, cell + 7.0 / 6.0) / size;
+      return 0.25 * (textureSampleCompareLevel(depths, compareDepth, u.xy, i, reference) +
+        textureSampleCompareLevel(depths, compareDepth, u.zy, i, reference) +
+        textureSampleCompareLevel(depths, compareDepth, u.xw, i, reference) +
+        textureSampleCompareLevel(depths, compareDepth, u.zw, i, reference));
+    }
+    if (i + 1 == i32(frame.lightY.w)) {
+      var open = 0.0;
+      for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+          let at = cell + vec2f(f32(x), f32(y));
+          if (any(at < vec2f(0)) || any(at >= vec2f(size))) { open += 1.0; }
+          else { open += textureSampleCompareLevel(depths, compareDepth, (at + 0.5) / size, i, reference); }
+        }
+      }
+      return open / 9.0;
+    }
+  }
+  return 1.0;
+}
+
+fn fresnel(cosine: f32) -> f32 {
+  return exp2((-5.55473 * cosine - 6.98316) * cosine);
+}
+fn direct(n: vec3f, eye: vec3f, direction: vec3f, cosine: f32, view: f32, rough: f32, dull: vec3f, base: vec3f, regain: vec3f) -> vec3f {
+  let h = normalize(eye + direction);
+  let a2 = rough * rough * rough * rough;
+  let peak = max(0.0, dot(n, h));
+  let spread = peak * peak * (a2 - 1.0) + 1.0;
+  let g = 0.5 / max(1e-6, cosine * sqrt(a2 + (1.0 - a2) * view * view) + view * sqrt(a2 + (1.0 - a2) * cosine * cosine));
+  let edge = fresnel(max(0.0, dot(eye, h)));
+  let shine = base + (1.0 - base) * edge;
+  return dull * (0.96 - 0.96 * edge) + (a2 / (spread * spread) * g) * shine * regain;
+}
+fn sky(y: f32) -> vec3f {
+  return mix(frame.ground.xyz, frame.sky.xyz, saturate(0.5 + 0.5 * y));
+}
+fn reflectance(rough: f32, view: f32) -> vec2f {
+  return textureSampleLevel(brdf, smoothRead, vec2f(rough, view), 0.0).rg;
+}
+fn environment(ray: vec3f, n: vec3f, rough: f32) -> vec3f {
+  return sky(clamp(ray.y / max(rough, 0.05), -1.0, 1.0));
+}
+fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
+  let range = lamp.shape;
+  let t = distance / range.x;
+  let edge = max(0.0, 1.0 - t * t * t * t);
+  let fall = edge * edge / max(distance * distance, 0.01);
+  if (range.w <= 0.0) { return fall; }
+  let f = saturate((-dot(toward, lamp.toward.xyz) - range.y) / max(1e-6, range.z - range.y));
+  return fall * f * f * (3.0 - 2.0 * f);
+}
+
+@fragment fn fs(v: Varying) -> @location(0) vec4f {
+  let tex = ${paint ? 'linear(' + sample(0, 'v.uv') + ')' : 'vec3f(1.0)'};
+  if (!${lit}) {
+    let color = ${paint ? 'srgb(linear(v.base.xyz) * tex)' : 'v.base.xyz'};
+    ${faceted ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
+    let flatLight = 0.48 + 0.48 * max(0.0, dot(face, vec3f(-0.34, 0.78, 0.49)));`}
+    return vec4f(color * flatLight, material.finish.y);
+  }
+  let axis = normalize(v.normal);
+  let toEye = select(-frame.forward.xyz, normalize(frame.eye.xyz - v.point), frame.eye.w > 0.0);
+  var albedo = v.base.xyz * tex;
+  var factors = v.surface.xy;
+  var emission = v.glow;
+  ${field ? `let shading = fieldAt(u32(material.controls.z), v.uv, v.point, axis, dot(axis, toEye), frame.up.w, factors, emission, material.values);
+  albedo *= shading.color;
+  factors = shading.factors;
+  emission = shading.emission;` : ''}
+  let separate = material.layoutUv.w > 0.0;
+  ${normals ? `let normalUv = select(v.uv, v.normalSurface.xy, separate);
+  let relief = ${sample(1, 'normalUv * material.layoutUv.z')};
+  let n = mappedNormal(v, axis, normalUv, relief);` : 'let n = axis;'}
+  ${surface ? 'factors *= ' + sample(2, 'select(v.uv, v.normalSurface.zw, separate)') + '.bg;' : ''}
+  ${glow ? 'emission *= linear(' + sample(3, 'select(v.uv, v.glowShade.xy, separate)') + ');' : ''}
+  let seen = ${shade ? sample(4, 'select(v.uv, v.glowShade.zw, separate)') + '.r' : '1.0'};
+  let diffuse = sky(n.y) * seen;
+  let toSun = frame.toSun.xyz;
+  let facing = dot(n, toSun);
+  let outer = dot(axis, toSun);
+  let coat = material.controls.x;
+  var sunlit = 1.0;
+  let toView = transpose(mat3x3f(frame.right.xyz, frame.up.xyz, frame.forward.xyz));
+  let d = max(abs(toView * dpdx(axis)), abs(toView * dpdy(axis)));
+  let curve = max(d.x, max(d.y, d.z));
+  ${shadowed ? `var normal = v.axis;
+  ${faceted ? '' : `let geometric = cross(dpdx(v.point), dpdy(v.point));
+  if (dot(geometric, geometric) > 0.0) { normal = normalize(geometric) * select(1.0, -1.0, dot(geometric, normal) < 0.0); }`}
+  let edge = dot(normal, toSun);
+  if (edge > 0.0 && (facing > 0.0 || (coat > 0.0 && outer > 0.0))) {
+    sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal));
+  }` : ''}
+  let isMatte = ${matte ? 'true' : 'v.surface.x < 0.0'};
+  let view = max(1e-4, dot(n, toEye));
+  let coatView = max(1e-4, dot(axis, toEye));
+  let rough = min(1.0, max(factors.y, 0.045) + curve);
+  let coatRough = min(1.0, max(material.controls.y, 0.045) + curve);
+  let metal = factors.x;
+  let base = mix(vec3f(0.04), albedo, metal);
+  let dull = albedo * (1.0 - metal);
+  var regain = vec3f(1.0);
+  var result = vec3f(0.0);
+  var top = vec3f(0.0);
+  if (isMatte) {
+    result = albedo * (diffuse + frame.sun.rgb * (max(facing, 0.0) * sunlit));
+  } else {
+    let fit = reflectance(rough, view);
+    regain = 1.0 + base * (1.0 / (fit.x + fit.y) - 1.0);
+    let lost = 1.0 - fit.x - fit.y;
+    let start = vec4f(albedo, 0.04);
+    let once = start * fit.x + fit.y;
+    let mean = start + (1.0 - start) / 21.0;
+    let bounced = once + once * mean / (1.0 - lost * mean) * lost;
+    let shine = environment(reflect(-toEye, n), n, rough) * seen;
+    result = dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine + emission;
+    if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * frame.sun.rgb * (facing * sunlit); }
+    if (coat > 0.0) {
+      let fitted = reflectance(coatRough, coatView);
+      top = environment(reflect(-toEye, axis), axis, coatRough) * (0.04 * fitted.x + fitted.y) * seen;
+      if (outer > 0.0) {
+        top += direct(axis, toEye, toSun, outer, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * frame.sun.rgb * (outer * sunlit);
+      }
+    }
+  }
+  for (var i = 0; i < ${lamps}; i++) {
+    let lamp = frame.lamps[i];
+    let delta = lamp.at.xyz - v.point;
+    let lengthToLamp = max(1e-7, length(delta));
+    let toward = delta / lengthToLamp;
+    let cosine = dot(n, toward);
+    let front = dot(axis, toward);
+    let light = lamp.energy.rgb * attending(lamp, toward, lengthToLamp);
+    if (cosine > 0.0) {
+      if (isMatte) { result += albedo * light * cosine; }
+      else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain) * light * cosine; }
+    }
+    if (coat > 0.0 && front > 0.0) {
+      top += direct(axis, toEye, toward, front, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * light * front;
+    }
+  }
+  if (coat > 0.0) {
+    result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
+  }
+  return outputColor(result, v.depth);
+}
+`;
+}
