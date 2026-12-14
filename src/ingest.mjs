@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { pngPixels } from './png-input.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { audioRate, decodeMedia, maxSequenceFrames, mediaFormat, mediaLimit, mediaRate, mediaSeconds, sequencePattern, sequenceRate } from './media-format.mjs';
 import { hash, readProjectFile, fileInside, atomic } from './project.mjs';
@@ -48,8 +49,9 @@ function ff(command, args, maxBuffer, cwd) {
 
 // Decodes PNG or JPEG bytes to RGBA, scaled down to fit `limit` pixels a side. Returns nothing for another format.
 export function decodeStill(bytes, limit) {
-  let size;
+  let size, isPng = false;
   if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47 && bytes.readUInt32BE(12) === 0x49484452) {
+    isPng = true;
     size = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
   } else if (bytes.length >= 4 && bytes.readUInt16BE(0) === 0xffd8) {
     for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
@@ -64,11 +66,19 @@ export function decodeStill(bytes, limit) {
   if (!size || size.some(value => value < 1 || value > 16384)) return undefined;
   const shrink = Math.min(1, limit / Math.max(...size));
   const [width, height] = size.map(value => Math.max(1, Math.round(value * shrink)));
-  const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-xerror', '-threads', '1', '-noautorotate', '-i', 'pipe:0',
-    '-frames:v', '1', '-vf', `scale=${width}:${height}:flags=area`, '-pix_fmt', 'rgba', '-f', 'rawvideo', 'pipe:1'],
+  if (isPng && shrink === 1 && width * height <= 16 * 1024 * 1024) {
+    const pixels = pngPixels(bytes, width, height);
+    if (pixels) return { width, height, pixels };
+    if (pixels === null) return undefined;
+  }
+  const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-xerror', '-filter_threads', '1',
+    '-threads', '1', '-noautorotate', '-i', 'pipe:0',
+    '-frames:v', '1', '-vf', `scale=${width}:${height}:flags=area`, '-pix_fmt', 'rgba', '-threads:v', '1', '-f', 'rawvideo', 'pipe:1'],
   { input: bytes, maxBuffer: width * height * 4 + 1024, timeout: 60_000, windowsHide: true });
   if (result.error?.code === 'ENOENT') throw new Diagnostic('RG409', 'Reading the textures of a model requires ffmpeg on PATH.');
-  if (result.error || result.status !== 0 || result.stdout.length !== width * height * 4) return undefined;
+  if (result.error || result.signal) throw new Diagnostic('RG409', 'The model texture decoder did not finish.', undefined,
+    [result.error?.message ?? `ffmpeg stopped (${result.signal}).`]);
+  if (result.status !== 0 || result.stdout.length !== width * height * 4) return undefined;
   return { width, height, pixels: result.stdout };
 }
 

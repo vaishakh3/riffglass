@@ -514,6 +514,9 @@ export Tile to "tile.mp4" at 24fps
   const { declarations } = compile('read.rg', () => 'input model: Mesh = meshFile("tile.glb")');
   const readMesh = () => importGlb(bytes, undefined, image => decodeStill(image, 512), textureFromPixels);
   const all = core.createEvaluator([...declarations], { readMesh }).evaluate('read.rg#model');
+  for (const map of ['texture', 'normalMap', 'surfaceMap', 'glowMap', 'shadeMap']) {
+    assert.ok(all[0][map]?.id, `missing ${map} on re-import`);
+  }
   assert.equal(all[0].normalMap.id, from.normalMap.id);
   const picture = mesh => {
     const image = graphics.raster(208, 160);
