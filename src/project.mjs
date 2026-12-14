@@ -5,6 +5,7 @@ import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { compile, encodeProgram, reachable } from './compiler.mjs';
 import { coreTools, createCore } from './core.mjs';
+import { stageFiles } from './graphics.mjs';
 import { pathFiles } from './path-tracer.mjs';
 import { freezeSurfaces } from './freeze-surface.mjs';
 import { Diagnostic } from './diagnostic.mjs';
@@ -34,10 +35,10 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs'],
+  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', ...stageFiles],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
   Video: ['stage-take.mjs', 'game-input.mjs', 'artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'lens-depth.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    ...stageFiles, 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 

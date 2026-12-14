@@ -4,12 +4,13 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webPages } from '../src/web-package.mjs';
+import { stageFiles } from '../src/graphics.mjs';
 import { pathFiles } from '../src/path-tracer.mjs';
 import { coreTools } from '../src/core.mjs';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
 const engine = ['compiler', 'parser', 'messages', 'diagnostic', 'builtins', 'core', 'collision3d',
-  ...[...Object.keys(coreTools), ...pathFiles].map(name => name.slice(0, -4)), 'graphics', 'morph-stream', 'glb', 'freeze-surface', 'gltf-import', 'stage-gl', 'stage-gpu', 'stage-wgsl', 'wave-gpu', 'underwater', 'mist', 'thin-film', 'panels', 'panel-fit',
+  ...[...Object.keys(coreTools), ...pathFiles, ...stageFiles].map(name => name.slice(0, -4)), 'graphics', 'morph-stream', 'glb', 'freeze-surface', 'gltf-import',
   'web-package', 'chase', 'top', 'webgl-batch', 'player', 'authored-player', 'game-saves', 'web-audio', 'game-input', 'game-controls', 'game-title', 'game-audio', 'media-format'];
 const pages = webPages;
 

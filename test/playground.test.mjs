@@ -87,6 +87,22 @@ test('the built playground compiles, draws, reports problems and shares links in
     assert.ok(drawn > 0.01, `${name} drew on ${(drawn * 100).toFixed(2)}% of the picture.`);
   }
 
+  // The worker builds its own graphics helpers. Exercise both axes of
+  // the brushed highlight through the published page and its renderer.
+  const grain = async degrees => {
+    await page.fill('#source', `const centre = point3(0m, 0m, 0m)
+const brass = sphere(0.8m, 32).smooth().paint("#e3bb7a").material(1, 0.26).brushed(0.94, ${degrees}deg)
+const face = perspective(point3(0m, 0m, 3m), centre, 42deg)
+const world = scene3d([object3d("ball", brass, centre)], face, "#020204").lit(point3(1m, 2m, 4m))
+video Bronze { sequence [sceneShot(world, 1s)] }
+export Bronze to "bronze.mp4" at 24fps`);
+    await settled(process.env.CI ? 60_000 : 20_000);
+    const { drawn, sum } = await picture();
+    assert.ok(drawn > 0.03, 'The brushed sphere is visible.');
+    return sum;
+  };
+  assert.notEqual(await grain(0), await grain(90), 'The highlight turns with the grain.');
+
   // A game is the packaged page in a frame: it starts on a key, steps, and draws its scene.
   const game = page.frameLocator('#game');
   const playGame = async (text, name, key) => {

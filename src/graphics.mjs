@@ -1,5 +1,12 @@
 import { createMorphTargets } from './morph-stream.mjs';
 
+// The static playground and the game and film cache keys all depend
+// on these rendering modules, including shader factories.
+export const stageFiles = [
+  'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs',
+  'panel-fit.mjs', 'thin-film.mjs', 'anisotropy.mjs', 'wave-gpu.mjs',
+];
+
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
 export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist, brushing) {
