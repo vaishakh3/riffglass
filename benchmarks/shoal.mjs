@@ -120,7 +120,7 @@ const report = {
     [key, { bytes: Buffer.byteLength(bytes), gzip: gzipSync(bytes).length, sha256: hash(bytes) }])),
   moduleSHA256: Object.fromEntries([...routes].filter(([, [type]]) => type === 'text/javascript').map(([file, [, bytes]]) => [file, hash(bytes)])),
   indices, order, columns: ['submitMs', 'completeMs', 'triangles', 'draws', 'riffglassJointBytes', 'riffglassGeometryBytes'],
-  firstDraw, pictures, blocks, failures,
+  firstDraw, pictures, checks: [], blocks, failures,
 };
 const save = () => writeFileSync(join(out, 'shoal.json'), JSON.stringify(report, null, 2)
   .replace(/\[\n\s+(-?[\d.e+-]+(?:,\n\s+(?:[\d.e+-]+|null))+)\n\s*\]/g, (_, row) => '[' + row.replace(/\s+/g, '') + ']') + '\n');
@@ -160,7 +160,8 @@ function foreground(a, b) {
   return { pixels: end / 4, ...pictureDifference(left.subarray(0, end), right.subarray(0, end)) };
 }
 
-async function compare(page) {
+async function compare(page, block) {
+  const checks = [];
   const initial = {};
   for (const tick of morph ? [0, 32, 65, 99, 133] : [0, 31, 63, 93, 120]) {
     const { worst, corners, riffglass, three } = await page.evaluate(t => window.shoal.compare(t), tick);
@@ -177,20 +178,23 @@ async function compare(page) {
     }
     const [a, b] = picturesAt;
     const delta = pictureDifference(a, b);
-    if (!tick) {
+    if (!block && !tick) {
       const output = graphics.raster(2 * width, height);
       for (let y = 0; y < height; y++) for (const [i, pixels] of [b, a].entries()) {
         output.pixels.set(pixels.subarray(4 * y * width, 4 * (y + 1) * width), (2 * y + i) * width * 4);
       }
       writeFileSync(join(out, 'shoal.png'), png(output));
     }
-    pictures.push({ tick, worst, corners, ...delta, foreground: foreground(a, b), ...stats });
+    checks.push({ tick, worst, corners, ...delta, foreground: foreground(a, b), ...stats });
     console.log(tick, 'MAE', delta.meanRGB.toFixed(3), 'worst position', worst, 'm');
   }
   report.moves = ['riffglass', 'three'].every(key =>
-    new Set(pictures.map(p => p[key].pixelSHA256)).size === pictures.length &&
-    pictures.slice(1).every(p => p[key].leastChangedPixels > 0));
-  report.passed = report.moves && pictures.every(p => p.worst < 0.001 && p.corners && p.meanRGB <= 4);
+    new Set(checks.map(p => p[key].pixelSHA256)).size === checks.length &&
+    checks.slice(1).every(p => p[key].leastChangedPixels > 0));
+  report.passed = report.moves && checks.every(p => p.worst < 0.001 && p.corners && p.meanRGB <= 4);
+  if (!block) pictures.push(...checks);
+  report.checks.push({ block, maxMeanRGB: Math.max(...checks.map(p => p.meanRGB)), maxPosition: Math.max(...checks.map(p => p.worst)),
+    sha256: hash(JSON.stringify(checks.map(p => [p.riffglass.pixelSHA256, p.three.pixelSHA256]))) });
   assert.ok(report.passed, 'Picture or pose check failed. Timing withheld.');
 }
 async function run(block) {
@@ -229,8 +233,8 @@ async function run(block) {
     if (!block) {
       report.chromium = browser.version();
       report.profile = profile;
-      await compare(page);
     } else assert.deepEqual(report.profile, profile);
+    await compare(page, block);
     assert.deepEqual(failures, []);
     if (values.pictures || values.startup) return;
     const measure = (name, ticks) => page.evaluate(([name, ticks]) => window.shoal.measure(name, ticks), [name, ticks]);

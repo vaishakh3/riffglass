@@ -100,7 +100,7 @@ const report = { command: 'node benchmarks/court.mjs' + (values.webgpu ? ' --web
   host: platform(), cpu: cpus()[0].model, sourceSHA256: hash(source), fixtureSHA256: hash(packed), order,
   columns: ['submitMs', 'completeMs', 'colorTriangles', 'calls', 'visibleInstances', 'transformBytes', 'shadowCalls'],
   instances: layout.objects.length, parts: layout.objects.reduce((sum, item) => sum + layout.meshes[item.mesh].length, 0),
-  indices, pictures, blocks, failures };
+  indices, pictures, checks: [], blocks, failures };
 const film = values.film && filmBenchmark(report, source, out, Boolean(values.shuffled), hash);
 if (film) {
   report.command += ' --film' + (values.shuffled ? ' --shuffled' : '');
@@ -115,7 +115,8 @@ if (values['fixed-bias']) report.command += ' --fixed-bias ' + values['fixed-bia
 const save = () => writeFileSync(join(out, 'court.json'), JSON.stringify(report, null, 2)
   .replace(/\[\n\s+(-?[\d.e+-]+(?:,\n\s+-?[\d.e+-]+)+)\n\s*\]/g, (_, row) => '[' + row.replace(/\s+/g, '') + ']') + '\n');
 
-async function checkFrames(page) {
+async function checkFrames(page, block) {
+  const checks = [];
   for (const index of [0, 59, 119, 179, 239]) {
     const [a, b] = await Promise.all(['riffglass', 'three'].map(async name => {
       const { png, stats } = await page.evaluate(([name, index]) => window.court.picture(name, index), [name, index]);
@@ -128,8 +129,8 @@ async function checkFrames(page) {
     assert.equal(a.stats.triangles, b.stats.triangles);
     assert.ok(a.stats.visibleInstances > 0 && a.stats.culled >= 100);
     const errors = pictureDifference(a.pixels, b.pixels);
-    pictures.push({ index, ...errors, riffglass: { png: a.digest, ...a.stats }, three: { png: b.digest, ...b.stats } });
-    if (index === 0) {
+    checks.push({ index, ...errors, riffglass: { png: a.digest, ...a.stats }, three: { png: b.digest, ...b.stats } });
+    if (!block && index === 0) {
       const pair = graphics.raster(width * 2, height);
       for (const [column, frame] of [b, a].entries()) for (let y = 0; y < height; y++) {
         pair.pixels.set(frame.pixels.subarray(y * width * 4, (y + 1) * width * 4), (y * 2 + column) * width * 4);
@@ -138,7 +139,10 @@ async function checkFrames(page) {
     }
     console.log('Frame', index, 'MAE', errors.meanRGB.toFixed(3), 'p95', errors.p95MaxRGB);
   }
-  report.passed = pictures.every(item => item.meanRGB <= 4);
+  report.passed = checks.every(item => item.meanRGB <= 4);
+  if (!block) pictures.push(...checks);
+  report.checks.push({ block, maxMeanRGB: Math.max(...checks.map(p => p.meanRGB)),
+    sha256: hash(JSON.stringify(checks.map(p => [p.riffglass.png, p.three.png]))) });
   if (!values.pictures) assert.ok(report.passed, 'Picture comparison failed. Timing withheld.');
 }
 
@@ -170,8 +174,8 @@ async function run(block) {
     if (!block) {
       report.profile = profile;
       report.chromium = browser.version();
-      await checkFrames(page);
-    } else assert.deepEqual(profile, report.profile);
+    } else assert.deepEqual(report.profile, profile);
+    await checkFrames(page, block);
     assert.deepEqual(failures, []);
     if (values.pictures) return;
     const measure = (name, indices) => page.evaluate(([name, indices]) => window.court.measure(name, indices), [name, indices]);
