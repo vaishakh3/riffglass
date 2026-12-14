@@ -1321,23 +1321,35 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   // How the surface of water to see into gathers and spreads the sun's light below it: over the level rectangle the
   // water's parts cover, a grid of how fast the surface's slope changes from place to place (per meter; below 0
   // on a crest, which gathers light as a lens does), and the height of the water's top. Taken from the parts' smoothed
-  // normals (a size of 0 where they have none); an object turned about the upright axis is read as if it were not.
+  // normals (a size of 0 where they have none). The lens moves with its
+  // object. Reuse the slope grid across translations of the same mesh.
   const lenses = new WeakMap();
-  function waterLens(object) {
-    if (lenses.has(object.mesh)) return lenses.get(object.mesh);
+  function waterLens({ mesh, position, scale, yaw = 0 }) {
+    let stored = lenses.get(mesh);
+    if (!stored || scale !== stored.scale || yaw !== stored.yaw) {
+      stored = { scale, yaw, grid: lensGrid(mesh, scale, yaw) };
+      lenses.set(mesh, stored);
+    }
+    const { grid } = stored;
+    const top = grid.top + position[1];
+    return grid.size ? { ...grid, top, x: grid.x + position[0], z: grid.z + position[2] } : { top, size: 0 };
+  }
+  function lensGrid(mesh, scale, yaw) {
+    const c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180);
     const faces = [];
     let top = -Infinity;
     const low = [Infinity, Infinity];
     const high = [-Infinity, -Infinity];
-    for (const part of object.mesh) {
+    for (const part of mesh) {
       if (!part.mirror?.clear) continue;
-      top = Math.max(top, (part.center[1] + part.size[1] / 2) * object.scale + object.position[1]);
+      top = Math.max(top, (part.center[1] + part.size[1] / 2) * scale);
       if (part.normals?.length !== part.polygons?.length) continue;
       for (const [index, polygon] of part.polygons.entries()) {
         const corners = polygon.map(([x, , z], corner) => {
           const [nx, ny, nz] = part.normals[index][corner];
           const up = Math.max(ny, 0.05);
-          return [(x + part.center[0]) * object.scale + object.position[0], (z + part.center[2]) * object.scale + object.position[2], -nx / up, -nz / up];
+          const px = (x + part.center[0]) * scale, pz = (z + part.center[2]) * scale;
+          return [c * px + s * pz, c * pz - s * px, -(c * nx + s * nz) / up, -(c * nz - s * nx) / up];
         });
         for (const [x, z] of corners) {
           low[0] = Math.min(low[0], x); low[1] = Math.min(low[1], z);
@@ -1348,10 +1360,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     }
     const size = 128;
     const lens = { top, x: low[0], z: low[1], width: high[0] - low[0], depth: high[1] - low[1], size, values: new Float32Array(size * size) };
-    if (!(lens.width > 0 && lens.depth > 0)) {
-      lenses.set(object.mesh, { top, size: 0 });
-      return lenses.get(object.mesh);
-    }
+    if (!(lens.width > 0 && lens.depth > 0)) return { top, size: 0 };
     const counts = new Uint16Array(size * size);
     for (const corners of faces) {
       // The slope's flow out of the face over its area (Green's theorem), and the cells whose middles it covers.
@@ -1376,7 +1385,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
     }
     for (let index = 0; index < counts.length; index++) if (counts[index]) lens.values[index] /= counts[index];
-    lenses.set(object.mesh, lens);
     return lens;
   }
   // How many times the sun's light a point `deep` meters under that water receives: the light that reaches it

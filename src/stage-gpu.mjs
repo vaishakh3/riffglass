@@ -215,8 +215,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       pool = device.createTexture({ size: [targetWidth, targetHeight, layers], format: hdr, usage: render | sampled });
       poolDepth = device.createTexture({ size: [targetWidth, targetHeight], format: depth, usage: render });
     }
-    if (lens?.size && lens !== lastLens) queue.writeBuffer(curvature, 0, lens.values);
-    lastLens = lens;
+    if (lens?.size && lens.values !== lastLens) queue.writeBuffer(curvature, 0, lens.values);
+    lastLens = lens?.values;
   }
   let currentSky, sun, veilDepth, veilPass, frameGroup, lastShadows = [];
   function skyTexture(levels) {

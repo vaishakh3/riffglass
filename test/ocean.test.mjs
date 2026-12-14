@@ -312,6 +312,24 @@ export Sea to "sea.mp4" at 30fps
     worst = Math.max(worst, Math.abs(lens.values[row * 128 + column] + (2 * Math.PI / 6) ** 2 * middle[1]));
   }
   assert.ok(worst < 0.04, `The lens is off by ${worst} of 0.22 a meter`);
+  // A second placement shares the grid, but carries its own bounds.
+  const shifted = graphics.waterLens({ ...waved.objects[0], position: [15, -2, 6] });
+  assert.equal(shifted.values, lens.values);
+  assert.deepEqual([shifted.x, shifted.top, shifted.z], [lens.x + 13, lens.top - 3, lens.z + 6]);
+  // A quarter turn points +x along -z, while doubling every length
+  // halves the curvature. Compare occupied interior cells of the grid.
+  const turned = graphics.waterLens({ ...waved.objects[0], scale: 2, yaw: 90 });
+  assert.ok(Math.abs(turned.width - lens.depth * 2) < 1e-10);
+  assert.ok(Math.abs(turned.top - (lens.top * 2 - 1)) < 1e-10);
+  let matches = 0;
+  for (let y = 2; y < 126; y++) for (let x = 2; x < 126; x++) {
+    const a = lens.values[y * 128 + x], b = turned.values[(127 - x) * 128 + y];
+    if (Math.abs(a) > 0.05 && Math.abs(b) > 0.025) {
+      assert.ok(Math.abs(a - b * 2) < 1e-5);
+      matches++;
+    }
+  }
+  assert.ok(matches > 4000);
   // Still water has no lens, only a top (a flat part counts as a millimeter thick).
   assert.deepEqual(graphics.waterLens(scene('').objects[0]), { top: 1.0005, size: 0 });
   // Seen from above, the floor 2.5 m under the waves is striped: brighter under crests than under troughs.
