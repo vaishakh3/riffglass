@@ -65,6 +65,14 @@ export const builtins = {
   daylight: { params: [parameter('sunFrom', 'Point3'), parameter('turbidity', 'Float', 10), parameter('rayleigh', 'Float', 2), parameter('haze', 'Float', 0.005), parameter('clouds', 'Float', 0)], result: 'Texture', effect: 'texture-input' },
   skyFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   occlusion: { params: [parameter('mesh', 'Mesh'), parameter('size', 'Int', 64)], result: 'Texture', effect: 'texture-input' },
+  fieldValue: { params: [parameter('value', 'Float')], result: 'Field' },
+  fieldInput: { params: [parameter('name', 'String')], result: 'Field' },
+  colorField: { params: [parameter('hex', 'String')], result: 'ColorField' },
+  rgbField: { params: [parameter('red', 'Field'), parameter('green', 'Field'), parameter('blue', 'Field')], result: 'ColorField' },
+  noiseField: { params: [parameter('x', 'Field'), parameter('y', 'Field'), parameter('seed', 'Int', 0)], result: 'Field' },
+  surface: { params: [parameter('color', 'ColorField')], result: 'Surface' },
+  bakeSurface: { params: [parameter('surface', 'Surface'), parameter('size', 'Int', 256),
+    parameter('map', 'String', 'color'), parameter('time', 'Time', 0)], result: 'Texture', effect: 'texture-input' },
   checker: { params: [parameter('size', 'Int', 64), parameter('cells', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
   stripes: { params: [parameter('size', 'Int', 64), parameter('bands', 'Int', 8), parameter('first', 'String', '#ffffff'), parameter('second', 'String', '#20242c')], result: 'Texture', effect: 'texture-input' },
   bricks: { params: [parameter('size', 'Int', 128), parameter('rows', 'Int', 8), parameter('first', 'String', '#b5523b'), parameter('second', 'String', '#d8d2c4')], result: 'Texture', effect: 'texture-input' },
@@ -291,6 +299,28 @@ export const meshMethods = {
 
 export const methods = {
   Mesh: meshMethods,
+  Field: {
+    ...Object.fromEntries(['add', 'subtract', 'multiply', 'min', 'max'].map(name =>
+      [name, { params: [parameter('other', 'Field')], result: 'Field' }])),
+    ...Object.fromEntries(['abs', 'fract', 'wave', 'saturate', 'oneMinus'].map(name =>
+      [name, { params: [], result: 'Field' }])),
+    scale: { params: [parameter('factor', 'Float'), parameter('bias', 'Float', 0)], result: 'Field' },
+    smoothstep: { params: [parameter('low', 'Float', 0), parameter('high', 'Float', 1)], result: 'Field' },
+    power: { params: [parameter('exponent', 'Float')], result: 'Field' },
+    mix: { params: [parameter('other', 'Field'), parameter('amount', 'Field')], result: 'Field' },
+  },
+  ColorField: {
+    ...Object.fromEntries(['red', 'green', 'blue'].map(name => [name, { params: [], result: 'Field' }])),
+    add: { params: [parameter('other', 'ColorField')], result: 'ColorField' },
+    tint: { params: [parameter('other', 'ColorField')], result: 'ColorField' },
+    multiply: { params: [parameter('factor', 'Field')], result: 'ColorField' },
+    mix: { params: [parameter('other', 'ColorField'), parameter('amount', 'Field')], result: 'ColorField' },
+  },
+  Surface: {
+    withMetallic: { params: [parameter('amount', 'Field')], result: 'Surface' },
+    withRoughness: { params: [parameter('amount', 'Field')], result: 'Surface' },
+    withEmission: { params: [parameter('color', 'ColorField')], result: 'Surface' },
+  },
   HeightField: {
     mesh: { params: [], result: 'Mesh' },
     heightAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'Length' },

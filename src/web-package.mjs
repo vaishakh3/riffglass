@@ -83,6 +83,7 @@ export function packImage(image, deflate) {
 // The plan contains all branches, including input-dependent code that may only run
 // late in a game. Leave unlisted modules in the package by default.
 const operations = {
+  'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface'],
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],
   'simplify.mjs': ['simplify'],

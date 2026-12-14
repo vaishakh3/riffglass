@@ -1,4 +1,5 @@
 import { createCollision3d } from './collision3d.mjs';
+import * as fields from './fields.mjs';
 import * as loft from './loft.mjs';
 import * as rounding from './rounded-box.mjs';
 import * as csg from './csg.mjs';
@@ -11,17 +12,18 @@ import * as waving from './waves.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
-export const coreTools = { 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
   'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
   const collision = collisionFactory(fault);
+  const fieldTools = tools.createFields?.();
 
   function fraction(n, d = 1n) {
     if (d === 0n) fault('RG301', 'Division by zero.');
@@ -1682,6 +1684,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
           if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
           return texture;
         }
+        case 'fieldValue': return fieldTools.constant(a, loc);
+        case 'fieldInput': return fieldTools.input(a, loc);
+        case 'colorField': return fieldTools.color(meshColor(a, loc));
+        case 'rgbField': return [a, b, c];
+        case 'noiseField': return fieldTools.noise(a, b, c, loc);
+        case 'surface': return { color: a };
+        case 'bakeSurface': {
+          if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          const program = fieldTools.compile(a, loc);
+          const time = typeof d === 'number' ? d : asNumber(d);
+          const key = fieldTools.bakeKey(program, b, c, time, loc);
+          const texture = host.bakeTexture(key, b, () => fieldTools.bake(program, b, c, time), loc);
+          if (!texture) fault('RG304', 'This texture was not materialized for the target.', loc);
+          return texture;
+        }
         case 'checker': case 'stripes': case 'bricks': case 'noise': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
           const [count, seed, first, second, layers, ridged] = name === 'noise' ? [b, c, d, e, f, g] : [b, 0, c, d, 1, false];
@@ -2138,6 +2155,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
+      if (['Field', 'ColorField', 'Surface'].includes(node.target.type)) {
+        return fieldTools.operate(node.target.type, target, node.name, values, node.loc);
+      }
       if (node.target.type === 'CollisionWorld') {
         charge(target.colliders.length * (node.name === 'moveBox' ? 8 : 1), node.loc);
         if (node.name === 'simulate') {
@@ -3810,7 +3830,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
     };
   }
 
-  return { createEvaluator, soundRecipe, rotation, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, fieldTools, rotation, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
