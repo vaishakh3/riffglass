@@ -23,6 +23,7 @@ export const builtins = {
     parameter('z', 'Length'), parameter('width', 'Length'), parameter('height', 'Length'),
     parameter('x', 'Length', 0), parameter('y', 'Length', 0), parameter('exponent', 'Float', 2),
   ], result: 'Section' },
+  curve3d: { params: [parameter('points', 'List<Point3>'), parameter('closed', 'Bool', false)], result: 'Curve3D' },
   loft: { params: [parameter('sections', 'List<Section>'), parameter('sides', 'Int', 24), parameter('steps', 'Int', 1)], result: 'Mesh' },
   extrude: { params: [parameter('profile', 'List<Point2>'), parameter('depth', 'Length')], result: 'Mesh' },
   revolve: { params: [parameter('profile', 'List<Point2>'), parameter('sides', 'Int', 24)], result: 'Mesh' },
@@ -328,6 +329,15 @@ export const methods = {
     withRoughness: { params: [parameter('amount', 'Field')], result: 'Surface' },
     withEmission: { params: [parameter('color', 'ColorField')], result: 'Surface' },
   },
+  Curve3D: {
+    pointAt: { params: [parameter('fraction', 'Float'), parameter('byLength', 'Bool', true)], result: 'Point3' },
+    tangentAt: { params: [parameter('fraction', 'Float'), parameter('byLength', 'Bool', true)], result: 'Point3' },
+    tube: { params: [
+      parameter('radius', 'Length'), parameter('sides', 'Int', 8), parameter('steps', 'Int', 4),
+      parameter('taper', 'Float', 1), parameter('flatten', 'Float', 1),
+      parameter('twist', 'Angle', 0), parameter('roll', 'Angle', 0),
+    ], result: 'Mesh' },
+  },
   HeightField: {
     mesh: { params: [], result: 'Mesh' },
     heightAt: { params: [parameter('x', 'Length'), parameter('z', 'Length')], result: 'Length' },
@@ -499,6 +509,7 @@ export const collisionFields = {
     at: 'Point3', half: 'Point3', velocity: 'Point3', speed: 'Length', jump: 'Length', step: 'Length',
     grounded: 'Bool', contacts: 'List<String>', triggers: 'List<String>',
   },
+  Curve3D: { length: 'Length', closed: 'Bool' },
   HeightField: { width: 'Length', depth: 'Length', height: 'Length' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },

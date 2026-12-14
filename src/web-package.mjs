@@ -230,6 +230,7 @@ const operations = {
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],
   'simplify.mjs': ['simplify'],
+  'curves.mjs': ['curve3d', 'pointAt', 'tangentAt', 'tube'],
   'loft.mjs': ['loft'],
   'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],

@@ -1,5 +1,6 @@
 import { createCollision3d } from './collision3d.mjs';
 import * as fields from './fields.mjs';
+import * as curves from './curves.mjs';
 import * as loft from './loft.mjs';
 import * as rounding from './rounded-box.mjs';
 import * as csg from './csg.mjs';
@@ -15,17 +16,18 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
-  'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
+  'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
   const collision = collisionFactory(fault);
+  const curveTools = tools.createCurves?.(fault);
   const fieldTools = tools.createFields?.();
   let coordinateTools;
 
@@ -1609,6 +1611,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           if (!(f >= 1 && f <= 8)) fault('RG302', 'A section exponent must be from 1 to 8.', loc);
           return { z: a, width: b, height: c, x: d, y: e, exponent: f };
+        case 'curve3d':
+          charge(a.length * 8, loc);
+          return curveTools.build(a, b, loc);
         case 'loft': {
           if (a.length < 2 || a.length > 128 || a.some((section, i) => i && section.z - a[i - 1].z < 0.001 - 1e-10)) {
             fault('RG302', 'loft() needs 2 to 128 sections in increasing Z order, at least 0.001m apart.', loc);
@@ -2291,6 +2296,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
+      }
+      if (node.target.type === 'Curve3D') {
+        if (node.name !== 'tube') return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);
+        const { polygons, uvs } = curveTools.tube(target, values, charge, node.loc);
+        return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
       }
       if (node.target.type === 'HeightField') {
         if (node.name === 'heightAt') return heightAt(target, a, b);
