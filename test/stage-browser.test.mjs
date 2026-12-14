@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { decodeStill } from '../src/ingest.mjs';
 import { build } from '../src/jobs.mjs';
 import { loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -105,22 +106,26 @@ test('a packaged 3D game draws the shadow of a spot', { skip: !process.env.RIFFG
     // Nothing is pressed, so the stage stays in its starting state in both pages.
     await page.click('#menu-play');
     await page.waitForFunction(() => Number(document.querySelector('#ticks')?.textContent.replace(/\D/g, '')) >= 3);
-    const shot = (await page.locator('canvas').first().screenshot()).toString('base64');
-    shots.push(await page.evaluate(async shot => {
-      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), letter => letter.charCodeAt(0))], { type: 'image/png' }));
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
-      context.drawImage(image, 0, 0);
-      return [...context.getImageData(0, 0, image.width, image.height).data];
-    }, shot));
+    // Decode Playwright's original PNG once. Sending the decoded frame
+    // back as millions of JS numbers can dwarf the cost of rendering it.
+    const shot = await page.locator('canvas').first().screenshot();
+    const image = decodeStill(shot, 16384);
+    assert.ok(image?.width && image.height && image.pixels.length === image.width * image.height * 4);
+    shots.push(image);
     assert.deepEqual(errors, []);
     await page.close();
   }
   // Shadows only take light away, and take it from a visible share of the picture.
+  const [plain, shaded] = shots;
+  assert.deepEqual([plain.width, plain.height], [shaded.width, shaded.height]);
+  const count = plain.width * plain.height;
   let [darker, lighter] = [0, 0];
-  for (let i = 0; i < shots[0].length; i += 4) {
-    const change = shots[1][i] + shots[1][i + 1] + shots[1][i + 2] - shots[0][i] - shots[0][i + 1] - shots[0][i + 2];
+  for (let i = 0; i < plain.pixels.length; i += 4) {
+    const change = shaded.pixels[i] + shaded.pixels[i + 1] + shaded.pixels[i + 2]
+      - plain.pixels[i] - plain.pixels[i + 1] - plain.pixels[i + 2];
     if (change < -30) darker++;
     if (change > 6) lighter++;
   }
-  assert.ok(darker > shots[0].length / 4 / 200 && lighter === 0, `${darker} pixels darker and ${lighter} lighter of ${shots[0].length / 4}`);
+  assert.ok(darker > count / 200 && lighter === 0, `${darker} pixels darker and ${lighter} lighter of ${count}`);
+  t.diagnostic(`${darker} pixels darker of ${count}`);
 });
