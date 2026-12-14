@@ -63,3 +63,21 @@ test('Pelagic fin movement is continuous at the loop seam and spreads away from 
   const glide = stroke('glide', 4.8);
   assert.ok(cruise > 1.5 && glide > 0 && glide < cruise / 3);
 });
+
+test('Pelagic garden assets preserve their materials and eelgrass animation through GLB', async t => {
+  const { root, project } = fixture(t);
+  for (const [name, count] of [['Fan', 5124], ['Violet', 2160], ['TableCoral', 2016], ['Grass', 1872]]) {
+    const artifact = build(project, project.target(name));
+    const bytes = readFileSync(join(root, artifact.output));
+    const { issues, info } = await validator.validateBytes(bytes);
+    assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+    assert.equal(info.totalTriangleCount, count);
+    const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+    assert.equal(gltf.meshes[0].primitives.length, 1);
+    assert.equal(gltf.images.length, 1);
+    if (name === 'Grass') {
+      assert.equal(gltf.skins[0].joints.length, 4);
+      assert.equal(gltf.animations[0].name, 'sway');
+    }
+  }
+});

@@ -1,7 +1,12 @@
 use "manta.rg"
+use "reef.rg"
 
 input Manta: Mesh = ReefManta(6, 1)
 input Hero: Mesh = ReefManta()
+export Grass to "models/grass.glb"
+export TableCoral to "models/table.glb"
+export Fan to "models/fan.glb"
+export Violet to "models/sponges.glb"
 export Manta to "models/manta.glb"
 export Hero to "models/hero.glb"
 
@@ -24,3 +29,17 @@ video MantaStudy {
     ]
 }
 export MantaStudy to "manta.mp4" at 25fps
+
+const school = habitat().append(object3d("hero", Hero, point3(0m, -0.5m, 10m)).playing("cruise"))
+const vista = perspective(point3(0m, 1.43m, 16.58m), point3(0m, 0.25m, 6m), 53deg)
+const reef = lagoon(school, vista)
+const face = perspective(point3(-2.4m, 0.83m, 5.4m), point3(0m, -0.34m, 10m), 39deg)
+const sunward = perspective(point3(-0.92m, -3.37m, 12.74m), point3(0m, 0.63m, 9m), 52deg)
+const deep = perspective(point3(4.38m, -1.63m, 0.4m), point3(-0.16m, -0.13m, -18m), 57deg)
+video Reef { sequence [
+    sceneShot(reef, 2400ms),
+    sceneShot(reef, 2400ms).withView(face),
+    sceneShot(reef, 2400ms).withView(sunward),
+    sceneShot(reef, 2400ms).withView(deep)
+] }
+export Reef to "reef.mp4" at 25fps

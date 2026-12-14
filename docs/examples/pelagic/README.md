@@ -19,6 +19,10 @@ Set `RIFFGLASS_CHROME` to the path of Chrome for the browser renderer. Film deli
 | --- | --- | ---: | --- |
 | `build/models/manta.glb` | `ReefManta(6, 1)` | 1,452 | Groups and distant views |
 | `build/models/hero.glb` | `ReefManta()` | 11,296 | Close views of the wing tips, mouth and eyes |
+| `build/models/fan.glb` | `SeaFan()` | 5,124 | Branches grown along curves |
+| `build/models/sponges.glb` | `Sponges()` | 2,160 | Hollow tubes with a baked rim pattern |
+| `build/models/table.glb` | `Tables()` | 2,016 | Scalloped plates, deformed with a noise field |
+| `build/models/grass.glb` | `Eelgrass()` | 1,872 | Four-joint sway on a 4.8-second loop |
 
 The model spans 5.8 metres at rest. It faces −Z with +Y up. The origin lies near the middle of the body. Each GLB contains a 2.4 second `cruise` cycle and a quieter 4.8 second `glide`. `MantaStudy` shows the swimming animal from the front, above, below and behind. It lasts 9.6 seconds at 25 fps.
 
