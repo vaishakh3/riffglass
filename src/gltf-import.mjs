@@ -231,6 +231,21 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     const sampler = list(document.samplers)[drawn?.sampler];
     return drawn && (sampler?.wrapS ?? 10497) === 10497 && (sampler?.wrapT ?? 10497) === 10497;
   }
+  // One filter governs every image on a part. Only infer a filter for
+  // external assets if all mapped samplers explicitly agree on trilinear.
+  function sampling(material, references) {
+    const filter = material.extras?.riffglassFilter;
+    if (filter && Number.isInteger(filter.taps) && filter.taps > 0 && filter.taps <= 8 &&
+        typeof filter.linear === 'boolean') {
+      const { taps, linear } = filter;
+      return { soft: true, ...(taps !== 8 || linear ? { filter: { taps, linear } } : {}) };
+    }
+    if (references.length && references.every(reference => {
+      const sampler = list(document.samplers)[textures[reference.index]?.sampler];
+      return sampler?.magFilter === 9729 && sampler.minFilter === 9987;
+    })) return { soft: true, filter: { taps: 1, linear: true } };
+    return {};
+  }
   // An image of a material as a texture, decoded once per image.
   const decoded = new Map();
   function baseTexture(reference) {
@@ -769,11 +784,12 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             };
           }
         }
-        const signature = JSON.stringify([hex(base), placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
+        const filtering = sampling(material, references);
+        const signature = JSON.stringify([hex(base), filtering, placements, plain ? undefined : surface, texture?.id, repeat, opacity, surfaceMap?.id, normalMap?.id, normalMap && normalScale, normalMap && normalRepeat, glowMap?.id, shadeMap?.id]);
         if (same && same.signature !== signature) key = `${key}-${++same.next}`;
         if (!names.has(key)) names.set(key, { signature, next: 1 });
         for (let at = 0; at < polygons.length; at += partTriangles) {
-          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...(!plain && { material: surface }), ...(opacity && { opacity }),
+          parts.push({ polygons: polygons.slice(at, at + partTriangles), color: hex(base), key, ...filtering, ...(!plain && { material: surface }), ...(opacity && { opacity }),
             ...(uvs && { uvs: uvs.slice(at, at + partTriangles) }), ...(curved && { normals: leans.slice(at, at + partTriangles) }), ...(texture && { texture }), ...maps, ...((texture || Object.keys(maps).length) && repeat && { repeat }),
             ...(uvs1 && { uvs1: uvs1.slice(at, at + partTriangles) }), ...(Object.keys(placements).length && { placements }),
             ...(tangents && { tangents: tangents.slice(at, at + partTriangles) }),

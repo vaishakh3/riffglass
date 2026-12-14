@@ -77,7 +77,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   // repeatTextures() counts for the part being drawn: (u, v) are multiplied by them and the image wraps. Unset, the edge texel holds.
   let tiling;
   const wrapped = (value, size) => tiling ? (value % size + size) % size : Math.min(size - 1, Math.max(0, value));
-  function blendTexels(out, { width, height, pixels }, u, v) {
+  function blendTexels(out, { width, height, pixels }, u, v, light) {
     const [x, y] = [u * width - 0.5, v * height - 0.5];
     const [left, top] = [Math.floor(x), Math.floor(y)];
     const [fx, fy] = [x - left, y - top];
@@ -85,10 +85,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     const y0 = wrapped(top, height) * width, y1 = wrapped(top + 1, height) * width;
     const a = (y0 + x0) * 4, b = (y0 + x1) * 4, c = (y1 + x0) * 4, d = (y1 + x1) * 4;
     for (let channel = 0; channel < 3; channel++) {
-      out[channel] = (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
+      out[channel] = light
+        ? (linear[pixels[a + channel]] * (1 - fx) + linear[pixels[b + channel]] * fx) * (1 - fy)
+          + (linear[pixels[c + channel]] * (1 - fx) + linear[pixels[d + channel]] * fx) * fy
+        : (pixels[a + channel] * (1 - fx) + pixels[b + channel] * fx) * (1 - fy) + (pixels[c + channel] * (1 - fx) + pixels[d + channel] * fx) * fy;
     }
   }
-  function readTexel(out, map, pixels, u, v, soft, print = still, color = false) {
+  function readTexel(out, map, pixels, u, v, soft, print = still, color = false, light = false) {
     const lod = print[0];
     const { width, height } = map;
     if (tiling) [u, v] = [u * tiling[0], v * tiling[1]];
@@ -98,7 +101,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       return out;
     }
     if (!(lod > 0) && print[1] === 1) {
-      blendTexels(out, { width, height, pixels }, u, v);
+      blendTexels(out, { width, height, pixels }, u, v, light);
+      if (light) for (let i = 0; i < 3; i++) out[i] = srgb(out[i]);
       return out;
     }
     const levels = mipLevels(map, color);
@@ -111,23 +115,25 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     for (let tap = 0; tap < taps; tap++) {
       const along = (tap + 0.5) / taps - 0.5;
       const [tu, tv] = [u + print[2] * along, v + print[3] * along];
-      blendTexels(tapped, levels[below], tu, tv);
+      blendTexels(tapped, levels[below], tu, tv, light);
       if (level > below) {
-        blendTexels(blended, levels[below + 1], tu, tv);
+        blendTexels(blended, levels[below + 1], tu, tv, light);
         for (let channel = 0; channel < 3; channel++) tapped[channel] += (blended[channel] - tapped[channel]) * (level - below);
       }
       for (let channel = 0; channel < 3; channel++) out[channel] += tapped[channel] / taps;
     }
+    // Encode once, after blending colors across texels, mip levels and taps.
+    if (light) for (let i = 0; i < 3; i++) out[i] = srgb(out[i]);
     return out;
   }
   // How one picture pixel reads an image, from how (u, v) change across and down: the level whose texels match the
   // pixel's short side, and up to 8 reads along its long side. The result is shared, so use it before the next call.
-  function texelSpread(map, ux, vx, uy, vy) {
+  function texelSpread(map, ux, vx, uy, vy, limit = mostTaps) {
     if (tiling) [ux, vx, uy, vy] = [ux * tiling[0], vx * tiling[1], uy * tiling[0], vy * tiling[1]];
     const across = (ux * map.width) ** 2 + (vx * map.height) ** 2, down = (uy * map.width) ** 2 + (vy * map.height) ** 2;
     const long = Math.sqrt(Math.max(across, down));
     if (!(long > 1)) return still;
-    const ratio = Math.min(mostTaps, long / Math.max(1e-6, Math.sqrt(Math.min(across, down))));
+    const ratio = Math.min(limit, long / Math.max(1e-6, Math.sqrt(Math.min(across, down))));
     print[0] = Math.max(0, Math.log2(long / ratio));
     print[1] = Math.ceil(ratio - 1e-3);
     print[2] = across >= down ? ux : uy;
@@ -215,14 +221,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const tintCache = new Map();
-  function textureStyle(texture, tint, lighting, soft = false, repeat = undefined) {
+  function textureStyle(texture, tint, lighting, soft = false, repeat = undefined, filter) {
     if (!tintCache.has(tint)) {
       if (tintCache.size === 256) tintCache.delete(tintCache.keys().next().value);
       const rgb = rgba(tint);
       tintCache.set(tint, Uint8Array.from({ length: 768 }, (_, index) =>
         Math.round(srgb(linear[index % 256] * linear[rgb[index >> 8]]))));
     }
-    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture, repeat };
+    return { width: texture.width, height: texture.height, pixels: texturePixels(texture), tint: tintCache.get(tint), lighting, soft, texture, repeat, filter };
   }
 
   function faceUvs(kind, size, sides, index, normal, points) {
@@ -672,8 +678,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
             const u = (wa * a[3] + wb * b[3] + wc * c[3]) / divisor;
             const v = (wa * a[4] + wb * b[4] + wc * c[4]) / divisor;
             const lod = rates ? texelSpread(material, (rates[0][0] - u * rates[2][0]) / divisor, (rates[1][0] - v * rates[2][0]) / divisor,
-              (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor) : still;
-            readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true);
+              (rates[0][1] - u * rates[2][1]) / divisor, (rates[1][1] - v * rates[2][1]) / divisor, material.filter?.taps) : still;
+            readTexel(texel, material.texture, pixels, u, v, material.soft, lod, true, material.filter?.linear);
             const red = Math.min(255, Math.round(tint[Math.round(texel[0])] * lighting));
             const green = Math.min(255, Math.round(tint[256 + Math.round(texel[1])] * lighting));
             const blue = Math.min(255, Math.round(tint[512 + Math.round(texel[2])] * lighting));
@@ -768,7 +774,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         if (!points.length) continue;
         const lighting = 0.52 + 0.43 * Math.max(0, dot(normal, [-0.34, 0.78, -0.49])) + 0.11 * Math.max(normal[2], 0);
         items.push({ points, depth: points.reduce((sum, point) => sum + point[2], 0) / points.length,
-          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft, mapRepeat(part, 'texture')),
+          color: shade(tint ?? face.color, lighting), material: part.texture && textureStyle(part.texture, tint ?? face.color, lighting, part.soft, mapRepeat(part, 'texture'), part.filter),
         });
       }
     }
@@ -1390,8 +1396,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       const opacity = part.opacity ?? (glass ? 1 : undefined);
       if (!range || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
-        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
-        range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
+        || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.filter?.taps !== part.filter?.taps || range.filter?.linear !== part.filter?.linear
+        || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
+        range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), filter: part.filter, repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = opacity;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
@@ -1779,7 +1786,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
         const color = shade(face.color, light);
-        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft, mapRepeat(part, 'texture'));
+        const material = part.texture && textureStyle(part.texture, face.color, light, part.soft, mapRepeat(part, 'texture'), part.filter);
         if (part.opacity) (panes.get(object) ?? panes.set(object, []).get(object)).push([projected, color, material, part.opacity]);
         else for (let i = 1; i < projected.length - 1; i++) {
           surface.triangle(projected[0], projected[i], projected[i + 1], color, material);
@@ -1909,13 +1916,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         else {
           const x = neighborX * stride + stride - 2;
           const y = neighborY * stride + stride - 2;
-          lod = texelSpread(map, buffer[x] - u, buffer[x + 1] - v, buffer[y] - u, buffer[y + 1] - v);
+          lod = texelSpread(map, buffer[x] - u, buffer[x + 1] - v, buffer[y] - u, buffer[y + 1] - v, record.part.filter?.taps);
         }
       };
       let albedo = record.albedo;
       if (record.texture) {
         selectMap('texture', record.texture);
-        readTexel(texel, record.texture, record.pixels, u, v, record.part.soft, lod, true);
+        readTexel(texel, record.texture, record.pixels, u, v, record.part.soft, lod, true, record.part.filter?.linear);
         albedo = [0, 1, 2].map(channel => record.albedo[channel] * (record.part.soft ? toLinear(texel[channel]) : linear[texel[channel]]));
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
@@ -1968,7 +1975,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
       if (record.glowMap) {
         selectMap('glowMap', record.glowMap);
-        readTexel(texel, record.glowMap, record.glowPixels, u, v, record.part.soft, lod, true);
+        readTexel(texel, record.glowMap, record.glowPixels, u, v, record.part.soft, lod, true, record.part.filter?.linear);
         glow = glow.map((value, channel) => value * toLinear(texel[channel]));
       }
       // A shade map's red says how much of the sky a point sees; it dims sky light only, as glTF's occlusion does.
@@ -2981,7 +2988,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
 
   function sampleMap(out, map, u, v, part, name) {
     tiling = mapRepeat(part, name);
-    readTexel(out, map, texturePixels(map), u, v, part.soft);
+    const color = name === 'texture' || name === 'glowMap';
+    readTexel(out, map, texturePixels(map), u, v, part.soft, still, color, color && part.filter?.linear);
   }
 
   function rayTools(scene) {

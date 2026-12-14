@@ -418,12 +418,13 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     layouts.set(mask, result);
     return result;
   }
-  function storeImage(image, colorMap) {
-    const key = image.id + (colorMap ? ':color' : ':data');
+  function storeImage(image, colorMap, linearFilter) {
+    const decode = colorMap && linearFilter;
+    const key = image.id + (decode ? ':linear' : colorMap ? ':color' : ':data');
     let stored = textures.get(key);
     if (!stored) {
       const levels = graphics.mipLevels(image, colorMap);
-      const texture = device.createTexture({ size: [image.width, image.height], format: 'rgba8unorm',
+      const texture = device.createTexture({ size: [image.width, image.height], format: decode ? 'rgba8unorm-srgb' : 'rgba8unorm',
         mipLevelCount: levels.length, usage: upload });
       let bytes = 0;
       for (const [mipLevel, { width, height, pixels }] of levels.entries()) {
@@ -450,7 +451,9 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const bindingInfo = field?.bindings.get(fields);
     data.set([range.clearcoat ?? 0, range.clearcoatRoughness ?? 0.1, bindingInfo?.slot ?? 0, range.normalScale ?? 0]);
     data.set([...(placements ? [1, 1] : repeat ?? [1, 1]), range.normalRepeat ?? 1, placements ? 1 : 0], 4);
-    data.set([+range.soft, range.opacity ?? 1, 1 - (range.shadowOpacity ?? range.opacity ?? 1)], 8);
+    const linearFilter = Boolean(range.filter?.linear);
+    const isotropic = range.filter?.taps === 1;
+    data.set([range.soft ? range.filter?.taps ?? 8 : 0, range.opacity ?? 1, 1 - (range.shadowOpacity ?? range.opacity ?? 1)], 8);
     if (bindingInfo) data.set(bindingInfo.data, 16);
     const { glass } = range;
     if (glass) {
@@ -464,14 +467,14 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const images = [];
     for (const [i, present] of maps.entries()) if (present) {
       const slot = slots[i];
-      const stored = storeImage(range[slot], i === 0 || i === 3);
+      const stored = storeImage(range[slot], i === 0 || i === 3, linearFilter);
       images.push(stored);
       const coords = placements?.[slot];
       const wrap = Boolean((repeat && coords?.set !== 1) || coords?.wrap || (i === 1 && range.normalRepeat));
       entries.push(binding(i * 2 + 1, stored.view), binding(i * 2 + 2, samplers[drift && i === 1 ? 3 : +range.soft + 2 * +wrap]));
     }
     const group = device.createBindGroup({ layout, entries });
-    return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, glass: Boolean(glass),
+    return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, linearFilter, isotropic, glass: Boolean(glass),
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
@@ -559,12 +562,12 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const vertexLight = Boolean(light && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
     const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
-      Boolean(light), lamps, shadowed, localShadows, shadow, range?.mask, range?.field?.key].join();
+      Boolean(light), lamps, shadowed, localShadows, shadow, range?.mask, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, capture, mirror, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, field: range?.field?.source() });
+      const code = shader({ ...shape, capture, mirror, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',

@@ -2661,7 +2661,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return { ...part, key };
           });
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
-        case 'smoothTextures': return target.map(part => ({ ...part, soft: true }));
+        case 'smoothTextures': {
+          const taps = a ?? 8, space = b ?? 'srgb';
+          if (!Number.isInteger(taps) || taps < 1 || taps > 8 || (space !== 'srgb' && space !== 'linear')) {
+            fault('RG302', 'smoothTextures() takes 1–8 taps and a blend space of "srgb" or "linear".', node.loc);
+          }
+          const setting = taps !== 8 || space === 'linear' ? { filter: { taps, linear: space === 'linear' } } : {};
+          return target.map(({ filter, ...part }) => ({ ...part, soft: true, ...setting }));
+        }
         case 'repeatTextures': {
           const up = b === 0 ? a : b;
           if (![a, up].every(count => Number.isFinite(count) && count > 0 && count <= 64)) fault('RG302', 'repeatTextures() takes counts above 0 and up to 64.', node.loc);

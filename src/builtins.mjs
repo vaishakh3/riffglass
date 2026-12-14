@@ -288,7 +288,7 @@ export const meshMethods = {
   namedPart: { params: [parameter('key', 'String')], result: 'Mesh' },
   namespaceParts: { params: [parameter('prefix', 'String')], result: 'Mesh' },
   paintPart: { params: [parameter('key', 'String'), parameter('hex', 'String')], result: 'Mesh' },
-  smoothTextures: { params: [], result: 'Mesh' },
+  smoothTextures: { params: [parameter('anisotropy', 'Int', 8), parameter('space', 'String', 'srgb')], result: 'Mesh' },
   repeatTextures: { params: [parameter('across', 'Float'), parameter('up', 'Float', 0)], result: 'Mesh' },
   withTexture: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
   withNormalMap: { params: [parameter('texture', 'Texture'), parameter('strength', 'Float', 1), parameter('repeats', 'Float', 1)], result: 'Mesh' },

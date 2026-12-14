@@ -63,6 +63,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const mapped = part.texture ? `${surface}:${part.texture.id}` : part.uvs && !part.wrapped ? `${surface}:unwrapped` : surface;
       const group = (part.normalMap ? `${mapped}:normal:${part.normalMap.id}:${part.normalScale}:${part.normalRepeat ?? 1}` : mapped)
         + (part.tangents ? ':tangents' : '')
+        + (part.filter ? `:filter:${part.filter.taps}:${part.filter.linear}` : '')
         + (part.uvs1 ? ':secondary' : '')
         + (part.placements ? `:coordinates:${JSON.stringify(part.placements)}` : '')
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
@@ -70,6 +71,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
+        ...(part.filter && { filter: part.filter }),
         ...(part.uvs1 && { secondary: true }), ...(part.placements && { placements: part.placements }),
         color: part.color, ...(part.tangents && { storedBasis: true }), ...(part.key && { key: part.key }), ...(part.texture && { texture: part.texture }),
         ...(part.normalMap && { normalMap: part.normalMap, normalScale: part.normalScale, normalRepeat: part.normalRepeat }),
@@ -339,7 +341,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       })];
     }
 
-    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat,
+    for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, filter,
       material, unwrapped, storedBasis, opacity, placements, secondary } of groups) {
       const extras = key ? { extras: { riffglassPart: key } } : {};
       // The same image may have one sampler for its paint, another for
@@ -405,7 +407,12 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         ...(glowMap && { emissiveTexture: reference(glowMap, 'glowMap') }),
         ...(shadeMap && { occlusionTexture: reference(shadeMap, 'shadeMap') }),
         // A part with no material() is drawn plainly by Riffglass. The file must still name factors, so this says they were not authored.
-        ...((key || !material) && { extras: { ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }) } }),
+        ...((key || !material || soft) && { extras: {
+          ...(key && { riffglassPart: key }), ...(!material && { riffglassPlain: true }),
+          // glTF describes trilinear sampling but has no anisotropy limit or
+          // switch for interpolation of the encoded sRGB values.
+          ...(soft && { riffglassFilter: filter ?? { taps: 8, linear: false } }),
+        } }),
       };
       const signature = file.materialIds && JSON.stringify(description);
       let materialIndex = file.materialIds?.get(signature);

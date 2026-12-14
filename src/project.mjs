@@ -149,7 +149,10 @@ function validTangents({ tangents, polygons }) {
 }
 
 function validLayouts(part) {
-  const { uvs, uvs1, placements, repeat } = part;
+  const { uvs, uvs1, placements, repeat, filter, soft } = part;
+  if (soft !== undefined && typeof soft !== 'boolean') return false;
+  if (filter !== undefined && !(soft && filter && Object.keys(filter).sort().join() === 'linear,taps' &&
+      typeof filter.linear === 'boolean' && Number.isInteger(filter.taps) && filter.taps >= 1 && filter.taps <= 8)) return false;
   if (repeat !== undefined && !(Array.isArray(repeat) && repeat.length === 2 &&
       repeat.every(n => Number.isFinite(n) && n > 0 && n <= 64))) return false;
   if (uvs !== undefined && part.kind !== 'solid') return false;

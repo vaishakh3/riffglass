@@ -80,6 +80,8 @@ export interface SurfaceGroup {
   /** Image data shared by ID within this mesh. Repeat scale is already in uvs. */
   maps?: Partial<Record<MapSlot, MapImage>>;
   soft?: boolean;
+  /** With soft sampling, defaults to eight taps and interpolation of sRGB codes. Data maps stay linear. */
+  filter?: { taps: number; linear: boolean };
   repeat?: boolean;
   normalScale?: number;
   normalRepeat?: number;

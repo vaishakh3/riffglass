@@ -55,6 +55,7 @@ export function openProject(directory) {
         }
         if (!Object.keys(result).length) return;
         return { maps: result, soft: Boolean(group.soft), repeat: Boolean(group.repeat),
+          ...(group.filter && { filter: { ...group.filter } }),
           ...(group.normalMap && { normalScale: group.normalScale, normalRepeat: group.normalRepeat ?? 1 }) };
       }
       return {

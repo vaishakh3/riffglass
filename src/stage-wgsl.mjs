@@ -1,6 +1,6 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, skinned, maps = [], field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
@@ -135,7 +135,10 @@ ${veil ? `@fragment fn fs() -> @location(0) f32 { return surface.finish.z; }` : 
   const mapped = maps.map((present, i) => present ? `
 @group(1) @binding(${1 + 2 * i}) var image${i}: texture_2d<f32>;
 @group(1) @binding(${2 + 2 * i}) var read${i}: sampler;` : '').join('');
-  const sample = (i, uv) => `texel(image${i}, read${i}, ${uv})`;
+  const sample = (i, uv) => isotropic
+    ? `textureSampleGrad(image${i}, read${i}, ${uv}, dpdx(${uv}), dpdy(${uv})).rgb`
+    : `texel(image${i}, read${i}, ${uv}, material.finish.x)`;
+  const colorSample = (i, uv) => linearFilter ? sample(i, uv) : 'linear(' + sample(i, uv) + ')';
   const bindings = `
 struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
@@ -335,7 +338,7 @@ fn throughWater(v: Varying, n: vec3f, toEye: vec3f) -> vec4f {
   // software and WebGL renderers, with the image's first row at the bottom.
   const glints = drift ? `
 fn rippleAt(uv: vec2f) -> vec3f {
-  return texel(image1, read1, uv * vec2f(1.0, -1.0));
+  return texel(image1, read1, uv * vec2f(1.0, -1.0), 8.0);
 }
 fn drifted(v: Varying, axis: vec3f, toEye: vec3f, albedo: vec3f) -> vec3f {
   let time = frame.effects.z * material.glitter.w;
@@ -646,7 +649,7 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
 }
 // Both backends choose a mip for the short axis and up to eight taps
 // on the long one. Derivatives are evaluated before any divergent test.
-fn texel(image: texture_2d<f32>, texSampler: sampler, uv: vec2f) -> vec3f {
+fn texel(image: texture_2d<f32>, texSampler: sampler, uv: vec2f, anisotropy: f32) -> vec3f {
   let sx = dpdx(uv);
   let sy = dpdy(uv);
   let size = vec2f(textureDimensions(image));
@@ -655,8 +658,8 @@ fn texel(image: texture_2d<f32>, texSampler: sampler, uv: vec2f) -> vec3f {
   let across = dot(px, px);
   let down = dot(py, py);
   let wide = sqrt(max(across, down));
-  if (${drift ? '' : 'material.finish.x == 0.0 || '}wide <= 1.0) { return textureSampleLevel(image, texSampler, uv, 0.0).rgb; }
-  let ratio = min(8.0, wide / max(1e-6, sqrt(min(across, down))));
+  if (anisotropy == 0.0 || wide <= 1.0) { return textureSampleLevel(image, texSampler, uv, 0.0).rgb; }
+  let ratio = min(anisotropy, wide / max(1e-6, sqrt(min(across, down))));
   let level = max(0.0, log2(wide / ratio));
   let taps = u32(ceil(ratio - 0.001));
   let stretch = select(sy, sx, across >= down);
@@ -718,7 +721,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
 }
 
 @fragment fn fs(v: Varying) -> @location(0) vec4f {
-  let tex = ${paint ? 'linear(' + sample(0, 'v.uv') + ')' : 'vec3f(1.0)'};
+  let tex = ${paint ? colorSample(0, 'v.uv') : 'vec3f(1.0)'};
   if (!${lit}) {
     let color = ${paint ? 'srgb(linear(v.base.xyz) * tex)' : 'v.base.xyz'};
     ${faceted ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
@@ -739,7 +742,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let relief = ${sample(1, 'normalUv * material.layoutUv.z')};
   let n = mappedNormal(v, axis, normalUv, relief);` : 'let n = axis;'}
   ${surface ? 'factors *= ' + sample(2, 'select(v.uv, v.normalSurface.zw, separate)') + '.bg;' : ''}
-  ${glow ? 'emission *= linear(' + sample(3, 'select(v.uv, v.glowShade.xy, separate)') + ');' : ''}
+  ${glow ? 'emission *= ' + colorSample(3, 'select(v.uv, v.glowShade.xy, separate)') + ';' : ''}
   let seen = ${shade ? sample(4, 'select(v.uv, v.glowShade.zw, separate)') + '.r' : '1.0'};
   ${mirror ? `let beyond = throughWater(v, n, toEye);
   albedo *= 1.0 - beyond.a;` : ''}
