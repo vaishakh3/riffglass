@@ -64,3 +64,30 @@ for (const scene of ['court', 'school', 'moth']) for (const api of ['gl', 'gpu']
     }
   });
 }
+
+test('pose reports retain all six paired runs and independent checks of bounds and palette data', () => {
+  for (const kind of ['moth', 'rig']) {
+    const reports = ['even', 'stagger'].map(mode =>
+      JSON.parse(readFileSync(new URL(`../docs/benchmarks/pose-${kind}-${mode}.json`, import.meta.url))));
+    const [even, staggered] = reports;
+    assert.deepEqual(reports.map(row => row.phases), ['even', 'staggered']);
+    for (const key of ['currentSHA256', 'referenceSHA256', 'sourceSHA256']) assert.equal(even[key], staggered[key]);
+    for (const key of ['paletteSHA256', 'boundsSHA256']) {
+      assert.notEqual(even[key], staggered[key]);
+      for (const row of reports) assert.match(row[key], /^[\da-f]{64}$/);
+    }
+    for (const row of reports) {
+      assert.notEqual(row.currentSHA256, row.referenceSHA256);
+      assert.equal(row.joints, kind === 'moth' ? 0 : 17);
+      assert.deepEqual([row.frames, row.actors, row.blocks.length], [144, 72, 6]);
+      assert.deepEqual(row.order, ['current', 'reference', 'reference', 'current']);
+      for (const key of ['msPerFrame', 'cpuPerFrame', 'median', 'p95', 'p99']) {
+        const { riffglass, three, ratio, interval } = paired(row.blocks, run => run[key]);
+        const saved = row[key];
+        for (const [i, value] of [saved.current, saved.reference, saved.ratio, ...saved.interval].entries()) {
+          assert.ok(Math.abs(value - [riffglass, three, ratio, ...interval][i]) < 1e-9);
+        }
+      }
+    }
+  }
+});
