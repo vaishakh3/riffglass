@@ -1731,7 +1731,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'surface': return { color: a };
         case 'bakeSurface': {
           if (!host.bakeTexture) fault('RG304', 'This texture was not materialized for the target.', loc);
-          const program = fieldTools.compile(a, loc);
+          const program = fieldTools.compile(a, loc, true);
           const time = typeof d === 'number' ? d : asNumber(d);
           const key = fieldTools.bakeKey(program, b, c, time, loc);
           const texture = host.bakeTexture(key, b, () => fieldTools.bake(program, b, c, time), loc);

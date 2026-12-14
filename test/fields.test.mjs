@@ -118,6 +118,42 @@ test('validated programs forbid unknown instructions, forward references and vie
   assert.throws(() => tools.compile({ color: [x, x, x] }), { code: 'RG302', message: /96/ });
 });
 
+test('large UV patterns stay bake-only even after compilation and oversized programs are rejected', () => {
+  let u = tools.input('u');
+  for (let i = 0; i < 510; i++) u = tools.operate('Field', u, 'abs', []);
+  const surface = { color: [u, u, tools.input('v')] };
+  const graph = tools.compile(surface, undefined, true);
+  assert.equal(graph.code.length, 512);
+  assert.equal(tools.valid(graph), false);
+  assert.throws(() => tools.compile(surface), { code: 'RG302', message: /96/ });
+  assert.throws(() => tools.shader([graph], 'wgsl'), { code: 'RG302' });
+  assert.equal(tools.bake(graph, 16, 'color').length, 1024);
+  const next = { color: [...surface.color], roughness: tools.constant(0.3) };
+  assert.throws(() => tools.compile(next, undefined, true), { code: 'RG302', message: /512/ });
+  assert.throws(() => tools.bake({ ...graph, code: graph.code.concat([['abs', 0]]) }, 16, 'color'), { code: 'RG302' });
+});
+
+test('scanline bakes match the scalar VM in every channel, including clamping, powers and negative inputs', () => {
+  const graph = program(`surface(rgbField(
+      u.scale(-11, -0.21).fract().add(v).wave(),
+      v.subtract(u).abs().power(0.5).max(mist).min(fieldValue(0.79)),
+      u.multiply(v).scale(65000).scale(3).saturate()
+    )).withMetallic(band).withRoughness(factor.scale(3, -0.2))
+      .withEmission(colorField("#e2f012").multiply(mist.scale(3, -0.2)))`, head);
+  const sample = tools.sampler(graph);
+  const expected = { color: [], glow: [], surface: [] };
+  const encode = v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(v, 1) ** (1 / 2.4) - 0.055));
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const point = sample((x + 0.5) / 32, (y + 0.5) / 32, -0.172);
+    expected.color.push(...point.color.map(encode), 255);
+    expected.glow.push(...point.emission.map(encode), 255);
+    expected.surface.push(255, Math.round(point.roughness * 255), Math.round(point.metallic * 255), 255);
+  }
+  for (const [map, pixels] of Object.entries(expected)) {
+    assert.deepEqual(tools.bake(graph, 32, map, -0.172), Uint8Array.from(pixels));
+  }
+});
+
 test('surface bakes preserve linear color, packed material controls, time, and the glTF transfer functions', async t => {
   const root = fixture(t, baked);
   const project = loadProject(root);

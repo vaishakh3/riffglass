@@ -2,7 +2,7 @@
 // RGB. A Surface compiles to a compact, serializable instruction array.
 // This file runs unchanged inside a standalone browser game.
 export function createFields() {
-  const limit = 96;
+  const limit = 96, bakeLimit = 512;
   const inputs = ['u', 'v', 'x', 'y', 'z', 'nx', 'ny', 'nz', 'time', 'facing'];
   const arity = { abs: 1, fract: 1, wave: 1, smooth: 1, saturate: 1,
     add: 2, subtract: 2, multiply: 2, min: 2, max: 2, power: 2, noise: 3, mix: 3 };
@@ -63,17 +63,26 @@ export function createFields() {
   // Merge shared subexpressions by both identity and value. A repeated
   // expression such as a.add(a) never expands to a tree of copies.
   const programs = new WeakMap();
-  function compile(surface, loc) {
-    if (programs.has(surface)) return programs.get(surface);
+  function compile(surface, loc, baking = false) {
+    const max = baking ? bakeLimit : limit;
+    function tooLarge() {
+      fail(baking ? `A texture bake can use up to ${max} field instructions.` :
+        `A live surface can use up to ${max} field instructions. Use bakeSurface() for a larger UV pattern.`, loc);
+    }
+    const saved = programs.get(surface);
+    if (saved) {
+      if (saved.code.length > max) tooLarge();
+      return saved;
+    }
     const code = [], byKey = new Map(), byNode = new Map();
     function emit(node, level = 0) {
       if (!node) return -1;
       if (byNode.has(node)) return byNode.get(node);
-      if (level >= limit) fail(`A surface can use up to ${limit} field instructions.`, loc);
+      if (level >= max) tooLarge();
       const row = node.op === 'value' ? [node.op, node.args[0]] : [node.op, ...node.args.map(child => emit(child, level + 1))];
       const key = row.join(',');
       if (!byKey.has(key)) {
-        if (code.length >= limit) fail(`A surface can use up to ${limit} field instructions.`, loc);
+        if (code.length >= max) tooLarge();
         byKey.set(key, code.push(row) - 1);
       }
       byNode.set(node, byKey.get(key));
@@ -81,16 +90,17 @@ export function createFields() {
     }
     const out = [...surface.color, surface.metallic, surface.roughness, ...surface.emission ?? [null, null, null]].map(node => emit(node));
     const program = { code, out };
-    if (!valid(program)) fail('Emission fields can depend on UV, position and time. Keep normals and facing in the surface color or material controls.', loc);
+    if (!checked(program, max)) fail('Emission fields can depend on UV, position and time. Keep normals and facing in the surface color or material controls.', loc);
     programs.set(surface, program);
     return program;
   }
 
   // Files can come from another process. Check opcodes, arity, backward
   // references, constant bounds and result types before GPU compilation.
-  function valid(program) {
+  const valid = program => checked(program, limit);
+  function checked(program, max) {
     const { code, out } = program ?? {};
-    if (!Array.isArray(code) || !code.length || code.length > limit || !Array.isArray(out) || out.length !== 8) return false;
+    if (!Array.isArray(code) || !code.length || code.length > max || !Array.isArray(out) || out.length !== 8) return false;
     const dependent = [];
     for (let i = 0; i < code.length; i++) {
       const row = code[i];
@@ -209,19 +219,58 @@ export function createFields() {
     return 'baked/field-' + (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
   }
   const encoded = v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * clamp(v) ** (1 / 2.4) - 0.055));
-  function bake(program, size, map, time) {
-    const sample = sampler(program);
+  // Bake one scanline at a time, up to 512 × 1024 floats. Each
+  // instruction runs a tight contiguous loop, with a float store at
+  // every step just like sampler(). Reuse expressions independent of
+  // v for the entire image. No generated JS or extra GPU uniforms.
+  function bake(program, size, map, time = 0) {
+    if (!checked(program, bakeLimit) || !flat(program)) fail('Invalid texture field program.');
+    const { code, out } = program;
+    const data = code.map(() => new Float32Array(size));
+    const rows = [], varying = [];
+    for (const [i, [op, a, b, c]] of code.entries()) {
+      const x = data[a], y = data[b], z = data[c], dest = data[i];
+      varying[i] = op === 'v' || (op !== 'value' && !!(varying[a] || varying[b] || varying[c]));
+      if (varying[i]) rows.push(i);
+      // Keep the scalar and vector paths bit-identical, including
+      // saturation *before* storage and IEEE rounding to f32.
+      if (op === 'value') dest.fill(a);
+      else if (op === 'time') dest.fill(bounded(time));
+      else if (op === 'u') for (let j = 0; j < size; j++) dest[j] = (j + 0.5) / size;
+      else if (!varying[i]) run(op, dest, x, y, z);
+    }
+    function run(op, dest, x, y, z) {
+      switch (op) {
+        case 'abs': for (let j = 0; j < size; j++) dest[j] = Math.abs(x[j]); break;
+        case 'fract': for (let j = 0; j < size; j++) dest[j] = x[j] - Math.floor(x[j]); break;
+        case 'saturate': for (let j = 0; j < size; j++) dest[j] = clamp(x[j]); break;
+        case 'smooth': for (let j = 0; j < size; j++) dest[j] = smooth(clamp(x[j])); break;
+        case 'wave': for (let j = 0; j < size; j++) dest[j] = 0.5 + 0.5 * Math.sin((x[j] - Math.floor(x[j])) * 2 * Math.PI); break;
+        case 'power': for (let j = 0; j < size; j++) dest[j] = bounded(Math.max(0, x[j]) ** y[j]); break;
+        case 'add': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] + y[j]); break;
+        case 'subtract': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] - y[j]); break;
+        case 'multiply': for (let j = 0; j < size; j++) dest[j] = bounded(x[j] * y[j]); break;
+        case 'min': for (let j = 0; j < size; j++) dest[j] = Math.min(x[j], y[j]); break;
+        case 'max': for (let j = 0; j < size; j++) dest[j] = Math.max(x[j], y[j]); break;
+        case 'mix': for (let j = 0; j < size; j++) dest[j] = bounded(mix(x[j], y[j], clamp(z[j]))); break;
+        case 'noise': for (let j = 0; j < size; j++) dest[j] = valueNoise(x[j], y[j], z[j]); break;
+      }
+    }
     const pixels = new Uint8Array(4 * size * size);
+    const base = map === 'glow' ? 5 : 0;
     for (let row = 0, at = 0; row < size; row++) {
+      for (const i of rows) {
+        const [op, a, b, c] = code[i];
+        if (op === 'v') data[i].fill((row + 0.5) / size);
+        else run(op, data[i], data[a], data[b], data[c]);
+      }
       for (let col = 0; col < size; col++, at += 4) {
-        const value = sample((col + 0.5) / size, (row + 0.5) / size, time);
         if (map === 'surface') {
           pixels[at] = 255;
-          pixels[at + 1] = Math.round(255 * (value.roughness ?? 1));
-          pixels[at + 2] = Math.round(255 * (value.metallic ?? 1));
+          pixels[at + 1] = out[4] < 0 ? 255 : Math.round(255 * clamp(data[out[4]][col]));
+          pixels[at + 2] = out[3] < 0 ? 255 : Math.round(255 * clamp(data[out[3]][col]));
         } else {
-          const rgb = map === 'glow' ? value.emission : value.color;
-          for (let c = 0; c < 3; c++) pixels[at + c] = encoded(rgb[c]);
+          for (let c = 0; c < 3; c++) pixels[at + c] = encoded(clamp(data[out[base + c]][col]));
         }
         pixels[at + 3] = 255;
       }

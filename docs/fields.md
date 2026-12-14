@@ -53,7 +53,7 @@ The graph is evaluated on the visible surface in WebGL2, software and the path t
 - For arithmetic use `a.add(b)`, `.subtract(b)`, `.multiply(b)`, `.min(b)`, `.max(b)` with other fields, or `.scale(factor, bias = 0)` with plain numbers. `.oneMinus()` gives 1 − a. `.abs()` and `.fract()` take the absolute and fractional parts. `.power(exponent)` raises the nonnegative part to a constant in (0, 64].
 - `.saturate()` clamps to [0, 1]. `.smoothstep(low = 0, high = 1)` moves smoothly from 0 to 1 over two increasing edges. `.wave()` is ½ + ½ sin(2πa), one cycle per unit. `.mix(other, amount)` interpolates using a field clamped to [0, 1].
 - `colorField("#ff601c")` decodes sRGB. `rgbField(red, green, blue)` takes three linear fields. Colors support `.red()`, `.green()`, `.blue()`, `.add(color)`, `.tint(color)`, `.multiply(field)` and `.mix(color, amount)`. All mixing happens in linear light.
-- `surface(color)` accepts `.withMetallic(field)`, `.withRoughness(field)` and `.withEmission(color)`. Color, metalness and roughness clamp to [0, 1]. Emission may exceed 1. One program supports 96 distinct instructions including constants. Equal subexpressions share one slot. Intermediate computations are single precision, bounded to ±65504.
+- `surface(color)` accepts `.withMetallic(field)`, `.withRoughness(field)` and `.withEmission(color)`. Color, metalness and roughness clamp to [0, 1]. Emission may exceed 1. A live program supports 96 distinct instructions including constants. Equal subexpressions share one slot. Intermediate computations are single precision, bounded to ±65504.
 
 ## Automatic GLB export
 
@@ -65,7 +65,7 @@ A bake is a finite-resolution snapshot. Check the result at the intended camera 
 
 ## Explicit texture bakes
 
-`input picture: Texture = bakeSurface(look, size = 256, map = "color", time = 0s)` samples texel centers in a square of 16 to 1024 pixels per side, in powers of two. It accepts UV and time inputs. The project stores the bake in the offline game so it can run without source files. Use `relief(picture, strength)` for a tangent-space normal map.
+`input picture: Texture = bakeSurface(look, size = 256, map = "color", time = 0s)` samples texel centers in a square of 16 to 1024 pixels per side, in powers of two. It accepts UV and time inputs. A bake can use up to 512 distinct instructions. The evaluator computes one row at a time and reuses every result independent of v across the image. This gives patterns more room for details while keeping the 96-instruction limit on live shaders. Combine pieces of the same image with [`mesh.uvRegion()`](language.md). The project stores the bake in the offline game so it can run without source files. Use `relief(picture, strength)` for a tangent-space normal map.
 
 - `"color"` and `"glow"` encode the color and emission respectively as 8-bit sRGB. A glow map requires an emission expression. Values above 1 clip in the texture. To keep bright highlights divide the emission by your maximum before baking and use that maximum as the material's emissive strength.
 - `"surface"` writes linear roughness to green and metalness to blue. Unspecified channels are 1. Choose white paint and material factors of 1 to apply the maps at their full values.
