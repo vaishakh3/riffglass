@@ -147,3 +147,28 @@ test('custom MP4s retain stereo, BT.709, frame order and a linear black backdrop
   const observed = Array.from({ length: 4 }, (_, i) => bytes[i * 128 * 72 * 3 + 500]);
   for (const [index, expected] of [0, 125, 180, 255].entries()) assert.ok(Math.abs(observed[index] - expected) <= 5, observed.join(','));
 });
+
+test('MP4 delivery checks the PNG packets FFmpeg actually read and preserves the previous master', {
+  skip: !process.env.RIFFGLASS_MEDIA_TEST,
+}, async t => {
+  const { root, film, settings } = studio(t);
+  const options = { ...settings, shot: 'two', pngOnly: false };
+  const good = await film.deliverWith(options);
+  const old = [good.output, good.audio, good.manifest].map(path => [join(root, path), readFileSync(join(root, path))]);
+  const path = join(root, good.sequence, 'frame-000003.png');
+  const swapped = film.framePng(0, 128, 72);
+  assert.notDeepEqual(swapped, readFileSync(path));
+  for (const failure of ['swap', 'truncate', 'missing']) {
+    // Invalidate the delivery cache but let both pictures pass their initial checks.
+    await assert.rejects(film.deliverWith({ ...options, loudness: -18, progress({ completed, total, reused }) {
+      assert.ok(reused);
+      if (completed !== total) return;
+      if (failure === 'missing') rmSync(path);
+      else writeFileSync(path, failure === 'swap' ? swapped : swapped.subarray(0, 16));
+    } }), { code: 'RG407', ...(failure === 'swap' && { message: /Frame 3 changed/ }) });
+    for (const [name, contents] of old) assert.deepEqual(readFileSync(name), contents);
+    const restored = await film.deliverWith(options);
+    assert.equal(restored.reusedFrames, 1);
+    assert.equal(restored.reusedDelivery, true);
+  }
+});

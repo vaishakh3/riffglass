@@ -388,7 +388,7 @@ function renderJob(project, prepared, options, renderer) {
     return deliver(project, timeline, plan, fps,
       { ...info, ...(prepared.shot && { shot: prepared.shot, range: [first, last] }), layout, sampleRate: audioRate, sequence: folder, cacheKey },
       prepared.shot ? `${base}.${prepared.shot}` : base, framePath(0), options, prepared.subtitleStreams,
-      prepared.shot ? [first, last] : [0, details.frames]);
+      [first, last], digests);
   }
 
   const exposure = frameExposure(timeline, fps, details.quality);
@@ -628,7 +628,23 @@ export function exportSubtitles(project, item) {
   return { ...result, reusedDelivery: false };
 }
 
-function deliver(project, timeline, plan, fps, profile, base, firstFrame, options, subtitleStreams, [first, last]) {
+// The image2 reader can stop at a missing frame or read a valid replacement PNG
+// long after that frame passed its first check. Hash the actual compressed packets
+// in the same FFmpeg process, before installing the staged movie or mix.
+function checkEncoderInput(report, first, digests) {
+  let index = 0;
+  for (const [, digest] of report.matchAll(/^\s*0,.*?,\s*([a-f0-9]{64})\b/gm)) {
+    if (digests[index] !== digest) {
+      throw new Diagnostic('RG407', `Frame ${first + index} changed before encoding. Render again to recover the sequence.`);
+    }
+    index++;
+  }
+  if (index !== digests.length) {
+    throw new Diagnostic('RG407', `FFmpeg read ${index} of ${digests.length} frames. Check frame ${first + index} and render again.`);
+  }
+}
+
+function deliver(project, timeline, plan, fps, profile, base, firstFrame, options, subtitleStreams, [first, last], digests) {
   const audio = `${base}.wav`;
   const output = `${base}.mp4`;
   const manifest = `${base}.video.manifest.json`;
@@ -657,17 +673,18 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
       const temporary = `${filename}.${randomUUID()}.tmp.mp4`;
       staged.push({ temporary, filename });
       const result = spawnSync('ffmpeg', [
-        '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-        '-framerate', core.show(fps), '-start_number', String(first),
+        '-hide_banner', '-loglevel', 'error', '-xerror', '-nostdin', '-y',
+        '-framerate', core.show(fps), '-start_number', String(first), '-start_number_range', '1',
         // Stop reading pictures a quarter frame into the first one that belongs to the next shot; FFmpeg keeps a picture that ends by then.
-        ...(last - first === profile.frames ? [] : ['-t', ((last - first + 0.25) / core.asNumber(fps)).toFixed(6)]),
+        '-t', ((last - first + 0.25) / core.asNumber(fps)).toFixed(6),
         '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
         '-i', audioFile, '-vf', encodeColorFilter(profile.video.premultiply),
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
         '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart',
         ...(copyrightLine(plan.legal) ? ['-metadata', `copyright=${copyrightLine(plan.legal)}`] : []), temporary,
-      ], { encoding: 'utf8' });
+        '-map', '0:v:0', '-c:v', 'copy', '-frames:v', String(last - first), '-f', 'framehash', '-hash', 'sha256', 'pipe:1',
+      ], { encoding: 'utf8', maxBuffer: 1024 * 1024 + digests.length * 160 });
       if (result.error?.code === 'ENOENT') throw new Diagnostic('RG407', 'MP4 needs FFmpeg on PATH. Reuse the frames with render --png-only or install FFmpeg with libx264.');
       if (result.error || result.status !== 0) {
         const banner = spawnSync('ffmpeg', ['-hide_banner', '-version'], { encoding: 'utf8' }).stdout ?? '';
@@ -675,6 +692,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
           ? `This FFmpeg is ${ffmpegRelease(banner)}; MP4 delivery needs ${ffmpegMinimum.join('.')} or later. Install a newer one, or reuse the frames with render --png-only.`
           : 'FFmpeg could not encode the delivery.', undefined, [result.stderr?.trim() || result.error?.message || 'The encoder exited early.']);
       }
+      checkEncoderInput(result.stdout, first, digests);
       const encoded = fileMetadata(temporary);
       if (!encoded) throw new Diagnostic('RG407', 'The encoded MP4 changed before it could be delivered.');
       outputs.push([output.slice(6), encoded]);

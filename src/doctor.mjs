@@ -31,6 +31,8 @@ export async function doctor(directory = '.', { chrome, node = process.versions.
   else {
     const encoders = tool('ffmpeg', ['-hide_banner', '-encoders']).stdout ?? '';
     const lacking = [['libx264', /\blibx264\b/], ['aac', /^\s*A\S*\s+aac\s/m]].filter(([, pattern]) => !pattern.test(encoders)).map(([name]) => name);
+    const muxers = tool('ffmpeg', ['-hide_banner', '-muxers']).stdout ?? '';
+    if (!/\bframehash\b/.test(muxers)) lacking.push('the framehash muxer');
     const release = ffmpegRelease(ffmpeg.stdout);
     const old = release !== undefined && !least(release, ffmpegMinimum);
     const wanted = ffmpegMinimum.join('.');

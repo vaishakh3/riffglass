@@ -15,9 +15,10 @@ const fresh = t => {
 };
 const find = (report, name) => report.checks.find(check => check.name === name);
 // Stand-ins for ffmpeg and ffprobe on PATH.
-const tools = ({ ffmpeg = true, encoders = ' V..... libx264  H.264\n A....D aac  AAC\n', ffprobe = true, release = '7.1' } = {}) => (command, flags) => {
+const tools = ({ ffmpeg = true, muxers = '  E framehash Frame hash\n', encoders = ' V..... libx264  H.264\n A....D aac  AAC\n', ffprobe = true, release = '7.1' } = {}) => (command, flags) => {
   if (command === 'ffmpeg' && !ffmpeg) return { error: new Error('ENOENT') };
   if (command === 'ffprobe' && !ffprobe) return { error: new Error('ENOENT') };
+  if (flags.includes('-muxers')) return { status: 0, stdout: muxers };
   return { status: 0, stdout: flags.includes('-encoders') ? encoders : `${command} version ${release} Copyright (c) the developers\nbuilt with gcc` };
 };
 
@@ -50,6 +51,10 @@ test('doctor names each missing part, what it is needed for and how to add it, w
 
   const thin = await doctor(fresh(t), { tool: tools({ encoders: ' A....D aac  AAC\n' }), browser: false });
   assert.deepEqual([find(thin, 'ffmpeg').status, find(thin, 'ffmpeg').detail], ['missing', 'ffmpeg version 7.1, without libx264']);
+
+  const noHashes = await doctor(fresh(t), { tool: tools({ muxers: ' E mp4 MP4\n' }), browser: false });
+  assert.equal(find(noHashes, 'ffmpeg').status, 'missing');
+  assert.match(find(noHashes, 'ffmpeg').fix, /framehash muxer/);
 
   // FFmpeg 4.4 is the oldest that passes the media tests; an older one is named with what to install, and a build from git is not judged.
   const old = find(await doctor(fresh(t), { tool: tools({ release: '4.3.2-static https://example.test/' }), browser: false }), 'ffmpeg');
