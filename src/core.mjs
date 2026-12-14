@@ -2955,23 +2955,37 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withSpot':
         case 'withBloom':
         case 'graded': {
-          if (!target.light) fault('RG308', `${node.name}() needs a lit scene: call lit() first.`, node.loc);
+          const clip = node.target.type === 'Clip';
+          if (clip && target.kind !== 'scene3d' && !(target.kind === 'take' && target.take.format === 'riffglass.stage-take/1')) {
+            fault('RG305', 'Shot lighting needs a scene shot or a captured 3D game clip.', node.loc);
+          }
+          if (clip ? target.scene && !target.scene.light : !target.light) {
+            fault('RG308', `${node.name}() needs a lit scene: call lit() first.`, node.loc);
+          }
+          const light = clip ? target.lighting ?? {} : target.light;
+          const change = patch => clip ? { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc } :
+            { ...target, light: { ...light, ...patch } };
           if (node.name === 'withBloom') {
             if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
             if (!(b >= 0 && b <= 64)) fault('RG308', 'Bloom threshold must be between 0 and 64.', node.loc);
-            return { ...target, light: { ...target.light, bloom: { strength: a, threshold: b } } };
+            return change({ bloom: { strength: a, threshold: b } });
           }
           if (node.name === 'withLamp' || node.name === 'withSpot') {
             const spot = node.name === 'withSpot';
             const [color, strength, reachValue, angleValue, soft, shadows] = spot ? [c, d, e, f, g, h] : [b, c, d, 0, 0, e];
             const number = value => typeof value === 'number' ? value : asNumber(value);
             const reach = number(reachValue);
-            const lamps = target.light.lamps ?? [];
+            const lamps = light.lamps ?? [];
             if (lamps.length >= 8) fault('RG308', 'A scene holds at most 8 lamps and spots.', node.loc);
             if (!colorPattern.test(color)) fault('RG308', 'A lamp needs a six-digit hex color.', node.loc);
             if (!(strength >= 0 && strength <= 4096)) fault('RG308', 'Lamp strength must be between 0 and 4096.', node.loc);
             if (!(reach > 0 && reach <= 50_000)) fault('RG308', 'Lamp reach must be above 0m and at most 50000m.', node.loc);
             const lamp = { at: [a.x, a.y, a.z], color, strength, reach };
+            if (clip) {
+              const space = spot ? i : f;
+              if (!['world', 'camera', 'target'].includes(space)) fault('RG308', 'Choose lamp space "world", "camera" or "target".', node.loc);
+              if (space !== 'world') lamp.space = space;
+            }
             if (spot) {
               const aim = [b.x - a.x, b.y - a.y, b.z - a.z];
               const length = Math.hypot(...aim);
@@ -2993,11 +3007,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
                 lamp.shadows = shadows;
               }
             }
-            return { ...target, light: { ...target.light, lamps: [...lamps, lamp] } };
+            return change({ lamps: [...lamps, lamp] });
           }
           if (node.name === 'withShadows') {
             if (!(a >= 0 && a <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
-            return { ...target, light: { ...target.light, shadows: a } };
+            return change({ shadows: a });
           }
           if (node.name === 'withSkyImage') {
             if (!(b > 0 && b <= 16)) fault('RG308', 'A sky image needs a strength above 0 and up to 16.', node.loc);
@@ -3007,11 +3021,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             if (d > 0 && !c) fault('RG308', 'Only a shown sky image can be blurred.', node.loc);
             if (!(e >= 0 && e <= (a.rgbe !== undefined ? 4 : 16))) fault('RG308', 'A sky image is shown at a strength up to its limit as a light, or at 0 for the strength it lights with.', node.loc);
             if (e > 0 && !c) fault('RG308', 'Only a shown sky image has a strength it is shown at.', node.loc);
-            return { ...target, light: { ...target.light, image: { texture: a, strength: b, ...(c && { shown: true }), ...(d > 0 && { blur: d }), ...(e > 0 && e !== b && { shownAt: e }) } } };
+            return change({ image: { texture: a, strength: b, ...(c && { shown: true }), ...(d > 0 && { blur: d }), ...(e > 0 && e !== b && { shownAt: e }) } });
           }
           if (node.name === 'withGround') {
             if (!colorPattern.test(a)) fault('RG308', 'The ground needs a six-digit hex color.', node.loc);
-            return { ...target, light: { ...target.light, ground: a } };
+            return change({ ground: a });
           }
           if (node.name === 'underwater') {
             const [surface, visibility, scale] = [a, b, f].map(value => typeof value === 'number' ? value : asNumber(value));
@@ -3022,13 +3036,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             if (!(scale >= 0.1 && scale <= 10_000)) fault('RG308', 'Water light scale must be between 0.1m and 10000m.', node.loc);
             if (!(Math.abs(g) <= 16)) fault('RG308', 'Water speed must be between -16 and 16.', node.loc);
             const water = { surface, visibility, scatter: c, caustics: d, shafts: e, scale, speed: g };
-            return { ...target, light: { ...target.light, water } };
+            return change({ water });
           }
           if (node.name === 'withHaze') {
             if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);
             if (!(b > 0 && b <= 10)) fault('RG308', 'Haze density must be above 0 and at most 10 a meter.', node.loc);
             if (!['linear', 'srgb', 'display'].includes(c)) fault('RG308', 'Haze space must be "linear", "srgb" or "display".', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, density: b, ...(c !== 'linear' && { space: c }) } } };
+            return change({ fog: { color: a, density: b, ...(c !== 'linear' && { space: c }) } });
           }
           if (node.name === 'withFog') {
             const [start, end] = [b, c].map(value => typeof value === 'number' ? value : asNumber(value));
@@ -3036,12 +3050,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             if (!(start >= 0 && end > start && end <= 50_000)) fault('RG308', 'Fog needs 0m <= start < end <= 50000m.', node.loc);
             if (!['linear', 'srgb', 'display'].includes(d)) fault('RG308', 'Fog space must be "linear", "srgb" or "display".', node.loc);
             if (!['linear', 'smooth'].includes(e)) fault('RG308', 'Fog falloff must be "linear" or "smooth".', node.loc);
-            return { ...target, light: { ...target.light, fog: { color: a, start, end,
-              ...(d !== 'linear' && { space: d }), ...(e === 'smooth' && { falloff: e }) } } };
+            return change({ fog: { color: a, start, end,
+              ...(d !== 'linear' && { space: d }), ...(e === 'smooth' && { falloff: e }) } });
           }
           if (!(a > 0 && a <= 64)) fault('RG308', 'Exposure must be above 0 and at most 64.', node.loc);
           if (!['none', 'aces', 'neutral'].includes(b)) fault('RG308', 'Tone must be "none", "aces" or "neutral".', node.loc);
-          return { ...target, light: { ...target.light, exposure: a, tone: b } };
+          return change({ exposure: a, tone: b });
         }
         case 'rolled': return rolledView(target, a, node.loc);
         case 'tumbling': {
@@ -3705,6 +3719,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
     recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
     curveTools, easings, synthesizeSound: tools.synthesizeSound,
   });
   return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
@@ -3716,7 +3731,7 @@ function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
   recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
-  curveTools, easings, synthesizeSound,
+  curveTools, easings, cameraBasis, synthesizeSound,
 }) {
   return function timeline(clips) {
     const raceScenes = new WeakMap();
@@ -4073,6 +4088,36 @@ function createTimeline({
       return [view, background, poses, light];
     }
 
+    // Apply overrides after sampling the final tracked and rolled view.
+    // A lens exposure shares one physical light rig across its sub-apertures.
+    function shotLighting(clip, original, camera) {
+      if (!clip.lighting && !clip.shadowMaps) return original;
+      if (!original) {
+        if (clip.lighting) fault('RG305', 'Shot lighting requires a lit scene at each selected tick.', clip.lightingLoc);
+        return;
+      }
+      const light = { ...original, ...clip.lighting };
+      if (clip.shadowMaps) light.shadowMaps = clip.shadowMaps;
+      if (!clip.lighting?.lamps) return light;
+      const lamps = original.lamps?.slice() ?? [];
+      let axes;
+      for (const { space, ...lamp } of clip.lighting.lamps) {
+        if (space) {
+          axes ??= cameraBasis(camera);
+          const origin = space === 'camera' ? camera.eye : camera.target;
+          const rotate = ([x, y, z]) => axes.right.map((right, i) => x * right + y * axes.up[i] - z * axes.forward[i]);
+          lamp.at = rotate(lamp.at).map((value, i) => value + origin[i]);
+          if (lamp.toward) lamp.toward = rotate(lamp.toward);
+        }
+        lamps.push(lamp);
+      }
+      if (lamps.length > 8 || lamps.filter(lamp => lamp.shadows && lamp.toward).length > 4 ||
+          lamps.filter(lamp => lamp.shadows && !lamp.toward).length > 2) {
+        fault('RG308', 'A shot and its scene together can use eight lamps, with shadows from up to four spots and two point lights.', clip.lightingLoc);
+      }
+      return { ...light, lamps };
+    }
+
     function sampleLeaf({ clip, start }, time, cameraOnly = false, animated = false) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
@@ -4095,7 +4140,10 @@ function createTimeline({
         const camera = aimed(view, clip, place, sceneTime);
         if (cameraOnly) return camera;
         if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated, false, clip.selection);
-        if (clip.shadowMaps && sampled.light) sampled.light = { ...sampled.light, shadowMaps: clip.shadowMaps };
+        if (sampled.light && (clip.shadowMaps || clip.lighting)) {
+          sampled.light = shotLighting(clip, sampled.light, camera);
+          if (clip.lighting?.water) Object.assign(sampled, fieldClock(clip.scene.fields, asNumber(sceneTime), sampled.light));
+        }
         return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
@@ -4118,8 +4166,7 @@ function createTimeline({
       }
       if (take.format === 'riffglass.stage-take/1') {
         const [view, background, objects, recorded] = stageAt(clip, exact);
-        const light = clip.shadowMaps && recorded ? { ...recorded, shadowMaps: clip.shadowMaps } : recorded;
-        if (clip.tracing && !light) fault('RG305', 'The recorded 3D scene needs lit() at every frame used for path tracing.');
+        if (clip.tracing && !recorded) fault('RG305', 'The recorded 3D scene needs lit() at every frame used for path tracing.');
         const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
         const place = (name, back) => {
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
@@ -4127,6 +4174,7 @@ function createTimeline({
         };
         const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime);
         if (cameraOnly) return camera;
+        const light = shotLighting(clip, recorded, camera);
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
         const selected = clip.selection ? objects.filter(([id]) => visibleObject(clip.selection, id)) : objects;

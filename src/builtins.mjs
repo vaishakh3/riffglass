@@ -535,6 +535,14 @@ export const methods = {
   },
 };
 
+// Shots share scene lighting values. A film light can additionally follow
+// the final camera or the point at which it looks.
+for (const name of ['withShadows', 'withGround', 'withFog', 'withHaze', 'underwater', 'withBloom', 'graded', 'withLamp', 'withSpot']) {
+  const { params } = methods.Scene3D[name];
+  const lamp = name === 'withLamp' || name === 'withSpot';
+  methods.Clip[name] = { params: lamp ? [...params, parameter('space', 'String', 'world')] : params, result: 'Clip' };
+}
+
 export const collisionFields = {
   BoxMotion: {
     at: 'Point3', blockedX: 'Bool', blockedY: 'Bool', blockedZ: 'Bool', grounded: 'Bool',
