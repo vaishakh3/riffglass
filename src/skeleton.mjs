@@ -231,9 +231,12 @@ function fromRest([tx, ty, tz, x, y, z, w, sx, sy, sz]) {
   ];
 }
 
-function sampleTrack({ path, step, times, values }, time) {
+function sampleTrack({ path, step, cubic, times, values }, time) {
   const width = trackWidth[path];
-  const key = index => values.slice(index * width, index * width + width);
+  const key = index => {
+    const offset = (cubic ? 3 * index + 1 : index) * width;
+    return values.slice(offset, offset + width);
+  };
   if (time <= times[0]) return key(0);
   if (time >= times.at(-1)) return key(times.length - 1);
   let low = 0;
@@ -245,7 +248,19 @@ function sampleTrack({ path, step, times, values }, time) {
   const before = key(low);
   if (step || times[high] === times[low]) return before;
   const after = key(high);
-  const mix = (time - times[low]) / (times[high] - times[low]);
+  const span = times[high] - times[low];
+  const mix = (time - times[low]) / span;
+  if (cubic) {
+    // glTF stores derivatives per second. Cubic rotations interpolate
+    // all four components as written, including their signs, then normalize.
+    const a = mix * mix * (3 - 2 * mix);
+    const left = span * mix * (1 - mix) ** 2, right = span * mix * mix * (mix - 1);
+    const out = (3 * low + 2) * width, incoming = 3 * high * width;
+    const value = before.map((v, i) => v * (1 - a) + after[i] * a + left * values[out + i] + right * values[incoming + i]);
+    if (path !== 'rotation') return value;
+    const length = Math.hypot(...value);
+    return length ? value.map(v => v / length) : [0, 0, 0, 1];
+  }
   if (path !== 'rotation') return before.map((value, axis) => value + (after[axis] - value) * mix);
   return slerp(before, after, mix);
 }
@@ -337,8 +352,10 @@ export function rigProblem({ joints, rig, clips }) {
     for (const track of clip.tracks) {
       const width = trackWidth[track?.path];
       if (!width || !Number.isInteger(track.joint) || track.joint < 0 || track.joint >= count || typeof track.step !== 'boolean' ||
-          !Array.isArray(track.times) || !track.times.length || !finite(track.values, track.times.length * width) ||
-          !track.times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= track.times[at - 1]))) return 'A clip has an invalid track.';
+          !Array.isArray(track.times) || !track.times.length || (track.cubic !== undefined && typeof track.cubic !== 'boolean') ||
+          (track.cubic && (track.step || track.times.length < 2)) || !finite(track.values, track.times.length * width * (track.cubic ? 3 : 1)) ||
+          !track.times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || (track.cubic
+            ? time > track.times[at - 1] : time >= track.times[at - 1])))) return 'A clip has an invalid track.';
       if ((total += track.values.length) > rigValueLimit) return `The clips of a rig hold up to ${rigValueLimit} key values.`;
     }
   }

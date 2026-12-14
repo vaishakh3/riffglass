@@ -301,7 +301,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
             samplers: clip.tracks.map(track => ({
               input: accessor(Float32Array.from(track.times), 'SCALAR', 1, 5126, undefined, { min: [Math.fround(track.times[0])], max: [Math.fround(track.times.at(-1))] }),
               output: accessor(Float32Array.from(track.values), track.path === 'rotation' ? 'VEC4' : 'VEC3', track.path === 'rotation' ? 4 : 3, 5126),
-              interpolation: track.step ? 'STEP' : 'LINEAR',
+              interpolation: track.cubic ? 'CUBICSPLINE' : track.step ? 'STEP' : 'LINEAR',
             })),
             channels: clip.tracks.map((track, sampler) => ({ sampler, target: { node: track.joint + 2, path: track.path } })) }];
         }

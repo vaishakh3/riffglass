@@ -403,20 +403,22 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
         const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
         const width = path === 'rotation' ? 4 : 3;
-        let values = read(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? [5121, 5123, 5126] : [5126], 'animation values');
-        // A spline key is [in-tangent, value, out-tangent]; the values are kept and joined by straight lines.
-        if (mode === 'CUBICSPLINE') values = values.filter((_, at) => Math.floor(at / width) % 3 === 1);
-        if (!times.length || values.length !== times.length * width || !values.every(Number.isFinite) ||
-            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= times[at - 1]))) fail('A GLB animation has keys that do not match its times.');
+        const values = read(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? [5121, 5123, 5126] : [5126], 'animation values');
+        const cubic = mode === 'CUBICSPLINE';
+        const stride = width * (cubic ? 3 : 1);
+        if (times.length < (cubic ? 2 : 1) || values.length !== times.length * stride || !values.every(Number.isFinite) ||
+            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 ||
+              (cubic ? time > times[at - 1] : time >= times[at - 1])))) fail('A GLB animation has keys that do not match its times.');
         if (path === 'rotation') {
-          for (let at = 0; at < values.length; at += 4) {
+          // Derivatives can be zero and their lengths have meaning.
+          for (let at = cubic ? width : 0; at < values.length; at += stride) {
             const length = Math.hypot(values[at], values[at + 1], values[at + 2], values[at + 3]);
             if (!(length > 1e-6)) fail('A GLB animation has a rotation of zero length.');
             for (let part = 0; part < 4; part++) values[at + part] /= length;
           }
         }
         duration = Math.max(duration, times.at(-1));
-        tracks.push({ joint, path, step: mode === 'STEP', times, values });
+        tracks.push({ joint, path, step: mode === 'STEP', ...(cubic && { cubic }), times, values });
       }
       if (!tracks.length) continue;
       let name = typeof animation.name === 'string' ? animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';

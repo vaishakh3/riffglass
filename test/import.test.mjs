@@ -10,6 +10,7 @@ import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
 import { encodeGlb, graphics, meshBuffers } from '../src/artifacts.mjs';
 import { importGlb } from '../src/gltf-import.mjs';
+import { rigProblem } from '../src/skeleton.mjs';
 import { unpackDraco } from '../src/draco.mjs';
 import { createRequire } from 'node:module';
 
@@ -349,7 +350,7 @@ test('re-imports UV layouts and base-color textures, and scales a large image do
 // A bent strip written the way other tools write rigs: joints with rest rotations and scale, a turned holder node
 // above the root joint, inverse bind matrices that are not plain offsets, four weights a vertex, an unskinned
 // prop under a joint, and clips of translation, rotation and scale keys.
-function riggedStrip() {
+function riggedStrip(spline = false) {
   const f32 = values => Buffer.from(Float32Array.from(values).buffer);
   const chunks = [];
   const views = [];
@@ -420,6 +421,18 @@ function riggedStrip() {
       [1, 'rotation', [0, 2], [turn(1, 30), turn(1, 90)]],
     ]),
   ];
+  if (spline) {
+    const zero = [0, 0, 0], still = [0, 0, 0, 0];
+    document.animations.push(clip('arch', [
+      [3, 'rotation', [0, 0.3125, 1.75], [
+        still, turn(0, -15), [0.1, 0.4, -1, 0.2],
+        [1, -1, 0, 0.1], turn(1, 34), [0.5, 0.8, 1, -0.14],
+        [0, 0.2, -1, 0.35], turn(2, 215), still,
+      ], 'CUBICSPLINE'],
+      [2, 'translation', [0.125, 1.625], [zero, [0, 0.2, 0], [1.1, -1.7, 0], [0, 2, -0.3], [0.4, 0.3, -0.5], zero], 'CUBICSPLINE'],
+      [4, 'scale', [0, 1.5], [zero, [1, 1, 1], [0.8, 0, 1], [0, 1, -1], [1.5, 0.5, 2], zero], 'CUBICSPLINE'],
+    ]));
+  }
   document.bufferViews = views;
   document.accessors = accessors;
   document.buffers = [{ byteLength: length }];
@@ -504,6 +517,34 @@ test('imports a rig with its weights and clips and plays them to the shape Three
   assert.ok(result.furthest < 1e-5, `A re-exported vertex is ${result.furthest}m from every imported vertex.`);
   result = await playedGap(again, 'bend-over', times, time => played(again, 'bend-over', time));
   assert.ok(result.furthest < 1e-5, `A twice-imported vertex is ${result.furthest}m away.`);
+});
+
+test('GLB cubic joint curves keep signed derivatives, nonuniform time and rotation normalization through re-export', async t => {
+  const bytes = riggedStrip(true);
+  const mesh = imported(bytes);
+  const { skin } = mesh[0];
+  const curves = skin.clips.find(c => c.name === 'arch');
+  assert.ok(curves.tracks.every(track => track.cubic && !track.step));
+  assert.equal(curves.tracks[0].values.length, 36);
+  assert.equal(curves.tracks[0].values[8 + 2], -1);
+  const times = [0, 0.125, 0.175, 0.3125, 0.54, 0.88, 1.2, 1.51, 1.7, 1.75, 1.875, 2.4];
+  const again = Buffer.from(encodeGlb(meshBuffers(mesh), 'strip'));
+  const output = JSON.parse(again.subarray(20, 20 + again.readUInt32LE(12)));
+  const cubic = output.animations.find(a => a.name === 'arch');
+  assert.ok(cubic.samplers.every(s => s.interpolation === 'CUBICSPLINE'));
+  for (const sample of [bytes, again]) {
+    const { issues } = await validator.validateBytes(sample);
+    assert.equal(issues.numErrors, 0, JSON.stringify(issues.messages));
+    const { count, furthest } = await playedGap(sample, 'arch', times, time => played(bytes, 'arch', time));
+    assert.ok(count >= 40 * times.length);
+    t.diagnostic(`${sample === bytes ? 'source' : 're-exported'} maximum distance ${furthest} m`);
+    assert.ok(furthest < 1e-5);
+  }
+  for (const change of [{ cubic: 1 }, { cubic: false }, { step: true }, { times: [0, 0, 1] }, { values: curves.tracks[0].values.slice(1) }]) {
+    const invalid = structuredClone(skin);
+    Object.assign(invalid.clips.at(-1).tracks[0], change);
+    assert.match(rigProblem(invalid), /invalid track/);
+  }
 });
 
 test('mix two imported actions with different local channels as the Three.js mixer does', async t => {
