@@ -1721,6 +1721,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'roundUp': return Math.ceil(a) + 0;
         case 'sin': return Math.sin(a * Math.PI / 180);
         case 'cos': return Math.cos(a * Math.PI / 180);
+        case 'asin':
+        case 'acos':
+          if (!(a >= -1 && a <= 1)) fault('RG302', name + '() needs a number between -1 and 1.', loc);
+          return (name === 'asin' ? Math.asin(a) : Math.acos(a)) / radians;
+        case 'atan2': return a || b ? Math.atan2(a, b) / radians + 0 : 0;
+        case 'angleDelta': return signedAngle(signedAngle(b) - signedAngle(a));
         case 'lerp': return a + (b - a) * c;
         case 'smoothstep': { const t = Math.min(Math.max(a, 0), 1); return t * t * (3 - 2 * t); }
         case 'easeIn': { const t = Math.min(Math.max(a, 0), 1); return t * t * t; }
@@ -2298,6 +2304,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (node.name === 'moveBox') return collision.sweep(target, a, b, c, d, node.loc);
         if (node.name === 'overlapBox') return collision.overlap(target, a, b, c, d, node.loc);
         return collision.ray(target, a, b, c, d, node.loc);
+      }
+      if (node.target.type === 'Point3') {
+        const { x, y, z } = target;
+        const point = values => builtin('point3', values, node.loc);
+        if (node.name === 'scale') return point([x * a, y * a, z * a]);
+        if (node.name === 'rotated') return point(rotated(rotation(signedAngle(a), localTurn(signedAngle(b), signedAngle(c))), [x, y, z]));
+        if (node.name === 'add') return point([x + a.x, y + a.y, z + a.z]);
+        if (node.name === 'subtract') return point([x - a.x, y - a.y, z - a.z]);
+        const dx = a.x - x, dy = a.y - y, dz = a.z - z;
+        if (node.name === 'mix') return point([x + dx * b, y + dy * b, z + dz * b]);
+        if (node.name === 'distanceTo') return Math.hypot(dx, dy, dz);
+        // Negative Z is forward. The result can go straight into an object pose.
+        if (node.name === 'yawTo') return dx || dz ? signedAngle(Math.atan2(-dx, -dz) / radians) : 0;
+        return Math.atan2(dy, Math.hypot(dx, dz)) / radians + 0;
       }
       if (node.target.type === 'Curve3D') {
         if (node.name !== 'tube') return curveTools.sample(target, a, b, node.name === 'tangentAt', node.loc);

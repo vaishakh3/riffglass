@@ -498,3 +498,32 @@ test('== and != compare records, enums, lists, options and results all the way d
   // Order is still for numbers and quantities only.
   assert.throws(() => run('const Output = [1] < [2]'), { code: 'RG207' });
 });
+
+test('spatial math keeps units and aims the local -Z axis through every quadrant', () => {
+  const run = body => evaluate(`const a = point3(1m, 2m, 3m)
+const b = point3(4m, 6m, 3m)
+const Output = ${body}`);
+  assert.equal(run('a.distanceTo(b)'), 5);
+  assert.deepEqual(run('b.subtract(a).scale(2).add(a)'), { x: 7, y: 10, z: 3 });
+  assert.deepEqual(run('a.mix(b, 0.5)'), { x: 2.5, y: 4, z: 3 });
+  assert.equal(run('a.yawTo(b)'), -90);
+  assert.equal(run('a.pitchTo(a)'), 0);
+  assert.equal(run('a.yawTo(a)'), 0);
+  assert.equal(run('angleDelta(350deg, 10deg)'), 20);
+  assert.equal(run('angleDelta(25deg, 305deg)'), -80);
+  assert.equal(run('angleDelta(0deg, 180deg)'), -180);
+  assert.equal(run('atan2(0, 0)'), 0);
+  assert.equal(run('atan2(-1, -1)'), -135);
+  assert.ok(Math.abs(run('asin(0.5) + acos(0.5)') - 90) < 1e-10);
+  for (const x of [-1, 1, 4]) for (const y of [-3, 2, 7]) for (const z of [-2, 3, 6]) {
+    const p = `point3(${x}m, ${y}m, ${z}m)`;
+    const error = run(`a.add(point3(0m, 0m, -a.distanceTo(${p})).rotated(a.yawTo(${p}), a.pitchTo(${p}), 33deg)).distanceTo(${p})`);
+    assert.ok(error < 1e-12, String(error));
+  }
+  assert.throws(() => run('acos(1.01)'), { code: 'RG302' });
+  assert.throws(() => run('asin(-1.01)'), { code: 'RG302' });
+  assert.throws(() => run('a.scale(10000)'), { code: 'RG308' });
+  for (const call of ['a.add(1)', 'a.rotated(0)', 'angleDelta(1m, 2m)', 'atan2(1m, 0)']) {
+    assert.throws(() => run(call), { code: 'RG204' });
+  }
+});
