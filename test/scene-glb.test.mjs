@@ -616,3 +616,17 @@ export Test to "call.mp4" at 24fps`);
     assert.ok(await playback(root, bytes, from, end) < 0.00001);
   }
 });
+
+test('two unwrapped keys survive five clockwise turns, including a trimmed GLB in Three.js', async t => {
+  const source = rig.replace('-170deg, 0.5, pitch = 25deg)\n    ])',
+    '-1630deg, 0.5, pitch = 25deg)\n    ], rotation = "unwrapped")');
+  const root = fixture(t, source);
+  const shot = film(root);
+  for (let frame = 0; frame < 24; frame++) {
+    const spin = shot.sample(core.fraction(BigInt(frame), 24n)).objects.find(o => o.id === 'Sun');
+    assert.ok(Math.abs(spin.yaw - ((170 - 75 * frame) % 360 + 360) % 360) < 1e-9);
+  }
+  const bytes = openProject(root).film('Test').animationGlb(2, 23);
+  await valid(bytes);
+  assert.ok(await playback(root, bytes, 2, 23) < 1e-6);
+});

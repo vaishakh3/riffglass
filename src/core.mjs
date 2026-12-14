@@ -261,7 +261,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       fault('RG308', 'A scene pose needs a finite yaw and a uniform scale from 0.001 to 100.', loc);
     }
     if (!Number.isFinite(pitch) || !Number.isFinite(roll)) fault('RG308', 'A scene pose needs finite pitch and roll.', loc);
-    const pose = { position: [point.x, point.y, point.z], yaw: normalizedYaw(yaw), scale };
+    return orientedPose([point.x, point.y, point.z], yaw, scale, pitch, roll);
+  }
+  function orientedPose(position, yaw, scale, pitch, roll) {
+    const pose = { position, yaw: normalizedYaw(yaw), scale };
     if (pitch % 360 || roll % 360) pose.tilt = localTurn(signedAngle(pitch), signedAngle(roll));
     return pose;
   }
@@ -470,13 +473,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     let phase = asNumber(div(sub(time, before.time), sub(after.time, before.time)));
     if (node.easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
     const blend = (a, b) => a + (b - a) * phase;
+    const position = before.pose.position.map((value, axis) => blend(value, after.pose.position[axis]));
+    const scale = blend(before.pose.scale, after.pose.scale);
+    if (node.rotation === 'unwrapped') {
+      // Blend the authored channels first. Wrap only when producing the
+      // pose, so repeats, shutter samples and seeks see the same phase.
+      const angle = i => {
+        const start = before.angles[i], end = after.angles[i];
+        return Number.isFinite(end - start) ? blend(start, end) : start * (1 - phase) + end * phase;
+      };
+      return orientedPose(position, angle(0), scale, angle(1), angle(2));
+    }
     const yawDelta = ((after.pose.yaw - before.pose.yaw + 540) % 360) - 180;
     const yaw = normalizedYaw(before.pose.yaw + yawDelta * phase);
     const tilt = mixTilt(before.pose.yaw, before.pose.tilt, after.pose.yaw, after.pose.tilt, yaw, phase);
-    return {
-      position: before.pose.position.map((value, axis) => blend(value, after.pose.position[axis])),
-      yaw, scale: blend(before.pose.scale, after.pose.scale), ...(tilt && { tilt }),
-    };
+    return { position, yaw, scale, ...(tilt && { tilt }) };
   }
 
   // Bending leaves larger faces non-planar, so every face becomes triangles first.
@@ -2244,7 +2255,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'group3d': return transformNode(a, undefined, b, c, d, e, f, g, loc);
         case 'poseKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
-          return { time: a, pose: spatialPose(b, c, d, e, f, loc) };
+          // The normalized pose alone loses the number and direction of turns.
+          return { time: a, pose: spatialPose(b, c, d, e, f, loc), angles: [c, e, f] };
         case 'heightField': {
           if (!a.rgba) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
           return heightField(b, c, d, a.width, a.height, loc, () => a);
@@ -3187,7 +3199,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG308', 'A motion track needs 1–512 keys with increasing times.', node.loc);
           }
           if (!['linear', 'smooth'].includes(b)) fault('RG308', 'Motion easing must be "linear" or "smooth".', node.loc);
-          return { ...target, keys: a, easing: b };
+          if (c !== 'shortest' && c !== 'unwrapped') {
+            fault('RG308', 'Motion rotation must be "shortest" or "unwrapped".', node.loc);
+          }
+          return { ...target, keys: a, easing: b, rotation: c };
         case 'lit':
         case 'withLights':
         case 'withShadowMaps':

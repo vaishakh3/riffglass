@@ -186,3 +186,24 @@ test('offline WebGL receives rigid rotations for scene and take frames without r
     assert.ok(diff / (192 * 108 * 3) < 0.15, String(diff));
   }
 });
+
+test('unwrapped tracks carry a child through signed turns on all axes between shutter samples', t => {
+  const version = study.replace('92deg, 1.5, pitch = 115deg, roll = -127deg)\n])',
+    '812deg, 1.5, pitch = -605deg, roll = 593deg)\n], "smooth", rotation = "unwrapped")');
+  const { edits, record } = fixture(t, version);
+  record();
+  const { Model, Held } = edits();
+  for (const i of [5, 0, 43, 39, 17, 5, 6, 32, 22]) {
+    const time = i / 48;
+    const phase = time * time * (3 - 2 * time);
+    const root = q(75 - 680 * phase, 46 + 766 * phase, 170 + 423 * phase);
+    const expected = matrix([0, 0, 0], root, 1.1 + 0.4 * phase)
+      .multiply(matrix([1, 0, 0.3], q(35, -14, 8)))
+      .multiply(matrix([0.8, -0.15, 0], q(8, 22, -6), 0.72));
+    const child = get(at(Model, i, 48), 'arm');
+    near(new Vector3(...child.position), new Vector3().setFromMatrixPosition(expected));
+    if (i % 4 === 0) near(new Vector3(...get(at(Held, i, 48), 'arm').position), new Vector3(...child.position));
+  }
+  const bad = fixture(t, version.replace('"unwrapped"', '"wrapping"')).project;
+  assert.throws(() => bad.plan(bad.target('Model')), { code: 'RG308', message: /unwrapped/ });
+});
