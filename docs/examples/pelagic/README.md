@@ -30,4 +30,4 @@ The model spans 5.8 metres at rest. It faces −Z with +Y up. The origin lies ne
 
 ## Compare the renderers
 
-From the repository root run `npm run benchmark:shoal -- --pictures` to compare five poses against Three.js. Add `--instanced` for the single-draw baseline or `--webgpu` for WebGPU. The benchmark rejects a frozen actor, a missing draw, a corner displaced by 1 mm or more, or mean full-frame error over 4/255. See [the method](../../../benchmarks/shoal.mjs).
+From the repository root run `npm run benchmark:shoal -- --pictures` to compare five poses against Three.js. Add `--instanced` for the single-draw baseline or `--webgpu` for WebGPU. The benchmark rejects a frozen actor, a missing draw, a corner displaced by 1 mm or more, or mean full-frame error over 4/255. See [the method](../../../benchmarks/shoal.mjs) and [raw comparisons](../../benchmarks/README.md#animating-72-mantas-on-the-gpu).

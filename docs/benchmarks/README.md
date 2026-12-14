@@ -30,6 +30,34 @@ node benchmarks/pose-sampling.mjs --reference build/previous-skeleton.mjs
 
 [Raw results](pose-sampling.json) on a Linux AMD EPYC 7763 host with Node 24.22.3 show **0.758 vs 5.399 ms per frame**. The geometric mean of paired ratios was 0.140 with a 95% block bootstrap interval of [0.117, 0.175]. Process CPU cost fell from 6.274 to 0.946 ms per frame. The new code groups keys once, uses binary search and reuses parent indices. Each implementation produces the same 58,752-byte joint palette per frame. The other film render on this host was paused during measurement.
 
+### Animating 72 mantas on the GPU
+
+The [school benchmark](../../benchmarks/shoal.mjs) uses the same rest mesh and clip in three implementations. Each animal has its own clock. All 72 stay in view, so each frame must draw 104,544 triangles and show 72 distinct poses. The [Three.js control](../../benchmarks/shoal-three.mjs) loads a validated GLB and samples each cloned rig with `AnimationMixer`. Stock draws 72 skinned meshes. The instanced version uploads one matrix atlas to `InstancedMesh` and uses a joint texture on WebGL2 or a TSL storage buffer on WebGPU. It keeps the standard material lighting. [Riffglass](../../benchmarks/shoal-page.mjs) evaluates the compiled model and uses the game stage directly. It sends 58,752 bytes of affine joint matrices, no geometry and one draw per measured frame. Three's WebGPU renderer also uses a final screen pass.
+
+Reproduce at `64f79eb` with `npm ci` and Chrome set in `RIFFGLASS_CHROME`. Use `--gpu` for a separate hardware run and check the adapter names in the report.
+
+```sh
+node benchmarks/shoal.mjs --frames 30 --blocks 6 --out build/gl-stock
+node benchmarks/shoal.mjs --frames 30 --blocks 6 --instanced --out build/gl-batch
+node benchmarks/shoal.mjs --frames 30 --blocks 6 --webgpu --out build/gpu-stock
+node benchmarks/shoal.mjs --frames 30 --blocks 6 --webgpu --instanced --out build/gpu-batch
+```
+
+Chrome 159.0.8154.6 used **SwiftShader software rendering** on Linux at 640 × 360 with four-sample antialiasing. The other render on this host was paused. Each row uses six fresh browser processes. After warmup each ran Riffglass, Three, Three, Riffglass for 30 full frames apiece. Times include the scene and animation update through `readPixels` on WebGL2 or `onSubmittedWorkDone` on WebGPU. Compare only within a row. Each pair is Riffglass / Three.js r187 in ms. Ratios use the geometric mean and 95% bootstrap interval over paired blocks. The linked files include every sample, image hashes, load times, shader module hashes and both renderer profiles.
+
+| Control and raw samples | Median | Ratio [95%] | p95 | Ratio [95%] | p99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [WebGL2 stock](shoal-gl-stock.json) | 95.07 / 101.55 | 0.936 [0.905, 0.971] | 128.66 / 136.88 | 0.940 [0.882, 1.017] | 148.00 / 153.54 |
+| [WebGL2 instanced](shoal-gl-batch.json) | 88.16 / 92.14 | 0.957 [0.924, 0.994] | 116.87 / 123.17 | 0.949 [0.839, 1.079] | 140.00 / 139.82 |
+| [WebGPU stock](shoal-gpu-stock.json) | 110.50 / 151.56 | 0.729 [0.709, 0.754] | 142.44 / 192.54 | 0.740 [0.681, 0.801] | 156.04 / 210.75 |
+| [WebGPU instanced](shoal-gpu-batch.json) | 110.43 / 140.93 | 0.784 [0.728, 0.847] | 150.98 / 184.56 | 0.818 [0.694, 0.978] | 163.33 / 207.85 |
+
+Both WebGPU medians clear the 10% target across their intervals. Only stock WebGPU clears it at p95 across the interval. WebGL2 misses. In particular, WebGL2 submission alone takes **1.62 / 1.19 ms median and 7.53 / 2.24 ms p95** against the instanced control. WebGPU submission takes 1.61 / 1.98 ms and 4.43 / 4.21 ms against its instanced control. Neither renderer meets 60 Hz here. These results cannot establish hardware performance.
+
+Loading also needs work. The compiled JSON with baked textures is 479,098 bytes gzipped against a 402,733-byte GLB. With those assets already fetched, median WebGL2 model creation in the instanced run took 68.03 / 21.71 ms, setting up copies took 0.31 / 22.83 ms and completing the first draw took 290.66 / 190.97 ms. The WebGPU equivalents were 71.16 / 19.89, 0.31 / 27.70 and 445.84 / 498.30 ms. These measurements exclude navigation, import and device setup.
+
+Five poses per run check 34,848 deformed corners apiece against the Three.js skin to within 0.003 mm. Every actor's screen region must change. Full-frame mean absolute RGB errors were 0.486–0.489 on [WebGL2](shoal-gl-batch.png) and 0.894–0.906 on [WebGPU](shoal-gpu-batch.png). Background covers most of this picture. Restricting the comparison to the union of both silhouettes raises the ranges to **3.96–4.00** and **7.32–7.39**. The renderers resolve their own antialiased edges. Riffglass also includes a sky reflection where Three's hemisphere light supplies diffuse irradiance. The full-frame gate passes with visible differences on the animals. The reports keep both measures.
+
 ## Atelier path tracing
 
 The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ceiling light and colored studio walls. A white plaster pedestal holds a rough brass sphere. A painted red ball is close to the camera. The other sphere has a clear coat. All runs here use 160 × 90 pixels, four indirect bounces, no path clamp, exposure 0.82 and the same ACES display curve.
