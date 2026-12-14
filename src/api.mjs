@@ -8,7 +8,7 @@ import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
-import { build as buildTarget, render } from './jobs.mjs';
+import { build as buildTarget, deliverWith, render } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
 export { Diagnostic, language, version };
@@ -113,6 +113,7 @@ export function openProject(directory) {
           }
           return { sampleRate, left, right };
         },
+        deliverWith: options => deliverWith(project, target, plan, options),
         deliver({ size, portrait, shot, loudness, audioOnly, stems } = {}) {
           const options = Object.fromEntries(Object.entries({ size, portrait, shot, loudness, audioOnly, stems }).filter(([, value]) => value !== undefined));
           return render(project, target, options);

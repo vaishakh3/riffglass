@@ -29,3 +29,40 @@ Types are in `src/api.d.ts`. [`docs/examples/tools/to-obj.mjs`](examples/tools/t
 Only what `riffglass` exports is supported, and it follows the package version. Importing any other file of the package is refused by Node.js.
 
 Not offered yet: WebGL film delivery, a single frame or frame range written to disk, rally games, a game's sound, saves and browser page, Studio panels, and hooks that run inside a build. A tool runs your own code with your own permissions; it is not sandboxed the way `.rg` source is.
+
+## Supply pictures from your own renderer
+
+Use `film.deliverWith` to send a film through a custom shader, a renderer that reads `frameGlb` or an existing image-processing tool. For example, this renders the two alternating sets of frames separately, then assembles them in their original order. It gives the picture a red monochrome tint.
+
+```js
+import { openProject } from 'riffglass';
+
+const film = openProject('.').film('SaffronCourt');
+const frames = Array.from({ length: film.frames }, (_, i) => i);
+const delivery = await film.deliverWith({
+  size: '640x360',
+  key: 'scarlet/1',
+  order: frames.filter(i => i % 2 === 0).concat(frames.filter(i => i % 2 === 1)),
+  frame({ index, width, height }) {
+    const image = film.frame(index, width, height);
+    const p = image.pixels;
+    for (let i = 0; i < p.length; i += 4) {
+      const grey = (p[i] + 2 * p[i + 1] + p[i + 2]) / 4;
+      p[i] = grey * 1.3;
+      p[i + 1] = grey * 0.55;
+      p[i + 2] = grey * 0.52;
+    }
+    return image;
+  },
+  progress({ completed, total, reused }) {
+    console.log(completed, '/', total, reused ? 'cached' : 'drawn');
+  },
+});
+console.log(delivery.output, delivery.audio, delivery.frameDigest);
+```
+
+The callback runs once per missing picture. It receives a zero-based absolute `index`, `width`, `height`, exact seconds in `time` (such as `"1/30"`) and a number in `seconds`. Return a promise or the finished picture directly. It can be an object like the one returned by `film.frame` with top-down, straight RGBA bytes, or a `Uint8Array` containing one non-interlaced 8-bit RGB or RGBA PNG of the requested size. Images are interpreted as sRGB. The encoder composites transparency onto black in linear light. The callback owns the whole picture, including any text that must appear in the image.
+
+`key` identifies your renderer, its version and any external inputs that change the picture. It is recorded in the manifest, so use a public identifier. Change it when you change those inputs. The Riffglass program, its dependencies and size already participate in the cache. Verified frames remain usable after interruption. Caller-provided frame order must include every selected frame exactly once. With `shot`, the indices are still absolute. The default order is chronological.
+
+Use `size`, `portrait`, `shot`, `loudness` and `stems` as in `deliver`. The result includes the frame folder in `sequence`, the WAV and manifest paths, a digest of the ordered frame checksums, `reusedFrames` and `reusedDelivery`. Without FFmpeg use `pngOnly: true` for pictures and sound without an MP4. For a full film the usual timed subtitle sidecars are written too. Pass an `AbortSignal` as `signal` to stop between callbacks or before the final synchronous mix and encode. A running callback can observe the same signal in its own code.

@@ -103,6 +103,35 @@ export interface DeliverOptions {
 /** Paths are relative to the project. `output` is absent only where a delivery has no single file. */
 export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; [detail: string]: unknown }
 export interface BuildResult { target: string; output: string; manifest: string; fingerprint: string; cached: boolean }
+export interface FrameRequest {
+  /** Absolute, zero-based index in the full film, including for named shots. */
+  index: number;
+  width: number;
+  height: number;
+  /** Exact timeline position in seconds, followed by its floating-point value. */
+  time: string;
+  seconds: number;
+}
+export interface FrameProgress extends FrameRequest { completed: number; total: number; reused: boolean }
+/** A non-interlaced 8-bit RGB/RGBA PNG, or straight top-down sRGB pixels. */
+export type FrameInput = Uint8Array | { width: number; height: number; pixels: Uint8Array | Uint8ClampedArray };
+export interface CustomRenderOptions extends Omit<DeliverOptions, 'audioOnly'> {
+  /** Stable identity, including version and all settings affecting the picture. Stored in the manifest. */
+  key: string;
+  frame(request: FrameRequest): FrameInput | Promise<FrameInput>;
+  /** Every selected frame index once. Defaults to timeline order. */
+  order?: readonly number[];
+  progress?(result: FrameProgress): void | Promise<void>;
+  /** An AbortSignal. Checked between frames and before encoding. */
+  signal?: { throwIfAborted(): void };
+  /** Keep the picture sequence and WAV without writing an MP4. */
+  pngOnly?: boolean;
+}
+export interface CustomDelivery {
+  target: string; frames: number; output?: string; sequence: string; audio: string; manifest: string;
+  frameDigest: string; reusedFrames: number; reusedDelivery: boolean;
+  [detail: string]: unknown;
+}
 export interface Film {
   frames: number;
   fps: number;
@@ -121,6 +150,8 @@ export interface Film {
   sound(sampleRate?: number): { sampleRate: number; left: Float32Array; right: Float32Array };
   /** Writes the film (MP4 and WAV; needs FFmpeg) or only its sound into the project's build folder, as `riffglass render` does. */
   deliver(options?: DeliverOptions): Delivery;
+  /** Supply finished pictures for the same resumable timeline, sound mix and MP4 delivery. */
+  deliverWith(options: CustomRenderOptions): Promise<CustomDelivery>;
 }
 export interface Project {
   root: string;

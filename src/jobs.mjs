@@ -8,6 +8,7 @@ import { fileInside, core, hash, json, maximumTake, maxVideoFrames, parseJson, r
 import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
+import { frameInput, frameOrder } from './frame-input.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
@@ -340,11 +341,11 @@ function renderJob(project, prepared, options, renderer) {
     `build/${plan.item.path.slice(0, -4)}${suffix}`;
   const info = { ...details, renderer };
 
-  function cached(index) {
+  function verifiedFrame(index) {
     const name = framePath(index);
     try {
       const verify = project.read(`${name}.sha256`, 128).toString('utf8');
-      return hash(project.read(name, 64 * 1024 * 1024)) === verify;
+      return hash(project.read(name, 64 * 1024 * 1024)) === verify && verify;
     } catch (error) {
       if (error.code !== 'RG402' && error.code !== 'RG401') throw error;
       return false;
@@ -354,10 +355,13 @@ function renderJob(project, prepared, options, renderer) {
   function write(index, bytes) {
     const name = framePath(index);
     project.write(name, bytes);
-    project.write(`${name}.sha256`, hash(bytes));
+    const digest = hash(bytes);
+    project.write(`${name}.sha256`, digest);
+    return digest;
   }
 
-  function finish() {
+  function finish(frameDigest) {
+    if (frameDigest) info.frameDigest = frameDigest;
     if (options.frame !== undefined) {
       return { ...info, frame: first, time: core.show(core.frameTime(first, fps)),
         sampleTimes: exposure(first).map(core.show), output: framePath(first) };
@@ -365,7 +369,9 @@ function renderJob(project, prepared, options, renderer) {
     if (options.range !== undefined) return { ...info, range: [first, last], sequence: folder };
     const part = prepared.shot ? [prepared.shot, first, last] : [];
     const level = options.loudness === undefined ? [] : ['loudness', options.loudness];
-    const cacheKey = options.stems || prepared.shot || level.length ? hash(JSON.stringify([key, ...(options.stems ? ['stems'] : []), ...part, ...level])) : key;
+    const pictures = frameDigest ? [frameDigest] : [];
+    const cacheKey = options.stems || prepared.shot || level.length || frameDigest ?
+      hash(JSON.stringify([key, ...(options.stems ? ['stems'] : []), ...part, ...level, ...pictures])) : key;
     return deliver(project, timeline, plan, fps,
       { ...info, ...(prepared.shot && { shot: prepared.shot, range: [first, last] }), layout, sampleRate: audioRate, sequence: folder, cacheKey },
       prepared.shot ? `${base}.${prepared.shot}` : base, framePath(0), options, prepared.subtitleStreams,
@@ -373,7 +379,7 @@ function renderJob(project, prepared, options, renderer) {
   }
 
   const exposure = frameExposure(timeline, fps, details.quality);
-  return { cached, write, finish, exposure };
+  return { cached: index => Boolean(verifiedFrame(index)), verifiedFrame, write, finish, exposure };
 }
 
 function savedRecord(project, path) {
@@ -565,8 +571,8 @@ function deliverAudioRange(project, { timeline, plan, first, last, fps, details 
 const subtitleFiles = base => ({ vtt: `${base}.vtt`, srt: `${base}.srt` });
 const clipsWithAlpha = new Set(['transparent', 'shape', 'label', 'still', 'footage', 'imageSequence']);
 
-function encodeColorFilter(timeline) {
-  const alpha = timeline.segments.some(({ clip }) => clipsWithAlpha.has(clip.kind));
+function encodeColorFilter(timeline, custom) {
+  const alpha = custom || timeline.segments.some(({ clip }) => clipsWithAlpha.has(clip.kind));
   const linear = 'if(lte(val/maxval,0.04045),val/12.92,maxval*pow((val/maxval+0.055)/1.055,2.4))';
   const toLinear = ['r', 'g', 'b'].map(channel => `${channel}='${linear}'`).join(':');
   return [
@@ -643,7 +649,7 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
         // Stop reading pictures a quarter frame into the first one that belongs to the next shot; FFmpeg keeps a picture that ends by then.
         ...(last - first === profile.frames ? [] : ['-t', ((last - first + 0.25) / core.asNumber(fps)).toFixed(6)]),
         '-i', join(dirname(fileInside(project.root, firstFrame, { write: true })), 'frame-%06d.png'),
-        '-i', audioFile, '-vf', encodeColorFilter(timeline),
+        '-i', audioFile, '-vf', encodeColorFilter(timeline, profile.renderer.backend === 'custom'),
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-colorspace', 'bt709',
         '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-movflags', '+faststart',
@@ -667,6 +673,59 @@ function deliver(project, timeline, plan, fps, profile, base, firstFrame, option
     return { ...delivery, meters, reusedDelivery: false };
   } finally {
     discard(staged);
+  }
+}
+
+// The caller supplies the complete display image. Riffglass owns timing,
+// audio, frame checksums and delivery. Keep the renderer version in every
+// key so plug-ins cannot alias a native renderer or one another.
+const activeRenders = new Set();
+export async function deliverWith(project, item, plan, {
+  key, frame, size, portrait, shot, loudness, stems, pngOnly, order, signal, progress,
+} = {}) {
+  if (typeof key !== 'string' || !key.trim() || key.length > 256 || typeof frame !== 'function' ||
+      (progress !== undefined && typeof progress !== 'function')) {
+    throw new Diagnostic('RG405', 'Provide a renderer key of 1–256 characters, a frame function and an optional progress function.');
+  }
+  if (loudness !== undefined && (!Number.isFinite(loudness) || loudness < -40 || loudness > -5)) {
+    throw new Diagnostic('RG405', 'Choose a loudness from -40 to -5 LUFS.');
+  }
+  signal?.throwIfAborted();
+  const options = { size, portrait, shot, loudness, stems, pngOnly };
+  const prepared = prepareRender(project, item, options, plan);
+  const { first, last, width, height, fps } = prepared;
+  const indices = frameOrder(first, last, order);
+  const id = hash(key).slice(0, 24);
+  prepared.outputBase = `build/${item.path.slice(0, -4)}.custom-${id}.${width}x${height}`;
+  const output = join(project.root, prepared.outputBase);
+  if (activeRenders.has(output)) throw new Diagnostic('RG405', 'Another delivery with the same renderer key is already running here.');
+  activeRenders.add(output);
+  try {
+    const job = renderJob(project, prepared, options, { backend: 'custom', key });
+    const digests = new Array(indices.length);
+    let reusedFrames = 0, completed = 0;
+    for (const index of indices) {
+      signal?.throwIfAborted();
+      const verified = job.verifiedFrame(index);
+      const time = core.frameTime(index, fps);
+      const request = { index, width, height, time: core.show(time), seconds: core.asNumber(time) };
+      if (verified) {
+        reusedFrames++;
+        digests[index - first] = verified;
+      } else {
+        const picture = await frame({ ...request });
+        signal?.throwIfAborted();
+        digests[index - first] = job.write(index, frameInput(picture, request));
+      }
+      ++completed;
+      if (progress) await progress({ ...request, completed, total: indices.length, reused: Boolean(verified) });
+    }
+    signal?.throwIfAborted();
+    // A damaged frame can be regenerated differently by a custom renderer.
+    // Include ordered bytes in the delivery key even on a shuffled resume.
+    return { ...job.finish(hash(digests.join(''))), reusedFrames };
+  } finally {
+    activeRenders.delete(output);
   }
 }
 
