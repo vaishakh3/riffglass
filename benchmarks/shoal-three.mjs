@@ -27,8 +27,8 @@ function textureMaterial(source, data, bones, count) {
   return { material, upload() { atlas.needsUpdate = true; } };
 }
 
-async function storageMaterial(source, data, bones, count) {
-  const { Fn, attribute, instanceIndex, normalLocal, positionLocal, storage, vec4 } = await import('three/tsl');
+function storageMaterial(source, data, bones, count, tsl) {
+  const { Fn, attribute, instanceIndex, normalLocal, positionLocal, storage, vec4 } = tsl;
   const atlas = new THREE.StorageBufferAttribute(data, 16).setUsage(THREE.DynamicDrawUsage);
   const transforms = storage(atlas, 'mat4', bones * count).toReadOnly();
   const apply = Fn(() => {
@@ -56,7 +56,7 @@ async function storageMaterial(source, data, bones, count) {
   return { material, upload() { atlas.needsUpdate = true; } };
 }
 
-async function crowd(gltf, layout, world) {
+function crowd(gltf, layout, world, tsl) {
   const { gpu, instances, instanced } = layout;
   const clip = THREE.AnimationClip.findByName(gltf.animations, 'cruise');
   const players = instances.map(({ position, yaw, scale, phase }) => {
@@ -81,7 +81,7 @@ async function crowd(gltf, layout, world) {
   if (instanced) {
     const count = players.length, skeletonSize = bones * 16;
     const data = new Float32Array(skeletonSize * count);
-    batch = await (gpu ? storageMaterial : textureMaterial)(first.material, data, bones, count);
+    batch = (gpu ? storageMaterial : textureMaterial)(first.material, data, bones, count, tsl);
     const mesh = new THREE.InstancedMesh(first.geometry, batch.material, count);
     mesh.frustumCulled = false;
     for (const [i, { actor, pose }] of players.entries()) {
@@ -131,10 +131,12 @@ export async function threePlayer(canvas, options, bytes, layout) {
   const sun = new THREE.DirectionalLight(light.sun, Math.PI * light.sunStrength);
   sun.position.set(...light.toSun);
   world.add(sun, new THREE.HemisphereLight(light.sky, light.ground, Math.PI * light.skyStrength));
+  // Engine imports, including both shader languages, precede model timing.
+  const tsl = gpu && layout.instanced ? await import('three/tsl') : undefined;
   const begin = performance.now();
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const decoded = performance.now();
-  const group = await crowd(gltf, layout, world);
+  const group = crowd(gltf, layout, world, tsl);
   const end = performance.now();
   return {
     canvas, gl, ready, profile, revision: THREE.REVISION, setup: { modelMs: decoded - begin, copiesMs: end - decoded },

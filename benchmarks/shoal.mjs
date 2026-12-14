@@ -104,7 +104,7 @@ const report = {
     (instanced ? ' --instanced' : '') + (values.prepared ? ' --prepared' : packed ? ' --packed' : '') +
     (values.startup ? ' --startup' : '') + ' --instances ' + total + ' --size ' + values.size +
     (values.smoke ? ' --smoke' : values.pictures ? ' --pictures' : ' --frames ' + length + ' --blocks ' + runs),
-  model: values.prepared ? 'prepared mesh + packed atlas' : packed ? 'recipe + packed atlas' : 'recipe + raw atlas',
+  model: values.prepared ? 'prepared mesh + skin buffers + packed atlas' : packed ? 'recipe + packed atlas' : 'recipe + raw atlas',
   baseline: instanced ? 'AnimationMixer + InstancedMesh + ' + (gpu ? 'TSL storage' : 'joint texture') : 'AnimationMixer + SkinnedMesh',
   completion: gpu ? 'device.queue.onSubmittedWorkDone' : 'gl.readPixels RGBA8',
   width, height, instances: total, distinctPoses: total, bones, triangles, layoutSHA256: hash(JSON.stringify(layout)),
