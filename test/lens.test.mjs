@@ -68,6 +68,18 @@ test('a focus pull uses the picture clock, keeps its source time through trims a
   assert.equal(layer.work.rasterPixels, 128 * 72 + 15 * 64 * 36);
 });
 
+test('render estimates retain prepared renderer, frame and audio settings', t => {
+  const { prepare } = workspace(t);
+  const frame = estimateRender(prepare('Pull', { frame: '3', renderer: 'webgl', temporal: 2 }));
+  assert.equal(frame.renderer, 'webgl');
+  assert.equal(frame.kind, 'png');
+  assert.equal(frame.sampleTimes.length, 2);
+  const sound = estimateRender(prepare('Pull', { audioOnly: true, range: '1:3' }));
+  assert.equal(sound.kind, 'wave-pcm-s16le');
+  assert.deepEqual(sound.sampleRange, [2000, 6000]);
+  assert.equal(sound.pcmBytes, 16000);
+});
+
 test('a lens follows the moving world-space subject even when the camera and object have different parents', t => {
   const { edit } = workspace(t, `
 video Rail {

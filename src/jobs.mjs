@@ -248,7 +248,7 @@ function onlyTraced({ timeline, first, last, fps }) {
     core.compare(start, core.frameTime(last - 1, fps)) > 0);
 }
 
-export function estimateRender(prepared, options = {}) {
+export function estimateRender(prepared, options = prepared.options ?? {}) {
   const { plan, timeline, fps, details, first, last, layout, width, height } = prepared;
   const base = { target: details.target, fingerprint: plan.fingerprint, rate: details.rate, duration: details.duration,
     frames: details.frames, range: [first, last] };
