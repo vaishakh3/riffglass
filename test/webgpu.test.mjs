@@ -38,7 +38,7 @@ async function session(t, embedded) {
   return page;
 }
 
-test('WGSL stage variants compile for solid, shaded, charted and shadow draws', webgpu, async t => {
+test('WGSL stage variants compile for solid, vertex-lit, shaded, charted and shadow draws', webgpu, async t => {
   const page = await session(t);
   if (!page) return;
   const code = [['u'], ['v'], ['value', 23], ['noise', 0, 1, 2], ['wave', 3]];
@@ -56,7 +56,8 @@ test('WGSL stage variants compile for solid, shaded, charted and shadow draws', 
       }
       return [...new Set(output)];
     } finally { device.destroy(); }
-  }, [{ lit: false }, { matte: true, faceted: true }, full, { ...full, shadow: true }].map(stageWGSL));
+  }, [{ lit: false }, { matte: true, faceted: true }, { vertexLight: true, spinning: false },
+    { vertexLight: true, shadowed: true }, full, { ...full, shadow: true }].map(stageWGSL));
   assert.deepEqual(errors, []);
 });
 

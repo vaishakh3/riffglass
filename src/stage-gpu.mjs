@@ -283,14 +283,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   function pipeline(entry, range, light, shadow) {
     const lamps = light?.lamps?.length ?? 0;
     const shadowed = light?.shadows > 0;
-    const { layout, shape } = entry;
-    const key = [layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const { layout, shape, spinning } = entry;
+    const vertexLight = Boolean(light && !shadow && !light.image && !lamps && sun.depthOrArrayLayers === 1 &&
+      shape.faceted && shape.matte && !shape.textured && !range.field);
+    const key = [vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), lamps, shadowed, shadow, range?.mask, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
+      const code = shader({ ...shape, vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -371,6 +373,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     for (const group of groups.values()) {
       const { entry, all, seen } = group;
+      entry.spinning = (all.length ? all : seen).some(object => Boolean(object.spin));
       if (all.length) group.casters = poses(entry, all, 'casters');
       if (seen.length) group.visible = seen.length === all.length ? group.casters : poses(entry, seen, 'visible');
     }

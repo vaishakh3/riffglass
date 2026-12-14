@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  vertexLight = false, spinning = true, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -27,7 +27,7 @@ struct Corner {
   @location(11) spin: vec4f,
 }
 fn rotate(q: vec4f, r: vec3f, p: vec3f) -> vec3f {
-  let local = p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
+  let local = ${spinning ? 'p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p)' : 'p'};
   return vec3f(r.x * local.x + r.y * local.z, local.y, r.x * local.z - r.y * local.x);
 }
 fn placed(v: Corner) -> vec3f {
@@ -48,7 +48,7 @@ fn placed(v: Corner) -> vec3f {
 @group(1) @binding(${1 + 2 * i}) var image${i}: texture_2d<f32>;
 @group(1) @binding(${2 + 2 * i}) var read${i}: sampler;` : '').join('');
   const sample = (i, uv) => `texel(image${i}, read${i}, ${uv})`;
-  return common + `
+  const bindings = `
 struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
   values: array<vec4f, 24>,
@@ -60,6 +60,8 @@ struct Material {
 @group(1) @binding(0) var<uniform> material: Material;
 ${mapped}
 ${field}
+`;
+  const varyings = `
 struct Varying {
   @builtin(position) projected: vec4f,
   @location(0) point: vec3f,
@@ -75,6 +77,8 @@ struct Varying {
   @location(10) glowShade: vec4f,
   @location(11) depth: f32,
 }
+`;
+  const transfer = `
 fn linear(s: vec3f) -> vec3f {
   return select(s / 12.92, pow((s + 0.055) / 1.055, vec3f(2.4)), s > vec3f(0.04045));
 }
@@ -100,6 +104,8 @@ fn toneMap(c: vec3f) -> vec3f {
   }
   return c;
 }
+`;
+  const finish = `
 fn outputColor(c: vec3f, depth: f32) -> vec4f {
   let f = frame.fogRange;
   var amount = 0.0;
@@ -116,6 +122,103 @@ fn outputColor(c: vec3f, depth: f32) -> vec4f {
   if (frame.fog.w == 3.0) { code = mix(code, frame.fog.xyz, amount); }
   return vec4f(code, material.finish.y);
 }
+`;
+  const project = `
+  let delta = point - frame.eye.xyz;
+  let xy = vec2f(dot(delta, frame.right.xyz), dot(delta, frame.up.xyz)) * frame.projection.xy;
+  let depth = dot(delta, frame.forward.xyz);
+  o.depth = depth;
+  let near = 0.05;
+  let far = 50000.0;
+  if (frame.eye.w > 0.0) {
+    o.projected = vec4f(xy + frame.projection.zw * frame.projection.xy * depth, (depth - near) * far / (far - near), depth);
+  } else {
+    o.projected = vec4f(xy, (depth - near) / (far - near), 1.0);
+  }
+`;
+  const filter = `
+fn nine(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
+  // Four bilinear comparisons form an equally weighted 3 by 3 kernel.
+  let u = vec4f(cell - 1.0 / 6.0, cell + 7.0 / 6.0) / size;
+  return 0.25 * (textureSampleCompareLevel(depths, compareDepth, u.xy, i, reference) +
+    textureSampleCompareLevel(depths, compareDepth, u.zy, i, reference) +
+    textureSampleCompareLevel(depths, compareDepth, u.xw, i, reference) +
+    textureSampleCompareLevel(depths, compareDepth, u.zw, i, reference));
+}
+fn boundary(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
+  var open = 0.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let at = cell + vec2f(f32(x), f32(y));
+      if (any(at < vec2f(0)) || any(at >= vec2f(size))) { open += 1.0; }
+      else { open += textureSampleCompareLevel(depths, compareDepth, (at + 0.5) / size, i, reference); }
+    }
+  }
+  return open / 9.0;
+}
+`;
+  // For a planar matte surface under the sun and hemisphere, only
+  // visibility and fog change per pixel. Project the single sun map
+  // at the vertices and interpolate its coordinates at covered samples.
+  if (vertexLight) return common + bindings + transfer + finish + filter + `
+struct Flat {
+  @builtin(position) projected: vec4f,
+  @location(0) @interpolate(flat) base: vec3f,
+  @location(1) depth: f32,
+  ${shadowed ? '@location(2) @interpolate(flat) direct: vec3f, @location(3) @interpolate(perspective, centroid) sun: vec3f,' : ''}
+}
+@vertex fn vs(v: Corner) -> Flat {
+  var o: Flat;
+  let point = placed(v);
+  let n = rotate(v.spin, v.yawScale, v.normal);
+  let unit = normalize(n);
+  let sky = mix(frame.ground.xyz, frame.sky.xyz, saturate(0.5 + 0.5 * unit.y));
+  let toSun = frame.toSun.xyz;
+  let direct = v.glow * frame.sun.xyz * max(0.0, dot(unit, toSun));
+  o.base = v.glow * sky + direct;
+  ${shadowed ? `let size = frame.lightX.w;
+  let area = frame.area[0];
+  let deep = frame.deep.x;
+  let facing = dot(n, toSun);
+  o.direct = direct * frame.toSun.w * saturate(facing * 5.0);
+  let offset = point + n * (area.w / size * 4.0) - area.xyz;
+  let uv = (vec2f(dot(offset, frame.lightX.xyz), dot(offset, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size;
+  let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(abs(facing), 1e-6));
+  o.sun = vec3f(uv, 0.5 - dot(offset, toSun) / deep * 0.5 - steep * area.w / deep / size);` : ''}
+  ${project}
+  return o;
+}
+@fragment fn fs(v: Flat) -> @location(0) vec4f {
+  var result = v.base;
+  ${shadowed ? `if (any(v.direct > vec3f(0))) {
+    let cell = floor(v.sun.xy);
+    let size = frame.lightX.w;
+    var open: f32;
+    if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
+      open = nine(cell, size, v.sun.z, 0);
+    } else { open = boundary(cell, size, v.sun.z, 0); }
+    result -= v.direct * (1.0 - open);
+  }` : ''}
+  return outputColor(result, v.depth);
+}
+`;
+  return common + bindings + varyings + transfer + finish + filter + `
+fn shadow(point: vec3f, n: vec3f) -> f32 {
+  let size = frame.lightX.w;
+  let facing = abs(dot(n, frame.toSun.xyz));
+  let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6));
+  for (var i = 0; i < i32(frame.lightY.w); i++) {
+    let area = frame.area[i];
+    let delta = point + n * (area.w / size * 4.0) - area.xyz;
+    let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
+    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - steep * area.w / frame.deep[i] / size;
+    if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
+      return nine(cell, size, reference, i);
+    }
+    if (i + 1 == i32(frame.lightY.w)) { return boundary(cell, size, reference, i); }
+  }
+  return 1.0;
+}
 @vertex fn vs(v: Corner) -> Varying {
   var o: Varying;
   o.point = placed(v);
@@ -130,17 +233,8 @@ fn outputColor(c: vec3f, depth: f32) -> vec4f {
   ${textured ? 'o.uv = v.uv * material.layoutUv.xy;' : ''}
   ${tangentData ? 'o.tangent = vec4f(rotate(v.spin, v.yawScale, v.tangent.xyz), v.tangent.w);' : ''}
   ${channelData ? 'o.normalSurface = v.normalSurface; o.glowShade = v.glowShade;' : ''}
-  let delta = o.point - frame.eye.xyz;
-  let xy = vec2f(dot(delta, frame.right.xyz), dot(delta, frame.up.xyz)) * frame.projection.xy;
-  let depth = dot(delta, frame.forward.xyz);
-  o.depth = depth;
-  let near = 0.05;
-  let far = 50000.0;
-  if (frame.eye.w > 0.0) {
-    o.projected = vec4f(xy + frame.projection.zw * frame.projection.xy * depth, (depth - near) * far / (far - near), depth);
-  } else {
-    o.projected = vec4f(xy, (depth - near) / (far - near), 1.0);
-  }
+  let point = o.point;
+  ${project}
   return o;
 }
 // Both backends choose a mip for the short axis and up to eight taps
@@ -181,38 +275,6 @@ fn mappedNormal(v: Varying, n: vec3f, uv: vec2f, relief: vec3f) -> vec3f {
   if (size < 1e-16) { return n; }
   let bump = relief * 2.0 - 1.0;
   return normalize((tangent * bump.x + other * bump.y) * inverseSqrt(size) * material.controls.w + n * bump.z);
-}
-
-fn shadow(point: vec3f, n: vec3f) -> f32 {
-  let size = frame.lightX.w;
-  let facing = abs(dot(n, frame.toSun.xyz));
-  let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6));
-  for (var i = 0; i < i32(frame.lightY.w); i++) {
-    let area = frame.area[i];
-    let delta = point + n * (area.w / size * 4.0) - area.xyz;
-    let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
-    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - steep * area.w / frame.deep[i] / size;
-    if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
-      // Four bilinear comparisons form an equally weighted 3 by 3 kernel.
-      let u = vec4f(cell - 1.0 / 6.0, cell + 7.0 / 6.0) / size;
-      return 0.25 * (textureSampleCompareLevel(depths, compareDepth, u.xy, i, reference) +
-        textureSampleCompareLevel(depths, compareDepth, u.zy, i, reference) +
-        textureSampleCompareLevel(depths, compareDepth, u.xw, i, reference) +
-        textureSampleCompareLevel(depths, compareDepth, u.zw, i, reference));
-    }
-    if (i + 1 == i32(frame.lightY.w)) {
-      var open = 0.0;
-      for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-          let at = cell + vec2f(f32(x), f32(y));
-          if (any(at < vec2f(0)) || any(at >= vec2f(size))) { open += 1.0; }
-          else { open += textureSampleCompareLevel(depths, compareDepth, (at + 0.5) / size, i, reference); }
-        }
-      }
-      return open / 9.0;
-    }
-  }
-  return 1.0;
 }
 
 fn fresnel(cosine: f32) -> f32 {
