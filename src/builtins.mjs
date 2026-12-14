@@ -190,6 +190,7 @@ export const builtins = {
   shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float'),
     parameter('incoming', 'Float', 0), parameter('outgoing', 'Float', 0)], result: 'ShapeKey' },
   heightField: { params: [parameter('heights', 'Texture'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('height', 'Length')], result: 'HeightField' },
+  disk: { params: [parameter('radius', 'Length'), parameter('sides', 'Int', 64), parameter('inner', 'Length', 0)], result: 'Mesh' },
   sheet: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('across', 'Int', 32), parameter('along', 'Int', 32)], result: 'Mesh' },
   ripple: { params: [
     parameter('at', 'Point3'), parameter('start', 'Time'), parameter('height', 'Length', 0.2), parameter('length', 'Length', 2), parameter('speed', 'Float', 2), parameter('fade', 'Time', 3),
@@ -302,6 +303,7 @@ export const meshMethods = {
     parameter('subdivide', 'Int', 0), parameter('time', 'Time', 0),
   ], result: 'Mesh' },
   raised: { params: [parameter('height', 'Length'), parameter('cells', 'Int', 4), parameter('seed', 'Int', 0), parameter('layers', 'Int', 4), parameter('ridged', 'Bool', false)], result: 'Mesh' },
+  reflecting: { params: [parameter('blur', 'Pixels', 0)], result: 'Mesh' },
   mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },
   clear: { params: [parameter('sight', 'Length', 3)], result: 'Mesh' },
   drifting: { params: [parameter('normals', 'Texture'), parameter('speed', 'Float', 1), parameter('glitter', 'String', '#ffffff')], result: 'Mesh' },

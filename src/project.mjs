@@ -245,13 +245,16 @@ function validShapes({ shapes, polygons, kind, shapeClips }) {
 
 // Replays can reach the water solver before an authored wave constructor runs.
 // Validate both the pool allocation and its disturbances, including every path key.
-function validWater({ waves, walls, mirror, skin, normalMap }) {
+function validWater({ waves, walls, mirror, skin, normalMap, shapes, kind }) {
   const between = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
   const positive = (v, max) => Number.isFinite(v) && v > 0 && v <= max;
   const object = v => v && typeof v === 'object' && !Array.isArray(v);
   if (mirror !== undefined) {
     if (!object(mirror) || !between(mirror.ripple, 0, 100) ||
         mirror.clear !== undefined && !between(mirror.clear, 0.01, 10_000)) return false;
+    if (mirror.planar !== undefined && (mirror.planar !== true || mirror.ripple !== 0 ||
+        mirror.clear !== undefined || mirror.drift !== undefined || kind !== 'solid' || waves || skin || shapes)) return false;
+    if (mirror.blur !== undefined && (!mirror.planar || !between(mirror.blur, 0, 16))) return false;
     const drift = mirror.drift;
     if (drift !== undefined && (!object(drift) || !normalMap || !between(drift.speed, 0, 100) ||
         !/^#[a-f0-9]{6}$/i.test(drift.glitter))) return false;
@@ -501,6 +504,8 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
       }
+      const mirrorError = core.reflectionProblem(meshes);
+      if (mirrorError) invalid(mirrorError);
       if (!core.validSceneMeshes(meshes)) invalid('the captured frame exceeds the mesh budget.');
     }
     if (unseenRigs.size) invalid('a rig binding has no recorded object poses.');

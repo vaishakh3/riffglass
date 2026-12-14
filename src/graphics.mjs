@@ -1783,24 +1783,138 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (let axis = 0; axis < 3; axis++) normal[axis] = turned[axis] / length;
   }
 
-  // With `mirrorLevel`, nothing is drawn: the scene's light is returned as a mirror lying level at that height shows
+  // A separable normal distribution truncated at three standard
+  // deviations. A linear texture read can combine two adjacent taps.
+  // All backends filter premultiplied linear light and coverage together.
+  let lastMirrorKernel;
+  function mirrorKernel(sigma) {
+    if (lastMirrorKernel?.sigma === sigma) return lastMirrorKernel;
+    if (!(sigma > 0 && sigma <= 16)) throw new Error('Mirror blur must be above 0px and at most 16px.');
+    const radius = Math.ceil(3 * sigma);
+    const weights = new Float64Array(radius + 1);
+    let sum = weights[0] = 1;
+    for (let i = 1; i <= radius; i++) {
+      weights[i] = Math.exp(-0.5 * (i / sigma) ** 2);
+      sum += 2 * weights[i];
+    }
+    for (let i = 0; i <= radius; i++) weights[i] /= sum;
+    // [offset, weight, number of tap pairs, reserved]. The two shaders
+    // share the same uniform layout, including the final unpaired tap.
+    const taps = new Float32Array(25 * 4);
+    taps[1] = weights[0];
+    for (let i = 1; i <= radius; i += 2) {
+      const next = weights[i + 1] ?? 0, pair = weights[i] + next;
+      if (!pair) break;
+      const at = ++taps[2] * 4;
+      taps[at] = i + next / pair;
+      taps[at + 1] = pair;
+    }
+    return lastMirrorKernel = { sigma, weights, taps };
+  }
+
+  function softenMirror({ light, cover }, width, height, sigma) {
+    const { weights } = mirrorKernel(sigma);
+    const line = new Float32Array(Math.max(width, height) * 4);
+    function pass(count, length, step, stride) {
+      for (let row = 0; row < count; row++) {
+        for (let i = 0, p = row * stride; i < length; i++, p += step) {
+          line[i * 4] = light[p * 3];
+          line[i * 4 + 1] = light[p * 3 + 1];
+          line[i * 4 + 2] = light[p * 3 + 2];
+          line[i * 4 + 3] = cover[p];
+        }
+        for (let i = 0, p = row * stride; i < length; i++, p += step) {
+          const center = i * 4;
+          let r = line[center] * weights[0], g = line[center + 1] * weights[0];
+          let b = line[center + 2] * weights[0], a = line[center + 3] * weights[0];
+          for (let j = 1; j < weights.length; j++) {
+            const lo = 4 * Math.max(0, i - j), hi = 4 * Math.min(length - 1, i + j), w = weights[j];
+            r += (line[lo] + line[hi]) * w;
+            g += (line[lo + 1] + line[hi + 1]) * w;
+            b += (line[lo + 2] + line[hi + 2]) * w;
+            a += (line[lo + 3] + line[hi + 3]) * w;
+          }
+          light[p * 3] = r;
+          light[p * 3 + 1] = g;
+          light[p * 3 + 2] = b;
+          cover[p] = a;
+        }
+      }
+    }
+    pass(height, width, 1, width);
+    pass(width, height, width, 1);
+  }
+
+  // A mirror plane comes from the surface after all mesh-space turns
+  // and translations. Ignore the frame or trim merged around it.
+  const mirrorPlanes = new WeakMap();
+  function mirrorPlane(mesh) {
+    if (mirrorPlanes.has(mesh)) return mirrorPlanes.get(mesh);
+    let plane, blur;
+    for (const part of mesh) {
+      if (!part.mirror?.planar) continue;
+      if (plane && (part.mirror.blur ?? 0) !== blur) return;
+      blur = part.mirror.blur ?? 0;
+      if (part.kind !== 'solid' || part.skin || part.waves || part.shapes || part.material?.glass) return;
+      const { center } = part;
+      for (const points of part.polygons) {
+        if (!plane) {
+          const n = cross(minus(points[1], points[0]), minus(points[2], points[0]));
+          const length = Math.hypot(...n);
+          if (!(length > 1e-16)) return;
+          plane = n.map(v => v / length);
+          plane.push(dot(center, plane) + dot(points[0], plane));
+        }
+        const distance = plane[3] - dot(center, plane);
+        for (const p of points) if (Math.abs(dot(p, plane) - distance) > 1e-7) return;
+      }
+    }
+    const result = plane && { plane, blur };
+    mirrorPlanes.set(mesh, result);
+    return result;
+  }
+
+  // Reflect all three view axes independently. Rebuilding a look-at
+  // matrix would reverse the horizontal axis and lose camera roll.
+  function reflectedView(object, view, basis) {
+    const { position, yaw, scale, mesh } = object;
+    const local = mirrorPlane(mesh);
+    const { forward, right, up } = basis;
+    const { eye } = view;
+    if (!local) {
+      const flip = ([x, y, z]) => [x, -y, z];
+      return { eye: [eye[0], 2 * position[1] - eye[1], eye[2]],
+        forward: flip(forward), right: flip(right), up: flip(up) };
+    }
+    const c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180);
+    const [x, y, z, distance] = local.plane;
+    const n = [x * c + z * s, y, z * c - x * s];
+    const d = dot(position, n) + distance * scale;
+    const reflect = (v, offset = 0) => {
+      const step = 2 * (dot(v, n) - offset);
+      return v.map((component, axis) => component - n[axis] * step);
+    };
+    // Clip on the original camera's side even for a double-sided mesh.
+    const front = view.mode === 'perspective' ? dot(eye, n) >= d : dot(forward, n) < 0;
+    const plane = front ? [...n, d] : [-n[0], -n[1], -n[2], -d];
+    return { eye: reflect(eye, d), forward: reflect(forward), right: reflect(right), up: reflect(up), plane, blur: local.blur };
+  }
+
+  // With `mirrorLevel` the scene's light is returned as the reflected camera shows
   // it from the view, pixel for pixel, with how much of each pixel its surfaces cover.
   // With `sight` too, the light is instead what shows through water lying at that height: only what is below it,
   // from the view itself, fading with the way through the water (to 1/e over `sight` meters).
-  function drawScene3d(surface, scene, mirrorLevel, sight, lens, lighting = {}) {
+  function drawScene3d(surface, scene, mirrorLevel, sight, lens, lighting = {}, reflection) {
     const { width, height } = surface;
     const { mode, size } = scene.view;
     let { eye } = scene.view;
     let { forward, right, up } = cameraBasis(scene.view);
     const capture = mirrorLevel !== undefined;
-    if (capture && !sight) {
-      // The view from below the mirror, turned over: each pixel looks along its own line of sight mirrored.
-      eye = [eye[0], 2 * mirrorLevel - eye[1], eye[2]];
-      [forward, right, up] = [forward, right, up].map(([x, y, z]) => [x, -y, z]);
-    }
-    // Keeps the part of a face above the mirror (below it, for what shows through water); each corner's last value is its height.
+    if (reflection) ({ eye, forward, right, up } = reflection);
+    // The last corner coordinate measures distance along the plane normal.
     // What shows through water is kept up to the water's top: a crest stands before things above its level.
-    const cut = sight ? lens.top : mirrorLevel;
+    const plane = reflection?.plane;
+    const cut = sight ? lens.top : plane?.[3] ?? mirrorLevel;
     function clipLevel(points) {
       const result = [];
       for (let i = 0; i < points.length; i++) {
@@ -1841,10 +1955,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       surface.clearDepth();
     }
     const lit = scene.light;
-    // A mirroring part shows the other objects as a level mirror through its object's place would.
+    // Capture only other objects to avoid recursive reflection.
     const glass = !capture && lit && scene.objects.find(object => object.mesh.some(part => part.mirror));
     const others = glass && { ...scene, objects: scene.objects.filter(object => !object.mesh.some(part => part.mirror)) };
-    const mirrored = glass && drawScene3d(surface, others, glass.position[1], undefined, undefined, lighting.reflected ??= {});
+    const reflected = glass && reflectedView(glass, scene.view, { forward, right, up });
+    const mirrored = glass && drawScene3d(surface, others, glass.position[1], undefined, undefined, lighting.reflected ??= {}, reflected);
+    if (reflected?.blur) softenMirror(mirrored, width, height, reflected.blur);
     // Water to see into also shows what lies under it.
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
     const submerged = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass), lighting.reflected);
@@ -1923,7 +2039,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           if (lit && face.tangents && part.normalMap) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
           if (lit && face.channels) for (const layout of Object.values(face.channels)) cameraPoint.push(...layout[index]);
           if (face.colors && !surface.depthOnly) cameraPoint.push(...face.colors[index]);
-          if (capture) cameraPoint.push(point[1]);
+          if (capture) cameraPoint.push(plane ? dot(point, plane) : point[1]);
           return cameraPoint;
         });
         const clipped = clipPlane(clipPlane(capture ? clipLevel(view).map(point => point.slice(0, -1)) : view, near, true), far, false);
@@ -2220,7 +2336,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         // to the level and the picture read where that place is seen, so a crest against a wall still shows the wall. Under the level
         // the picture holds nothing of what the line would meet first, so a trough reads it at its own pixel. stage-gl.mjs mirrors this.
         let [across, down] = [index % width + 0.5, Math.floor(index / width) + 0.5];
-        const rise = point[1] - glass.position[1];
+        const rise = record.mirror.planar ? 0 : point[1] - glass.position[1];
         if (rise > 1e-6) {
           const sight = perspective ? [0, 1, 2].map(axis => point[axis] - eye[axis]) : forward;
           const back = rise / Math.min(sight[1], -0.05 * Math.hypot(...sight));
@@ -2234,11 +2350,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         // Water close under a wall leans its read past the wall's top, where the picture holds only what stands far behind:
         // a read that finds nothing is pulled halfway back, then all the way, then one and two rows down past the wall's foot,
         // while something is mirrored there. Drifting water keeps Three.js's read.
-        if (!record.mirror.drift && mirrored.cover[at] === 0) for (const [share, lower] of [[0.5, 0], [0, 0], [0, 1], [0, 2]]) {
+        if (!record.mirror.planar && !record.mirror.drift && mirrored.cover[at] === 0) for (const [share, lower] of [[0.5, 0], [0, 0], [0, 1], [0, 2]]) {
           const nearer = read(share, lower);
           if (mirrored.cover[nearer] > 0) { at = nearer; break; }
         }
-        const scale = 1 / (lit.exposure ?? 1);
+        // The material mixes unassociated radiance with the sky. Undo
+        // coverage here so a translucent reflection is attenuated once.
+        const coverage = record.mirror.planar ? mirrored.cover[at] : 1;
+        const scale = coverage ? 1 / ((lit.exposure ?? 1) * coverage) : 0;
         shader.mirror = [mirrored.light[at * 3] * scale, mirrored.light[at * 3 + 1] * scale, mirrored.light[at * 3 + 2] * scale, mirrored.cover[at]];
       }
       // Water to see into: what lies under it shows where the water is seen squarely, and takes the place of that
@@ -3260,6 +3379,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

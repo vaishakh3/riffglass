@@ -2,7 +2,28 @@
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   medium = '', panelProgram = '', vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
-  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  if (mirrorBlur) return `
+@group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
+@group(0) @binding(1) var source: texture_2d<f32>;
+@group(0) @binding(2) var dest: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(3) var linearRead: sampler;
+@compute @workgroup_size(8, 8)
+fn soften(@builtin(global_invocation_id) id: vec3u) {
+  let size = textureDimensions(dest);
+  if (any(id.xy >= size)) { return; }
+  let pixel = vec2f(1) / vec2f(size);
+  let uv = (vec2f(id.xy) + 0.5) * pixel;
+  let direction = ${mirrorBlur === 'x' ? 'vec2f(pixel.x, 0)' : 'vec2f(0, pixel.y)'};
+  var color = textureSampleLevel(source, linearRead, uv, 0) * taps[0].y;
+  for (var i = 1; i <= i32(taps[0].z); i++) {
+    let delta = direction * taps[i].x;
+    color += (textureSampleLevel(source, linearRead, uv - delta, 0)
+      + textureSampleLevel(source, linearRead, uv + delta, 0)) * taps[i].y;
+  }
+  textureStore(dest, id.xy, color);
+}
+`;
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
 struct Lamp {
@@ -20,6 +41,7 @@ struct Frame {
   water: vec4f, lens: vec4f, views: array<LampView, 16>,
   sea: vec4f, swell: vec4f, shaft: vec4f,
   panels: array<vec4f, 16>,
+  mirrorPlane: vec4f,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -259,7 +281,7 @@ fn spill(image: texture_2d<f32>, pixel: vec2f) -> vec3f {
   // The two layers share the camera projection. The reflection flips
   // the world about the waterline, the lower view stores light and the
   // fraction transmitted along the unbent ray (see graphics.waterLens).
-  const clip = capture === 'reflection' ? 'if (v.point.y < frame.water.x) { discard; }'
+  const clip = capture === 'reflection' ? 'if (dot(v.point, frame.mirrorPlane.xyz) < frame.mirrorPlane.w) { discard; }'
     : capture === 'below' ? 'if (v.point.y > waterTop()) { discard; }' : '';
   const under = capture === 'below' ? `
 @group(0) @binding(12) var<storage, read> lens: array<f32>;
@@ -311,6 +333,7 @@ fn distortion(v: Varying) -> f32 {
   return (0.001 + 1.0 / select(v.depth, distance(v.point, frame.eye.xyz), frame.eye.w > 0.0)) * material.pool.x;
 }
 fn reflected(v: Varying, n: vec3f) -> vec4f {
+  if (material.pool.z > 0.0) { return inPool(v.projected.xy, 0); }
   let base = atLevel(v);
   let delta = n.xz * distortion(v) * frame.display.xy;
   // Search back towards the original pixel at silhouette gaps.
@@ -804,7 +827,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let bounced = once + once * mean / (1.0 - lost * mean) * lost;
     var shine = environment(reflect(-toEye, n), n, rough) * seen;
     ${mirror && !drift ? `let held = reflected(v, n);
-    shine = mix(shine, held.rgb * (seen / frame.sky.w), held.a);` : ''}
+    let bounce = held.rgb * (seen / frame.sky.w);
+    shine = select(mix(shine, bounce, held.a), shine * (1.0 - held.a) + bounce, material.pool.z > 0.0);` : ''}
     result = ${dielectricOnly ? 'dull * (1.0 - bounced) * diffuse + bounced * shine' :
       'dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine'} + emission;
     if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * directSun * (facing * sunlit); }

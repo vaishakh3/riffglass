@@ -73,7 +73,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const maxLampViews = 16;
   const seaOffset = 59 * 4 + maxLampViews * 16;
   const panelOffset = seaOffset + 12;
-  const globals = new Float32Array(panelOffset + 4 * 16);
+  const mirrorOffset = panelOffset + 4 * 16;
+  const globals = new Float32Array(mirrorOffset + 4);
   let panelTable;
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
@@ -250,11 +251,50 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   // They share a depth texture. Never bind a layer while drawing into it.
   const curvature = device.createBuffer({ size: 128 * 128 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   let pool, poolDepth, lastLens, currentPool, currentCurvature;
+  // Two compute passes, reusing the reflection texture for the result.
+  // The filter and its full-size scratch image are lazy.
+  let mirrorFilter, mirrorTemp;
+  function freeMirrorTemp() {
+    mirrorTemp?.image.destroy();
+    mirrorTemp = undefined;
+  }
+  function softenMirror(encoder, blur) {
+    const { taps } = graphics.mirrorKernel(blur);
+    if (!mirrorFilter) {
+      const weights = device.createBuffer({ size: taps.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
+      const steps = ['x', 'y'].map(mirrorBlur => {
+        const module = device.createShaderModule({ code: shader({ mirrorBlur }), label: 'reflection blur ' + mirrorBlur });
+        return device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'soften' } });
+      });
+      stats.compilations += steps.length;
+      mirrorFilter = { weights, steps };
+    }
+    const { weights, steps } = mirrorFilter;
+    if (!mirrorTemp) {
+      const image = device.createTexture({ size: [targetWidth, targetHeight], format: hdr,
+        usage: sampled | GPUTextureUsage.STORAGE_BINDING });
+      const temp = image.createView(), source = pool.createView({ dimension: '2d' });
+      const groups = steps.map((step, i) => device.createBindGroup({ layout: step.getBindGroupLayout(0),
+        entries: [constant(0, weights), binding(1, i ? temp : source), binding(2, i ? source : temp), binding(3, smoothRead)] }));
+      mirrorTemp = { image, groups };
+    }
+    queue.writeBuffer(weights, 0, taps);
+    const pass = encoder.beginComputePass();
+    for (const [i, step] of steps.entries()) {
+      pass.setPipeline(step);
+      pass.setBindGroup(0, mirrorTemp.groups[i]);
+      pass.dispatchWorkgroups(Math.ceil(targetWidth / 8), Math.ceil(targetHeight / 8));
+      stats.dispatches++;
+    }
+    pass.end();
+  }
   function waterTargets(layers, lens) {
     if (pool?.width !== targetWidth || pool.height !== targetHeight || pool.depthOrArrayLayers !== layers) {
       pool?.destroy();
       poolDepth?.destroy();
-      pool = device.createTexture({ size: [targetWidth, targetHeight, layers], format: hdr, usage: render | sampled });
+      freeMirrorTemp();
+      pool = device.createTexture({ size: [targetWidth, targetHeight, layers], format: hdr,
+        usage: render | sampled | (layers === 1 ? GPUTextureUsage.STORAGE_BINDING : 0) });
       poolDepth = device.createTexture({ size: [targetWidth, targetHeight], format: depth, usage: render });
     }
     if (lens?.values && lens.values !== lastLens) queue.writeBuffer(curvature, 0, lens.values);
@@ -398,6 +438,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     f.set([light?.bloom?.threshold ?? 0, light?.bloom?.strength ?? 0], 224);
     if (water) {
       const { level, clear, lens, time } = water;
+      f.set(water.plane ?? [0, 1, 0, level], mirrorOffset);
       f[226] = time;
       f[227] = lens?.scale ?? 0;
       f.set([level, clear, lens?.top ?? level, lens?.size ?? 0], 228);
@@ -471,7 +512,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       data.set([glass.amount, glass.ior, glass.thickness, glass.dispersion], 12);
       data.set([...energy(glass.tint), glass.distance ? 1 / glass.distance : 0], 112);
     }
-    if (mirror) data.set([mirror.ripple, mirror.clear ?? 0], 116);
+    if (mirror) data.set([mirror.ripple, mirror.clear ?? 0, +!!mirror.planar], 116);
     if (drift) data.set([...energy(drift.glitter), drift.speed], 120);
     const parameters = buffer(data, uniform);
     const entries = [constant(0, parameters)];
@@ -736,18 +777,17 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       } else if (clear) lens = graphics.waterLens(surface);
       const others = objects.filter(object => !mirrors(object));
       const time = objects.find(object => object.drift !== undefined)?.drift ?? 0;
-      water = { level, clear, lens, time };
+      const reflection = graphics.reflectedView(surface, scene.view, basis);
+      water = { level, clear, lens, time, plane: reflection.plane, blur: reflection.blur };
       waterTargets(clear ? 2 : 1, lens);
-      const eye = scene.view.eye;
-      const view = { ...scene.view, eye: [eye[0], 2 * level - eye[1], eye[2]] };
-      const flip = ([x, y, z]) => [x, -y, z];
-      const reflected = { forward: flip(basis.forward), right: flip(basis.right), up: flip(basis.up) };
-      drawView({ ...scene, view, objects: others }, reflected, water, 'reflection');
+      const view = { ...scene.view, eye: reflection.eye };
+      drawView({ ...scene, view, objects: others }, reflection, water, 'reflection');
       if (clear) drawView({ ...scene, objects: others }, basis, water, 'below');
       stats.waterPasses = clear ? 2 : 1;
       stats.waterTriangles = stats.triangles;
       stats.triangles = stats.culled = 0;
     }
+    if (!water?.blur && mirrorTemp) freeMirrorTemp();
     drawView({ ...scene, objects }, basis, water);
     while (meshes.size && (meshes.size > 256 || resident > 128 * 1024 * 1024)) {
       const oldest = meshes.keys().next().value;
@@ -871,6 +911,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
     }
     pass.end();
+    if (capture === 'reflection' && water.blur) softenMirror(encoder, water.blur);
     if (!capture && glow) bloomPass(encoder, screen);
     if (!capture && output) encoder.copyTextureToBuffer({ texture: output }, { buffer: staging, bytesPerRow: pitch }, [targetWidth, targetHeight]);
     queue.submit([encoder.finish()]);

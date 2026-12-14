@@ -286,7 +286,7 @@ export function createWebPackage(read, core, deflate) {
 })();`;
     const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'vertexColors', 'displaced', 'warped']));
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'reflecting', 'vertexColors', 'displaced', 'warped']));
     if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {

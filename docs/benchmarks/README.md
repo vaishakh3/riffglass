@@ -798,3 +798,25 @@ Both implementations query the same 257 × 193 height map, scaled to 256 × 192 
 All 6,144 hit or miss decisions agreed. Maximum distance difference was under 2 × 10⁻¹³ m. Stock `Mesh.raycast` also checked the first 12 probes in each row. Both paths warmed up with 12 batches per workload. Each of five fresh Chromium 159 browsers ran four groups of 24 batches in ABBA order with seed 73919. Reported times are geometric means of per-group percentiles. Intervals resample the five paired browsers 10,000 times. All six intervals lie below 1. The crossing p95 interval extends above 0.90.
 
 This CPU test ran on Linux x64, AMD EPYC 7763, with the benchmark assigned three logical CPUs and concurrent film renders assigned a separate CPU. It excludes setup, network, authored game steps, input and rendering. The first Riffglass crossing including the initial cache construction took 5.34–14.68 ms. Building the BVH took 214–299 ms after mesh creation. Static height fields cannot model overhangs, arbitrary geometry or multiple surfaces at one XZ position. Use the general mesh accelerator for those problems.
+
+## Moving mirrors
+
+Reproduce the [12 views](reflections.json) with a Chromium build that supports WebGL2 and WebGPU.
+
+```sh
+npm run benchmark:reflections -- build/reflections
+```
+
+The [driver](../../benchmarks/reflections.mjs) renders 320 × 180 pixels without antialiasing. Four colored boxes sit behind the observer. A green wall behind the mirror checks clipping. The rig shifts a pivot, turns an offset face on three axes, changes scale and rolls the camera. Each series ends back at the opening frame and checks identical image hashes. Each projection has five different poses and one repeat.
+
+These are the largest errors against the unmodified Three.js r187 `Reflector` add-on using a neutral 50% linear overlay, a full-size reflection target and one sample. The two browser renderers used Chromium 159 with SwiftShader on Linux.
+
+| Riffglass renderer | Mean RGB error / 255 | Red center distance | Pixels over 8 / 255 |
+| --- | ---: | ---: | ---: |
+| Software | 0.1133 | 0.0744 px | 0.4983% |
+| WebGL2 | 0.0935 | 0.0744 px | 0.4861% |
+| WebGPU | 0.0935 | 0.0744 px | 0.4861% |
+
+The gate requires mean RGB error below 4/255 and a marker offset below one pixel on each picture. The driver writes 48 PNGs and the report, including input values, module digests and renderer profiles. This measures projection and clipping accuracy for sharp mirrors. It gives no timing or mobile performance evidence.
+
+[Separate tests](../../test/reflection.test.mjs) check Gaussian widths through 16 px against direct two-dimensional convolution, conservation of linear light away from the frame boundary, partial coverage, foreground sharpness and seeking a recorded scene. The [example](../examples/mirror.rg) combines a moving disk, a metal rim and a ring viewed from both sides.

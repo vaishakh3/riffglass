@@ -1,0 +1,747 @@
+{
+  "width": 320,
+  "height": 180,
+  "marks": [
+    [
+      "#ff2104",
+      [
+        0.8,
+        0.5,
+        6.4
+      ],
+      [
+        1.1,
+        1.3,
+        0.2
+      ]
+    ],
+    [
+      "#13b4fa",
+      [
+        -1.8,
+        0.4,
+        6.8
+      ],
+      [
+        1.4,
+        0.65,
+        0.4
+      ]
+    ],
+    [
+      "#ffb332",
+      [
+        -0.5,
+        -1.25,
+        6.1
+      ],
+      [
+        2.6,
+        0.5,
+        0.3
+      ]
+    ],
+    [
+      "#f6f6ff",
+      [
+        2.5,
+        -0.8,
+        7
+      ],
+      [
+        0.6,
+        1.4,
+        0.6
+      ]
+    ]
+  ],
+  "samples": 1,
+  "inputSHA256": "0867f52512c49b97500b2bc49d31baae0dbce9659b052833dc6e93714d83f84e",
+  "cases": [
+    {
+      "projection": "perspective",
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 0,
+      "shift": 0,
+      "scale": 1,
+      "probes": {
+        "three": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "f58daa909ab4dec13450f50d9e20eff0c85f639e7cf30ad27228f6517ec9c636"
+        },
+        "cpu": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "772fde095083717ff379496c015b539e6a0cb27f8ee47842eac98e0daba6bf31"
+        },
+        "webgl": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "32332a5fcfb5e090442f629276fc223adae4bdbe8b7e5e7946749dd2f7232044"
+        },
+        "webgpu": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "32332a5fcfb5e090442f629276fc223adae4bdbe8b7e5e7946749dd2f7232044"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.03528935185185185,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00019097222222222223,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.0680150462962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0004166666666666667,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0680150462962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0004166666666666667,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "perspective",
+      "yaw": -9,
+      "pitch": 0,
+      "roll": 0,
+      "bank": -12,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 212.39969135802468,
+          "y": 68.17746913580247,
+          "count": 648,
+          "sha256": "01836d48d4a532aab6c6e91719eee908269063944d7061eb89069b693897dbab"
+        },
+        "cpu": {
+          "x": 212.39969135802468,
+          "y": 68.17746913580247,
+          "count": 648,
+          "sha256": "aaf949b05c588f87a83729d440ea8feb5fd2d811700310cda4e0f0b28145ecf6"
+        },
+        "webgl": {
+          "x": 212.39969135802468,
+          "y": 68.17746913580247,
+          "count": 648,
+          "sha256": "f6182085a5ef9c3e1485b9bafcaf1be2adcd04a8895b19a2dd8f0db0e2398582"
+        },
+        "webgpu": {
+          "x": 212.39969135802468,
+          "y": 68.17746913580247,
+          "count": 648,
+          "sha256": "f6182085a5ef9c3e1485b9bafcaf1be2adcd04a8895b19a2dd8f0db0e2398582"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.07138888888888889,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0038368055555555555,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.06362268518518518,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0038194444444444443,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.06362268518518518,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0038194444444444443,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "perspective",
+      "yaw": 11,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 16,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 132.45098039215685,
+          "y": 71.37091503267973,
+          "count": 612,
+          "sha256": "17b70e78a795ab97fea507c89b4d668d369675bbf1b03117e9515dc6909cebd8"
+        },
+        "cpu": {
+          "x": 132.37987012987014,
+          "y": 71.34902597402598,
+          "count": 616,
+          "sha256": "9bd18578b2113f2023027cbfa2e92cf048e288b418e70f88ad54fd40753c7796"
+        },
+        "webgl": {
+          "x": 132.37987012987014,
+          "y": 71.34902597402598,
+          "count": 616,
+          "sha256": "4ac20f877f8da197dc15ddf01458edf10a7837a99f8ef3d8494b0019f6653684"
+        },
+        "webgpu": {
+          "x": 132.37987012987014,
+          "y": 71.34902597402598,
+          "count": 616,
+          "sha256": "4ac20f877f8da197dc15ddf01458edf10a7837a99f8ef3d8494b0019f6653684"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.05732638888888889,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00390625,
+          "pixelDistance": 0.07440295888761458
+        },
+        "webgl": {
+          "meanRGB": 0.05174768518518519,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003871527777777778,
+          "pixelDistance": 0.07440295888761458
+        },
+        "webgpu": {
+          "meanRGB": 0.05174768518518519,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003871527777777778,
+          "pixelDistance": 0.07440295888761458
+        }
+      }
+    },
+    {
+      "projection": "perspective",
+      "yaw": -4,
+      "pitch": 7,
+      "roll": -11,
+      "bank": 9,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 199.94080996884736,
+          "y": 54.96417445482866,
+          "count": 642,
+          "sha256": "f6d4d56168bd3aa6a157b21d813a8b9e0fac398d6025156972d5215b4e9da7e2"
+        },
+        "cpu": {
+          "x": 199.8975155279503,
+          "y": 54.90372670807454,
+          "count": 644,
+          "sha256": "9f244494647d75388e9b34d058d277bc837f5aa0ee660c1f429978344117850b"
+        },
+        "webgl": {
+          "x": 199.94080996884736,
+          "y": 54.96417445482866,
+          "count": 642,
+          "sha256": "3550558feac3ca35a580582e33c81acae6ed460f9406b16b760a97a85bd95341"
+        },
+        "webgpu": {
+          "x": 199.94080996884736,
+          "y": 54.96417445482866,
+          "count": 642,
+          "sha256": "3550558feac3ca35a580582e33c81acae6ed460f9406b16b760a97a85bd95341"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.07134837962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003732638888888889,
+          "pixelDistance": 0.07435279887293536
+        },
+        "webgl": {
+          "meanRGB": 0.06115740740740741,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0036979166666666666,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.06115740740740741,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0036979166666666666,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "perspective",
+      "yaw": 5,
+      "pitch": -4,
+      "roll": 18,
+      "bank": -15,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 156.51198630136986,
+          "y": 98.4417808219178,
+          "count": 584,
+          "sha256": "1b3e6902cfec0e6b81f53918bef678572e05609f92200c9c7aea92638a6fb33e"
+        },
+        "cpu": {
+          "x": 156.51198630136986,
+          "y": 98.4417808219178,
+          "count": 584,
+          "sha256": "ce43af407f33dbe086b51ab1b0f6823d728096cdbab4defda19e22a7a3a912bb"
+        },
+        "webgl": {
+          "x": 156.51198630136986,
+          "y": 98.4417808219178,
+          "count": 584,
+          "sha256": "de3c973231f6c75ffd754cf0c36da1e85f8a5ffc144f1c256927da73f31e27b1"
+        },
+        "webgpu": {
+          "x": 156.51198630136986,
+          "y": 98.4417808219178,
+          "count": 584,
+          "sha256": "de3c973231f6c75ffd754cf0c36da1e85f8a5ffc144f1c256927da73f31e27b1"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.04196759259259259,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.002829861111111111,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.02630787037037037,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0027604166666666667,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.02630787037037037,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0027604166666666667,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "perspective",
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 0,
+      "shift": 0,
+      "scale": 1,
+      "probes": {
+        "three": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "f58daa909ab4dec13450f50d9e20eff0c85f639e7cf30ad27228f6517ec9c636"
+        },
+        "cpu": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "772fde095083717ff379496c015b539e6a0cb27f8ee47842eac98e0daba6bf31"
+        },
+        "webgl": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "32332a5fcfb5e090442f629276fc223adae4bdbe8b7e5e7946749dd2f7232044"
+        },
+        "webgpu": {
+          "x": 176,
+          "y": 80,
+          "count": 572,
+          "sha256": "32332a5fcfb5e090442f629276fc223adae4bdbe8b7e5e7946749dd2f7232044"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.03528935185185185,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00019097222222222223,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.0680150462962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0004166666666666667,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0680150462962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0004166666666666667,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 0,
+      "shift": 0,
+      "scale": 1,
+      "probes": {
+        "three": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "7bacfb523e828d6c13b5ae3c9342ec675937b8f9c299090e7400197be480f241"
+        },
+        "cpu": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        },
+        "webgl": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        },
+        "webgpu": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": -9,
+      "pitch": 0,
+      "roll": 0,
+      "bank": -12,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 224.6647429171039,
+          "y": 63.10650577124869,
+          "count": 953,
+          "sha256": "4d4dda19edc4bfa4232b8a2e8fe4d541c750543d3a8c37337ba02409a3b3ac66"
+        },
+        "cpu": {
+          "x": 224.693074501574,
+          "y": 63.09601259181532,
+          "count": 953,
+          "sha256": "29ad9e7a5dc9f5c6d4fbd687f8785c968e5e00018f361cfcae0d3f365423f1f0"
+        },
+        "webgl": {
+          "x": 224.6647429171039,
+          "y": 63.10650577124869,
+          "count": 953,
+          "sha256": "3b6ce9edb6e57b7538abfe881a933d6dd6eb2884e013032812c9aa2d1b8fb210"
+        },
+        "webgpu": {
+          "x": 224.6647429171039,
+          "y": 63.10650577124869,
+          "count": 953,
+          "sha256": "3b6ce9edb6e57b7538abfe881a933d6dd6eb2884e013032812c9aa2d1b8fb210"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.053119212962962965,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0028472222222222223,
+          "pixelDistance": 0.030212340081614674
+        },
+        "webgl": {
+          "meanRGB": 0.031226851851851853,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0027256944444444446,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.031226851851851853,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0027256944444444446,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": 11,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 16,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 125.4417372881356,
+          "y": 66.6864406779661,
+          "count": 944,
+          "sha256": "2c27a1c60b6ef5981ed6b550beccaf709361e21b504bf8bacbbbf05b3f962eeb"
+        },
+        "cpu": {
+          "x": 125.42258748674443,
+          "y": 66.69936373276776,
+          "count": 943,
+          "sha256": "fbc7a5cf9452f5bcd862255e59621eb551c413a7b4c72c4c7294af1098401108"
+        },
+        "webgl": {
+          "x": 125.4417372881356,
+          "y": 66.6864406779661,
+          "count": 944,
+          "sha256": "ebfa7228597ad79220f3ca31338e2b2121d8c2409bee57d41baf8787dcbdc19f"
+        },
+        "webgpu": {
+          "x": 125.4417372881356,
+          "y": 66.6864406779661,
+          "count": 944,
+          "sha256": "ebfa7228597ad79220f3ca31338e2b2121d8c2409bee57d41baf8787dcbdc19f"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.11325231481481482,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004982638888888889,
+          "pixelDistance": 0.023102385996424963
+        },
+        "webgl": {
+          "meanRGB": 0.0935011574074074,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004861111111111111,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0935011574074074,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004861111111111111,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": -4,
+      "pitch": 7,
+      "roll": -11,
+      "bank": 9,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 209.34798345398139,
+          "y": 46.70889348500517,
+          "count": 967,
+          "sha256": "1600a6dc917605a565416f94813e14a963bdf13e3a3e8364cc59397349cf0510"
+        },
+        "cpu": {
+          "x": 209.34798345398139,
+          "y": 46.70889348500517,
+          "count": 967,
+          "sha256": "ace3fc9fcf4b2b1f9bb37cbbd047ebd25436c3afbe0fdd0e680d716c30fc68a4"
+        },
+        "webgl": {
+          "x": 209.34798345398139,
+          "y": 46.70889348500517,
+          "count": 967,
+          "sha256": "bbf903b224ff1af013093fd791749be4e063ce09b38bc194942f08cafa94c5ea"
+        },
+        "webgpu": {
+          "x": 209.34798345398139,
+          "y": 46.70889348500517,
+          "count": 967,
+          "sha256": "bbf903b224ff1af013093fd791749be4e063ce09b38bc194942f08cafa94c5ea"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.0744675925925926,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0036805555555555554,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.0575,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00359375,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0575,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00359375,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": 5,
+      "pitch": -4,
+      "roll": 18,
+      "bank": -15,
+      "shift": 0.3,
+      "scale": 1.2,
+      "probes": {
+        "three": {
+          "x": 155.5041067761807,
+          "y": 100.86858316221766,
+          "count": 974,
+          "sha256": "02ed8aaeb5b9db98dfe26a80a4127f8300100bb7258f2acfb3e5ccbeef7622db"
+        },
+        "cpu": {
+          "x": 155.5441932168551,
+          "y": 100.88848920863309,
+          "count": 973,
+          "sha256": "2040a2449f20332932a77f0f6d123d0800b5158d23f04f77cd457b21d5884578"
+        },
+        "webgl": {
+          "x": 155.5041067761807,
+          "y": 100.86858316221766,
+          "count": 974,
+          "sha256": "f9b6a2d6ddc369876677f6d6df7a26e90f7f9aa293694e58d185073bae067076"
+        },
+        "webgpu": {
+          "x": 155.5041067761807,
+          "y": 100.86858316221766,
+          "count": 974,
+          "sha256": "f9b6a2d6ddc369876677f6d6df7a26e90f7f9aa293694e58d185073bae067076"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.08550347222222222,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004722222222222222,
+          "pixelDistance": 0.04475682528771937
+        },
+        "webgl": {
+          "meanRGB": 0.07796875,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004670138888888889,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.07796875,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004670138888888889,
+          "pixelDistance": 0
+        }
+      }
+    },
+    {
+      "projection": "orthographic",
+      "yaw": 0,
+      "pitch": 0,
+      "roll": 0,
+      "bank": 0,
+      "shift": 0,
+      "scale": 1,
+      "probes": {
+        "three": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "7bacfb523e828d6c13b5ae3c9342ec675937b8f9c299090e7400197be480f241"
+        },
+        "cpu": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        },
+        "webgl": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        },
+        "webgpu": {
+          "x": 180.5,
+          "y": 77,
+          "count": 986,
+          "sha256": "abb02b3c6652e477eac7a1256a327f930645fec45553d92da7602177512b4558"
+        }
+      },
+      "deltas": {
+        "cpu": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        },
+        "webgl": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.00916087962962963,
+          "p95MaxRGB": 0,
+          "shareOver8": 0,
+          "pixelDistance": 0
+        }
+      }
+    }
+  ],
+  "moduleSHA256": {
+    "/three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+    "/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "/Reflector.js": "542861de2dea2e24729a1fa4962424214e1637368017bdd48d5f27eb64dda0fb"
+  },
+  "three": {
+    "version": "187",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "chrome": "159.0.8154.6"
+  },
+  "webgl": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "samples": 0
+  },
+  "webgpu": {
+    "backend": "webgpu",
+    "chrome": "159.0.8154.6",
+    "canvas": "rgba8unorm",
+    "samples": 1,
+    "device": "google / swiftshader"
+  },
+  "passed": true
+}

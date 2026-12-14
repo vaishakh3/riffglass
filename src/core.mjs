@@ -288,6 +288,30 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
 
+  // A camera pass can show one plane. Existing pools share one water
+  // level. Check all possible detail levels and each captured frame.
+  const reflectionKinds = new WeakMap();
+  function reflectionKind(mesh) {
+    if (!mesh) return 0;
+    if (reflectionKinds.has(mesh)) return reflectionKinds.get(mesh);
+    let kind = 0;
+    for (const part of mesh) if (part.mirror) kind |= part.mirror.planar ? 2 : 1;
+    if (kind === 2 && !(coordinateTools ??= tools.createGraphics()).mirrorPlane(mesh)) kind = -1;
+    reflectionKinds.set(mesh, kind);
+    return kind;
+  }
+  function reflectionProblem(items) {
+    let mirrors = 0, plane = false;
+    for (const item of items) {
+      let kind = reflectionKind(Array.isArray(item) ? item : item.mesh);
+      if (item.detail) for (const { mesh } of item.detail) kind |= reflectionKind(mesh);
+      if (kind < 0) return 'Keep all reflecting faces of the object in one plane with the same blur.';
+      if (kind) mirrors++;
+      if (kind & 2) plane = true;
+      if (kind === 3 || plane && mirrors > 1) return 'Use one reflecting object per scene. Water and a tilted mirror require separate views.';
+    }
+  }
+
   const fieldUsage = new WeakMap();
   function meshFields(mesh) {
     if (!fieldUsage.has(mesh)) {
@@ -317,6 +341,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (!validSceneMeshes(meshes)) {
       fault('RG308', 'A scene supports 1024 distinct mesh parts. Reuse a shared mesh for up to 16,384 placed parts and 4,194,304 triangles.', loc);
     }
+    const mirrorError = reflectionProblem(nodes);
+    if (mirrorError) fault('RG308', mirrorError, loc);
     if (!colorPattern.test(background)) fault('RG308', 'A scene background needs a six-digit hex color.', loc);
     const byId = new Map();
     for (const node of nodes) {
@@ -2221,6 +2247,25 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!a.rgba) fault('RG302', 'heightField() needs an ordinary texture 2 to 512 pixels each way.', loc);
           return heightField(b, c, d, a.width, a.height, loc, () => a);
         }
+        case 'disk': {
+          if (!(a >= 0.0005 && a <= 500 && c >= 0 && c < a)) {
+            fault('RG302', 'Use a disk radius from 0.0005m to 500m and an inner radius from zero to below the outer radius.', loc);
+          }
+          if (b < 3 || b > 512) fault('RG302', 'disk() sides must be between 3 and 512.', loc);
+          const ring = radius => Array.from({ length: b }, (_, i) => {
+            const angle = 2 * Math.PI * i / b;
+            return [radius * Math.cos(angle), 0, radius * Math.sin(angle)];
+          });
+          const outer = ring(a), inner = c > 0 && ring(c);
+          const polygons = outer.map((point, i) => {
+            const next = (i + 1) % b;
+            return inner ? [inner[i], inner[next], outer[next], point] : [[0, 0, 0], outer[next], point];
+          });
+          // Use the same XZ projection as sheet(). Keep the hole in
+          // the texture so an inset and a rim can share their artwork.
+          const uvs = polygons.map(face => face.map(([x, , z]) => [0.5 + x / (2 * a), 0.5 + z / (2 * a)]));
+          return [solid(polygons, { color: defaultColor, uvs })];
+        }
         case 'sheet': {
           if (![c, d].every(count => Number.isSafeInteger(count) && count >= 1 && count <= 512)) fault('RG302', 'A sheet has 1 to 512 faces each way.', loc);
           if (![a, b].every(size => size >= 0.001 && size <= 1000)) fault('RG302', 'Mesh dimensions must be between 0.001m and 1000m.', loc);
@@ -2407,6 +2452,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             }
             return next ?? take.scene.assets[index];
           });
+          const mirrorError = reflectionProblem(meshes);
+          if (mirrorError) fault('RG305', mirrorError, loc);
           if (!validSceneMeshes(meshes)) fault('RG305', 'The replacement appearance exceeds the mesh budget in a recorded frame.', loc);
         }
       }
@@ -2552,6 +2599,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         (target.some(part => part.colors) || node.name !== 'simplify' && a.some(part => part.colors))) {
         fault('RG302', `${node.name}() changes the faces. Apply vertexColors() afterwards or clear the colors with withoutVertexColors().`, node.loc);
       }
+      if (['withShape', 'skinned', 'posed', 'waving', 'stepped', 'drifting', 'clear'].includes(node.name) &&
+          Array.isArray(target) && target.some(part => part.mirror?.planar)) {
+        fault('RG302', `${node.name}() cannot deform a flat mirror. Move or rotate its object instead.`, node.loc);
+      }
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
@@ -2631,6 +2682,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             }
             return parts;
           });
+        }
+        case 'reflecting': {
+          const blur = typeof a === 'number' ? a : asNumber(a);
+          if (!(blur >= 0 && blur <= 16)) fault('RG302', 'Use a reflection blur from 0px to 16px.', node.loc);
+          const mesh = target.map(part => ({ ...part, mirror: { ripple: 0, planar: true, blur },
+            color: !part.material && !part.texture && part.color === defaultColor ? '#ffffff' : part.color,
+            material: part.material ?? { metallic: 1, roughness: 0.045, emissive: '#000000' } }));
+          if (!(coordinateTools ??= tools.createGraphics()).mirrorPlane(mesh)) {
+            fault('RG302', 'reflecting() needs flat, rigid faces in one plane. Try sheet(width, height, 1, 1).', node.loc);
+          }
+          return mesh;
         }
         case 'mirroring': {
           if (target.some(part => part.material?.glass)) fault('RG302', 'Choose glass or a mirroring sheet on each part.', node.loc);
@@ -3928,7 +3990,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     curveTools, easings, synthesizeSound: tools.synthesizeSound,
   });
   return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, reflectionProblem, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
 

@@ -601,6 +601,33 @@ test('makes closed round solids centered on the origin whose volume approaches t
   assert.throws(() => mesh('torus(0.2m, 0.2m)'), { code: 'RG302' });
 });
 
+test('disks and open rings face up and share a planar texture across the seam', async () => {
+  for (const [sides, inner] of [[3, 0], [64, 0], [11, 0.25], [512, 0.94]]) {
+    const parts = mesh(`disk(1m, ${sides}, inner = ${inner}m)`);
+    const [{ polygons, uvs, center }] = parts;
+    assert.equal(polygons.length, sides);
+    let area = 0;
+    for (const [i, face] of polygons.entries()) {
+      assert.equal(face.length, inner ? 4 : 3);
+      for (const [j, [x, y, z]] of face.entries()) {
+        assert.equal(y, 0);
+        const [u, v] = uvs[i][j];
+        assert.ok(Math.abs(x + center[0] - (2 * u - 1)) < 1e-12);
+        assert.ok(Math.abs(z + center[2] - (2 * v - 1)) < 1e-12);
+        const [xx, , zz] = face[(j + 1) % face.length];
+        area += (z * xx - x * zz) * 0.5;
+      }
+    }
+    assert.ok(Math.abs(area - 0.5 * sides * Math.sin(2 * Math.PI / sides) * (1 - inner ** 2)) < 1e-10);
+    const report = await validator.validateBytes(new Uint8Array(encodeGlb(meshBuffers(parts), 'disk')));
+    assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, JSON.stringify(report.issues));
+  }
+  assert.equal(mesh('disk(1m)')[0].polygons.length, 64);
+  for (const invalid of ['0m', '501m', '1m, 2', '1m, 513', '1m, inner = 1m', '1m, inner = -0.1m']) {
+    assert.throws(() => mesh(`disk(${invalid})`), { code: 'RG302' });
+  }
+});
+
 test('close-up rings and turned profiles spend the face budget where the camera sees it', async () => {
   const profile = '[point2(0m, 0m), point2(1m, 0m), point2(1m, 1m), point2(0m, 1m)]';
   for (const [source, faces, triangles] of [
