@@ -238,7 +238,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     }
   `;
   // Mirrors surfaceShader() and shadowMap() in graphics.mjs.
-  const fragment = `#version 300 es
+  const fragmentBase = `#version 300 es
     precision highp float;
     precision highp sampler2D;
     // FIELD_PROGRAM
@@ -687,6 +687,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       if (dot(geometric, geometric) == 0.0) return faceNormal;
       return normalize(geometric) * (dot(geometric, faceNormal) < 0.0 ? -1.0 : 1.0);
     }
+    // Measure the normal's bend in camera space, like graphics.mjs.
+    float normalCurve(vec3 plain) {
+      mat3 toView = transpose(mat3(right, up, forward));
+      vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
+      return max(max(bend3.x, bend3.y), bend3.z);
+    }
+    vec4 skyBounce(vec4 start, vec2 fitted, float lost) {
+      vec4 once = start * fitted.x + fitted.y;
+      vec4 mean = start + (1.0 - start) / 21.0;
+      return once + once * mean / (1.0 - lost * mean) * lost;
+    }
+    vec3 groundShine(vec3 n, vec3 toEye, float roughness) {
+      float y = 2.0 * dot(n, toEye) * n.y - toEye.y;
+      return mix(groundLight, skyLight, 0.5 + 0.5 * clamp(y / max(roughness, 0.05), -1.0, 1.0));
+    }
     void finishColor(vec3 result, vec3 through) {
       // A range that ends at 0 is haze: its start is the density.
       float amount = 0.0;
@@ -699,6 +714,34 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       color = raw ? vec4(result * exposure + through, opacity) : vec4(toSRGB(toneMap(result * exposure + through)), opacity);
       if (fogMode == 3) color.rgb = mix(color.rgb, raw ? toLinear(fog.rgb) : fog.rgb, amount);
     }
+  `;
+  const daylight = fragmentBase + `
+    // Opaque dielectrics lit by the sun and a constant or two-colour sky.
+    // Only the dielectric term survives the metallic mix. Read its scalar
+    // share of the same multiple-scattering fit used by the layered shader.
+    void main() {
+      vec3 albedo = baseTint;
+      if (textured) albedo *= mapColor(read(materialMap, dFdx(texcoord), dFdy(texcoord)).rgb);
+      vec3 n = varyingNormals ? normalize(worldNormal) : normalize(faceNormal);
+      if (twoSides && !gl_FrontFacing) n = -n;
+      vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
+      float view = max(1e-4, dot(n, toEye));
+      float roughness = min(1.0, max(surfaceValues.y, 0.045) + normalCurve(n));
+      vec2 fitted = texture(skyShine, vec2(roughness, view)).rg;
+      float paint = skyBounce(vec4(0.04), fitted, 1.0 - fitted.x - fitted.y).a;
+      vec3 sky = grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * n.y) : skyLight;
+      vec3 shine = grounded ? groundShine(n, toEye, roughness) : sky;
+      vec3 result = albedo * (1.0 - paint) * sky + paint * shine + glowLight;
+      float cosine = dot(n, toSun);
+      if (cosine > 0.0) {
+        vec3 base = vec3(0.04);
+        vec3 regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
+        result += direct(n, toEye, toSun, cosine, view, roughness, albedo, base, regain, vec4(0.0), vec3(0.0)) * sunLight * cosine;
+      }
+      finishColor(result, vec3(0.0));
+    }
+  `;
+  const fragment = fragmentBase + `
     void main() {
       bool plane = dot(mirrorPlane.xyz, mirrorPlane.xyz) > 0.5;
       if (glassy == 1 && (plane ? dot(worldPoint, mirrorPlane.xyz) < mirrorPlane.w : worldPoint.y < mirrorLevel)) discard;
@@ -832,10 +875,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       } else {
         vec2 scaled = mapped.x > 0 ? readDetail(surfaceMap, normalSurfaceUv.zw, sx, sy).bg : vec2(1.0);
         float metallic = factors.x * scaled.x;
-        // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
-        mat3 toView = transpose(mat3(right, up, forward));
-        vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
-        float curve = max(max(bend3.x, bend3.y), bend3.z);
+        float curve = normalCurve(plain);
         roughness = min(1.0, max(factors.y * scaled.y, 0.045) + curve);
         if (coat.x > 0.0) {
           // The outer interface has its own roughness and is smooth over normal-mapped paint.
@@ -858,10 +898,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         dull = albedo * (1.0 - metallic) * (1.0 - optical.x);
         regain = 1.0 + base * (1.0 / (fitted.x + fitted.y) - 1.0);
         float lost = 1.0 - fitted.x - fitted.y;
-        vec4 start = vec4(albedo, dielectric);
-        vec4 once = start * fitted.x + fitted.y;
-        vec4 mean = start + (1.0 - start) / 21.0;
-        vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
+        vec4 bounced = skyBounce(vec4(albedo, dielectric), fitted, lost);
         vec3 paintSky = bounced.aaa;
         panelBase = base;
         #ifdef COLORED_FILM
@@ -885,7 +922,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         #ifdef BRUSHED
         skyNormal = grainSky(grain, n, toEye, roughness);
         #endif
-        vec3 shine = imaged ? environment(reflect(-toEye, skyNormal), skyNormal, roughness) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(skyNormal, toEye) * skyNormal.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
+        vec3 shine = imaged ? environment(reflect(-toEye, skyNormal), skyNormal, roughness) * seen : grounded ? groundShine(skyNormal, toEye, roughness) * seen : openSky;
         if ((glassy == 2 || glassy == 4) && mirrorRipple >= 0.0 && drift.w >= 0.0) {
           // Three.js's Water: four reads of one normal image, each at its own size and drift, make the fine surface;
           // the mirror's picture is read pushed aside by its lean. The mesh's own lean (its waves) is added to it.
@@ -1263,7 +1300,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('flat in vec3 baseTint;', used.compact ? 'uniform vec3 skinColor;\n#define baseTint skinColor\n' : '$&')
         .replace('flat in vec3 surfaceValues;', used.compact ? 'uniform vec3 skinFinish;\n#define surfaceValues skinFinish\n' : '$&')
         .replace('flat in vec3 glowLight;', used.compact ? 'uniform vec3 skinGlow;\n#define glowLight skinGlow\n' : '$&')
-        .replace('uniform bool textured;', used.texture ? '$&' : 'const bool textured = false;')
+        .replace('uniform bool textured;', used.texture && !used.allTextured ? '$&' : `const bool textured = ${used.texture};`)
         .replace('uniform bool independentMaps;', used.independent ? '$&' : 'const bool independentMaps = false;')
         .replace('uniform float anisotropy;', used.anisotropic ? '$&' : 'const float anisotropy = 1.0;')
         .replace('uniform bool linearMaps;', used.linear && used.encoded ? '$&' : `const bool linearMaps = ${used.linear};`)
@@ -1278,6 +1315,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           albedo *= field.color;
           factors = field.factors;
           emission = field.emission;`) : fragment;
+      if (lit && used.dielectricOnly && !used.normalMap && !used.maps && !used.coat && !used.brushed && !used.iridescence &&
+          !used.transparent && !used.transmission && !lamps && !panels && !shadowed && !imaged && !glassy && !used.water &&
+          !used.mist && !fieldShader) {
+        shade = daylight;
+      }
       let slots = fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names;
       if (used.brushed) {
         slots = [...slots, 'grainLayer'];
@@ -1905,7 +1947,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
     const used = { water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
-      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
+      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, allTextured: true, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     if (used.morphed) {
       // WebGL2 shares a program across the visible batches. Only fold a
@@ -1924,6 +1966,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         used.transparent ||= Boolean(range.opacity);
         used.transmission ||= Boolean(light && !capture && range.glass);
         used.texture ||= Boolean(range.texture);
+        used.allTextured &&= Boolean(range.texture);
         used.anisotropic ||= Boolean(range.soft && range.filter?.taps !== 1);
         if (range.texture || range.glowMap) used[range.filter?.linear ? 'linear' : 'encoded'] = true;
         used.independent ||= Boolean(light && range.placements);

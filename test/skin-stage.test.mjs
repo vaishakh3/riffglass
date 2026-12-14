@@ -234,6 +234,56 @@ async function stagePage(t, backend) {
   return page;
 }
 
+test('WebGL daylight matches layered lighting on plain, mapped and skinned paint', {
+  skip: !chrome, timeout: 120000,
+}, async t => {
+  const page = await stagePage(t, 'webgl');
+  const frame = study()(0.42, 'depth');
+  const pose = frame.objects[0].actor.pose;
+  const shots = await page.evaluate(async ({ light, view, background, geometry, transforms, stand }) => {
+    const renderer = await window.renderer;
+    const texture = { id: 'stripes', width: 2, height: 2, decoded: new Uint8Array([
+      194, 232, 245, 255, 254, 90, 73, 255, 55, 32, 99, 255, 215, 253, 185, 255,
+    ]) };
+    const paint = (mesh, mapped, roughness) => mesh.map(part => ({
+      ...part, material: { metallic: 0, roughness, emissive: '#340e48', emissiveStrength: 0.35 },
+      ...(mapped && { texture, soft: true, filter: { linear: true, taps: 2 } }),
+    }));
+    const base = { position: [-0.5, 0, 0], yaw: -17, scale: 1 };
+    const arm = { ...base, actor: { pose: { transforms, geometry: paint(geometry, true, 0.28) } } };
+    const mapped = { ...base, position: [0.5, 0.7, 0], mesh: paint(stand.mesh, true, 0) };
+    const bare = { ...base, position: [0.9, 0.95, 0.22], mesh: paint(stand.mesh, false, 0.88) };
+    const lamp = { at: [2, 2, 2], strength: 0, color: '#f3ffdb', reach: 5 };
+    const photos = [];
+    // A lamp of strength zero selects the layered shader with identical light.
+    // Revisit the all-textured program after a mixed and an untextured draw.
+    for (const [objects, sky, lens] of [
+      [[arm, mapped], { ground: '#777ccd', tone: 'aces' }, view],
+      [[arm, bare], { tone: 'neutral' }, view],
+      [[bare], {}, { ...view, mode: 'orthographic', size: 2.5 }],
+      [[arm, mapped], { ground: '#777ccd', tone: 'aces' }, view],
+    ]) {
+      const scene = { view: lens, background, objects, light: { ...light, ...sky } };
+      const first = await window.photo(renderer, scene);
+      scene.light.lamps = [lamp];
+      const second = await window.photo(renderer, scene);
+      photos.push([first, second]);
+    }
+    renderer.dispose();
+    return photos;
+  }, { view: frame.view, background: frame.background, light: frame.light,
+    geometry: pose.geometry, transforms: pose.transforms, stand: frame.objects[1] });
+  for (const [fast, layered] of shots) {
+    assert.ok(fast.stats.triangles > 0);
+    assert.equal(layered.stats.triangles, fast.stats.triangles);
+    const image = shot => decodeStill(Buffer.from(shot.png, 'base64'), width).pixels;
+    const delta = pictureDifference(image(fast), image(layered));
+    assert.ok(delta.meanRGB < 0.02 && delta.shareOver8 === 0, JSON.stringify(delta));
+  }
+  assert.ok(shots[0][0].png === shots.at(-1)[0].png);
+  assert.equal(new Set(shots.map(([first]) => first.png)).size, 3);
+});
+
 for (const backend of ['webgl', 'webgpu']) {
   test(backend + ' shares identical corners and respects 16-bit offsets in opaque and transparent shadow passes',
     { skip: !chrome, timeout: 120000 }, async t => {
