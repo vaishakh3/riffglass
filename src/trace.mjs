@@ -3,7 +3,7 @@
 import { performance } from 'node:perf_hooks';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, parseJson } from './project.mjs';
-import { rallyInput, validateCommands } from './game-recording.mjs';
+import { commandInput, validateCommands } from './game-recording.mjs';
 
 const plain = value => JSON.parse(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() : item));
 
@@ -36,9 +36,9 @@ function rallyWorld(game, evaluator) {
   };
   return {
     snapshot,
-    step(held) {
+    step(input) {
       const from = race.events.length;
-      race.step(rallyInput(new Set(Object.keys(held))));
+      race.step(input);
       return snapshot(from);
     },
   };
@@ -77,9 +77,10 @@ export function sceneAt(project, name, inputPath, tick, kept = {}) {
   }
   try {
     let at = 0;
-    for (const { ticks: count, keys } of script.commands) {
+    for (const command of script.commands) {
+      const count = command.ticks;
       if (at + count > kept.played && kept.played < tick) {
-        const input = rally ? rallyInput(new Set(keys)) : Object.fromEntries(keys.map(key => [key, true]));
+        const input = commandInput(command, rally);
         while (kept.played < Math.min(tick, at + count)) {
           const { state } = kept.world.step(input);
           if (++kept.played % 64 === 0 && !rally && !kept.marks.some(mark => mark.tick === kept.played)) kept.marks.push({ tick: kept.played, state });
@@ -120,24 +121,26 @@ export function trace(project, name, inputPath, { first = 1, last, limit } = {})
   let tick = 0;
   let from;
   let failed;
-  run: for (const { ticks: count, keys } of script.commands) {
-    for (let index = 0; index < count && tick < last; index++) {
+  run: for (const command of script.commands) {
+    const { keys, axes } = command;
+    const input = commandInput(command, rally);
+    for (let index = 0; index < command.ticks && tick < last; index++) {
       if (tick + 1 === first) from = state;
       const began = performance.now();
       let snapshot;
       try {
-        snapshot = world.step(Object.fromEntries(keys.map(key => [key, true])));
+        snapshot = world.step(input);
       } catch (error) {
         // A step that stops with an error ends the trace there, with the ticks that led to it and the state it was given.
         if (!error.code?.startsWith?.('RG')) throw error;
-        failed = { tick: tick + 1, keys: [...keys], state, code: error.code, message: error.message, location: error.location };
+        failed = { tick: tick + 1, keys: [...keys], ...(axes && { axes }), state, code: error.code, message: error.message, location: error.location };
         break run;
       }
       const milliseconds = performance.now() - began;
       const next = plain(snapshot.state);
       if (++tick >= first) {
         times.push(milliseconds);
-        ticks.push({ tick, keys: [...keys], changes: stateChanges(state, next),
+        ticks.push({ tick, keys: [...keys], ...(axes && { axes }), changes: stateChanges(state, next),
           events: snapshot.events.map(({ id, fields }) => ({ id, fields: plain(fields) })), milliseconds });
       }
       state = next;
@@ -158,7 +161,7 @@ export function foldDriving(ticks) {
   for (const item of ticks) {
     const steady = !item.events.length && item.changes.length && item.changes.every(({ field }) => motion.has(field));
     const run = folded.at(-1);
-    if (steady && run?.steady && run.keys.join() === item.keys.join()) {
+    if (steady && run?.steady && run.keys.join() === item.keys.join() && run.axes?.join() === item.axes?.join()) {
       run.through = item.tick;
       for (const change of item.changes) {
         const held = run.changes.find(({ field }) => field === change.field);
@@ -180,17 +183,18 @@ export function traceText({ target, kind, tickRate, first, last, ticks, timing, 
     if (quiet.length) lines.push(quiet.length === 1 ? `tick ${quiet[0]}  no change` : `ticks ${quiet[0]} to ${quiet.at(-1)}  no change`);
     quiet = [];
   };
-  for (const { tick, through, keys, changes, events } of kind === 'rally' ? foldDriving(ticks) : ticks) {
-    if (!changes.length && !events.length) { quiet.push(tick); continue; }
+  const held = (keys, axes) => 'keys ' + (keys.join(' ') || 'none') + (axes ? '  axes ' + axes.join(' ') : '');
+  for (const { tick, through, keys, axes, changes, events } of kind === 'rally' ? foldDriving(ticks) : ticks) {
+    if (!changes.length && !events.length && !axes) { quiet.push(tick); continue; }
     flush();
-    lines.push(`${through ? `ticks ${tick} to ${through}` : `tick ${tick}`}  keys ${keys.join(' ') || 'none'}`);
+    lines.push(`${through ? `ticks ${tick} to ${through}` : `tick ${tick}`}  ${held(keys, axes)}`);
     for (const { field, before, after } of changes) lines.push(`  ${field}  ${shown(before)} → ${shown(after)}`);
     for (const { id, fields } of events) lines.push(`  event ${id} ${JSON.stringify(fields)}`);
   }
   flush();
   if (failed) {
     const { file, line, column } = failed.location ?? {};
-    lines.push(`tick ${failed.tick}  keys ${failed.keys.join(' ') || 'none'}`, `  stopped${file ? ` at ${file}:${line}:${column}` : ''}: ${failed.code}: ${failed.message}`,
+    lines.push(`tick ${failed.tick}  ${held(failed.keys, failed.axes)}`, `  stopped${file ? ` at ${file}:${line}:${column}` : ''}: ${failed.code}: ${failed.message}`,
       `  state it was given: ${JSON.stringify(failed.state)}`);
   }
   const ms = value => `${value.toFixed(3)} ms`;

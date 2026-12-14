@@ -1869,15 +1869,16 @@ async function showTrace(first = 1, shown) {
       button.addEventListener('click', () => void showTracePicture(tick, input));
       return button;
     }
-    const head = (tick, keys, through) => {
+    const held = (keys, axes) => (keys.length ? 'keys ' + keys.join(' ') : 'no keys') + (axes ? ' · axes ' + axes.join(' ') : '');
+    const head = (tick, keys, through, axes) => {
       const row = make('li');
-      row.append(look(tick, through ?? tick, through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', keys.length ? `keys ${keys.join(' ')}` : 'no keys', 'keys'));
+      row.append(look(tick, through ?? tick, through ? `Ticks ${tick} to ${through}` : `Tick ${tick}`), make('span', held(keys, axes), 'keys'));
       return row;
     };
-    for (const { tick, through, keys, changes, events } of ticks) {
-      if (!changes.length && !events.length) { quiet.push(tick); continue; }
+    for (const { tick, through, keys, axes, changes, events } of ticks) {
+      if (!changes.length && !events.length && !axes) { quiet.push(tick); continue; }
       flush();
-      const row = head(tick, keys, through);
+      const row = head(tick, keys, through, axes);
       const list = make('dl');
       for (const { field, before, after } of changes) list.append(make('dt', field), make('dd', `${traced(before)} → ${traced(after)}`));
       for (const { id, fields } of events) list.append(make('dt', 'event'), make('dd', `${id} ${JSON.stringify(fields)}`));
@@ -1887,7 +1888,7 @@ async function showTrace(first = 1, shown) {
     flush();
     if (failed) {
       const row = make('li');
-      row.append(make('strong', `Tick ${failed.tick}`), make('span', failed.keys.length ? `keys ${failed.keys.join(' ')}` : 'no keys', 'keys'));
+      row.append(make('strong', `Tick ${failed.tick}`), make('span', held(failed.keys, failed.axes), 'keys'));
       const stopped = make('p', `Stopped: ${failed.code}: ${failed.message}`, 'stopped');
       if (failed.location?.file) {
         const jump = make('button', `Go to ${failed.location.file}:${failed.location.line}`, 'plain-button');

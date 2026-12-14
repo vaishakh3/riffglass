@@ -373,8 +373,10 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         if (commands && snapshot.tick <= recordingLimit) {
           const keys = input.actions.filter(action => actions[action]);
           const last = commands.at(-1);
-          if (last && last.keys.length === keys.length && last.keys.every((key, index) => key === keys[index])) last.ticks++;
-          else commands.push({ ticks: 1, keys });
+          const { axes } = actions;
+          if (last && last.axes?.[0] === axes?.[0] && last.axes?.[1] === axes?.[1] &&
+              last.keys.length === keys.length && last.keys.every((key, index) => key === keys[index])) last.ticks++;
+          else commands.push({ ticks: 1, keys, ...(axes && { axes }) });
         }
         events.push(...snapshot.events);
         if (snapshot.cues) cues.push(...snapshot.cues);

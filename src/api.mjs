@@ -8,6 +8,7 @@ import { frameExposure, pictureQuality } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { formatModule } from './format.mjs';
+import { commandInput } from './game-recording.mjs';
 import { build as buildTarget, deliverWith, render, renderBrowser } from './jobs.mjs';
 import { core, language, loadProject, version } from './project.mjs';
 
@@ -152,9 +153,9 @@ export function openProject(directory) {
           });
           return {
             snapshot: told,
-            step(keys = []) {
+            step(keys = [], axes) {
               if (!Array.isArray(keys) || keys.some(key => !gameKeys.includes(key))) throw new Diagnostic('RG405', `Keys are a list from ${gameKeys.join(', ')}.`);
-              now = world.step(Object.fromEntries(keys.map(key => [key, true])));
+              now = world.step(commandInput({ keys, axes }));
               return told();
             },
             frameGlb(width = 640, height = 360) {

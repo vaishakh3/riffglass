@@ -13,7 +13,7 @@ import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
 import { openOfflineBrowser } from './offline-webgl.mjs';
-import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
+import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { exrChannels, plateExr } from './film-plate.mjs';
@@ -81,9 +81,9 @@ export function capture(project, name, path, customTicks, inputPath) {
     const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
     if (validateCommands(script?.commands) > 72_000) throw new Diagnostic('RG405', 'Capture length must be 1–72000 ticks.');
     const race = core.makeRace(game, evaluator);
-    for (const { ticks, keys } of script.commands) {
-      const input = rallyInput(new Set(keys));
-      for (let tick = 0; tick < ticks; tick++) race.step(input);
+    for (const command of script.commands) {
+      const input = commandInput(command, true);
+      for (let tick = 0; tick < command.ticks; tick++) race.step(input);
     }
     return { ...persistRecording(project, name, path, race.take(), race.replay()), finishTick: race.snapshot().finishTick };
   }

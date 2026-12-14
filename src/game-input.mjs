@@ -129,10 +129,15 @@ export function createGameInput(rally) {
     if (!rally) {
       const vertical = pressed.has('up') || pressed.has('down');
       const horizontal = pressed.has('left') || pressed.has('right');
+      const across = horizontal ? 0 : x, forward = vertical ? 0 : -y || 0;
+      // Keep digital and full-travel recordings compact. For partial
+      // travel the simulation derives its direction flags from the axes.
+      const analog = across % 1000 || forward % 1000;
       return {
-        up: pressed.has('up') || (!vertical && y < 0), down: pressed.has('down') || (!vertical && y > 0),
-        left: pressed.has('left') || (!horizontal && x < 0), right: pressed.has('right') || (!horizontal && x > 0),
+        up: pressed.has('up') || (!analog && forward > 0), down: pressed.has('down') || (!analog && forward < 0),
+        left: pressed.has('left') || (!analog && across < 0), right: pressed.has('right') || (!analog && across > 0),
         action: pressed.has('action'),
+        ...(analog && { axes: [across / 1000, forward / 1000] }),
       };
     }
     const drive = (positive, negative, stick) => {

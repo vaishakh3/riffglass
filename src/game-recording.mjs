@@ -17,9 +17,21 @@ function stateDigest(snapshot) {
   return hash(JSON.stringify(snapshot, (_, value) => typeof value === 'bigint' ? value.toString() : value));
 }
 
-// What a rally game reads from held keys: up and down drive, right and left steer, action boosts.
-export const rallyInput = held => [(Number(held.has('up')) - Number(held.has('down'))) * 1000,
-  (Number(held.has('right')) - Number(held.has('left'))) * 1000, Number(held.has('action'))];
+function validateAxes(axes) {
+  if (axes !== undefined && (!Array.isArray(axes) || axes.length !== 2 ||
+      ![axes[0], axes[1]].every(value => Number.isFinite(value) && value >= -1 && value <= 1))) {
+    throw new Diagnostic('RG405', 'Game axes must be [right, up] with two numbers between -1 and 1.');
+  }
+}
+
+export function commandInput({ keys, axes }, rally = false) {
+  validateAxes(axes);
+  const input = Object.fromEntries(keys.map(key => [key, true]));
+  if (axes) input.axes = axes;
+  if (!rally) return input;
+  const { axisX, axisY, action } = core.gameControls(input);
+  return [Math.round(axisY * 1000), Math.round(axisX * 1000), Number(action)];
+}
 
 export function validateCommands(commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > maximumTicks) {
@@ -32,6 +44,7 @@ export function validateCommands(commands) {
         new Set(command.keys).size !== command.keys.length) {
       throw new Diagnostic('RG405', 'Each game command needs positive ticks and distinct keys from up, down, left, right, and action.');
     }
+    validateAxes(command.axes);
     ticks += command.ticks;
     if (ticks > maximumTicks) throw new Diagnostic('RG405', `Input scripts may request at most ${maximumTicks} ticks.`);
   }
@@ -166,8 +179,8 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
 
   record(world.snapshot());
   for (const command of commands) {
-    const keys = Object.fromEntries(command.keys.map(key => [key, true]));
-    for (let i = 0; i < command.ticks; i++) record(world.step(keys));
+    const input = commandInput(command);
+    for (let i = 0; i < command.ticks; i++) record(world.step(input));
   }
   const packed = core.packTextureMeshes(assets);
   const { meshes } = packed;

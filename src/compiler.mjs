@@ -638,6 +638,7 @@ export function compile(entry, read, semantic, resolvePackage) {
         if (target === 'GridInput' || target === 'WorldInput') {
           if (['up', 'down', 'left', 'right', 'action'].includes(node.name)) result = 'Bool';
           if (node.name === 'tick') result = 'Int';
+          if (node.name === 'axisX' || node.name === 'axisY') result = 'Float';
           if (target === 'WorldInput' && ['time', 'dt'].includes(node.name)) result = 'Time';
         }
         if (target === 'Tile') {

@@ -3320,6 +3320,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     };
   }
 
+  // The same logical inputs feed keyboard play, controller recordings,
+  // imported command scripts, the debugger and the JavaScript interface.
+  // Positive X is right, positive Y is forward/up.
+  function gameControls(input) {
+    const controls = {};
+    for (const key of ['up', 'down', 'left', 'right', 'action']) controls[key] = Boolean(input?.[key]);
+    function read(positive, negative, axis) {
+      if (controls[positive] || controls[negative]) return Number(controls[positive]) - Number(controls[negative]);
+      const value = Math.round((input?.axes?.[axis] ?? 0) * 1000) / 1000 || 0;
+      if (value) controls[value > 0 ? positive : negative] = true;
+      return value;
+    }
+    controls.axisX = read('right', 'left', 0);
+    controls.axisY = read('up', 'down', 1);
+    return controls;
+  }
+
   function makeAuthoredGame(game, evaluator, saved, legacy = false) {
     const stage = game.kind === 'stage';
     if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
@@ -3365,10 +3382,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (tick === Number.MAX_SAFE_INTEGER) fault('RG302', 'The game has reached its last supported tick.');
       const nextEvents = [];
       const requestedCues = [];
-      const controls = { tick: tick + 1 };
+      const controls = { tick: tick + 1, ...gameControls(input) };
       const nextTime = tickTime(controls.tick, game.tickRate);
       if (stage) Object.assign(controls, { time: nextTime, dt: tickTime(1, game.tickRate) });
-      for (const key of ['up', 'down', 'left', 'right', 'action']) controls[key] = Boolean(input?.[key]);
       const next = evaluator.stepSystem(game.step, state, controls, (id, values, sound, loc) => {
         if (sound) {
           if (requestedCues.length >= 32) fault('RG425', 'A game tick can play at most 32 sounds.', loc);
@@ -4023,7 +4039,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     };
   }
 
-  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

@@ -6,7 +6,9 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { createGameInput } from '../src/game-input.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
-import { loadProject } from '../src/project.mjs';
+import { core, loadProject } from '../src/project.mjs';
+import { openProject } from '../src/api.mjs';
+import { trace, traceText, sceneAt, foldDriving } from '../src/trace.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const idle = { up: false, down: false, left: false, right: false, action: false };
@@ -146,6 +148,124 @@ async function download(page, name, path) {
 }
 
 const skipBrowser = !process.env.RIFFGLASS_CHROME;
+const axesStudy = `
+record State(x: Float, y: Float, left: Bool, up: Bool, pressed: Bool)
+system move(state: State, input: WorldInput) -> State {
+    return State(input.axisX, input.axisY, input.left, input.up, input.action)
+}
+const model = box(0.45m, 0.45m, 0.45m)
+const view = orthographic(point3(0m, 0m, 4m), point3(0m, 0m, 0m), 3m)
+fn draw(s: State) -> Scene3D {
+    return scene3d([object3d("cursor", model, point3(s.x * 1m, s.y * 1m, 0m))], view)
+}
+game Stick { initial = State(0, 0, false, false, false) step = move draw = draw tickRate = 24 }
+export Stick to "stick.html"
+`;
+
+test('analog authored actions respect digital overrides independently and leave full travel recordings key-only', () => {
+  const input = createGameInput(false);
+  input.usePad(controller(0, 0, 0));
+  input.usePad(controller(0, -0.3347, -0.7861));
+  const analog = input.sample();
+  assert.deepEqual(analog.axes, [-0.335, 0.786]);
+  assert.deepEqual(core.gameControls(analog), { ...idle, left: true, up: true, axisX: -0.335, axisY: 0.786 });
+  input.key('KeyD', true);
+  assert.deepEqual(core.gameControls(input.sample()), { ...idle, right: true, up: true, axisX: 1, axisY: 0.786 });
+  input.key('KeyA', true);
+  assert.deepEqual(core.gameControls(input.sample()), { ...idle, right: true, left: true, up: true, axisX: 0, axisY: 0.786 });
+  input.key('KeyA', false);
+  input.key('KeyD', false);
+  input.usePad(controller(0, 1, 1));
+  assert.deepEqual(input.sample(), { ...idle, right: true, down: true });
+  input.usePad(controller(0, -0.1, -0.1));
+  assert.deepEqual(input.sample(), idle);
+  input.usePad(controller(0, 0, -0.9));
+  input.reset();
+  input.usePad(controller(0, 0, -0.9));
+  assert.deepEqual(input.sample(), idle);
+});
+
+test('fractional directions agree in the JavaScript player, Studio seeks, trace, recorded take and verified replay', t => {
+  const { root, project } = fixture(t, 'stage', () => axesStudy);
+  const commands = [
+    { ticks: 34, keys: [], axes: [-0.3347, 0.7861] },
+    { ticks: 47, keys: ['up', 'action'], axes: [0.89, -0.25] },
+    { ticks: 24, keys: ['left', 'right'], axes: [0.34, -0.25] },
+    { ticks: 10, keys: ['down'] },
+  ];
+  const path = 'inputs.json', file = join(root, path);
+  writeFileSync(file, JSON.stringify({ commands }));
+  const run = openProject(root).game('Stick').start();
+  const recorded = capture(project, 'Stick', 'takes/stick.take', undefined, path);
+  assert.equal(replay(project, 'Stick', recorded.replay).ticks, 115);
+  const { samples } = JSON.parse(readFileSync(join(root, recorded.output)));
+  const traced = trace(project, 'Stick', path);
+  assert.match(traceText(traced), /tick 1  keys none  axes -0.3347 0.7861/);
+  const kept = {};
+  for (const [i, command] of commands.entries()) {
+    const snapshot = run.step(command.keys, command.axes);
+    const [x, y, left, up, pressed] = [
+      [-0.335, 0.786, true, true, false], [0.89, 1, false, true, true],
+      [0, -0.25, true, false, false], [0, -1, false, false, false],
+    ][i];
+    const tick = [1, 35, 82, 106][i];
+    assert.deepEqual(snapshot.state, { x, y, left, up, pressed });
+    assert.deepEqual(traced.ticks[tick - 1].axes, command.axes);
+    assert.deepEqual(samples[tick][2][0].slice(2, 4), [x, y]);
+    assert.deepEqual(sceneAt(project, 'Stick', path, tick, kept).scene.objects[0].position.slice(0, 2), [x, y]);
+  }
+  assert.deepEqual(sceneAt(project, 'Stick', path, 65, kept).scene.objects[0].position, [0.89, 1, 0]);
+  const altered = JSON.parse(readFileSync(join(root, recorded.replay)));
+  altered.commands[0].axes[0] = 0.27;
+  writeFileSync(join(root, 'altered.replay.json'), JSON.stringify(altered));
+  assert.throws(() => replay(project, 'Stick', 'altered.replay.json'), { code: 'RG406' });
+  for (const axes of [[], null, {}, [1], ['0', 1], [0, -1.2], [1.1, 0], [0, 0, 0], [0, NaN]]) {
+    assert.throws(() => run.step([], axes), { code: 'RG405' });
+    writeFileSync(file, JSON.stringify({ commands: [{ ticks: 1, keys: [], axes }] }));
+    assert.throws(() => capture(project, 'Stick', 'takes/bad.take', undefined, path), { code: 'RG405' });
+  }
+});
+
+test('a rally script passes analog throttle into capture and keeps each distinct value in the trace', t => {
+  const { root, project } = fixture(t, 'rover-rally');
+  const commands = [0.2, 0.4, 1].map(value => ({ keys: [], axes: [-0.2, value], ticks: 3 }));
+  writeFileSync(join(root, 'analog.json'), JSON.stringify({ commands }));
+  const result = capture(project, 'TimeTrial3D', 'takes/analog.take', undefined, 'analog.json');
+  const data = JSON.parse(readFileSync(join(root, result.replay)));
+  assert.equal(replay(project, 'TimeTrial3D', result.replay).ticks, 9);
+  assert.deepEqual(data.inputs.filter((_, i) => i % 3 === 0), [[200, -200, 0], [400, -200, 0], [1000, -200, 0]]);
+  const traced = trace(project, 'TimeTrial3D', 'analog.json');
+  assert.deepEqual(foldDriving(traced.ticks).map(row => row.axes), commands.map(c => c.axes));
+  assert.equal(sceneAt(project, 'TimeTrial3D', 'analog.json', 9).scene.state.speed, traced.end.speed);
+});
+
+test('download and replay fractional stick motion from an offline authored 3D player', {
+  skip: skipBrowser, timeout: 45_000 * patience,
+}, async t => {
+  const { root, project } = fixture(t, 'stage', () => axesStudy);
+  const { page, errors } = await openPlayer(t, root, project, 'Stick');
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await afterTick(page);
+  for (const axes of [[0.3332, -0.8], [-0.875, 0.45]]) {
+    await page.evaluate(pair => { window.pad.axes = pair; }, axes);
+    await afterTick(page);
+    await afterTick(page);
+  }
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.getByText('Recording', { exact: true }).click();
+  const path = 'session.inputs.json';
+  await download(page, 'Download inputs', join(root, path));
+  const { commands } = JSON.parse(readFileSync(join(root, path), 'utf8'));
+  assert.deepEqual(commands.filter(c => c.axes).map(c => c.axes), [[0.333, 0.8], [-0.875, -0.45]]);
+  const recorded = capture(project, 'Stick', 'takes/session.take', undefined, path);
+  assert.equal(replay(project, 'Stick', recorded.replay).ticks, commands.reduce((n, c) => n + c.ticks, 0));
+  const { samples } = JSON.parse(readFileSync(join(root, recorded.output)));
+  assert.deepEqual(samples.at(-1)[2][0].slice(2, 4), [-0.875, -0.45]);
+  assert.deepEqual(errors, []);
+});
+
 test('remaps controls in the packaged grid game and cuts a film from the player’s recorded actions', {
   skip: skipBrowser, timeout: 35_000 * patience,
 }, async t => {

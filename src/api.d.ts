@@ -120,8 +120,8 @@ export interface GameSnapshot {
 }
 export interface GameRun {
   snapshot(): GameSnapshot;
-  /** Advances one tick with these keys held. */
-  step(keys?: GameKey[]): GameSnapshot;
+  /** One tick. Optional axes are [right, up] from −1 to 1. Digital directions take priority on each axis. */
+  step(keys?: GameKey[], axes?: readonly [number, number]): GameSnapshot;
   /** A stage game's current view from the software renderer, as PNG bytes. No HUD. */
   framePng(width: number, height: number): Uint8Array;
   /** Current stage pose, camera and lights as binary glTF. Aspect defaults to 16:9. */
