@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { Diagnostic } from '../diagnostic.mjs';
 import { hash, loadProject, readProjectFile } from '../project.mjs';
+import { maxGameScriptBytes } from '../game-input.mjs';
 import { batchSource } from '../workspace-input.mjs';
 import { jobHistory } from './history.mjs';
 import { watchSession } from './job-watch.mjs';
@@ -18,7 +19,7 @@ async function planFingerprint(root, operation) {
     [...project.program.exports.values()].filter(item => item.type === 'Game' || item.type === 'Mesh');
   const plans = targets.map(item => project.plan(item).fingerprint);
   const source = operation.kind === 'replay' ? operation.path : operation.kind === 'capture' ? operation.input : undefined;
-  if (source) plans.push(hash(readProjectFile(root, source, operation.kind === 'capture' ? 128 * 1024 : 16 * 1024 * 1024)));
+  if (source) plans.push(hash(readProjectFile(root, source, operation.kind === 'capture' ? maxGameScriptBytes : 16 * 1024 * 1024)));
   return hash(JSON.stringify(plans));
 }
 

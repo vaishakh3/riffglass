@@ -165,9 +165,9 @@ export function openProject(directory) {
           });
           return {
             snapshot: told,
-            step(keys = [], axes) {
+            step(keys = [], axes, pointer) {
               if (!Array.isArray(keys) || keys.some(key => !gameKeys.includes(key))) throw new Diagnostic('RG405', `Keys are a list from ${gameKeys.join(', ')}.`);
-              now = world.step(commandInput({ keys, axes }));
+              now = world.step(commandInput({ keys, axes, pointer }));
               return told();
             },
             frameGlb(width = 640, height = 360) {

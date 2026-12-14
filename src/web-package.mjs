@@ -21,7 +21,7 @@ import { createGameSaveCodec, createGameSaveSlot } from './game-saves.mjs';
 import { createGameAudio, synthesizeSound } from './web-audio.mjs';
 import { createGameInput, maxAuthoredRecordingTicks } from './game-input.mjs';
 import { mountGameTitle } from './game-title.mjs';
-import { mountGameControls } from './game-controls.mjs';
+import { mountGameControls, watchViewport } from './game-controls.mjs';
 import { rallyWords } from './messages.mjs';
 
 // Builds the page of a game. `read` returns the text of a file beside this one, so the same code packages a game
@@ -308,6 +308,7 @@ export function createWebPackage(read, core, deflate) {
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';
+      const watch = uses(['pointing', 'pointerX', 'pointerY', 'pointerDown', 'pointerPressed']) ? watchViewport : 'undefined';
       const themed = value.presentation || value.result;
       const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
@@ -316,7 +317,7 @@ export function createWebPackage(read, core, deflate) {
         withAssets(`${targets ? `const createMorphTargets = ${createMorphTargets};` : ''}
 ${needsGraphics ? `const createGraphics = ${createGraphics};` : ''}
 const runtime = ${runtime};
-(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
+(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${watch}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);

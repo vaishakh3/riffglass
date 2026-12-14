@@ -314,7 +314,7 @@ Assets and timeline previews use the materialized texture. Standalone games and 
 
 ### Code-defined grid games
 
-A grid declaration supplies `width`, `height`, `initial`, `step`, and `draw`. Optional `tickRate` defaults to 10 Hz. Optional `instructions` is displayed in the browser. The `step` field names a system that accepts the initial state’s record type and a `GridInput` and returns the same record type. `GridInput` carries the boolean fields `up`, `down`, `left`, `right`, and `action`, the integer `tick` being processed and two floating-point axes, `axisX` and `axisY`.
+A grid declaration supplies `width`, `height`, `initial`, `step`, and `draw`. Optional `tickRate` defaults to 10 Hz. Optional `instructions` is displayed in the browser. The `step` field names a system that accepts the initial state’s record type and a `GridInput` and returns the same record type. `GridInput` carries the boolean fields `up`, `down`, `left`, `right`, and `action`, the integer `tick` being processed and two floating-point axes, `axisX` and `axisY`. [Pointer input](#pointer-input) works on boards and 3D stages.
 
 The `draw` field names a deterministic function from the state record to `List<Tile>`. Use `tile(x, y, "#caff69")` with zero-based integer coordinates. The origin is the top-left corner. Tiles paint in list order. Each axis supports 2–64 cells. A tick publishes its effects and state only after both its transition and layout succeed.
 
@@ -517,6 +517,42 @@ A rally game is captured the same way: `riffglass capture TimeTrial3D --input dr
 Stage takes use compact JSON. Replay files marked `checkpointHash: "trajectory/1"` or `"trajectory/2"` check every tick back to the start, including the initial state, draw inputs, mesh definitions, HUD, events, music and sound cues. The second format uses a rest mesh and clip clock for a playing skeleton. Each checkpoint stores one cumulative SHA-256 digest. A change lasting a single tick shows up at the next checkpoint, even after the game returns to its original state. Replays without the marker still use the older snapshot comparison for a matching game build.
 
 The capture prints the path to a checkpointed replay. Verify it with `riffglass replay DockingBay <replay-path>`. A Rally run offers **Download take** and **Download replay** directly when paused or finished. Verify `run.replay.json` against the game and build that recorded it. [Agent capture and replay jobs](mcp.md#build-import-capture-and-render)
+
+### Pointer input
+
+A game that reads any pointer field accepts a mouse, pen or finger on the game
+picture. Both `WorldInput` and `GridInput` expose the same values.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `pointing` | Bool | A pointer sample is available this tick. |
+| `pointerX`, `pointerY` | Float | Position from (0, 0) at top left to (1, 1) at bottom right, rounded to five decimal places. Both default to zero. |
+| `pointerPressed` | Bool | The start of a press, including a tap between ticks. |
+| `pointerDown` | Bool | A press or a held pointer. |
+
+Use `pointerPressed` for a single selection and `pointerDown` to drag. Check
+`pointing` before reading a hover. The margins around a fitted picture ignore
+presses. A drag stays on the nearest edge when it leaves the picture. The
+first contact owns the drag. The on-screen buttons still work independently.
+Pause, blur and cancellation release it. Up to eight quick presses can wait
+for a tick. Other games keep the browser's ordinary touch behavior.
+
+Here is a script that presses halfway across the picture, drags right for
+four ticks and lifts the finger.
+
+```json
+{"commands":[
+  {"ticks":1,"keys":[],"pointer":{"x":0.5,"y":0.25,"phase":"press"}},
+  {"ticks":4,"keys":[],"pointer":{"x":0.8,"y":0.25,"phase":"hold"}},
+  {"ticks":1,"keys":[]}
+]}
+```
+
+Each command repeats the same sample every tick. Use `"press"` once per
+tap, `"hold"` while down and `"hover"` for a position with no button pressed.
+Omit `pointer` to stop pointing. A command can include keys and axes too.
+The input script limit is 512 KiB for up to 2,048 ticks. Recordings from
+games that never use these fields keep their existing format.
 
 ### Trace a game tick by tick
 

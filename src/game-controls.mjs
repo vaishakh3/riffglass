@@ -1,5 +1,5 @@
 // Shared browser input host for the standalone web and desktop players.
-export function mountGameControls(model, { id, rally, toggle, pause, resume = toggle }) {
+export function mountGameControls(model, { id, rally, toggle, pause, watch, resume = toggle }) {
   const get = name => document.getElementById('input-' + name);
   const dialog = get('dialog');
   const opener = get('settings');
@@ -113,7 +113,7 @@ export function mountGameControls(model, { id, rally, toggle, pause, resume = to
   });
   dialog.addEventListener('close', () => {
     listening = undefined;
-    model.reset();
+    reset();
     startReleased = false;
     opener.focus({ preventScroll: true });
   });
@@ -166,6 +166,11 @@ export function mountGameControls(model, { id, rally, toggle, pause, resume = to
   });
 
   const canDrive = () => running && focused && !document.hidden && !dialog.open;
+  const viewport = watch?.(document.getElementById('view'), canDrive);
+  function reset() {
+    model.reset();
+    viewport?.reset();
+  }
   window.addEventListener('keydown', event => {
     if (!canDrive() || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'Escape') {
@@ -183,14 +188,14 @@ export function mountGameControls(model, { id, rally, toggle, pause, resume = to
   window.addEventListener('keyup', event => model.key(event.code, false));
   window.addEventListener('blur', () => {
     focused = false;
-    model.reset();
+    reset();
     startReleased = false;
     if (running && model.pauseOnBlur()) pause();
   });
   window.addEventListener('focus', () => { focused = true; });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
-    model.reset();
+    reset();
     startReleased = false;
     if (running) pause();
   });
@@ -238,10 +243,78 @@ export function mountGameControls(model, { id, rally, toggle, pause, resume = to
   opener.disabled = false;
   poll();
   return {
-    sample: model.sample,
+    sample() {
+      const input = model.sample();
+      const point = viewport?.sample();
+      if (point) input.pointer = point;
+      return input;
+    },
     setRunning(value) {
       running = value;
-      model.reset();
+      reset();
+    },
+  };
+}
+
+// Serialized only into games that read viewport coordinates. Keep capture
+// on the view so the player can replace its canvas after a device loss.
+export function watchViewport(view, canDrive) {
+  view.dataset.pointer = '';
+  const presses = [];
+  let current, active;
+
+  function position(event, phase) {
+    const canvas = view.querySelector('canvas');
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+    if (!(scale > 0)) return;
+    const x = (event.clientX - rect.left - rect.width / 2) / (canvas.width * scale) + 0.5;
+    const y = (event.clientY - rect.top - rect.height / 2) / (canvas.height * scale) + 0.5;
+    // Ignore the letterbox. Captured drags keep their grip at the edge.
+    if (phase !== 'hold' && (x < 0 || x > 1 || y < 0 || y > 1)) return;
+    const unit = n => Math.round(Math.max(0, Math.min(1, n)) * 100000) / 100000;
+    return { x: unit(x), y: unit(y), phase };
+  }
+  const over = event => event.target === view.querySelector('canvas');
+  view.addEventListener('pointerdown', event => {
+    if (!canDrive() || !over(event) || active || event.button !== 0) return;
+    const point = position(event, 'press');
+    if (!point) return;
+    view.setPointerCapture(event.pointerId);
+    active = { id: event.pointerId, point };
+    // A quick tap before the next tick still lands where it began.
+    if (presses.length < 8) presses.push(point);
+    current = { ...point, phase: 'hold' };
+  });
+  view.addEventListener('pointermove', event => {
+    if (!canDrive()) return;
+    if (active) {
+      if (active.id === event.pointerId) current = position(event, 'hold');
+    } else if (over(event) && event.pointerType !== 'touch' && !event.buttons) {
+      current = position(event, 'hover');
+    }
+  });
+  view.addEventListener('pointerout', event => {
+    if (!active && over(event)) current = undefined;
+  });
+  view.addEventListener('pointerup', event => {
+    if (active?.id !== event.pointerId) return;
+    active = undefined;
+    current = event.pointerType === 'touch' ? undefined : position(event, 'hover');
+  });
+  function cancel(event) {
+    if (active?.id !== event.pointerId) return;
+    if (presses.at(-1) === active.point) presses.pop();
+    active = current = undefined;
+  }
+  view.addEventListener('pointercancel', cancel);
+  view.addEventListener('lostpointercapture', cancel);
+  return {
+    sample: () => presses.shift() ?? current,
+    reset() {
+      if (active && view.hasPointerCapture(active.id)) view.releasePointerCapture(active.id);
+      active = current = undefined;
+      presses.length = 0;
     },
   };
 }

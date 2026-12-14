@@ -14,6 +14,7 @@ import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
 import { offlineDriver, openOfflineBrowser } from './offline-webgl.mjs';
 import { compactStageFormat, legacyStageAssets, maximumPoseChanges, packStageTake } from './stage-take.mjs';
+import { maxGameScriptBytes } from './game-input.mjs';
 import { commandInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
@@ -66,7 +67,7 @@ export function capture(project, name, path, customTicks, inputPath) {
     if (!inputPath?.endsWith('.json') || customTicks !== undefined) {
       throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
     }
-    const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
+    const script = parseJson(project.read(inputPath, maxGameScriptBytes), inputPath);
     if (script?.format !== undefined && (script.format !== 'riffglass.input/1' ||
         script.game !== game.id || script.version !== game.version)) {
       throw new Diagnostic('RG405', 'This input recording belongs to a different game or build. Use the matching source and toolchain.');
@@ -79,7 +80,7 @@ export function capture(project, name, path, customTicks, inputPath) {
     if (!inputPath.endsWith('.json') || customTicks !== undefined) {
       throw new Diagnostic('RG405', 'Supply a project-relative JSON input script. Tick counts come from the script.');
     }
-    const script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
+    const script = parseJson(project.read(inputPath, maxGameScriptBytes), inputPath);
     if (validateCommands(script?.commands) > 72_000) throw new Diagnostic('RG405', 'Capture length must be 1–72000 ticks.');
     const race = core.makeRace(game, evaluator);
     for (const command of script.commands) {

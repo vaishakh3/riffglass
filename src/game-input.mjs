@@ -1,4 +1,6 @@
 export const maxAuthoredRecordingTicks = 2048;
+// Allows an uncompressed command at every tick with axes, keys and a pointer.
+export const maxGameScriptBytes = 512 * 1024;
 
 // This factory also runs verbatim in the standalone players.
 export function createGameInput(rally) {

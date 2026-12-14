@@ -23,7 +23,7 @@ export function createGamePictureKey() {
 
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, mountTitle, locales = [], openGPU) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, mountTitle, watch, locales = [], openGPU) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -130,7 +130,7 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   const recording = get('download-inputs');
   const recordingStatus = get('recording-status');
   const initialRecordingStatus = recordingStatus.textContent;
-  const controls = mountGameControls(input, { id, toggle, pause, resume: get('menu-play') });
+  const controls = mountGameControls(input, { id, toggle, pause, watch, resume: get('menu-play') });
   get('recordings').hidden = false;
   let audio;
   if (soundBank.size) {
@@ -373,10 +373,11 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
         if (commands && snapshot.tick <= recordingLimit) {
           const keys = input.actions.filter(action => actions[action]);
           const last = commands.at(-1);
-          const { axes } = actions;
+          const { axes, pointer } = actions;
           if (last && last.axes?.[0] === axes?.[0] && last.axes?.[1] === axes?.[1] &&
+              last.pointer?.phase === pointer?.phase && last.pointer?.x === pointer?.x && last.pointer?.y === pointer?.y &&
               last.keys.length === keys.length && last.keys.every((key, index) => key === keys[index])) last.ticks++;
-          else commands.push({ ticks: 1, keys, ...(axes && { axes }) });
+          else commands.push({ ticks: 1, keys, ...(axes && { axes }), ...(pointer && { pointer }) });
         }
         events.push(...snapshot.events);
         if (snapshot.cues) cues.push(...snapshot.cues);

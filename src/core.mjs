@@ -3668,7 +3668,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (tick === Number.MAX_SAFE_INTEGER) fault('RG302', 'The game has reached its last supported tick.');
       const nextEvents = [];
       const requestedCues = [];
-      const controls = { tick: tick + 1, ...gameControls(input) };
+      const pointer = input?.pointer;
+      const controls = {
+        tick: tick + 1, ...gameControls(input),
+        pointing: !!pointer,
+        pointerX: pointer?.x ?? 0, pointerY: pointer?.y ?? 0,
+        pointerDown: pointer?.phase === 'press' || pointer?.phase === 'hold',
+        pointerPressed: pointer?.phase === 'press',
+      };
       const nextTime = tickTime(controls.tick, game.tickRate);
       if (stage) Object.assign(controls, { time: nextTime, dt: tickTime(1, game.tickRate) });
       const next = evaluator.stepSystem(game.step, state, controls, (id, values, sound, loc) => {

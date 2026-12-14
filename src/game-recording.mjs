@@ -23,10 +23,24 @@ function validateAxes(axes) {
   }
 }
 
-export function commandInput({ keys, axes }, rally = false) {
+function validatePointer(pointer) {
+  if (pointer !== undefined && (!pointer || Array.isArray(pointer) ||
+      !['hover', 'press', 'hold'].includes(pointer.phase) ||
+      ![pointer.x, pointer.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1))) {
+    throw new Diagnostic('RG405', 'A game pointer needs x and y from 0 to 1 and phase hover, press or hold.');
+  }
+}
+
+export function commandInput({ keys, axes, pointer }, rally = false) {
   validateAxes(axes);
   const input = Object.fromEntries(keys.map(key => [key, true]));
   if (axes) input.axes = axes;
+  if (pointer !== undefined) {
+    validatePointer(pointer);
+    if (rally) throw new Diagnostic('RG405', 'Only grid and stage games accept a viewport pointer.');
+    const unit = n => Math.round(n * 100000) / 100000 || 0;
+    input.pointer = { x: unit(pointer.x), y: unit(pointer.y), phase: pointer.phase };
+  }
   if (!rally) return input;
   const { axisX, axisY, action } = core.gameControls(input);
   return [Math.round(axisY * 1000), Math.round(axisX * 1000), Number(action)];
@@ -44,6 +58,7 @@ export function validateCommands(commands) {
       throw new Diagnostic('RG405', 'Each game command needs positive ticks and distinct keys from up, down, left, right, and action.');
     }
     validateAxes(command.axes);
+    validatePointer(command.pointer);
     ticks += command.ticks;
     if (ticks > maximumTicks) throw new Diagnostic('RG405', `Input scripts may request at most ${maximumTicks} ticks.`);
   }

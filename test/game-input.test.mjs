@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { watchViewport } from '../src/game-controls.mjs';
 import { createGameInput } from '../src/game-input.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { openProject } from '../src/api.mjs';
 import { trace, traceText, sceneAt, foldDriving } from '../src/trace.mjs';
+import { projectService } from '../src/mcp/project-service.mjs';
+import { projectJobs } from '../src/mcp/jobs.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const idle = { up: false, down: false, left: false, right: false, action: false };
@@ -103,11 +106,11 @@ function fixture(t, template, edit) {
   return { root, project: loadProject(root) };
 }
 
-async function openPlayer(t, root, project, name) {
+async function openPlayer(t, root, project, name, hasTouch = false) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ hasTouch, viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -161,6 +164,141 @@ fn draw(s: State) -> Scene3D {
 game Stick { initial = State(0, 0, false, false, false) step = move draw = draw tickRate = 24 }
 export Stick to "stick.html"
 `;
+
+test('pen edges survive canvas changes and rapid taps, but cancellation drops a pending press', () => {
+  const listeners = {};
+  const frame = () => ({ width: 320, height: 180, getBoundingClientRect: () => ({ width: 640, height: 400, left: 20, top: 20 }) });
+  let canvas = frame(), captured, playing = true;
+  const view = {
+    dataset: {},
+    querySelector: () => canvas,
+    addEventListener(type, fn) { listeners[type] = fn; },
+    setPointerCapture(id) { captured = id; },
+    hasPointerCapture: id => captured === id,
+    releasePointerCapture() { captured = undefined; },
+  };
+  const input = watchViewport(view, () => playing);
+  const fire = (type, x, id = 1) => listeners[type]({
+    target: canvas, pointerId: id, pointerType: 'pen', clientX: x, clientY: 130, button: 0,
+  });
+  fire('pointerdown', 180);
+  fire('pointermove', 340);
+  canvas = frame();
+  fire('pointermove', 500);
+  fire('pointerdown', 20, 2);
+  fire('pointerup', 20, 2);
+  assert.deepEqual(input.sample(), { x: 0.25, y: 0.25, phase: 'press' });
+  assert.deepEqual(input.sample(), { x: 0.75, y: 0.25, phase: 'hold' });
+  fire('lostpointercapture', 20);
+  assert.equal(input.sample(), undefined);
+  for (const x of [180, 340, 500]) {
+    fire('pointerdown', x);
+    fire(x === 500 ? 'pointercancel' : 'pointerup', x);
+  }
+  assert.deepEqual(input.sample(), { x: 0.25, y: 0.25, phase: 'press' });
+  assert.deepEqual(input.sample(), { x: 0.5, y: 0.25, phase: 'press' });
+  assert.equal(input.sample(), undefined);
+  fire('pointerdown', 180);
+  input.reset();
+  assert.equal(captured, undefined);
+  playing = false;
+  fire('pointerdown', 500);
+  assert.equal(input.sample(), undefined);
+});
+
+const pointerStudy = axesStudy.replace('left: Bool, up: Bool, pressed: Bool', 'here: Bool, down: Bool, pressed: Bool')
+  .replace('input.axisX, input.axisY, input.left, input.up, input.action',
+    'input.pointerX, input.pointerY, input.pointing, input.pointerDown, input.pointerPressed');
+
+const pointerGrid = `
+record State(here: Bool, down: Bool, pressed: Bool, x: Float, y: Float)
+system touch(state: State, input: GridInput) -> State {
+    return State(input.pointing, input.pointerDown, input.pointerPressed, input.pointerX, input.pointerY)
+}
+fn draw(s: State) -> List<Tile> {
+    if s.pressed { return [tile(1, 1, "#fc2a39")] }
+    if s.down { return [tile(0, 1, "#fc792b")] }
+    if s.here { return [tile(1, 0, "#22accc")] }
+    return [tile(0, 0, "#003055")]
+}
+game Board { initial = State(false, false, false, 0, 0) width = 2 height = 2 step = touch draw = draw tickRate = 24 }
+export Board to "board.html"
+`;
+
+test('pointer coordinates, edges and absences agree across games, API, seeks, capture and trace', t => {
+  const commands = [
+    { ticks: 32, keys: [], pointer: { x: 0.242353, y: 0.123456, phase: 'hover' } },
+    { ticks: 1, keys: ['action'], axes: [0.5, 0.5], pointer: { x: 1, y: 0, phase: 'press' } },
+    { ticks: 80, keys: [], pointer: { x: 0, y: 1, phase: 'hold' } },
+    { ticks: 2, keys: [] },
+  ];
+  const expected = [
+    { here: true, down: false, pressed: false, x: 0.24235, y: 0.12346 },
+    { here: true, down: true, pressed: true, x: 1, y: 0 },
+    { here: true, down: true, pressed: false, x: 0, y: 1 },
+    { here: false, down: false, pressed: false, x: 0, y: 0 },
+  ];
+  for (const [name, source] of [['Stick', pointerStudy], ['Board', pointerGrid]]) {
+    const { root, project } = fixture(t, 'stage', () => source);
+    const file = 'mouse.json';
+    writeFileSync(join(root, file), JSON.stringify({ commands }));
+    const game = openProject(root).game(name).start();
+    const recorded = capture(project, name, 'takes/point.take', undefined, file);
+    assert.equal(replay(project, name, recorded.replay).ticks, 115);
+    const traced = trace(project, name, file);
+    assert.match(traceText(traced), /tick 33  keys action  axes 0.5 0.5  pointer press 1 0/);
+    const kept = {};
+    for (const [i, command] of commands.entries()) {
+      assert.deepEqual(game.step(command.keys, command.axes, command.pointer).state, expected[i]);
+      const tick = [1, 33, 34, 114][i];
+      const point = traced.ticks[tick - 1].pointer;
+      assert.deepEqual(point, command.pointer && { ...command.pointer, x: expected[i].x, y: expected[i].y });
+    }
+    for (const tick of [115, 111, 33, 65, 24]) {
+      const { scene } = sceneAt(project, name, file, tick, kept);
+      const e = expected[Number(tick > 32) + Number(tick > 33) + Number(tick > 113)];
+      if (name === 'Stick') assert.deepEqual(scene.objects[0].position, [e.x, e.y, 0]);
+      else assert.deepEqual(scene.tiles[0].slice(0, 2), [Number(e.here && (!e.down || e.pressed)), Number(e.down)]);
+    }
+    const altered = JSON.parse(readFileSync(join(root, recorded.replay)));
+    altered.commands[2].pointer.phase = 'hover';
+    writeFileSync(join(root, 'altered.replay.json'), JSON.stringify(altered));
+    assert.throws(() => replay(project, name, 'altered.replay.json'), { code: 'RG406' });
+    const point = commands[1].pointer;
+    for (const pointer of [null, {}, [], [0, 0], { ...point, x: '0' }, { ...point, x: NaN },
+      { ...point, x: 1.01 }, { ...point, y: -0.01 }, { ...point, phase: 'up' }]) {
+      assert.throws(() => game.step([], undefined, pointer), { code: 'RG405' });
+      writeFileSync(join(root, file), JSON.stringify({ commands: [{ ticks: 1, keys: [], pointer }] }));
+      assert.throws(() => trace(project, name, file), { code: 'RG405' });
+    }
+  }
+});
+
+test('a full pointer, key and stick recording fits Studio discovery, the background worker and replay', async t => {
+  const { root, project } = fixture(t, 'stage', () => pointerGrid);
+  const input = 'drag.json';
+  const commands = Array.from({ length: 2048 }, (_, i) => ({
+    ticks: 1, keys: ['action'], axes: [-0.395, 0.784],
+    pointer: { x: (i + 1) / 10000, y: 0.58868, phase: i ? 'hold' : 'press' },
+  }));
+  const data = JSON.stringify({ commands });
+  assert.ok(data.length > 128 * 1024);
+  writeFileSync(join(root, input), data);
+  const studio = projectService(root);
+  assert.ok(studio.inputScripts('Board').some(item => item.path === input && item.ticks === commands.length));
+  const last = trace(project, 'Board', input, { first: 2048 }).ticks[0];
+  assert.deepEqual(last.pointer, commands.at(-1).pointer);
+  assert.equal(studio.tracePicture('Board', input, 2048, 160, 160).total, 2048);
+  const jobs = projectJobs(root);
+  try {
+    const job = jobs.start({ kind: 'capture', target: 'Board', input });
+    const done = await jobs.wait(job.id, 30_000, new AbortController().signal);
+    assert.equal(done.status, 'succeeded', JSON.stringify(done.diagnostic));
+    assert.equal(replay(project, 'Board', done.result.replay).ticks, 2048);
+  } finally {
+    await jobs.close();
+  }
+});
 
 test('analog authored actions respect digital overrides independently and leave full travel recordings key-only', () => {
   const input = createGameInput(false);
@@ -237,6 +375,62 @@ test('a rally script passes analog throttle into capture and keeps each distinct
   const traced = trace(project, 'TimeTrial3D', 'analog.json');
   assert.deepEqual(foldDriving(traced.ticks).map(row => row.axes), commands.map(c => c.axes));
   assert.equal(sceneAt(project, 'TimeTrial3D', 'analog.json', 9).scene.state.speed, traced.end.speed);
+});
+
+test('the offline board records taps, ignores letterboxing, follows captured drags and releases on pause', {
+  skip: skipBrowser, timeout: 60_000 * patience,
+}, async t => {
+  const { root, project } = fixture(t, 'stage', () => pointerGrid);
+  const { page, errors } = await openPlayer(t, root, project, 'Board', true);
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+  await afterTick(page);
+  const view = page.locator('#view[data-pointer] canvas[role="img"]');
+  await view.evaluate(canvas => {
+    Object.assign(canvas.style, { width: '280px', height: '180px', objectFit: 'contain' });
+    canvas.scrollIntoView({ block: 'center' });
+  });
+  const { x, y } = await view.boundingBox();
+  assert.equal(await view.evaluate(canvas => getComputedStyle(canvas).touchAction), 'none');
+  await page.mouse.click(x + 20, y + 60);
+  await afterTick(page);
+  await page.mouse.move(x + 95, y + 135);
+  await afterTick(page);
+  await page.mouse.down();
+  await afterTick(page);
+  await page.mouse.move(x + 288, y - 30);
+  await afterTick(page);
+  await afterTick(page);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await pulse(page, 9);
+  await afterTick(page);
+  await afterTick(page);
+  const box = await view.boundingBox();
+  await page.touchscreen.tap(Math.round(box.x + 185), Math.round(box.y + 45));
+  await afterTick(page);
+  await afterTick(page);
+  await pulse(page, 9);
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.getByText('Recording', { exact: true }).click();
+  const path = 'session.inputs.json';
+  await download(page, 'Download inputs', join(root, path));
+  const { commands } = JSON.parse(readFileSync(join(root, path), 'utf8'));
+  const points = commands.flatMap(({ ticks, pointer }) => Array(ticks).fill(pointer));
+  const presses = points.filter(p => p?.phase === 'press');
+  assert.equal(presses.length, 2, JSON.stringify(commands));
+  const near = (p, x, y) => p && Math.abs(p.x - x) < 0.01 && Math.abs(p.y - y) < 0.01;
+  assert.ok(near(presses[0], 0.25, 0.75));
+  assert.ok(near(presses[1], 0.75, 0.25));
+  assert.ok(points.some(p => p?.phase === 'hover' && near(p, 0.25, 0.75)));
+  const edge = points.findIndex(p => p?.phase === 'hold' && p.x === 1 && p.y === 0);
+  assert.ok(edge >= 0);
+  assert.ok(points.slice(edge, points.indexOf(presses[1])).includes(undefined));
+  assert.equal(points.at(-1), undefined);
+  const recorded = capture(project, 'Board', 'takes/session.take', undefined, path);
+  assert.equal(replay(project, 'Board', recorded.replay).ticks, points.length);
+  assert.deepEqual(errors, []);
 });
 
 test('download and replay fractional stick motion from an offline authored 3D player', {

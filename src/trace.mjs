@@ -3,6 +3,7 @@
 import { performance } from 'node:perf_hooks';
 import { Diagnostic } from './diagnostic.mjs';
 import { core, parseJson } from './project.mjs';
+import { maxGameScriptBytes } from './game-input.mjs';
 import { commandInput, validateCommands } from './game-recording.mjs';
 
 const plain = value => JSON.parse(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() : item));
@@ -53,7 +54,7 @@ function scripted(project, name, inputPath) {
     script = { commands: [{ ticks: Math.min(72_000, Math.ceil(game.course.finish / 3000 * game.tickRate) + game.tickRate), keys: ['up'] }] };
   } else {
     if (!inputPath?.endsWith('.json')) throw new Diagnostic('RG405', 'Supply a project-relative JSON input script.');
-    script = parseJson(project.read(inputPath, 128 * 1024), inputPath);
+    script = parseJson(project.read(inputPath, maxGameScriptBytes), inputPath);
   }
   const total = validateCommands(script?.commands);
   return { game, evaluator, rally, script, total, fingerprint };
@@ -124,6 +125,7 @@ export function trace(project, name, inputPath, { first = 1, last, limit } = {})
   run: for (const command of script.commands) {
     const { keys, axes } = command;
     const input = commandInput(command, rally);
+    const { pointer } = input;
     for (let index = 0; index < command.ticks && tick < last; index++) {
       if (tick + 1 === first) from = state;
       const began = performance.now();
@@ -133,14 +135,14 @@ export function trace(project, name, inputPath, { first = 1, last, limit } = {})
       } catch (error) {
         // A step that stops with an error ends the trace there, with the ticks that led to it and the state it was given.
         if (!error.code?.startsWith?.('RG')) throw error;
-        failed = { tick: tick + 1, keys: [...keys], ...(axes && { axes }), state, code: error.code, message: error.message, location: error.location };
+        failed = { tick: tick + 1, keys: [...keys], ...(axes && { axes }), ...(pointer && { pointer }), state, code: error.code, message: error.message, location: error.location };
         break run;
       }
       const milliseconds = performance.now() - began;
       const next = plain(snapshot.state);
       if (++tick >= first) {
         times.push(milliseconds);
-        ticks.push({ tick, keys: [...keys], ...(axes && { axes }), changes: stateChanges(state, next),
+        ticks.push({ tick, keys: [...keys], ...(axes && { axes }), ...(pointer && { pointer }), changes: stateChanges(state, next),
           events: snapshot.events.map(({ id, fields }) => ({ id, fields: plain(fields) })), milliseconds });
       }
       state = next;
@@ -183,18 +185,19 @@ export function traceText({ target, kind, tickRate, first, last, ticks, timing, 
     if (quiet.length) lines.push(quiet.length === 1 ? `tick ${quiet[0]}  no change` : `ticks ${quiet[0]} to ${quiet.at(-1)}  no change`);
     quiet = [];
   };
-  const held = (keys, axes) => 'keys ' + (keys.join(' ') || 'none') + (axes ? '  axes ' + axes.join(' ') : '');
-  for (const { tick, through, keys, axes, changes, events } of kind === 'rally' ? foldDriving(ticks) : ticks) {
-    if (!changes.length && !events.length && !axes) { quiet.push(tick); continue; }
+  const held = (keys, axes, pointer) => 'keys ' + (keys.join(' ') || 'none') + (axes ? '  axes ' + axes.join(' ') : '') +
+    (pointer ? `  pointer ${pointer.phase} ${pointer.x} ${pointer.y}` : '');
+  for (const { tick, through, keys, axes, pointer, changes, events } of kind === 'rally' ? foldDriving(ticks) : ticks) {
+    if (!changes.length && !events.length && !axes && !pointer) { quiet.push(tick); continue; }
     flush();
-    lines.push(`${through ? `ticks ${tick} to ${through}` : `tick ${tick}`}  ${held(keys, axes)}`);
+    lines.push(`${through ? `ticks ${tick} to ${through}` : `tick ${tick}`}  ${held(keys, axes, pointer)}`);
     for (const { field, before, after } of changes) lines.push(`  ${field}  ${shown(before)} → ${shown(after)}`);
     for (const { id, fields } of events) lines.push(`  event ${id} ${JSON.stringify(fields)}`);
   }
   flush();
   if (failed) {
     const { file, line, column } = failed.location ?? {};
-    lines.push(`tick ${failed.tick}  ${held(failed.keys, failed.axes)}`, `  stopped${file ? ` at ${file}:${line}:${column}` : ''}: ${failed.code}: ${failed.message}`,
+    lines.push(`tick ${failed.tick}  ${held(failed.keys, failed.axes, failed.pointer)}`, `  stopped${file ? ` at ${file}:${line}:${column}` : ''}: ${failed.code}: ${failed.message}`,
       `  state it was given: ${JSON.stringify(failed.state)}`);
   }
   const ms = value => `${value.toFixed(3)} ms`;

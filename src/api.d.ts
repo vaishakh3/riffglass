@@ -110,6 +110,8 @@ export interface Mesh {
   groups: SurfaceGroup[];
   surfaceBake?: { time: number; patterns: number; atlases: number; textures: number; bytes: number };
 }
+/** Coordinates in [0, 1] measured from the top left of the game picture. */
+export interface GamePointer { x: number; y: number; phase: 'hover' | 'press' | 'hold' }
 export type GameKey = 'up' | 'down' | 'left' | 'right' | 'action';
 export interface GameSnapshot {
   tick: number;
@@ -127,7 +129,7 @@ export interface GameSnapshot {
 export interface GameRun {
   snapshot(): GameSnapshot;
   /** One tick. Optional axes are [right, up] from −1 to 1. Digital directions take priority on each axis. */
-  step(keys?: GameKey[], axes?: readonly [number, number]): GameSnapshot;
+  step(keys?: GameKey[], axes?: readonly [number, number], pointer?: GamePointer): GameSnapshot;
   /** A stage game's current view from the software renderer, as PNG bytes. No HUD. */
   framePng(width: number, height: number): Uint8Array;
   /** Current stage pose, camera and lights as binary glTF. Aspect defaults to 16:9. */

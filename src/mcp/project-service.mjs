@@ -16,6 +16,7 @@ import { cameraCurve } from './camera.mjs';
 import { previewScene } from '../film-preview.mjs';
 import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
+import { maxGameScriptBytes } from '../game-input.mjs';
 import { validateCommands } from '../game-recording.mjs';
 import { validateJob } from '../workspace-input.mjs';
 
@@ -181,7 +182,7 @@ export function projectService(directory) {
         const path = folder ? `${folder}/${entry.name}` : entry.name;
         if (entry.isDirectory()) {
           if (depth < 4 && !entry.name.startsWith('.') && !['build', 'takes', 'packages', 'node_modules'].includes(entry.name)) visit(path, depth + 1);
-        } else if (entry.isFile() && entry.name.endsWith('.json') && lstatSync(join(root, path)).size <= 128 * 1024) {
+        } else if (entry.isFile() && entry.name.endsWith('.json') && lstatSync(join(root, path)).size <= maxGameScriptBytes) {
           try {
             const script = JSON.parse(readFileSync(join(root, path), 'utf8'));
             if (!Array.isArray(script?.commands)) continue;
