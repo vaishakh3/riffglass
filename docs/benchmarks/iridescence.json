@@ -1,0 +1,1937 @@
+{
+  "command": "node benchmarks/iridescence.mjs",
+  "node": "v24.22.3",
+  "width": 176,
+  "height": 144,
+  "view": {
+    "mode": "perspective",
+    "eye": [
+      0,
+      0,
+      4.6
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "size": 28
+  },
+  "lights": [
+    [
+      0.46,
+      0.77,
+      1
+    ],
+    [
+      -1,
+      0.13,
+      0.14
+    ]
+  ],
+  "power": 1.08,
+  "background": "#0f1923",
+  "models": [
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 0,
+      "ior": 1.3,
+      "amount": 0,
+      "glb": {
+        "bytes": 90840,
+        "sha256": "8e2ffdae5113675ba62ce2db04e63d1b2963fa83c8bcb3b3bb1b7bb28dda6d43",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 118,
+      "ior": 1.55,
+      "amount": 0.8,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "64779e6b6eb448d2d426c0cf38367c3038787d6298a21c30229e603d932ac431",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 235,
+      "ior": 2.1,
+      "amount": 1,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "5ac9cac09307ebade5a1f75c581b60bdf9952d6de999d5d10f40073d0ad5b090",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 370,
+      "ior": 1.84,
+      "amount": 0.92,
+      "glb": {
+        "bytes": 91048,
+        "sha256": "d8888978da69082065b4876c7e38a22e82f6d490ab384cab2a3eaf6288a4e792",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 460,
+      "ior": 1.32,
+      "amount": 1,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "0b34ac0d656f90843392c2fc4a11eda44738c10de87ca48c09f6dfad6431f33e",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#141628",
+      "metal": 0,
+      "rough": 0.34,
+      "thicknessNm": 693,
+      "ior": 1.75,
+      "amount": 0.63,
+      "glb": {
+        "bytes": 91048,
+        "sha256": "d3739a7464c1537030df40f8b910cee1fd0bab89c1a28851c4935857160dcc58",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 0,
+      "ior": 1.3,
+      "amount": 0,
+      "glb": {
+        "bytes": 90840,
+        "sha256": "907a8fcb2d339c9eadfc28b5c7cc9998f1b31e7659e17067890b508f9010110f",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 118,
+      "ior": 1.55,
+      "amount": 0.8,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "e43c4acd446131550c7c045a390b6e04c62ac3ebfc7bf23451859cf271d9a97d",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 235,
+      "ior": 2.1,
+      "amount": 1,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "1e2e4d5f56bfe3c4d9ed245046f7a5c6821dd8aec0ee64a5a420f346089f5c5d",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 370,
+      "ior": 1.84,
+      "amount": 0.92,
+      "glb": {
+        "bytes": 91048,
+        "sha256": "dee3ea35db21af7442cb649dc7393d3a724035dbdc8fa3db7234c81f12613a30",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 460,
+      "ior": 1.32,
+      "amount": 1,
+      "glb": {
+        "bytes": 91044,
+        "sha256": "4d9092ed40175e1c8b0054504f3ed23a9c4ec91a69900cbbac2362ad951dffbe",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#356a6d",
+      "metal": 0.41,
+      "rough": 0.42,
+      "thicknessNm": 693,
+      "ior": 1.75,
+      "amount": 0.63,
+      "glb": {
+        "bytes": 91048,
+        "sha256": "adb1cac8fc054bae2725f5a43c9f7937a922b2080b5d164a34cad634dac23fbb",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 0,
+      "ior": 1.3,
+      "amount": 0,
+      "glb": {
+        "bytes": 90836,
+        "sha256": "85e409cff02488cbe847f7e6615b63ca5a9fef923bcdcadbed3b7205eafd5bf0",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 118,
+      "ior": 1.55,
+      "amount": 0.8,
+      "glb": {
+        "bytes": 91040,
+        "sha256": "8319c02277a40a91ac0d347f213ed33d06f400f5beccd04a9ff5f3261d53bbb2",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 235,
+      "ior": 2.1,
+      "amount": 1,
+      "glb": {
+        "bytes": 91036,
+        "sha256": "bf8af805710e0d374257201794896c58f27b5437b5a13cd4c27b4749d4dd020a",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 370,
+      "ior": 1.84,
+      "amount": 0.92,
+      "glb": {
+        "bytes": 91040,
+        "sha256": "7147e65400e04dc722ed4f73c1faae2e6c15cdc0a023200643620db1456e8a37",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 460,
+      "ior": 1.32,
+      "amount": 1,
+      "glb": {
+        "bytes": 91040,
+        "sha256": "f6d31c60ba8abac516b9b1115612ba407dc8cef3b3816f9964c3dad143184390",
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "color": "#d5994b",
+      "metal": 1,
+      "rough": 0.26,
+      "thicknessNm": 693,
+      "ior": 1.75,
+      "amount": 0.63,
+      "glb": {
+        "bytes": 91040,
+        "sha256": "29e4c33a21e82d213f6aa9f158069d8c804b5c376ccb34de2601dbb35ed5cf89",
+        "errors": 0,
+        "warnings": 0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "model": 0,
+      "light": 0,
+      "sha256": {
+        "three": "b27929b6a95b75a2b10237dc6b36ffea292c5152c3ad3a323ca95381be297200",
+        "cpu": "143e0abc4ff1c49a8e417d198c626c6ad0453351ebcae10d4ab27d40a4418194",
+        "webgl": "8d702a52d61c949382fdc850592659608c781b5485ae3c8db254b9d29f6d6e80",
+        "webgpu": "9873d8d2404ced057c8f2f77d97ccc0c1e993e50a78a9f8b603a68de1af6b672"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.042429503367003366,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0008680555555555555
+        },
+        "webgl": {
+          "meanRGB": 0.0004603324915824916,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0019202441077441077,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.04233743686868687,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0008680555555555555
+        },
+        "webgpu": {
+          "meanRGB": 0.042534722222222224,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0009075126262626263
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 0,
+      "light": 1,
+      "sha256": {
+        "three": "c149fd785a442a62f2a76a97b331acdcd7c81e154f804c0550556ffadf70f3e8",
+        "cpu": "158fd07b0b8f2b95b7435ca451e733c7d3048b960e1f7d2422de36917f42e60f",
+        "webgl": "9ab5272b2d7cbe4bb8c946aa590ff55b9b2434e93718eaaf22cf99396f17015b",
+        "webgpu": "31c2a705d5ad1aebd473f6662499a2a5bcd21ebb1803bd7b8d151b4bc0bb22ef"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.05092592592592592,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0015388257575757575
+        },
+        "webgl": {
+          "meanRGB": 0.0003288089225589226,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.002669928451178451,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.05083385942760943,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0015388257575757575
+        },
+        "webgpu": {
+          "meanRGB": 0.051017992424242424,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0015388257575757575
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 1,
+      "light": 0,
+      "sha256": {
+        "three": "e30fe7fc56dfbe9c8268747f9fdb33a9678c98249e1808d57082756d1382abf3",
+        "cpu": "b80576eb3f0604cfc577abbb9a7ebd1893d1b833b34ca87d1162e7b7c968b461",
+        "webgl": "b69ef08f1bc57df50ca659d6972c74291a34cb2acd783a67794ac9c4182f6f4e",
+        "webgpu": "deff06e158e41c5cff1138874d837b9dccd551b2881b5db2bbc3d25916ca19bd"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.16408880471380471,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004024621212121212
+        },
+        "webgl": {
+          "meanRGB": 0.0004997895622895623,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.007010206228956229,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16382575757575757,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004024621212121212
+        },
+        "webgpu": {
+          "meanRGB": 0.1651278409090909,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004103535353535354
+        }
+      },
+      "signal": {
+        "three": 1.8567708333333333,
+        "cpu": 1.7859848484848484,
+        "webgl": 1.8567313762626263,
+        "webgpu": 1.8582044402356903
+      }
+    },
+    {
+      "model": 1,
+      "light": 1,
+      "sha256": {
+        "three": "a2129471bd9c6b268c9d02eb989c744d247e4871e5438ca8d49074d58b712247",
+        "cpu": "a3042d1cff1c7bf50f7cf5cae2a683f4ad1c222837b4a2a32d22d341d229f81f",
+        "webgl": "b7bbba200fdbc7d821d978b7e24424d61960a621d19a46e3d134e57fbef571db",
+        "webgpu": "bad30b6333b89131f85d5380ac74ec028b6a9e1abd6bc2319ec4564bd5bed034"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.16462805134680134,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00445864898989899
+        },
+        "webgl": {
+          "meanRGB": 0.0004866372053872054,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.00726010101010101,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16450968013468015,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00445864898989899
+        },
+        "webgpu": {
+          "meanRGB": 0.16454913720538722,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004498106060606061
+        }
+      },
+      "signal": {
+        "three": 2.0092724116161618,
+        "cpu": 1.9534143518518519,
+        "webgl": 2.009167192760943,
+        "webgpu": 2.0095223063973062
+      }
+    },
+    {
+      "model": 2,
+      "light": 0,
+      "sha256": {
+        "three": "9302036098b4ee8d0a7f175cf2ddf7f7ed14a1a04e863f31cc5d07428de0e4b6",
+        "cpu": "2868d4973c0f2d34ebdbd09f0530009f3f5ea1dc3438ba81fd50ea9006d6bbbe",
+        "webgl": "f10f05c55c2da57cd26fb4998e0b68e1b805e776339dea60052953c7b1a76ba9",
+        "webgpu": "977e4b905327b30fc53f9711fe9cec6ad8cea81c0c6f3acea820e70ee5e78211"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1915640782828283,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004892676767676768
+        },
+        "webgl": {
+          "meanRGB": 0.0007759890572390573,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.008614793771043771,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.19139309764309764,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004892676767676768
+        },
+        "webgpu": {
+          "meanRGB": 0.19270833333333334,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004971590909090909
+        }
+      },
+      "signal": {
+        "three": 7.885153619528619,
+        "cpu": 7.804358691077441,
+        "webgl": 7.884837962962963,
+        "webgpu": 7.887113320707071
+      }
+    },
+    {
+      "model": 2,
+      "light": 1,
+      "sha256": {
+        "three": "6092ca09114565fcdf5172d15668aca93d626a9b99ff027502e18d06e5e55b64",
+        "cpu": "bc1b8b527b16c940f7bf84e092cd60d4a14fc7fbd5d991b039c163b3de4cdfcb",
+        "webgl": "7cdb9c396fae9b01f2b79d87b39166183c7b07a42172a803b1e0484af820b334",
+        "webgpu": "320daa09321ca477245d6c26ab92af7efa928b918a605db1490d4089041f08f7"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.18919665404040403,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005168876262626263
+        },
+        "webgl": {
+          "meanRGB": 0.000539246632996633,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.008996212121212122,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.18892045454545456,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005129419191919192
+        },
+        "webgpu": {
+          "meanRGB": 0.18909143518518517,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005129419191919192
+        }
+      },
+      "signal": {
+        "three": 6.223853114478114,
+        "cpu": 6.159524936868687,
+        "webgl": 6.223695286195286,
+        "webgpu": 6.224129313973064
+      }
+    },
+    {
+      "model": 3,
+      "light": 0,
+      "sha256": {
+        "three": "26b81434a1473e996fd2572ab68660701e2ae2ac6cf9cf0e43f4703d802911ab",
+        "cpu": "890a1da3ff1228459310d102252625226b73f40d73d8a90ba3cdcd5709437fd4",
+        "webgl": "c7acd6668642995eb7d61ec372b6aca619843b137a878af7fe1cc09e4ee4cf56",
+        "webgpu": "05b900af3a4d83e1c0d61605eeed3d9850069bf8a82fde07a1f3ac8342243f9f"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.171506734006734,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004064078282828283
+        },
+        "webgl": {
+          "meanRGB": 0.000683922558922559,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.007523148148148148,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.1712699915824916,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004064078282828283
+        },
+        "webgpu": {
+          "meanRGB": 0.17242739898989898,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004142992424242424
+        }
+      },
+      "signal": {
+        "three": 3.785051031144781,
+        "cpu": 3.7094775883838382,
+        "webgl": 3.7847222222222223,
+        "webgpu": 3.786524095117845
+      }
+    },
+    {
+      "model": 3,
+      "light": 1,
+      "sha256": {
+        "three": "24f96f13e25b61e9fcd8b31df33758a679544d5234c2ad144ba9d36eec87a3f9",
+        "cpu": "d7e699282f5bce0eecc6a382aaa58d3a94b856d7221704d18e7dde34d708c571",
+        "webgl": "dd2de07a06768b01ec2482cfb9ce017cf4fb83f1861c14712689feb03c530d19",
+        "webgpu": "3119581b8aca66ef2a8c5cea104878235efc40aefa6fb93e2ef96372ff77eff7"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.17105955387205388,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004577020202020202
+        },
+        "webgl": {
+          "meanRGB": 0.0004734848484848485,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.007694128787878788,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.17079650673400673,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004577020202020202
+        },
+        "webgpu": {
+          "meanRGB": 0.17112531565656566,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004616477272727273
+        }
+      },
+      "signal": {
+        "three": 3.765440867003367,
+        "cpu": 3.7078598484848486,
+        "webgl": 3.765375105218855,
+        "webgpu": 3.7656513047138045
+      }
+    },
+    {
+      "model": 4,
+      "light": 0,
+      "sha256": {
+        "three": "a47f15e471939338066925b4c57fe5a73ba265914d28890ff57a13e814fa968e",
+        "cpu": "0d156ea2fed3b7ce4bba20e641ad88751f7b0c0a5c07e56440555a5be1628f27",
+        "webgl": "f761f85888a91d2079577a46b062caf4a947420cbd9673a48e81b379d26d6ffd",
+        "webgpu": "1a5100894c94866197ca42ef490301b933f483d3c79bc86bddc0f6579656616e"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.16810027356902357,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004182449494949495
+        },
+        "webgl": {
+          "meanRGB": 0.0008154461279461279,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.006970749158249159,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16807396885521886,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004182449494949495
+        },
+        "webgpu": {
+          "meanRGB": 0.16944181397306396,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004261363636363636
+        }
+      },
+      "signal": {
+        "three": 2.209964225589226,
+        "cpu": 2.132667824074074,
+        "webgl": 2.2096617213804715,
+        "webgpu": 2.211200547138047
+      }
+    },
+    {
+      "model": 4,
+      "light": 1,
+      "sha256": {
+        "three": "1315c5112b430e1a6b5cb29381ccae06b91f30158a5a2cb145c3f8854455e3de",
+        "cpu": "76f401a8e5f696c7303b6ed269d73d9e20ac5c6ba687116c9d588efac72927bd",
+        "webgl": "4f25e206ed989836a8c27444bf1509f3e5b6bde1c928abdd8160ff814e166b32",
+        "webgpu": "b21060ed35d086ee27c986ebdee26a59b9fd0fa4f98fea65461bef3e63369fe5"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1689420244107744,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004537563131313131
+        },
+        "webgl": {
+          "meanRGB": 0.000670770202020202,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.007286405723905724,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16874473905723905,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004537563131313131
+        },
+        "webgpu": {
+          "meanRGB": 0.16878419612794612,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004577020202020202
+        }
+      },
+      "signal": {
+        "three": 2.481547243265993,
+        "cpu": 2.422427398989899,
+        "webgl": 2.481284196127946,
+        "webgpu": 2.4817445286195285
+      }
+    },
+    {
+      "model": 5,
+      "light": 0,
+      "sha256": {
+        "three": "8e8638d7b732f99a31f2218b5032deb9fcb5ddb91cd1be9e4fb851a04c1b869b",
+        "cpu": "e5146ddbfd93b342cb2b14ebe4a4a55d10e6c577a153333d8ae1f276e20e080e",
+        "webgl": "41d8e09034191db129a9a8753699f4c36930afa283f57d08481ed9404d9b1ec9",
+        "webgpu": "10952a83e588d41fdd717a74336adc51d04a6b3a338ef9ae4d23b9135a71ee2e"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1488978324915825,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0035905934343434345
+        },
+        "webgl": {
+          "meanRGB": 0.0006181607744107744,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.00615530303030303,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.148805765993266,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0035905934343434345
+        },
+        "webgpu": {
+          "meanRGB": 0.14989741161616163,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003748421717171717
+        }
+      },
+      "signal": {
+        "three": 2.329085122053872,
+        "cpu": 2.266624579124579,
+        "webgl": 2.3289272937710437,
+        "webgpu": 2.330374053030303
+      }
+    },
+    {
+      "model": 5,
+      "light": 1,
+      "sha256": {
+        "three": "2435acabffd750d009a724a0fbd3a414886f81f451139c079b4c2679ebff3de1",
+        "cpu": "5bdd0f56b486aadf910a4c7a7e6bf5c113003d6c93be9f1647ddccda334b315e",
+        "webgl": "883c94498244fbc1fbbcf93c7eacae42156780722a9ac8db522d94fae5e4c56b",
+        "webgpu": "fdc4e85184da7cee95d4d171a447d5395c951ab034b44e2cdc7b6c9a24ed59b9"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.15117319023569023,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004182449494949495
+        },
+        "webgl": {
+          "meanRGB": 0.0005655513468013468,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.006747159090909091,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.15097590488215487,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004182449494949495
+        },
+        "webgpu": {
+          "meanRGB": 0.15100220959595959,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.004142992424242424
+        }
+      },
+      "signal": {
+        "three": 2.3256128998316496,
+        "cpu": 2.2773700547138045,
+        "webgl": 2.3254550715488214,
+        "webgpu": 2.325507680976431
+      }
+    },
+    {
+      "model": 6,
+      "light": 0,
+      "sha256": {
+        "three": "723f701c49535f59f50316ff05e83b96109154e032a10b688d1e48bd076d3b36",
+        "cpu": "56e86ef88ff809316d0be5c9999560721aa52cf8a1d20650a948200fcfbe2bc9",
+        "webgl": "55dd2bcfee894a7970eb3314e0f26710fbe957581951e3cdfc87936a1f0e97d7",
+        "webgpu": "72669908ff92cdb2e62951a47c9d27e21acf6d92beae56cfef954bd3cbcab2b9"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.04194286616161616,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0006313131313131314
+        },
+        "webgl": {
+          "meanRGB": 0.0005787037037037037,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.0020780723905723907,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.04178503787878788,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0006313131313131314
+        },
+        "webgpu": {
+          "meanRGB": 0.04215330387205387,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0006313131313131314
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 6,
+      "light": 1,
+      "sha256": {
+        "three": "198d535d185b4df5e0eb3852ad92e5ef2561d59ded21289f4005f2d29f98516d",
+        "cpu": "c654ae79843c575b0159706a8ec315ebb0ff41abed0fac6e23a88ae976a63036",
+        "webgl": "a09711b1f52ae48b732582b75801c561c2e80245af0cf1eaf6d217c34ecbe7bc",
+        "webgpu": "1c7d143d5bb61e9ce3772e4ab041e66d8df5e920f24e321474fd96172069b545"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.04630944865319865,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.000670770202020202
+        },
+        "webgl": {
+          "meanRGB": 0.0003419612794612795,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.002012310606060606,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.046283143939393936,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.000670770202020202
+        },
+        "webgpu": {
+          "meanRGB": 0.04632260101010101,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0007102272727272727
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 7,
+      "light": 0,
+      "sha256": {
+        "three": "94fba40e7ee691a47dd16f3783a57e115886570f356bdfdea8d4c23d4630d523",
+        "cpu": "5aa99fb8189b23a922ddcd0a43f8c8721c33f5f645a79fbac86f33aeea2f449d",
+        "webgl": "1f121743e7266542fe8b586411943ca493614f34c417b2e35d707c66d498f68b",
+        "webgpu": "aaced337c10ea5f3b469e497b8c7db1227c199d2979b6cb9b2469972520f3f58"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1307081228956229,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0037089646464646465
+        },
+        "webgl": {
+          "meanRGB": 0.0007365319865319865,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005523989898989899,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.13062920875420875,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0037089646464646465
+        },
+        "webgpu": {
+          "meanRGB": 0.13133943602693604,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0038273358585858585
+        }
+      },
+      "signal": {
+        "three": 2.4532565235690234,
+        "cpu": 2.399292403198653,
+        "webgl": 2.453230218855219,
+        "webgpu": 2.4543876262626263
+      }
+    },
+    {
+      "model": 7,
+      "light": 1,
+      "sha256": {
+        "three": "45d066adb7faafd0d3356053ac39fcb4474226dfcf25a8a429f72e4761ee9584",
+        "cpu": "63b7cbded22d8e76868e0009a002ddb68306ccf5bdbd0014f0bcec4359993157",
+        "webgl": "37d5e9d16163f93d96b55f61ff804db48279a0d3142bbb496dc4fbd045efb7ba",
+        "webgpu": "98cdc3e095e470bdb95fd0547f89cfcea9d9471557cb751088e8d934754aad3e"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.12501315235690236,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003787878787878788
+        },
+        "webgl": {
+          "meanRGB": 0.0005918560606060606,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005024200336700336,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.124815867003367,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003787878787878788
+        },
+        "webgpu": {
+          "meanRGB": 0.12488162878787878,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0038273358585858585
+        }
+      },
+      "signal": {
+        "three": 2.4167718855218854,
+        "cpu": 2.379524410774411,
+        "webgl": 2.416758733164983,
+        "webgpu": 2.4169428661616164
+      }
+    },
+    {
+      "model": 8,
+      "light": 0,
+      "sha256": {
+        "three": "9cdd632caea5a887010f96b61f95fd2dec3ad7ba3bbbb2e4a79579539ecf520a",
+        "cpu": "735284f6c6f39283a38cf960dba8665c56893457916a47e3702755fa02bff81d",
+        "webgl": "77a269ea07c5dcca76b8be84cb87f27c0d5af41722721071f50f144e66424bc2",
+        "webgpu": "acf3ac1488bc968fc69dd8b76323025225f30641caf3fe07670168c1b1f07b8b"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.16307607323232323,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004498106060606061
+        },
+        "webgl": {
+          "meanRGB": 0.0008812079124579125,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.007036510942760942,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.1627472643097643,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004498106060606061
+        },
+        "webgpu": {
+          "meanRGB": 0.1639046717171717,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004655934343434343
+        }
+      },
+      "signal": {
+        "three": 6.921888152356902,
+        "cpu": 6.856021148989899,
+        "webgl": 6.922032828282828,
+        "webgpu": 6.923505892255892
+      }
+    },
+    {
+      "model": 8,
+      "light": 1,
+      "sha256": {
+        "three": "6eedc5e44743649651637715efbbc1fc62ab197622602bd49e737768ab5385bc",
+        "cpu": "feb5ea97795c7ba1e8f46ade9c2e581d677b3255b61ff93ab4f28065dc20da8c",
+        "webgl": "50f9d598fd0682246d2a0223cf96e6aa2cdb50232b63a3739513db8980ee2092",
+        "webgpu": "183bed435a502956b9ca0bb263fca50391dad7aa804f8f53e511f242207a9c6a"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.15314604377104377,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00445864898989899
+        },
+        "webgl": {
+          "meanRGB": 0.0008022937710437711,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.006904987373737374,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.15284353956228955,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00445864898989899
+        },
+        "webgpu": {
+          "meanRGB": 0.15281723484848486,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004498106060606061
+        }
+      },
+      "signal": {
+        "three": 5.745081018518518,
+        "cpu": 5.697587857744108,
+        "webgl": 5.744936342592593,
+        "webgpu": 5.745028409090909
+      }
+    },
+    {
+      "model": 9,
+      "light": 0,
+      "sha256": {
+        "three": "6a8589a48a9a3cbe3cd465c25d5b3a3fc95056209129d731cecb57e14bdf46d5",
+        "cpu": "01047d2f5b86a0b5834717d4bb4083ccb2d0e6908b949baf5a49aac493016d1c",
+        "webgl": "d8ac41a75a5fb812e475c16fd5f99f6c27efe334fffb40ac8cf12f8780775e16",
+        "webgpu": "5303cf2a42496447057cfe95b20eb61b57ad976c7920e1f521c372414aed963a"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.14063815235690236,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003630050505050505
+        },
+        "webgl": {
+          "meanRGB": 0.0008680555555555555,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005892255892255892,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.14040140993265993,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0035905934343434345
+        },
+        "webgpu": {
+          "meanRGB": 0.14126946548821548,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003669507575757576
+        }
+      },
+      "signal": {
+        "three": 2.053950968013468,
+        "cpu": 1.9942392676767677,
+        "webgl": 2.053977272727273,
+        "webgpu": 2.0549768518518516
+      }
+    },
+    {
+      "model": 9,
+      "light": 1,
+      "sha256": {
+        "three": "f58659f78dfcc083ba838d8a5a6fd23e7a63686b0b1b33baaec9e1b53f049229",
+        "cpu": "3e104f20489647b41ba323f85d3fd466243d62f976cb1bb13400e4925d25f9d0",
+        "webgl": "07c28d74402392f1798719639247be09a504d9b5b2bc70ce3d6c43b6d4477dd0",
+        "webgpu": "63033ed2eb2dbbe8245cdc8755bfd51ef3edebdc0f4609fbabfa15bb30f5f460"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1317734638047138,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003393308080808081
+        },
+        "webgl": {
+          "meanRGB": 0.0007496843434343434,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005484532828282828,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.13147095959595959,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003393308080808081
+        },
+        "webgpu": {
+          "meanRGB": 0.13157617845117844,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0033143939393939395
+        }
+      },
+      "signal": {
+        "three": 2.3110006313131315,
+        "cpu": 2.269412878787879,
+        "webgl": 2.3109348695286194,
+        "webgpu": 2.3111847643097643
+      }
+    },
+    {
+      "model": 10,
+      "light": 0,
+      "sha256": {
+        "three": "93ac21c6c72f7d167d7b952c87d3a82d8bad746e0f7f8b96db0fb722abe22143",
+        "cpu": "77c1241894ac715ddcdf8cb89094a8ef9d1b245ac7e277ec0d568cfbc4fcf0f9",
+        "webgl": "8d0f96183b78d2c1ba5c94afd6e45635abd5750c5e4cd498a8216bdeff808ce5",
+        "webgpu": "7a748852b90aa8092548bf6e44528f36b6ab02cfef0050b2209ae99f323e5b5e"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1393755260942761,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0037089646464646465
+        },
+        "webgl": {
+          "meanRGB": 0.0007759890572390573,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005971170033670033,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.13928345959595959,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0037089646464646465
+        },
+        "webgpu": {
+          "meanRGB": 0.14048032407407407,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00390625
+        }
+      },
+      "signal": {
+        "three": 2.3803267045454546,
+        "cpu": 2.3197732533670035,
+        "webgl": 2.3800768097643097,
+        "webgpu": 2.3813525883838382
+      }
+    },
+    {
+      "model": 10,
+      "light": 1,
+      "sha256": {
+        "three": "2ef0f6b08b2aa6e6b7d44c52311c6e8c8a4d87ff9c438e1a15d0ce232e541d24",
+        "cpu": "61e8477975f7cb73f8a51bd12b15e2e3d55ad26627dbd9e83e34676da37c4522",
+        "webgl": "cc1832380ed1d8fba680e15e33a8f757f52eec585b4017138c3487edee35cd2e",
+        "webgpu": "32a5a365178fa116c040212ea07337a0e453b5da855b51bf294d79a28ffb70a3"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.13275989057239057,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003787878787878788
+        },
+        "webgl": {
+          "meanRGB": 0.0009601220538720538,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005471380471380472,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.13258890993265993,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003787878787878788
+        },
+        "webgpu": {
+          "meanRGB": 0.13233901515151514,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.003748421717171717
+        }
+      },
+      "signal": {
+        "three": 2.465093644781145,
+        "cpu": 2.4237820917508417,
+        "webgl": 2.4651594065656566,
+        "webgpu": 2.4648963594276094
+      }
+    },
+    {
+      "model": 11,
+      "light": 0,
+      "sha256": {
+        "three": "9923625128e274f25258806894ccab40358685418dd6b342f33a796b56974b6d",
+        "cpu": "94da4a57a862ab6632e7f3760bb076b0c7c1c1c8b312219861534ef8cce0a2e6",
+        "webgl": "b21a49221d56ebe743f6b9bb9d9749d0f4abcc586e5d092e221f45ca88150e51",
+        "webgpu": "2c25d5fdd5a8d16f9d58c5d2d37acae8acf2dfc6dfe0f2271ddeaaf52a6f066c"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.12129103535353536,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003472222222222222
+        },
+        "webgl": {
+          "meanRGB": 0.0004603324915824916,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005103114478114478,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.12112005471380471,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.003472222222222222
+        },
+        "webgpu": {
+          "meanRGB": 0.12221170033670034,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.0035511363636363635
+        }
+      },
+      "signal": {
+        "three": 1.1980481902356903,
+        "cpu": 1.1505813341750841,
+        "webgl": 1.1980876473063973,
+        "webgpu": 1.1992319023569022
+      }
+    },
+    {
+      "model": 11,
+      "light": 1,
+      "sha256": {
+        "three": "8d4894f6c429ae55fda75d885d7fb41962f75845bea051f6bc7d520788d29ec4",
+        "cpu": "cd0db423e50801df87952e40b9a2ec5ca4a13d6d9381b331f906bbee8d4cc865",
+        "webgl": "42771f8bc2f79e49e74a75577ed777499e1749a4206b27f08c2ec2752d648118",
+        "webgpu": "ee7c1968500b9a680b0241c87c8221a3a39cdc7d816a468eded15a8a4b75d2e4"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.11908143939393939,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0034327651515151515
+        },
+        "webgl": {
+          "meanRGB": 0.0006970749158249158,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.005024200336700336,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.11888415404040405,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0034327651515151515
+        },
+        "webgpu": {
+          "meanRGB": 0.11863425925925926,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.0034327651515151515
+        }
+      },
+      "signal": {
+        "three": 1.5213199705387206,
+        "cpu": 1.48805765993266,
+        "webgl": 1.5213068181818181,
+        "webgpu": 1.5212542087542087
+      }
+    },
+    {
+      "model": 12,
+      "light": 0,
+      "sha256": {
+        "three": "dd35b3179ccdeb0a7e5c90acabec64fd9b6764ee02451cbdcdaf101052759e68",
+        "cpu": "66440ba89b92d802372019c9f4d74036d3e87930cb051929d7c0106c29afb9a9",
+        "webgl": "5919bc2f435f1f84b8de6a253898003c33adf219d103bf36e412e41e5aee8982",
+        "webgpu": "554366eedf1e91f2bca280f8e9afa4e9e04162d58b9583a4210e4a3dae3619b3"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1619844276094276,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005445075757575758
+        },
+        "webgl": {
+          "meanRGB": 0.005497685185185185,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.010692866161616162,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16001157407407407,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005405618686868687
+        },
+        "webgpu": {
+          "meanRGB": 0.1613136574074074,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005484532828282828
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 12,
+      "light": 1,
+      "sha256": {
+        "three": "29adb91c7fa6c71dc3eaf530bfc1b0d52c4c8221eccce76097e633cad34f6286",
+        "cpu": "3eb4f7d5488e38e63db2b9ff9fcb2610c96de2e57aeb3d5ace6e8c8286ee2290",
+        "webgl": "0bd49c222281d02d443948a64d42b812fc5b75f55e58c98f42de5e81683530f8",
+        "webgpu": "e6c8ccf43067813d62e0e515fc1a3cabca09e52e0d9c05969ea8227cefb219d1"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.16777146464646464,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.006036931818181818
+        },
+        "webgl": {
+          "meanRGB": 0.00556344696969697,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.01154776936026936,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.16539088804713806,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.006036931818181818
+        },
+        "webgpu": {
+          "meanRGB": 0.16593013468013468,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005918560606060606
+        }
+      },
+      "signal": {
+        "three": 0,
+        "cpu": 0,
+        "webgl": 0,
+        "webgpu": 0
+      }
+    },
+    {
+      "model": 13,
+      "light": 0,
+      "sha256": {
+        "three": "b21f8d6b09307f7bc3aff240398979e62415f0787e92078c313bdb10eb7c4343",
+        "cpu": "e9ac1789c64ae41dabdb5c49da6c15c114cac3b2e70353d488fff30fc44fcf3c",
+        "webgl": "31eb039327e016e178d105e8b4616d45dd60831273eef188a98336d4c62f3c6e",
+        "webgpu": "475aa5df42a1c2d0052d38c1631ed5149d3a8658e7a50a561279e227ec87a0b7"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1762941919191919,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004221906565656566
+        },
+        "webgl": {
+          "meanRGB": 0.004011468855218856,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.00985111531986532,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.17488688973063973,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004261363636363636
+        },
+        "webgpu": {
+          "meanRGB": 0.17622843013468015,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004261363636363636
+        }
+      },
+      "signal": {
+        "three": 3.7485926978114477,
+        "cpu": 3.716658775252525,
+        "webgl": 3.7474747474747474,
+        "webgpu": 3.7485400883838382
+      }
+    },
+    {
+      "model": 13,
+      "light": 1,
+      "sha256": {
+        "three": "8e3ead1e6cf9f8b9d2059375eb8669d2ea3e9ac4e498aa93b85db48d94395ab9",
+        "cpu": "cfb6b566317d21b5417046dda33e1d624e2aa766e08952608319177d5d9ebeca",
+        "webgl": "9d77ffac2d9b8053eceee1f654563a5bf0b0753f78df8267af22a5ae4d95f1eb",
+        "webgpu": "888aff5ef4ab5ba44184797f124e3e768c9fcdb1ae799f7d1c58f4cd2ef1e016"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.179503367003367,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004655934343434343
+        },
+        "webgl": {
+          "meanRGB": 0.004419191919191919,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.010903303872053871,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.17737268518518517,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004655934343434343
+        },
+        "webgpu": {
+          "meanRGB": 0.1780434553872054,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004695391414141414
+        }
+      },
+      "signal": {
+        "three": 3.0269491792929295,
+        "cpu": 3.0001709806397305,
+        "webgl": 3.0255155723905722,
+        "webgpu": 3.0262521043771042
+      }
+    },
+    {
+      "model": 14,
+      "light": 0,
+      "sha256": {
+        "three": "599bfa6e9603a08d6b925c8856744007adbe4c087a3cef235bdc7be437f1ea2c",
+        "cpu": "0511c7bcf21250def7a7bf0dbf22a6500b2600c94b4997024631b95a02135b3f",
+        "webgl": "09c96319d526ff67455c7bbfb43f32e6f12190bcbc234bbb5d29e60901d6f366",
+        "webgpu": "d972fbf8eec5655ce61548e52de0521851d8b2275eacc854bec24c62fb455fbc"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.19652251683501684,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004734848484848485
+        },
+        "webgl": {
+          "meanRGB": 0.0037221170033670033,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.010429819023569023,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.1950363005050505,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004734848484848485
+        },
+        "webgpu": {
+          "meanRGB": 0.19708806818181818,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004813762626262626
+        }
+      },
+      "signal": {
+        "three": 4.999118792087542,
+        "cpu": 4.961687184343434,
+        "webgl": 4.998526936026936,
+        "webgpu": 5.000118371212121
+      }
+    },
+    {
+      "model": 14,
+      "light": 1,
+      "sha256": {
+        "three": "26e6a42c44b81db14ad28280de1743ab9b3c9d4f4c55759933bb74befe11e6f7",
+        "cpu": "4ef06f95aeec08bd17e31b356da570b6c41186bb36cf0d6f28d9ced94c4d5d45",
+        "webgl": "0d6ba64485cc9d539cf93f70005b8cf0ad8c8a24219183d131f58604ab41b047",
+        "webgpu": "3efd615cd2464cc49121a87c72fe31cb7e01b9a547f06f03ab34f6ee16b10479"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.19886363636363635,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005168876262626263
+        },
+        "webgl": {
+          "meanRGB": 0.004103535353535354,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.011324179292929292,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00007891414141414142
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.19696969696969696,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005089962121212121
+        },
+        "webgpu": {
+          "meanRGB": 0.19785090488215487,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005129419191919192
+        }
+      },
+      "signal": {
+        "three": 3.8096196338383836,
+        "cpu": 3.777948758417508,
+        "webgl": 3.808843644781145,
+        "webgpu": 3.8093960437710437
+      }
+    },
+    {
+      "model": 15,
+      "light": 0,
+      "sha256": {
+        "three": "1eef09bab663aaa741cb1f3756d8cf7ef53f9e60dac7ffa4f5ca1ebd42d2f6c6",
+        "cpu": "4cf1e50cc544545853f2373fa041880a792461f29e9dfc8fc33f55756ae57ebe",
+        "webgl": "9edb47210cd5708a016cc24cc47588c2e0ead820a1f46f09003a3c75c779d8bf",
+        "webgpu": "59791518c6666458ab69d085e3419e4c1961551414857f0e6c970d21030ad672"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.22458964646464646,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00556344696969697
+        },
+        "webgl": {
+          "meanRGB": 0.005721275252525253,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.01328388047138047,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.22305082070707072,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005484532828282828
+        },
+        "webgpu": {
+          "meanRGB": 0.22453703703703703,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005484532828282828
+        }
+      },
+      "signal": {
+        "three": 3.632299558080808,
+        "cpu": 3.5930266203703702,
+        "webgl": 3.6328125,
+        "webgpu": 3.63325968013468
+      }
+    },
+    {
+      "model": 15,
+      "light": 1,
+      "sha256": {
+        "three": "a19f8e9f590293b1f201b9616a964e825305117ce524fed79c64ba21123fe642",
+        "cpu": "6d7b82910c680cae9c0c59923d536223419c1ea67329e891feaf9872fce53c18",
+        "webgl": "76acf000a8656fa2ec250382eef688490364c4203654f0676941ddbf9ef0bd63",
+        "webgpu": "1ca8656b5f9e589ddb84ea546cd7e3bd3cd6900de931a5a5341c91ef93afcbe5"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.22902199074074073,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.006076388888888889
+        },
+        "webgl": {
+          "meanRGB": 0.005918560606060606,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.014217697811447811,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00011837121212121212
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.22615477693602692,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.006076388888888889
+        },
+        "webgpu": {
+          "meanRGB": 0.22740425084175084,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00611584595959596
+        }
+      },
+      "signal": {
+        "three": 2.3286247895622894,
+        "cpu": 2.294415509259259,
+        "webgl": 2.328637941919192,
+        "webgpu": 2.3285064183501682
+      }
+    },
+    {
+      "model": 16,
+      "light": 0,
+      "sha256": {
+        "three": "de9a8dac5a10c284cba9cc409e9ac53d18f38ee5518ceedcf62d351e9479953f",
+        "cpu": "73211b551b14713fe4bd328048119349a2c44b6ed3a8f70c69376373d42f8164",
+        "webgl": "58d6c697c9738bec4560f4afd6b5024fb8a380e25f7b230d54b7669fb92509be",
+        "webgpu": "6e63684839e28174b52d6bb5802d379c642a66c5dce1ef8a35327a89b7c865b4"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.2060842803030303,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005642361111111111
+        },
+        "webgl": {
+          "meanRGB": 0.00501104797979798,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.012152777777777778,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00007891414141414142
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.20462436868686867,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00560290404040404
+        },
+        "webgpu": {
+          "meanRGB": 0.20597906144781145,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00560290404040404
+        }
+      },
+      "signal": {
+        "three": 2.8213252314814814,
+        "cpu": 2.7863531144781146,
+        "webgl": 2.8204703282828283,
+        "webgpu": 2.8211016414141414
+      }
+    },
+    {
+      "model": 16,
+      "light": 1,
+      "sha256": {
+        "three": "aa46cb09df517f41f62fc242722703e4f37c498b797e130a2daa42cfeaf1c301",
+        "cpu": "eab6f5d08c68e29650404e7bfb9e49ecdcf5f6622591a2d109a11b13f65367e5",
+        "webgl": "c5f27061378fd01d1bcb84c23498887e1bfc79158f7264428feb9faf400578a5",
+        "webgpu": "698e6b013d8ed46344c1df0c0a690064df92d3f07af5fd1bc31461a90ff26927"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.2099642255892256,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.00615530303030303
+        },
+        "webgl": {
+          "meanRGB": 0.005182028619528619,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.012810395622895623,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00015782828282828284
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.20722853535353536,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005997474747474747
+        },
+        "webgpu": {
+          "meanRGB": 0.20822811447811448,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.006076388888888889
+        }
+      },
+      "signal": {
+        "three": 2.1076651936026938,
+        "cpu": 2.0778356481481484,
+        "webgl": 2.106757680976431,
+        "webgpu": 2.107165404040404
+      }
+    },
+    {
+      "model": 17,
+      "light": 0,
+      "sha256": {
+        "three": "2ed29929a114c5048daf5c4453d27a49b15b73bbb4de36481fc13954251499d9",
+        "cpu": "824e6987d0aa3cede81e9b9cd4f278500f4da86ecfd39bc4527073454a504a80",
+        "webgl": "a3254881f265ef8025abec57cb61d6dae9e866ad27da0d503961d9923822bc61",
+        "webgpu": "44a11f25de2ccaca99febb37ddeeb5aaea79da4eb80037e06f07e2a8f983728b"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.1970223063973064,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004932133838383838
+        },
+        "webgl": {
+          "meanRGB": 0.005129419191919192,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.01188973063973064,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.19541771885521886,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004892676767676768
+        },
+        "webgpu": {
+          "meanRGB": 0.19668034511784513,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.004932133838383838
+        }
+      },
+      "signal": {
+        "three": 1.5462436868686869,
+        "cpu": 1.5174926346801347,
+        "webgl": 1.5450599747474747,
+        "webgpu": 1.5457044402356903
+      }
+    },
+    {
+      "model": 17,
+      "light": 1,
+      "sha256": {
+        "three": "77fd4bd5614a7d8656572063fb848b7cf8b49c8abb30b4bb888ad02dec187d45",
+        "cpu": "4472272f4b670f91acfc997169f78b362821c97378523a73adde20637771b600",
+        "webgl": "5596652dbfe60e435aa2d97bae7fce24d9c03d76f2dc5831d6859541754f0843",
+        "webgpu": "16d2d40a7babcd1456c13e321fbb4582045d45262fe62da605e2ac9ac480d6b3"
+      },
+      "errors": {
+        "cpu": {
+          "meanRGB": 0.20124421296296297,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005366161616161616
+        },
+        "webgl": {
+          "meanRGB": 0.005274095117845118,
+          "p95MaxRGB": 0,
+          "shareOver8": 0
+        },
+        "webgpu": {
+          "meanRGB": 0.012705176767676768,
+          "p95MaxRGB": 0,
+          "shareOver8": 0.00003945707070707071
+        }
+      },
+      "internal": {
+        "webgl": {
+          "meanRGB": 0.19857428451178452,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005208333333333333
+        },
+        "webgpu": {
+          "meanRGB": 0.19913983585858586,
+          "p95MaxRGB": 1,
+          "shareOver8": 0.005168876262626263
+        }
+      },
+      "signal": {
+        "three": 1.2659143518518519,
+        "cpu": 1.2410695496632997,
+        "webgl": 1.2647832491582491,
+        "webgpu": 1.2648621632996633
+      }
+    }
+  ],
+  "moduleSHA256": {
+    "/build/three.module.js": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+    "/build/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "/examples/jsm/loaders/GLTFLoader.js": "532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1",
+    "/examples/jsm/utils/BufferGeometryUtils.js": "7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7",
+    "/examples/jsm/utils/SkeletonUtils.js": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+  },
+  "three": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "version": "187",
+    "browser": "159.0.8154.6"
+  },
+  "webgl": {
+    "backend": "webgl2",
+    "chrome": "159.0.8154.6",
+    "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "samples": 0
+  },
+  "webgpu": {
+    "backend": "webgpu",
+    "chrome": "159.0.8154.6",
+    "canvas": "rgba8unorm",
+    "samples": 1,
+    "device": "google / swiftshader"
+  },
+  "passed": true
+}

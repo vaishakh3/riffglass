@@ -169,6 +169,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         + (part.placements ? `:coordinates:${JSON.stringify(part.placements)}` : '')
         + (part.material?.emissiveStrength !== undefined ? `:emission:${part.material.emissiveStrength}` : '')
         + (part.material?.glass ? `:glass:${JSON.stringify(part.material.glass)}` : '')
+        + (part.material?.iridescence ? `:film:${JSON.stringify(part.material.iridescence)}` : '')
         + (part.material?.clearcoat ? `:coat:${part.material.clearcoat}:${part.material.clearcoatRoughness}` : '')
         + (part.surfaceMap ? `:surface:${part.surfaceMap.id}` : '') + (part.glowMap ? `:glow:${part.glowMap.id}` : '') + (part.shadeMap ? `:shade:${part.shadeMap.id}` : '') + (part.soft ? ':soft' : '') + (part.repeat ? `:repeat:${part.repeat}` : '') + (part.opacity ? `:opacity:${part.opacity}` : '');
       if (!groups.has(group)) groups.set(group, {
@@ -530,6 +531,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           if (dispersion) extensions.KHR_materials_dispersion = { dispersion };
         }
       }
+      if (material?.iridescence) {
+        const { thicknessNm, ior, amount } = material.iridescence;
+        extensions.KHR_materials_iridescence = { iridescenceFactor: amount, iridescenceIor: ior,
+          iridescenceThicknessMinimum: thicknessNm, iridescenceThicknessMaximum: thicknessNm };
+      }
       if (material?.clearcoat) extensions.KHR_materials_clearcoat = {
         clearcoatFactor: material.clearcoat, clearcoatRoughnessFactor: material.clearcoatRoughness,
       };
@@ -661,7 +667,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     if (file.transforms) extensionsUsed.push('KHR_texture_transform');
     if (lights?.length) extensionsUsed.push('KHR_lights_punctual');
     if (file.pointers) extensionsUsed.push('KHR_animation_pointer');
-    for (const name of ['KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+    for (const name of ['KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
       'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']) {
       if (materials.some(material => material.extensions?.[name])) extensionsUsed.push(name);
     }

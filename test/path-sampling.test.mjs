@@ -62,14 +62,19 @@ test('cosine and visible GGX normals work at grazing incidence and both poles', 
   }
 });
 
-test('BSDF and visible-normal sampling agree on reflected power for matte, metal, paint and clearcoat', async () => {
+test('BSDF and visible-normal sampling agree on reflected power for matte, metal, paint, clearcoat and iridescence', async () => {
   const { finish, scatter, response } = await import('../src/path-materials.mjs');
   const z = [0, 0, 1];
-  for (const [metal, rough, coat] of [[0, 0, 0], [0.0, 0.45, 1], [0.25, 0.72, 0.4], [1, 0.44, 0], [1, 0.99, 0.6]]) {
+  for (const [metal, rough, coat, iridescence] of [
+    [0, 0, 0], [0.0, 0.45, 1], [0.25, 0.72, 0.4], [1, 0.44, 0], [1, 0.99, 0.6],
+    [0, 0.55, 0, { thicknessNm: 240, ior: 2.1, amount: 1 }],
+    [0.4, 0.5, 0.3, { thicknessNm: 307, ior: 1.72, amount: 0.63 }],
+    [1, 0.6, 0.4, { thicknessNm: 425, ior: 1.4, amount: 1 }],
+  ]) {
     for (const view of [1, 0.4]) {
       const eye = [Math.sqrt(1 - view * view), 0, view];
       const s = finish({ normal: z, coatNormal: z, geometric: z, eye, albedo: [1, 1, 1],
-        metal, alpha: rough * rough, coat, coatAlpha: 0.22 });
+        iridescence, metal, alpha: rough * rough, coat, coatAlpha: 0.22 });
       let integral = 0, estimate = 0;
       // Solid angle quadrature is independent of the lobe selection and sample transformation.
       for (let j = 0; j < 160; j++) for (let i = 0; i < 128; i++) {

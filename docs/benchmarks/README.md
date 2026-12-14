@@ -820,3 +820,19 @@ These are the largest errors against the unmodified Three.js r187 `Reflector` ad
 The gate requires mean RGB error below 4/255 and a marker offset below one pixel on each picture. The driver writes 48 PNGs and the report, including input values, module digests and renderer profiles. This measures projection and clipping accuracy for sharp mirrors. It gives no timing or mobile performance evidence.
 
 [Separate tests](../../test/reflection.test.mjs) check Gaussian widths through 16 px against direct two-dimensional convolution, conservation of linear light away from the frame boundary, partial coverage, foreground sharpness and seeking a recorded scene. The [example](../examples/mirror.rg) combines a moving disk, a metal rim and a ring viewed from both sides.
+
+## Thin-film iridescence
+
+Run `RIFFGLASS_CHROME=/path/to/chrome npm run benchmark:iridescence` for the [36 views](iridescence.json). The [script](../../benchmarks/iridescence.mjs) writes GLBs, comparison images and the raw report under `build/iridescence/`. Each of three substrates (dark paint, mixed metal and gold) has a bare control and five coatings from 118 to 693 nm. A front light and a glancing light test different regions of the same smooth sphere. All 18 GLBs passed the Khronos validator with zero errors and warnings.
+
+The reference is stock Three.js r187 WebGLRenderer and GLTFLoader reading the exported GLBs. Riffglass renders the original source mesh. Each frame is 176 × 144, single sample, sRGB, no ambient or tone mapping. The test checks the coating factors, triangle count and background before comparing the whole frame, including edges. These are the largest errors over 36 frames on Chromium 159 with SwiftShader.
+
+| Renderer against Three.js | Mean absolute RGB / 255 | p95 maximum channel / 255 | Pixels above 8 |
+| --- | ---: | ---: | ---: |
+| Software | 0.2291 | 1 | 0.616% |
+| WebGL2 | 0.0060 | 0 | 0% |
+| WebGPU | 0.0143 | 0 | 0.016% |
+
+Values are rounded up. The largest browser-to-software mean error was 0.228/255. Every coated picture differed from its own bare control by at least 1.15/255, so the agreement includes a visible change in the material. These results measure color fidelity for a uniform film in direct light. They do not establish speed or performance on physical GPUs.
+
+The raster approximation evaluates the film at the viewing angle, then recovers a normal-incidence color for sky and panel lookups. The path tracer evaluates the angle between the eye ray and the actual microfacet normal and accounts for the incoming and outgoing diffuse light. Separate tests check [reciprocity and partial coverage](../../test/iridescence.test.mjs) and [sampled power against solid-angle integration](../../test/path-sampling.test.mjs).

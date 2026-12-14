@@ -169,7 +169,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     Array.isArray(value) && value.length === length && value.every(Number.isFinite) ? value : fail('The GLB has an invalid number list.');
 
   const { document, jsonLength } = glbDocument(bytes, fail);
-  const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+  const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_iridescence', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
   if (unpack) supported.add('KHR_draco_mesh_compression');
   supported.add('KHR_mesh_quantization');
@@ -797,6 +797,22 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         } else if (ior !== 1.5 && list(document.extensionsRequired).includes('KHR_materials_ior')) {
           fail('A required non-default GLB index of refraction needs a transmitting material.');
         }
+        const iridescence = glassLayer('iridescence', 'iridescenceTexture');
+        if ('iridescenceThicknessTexture' in iridescence && list(document.extensionsRequired).includes('KHR_materials_iridescence')) {
+          fail('The GLB requires a film thickness map. Riffglass supports a uniform thickness.');
+        }
+        const { iridescenceIor: filmIndex = 1.3, iridescenceThicknessMinimum: minimum = 100,
+          iridescenceThicknessMaximum: thicknessNm = 400 } = iridescence;
+        const filmAmount = factor(iridescence.iridescenceFactor, 0);
+        if (!Number.isFinite(filmIndex) || filmIndex < 1 || filmIndex > 4 ||
+            ![minimum, thicknessNm].every(n => Number.isFinite(n) && n >= 0 && n <= 10000)) {
+          fail('A GLB iridescent layer needs index 1 to 4 and thickness from 0 to 10000 nanometers.');
+        }
+        // KHR_materials_iridescence uses the maximum in the absence of a thickness texture.
+        if (filmAmount && thicknessNm) {
+          if (surface.glass) fail('Use separate GLB materials for iridescence and refraction.');
+          surface.iridescence = { amount: filmAmount, ior: filmIndex, thicknessNm };
+        }
         const coating = material.extensions?.KHR_materials_clearcoat;
         if (coating !== undefined) {
           if (!coating || typeof coating !== 'object' || Array.isArray(coating)) fail('Invalid GLB clear coat.');
@@ -824,7 +840,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const texture = uvs && image(pbr.baseColorTexture);
         // The other images use the layouts Riffglass draws: green and blue for roughness and metallic, tangent-space
         // normals, a glow color, and red for sky light. A glow image under a black glow factor would show nothing.
-        const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.clearcoat && surface.emissiveStrength === undefined;
+        const plain = material.extras?.riffglassPlain === true && !surface.glass && !surface.iridescence && !surface.clearcoat && surface.emissiveStrength === undefined;
         const surfaceMap = uvs && image(pbr.metallicRoughnessTexture);
         const normalMap = uvs && turnedBy(image(material.normalTexture), tangents || primitive.attributes.TANGENT === undefined ? 0 : placing(normal)[2]);
         const turn = material.normalTexture?.scale ?? 1;

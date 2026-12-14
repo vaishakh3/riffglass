@@ -2,6 +2,7 @@ import { methods } from './builtins.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
+import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
 import { createChaseEngine } from './chase.mjs';
@@ -294,9 +295,11 @@ export function createWebPackage(read, core, deflate) {
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
-      const panels = uses(['withPanel']) ? `, (${createPanels})("${panelFit}")` : '';
+      const films = uses(['iridescence']) || [...(meshes ?? [])].some(([, mesh]) => mesh.some(p => p.material?.iridescence));
+      const coating = films ? `, (${createThinFilm})()` : '';
+      const panels = uses(['withPanel']) ? `, (${createPanels})("${panelFit}")` : coating ? ', undefined' : '';
       const medium = uses(['underwater']) ? `, (${createUnderwater})()` : panels ? ', undefined' : '';
-      const renderer = value.kind === 'stage' ? `createGraphics(undefined, ${skyTable()}, undefined, runtime.fieldTools${medium}${panels}), ${createStageRenderer}` : 'undefined, undefined';
+      const renderer = value.kind === 'stage' ? `createGraphics(undefined, ${skyTable()}, undefined, runtime.fieldTools${medium}${panels}${coating}), ${createStageRenderer}` : 'undefined, undefined';
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';

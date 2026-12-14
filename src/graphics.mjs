@@ -1,6 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -1547,15 +1547,17 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (const part of [...opaque, ...mesh.filter(pane)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
-      const { clearcoat, clearcoatRoughness, glass } = part.material ?? {};
+      const { clearcoat, clearcoatRoughness, glass, iridescence } = part.material ?? {};
       const opacity = part.opacity ?? (glass ? 1 : undefined);
-      if (!range || range.doubleSided !== part.doubleSided || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
+      if (!range || range.iridescence?.thicknessNm !== iridescence?.thicknessNm || range.iridescence?.ior !== iridescence?.ior ||
+          range.iridescence?.amount !== iridescence?.amount || range.doubleSided !== part.doubleSided || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.filter?.taps !== part.filter?.taps || range.filter?.linear !== part.filter?.linear
         || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), filter: part.filter, repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = opacity;
+        if (iridescence) range.iridescence = iridescence;
         if (part.doubleSided) range.doubleSided = true;
         if (opacity && part.noShadow) range.noShadow = true;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
@@ -3222,6 +3224,20 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           return once + once * mean / (1 - lost * mean) * lost;
         };
         const paint = bounced(dielectric);
+        // Like KHR_materials_iridescence, evaluate the coating separately
+        // for the dielectric and conductor. Reuse the view-angle response
+        // for the rasterized highlights, and recover F0 for lookup tables.
+        const film = surface.iridescence;
+        let specularFilm, paintFilm, metalFilm, panelBase = base;
+        if (film) {
+          const bare = [dielectric, dielectric, dielectric];
+          const lower = thinFilm.evaluate(bare, view, film);
+          const upper = metallic ? thinFilm.evaluate(albedo, view, film) : lower;
+          specularFilm = lower.map((p, c) => p + (upper[c] - p) * metallic);
+          paintFilm = thinFilm.incident(lower, view, bare, film.amount);
+          metalFilm = metallic ? thinFilm.incident(upper, view, albedo, film.amount) : paintFilm;
+          panelBase = paintFilm.map((p, c) => p + (metalFilm[c] - p) * metallic);
+        }
         // The matte share is lit from the side the surface faces. The shine shows the side the mirrored view
         // direction points to; a rougher surface turns from ground to sky over a wider band.
         const above = 0.5 + 0.5 * normal[1];
@@ -3246,8 +3262,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
             return dull + (reflected(channel, image ? shineSky[channel] : sky[channel]) + glitter[channel] * spark - dull) * mirrored;
           });
         } else {
-          color = albedo.map((value, channel) => (value * matte * (1 - paint) * (image ? matteSky[channel] : skyFrom(channel, above))
-            + (paint + (bounced(value) - paint) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel]);
+          color = albedo.map((value, channel) => {
+            const clear = film ? bounced(paintFilm[channel]) : paint;
+            const metal = bounced(film ? metalFilm[channel] : value);
+            return (value * matte * (1 - clear) * (image ? matteSky[channel] : skyFrom(channel, above))
+              + (clear + (metal - clear) * metallic) * reflected(channel, image ? shineSky[channel] : skyFrom(channel, shown))) * open + glow[channel];
+          });
         }
         // KHR_materials_clearcoat uses an independent dielectric GGX lobe with F0 = 4%.
         // The base loses the share reflected at the outer surface, including its emissive light.
@@ -3279,7 +3299,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           const lobe = ggx(normal, half, size, roughness, cosine, view);
           const share = reaching * cosine;
           for (let channel = 0; channel < 3; channel++) {
-            const shine = base[channel] + (1 - base[channel]) * fresnel;
+            let shine = base[channel] + (1 - base[channel]) * fresnel;
+            if (film) shine += (specularFilm[channel] - shine) * film.amount;
             // Light reflected at the surface does not reach the paint below, which under a part-metal surface loses only
             // what bare paint reflects (glTF's mix of the two); rough surfaces regain light lost between facets.
             const regain = 1 + base[channel] * (1 / (gain + lift) - 1);
@@ -3292,7 +3313,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           if (reaching > 0) direct(toLamp, dot(normal, toLamp), lamp.light, reaching);
         }
         if (panel) {
-          panel(color, point, normal, toEye, albedo.map(v => v * matte), base, roughness);
+          panel(color, point, normal, toEye, albedo.map(v => v * matte), panelBase, roughness);
           if (coat) panel(coatLight, point, coatNormal, toEye, undefined, [0.04, 0.04, 0.04], coatRough);
         }
         if (coat) {
@@ -3407,6 +3428,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

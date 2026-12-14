@@ -69,6 +69,8 @@ export interface SurfaceGroup {
   doubleSided?: boolean;
   metallic: number;
   roughness: number;
+  /** Thin-film optical layer, with physical thickness in nanometers. */
+  iridescence?: { thicknessNm: number; ior: number; amount: number };
   /** Strength and roughness of a dielectric top layer, when present. */
   clearcoat?: number;
   clearcoatRoughness?: number;

@@ -1,5 +1,6 @@
 import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
+import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
 import { createChaseEngine } from './chase.mjs';
@@ -258,7 +259,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
         '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [];
     browser = await chromium.launch({ headless: true, executablePath, args });
     const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
-    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}")), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
+    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {

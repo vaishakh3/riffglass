@@ -34,10 +34,10 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'wave-gpu.mjs'],
+  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
   Video: ['stage-take.mjs', 'game-input.mjs', 'artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -184,10 +184,17 @@ function validGlass(glass) {
     (glass.thickness > 0 || (!glass.dispersion && !glass.distance && glass.tint.toLowerCase() === '#ffffff'));
 }
 
+function validIridescence(layer) {
+  return layer && Number.isFinite(layer.thicknessNm) && layer.thicknessNm > 0 && layer.thicknessNm <= 10000 &&
+    Number.isFinite(layer.ior) && layer.ior >= 1 && layer.ior <= 4 &&
+    Number.isFinite(layer.amount) && layer.amount > 0 && layer.amount <= 1;
+}
+
 function validMaterial(material) {
   return material === undefined || material && [material.metallic, material.roughness].every(value =>
     Number.isFinite(value) && value >= 0 && value <= 1) && /^#[a-f\d]{6}$/i.test(material.emissive) &&
     validGlass(material.glass) &&
+    (material.iridescence === undefined || !material.glass && validIridescence(material.iridescence)) &&
     (material.emissiveStrength === undefined || (Number.isFinite(material.emissiveStrength) && material.emissiveStrength >= 0 && material.emissiveStrength <= 65504)) &&
     (material.clearcoat === undefined ? material.clearcoatRoughness === undefined :
       [material.clearcoat, material.clearcoatRoughness].every(value => Number.isFinite(value) && value >= 0 && value <= 1));

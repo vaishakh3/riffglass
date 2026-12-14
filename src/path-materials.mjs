@@ -1,3 +1,4 @@
+import { thinFilm } from './thin-film.mjs';
 import { areaVector, rotate, trianglePoint } from './ray-scene.mjs';
 import { cosine, dot, luminance, reflection, scale, unitVector } from './path-sampling.mjs';
 
@@ -105,9 +106,25 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
     }
   }
   return finish({ eye, albedo, normal, coatNormal, geometric, open, metal,
-    glass: surface?.glass, glassAlpha: roughness * roughness,
+    iridescence: surface?.iridescence, glass: surface?.glass, glassAlpha: roughness * roughness,
     alpha: surface ? Math.max(roughness, 0.045) ** 2 : 0,
     coat: surface?.clearcoat ?? 0, coatAlpha: Math.max(surface?.clearcoatRoughness ?? 0.1, 0.045) ** 2 });
+}
+
+// Trace the actual half-vector angle on each path. Diffuse light must
+// pass the film in both directions. The reciprocal weights stay in
+// [0,1] even when converting the spectral integral to out-of-gamut RGB.
+function coatedReflection({ albedo, metal, iridescence: layer }, f0, mu) {
+  const paint = metal < 1 ? thinFilm.evaluate([f0, f0, f0], mu, layer) : undefined;
+  const conductor = metal ? thinFilm.evaluate(albedo, mu, layer) : undefined;
+  const edge = fifth(1 - Math.min(1, Math.max(0, mu)));
+  const mirror = albedo.map((color, i) => {
+    const value = (1 - metal) * (paint?.[i] ?? 0) + metal * (conductor?.[i] ?? 0);
+    const base = f0 + metal * (color - f0);
+    const bare = base + (1 - base) * edge;
+    return bare + (Math.min(value, 1) - bare) * layer.amount;
+  });
+  return { mirror, paint };
 }
 
 // Use the same lobe probabilities for both sampling and evaluation. Weight
@@ -119,13 +136,15 @@ export function finish(surface) {
   const brightness = luminance(albedo);
   const f0 = surface.glass ? ((surface.glass.ior - 1) / (surface.glass.ior + 1)) ** 2 : 0.04;
   const base = f0 * (1 - metal) + metal * brightness;
-  const specular = alpha ? base + (1 - base) * fifth(1 - view) : 0;
+  const returnAtView = surface.iridescence && coatedReflection(surface, f0, view);
+  const specular = returnAtView ? Math.max(1e-5, luminance(returnAtView.mirror))
+    : alpha ? base + (1 - base) * fifth(1 - view) : 0;
   const diffuse = brightness * (1 - metal) * (alpha ? 1 - f0 : 1);
   const film = coat * (0.04 + 0.96 * fifth(1 - coatView));
   const total = (diffuse + specular) * (1 - film) + film;
   const coatChance = total ? film / total : 0;
   const specChance = total ? specular * (1 - film) / total : 0;
-  return { ...surface, f0, view, coatView, coatChance, specChance, dark: total <= 0 };
+  return { ...surface, f0, view, coatView, coatChance, specChance, returnAtView, dark: total <= 0 };
 }
 
 export function scatter(s, choice, u, v) {
@@ -171,11 +190,25 @@ export function response(s, incoming) {
     pdf += s.coatChance * coatDensity;
   }
   if (!(pdf > 0)) return undefined;
-  const base = s.glass ? s.f0 + (1 - s.f0) * edge : fresnel;
-  const reflected = film + passed * shine * ((1 - s.metal) * base + s.metal * edge);
   // Normalize the transmitted Lambertian lobe by the hemispherical
   // average of 1 - Schlick, whose cosine-weighted fifth power is 1/21.
   const diffuse = (1 - s.f0) * (1 - fifth(1 - s.view)) * (1 - fifth(1 - cosine)) * (21 / 20);
+  if (s.iridescence) {
+    const { mirror } = coatedReflection(s, s.f0, dot(eye, half));
+    const { amount } = s.iridescence;
+    // Blend *coverage*, not incoming and outgoing transmissions separately.
+    // This keeps zero coverage continuous with the uncoated BRDF. Only
+    // the dielectric fraction scatters diffuse light below the coating.
+    const enter = s.metal < 1 ? thinFilm.evaluate([s.f0, s.f0, s.f0], cosine, s.iridescence) : undefined;
+    const result = mirror.map((r, i) => {
+      const through = enter ? Math.max(0, 1 - s.returnAtView.paint[i]) * Math.max(0, 1 - enter[i]) : 0;
+      const paint = s.albedo[i] * (1 - s.metal) * (diffuse + (through - diffuse) * amount);
+      return film + passed * (matte * paint + shine * r);
+    });
+    return [...result, pdf];
+  }
+  const base = s.glass ? s.f0 + (1 - s.f0) * edge : fresnel;
+  const reflected = film + passed * shine * ((1 - s.metal) * base + s.metal * edge);
   const tinted = passed * (matte * (1 - s.metal) * diffuse + shine * s.metal * (1 - edge));
   return [reflected + tinted * s.albedo[0], reflected + tinted * s.albedo[1], reflected + tinted * s.albedo[2], pdf];
 }

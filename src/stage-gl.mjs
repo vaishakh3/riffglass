@@ -496,7 +496,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       return share;
     }
-    vec3 direct(vec3 n, vec3 toEye, vec3 from, float cosine, float view, float roughness, vec3 matte, vec3 base, vec3 regain) {
+    vec3 direct(vec3 n, vec3 toEye, vec3 from, float cosine, float view, float roughness, vec3 matte, vec3 base, vec3 regain, vec4 filmSpec) {
       vec3 h = normalize(toEye + from);
       float alpha = roughness * roughness;
       float alpha2 = alpha * alpha;
@@ -506,7 +506,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float lobe = alpha2 / (spread * spread) * visible;
       float turn = max(0.0, dot(toEye, h));
       float edge = exp2((-5.55473 * turn - 6.98316) * turn);
-      vec3 shine = base + (1.0 - base) * edge;
+      vec3 shine = mix(base + (1.0 - base) * edge, filmSpec.rgb, filmSpec.a);
       // The paint under a part-metal surface loses only what bare paint reflects (glTF's mix of the two).
       return matte * (0.96 - 0.96 * edge) + lobe * shine * regain;
     }
@@ -619,6 +619,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       }
       return passed;
     }
+    // FILM_PROGRAM
     // PANEL_PROGRAM
     // WATER_PROGRAM
     void finishColor(vec3 result, vec3 through) {
@@ -757,7 +758,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       float coatView = max(1e-4, dot(plain, toEye));
       float coatRough = 1.0;
       vec3 transmitted = vec3(0.0);
-      vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0);
+      vec3 dull = albedo, base = vec3(0.04), regain = vec3(1.0), panelBase = base;
+      vec4 filmSpec = vec4(0.0);
       if (matte) {
         result = albedo * (openSky + directSun * facing);
       } else {
@@ -793,6 +795,25 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         vec4 once = start * fitted.x + fitted.y;
         vec4 mean = start + (1.0 - start) / 21.0;
         vec4 bounced = once + once * mean / (1.0 - lost * mean) * lost;
+        vec3 paintSky = bounced.aaa;
+        panelBase = base;
+        #ifdef COLORED_FILM
+        if (filmLayer.z > 0.0) {
+          vec3 under = vec3(dielectric);
+          vec3 lower = filmReflect(under, view, filmLayer);
+          vec3 upper = metallic > 0.0 ? filmReflect(albedo, view, filmLayer) : lower;
+          filmSpec = vec4(mix(lower, upper, metallic), filmLayer.z);
+          vec3 paint = filmIncident(lower, view, under, filmLayer.z);
+          vec3 metal = filmIncident(upper, view, albedo, filmLayer.z);
+          panelBase = mix(paint, metal, metallic);
+          vec3 a = paint * fitted.x + fitted.y;
+          vec3 b = paint + (1.0 - paint) / 21.0;
+          paintSky = a + a * b / (1.0 - lost * b) * lost;
+          a = metal * fitted.x + fitted.y;
+          b = metal + (1.0 - metal) / 21.0;
+          bounced.rgb = a + a * b / (1.0 - lost * b) * lost;
+        }
+        #endif
         vec3 shine = imaged ? environment(reflect(-toEye, n), n, roughness) * seen : grounded ? mix(groundLight, skyLight, 0.5 + 0.5 * clamp((2.0 * dot(n, toEye) * n.y - toEye.y) / max(roughness, 0.05), -1.0, 1.0)) * seen : openSky;
         if ((glassy == 2 || glassy == 4) && mirrorRipple >= 0.0 && drift.w >= 0.0) {
           // Three.js's Water: four reads of one normal image, each at its own size and drift, make the fine surface;
@@ -840,11 +861,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             shine = plane ? shine * (1.0 - held.a) + held.rgb / exposure * seen
               : mix(shine, held.rgb / exposure * seen, held.a);
           }
-          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? emission * mapColor(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : emission);
-          if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * directSun * facing;
+          result = dull * (1.0 - paintSky) * openSky + mix(paintSky, bounced.rgb, metallic) * shine + (mapped.y > 0 ? emission * mapColor(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : emission);
+          if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain, filmSpec) * directSun * facing;
           float outer = dot(plain, toSun);
           if (coat.x > 0.0 && outer > 0.0) coatLight += direct(plain, toEye, toSun, outer, coatView, coatRough,
-            vec3(0.0), vec3(0.04), vec3(1.0)) * directSun * (outer * sunlit);
+            vec3(0.0), vec3(0.04), vec3(1.0), vec4(0.0)) * directSun * (outer * sunlit);
         }
       }
       // One loop for both kinds of surface, so a rasterizer that runs both sides of a branch reaches each lamp once.
@@ -860,10 +881,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           if (lampCosine > 0.0) {
             vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
             if (matte) result += albedo * lampLit;
-            else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain) * lampLit;
+            else result += direct(n, toEye, toLamp, lampCosine, view, roughness, dull, base, regain, filmSpec) * lampLit;
           }
           if (outer > 0.0) coatLight += direct(plain, toEye, toLamp, outer, coatView, coatRough,
-            vec3(0.0), vec3(0.04), vec3(1.0)) * lampLight[i] * (reaching * open * outer);
+            vec3(0.0), vec3(0.04), vec3(1.0), vec4(0.0)) * lampLight[i] * (reaching * open * outer);
         }
       }
       // PANEL_LIGHT
@@ -1173,10 +1194,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           factors = field.factors;
           emission = field.emission;`) : fragment;
       let slots = fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names;
+      if (used.iridescence) {
+        slots = [...slots, 'filmLayer'];
+        shade = shade.replace('// FILM_PROGRAM', `#define COLORED_FILM
+    uniform vec3 filmLayer;
+${graphics.thinFilm.shader('glsl')}`);
+      }
       if (panels) {
         slots = [...slots, 'panelSource'];
         shade = shade.replace('// PANEL_PROGRAM', graphics.panels.shader('glsl', panels))
-          .replace('// PANEL_LIGHT', `result += panelLight(worldPoint, n, toEye, dull, base, roughness, !matte);
+          .replace('// PANEL_LIGHT', `result += panelLight(worldPoint, n, toEye, dull, panelBase, roughness, !matte);
             if (coat.x > 0.0) coatLight += panelLight(worldPoint, plain, toEye, vec3(0.0), vec3(0.04), coatRough, true);`);
       }
       if (used.water) shade = shade.replace('// WATER_PROGRAM', graphics.underwater.shader('glsl'))
@@ -1786,6 +1813,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         if (range.texture || range.glowMap) used[range.filter?.linear ? 'linear' : 'encoded'] = true;
         used.independent ||= Boolean(light && range.placements);
         used.normalMap ||= Boolean(light && range.normalMap);
+        used.iridescence ||= Boolean(light && range.iridescence);
         used.coat ||= Boolean(light && range.clearcoat);
         used.maps ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
@@ -2076,6 +2104,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           gl.bindTexture(gl.TEXTURE_2D, glass ? opaquePicture : mirrorTarget.texture);
           gl.activeTexture(gl.TEXTURE0);
         }
+      }
+      if (used.iridescence) {
+        const film = range.iridescence;
+        gl.uniform3f(uniforms.filmLayer, film?.thicknessNm ?? 0, film?.ior ?? 1, film?.amount ?? 0);
       }
       if (used.coat) gl.uniform2f(uniforms.coat, clearcoat ?? 0, clearcoatRoughness ?? 0);
       const drifts = mirrored && mirror?.drift;

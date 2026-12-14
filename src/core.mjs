@@ -3010,10 +3010,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const settings = { thickness: a, ior: b, tint, distance: a ? d : 0, amount: e, dispersion: f };
           return target.map(part => {
             if (!e && !part.material?.glass) return part;
+            if (part.material?.iridescence && e) fault('RG302', 'Separate thin-film interference and refracting glass into different parts.', node.loc);
             if (part.mirror && e) fault('RG302', 'Choose glass or a mirroring sheet on each part.', node.loc);
             const { glass, ...base } = part.material ?? { metallic: 0, roughness: 0, emissive: '#000000' };
             const color = !part.material && !part.texture && part.color === defaultColor ? '#ffffff' : part.color;
             return { ...part, color, material: e ? { ...base, glass: settings } : base };
+          });
+        }
+        case 'iridescence': {
+          if (!(a >= 0 && a <= 10000)) fault('RG302', 'Choose an iridescent film thickness from 0 to 10000 nanometers.', node.loc);
+          if (!(b >= 1 && b <= 4)) fault('RG302', 'Choose a film index of refraction from 1 to 4.', node.loc);
+          if (!(c >= 0 && c <= 1)) fault('RG302', 'Use an iridescence amount from 0 to 1.', node.loc);
+          const layer = a && c ? { thicknessNm: a, ior: b, amount: c } : undefined;
+          return target.map(part => {
+            if (!layer && !part.material?.iridescence) return part;
+            if (layer && part.material?.glass) fault('RG302', 'Separate thin-film interference and refracting glass into different parts.', node.loc);
+            const { iridescence, ...base } = part.material ?? { metallic: 0, roughness: 0.8, emissive: '#000000' };
+            return { ...part, material: layer ? { ...base, iridescence: layer } : base };
           });
         }
         case 'clearcoat': {

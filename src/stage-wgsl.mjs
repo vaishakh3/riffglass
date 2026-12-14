@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', panelProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
 @group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
@@ -169,6 +169,7 @@ struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
   values: array<vec4f, 24>, extinction: vec4f, pool: vec4f, glitter: vec4f,
   ${compact ? 'paint: vec4f, glow: vec4f, tint: vec4f,' : ''}
+  ${filmProgram ? 'film: vec4f,' : ''}
 }
 @group(0) @binding(1) var brdf: texture_2d<f32>;
 @group(0) @binding(2) var smoothRead: sampler;
@@ -614,7 +615,7 @@ fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
   return 1.0 - lamp.toward.w * (1.0 - open);
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + panelProgram + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + panelProgram + filmProgram + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell: vec2i, size: i32, reference: f32, i: i32) -> f32 {
@@ -719,14 +720,14 @@ fn mappedNormal(v: Varying, n: vec3f, uv: vec2f, relief: vec3f) -> vec3f {
 fn fresnel(cosine: f32) -> f32 {
   return exp2((-5.55473 * cosine - 6.98316) * cosine);
 }
-fn direct(n: vec3f, eye: vec3f, direction: vec3f, cosine: f32, view: f32, rough: f32, dull: vec3f, base: vec3f, regain: vec3f) -> vec3f {
+fn direct(n: vec3f, eye: vec3f, direction: vec3f, cosine: f32, view: f32, rough: f32, dull: vec3f, base: vec3f, regain: vec3f, filmSpec: vec4f) -> vec3f {
   let h = normalize(eye + direction);
   let a2 = rough * rough * rough * rough;
   let peak = max(0.0, dot(n, h));
   let spread = peak * peak * (a2 - 1.0) + 1.0;
   let g = 0.5 / max(1e-6, cosine * sqrt(a2 + (1.0 - a2) * view * view) + view * sqrt(a2 + (1.0 - a2) * cosine * cosine));
   let edge = fresnel(max(0.0, dot(eye, h)));
-  let shine = base + (1.0 - base) * edge;
+  let shine = mix(base + (1.0 - base) * edge, filmSpec.rgb, filmSpec.a);
   return dull * (0.96 - 0.96 * edge) + (a2 / (spread * spread) * g) * shine * regain;
 }
 fn sky(y: f32) -> vec3f {
@@ -815,6 +816,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     (1.0 - coat * (0.04 + 0.96 * pow(max(0.0, 1.0 - coatView), 5.0)));` : 'let dielectric = 0.04; let optical = 0.0;'}
   let base = ${dielectricOnly ? 'vec3f(dielectric)' : 'mix(vec3f(dielectric), albedo, metal)'};
   let dull = albedo * (1.0 - metal) * (1.0 - optical);
+  var filmSpec = vec4f(0.0);
+  var panelBase = base;
   var regain = vec3f(1.0);
   var result = vec3f(0.0);
   var top = vec3f(0.0);
@@ -825,7 +828,18 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let fit = reflectance(rough, view);
     regain = 1.0 + base * (1.0 / (fit.x + fit.y) - 1.0);
     let lost = 1.0 - fit.x - fit.y;
-    let start = ${dielectricOnly ? 'dielectric' : 'vec4f(albedo, dielectric)'};
+    ${filmProgram ? `let bare = vec3f(dielectric);
+    let layer = material.film.xyz;
+    let lower = filmReflect(bare, view, layer);
+    let upper = ${dielectricOnly ? 'lower' : 'filmReflect(albedo, view, layer)'};
+    filmSpec = vec4f(mix(lower, upper, metal), layer.z);
+    let paint = filmIncident(lower, view, bare, layer.z);
+    let start = filmIncident(upper, view, albedo, layer.z);
+    panelBase = mix(paint, start, metal);
+    let a = paint * fit.x + fit.y;
+    let b = paint + (1.0 - paint) / 21.0;
+    let clear = a + a * b / (1.0 - lost * b) * lost;` :
+    `let start = ${dielectricOnly ? 'dielectric' : 'vec4f(albedo, dielectric)'};`}
     let once = start * fit.x + fit.y;
     let mean = start + (1.0 - start) / 21.0;
     let bounced = once + once * mean / (1.0 - lost * mean) * lost;
@@ -833,14 +847,15 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     ${mirror && !drift ? `let held = reflected(v, n);
     let bounce = held.rgb * (seen / frame.sky.w);
     shine = select(mix(shine, bounce, held.a), shine * (1.0 - held.a) + bounce, material.pool.z > 0.0);` : ''}
-    result = ${dielectricOnly ? 'dull * (1.0 - bounced) * diffuse + bounced * shine' :
+    result = ${filmProgram ? 'dull * (1.0 - clear) * diffuse + mix(clear, bounced, metal) * shine' :
+      dielectricOnly ? 'dull * (1.0 - bounced) * diffuse + bounced * shine' :
       'dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine'} + emission;
-    if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * directSun * (facing * sunlit); }
+    if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain, filmSpec) * directSun * (facing * sunlit); }
     if (coat > 0.0) {
       let fitted = reflectance(coatRough, coatView);
       top = environment(reflect(-toEye, axis), axis, coatRough) * (0.04 * fitted.x + fitted.y) * seen;
       if (outer > 0.0) {
-        top += direct(axis, toEye, toSun, outer, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * directSun * (outer * sunlit);
+        top += direct(axis, toEye, toSun, outer, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0), vec4f(0.0)) * directSun * (outer * sunlit);
       }
     }
   }
@@ -857,13 +872,13 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis * side)' : ''};
     if (cosine > 0.0) {
       if (isMatte) { result += albedo * light * cosine; }
-      else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain) * light * cosine; }
+      else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain, filmSpec) * light * cosine; }
     }
     if (coat > 0.0 && front > 0.0) {
-      top += direct(axis, toEye, toward, front, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0)) * light * front;
+      top += direct(axis, toEye, toward, front, coatView, coatRough, vec3f(0.0), vec3f(0.04), vec3f(1.0), vec4f(0.0)) * light * front;
     }
   }
-  ${panelProgram ? `result += panelLight(v.point, n, toEye, select(dull, albedo, isMatte), base, rough, !isMatte);
+  ${panelProgram ? `result += panelLight(v.point, n, toEye, select(dull, albedo, isMatte), panelBase, rough, !isMatte);
   if (coat > 0.0) { top += panelLight(v.point, axis, toEye, vec3f(0.0), vec3f(0.04), coatRough, true); }` : ''}
   if (coat > 0.0) {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
