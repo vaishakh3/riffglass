@@ -90,3 +90,26 @@ export Signal to "signal.mp4" at 30fps
 The Kinetic Signal source shows reusable procedural assets, a parented rotor track, and two camera projections. The Docking Bay source shows repeatable game state, an authored collision rule, capture and reframing. The baked stage format stores unique meshes with per-tick object poses, view, and events. It allows spawning, removal or repaints by recording the visible objects at each tick.
 
 [Stage template](../templates/stage/main.rg) · [Automated scene and browser checks](../test/scene.test.mjs)
+
+## Importing a camera and lights
+
+A set from a DCC tool can supply its own lens and lighting in both a game and a film. Export binary glTF with cameras and `KHR_lights_punctual` enabled. Use the same file for three inputs.
+
+```riffglass
+input model: Mesh = meshFile("set.glb")
+input camera: View3D = viewFile("set.glb", "Main")
+input rig: LightRig = lightsFile("set.glb")
+fn setView() -> Scene3D {
+    return scene3d([object3d("set", model, point3(0m, 0m, 0m))], camera, "#11111a")
+        .withLights(rig, gain = 1, shadows = 0.7)
+}
+video Inspect { sequence [sceneShot(setView(), 1s)] }
+export Inspect to "inspect.mp4" at 24fps
+```
+
+The active scene supplies world positions and directions. The lens and lamps look along local −Z. Move the model independently if you want it to leave the lights behind. Use `lightsFile("set.glb", "Key")` for a named light or node. Multiple matching local lights can share a name.
+
+- `.withLights(rig, gain = 1, shadows = 0)` appends point and spot lights. A directional light replaces the sun. An existing sky, grade and fog are preserved. An unlit scene starts with a black contribution from the sky and no other lights. Call `.lit(...)` first to set ambient light.
+- Riffglass converts linear RGB to 8-bit sRGB colors. It divides lux (sun) and candela (local lights) by π to use the same diffuse normalization as the built-in lamps, then applies the nonnegative gain. Reduce gain for a very bright set until the sun is at most 16 and each local light at most 4096. One meter is one glTF unit. Local lights use inverse-square attenuation. An omitted range uses the 50 km far limit.
+- The scene supports one sun and eight local lights. Shadows range from 0 to 1. Up to four spots with outer half-angles ≤75° and two points can cast shadows, in addition to the sun. For a larger rig, select the lamps that matter and call `.withLights` separately for shadowed and unshadowed groups.
+- The game package embeds the resolved inputs. A capture stores the resulting view and lighting, so a later edit to the GLB cannot relight a previous take by accident.

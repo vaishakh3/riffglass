@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import validator from 'gltf-validator';
 import { compile } from '../src/compiler.mjs';
+import { projectText, rigFile } from './fixtures/light-rig.mjs';
 import { examples } from '../playground/examples.mjs';
 import { graphics, png } from '../src/artifacts.mjs';
 import { buildPlayground } from '../scripts/build-playground.mjs';
@@ -273,6 +274,12 @@ export Look to "look.mp4" at 30fps`;
   await page.click('[aria-label="Remove cam.glb"]');
   await page.click('[aria-label="Remove broken.glb"]');
   await page.click('[aria-label="Remove block.glb"]');
+
+  // The opening room uses a primitive. Tick two needs all three inputs
+  // from an external file in the sandboxed, packaged game.
+  await page.setInputFiles('#picked', [{ name: 'set.glb', mimeType: 'model/gltf-binary', buffer: rigFile() }]);
+  await playGame(projectText, 'Gallery', 'ArrowRight');
+  await page.click('[aria-label="Remove set.glb"]');
 
   // A rigged model made by another tool (Khronos's RiggedSimple sample) plays its animation: the picture changes with the clock.
   await page.setInputFiles('#picked', [{ name: 'rigged.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(new URL('./fixtures/rigged-simple.glb', import.meta.url)) }]);

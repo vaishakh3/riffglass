@@ -1015,6 +1015,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
       const decl = plans.get(id);
       let result;
       if (decl.kind === 'rule' || decl.kind === 'on') result = id;
+      else if (decl.kind === 'input' && decl.prepared !== undefined) result = decl.prepared;
       else if (decl.kind === 'sound' && host.readSound) result = host.readSound(id);
       else if (decl.kind === 'video') result = statements(decl.body, empty()).value;
       else if (decl.grid) {
@@ -1613,8 +1614,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
         case 'mediaFile':
           if (!host.readMedia) fault('RG304', 'Media I/O is only available from the project host.');
           return host.readMedia(a, loc);
+        case 'lightsFile':
+          if (!host.readLights) fault('RG304', 'This lighting rig was not materialized for the target.', loc);
+          return host.readLights(a, b, loc);
         case 'viewFile': {
-          if (!host.readView) fault('RG304', 'A view stored in a file can be read for films and assets, not inside a running game.', loc);
+          if (!host.readView) fault('RG304', 'This camera was not materialized for the target.', loc);
           const { mode, eye, target, size, roll } = host.readView(a, b, loc);
           const point = ([x, y, z]) => ({ x, y, z });
           return rolledView(view3d(mode, point(eye), point(target), size, loc), roll ?? 0, loc);
@@ -2631,6 +2635,36 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...lo
             fault('RG308', 'Sun and sky strengths must be between 0 and 16.', node.loc);
           }
           return { ...target, light: { toSun: [a.x / length, a.y / length, a.z / length], sun: b, sunStrength: c, sky: d, skyStrength: e } };
+        }
+        case 'withLights': {
+          if (!Number.isFinite(b) || b < 0) fault('RG308', 'Light gain must be finite and nonnegative.', node.loc);
+          if (!(c >= 0 && c <= 1)) fault('RG308', 'Shadow strength must be between 0 and 1.', node.loc);
+          // Imported local lights append. A directional light replaces the sun,
+          // preserving any existing sky, fog, grade and local lights.
+          const light = target.light ? { ...target.light } : {
+            toSun: [0, 1, 0], sun: '#ffffff', sunStrength: 0, sky: '#ffffff', skyStrength: 0,
+          };
+          if (a.toSun) {
+            const sunStrength = a.sunStrength * b;
+            if (sunStrength > 16) fault('RG308', 'The imported sun exceeds strength 16. Lower the gain on withLights().', node.loc);
+            Object.assign(light, { toSun: a.toSun, sun: a.sun, sunStrength, shadows: c });
+          }
+          if (a.lamps) {
+            const lamps = [...(light.lamps ?? [])];
+            if (lamps.length + a.lamps.length > 8) fault('RG308', 'A scene holds at most 8 lamps and spots.', node.loc);
+            for (const lamp of a.lamps) {
+              const strength = lamp.strength * b;
+              if (strength > 4096) fault('RG308', 'An imported lamp exceeds strength 4096. Lower the gain on withLights().', node.loc);
+              if (c > 0 && lamp.angle > 75) fault('RG308', 'A spot that casts shadows needs an angle of 75deg or less.', node.loc);
+              lamps.push({ ...lamp, strength, ...(c > 0 && { shadows: c }) });
+            }
+            if (lamps.filter(lamp => lamp.shadows && lamp.toward).length > 4 ||
+                lamps.filter(lamp => lamp.shadows && !lamp.toward).length > 2) {
+              fault('RG308', 'Up to four spots and two point lights in a scene can cast shadows.', node.loc);
+            }
+            light.lamps = lamps;
+          }
+          return { ...target, light };
         }
         case 'withShadows':
         case 'withGround':

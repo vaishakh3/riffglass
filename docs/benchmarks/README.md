@@ -524,3 +524,9 @@ npm run benchmark:rays -- --blocks 6 --out build/rays
 [The runner](../../benchmarks/ray-kernel.mjs) compares the optional WebAssembly traversal against the JavaScript fallback on two poses in [Solstice](../examples/solstice.rg). Both trace the same rays including glass, indirect illumination, dispersion when present, finite sun and photon caustics. Each fresh Node process warms both implementations before taking measurements in WebAssembly, JavaScript, JavaScript, WebAssembly order. Each timing includes both pictures and stops before denoising. CPU time counts process work including garbage collection. Elapsed time also includes contention from other programs.
 
 The run fails if the SHA-256 of linear radiance, coverage or denoiser guides changes between samples. Inspect the raw rows and paired block ratios in `rays.json`. Use `--smoke` for a cheaper correctness run with one block and no confidence interval. This compares two versions of Riffglass's own renderer.
+
+## A GLB camera and three punctual lights
+
+The [fixture](../../test/fixtures/light-rig.mjs) places a directional light, point, spot and camera under transformed parents. The [picture test](../../test/three-picture.test.mjs) hands the file directly to Three.js r187's GLTFLoader and uses the loaded camera. Riffglass reads the model, view and rig separately. Both draw the full 200 × 200 image with no shadow maps. In Chromium 159 on Linux SwiftShader, mean absolute RGB difference was **0.087/255**. The 95th percentile of maximum channel difference was 1 and two pixels differed by more than 8. The test also removes the Riffglass lights and requires the error to rise above 30, guarding against an unlit comparison.
+
+Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --test-name-pattern="punctual lights" test/three-picture.test.mjs`. [Offline and replay tests](../../test/lights.test.mjs) use the same file in a room the player visits after the first tick.

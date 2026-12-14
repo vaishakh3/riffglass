@@ -7,7 +7,12 @@ import { builtins, collisionFields, methods, soundStatements } from './builtins.
 // Serialize the executable declarations once. Both the CLI and the playground
 // can select the runtime modules from the same walk, including dormant branches.
 const compilerMetadata = new Set(['loc', 'nameLoc', 'genericLoc', 'bindingLocations', 'annotationNames', 'resultNames', 'refs', 'typeRefs', 'effects', 'control']);
-export function encodeProgram(declarations) {
+export function encodeProgram(declarations, gameEvaluator) {
+  // Views and lights are immutable inputs. Resolve them for every reachable
+  // branch while the project files are available, including dormant levels.
+  if (gameEvaluator) declarations = declarations.map(([id, decl]) =>
+    decl.kind === 'input' && (decl.type === 'View3D' || decl.type === 'LightRig')
+      ? [id, { ...decl, value: undefined, prepared: gameEvaluator.evaluate(id) }] : [id, decl]);
   const usedNames = new Set();
   const language = JSON.stringify(declarations, (key, entry) => {
     if (compilerMetadata.has(key)) return undefined;
@@ -25,7 +30,7 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
-  'Point2', 'Point3', 'Section', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'CameraKey', 'View3D', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
+  'Point2', 'Point3', 'Section', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
   'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'HudItem', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'Tilemap', 'TileKind', 'Cell', 'Note', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
@@ -266,8 +271,8 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (decl.kind === 'sound') decl.type = 'Sound';
     if (decl.kind === 'input') {
       decl.type = decl.annotation ?? 'Take';
-      if (!['Take', 'Media', 'Texture', 'Mesh', 'View3D', 'Font', 'SubtitleTrack'].includes(decl.type)) {
-        fail('RG203', 'An input must declare Take, Media, Texture, Mesh, View3D, Font, or SubtitleTrack.', decl);
+      if (!['Take', 'Media', 'Texture', 'Mesh', 'View3D', 'LightRig', 'Font', 'SubtitleTrack'].includes(decl.type)) {
+        fail('RG203', 'An input must declare Take, Media, Texture, Mesh, View3D, LightRig, Font, or SubtitleTrack.', decl);
       }
     }
     if (decl.kind === 'const' && decl.annotation) decl.type = decl.annotation;
@@ -1049,7 +1054,7 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (seen.has(decl.id)) return;
     seen.add(decl.id);
     if (decl.kind === 'input' && decl !== rootDecl) {
-      if (rootDecl.kind === 'video' || ['Texture', 'Mesh', 'View3D'].includes(decl.type)) return;
+      if (rootDecl.kind === 'video' || ['Texture', 'Mesh', 'View3D', 'LightRig'].includes(decl.type)) return;
       if (rootDecl.kind === 'input' && rootDecl.type === 'Mesh' && decl.type === 'Font') return;
       fail('RG208', 'Only a video may read a declared take, media or subtitle input. A font also works in a Mesh input.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
@@ -1061,8 +1066,9 @@ export function compile(entry, read, semantic, resolvePackage) {
       fail('RG208', 'Video targets cannot be evaluated inside another declaration.', rootDecl, [[...chain, decl.name].join(' → ')]);
     }
     for (const [effect, call] of decl.effects) {
-      if (effect === 'input' && rootDecl.kind === 'input' && !['Texture', 'Mesh', 'View3D'].includes(rootDecl.type)) continue;
+      if (effect === 'input' && rootDecl.kind === 'input' && !['Texture', 'Mesh', 'View3D', 'LightRig'].includes(rootDecl.type)) continue;
       if (effect === 'mesh-input' && rootDecl.kind === 'input' && rootDecl.type === 'Mesh') continue;
+      if (effect === 'lights-input' && rootDecl.kind === 'input' && rootDecl.type === 'LightRig') continue;
       if (effect === 'view-input' && rootDecl.kind === 'input' && rootDecl.type === 'View3D') continue;
       if (effect === 'texture-input' && rootDecl.kind === 'input' && rootDecl.type === 'Texture') continue;
       if (effect === 'sound-input' && rootDecl.kind === 'sound') continue;

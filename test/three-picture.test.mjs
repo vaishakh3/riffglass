@@ -12,6 +12,8 @@ import { initializeProject } from '../src/templates.mjs';
 import { compile } from '../src/compiler.mjs';
 import { textureFromPixels } from '../src/texture-assets.mjs';
 
+import { rigFile, projectText } from './fixtures/light-rig.mjs';
+
 const three = join(dirname(fileURLToPath(import.meta.url)), '../node_modules/three/build');
 const size = 200;
 
@@ -71,8 +73,8 @@ function skyPixels(texture) {
 }
 
 // `model` is a GLB, as base64, that Three.js reads with its own loader in place of the frame's meshes.
-async function threeFrame(page, frame, model) {
-  const data = await page.evaluate(async ({ meshes, view, light, background, size, model }) => {
+async function threeFrame(page, frame, model, fromFile = false) {
+  const data = await page.evaluate(async ({ meshes, view, light, background, size, model, fromFile }) => {
     const THREE = await import('http://three.test/three.module.js');
     const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
     renderer.setSize(size, size, false);
@@ -147,9 +149,14 @@ async function threeFrame(page, frame, model) {
       mesh.castShadow = casting && !opacity;
       stage.add(mesh);
     }
+    let storedCamera;
     if (model) {
       const { GLTFLoader } = await import('http://three.test/jsm/loaders/GLTFLoader.js');
       const file = await new GLTFLoader().parseAsync(Uint8Array.from(atob(model), letter => letter.charCodeAt(0)).buffer, '');
+      if (fromFile) {
+        stage.clear();
+        storedCamera = file.cameras[0];
+      }
       stage.add(file.scene);
     }
     const camera = view.mode === 'perspective'
@@ -157,12 +164,12 @@ async function threeFrame(page, frame, model) {
       : new THREE.OrthographicCamera(-view.size / 2, view.size / 2, view.size / 2, -view.size / 2, 0.05, 1000);
     camera.position.set(...view.eye);
     camera.lookAt(...view.target);
-    renderer.render(stage, camera);
+    renderer.render(stage, storedCamera ?? camera);
     const pixels = new Uint8Array(size * size * 4);
     const gl = renderer.getContext();
     gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     return [...pixels];
-  }, { model, meshes: model ? [] : parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: skyPixels(frame.light.image.texture), strength: frame.light.image.strength } : frame.light, background: frame.background, size });
+  }, { model, fromFile, meshes: model ? [] : parts(frame), view: frame.view, light: frame.light.image ? { ...frame.light, image: skyPixels(frame.light.image.texture), strength: frame.light.image.strength } : frame.light, background: frame.background, size });
   return (x, y) => data.slice(((size - 1 - y) * size + x) * 4, ((size - 1 - y) * size + x) * 4 + 3);
 }
 
@@ -421,4 +428,21 @@ const Model = merge([
   if (process.env.RIFFGLASS_PICTURE_SHEET) sheetOf(process.env.RIFFGLASS_PICTURE_SHEET.replace(/\.png$/, '-held.png'), edge, mine);
   if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ clamped }));
   assert.ok(clamped.over2 <= 0.01 && clamped.over8 <= 0.006, JSON.stringify(clamped));
+});
+
+test('punctual lights and camera agree with Three.js loading the GLB scene directly', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-lights-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'stage');
+  const bytes = rigFile();
+  writeFileSync(join(root, 'set.glb'), bytes);
+  writeFileSync(join(root, 'main.rg'), projectText);
+  const project = loadProject(root);
+  const frame = core.timeline(project.plan(project.target('Inspect')).value).sample(core.zero);
+  const other = await threeFrame(await open(t), frame, bytes.toString('base64'), true);
+  const lights = compare(frame, other);
+  if (process.env.RIFFGLASS_PICTURE_REPORT) console.log(JSON.stringify({ lights }));
+  assert.ok(lights.meanRGB < 1 && lights.over8 < 0.01, JSON.stringify(lights));
+  const blank = compare({ ...frame, light: { ...frame.light, sunStrength: 0, lamps: [] } }, other);
+  assert.ok(blank.meanRGB > 30, JSON.stringify(blank));
 });

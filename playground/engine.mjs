@@ -3,7 +3,7 @@ import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { traceScene } from '../src/path-tracer.mjs';
 import { createGlb } from '../src/glb.mjs';
-import { importGlb, importGlbViews } from '../src/gltf-import.mjs';
+import { importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { bakeGameSounds } from '../src/game-audio.mjs';
@@ -109,6 +109,11 @@ function evaluate(text, wanted, files = new Map()) {
   const models = new Map();
   const evaluator = core.createEvaluator(declarations, {
     readTake: nothing('a take'), readMedia: nothing('media'), readSubtitles: nothing('subtitles'), readFont: nothing('a font'),
+    readLights(path, name, location) {
+      const model = files.get(path);
+      if (!model?.glb) missing(path, 'the model (.glb)', location);
+      return importGlbLights(Bytes.from(model.glb), location, name);
+    },
     readView(path, name, location) {
       const model = files.get(path);
       if (!model?.glb) missing(path, 'the model (.glb)', location);
@@ -165,8 +170,8 @@ function evaluate(text, wanted, files = new Map()) {
     if (authored) core.makeAuthoredGame(value, evaluator);
     const soundRecipes = new Map();
     const page = webPackage({
-      value: { ...value, id: item.id, version: 'playground' }, ...encodeProgram(declarations),
-      sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: new Map(),
+      value: { ...value, id: item.id, version: 'playground' }, ...encodeProgram(declarations, evaluator),
+      sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: models,
     });
     return { names, name: item.name, page };
   }

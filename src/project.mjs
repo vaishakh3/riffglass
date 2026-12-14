@@ -8,7 +8,7 @@ import { coreTools, createCore } from './core.mjs';
 import { pathFiles } from './path-tracer.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
-import { glbLimit, importGlb, importGlbViews } from './gltf-import.mjs';
+import { glbLimit, importGlb, importGlbLights, importGlbViews } from './gltf-import.mjs';
 import { unpackDraco } from './draco.mjs';
 const skyLimit = 4 * 1024 * 1024;
 import { decodeStill } from './ingest.mjs';
@@ -374,7 +374,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           (lamp.shadows === undefined || (lamp.shadows > 0 && lamp.shadows <= 1 && (!lamp.toward || lamp.angle <= 75))) &&
           point(lamp.at) && color(lamp.color) && lamp.strength >= 0 && lamp.strength <= 4096 && lamp.reach > 0 && lamp.reach <= 50_000 &&
           (!lamp.toward || (Array.isArray(lamp.toward) && lamp.toward.length === 3 && lamp.toward.every(Number.isFinite) &&
-            Math.abs(Math.hypot(...lamp.toward) - 1) < 1e-6 && lamp.angle > 0 && lamp.angle < 90 && lamp.soft >= 0 && lamp.soft <= 1))) &&
+            Math.abs(Math.hypot(...lamp.toward) - 1) < 1e-6 && lamp.angle > 0 && lamp.angle <= 90 && lamp.soft >= 0 && lamp.soft <= 1))) &&
           value.filter(lamp => lamp.shadows && lamp.toward).length <= 4 && value.filter(lamp => lamp.shadows && !lamp.toward).length <= 2,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
@@ -635,6 +635,12 @@ export function loadProject(directory, sources = new Map(), {
         inputs.set(path, pin[1]);
         return font;
       },
+      readLights(path, name, location) {
+        if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
+        const bytes = get(path, glbLimit, location);
+        inputs.set(path, hash(bytes));
+        return importGlbLights(bytes, location, name);
+      },
       readView(path, name, location) {
         if (!relativePath(path) || !/\.glb$/i.test(path)) throw new Diagnostic('RG443', 'Expected a project-relative .glb path.', location);
         const bytes = get(path, glbLimit, location);
@@ -755,7 +761,7 @@ export function loadProject(directory, sources = new Map(), {
         .map(([id]) => [id, evaluator.evaluate(id)]);
     }
     const fps = item.settings ? evaluator.evaluate(item.settings) : core.fraction(30n);
-    const { language, usedNames } = encodeProgram(declarations);
+    const { language, usedNames } = encodeProgram(declarations, item.type === 'Game' ? evaluator : undefined);
     const engine = engineDigest(item.type);
     // Include the actual shaped outlines, even when supplied by a bundled font.
     const outlines = [...meshes].filter(([key]) => key.startsWith('@text/')).map(([, mesh]) => hash(JSON.stringify(mesh)));

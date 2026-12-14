@@ -37,11 +37,10 @@ function hex(linear) {
   }).join('');
 }
 
-// Reads the cameras of a binary glTF 2.0 file as views, in the order the file's nodes list them: where each stands,
-// a point one meter along its line of sight, its field of view or height and the bank of the local right axis.
-export function importGlbViews(bytes, location) {
-  const fail = message => { throw new Diagnostic('RG443', message, location); };
-  if (bytes.length < 20 || bytes.readUInt32LE(0) !== 0x46546c67 || bytes.readUInt32LE(4) !== 2) fail('This file is not a binary glTF 2.0 (.glb).');
+function glbDocument(bytes, fail) {
+  if (bytes.length < 20 || bytes.readUInt32LE(0) !== 0x46546c67) fail('This file is not a binary glTF (.glb).');
+  if (bytes.readUInt32LE(4) !== 2) fail('Only glTF 2.0 files are supported.');
+  if (bytes.readUInt32LE(8) !== bytes.length) fail('The GLB length does not match its header; the file is cut short or padded.');
   const jsonLength = bytes.readUInt32LE(12);
   if (bytes.readUInt32LE(16) !== 0x4e4f534a || 20 + jsonLength > bytes.length) fail('The GLB has no readable JSON chunk.');
   let document;
@@ -50,24 +49,52 @@ export function importGlbViews(bytes, location) {
   } catch {
     fail('The GLB JSON chunk is not valid JSON.');
   }
-  const list = value => Array.isArray(value) ? value : [];
-  const [nodes, cameras, scenes] = [list(document?.nodes), list(document?.cameras), list(document?.scenes)];
+  if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
+  return { document, jsonLength };
+}
+
+// A camera and a punctual light both look down local -Z. Resolve their
+// node transforms over the active scene, even in a file without geometry.
+function sceneNodes(bytes, location, read) {
+  const fail = message => { throw new Diagnostic('RG443', message, location); };
+  const { document } = glbDocument(bytes, fail);
+  const list = value => value === undefined ? [] : Array.isArray(value) ? value : fail('The GLB document has an invalid table.');
+  const [nodes, scenes] = [list(document.nodes), list(document.scenes)];
+  if (nodes.length > 4096) fail('A GLB camera or light file can have up to 4096 nodes.');
   const valid = (value, length) => value === undefined || Array.isArray(value) && value.length === length && value.every(Number.isFinite);
-  const found = [];
-  const { cameraBasis } = createGraphics();
-  let visited = 0;
-  const visit = (at, parent, path) => {
+  const visited = new Set();
+  const visit = (at, parent, depth) => {
     const node = nodes[at];
-    if (!node || typeof node !== 'object' || path.includes(at) || ++visited > 4096) fail('The GLB node tree is invalid.');
+    if (!Number.isInteger(at) || depth > 256 || !node || typeof node !== 'object' || Array.isArray(node) || visited.has(at)) fail('The GLB node tree is invalid.');
+    visited.add(at);
     if (![[node.matrix, 16], [node.translation, 3], [node.rotation, 4], [node.scale, 3]].every(([value, length]) => valid(value, length))) fail('The GLB has an invalid number list.');
     const placed = multiply(parent, local(node));
+    read(node, placed, document, fail);
+    for (const child of list(node.children)) visit(child, placed, depth + 1);
+  };
+  const active = document.scene ?? 0;
+  const scene = scenes[active];
+  if ((scenes.length || document.scene !== undefined) && (!Number.isInteger(active) || !scene)) fail('The GLB refers to a missing scene.');
+  const children = new Set();
+  if (!scene) for (const node of nodes) for (const child of list(node?.children)) children.add(child);
+  const roots = scene ? list(scene.nodes) : nodes.map((_, at) => at).filter(at => !children.has(at));
+  for (const root of roots) visit(root, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 0);
+  if (!scene && visited.size !== nodes.length) fail('The GLB node tree is invalid.');
+}
+
+// Reads the cameras of a binary glTF 2.0 file as views, in depth-first order through the active scene, recording where each stands,
+// a point one meter along its line of sight, its field of view or height and the bank of the local right axis.
+export function importGlbViews(bytes, location) {
+  const found = [];
+  const { cameraBasis } = createGraphics();
+  sceneNodes(bytes, location, (node, placed, document, fail) => {
     if (node.camera !== undefined) {
-      const camera = cameras[node.camera];
+      const camera = Number.isInteger(node.camera) && Array.isArray(document.cameras) && document.cameras[node.camera];
       const lens = camera?.type === 'perspective' ? camera.perspective?.yfov * 180 / Math.PI : camera?.type === 'orthographic' ? camera.orthographic?.ymag * 2 : NaN;
       if (!Number.isFinite(lens)) fail('The GLB has a camera with no readable lens.');
       // A glTF camera looks along its node's -z axis.
       const length = Math.hypot(placed[8], placed[9], placed[10]);
-      if (!(length > 1e-9) || !placed.every(Number.isFinite)) fail('The GLB has a camera whose node cannot be placed.');
+      if (!(length > 1e-9 && Number.isFinite(length)) || !placed.every(Number.isFinite)) fail('The GLB has a camera whose node cannot be placed.');
       const eye = [placed[12], placed[13], placed[14]];
       const target = eye.map((value, axis) => value - placed[8 + axis] / length);
       const { right, up } = cameraBasis({ eye, target });
@@ -78,12 +105,55 @@ export function importGlbViews(bytes, location) {
       found.push({ name: typeof node.name === 'string' ? node.name : typeof camera.name === 'string' ? camera.name : '',
         mode: camera.type, eye, target, size: lens, ...(Math.abs(roll) > 1e-9 && { roll: roll === 180 ? -180 : roll }) });
     }
-    for (const child of list(node.children)) visit(child, placed, [...path, at]);
-  };
-  const scene = scenes[document.scene ?? 0];
-  const roots = scene ? list(scene.nodes) : nodes.map((_, at) => at).filter(at => !nodes.some(node => list(node?.children).includes(at)));
-  for (const root of roots) visit(root, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], []);
+  });
   return found;
+}
+
+// Intensity is in lux or candela. The renderer absorbs the Lambert 1/pi
+// into its light strengths. An absent range uses the scene's far limit.
+export function importGlbLights(bytes, location, name = '') {
+  const lamps = [];
+  let sun;
+  sceneNodes(bytes, location, (node, placed, document, fail) => {
+    const reference = node.extensions?.KHR_lights_punctual;
+    if (reference === undefined) return;
+    const entries = document.extensions?.KHR_lights_punctual?.lights;
+    const index = reference?.light;
+    const source = Number.isInteger(index) && Array.isArray(entries) && entries[index];
+    if (!source || !['directional', 'point', 'spot'].includes(source.type)) fail('A GLB node has no valid punctual light.');
+    if (name && node.name !== name && source.name !== name) return;
+    const { type, color = [1, 1, 1], intensity = 1, range = 50_000 } = source;
+    if (!Array.isArray(color) || color.length !== 3 || !color.every(value => Number.isFinite(value) && value >= 0 && value <= 1) ||
+        !Number.isFinite(intensity) || intensity < 0) fail('A GLB light needs a linear RGB color in 0 to 1 and nonnegative intensity.');
+    const strength = intensity / Math.PI;
+    const length = Math.hypot(placed[8], placed[9], placed[10]);
+    if (!placed.every(Number.isFinite) || (type !== 'point' && !(length > 1e-9 && Number.isFinite(length)))) {
+      fail('A GLB light has no usable node transform.');
+    }
+    const z = placed.slice(8, 11);
+    if (type === 'directional') {
+      if (sun) fail('A light rig can have one directional light. Select a node by name.');
+      sun = { toSun: z.map(n => n / length), sun: hex(color), sunStrength: strength };
+      return;
+    }
+    if (lamps.length >= 8) fail('A light rig can have eight point or spot lights. Select a node by name.');
+    const at = placed.slice(12, 15);
+    if (at.some(n => Math.abs(n) > 10_000)) fail('A GLB lamp position must be within 10000m on each axis.');
+    if (!Number.isFinite(range) || range <= 0 || range > 50_000) fail('A GLB lamp range must be above 0m and at most 50000m.');
+    const lamp = { at, color: hex(color), strength, reach: range };
+    if (type === 'spot') {
+      if (!source.spot || typeof source.spot !== 'object' || Array.isArray(source.spot)) fail('A GLB spot light needs a spot definition.');
+      const { innerConeAngle: inner = 0, outerConeAngle: outer = Math.PI / 4 } = source.spot;
+      if (![inner, outer].every(Number.isFinite) || inner < 0 || inner >= outer || outer > Math.PI / 2) {
+        fail('A GLB spot needs 0 <= inner cone < outer cone <= pi/2.');
+      }
+      Object.assign(lamp, { toward: z.map(n => -n / length), angle: outer * 180 / Math.PI, soft: 1 - inner / outer });
+    }
+    lamps.push(lamp);
+  });
+  if (!sun && !lamps.length) throw new Diagnostic('RG443',
+    name ? `No punctual light is named ${JSON.stringify(name)} in the active GLB scene.` : 'The active GLB scene stores no punctual lights.', location);
+  return { ...sun, ...(lamps.length && { lamps }) };
 }
 
 // Reads the static triangle geometry of a binary glTF 2.0 file as mesh parts. `decodeImage` turns embedded PNG or
@@ -98,19 +168,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const numbers = (value, length, fallback) => value === undefined ? fallback :
     Array.isArray(value) && value.length === length && value.every(Number.isFinite) ? value : fail('The GLB has an invalid number list.');
 
-  if (bytes.length < 20 || bytes.readUInt32LE(0) !== 0x46546c67) fail('This file is not a binary glTF (.glb).');
-  if (bytes.readUInt32LE(4) !== 2) fail('Only glTF 2.0 files are supported.');
-  if (bytes.readUInt32LE(8) !== bytes.length) fail('The GLB length does not match its header; the file is cut short or padded.');
-  const jsonLength = bytes.readUInt32LE(12);
-  if (bytes.readUInt32LE(16) !== 0x4e4f534a || 20 + jsonLength > bytes.length) fail('The GLB has no readable JSON chunk.');
-  let document;
-  try {
-    document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
-  } catch {
-    fail('The GLB JSON chunk is not valid JSON.');
-  }
-  if (!document || typeof document !== 'object' || Array.isArray(document) || document.asset?.version !== '2.0') fail('Only glTF 2.0 files are supported.');
-  const supported = new Set(['KHR_texture_transform', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
+  const { document, jsonLength } = glbDocument(bytes, fail);
+  const supported = new Set(['KHR_lights_punctual', 'KHR_texture_transform', 'KHR_materials_clearcoat', 'KHR_materials_emissive_strength',
     'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_volume', 'KHR_materials_dispersion']);
   if (unpack) supported.add('KHR_draco_mesh_compression');
   const required = list(document.extensionsRequired).filter(name => !supported.has(name));

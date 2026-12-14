@@ -59,6 +59,7 @@ export const builtins = {
     parameter('tracking', 'Length', 0), parameter('steps', 'Int', 4), parameter('fonts', 'List<Font>', []),
   ], result: 'Mesh', effect: 'mesh-input' },
   meshFile: { params: [parameter('path', 'String')], result: 'Mesh', effect: 'mesh-input' },
+  lightsFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'LightRig', effect: 'lights-input' },
   viewFile: { params: [parameter('path', 'String'), parameter('name', 'String', '')], result: 'View3D', effect: 'view-input' },
   textureFile: { params: [parameter('path', 'String')], result: 'Texture', effect: 'texture-input' },
   daylight: { params: [parameter('sunFrom', 'Point3'), parameter('turbidity', 'Float', 10), parameter('rayleigh', 'Float', 2), parameter('haze', 'Float', 0.005), parameter('clouds', 'Float', 0)], result: 'Texture', effect: 'texture-input' },
@@ -358,6 +359,7 @@ export const methods = {
     withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1), parameter('shown', 'Bool', false), parameter('blur', 'Float', 0), parameter('shownAt', 'Float', 0)], result: 'Scene3D' },
     withHaze: { params: [parameter('color', 'String'), parameter('density', 'Float'), parameter('space', 'String', 'linear')], result: 'Scene3D' },
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length'), parameter('space', 'String', 'linear'), parameter('falloff', 'String', 'linear')], result: 'Scene3D' },
+    withLights: { params: [parameter('rig', 'LightRig'), parameter('gain', 'Float', 1), parameter('shadows', 'Float', 0)], result: 'Scene3D' },
     withLamp: { params: [
       parameter('at', 'Point3'), parameter('color', 'String', '#ffffff'), parameter('strength', 'Float', 1), parameter('reach', 'Length', 10),
       parameter('shadows', 'Float', 0),
