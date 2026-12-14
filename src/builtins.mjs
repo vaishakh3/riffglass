@@ -478,6 +478,8 @@ export const methods = {
   },
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },
+    onlyObjects: { params: [parameter('ids', 'List<String>')], result: 'Clip' },
+    withoutObjects: { params: [parameter('ids', 'List<String>')], result: 'Clip' },
     interpolated: { params: [parameter('maxDistance', 'Length', 2), parameter('camera', 'Bool', true)], result: 'Clip' },
     onRail: rail,
     aimOnRail: rail,

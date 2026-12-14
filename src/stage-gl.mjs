@@ -1620,7 +1620,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       const rough = light.image.blur ? graphics.skyLevels(light.image.texture).byRoughness : undefined;
       gl.uniform1f(names.skyBlur, rough ? rough[step] + (rough[step + 1] - rough[step]) * (at - step) : 0);
     };
-    const sunFrame = light?.shadows > 0 && graphics.shadowFrame(scene);
+    const sunFrame = light?.shadows > 0 && objects.length > 0 && graphics.shadowFrame(scene);
     const casters = (light?.lamps ?? []).flatMap((lamp, index) => lamp.shadows > 0 ? [index] : []);
     // Snapshot only the projection inputs. A changed exposure, shadow strength or light
     // color can use the very same depths. Moving the view can shift a fine sun map alone.
@@ -1699,7 +1699,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const fieldShader = fieldPrograms.size ? graphics.fields.shader(fieldPrograms, 'glsl') : undefined;
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
+      Boolean(sunFrame), !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
     if (used.water) {
       const values = graphics.underwater.uniforms(light, scene.fieldTime, graphics.linear);

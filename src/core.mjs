@@ -786,8 +786,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return state.places[all.indexOf(node)];
   }
 
+  const visibleObject = (selection, id) => !selection ||
+    (!selection.only || selection.only.has(id)) && !selection.hidden?.has(id);
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
-  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false, legacy = false) {
+  function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false, legacy = false, selection) {
     const objects = [];
     for (const node of scene.nodes) {
       const local = samplePose(node, time);
@@ -832,7 +834,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       // Tracking and inspection only need world coordinates. Avoid deforming,
       // skinning or baking the entire shot just to read a subject position.
-      if (posesOnly) continue;
+      // Resolve transforms first. A hidden parent or tracking point still
+      // moves its children, the camera, the lens and any lagged aim.
+      if (posesOnly || !visibleObject(selection, node.id)) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       const playback = node.play && playbackPose(node.mesh, node.play, time);
       let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
@@ -1086,6 +1090,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   function createEvaluator(declarations, host = {}) {
     const appearances = new WeakMap();
+    const objectNames = new WeakMap();
+    function namesIn(clip) {
+      const source = clip.take ?? clip.scene;
+      if (!objectNames.has(source)) {
+        const names = new Set();
+        if (clip.take) {
+          for (const [, , objects] of source.samples) for (const row of objects) names.add(row[0]);
+        } else for (const node of source.nodes) names.add(node.id);
+        objectNames.set(source, names);
+      }
+      return objectNames.get(source);
+    }
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0;
@@ -3143,6 +3159,23 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const bindings = appearances.get(target);
           return { kind: 'take', take: target, start: a, end: b, duration: sub(b, a), ...(bindings && { bindings }) };
         }
+        case 'onlyObjects':
+        case 'withoutObjects': {
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Object selection needs a scene shot or a captured 3D game clip.', node.loc);
+          if (!a.length || a.length > 256 || new Set(a).size !== a.length) {
+            fault('RG308', 'Select 1–256 distinct object IDs.', node.loc);
+          }
+          const names = namesIn(target);
+          for (const id of a) if (!names.has(id)) fault('RG305', `This clip has no object named ${id}.`, node.loc);
+          const selection = { ...target.selection };
+          if (node.name === 'onlyObjects') selection.only = new Set(a.filter(id => visibleObject(selection, id)));
+          else {
+            selection.hidden = new Set([...(selection.hidden ?? []), ...a]);
+            if (selection.hidden.size > 256) fault('RG308', 'Hide at most 256 object IDs per clip.', node.loc);
+          }
+          return { ...target, selection };
+        }
         case 'interpolated':
           if (target.kind !== 'take' || target.take.format !== 'riffglass.stage-take/1') {
             fault('RG305', 'Interpolation needs a captured 3D game window.', node.loc);
@@ -3244,8 +3277,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'travelingWith': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Following an object with the camera requires a scene shot or a captured 3D game clip.', node.loc);
-          const names = stage ? [...new Set(target.take.samples.flatMap(([, , objects]) => objects.map(([id]) => id)))] : target.scene.nodes.map(({ id }) => id);
-          if (!names.includes(a)) {
+          const ids = namesIn(target);
+          if (!ids.has(a)) {
+            const names = [...ids];
             fault('RG305', `This clip has no object named ${a}.`, node.loc, [`It has ${names.slice(0, 12).join(', ') || 'no objects'}${names.length > 12 ? ', …' : ''}.`]);
           }
           if (node.name === 'travelingWith') return { ...target, travel: a };
@@ -3642,7 +3676,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const timeline = tools.createTimeline?.({
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-    recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     curveTools, easings, synthesizeSound: tools.synthesizeSound,
   });
   return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
@@ -3653,7 +3687,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-  recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+  recordedAction, sampleKeys, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, synthesizeSound,
 }) {
   return function timeline(clips) {
@@ -4022,7 +4056,7 @@ function createTimeline({
         // A travelling camera uses an eye offset. Resolve the world-space
         // eye before picking the detail level, even for a stationary model.
         const travelDetail = !cameraOnly && clip.travel && clip.scene.nodes.some(node => node.detail);
-        let sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly || travelDetail, animated);
+        let sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly || travelDetail, animated, false, clip.selection);
         const place = (name, back) => {
           if (!back.n) return world.get(name)?.position;
           const earlier = new Map();
@@ -4032,7 +4066,7 @@ function createTimeline({
         };
         const camera = aimed(view, clip, place, sceneTime);
         if (cameraOnly) return camera;
-        if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated);
+        if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated, false, clip.selection);
         if (clip.shadowMaps && sampled.light) sampled.light = { ...sampled.light, shadowMaps: clip.shadowMaps };
         return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
@@ -4067,10 +4101,11 @@ function createTimeline({
         if (cameraOnly) return camera;
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
-        const usage = objects.reduce((level, [id, asset]) =>
+        const selected = clip.selection ? objects.filter(([id]) => visibleObject(clip.selection, id)) : objects;
+        const usage = selected.reduce((level, [id, asset]) =>
           Math.max(level, meshFields(clip.bindings?.get(id)?.mesh ?? take.scene.assets[asset])), 0);
         return { kind: 'scene3d', view: camera, background, ...fieldClock(usage, poseTime, light), ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
-          objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
+          objects: selected.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];
             const shaped = Array.isArray(amounts) && !replacement;

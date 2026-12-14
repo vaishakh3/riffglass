@@ -1925,7 +1925,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     // Only the camera changes across the aperture. Keep the last sun projection and
     // the lamp atlases just for this exposure. A refocusing cascade can change its fit.
-    if (lit.shadows > 0) {
+    if (lit.shadows > 0 && scene.objects.length) {
       const frame = shadowFrame(scene);
       const key = JSON.stringify([frame.focus, frame.around]);
       if (lighting.key !== key) {
