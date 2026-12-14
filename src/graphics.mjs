@@ -1507,7 +1507,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const mirrored = glass && drawScene3d(surface, others, glass.position[1], undefined, undefined, lighting.reflected ??= {});
     // Water to see into also shows what lies under it.
     const clear = glass && glass.mesh.find(part => part.mirror?.clear)?.mirror.clear;
-    const under = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass), lighting.reflected);
+    const submerged = clear && drawScene3d(surface, others, glass.position[1], clear, waterLens(glass), lighting.reflected);
     const records = [];
     let nearest;
     let owner;
@@ -1728,13 +1728,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         for (let axis = 0; axis < 3; axis++) toEye[axis] = (eye[axis] - point[axis]) / distance;
       }
       // How (u, v) change to the neighbors in this pixel's 2 by 2 block, as a GPU measures it, for a smoothed image.
-      let beside, under;
+      let neighborX, neighborY;
       if (record.part.soft) {
         const column = index % width;
-        beside = column & 1 ? index - 1 : index + 1;
-        under = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
-        if (!(column & 1 || column + 1 < width) || under < 0 || under >= owner.length ||
-            owner[beside] !== owner[index] || owner[under] !== owner[index]) beside = undefined;
+        neighborX = column & 1 ? index - 1 : index + 1;
+        neighborY = (height - 1 - (index - column) / width) & 1 ? index + width : index - width;
+        if (!(column & 1 || column + 1 < width) || neighborY < 0 || neighborY >= owner.length ||
+            owner[neighborX] !== owner[index] || owner[neighborY] !== owner[index]) neighborX = undefined;
       }
       let u, v, lod;
       const selectMap = (name, map, times) => {
@@ -1746,10 +1746,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         v = buffer[at + 1];
         tiling = mapRepeat(record.part, name);
         if (times) tiling = [times * (tiling?.[0] ?? 1), times * (tiling?.[1] ?? 1)];
-        if (beside === undefined) lod = still;
+        if (neighborX === undefined) lod = still;
         else {
-          const x = beside * stride + stride - 2;
-          const y = under * stride + stride - 2;
+          const x = neighborX * stride + stride - 2;
+          const y = neighborY * stride + stride - 2;
           lod = texelSpread(map, buffer[x] - u, buffer[x + 1] - v, buffer[y] - u, buffer[y + 1] - v);
         }
       };
@@ -1888,9 +1888,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       // the picture's cover at this pixel tells how deep the floor lies straight ahead, the bent line is followed
       // down to that depth, and the picture is read where that place is seen. stage-gl.mjs mirrors this.
       let through;
-      if (record.mirror?.clear && under) {
+      if (record.mirror?.clear && submerged) {
         let at = index;
-        if (under.cover[index] > 0 && record.mirror.ripple >= 0) {
+        if (submerged.cover[index] > 0 && record.mirror.ripple >= 0) {
           const cosine = Math.max(0, dot(toEye, normal));
           const bend = 0.75 * cosine - Math.sqrt(1 - 0.5625 * (1 - cosine * cosine));
           const turned = [0, 1, 2].map(axis => -0.75 * toEye[axis] + bend * normal[axis]);
@@ -1904,16 +1904,16 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
             return Math.max(0, Math.min(height - 1, Math.floor(centerY - dot(up, delta) * factor))) * width
               + Math.max(0, Math.min(width - 1, Math.floor(centerX + dot(right, delta) * factor)));
           };
-          const deep = -Math.log(Math.max(under.cover[index], 1e-4)) * steep;
+          const deep = -Math.log(Math.max(submerged.cover[index], 1e-4)) * steep;
           let found = seen(deep);
           // Something far shallower there stands in front of that place: the line is followed to its depth instead.
-          const shallow = -Math.log(Math.max(under.cover[found], 1e-4)) * steep;
-          if (under.cover[found] > 0 && shallow < deep * 0.6) found = seen(shallow);
-          if (under.cover[found] > 0) at = found;
+          const shallow = -Math.log(Math.max(submerged.cover[found], 1e-4)) * steep;
+          if (submerged.cover[found] > 0 && shallow < deep * 0.6) found = seen(shallow);
+          if (submerged.cover[found] > 0) at = found;
         }
         const passed = 0.98 - 0.98 * (1 - Math.max(0, dot(toEye, normal))) ** 5;
-        through = [under.light[at * 3] * passed, under.light[at * 3 + 1] * passed, under.light[at * 3 + 2] * passed];
-        const kept = 1 - under.cover[at] * passed;
+        through = [submerged.light[at * 3] * passed, submerged.light[at * 3 + 1] * passed, submerged.light[at * 3 + 2] * passed];
+        const kept = 1 - submerged.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
       const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal);
