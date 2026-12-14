@@ -187,7 +187,7 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
     for (const { objects } of frames) for (const { mesh } of objects) if (!meshes.has(mesh)) throw new Error('The render batch omitted a mesh after it left the page.');
     const captions = await decodeCaptions(tiles);
     const { include, pngs } = pictures();
-    for (const { view, background, light, fieldTime, objects, caption, captionTile } of frames) {
+    for (const { view, background, light, fieldTime, objects, poses, caption, captionTile } of frames) {
       // A mesh with waves arrives once at rest; its points at this frame's time are worked out here.
       const waved = new Map();
       const shown = ({ mesh, wave }) => {
@@ -196,10 +196,13 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
         if (!waved.has(rest)) waved.set(rest, rest.map(part => part.waves ? waveMesh(part, wave) : part));
         return waved.get(rest);
       };
-      const scene = { view, background, light, fieldTime, objects: objects.map(object =>
-        object.wave !== undefined && createGPUStage
+      const palette = poses?.map(([mesh, transforms]) => ({ geometry: meshes.get(mesh), transforms }));
+      const scene = { view, background, light, fieldTime, objects: objects.map(object => {
+        if (object.pose !== undefined) return { ...object, actor: { pose: palette[object.pose] } };
+        return object.wave !== undefined && createGPUStage
           ? { ...object, waved: meshes.get(object.mesh), get mesh() { return shown(object); } }
-          : { ...object, mesh: shown(object) }) };
+          : { ...object, mesh: shown(object) };
+      }) };
       if (!view.lens) {
         if (createGPUStage) await stage.capture(scene);
         else stage.render(scene);
@@ -319,19 +322,27 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
         }
         if (shots.some(scene => scene.tracing)) throw new Diagnostic('RG408', 'Path-traced clips require the software film renderer.');
         const stage = shots[0]?.kind === 'scene3d';
-        const frames = stage ? shots.map(scene => ({
-          view: scene.view, background: scene.background, light: scene.light, fieldTime: scene.fieldTime, ...captionData(scene),
-          objects: scene.objects.map(object => {
+        const frames = stage ? shots.map(scene => {
+          const poses = [], active = new Map();
+          const objects = scene.objects.map(object => {
             const { waved, wave, id: name, position, yaw, scale, instance } = object;
             // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.
             const rest = waved?.every(part => !part.waves || part.kind === 'solid') ? waved : undefined;
-            const mesh = rest ?? instance?.mesh ?? object.mesh;
+            const actor = object.actor?.mirror ? undefined : object.actor?.pose;
+            const mesh = actor?.geometry ?? rest ?? instance?.mesh ?? object.mesh;
             if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
             const id = meshIds.get(mesh);
             used.set(id, mesh);
-            return { id: name, mesh: id, position, yaw, scale, ...(instance && { spin: instance.spin }), ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
-          }),
-        })) : shots.map(scene => {
+            if (actor && !active.has(actor)) {
+              active.set(actor, poses.length);
+              poses.push([id, actor.transforms]);
+            }
+            return { id: name, mesh: id, position, yaw, scale, ...(instance && { spin: instance.spin }),
+              ...(actor && { pose: active.get(actor) }), ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
+          });
+          return { view: scene.view, background: scene.background, light: scene.light, fieldTime: scene.fieldTime, ...captionData(scene),
+            objects, ...(poses.length && { poses }) };
+        }) : shots.map(scene => {
           if (gpu) throw new Diagnostic('RG408', 'WebGPU capture requires a 3D stage.');
           const game = scene.game;
           if (requiresSoftwareRace(game)) throw new Diagnostic('RG408', 'Textured chase shots use the software renderer.');

@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { chromium } from 'playwright-core';
+import { pictureDifference } from '../benchmarks/picture-difference.mjs';
+import { compile } from '../src/compiler.mjs';
+import { core } from '../src/project.mjs';
+import { createGamePictureKey } from '../src/authored-player.mjs';
+import { createFields } from '../src/fields.mjs';
+import { graphics } from '../src/artifacts.mjs';
+import { createGraphics } from '../src/graphics.mjs';
+import { createStageRenderer } from '../src/stage-gl.mjs';
+import { createGPUStage } from '../src/stage-gpu.mjs';
+import { stageWGSL } from '../src/stage-wgsl.mjs';
+import { decodeStill } from '../src/ingest.mjs';
+import { openOfflineBrowser } from '../src/offline-webgl.mjs';
+
+const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+const source = arm + `
+const polished = sleeve.smooth(44deg).material(0.36, 0.24).clearcoat(0.5)
+    .skinned(armBones, 0.6m).withClip("wave", wave)
+const eye = perspective(point3(1.5m, 1.9m, 5m), point3(0m, 0.9m, 0m), 35deg)
+const floor = object3d("floor", box(6m, 0.15m, 5m).paint("#c0a87d"), point3(0m, -0.09m, 0m))
+const set = scene3d([
+    object3d("a", polished, point3(-1m, 0m, 0m), roll = 12deg).playing("wave"),
+    object3d("b", polished, point3(0m, 0m, 0m), yaw = 45deg).playing("wave", 320ms),
+    object3d("c", polished, point3(1m, 0m, 0m), pitch = 18deg).playing("wave"),
+    floor
+], eye, "#231d29").lit(point3(2m, 3m, 1m), sunStrength = 2.8).withShadows()
+    .withSpot(point3(-2m, 3m, 1m), point3(0m, 1m, 0m), "#ffc9aa", 10, 7m, shadows = 0.75)
+    .graded(0.85, "aces")
+const reflecting = scene3d([
+    object3d("mirror", Arm.mirroring(), point3(0m, 0m, 0m), pitch = 13deg).playing("wave")
+], eye)
+const edge = scene3d([object3d("arm", Arm, point3(1.45m, 0m, 0m)).playing("wave")],
+    orthographic(point3(0m, 1m, 5m), point3(0m, 1m, 0m), 2m)).lit(point3(3m, 4m, 5m))
+`;
+function study() {
+  const { declarations } = compile('test.rg', () => source);
+  const evaluator = core.createEvaluator([...declarations]);
+  return (time, id = 'set') => core.sampleScene(evaluator.evaluate('test.rg#' + id), core.decimal(time));
+}
+
+test('posed bounds follow a reaching limb and shared clips use only changed joint rows', () => {
+  const get = study(), pack = graphics.stageSkins();
+  const before = get(0, 'edge'), after = get(1, 'edge');
+  const inside = graphics.frustum(before.view, 1);
+  assert.ok(!inside(pack(before.objects).objects[0]));
+  assert.ok(inside(pack(after.objects).objects[0]));
+  const a = get(0.44), b = get(0.48);
+  const { actors, poses, joints, objects } = pack(a.objects);
+  assert.deepEqual([actors, poses, joints], [3, 2, 6]);
+  assert.deepEqual(objects.map(o => o.jointBase), [1, 4, 1, undefined]);
+  for (const [i, o] of objects.slice(0, 3).entries()) {
+    const { center, half } = o.skinBox;
+    for (const face of graphics.faces(a.objects[i].instance?.mesh?.[0] ?? a.objects[i].mesh[0])) {
+      for (const point of face.points) for (let k = 0; k < 3; k++) assert.ok(Math.abs(point[k] - center[k]) <= half[k] + 1e-9);
+    }
+  }
+  assert.equal(pack(a.objects).bytes, 0);
+  const changed = pack(b.objects);
+  assert.equal(changed.bytes, 5 * 48);
+  assert.equal(changed.objects[0].mesh, objects[0].mesh);
+  assert.equal(pack(get(0.48).objects).bytes, 0);
+});
+
+test('a reflecting skin retains its posed surface for the water lens and picture key', () => {
+  const scene = study()(0.5, 'reflecting'), key = createGamePictureKey();
+  const [mirror] = scene.objects;
+  assert.ok(mirror.actor.mirror && !mirror.instance);
+  const packed = graphics.stageSkins()(scene.objects);
+  assert.equal(packed.joints, 0);
+  assert.equal(packed.objects[0].mesh, mirror.mesh);
+  const before = key(scene);
+  mirror.turns.tilt = [0, 0, 0, 1];
+  assert.notEqual(key(scene), before);
+});
+
+const chrome = process.env.RIFFGLASS_CHROME;
+const flags = process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+  '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] : [];
+const width = 194, height = 146;
+function check(t, png, scene) {
+  const reference = graphics.raster(width, height);
+  graphics.draw(reference, scene);
+  const delta = pictureDifference(decodeStill(png, width).pixels, reference.pixels);
+  t.diagnostic(JSON.stringify(delta));
+  assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.02);
+}
+
+for (const backend of ['webgl', 'webgpu']) {
+  test(backend + ' skins simultaneous actions in one instanced draw and keeps both shadow passes current', { skip: !chrome, timeout: 120000 }, async t => {
+    const browser = await chromium.launch({ executablePath: chrome, args: flags });
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.route('**/*', route => route.fulfill({ contentType: 'text/html',
+      body: `<!doctype html><canvas width="${width}" height="${height}"></canvas>` }));
+    await page.goto('http://localhost/');
+    if (backend === 'webgpu' && !await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()))) {
+      assert.ok(!process.env.RIFFGLASS_WEBGPU_TEST, 'A WebGPU adapter is required.');
+      return t.skip('No WebGPU on this host.');
+    }
+    const factory = backend === 'webgpu'
+      ? `(${createGPUStage})(canvas, graphics, ${stageWGSL}, { readback: true, antialias: false })`
+      : `(${createStageRenderer})(canvas, graphics, { preserveDrawingBuffer: true, antialias: false })`;
+    await page.addScriptTag({ content: `{
+      const canvas = document.querySelector("canvas");
+      const graphics = (${createGraphics})(undefined, undefined, undefined, (${createFields})());
+      window.renderer = ${factory};
+    }` });
+    const get = study();
+    const frames = [0.09, 0.67, 0.67, 1.01, 0.09].map(time => get(time));
+    const meshes = [], scenes = frames.map(({ objects, ...scene }) => {
+      const poses = [], transforms = [];
+      const packed = objects.map(o => {
+        const pose = o.actor?.pose;
+        const mesh = pose?.geometry ?? o.mesh;
+        if (!meshes.includes(mesh)) meshes.push(mesh);
+        if (pose && !poses.includes(pose)) { poses.push(pose); transforms.push(pose.transforms); }
+        return { index: meshes.indexOf(mesh), position: o.position, yaw: o.yaw, scale: o.scale,
+          spin: o.instance?.spin, pose: poses.indexOf(pose) };
+      });
+      return { scene, packed, transforms };
+    });
+    assert.equal(meshes.length, 2);
+    const results = await page.evaluate(async ({ meshes, scenes }) => {
+      const renderer = await window.renderer, output = [];
+      // Exercise the fourth joint and the 256-matrix row boundary. Split
+      // each weight two or four ways without changing the expected motion.
+      const wide = structuredClone(meshes[0]);
+      for (const part of wide) part.bind = part.bind.map(face => face.map(links => {
+        const count = 4 / links.length;
+        return links.flatMap(([j, w]) => Array.from({ length: count }, (_, i) => [4 * j + i, w / count]));
+      }));
+      const more = structuredClone(scenes.slice(0, 2));
+      for (const { scene, packed, transforms } of [...scenes, ...more]) {
+        const poses = [], padded = output.length >= scenes.length;
+        if (padded) {
+          while (transforms[0].length < 254) transforms[0].push(transforms[0][0]);
+          transforms[1] = transforms[1].flatMap(joint => Array(4).fill(joint));
+        }
+        scene.objects = packed.map(({ index, pose, ...object }) => {
+          if (pose < 0) return { ...object, mesh: meshes[index] };
+          poses[pose] ??= { geometry: padded && pose === 1 ? wide : meshes[index], transforms: transforms[pose] };
+          return { ...object, actor: { pose: poses[pose] }, get mesh() { throw new Error('Skinned vertices on the CPU'); } };
+        });
+        let stats;
+        if (renderer.capture) stats = await renderer.capture(scene);
+        else {
+          renderer.render(scene);
+          stats = renderer.stats();
+          const error = renderer.gl.getError();
+          if (error !== renderer.gl.NO_ERROR) throw new Error('GL error ' + error);
+        }
+        output.push({ stats, png: renderer.canvas.toDataURL().split(',')[1] });
+      }
+      renderer.dispose();
+      return output;
+    }, { scenes, meshes });
+    const { stats } = results[0];
+    t.diagnostic(JSON.stringify(stats));
+    assert.deepEqual([stats.actors, stats.jointPoses, stats.joints, stats.jointBytes], [3, 2, 6, 288]);
+    assert.equal(stats.draws ?? stats.calls - stats.shadowCalls, 2);
+    assert.equal(stats.shadowDraws ?? stats.shadowCalls, 4);
+    assert.equal(stats.shadowPasses ?? stats.shadowMaps, 2);
+    assert.equal(results[1].stats.geometryBytes, 0);
+    assert.equal(results[1].stats.jointBytes, 5 * 48);
+    assert.equal(results[1].stats.shadowPasses ?? results[1].stats.shadowMaps, 2);
+    assert.equal(results[2].stats.jointBytes + results[2].stats.geometryBytes, 0);
+    assert.equal(results[2].stats.reusedShadowMaps, 2);
+    assert.equal(results[1].png, results[2].png);
+    assert.equal(results[0].png, results[4].png);
+    assert.notEqual(results[0].png, results[1].png);
+    assert.equal(results[5].stats.joints, 266);
+    assert.equal(results[5].stats.jointBytes, 266 * 48);
+    assert.equal(results[6].stats.geometryBytes, 0);
+    for (const i of [0, 1, 3, 5, 6]) check(t, Buffer.from(results[i].png, 'base64'), frames[i % 5]);
+  });
+
+  test(backend + ' film batches send each rig once, with joint poses instead of bent geometry', { skip: !chrome, timeout: 120000 }, async t => {
+    const renderer = await openOfflineBrowser(width, height, chrome, { renderer: backend, antialias: false }).catch(error => {
+      if (backend !== 'webgpu' || process.env.RIFFGLASS_WEBGPU_TEST || !error.notes?.some(note => note.includes('open a WebGPU adapter'))) throw error;
+      t.skip('No WebGPU on this host.');
+    });
+    if (!renderer) return;
+    t.after(() => renderer.close());
+    const get = study(), times = [0.21, 0.64, 1.35, 0.21];
+    const shots = times.map(time => get(time));
+    for (const scene of shots) for (const actor of scene.objects.filter(o => o.actor)) {
+      const fail = () => { throw new Error('Accessed baked actor vertices on the host'); };
+      if (actor.instance) Object.defineProperty(actor.instance, 'mesh', { get: fail });
+      Object.defineProperty(actor, 'mesh', { get: fail });
+    }
+    const pictures = await renderer.render(shots);
+    assert.deepEqual(pictures[0], pictures[3]);
+    for (let i = 0; i < 3; i++) check(t, pictures[i], get(times[i]));
+  });
+}

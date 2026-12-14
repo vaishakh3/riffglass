@@ -5,6 +5,29 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
 
   // Attribute 9 is disabled on compact yaw-only batches. Its default (0,0,0,1) is the identity.
   const spinVertex = `
+    #ifdef SKIN
+    layout(location=13) in vec4 joints;
+    layout(location=14) in vec4 weights;
+    layout(location=15) in float jointBase;
+    uniform highp sampler2D palette;
+    mat3x4 rows(int joint) {
+      ivec2 cell = ivec2((joint & 255) * 3, joint >> 8);
+      return mat3x4(texelFetch(palette, cell, 0), texelFetch(palette, cell + ivec2(1, 0), 0),
+                     texelFetch(palette, cell + ivec2(2, 0), 0));
+    }
+    mat3x4 skinMatrix() {
+      ivec4 j = ivec4(joints) + int(jointBase) - 1;
+      mat3x4 w = rows(j.x) * weights.x;
+      if (weights.y > 0.0) w += rows(j.y) * weights.y;
+      if (weights.z > 0.0) w += rows(j.z) * weights.z;
+      if (weights.w > 0.0) w += rows(j.w) * weights.w;
+      return w;
+    }
+    vec3 skinAxis(mat3x4 m, vec3 source) {
+      vec3 rotated = vec4(source, 0.0) * m;
+      return dot(rotated, rotated) > 1e-14 ? normalize(rotated) : source;
+    }
+    #endif
     layout(location=9) in vec4 spin;
     vec3 turn(vec3 p) { return p + 2.0 * cross(spin.xyz, cross(spin.xyz, p) + spin.w * p); }
   `;
@@ -66,8 +89,22 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
 
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec3 placed = spinning ? turn(position) : position;
-      vec3 localNormal = spinning ? turn(normal) : normal;
+      vec3 placed = position;
+      vec3 localNormal = normal;
+      vec3 along = basis.xyz;
+      #ifdef SKIN
+      if (jointBase > 0.0) {
+        mat3x4 bind = skinMatrix();
+        placed = vec4(placed, 1.0) * bind;
+        localNormal = skinAxis(bind, localNormal);
+        along = skinAxis(bind, along);
+      }
+      #endif
+      if (spinning) {
+        placed = turn(placed);
+        localNormal = turn(localNormal);
+        along = turn(along);
+      }
       vec2 rotatedPosition = yaw * placed.xz;
       vec3 world = vec3(rotatedPosition.x, placed.y, rotatedPosition.y) * scale + origin;
       vec2 rotated = yaw * localNormal.xz;
@@ -80,7 +117,6 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       modelScale = scale;
       glowLight = glow;
       worldNormal = n;
-      vec3 along = spinning ? turn(basis.xyz) : basis.xyz;
       vec2 tangent = yaw * along.xz;
       worldTangent = vec4(tangent.x, along.y, tangent.y, basis.w);
       faceNormal = n;
@@ -838,7 +874,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     uniform float shadowDeep;
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec3 placed = turn(position);
+      vec3 local = position;
+      #ifdef SKIN
+      if (jointBase > 0.0) local = vec4(local, 1.0) * skinMatrix();
+      #endif
+      vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
       vec3 offset = vec3(rotated.x, placed.y, rotated.y) * scale + origin - shadowCenter;
       gl_Position = vec4(dot(offset, shadowRight) / shadowRadius, dot(offset, shadowUp) / shadowRadius, -dot(offset, toSun) / shadowDeep, 1.0);
@@ -863,7 +903,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     out float along;
     void main() {
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
-      vec3 placed = turn(position);
+      vec3 local = position;
+      #ifdef SKIN
+      if (jointBase > 0.0) local = vec4(local, 1.0) * skinMatrix();
+      #endif
+      vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
       vec3 offset = vec3(rotated.x, placed.y, rotated.y) * scale + origin - spotAt;
       along = dot(offset, spotToward);
@@ -914,7 +958,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   const programs = new Set();
-  function link(vertexSource, fragmentSource, names) {
+  function link(vertexSource, fragmentSource, names, skinned = false) {
+    if (skinned) vertexSource = vertexSource.replace('#version 300 es', '#version 300 es\n#define SKIN');
     const linked = gl.createProgram();
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
       const shader = compile(kind, source);
@@ -926,6 +971,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       const reason = gl.getProgramInfoLog(linked);
       gl.deleteProgram(linked);
       throw new Error(reason);
+    }
+    if (skinned) {
+      gl.useProgram(linked);
+      gl.uniform1i(gl.getUniformLocation(linked, 'palette'), 16);
     }
     programs.add(linked);
     return [linked, Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)]))];
@@ -1093,7 +1142,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           albedo *= field.color;
           factors = field.factors;
           emission = field.emission;`) : fragment;
-      variant = link(fixed(vertex), fixed(shade), fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names);
+      variant = link(fixed(vertex), fixed(shade), fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names, used.skinned);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
@@ -1130,10 +1179,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     let made;
     return () => made ??= make();
   };
-  const shadowPass = later(() => link(shadowVertex, shadowFragment, frameNames));
-  const spotPass = later(() => link(spotVertex, spotFragment, spotNames));
-  const sunVeilPass = later(() => link(shadowVertex, sunVeilFragment, [...frameNames, 'pass']));
-  const spotVeilPass = later(() => link(spotVertex, spotVeilFragment, [...spotNames, 'pass']));
+  const caster = (v, f, names) => {
+    const fixed = later(() => link(v, f, names)), moving = later(() => link(v, f, names, true));
+    return () => skin.joints ? moving() : fixed();
+  };
+  const shadowPass = caster(shadowVertex, shadowFragment, frameNames);
+  const spotPass = caster(spotVertex, spotFragment, spotNames);
+  const sunVeilPass = caster(shadowVertex, sunVeilFragment, [...frameNames, 'pass']);
+  const spotVeilPass = caster(spotVertex, spotVeilFragment, [...spotNames, 'pass']);
   const backdropPass = later(() => {
     const pass = link(screenVertex.replace('0.0, 1.0);', '1.0, 1.0);'), backdropFragment, skyNames);
     gl.useProgram(pass[0]);
@@ -1364,11 +1417,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return byRoughness;
   }
 
-  function pointInstances({ instances, spinning }, from, enable = false) {
+  function pointInstances({ instances, spinning, skinned }, from, enable = false) {
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    const stride = spinning ? 40 : 24;
+    const stride = (spinning ? 40 : 24) + (skinned ? 4 : 0);
     const fields = [[3, 3, 0], [4, 2, 12], [5, 1, 20]];
     if (spinning) fields.push([9, 4, 24]);
+    if (skinned) fields.push([15, 1, stride - 4]);
     for (const [attribute, size, offset] of fields) {
       if (enable) {
         gl.enableVertexAttribArray(attribute);
@@ -1378,14 +1432,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
   }
 
-  function geometry(mesh) {
+  function geometry(mesh, skinned) {
     if (cache.has(mesh)) {
       const value = cache.get(mesh);
       cache.delete(mesh);
       cache.set(mesh, value);
       return value;
     }
-    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid } = graphics.stageGeometry(mesh);
+    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid } = graphics.stageGeometry(mesh, skinned, skinned);
+    geometryBytes += packed.byteLength + indices.byteLength;
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
     const index = gl.createBuffer();
@@ -1412,35 +1467,68 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     if (channelData) {
       gl.enableVertexAttribArray(11);
       gl.enableVertexAttribArray(12);
-      gl.vertexAttribPointer(11, 4, gl.FLOAT, false, stride * 4, (stride - 8) * 4);
-      gl.vertexAttribPointer(12, 4, gl.FLOAT, false, stride * 4, (stride - 4) * 4);
+      const offset = stride - (skinned ? 16 : 8);
+      gl.vertexAttribPointer(11, 4, gl.FLOAT, false, stride * 4, offset * 4);
+      gl.vertexAttribPointer(12, 4, gl.FLOAT, false, stride * 4, (offset + 4) * 4);
+    }
+    if (skinned) {
+      gl.enableVertexAttribArray(13);
+      gl.enableVertexAttribArray(14);
+      gl.vertexAttribPointer(13, 4, gl.FLOAT, false, stride * 4, (stride - 8) * 4);
+      gl.vertexAttribPointer(14, 4, gl.FLOAT, false, stride * 4, (stride - 4) * 4);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-    pointInstances({ instances }, 0, true);
-    const result = { vao, vertices, index, instances, ranges, solid, spinning: false, transforms: new Float32Array(0),
+    pointInstances({ instances, skinned }, 0, true);
+    const result = { vao, vertices, index, instances, ranges, solid, skinned, spinning: false, transforms: new Float32Array(0),
       material: mesh.some(part => part.material), normals: mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
     return result;
   }
 
-  let metrics;
-  let casting;
+  const skins = graphics.stageSkins();
+  let metrics, casting, skin, palette, geometryBytes;
+  function uploadSkins({ data, first, last, grow }) {
+    if (!(last > first)) return;
+    casting = undefined;
+    // The fragment stage uses units 0–15. Joint data uses the first
+    // of WebGL2's additional vertex texture units.
+    gl.activeTexture(gl.TEXTURE16);
+    if (!palette) {
+      palette = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, palette);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    } else gl.bindTexture(gl.TEXTURE_2D, palette);
+    if (grow) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 768, data.length / 3072, 0, gl.RGBA, gl.FLOAT, null);
+    for (let i = first; i < last;) {
+      const count = Math.min(256 - i % 256, last - i);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 3 * (i % 256), i >> 8, count * 3, 1, gl.RGBA, gl.FLOAT, data, i * 12);
+      i += count;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
   // Mesh identity covers geometry, part order and opacity. Copy the transforms because
   // browser hosts can update a pose in place. Only the last set of casters is retained.
   function shadowState(objects) {
-    if (casting && casting.poses.length === objects.length && objects.every(({ mesh, position, yaw, scale, spin }, index) => {
+    if (casting && casting.poses.length === objects.length && objects.every(({ mesh, position, yaw, scale, spin, jointBase }, index) => {
       const pose = casting.poses[index];
-      return pose.mesh === mesh && pose.yaw === yaw && pose.scale === scale &&
+      return pose.mesh === mesh && pose.jointBase === jointBase && pose.yaw === yaw && pose.scale === scale &&
         (spin ? pose.spin && spin.every((value, i) => value === pose.spin[i]) : !pose.spin) &&
         pose.x === position[0] && pose.y === position[1] && pose.z === position[2];
     })) return casting;
-    const poses = objects.map(({ mesh, position: [x, y, z], yaw, scale, spin }) => ({ mesh, x, y, z, yaw, scale, spin: spin?.slice() }));
+    const poses = objects.map(({ mesh, position: [x, y, z], yaw, scale, spin, jointBase }) => ({ mesh, x, y, z, yaw, scale, jointBase, spin: spin?.slice() }));
     return casting = { poses, sun: [], lamps: undefined, veils: false };
   }
   const mirrors = object => object.mesh.some(part => part.mirror);
   let lensTexture;
   function render(scene) {
+    geometryBytes = 0;
+    skin = skins(scene.objects);
+    if (skin.joints) {
+      uploadSkins(skin);
+      scene = { ...scene, objects: skin.objects };
+    }
     if (scene.objects.some(object => object.instance)) {
       scene = { ...scene, objects: scene.objects.map(object => object.instance
         ? { ...object.instance, position: object.position, yaw: object.yaw, scale: object.scale, drift: object.drift } : object) };
@@ -1525,10 +1613,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.bindVertexArray(batch.vao);
         pointInstances(batch, 0, true);
       }
-      const components = poses.length * (batch.spinning ? 10 : 6);
+      const components = poses.length * ((batch.spinning ? 10 : 6) + +batch.skinned);
       const grow = batch.transforms.length < components;
       if (grow) batch.transforms = new Float32Array(components);
-      const changed = graphics.stageInstances(poses, batch.transforms, batch.spinning);
+      const changed = graphics.stageInstances(poses, batch.transforms, batch.spinning, batch.skinned);
       if (!grow && !changed) return;
       gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
       if (grow) gl.bufferData(gl.ARRAY_BUFFER, batch.transforms.byteLength, gl.STREAM_DRAW);
@@ -1540,19 +1628,19 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     // mesh with only some visible instances gets a compact transform list for its color pass.
     if (needsShadows) {
       for (const [mesh, poses] of Map.groupBy(objects, object => object.mesh)) {
-        const batch = geometry(mesh);
+        const batch = geometry(mesh, Boolean(poses[0].jointBase));
         upload(batch, poses);
         shadowBatches.push([batch, poses.length]);
       }
     }
     for (const [mesh, poses] of Map.groupBy(visible, object => object.mesh)) {
-      const batch = geometry(mesh);
+      const batch = geometry(mesh, Boolean(poses[0].jointBase));
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, independent: false, normalMap: false, maps: false, coat: false,
+    const used = { skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
@@ -2013,7 +2101,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.enable(gl.DEPTH_TEST);
       gl.useProgram(program);
     }
-    metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length,
+    metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length, geometryBytes,
+      ...(skin.joints && { actors: skin.actors, jointPoses: skin.poses, joints: skin.joints, jointBytes: skin.bytes }),
       culled: objects.length - visible.length, shadowCalls, shadowTriangles, shadowMaps, reusedShadowMaps, uploads, uploadedBytes };
     // Evict only after the pass. A scene with more than 64 meshes can still be using
     // the earliest VAOs right up to the last transparent draw.
@@ -2030,6 +2119,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     cache.clear();
     for (const texture of maps.values()) gl.deleteTexture(texture);
     maps.clear();
+    if (palette) gl.deleteTexture(palette);
     gl.deleteTexture(white);
     gl.deleteTexture(shine);
     for (const linked of programs) gl.deleteProgram(linked);

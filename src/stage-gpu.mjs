@@ -45,6 +45,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       { shaderLocation: 11, offset: 24, format: 'float32x4' },
     ],
   };
+  const skinPoseLayout = { arrayStride: 44, stepMode: 'instance',
+    attributes: [...poseLayout.attributes, { shaderLocation: 14, offset: 40, format: 'float32' }] };
   function vertexLayout(data) {
     const attributes = Array.from({ length: 5 }, (_, i) => ({ shaderLocation: i, offset: i * 12, format: 'float32x3' }));
     if (data.textured) attributes.push({ shaderLocation: 5, offset: 60, format: 'float32x2' });
@@ -52,6 +54,10 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     if (data.channelData) {
       const offset = data.tangentData ? 84 : 68;
       attributes.push({ shaderLocation: 7, offset, format: 'float32x4' }, { shaderLocation: 8, offset: offset + 16, format: 'float32x4' });
+    }
+    if (data.skinned) {
+      const offset = data.stride * 4 - 32;
+      attributes.push({ shaderLocation: 12, offset, format: 'float32x4' }, { shaderLocation: 13, offset: offset + 16, format: 'float32x4' });
     }
     return { arrayStride: data.stride * 4, attributes };
   }
@@ -67,7 +73,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
   const constant = (slot, buffer) => binding(slot, { buffer });
+  const paletteLayout = { binding: 16, visibility: V, buffer: { type: 'read-only-storage' } };
+  const skins = graphics.stageSkins();
+  let palette = device.createBuffer({ size: 48, usage: GPUBufferUsage.STORAGE });
   const frameBindings = [
+    paletteLayout,
     { binding: 0, visibility: V | F, buffer: {} },
     { binding: 1, visibility: F, texture: {} },
     { binding: 2, visibility: F, sampler: {} },
@@ -92,12 +102,27 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const skyLayout = device.createBindGroupLayout({ entries: frameBindings.filter(screenOnly) });
   const screenLayout = device.createPipelineLayout({ bindGroupLayouts: [skyLayout] });
   const depthLayout = device.createBindGroupLayout({ entries: [
+    paletteLayout,
     { binding: 0, visibility: V | F, buffer: {} }, { binding: 5, visibility: V | F, buffer: {} },
   ] });
   const depthPipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [depthLayout] });
-  const depthGroups = Array.from({ length: maxLampViews }, (_, i) => device.createBindGroup({ layout: depthLayout, entries: [
-    constant(0, camera), constant(5, buffer(new Uint32Array([i, 0, 0, 0]), uniform)),
+  const layers = Array.from({ length: maxLampViews }, (_, i) => buffer(new Uint32Array([i, 0, 0, 0]), uniform));
+  const depthBindings = () => layers.map(layer => device.createBindGroup({ layout: depthLayout, entries: [
+    constant(0, camera), constant(5, layer), constant(16, palette),
   ] }));
+  let depthGroups = depthBindings();
+  function uploadSkins({ joints, actors, poses, data, grow, first, last, bytes }) {
+    if (!joints) return;
+    Object.assign(stats, { joints, actors, jointPoses: poses, jointBytes: bytes });
+    if (grow) {
+      resident += data.byteLength - (palette.size === 48 ? 0 : palette.size);
+      palette.destroy();
+      palette = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      frameGroup = undefined;
+      depthGroups = depthBindings();
+    }
+    if (bytes) queue.writeBuffer(palette, first * 48, data, first * 12, (last - first) * 12);
+  }
   const reflective = device.createTexture({ size: [16, 16], format: 'rg16float', usage: upload });
   // The BRDF and HDR sky tables are nonnegative and bounded by 65504.
   function half(pixels) {
@@ -314,7 +339,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       binding(10, (refracted ?? reflective).createView()),
       binding(11, array(reflections ?? reflective)), constant(12, lens),
       binding(13, array(lampMaps.solid)), binding(14, array(lampMaps.panes ?? lampMaps.solid)),
-      binding(15, array(lampMaps.pass ?? clearVeil)),
+      binding(15, array(lampMaps.pass ?? clearVeil)), constant(16, palette),
     ];
     frameGroup = device.createBindGroup({ layout: mainLayout, entries });
     if (!skyGroup || currentSky !== sky) {
@@ -450,14 +475,14 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
-  function geometry(mesh, dynamic) {
+  function geometry(mesh, dynamic, skinned = false) {
     if (meshes.has(mesh)) {
       const entry = meshes.get(mesh);
       meshes.delete(mesh);
       meshes.set(mesh, entry);
       return entry;
     }
-    const data = graphics.stageGeometry(mesh, dynamic);
+    const data = graphics.stageGeometry(mesh, dynamic || skinned, skinned);
     const ranges = data.ranges.map(material);
     const vertices = buffer(data.vertices, GPUBufferUsage.VERTEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const indices = buffer(data.indices, GPUBufferUsage.INDEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
@@ -465,7 +490,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 496 + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
-      shape: { textured, tangentData, channelData, matte: !mesh.some(part => part.material),
+      shape: { textured, tangentData, channelData, skinned, matte: !mesh.some(part => part.material),
         faceted: !motion && !mesh.some(part => part.normals || part.smooth) },
       vertices, motion, revision: 0,
       indices,
@@ -494,23 +519,24 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   }
   function poses(entry, list, name) {
     let state = entry[name];
-    if (!state || list.length * 10 > state.values.length) {
+    const skinned = entry.shape.skinned, stride = skinned ? 11 : 10;
+    if (!state || list.length * stride > state.values.length) {
       if (state) {
         state.buffer.destroy();
         resident -= state.values.byteLength;
         entry.bytes -= state.values.byteLength;
       }
-      const values = new Float32Array(list.length * 10);
+      const values = new Float32Array(list.length * stride);
       const buffer = device.createBuffer({ size: values.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       entry[name] = state = { buffer, values, count: 0, version: 0 };
       entry.bytes += values.byteLength;
       resident += values.byteLength;
     }
-    if (graphics.stageInstances(list, state.values, true) || state.count !== list.length) {
+    if (graphics.stageInstances(list, state.values, true, skinned) || state.count !== list.length) {
       state.count = list.length;
       state.version = ++serial;
-      stats.poseBytes += state.count * 40;
-      queue.writeBuffer(state.buffer, 0, state.values, 0, state.count * 10);
+      stats.poseBytes += state.count * stride * 4;
+      queue.writeBuffer(state.buffer, 0, state.values, 0, state.count * stride);
     }
     return state;
   }
@@ -532,7 +558,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const { layout, shape, spinning } = entry;
     const vertexLight = Boolean(light && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), lamps, shadowed, localShadows, shadow, range?.mask, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
@@ -543,7 +569,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
         layout: veil ? range.veilPipeline : shadow ? depthPipelineLayout : range.pipeline,
-        vertex: { module, entryPoint: 'vs', buffers: [layout, poseLayout] },
+        vertex: { module, entryPoint: 'vs', buffers: [layout, shape.skinned ? skinPoseLayout : poseLayout] },
         ...((!shadow || veil || shadow === 'local') && { fragment: { module, entryPoint: cover ? 'cover' : 'fs',
           targets: shadow && !veil ? [] : [{ format: veil ? 'r8unorm' : raw ? hdr : format,
             ...(cover ? { writeMask: 0 } : pane ? { blend } : {}) }] } }),
@@ -630,6 +656,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
   }
 
+  let skinRevision = 0;
   function draw(scene) {
     if (disposed) throw new Error('WebGPU stage is closed.');
     if (failure) throw failure;
@@ -637,7 +664,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     if (reason) throw new Error(`The WebGPU stage does not yet support ${reason}.`);
     const { light } = scene;
     const times = new Map();
-    const objects = scene.objects.map(o => {
+    const skin = skins(scene.objects);
+    const objects = skin.objects.map(o => {
       const { position, scale, yaw, drift, waved, wave } = o;
       if (waved && waves?.accepts(waved, wave, yaw, graphics.lensCells) && (!times.has(waved) || times.get(waved) === wave)) {
         times.set(waved, wave);
@@ -648,6 +676,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     stats = { instances: objects.length, dispatches: 0, culled: 0, draws: 0, triangles: 0, compilations: 0,
       shadowDraws: 0, shadowTriangles: 0, shadowPasses: 0, reusedShadowMaps: 0,
       geometryBytes: 0, poseBytes: 0, imageBytes: 0 };
+    uploadSkins(skin);
+    skinRevision = skin.revision;
     resize(Boolean(light?.bloom));
     const basis = graphics.cameraBasis(scene.view);
     const surface = light && objects.find(mirrors);
@@ -705,7 +735,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
       let group = groups.get(object.mesh);
       if (!group) {
-        const entry = geometry(object.mesh, object.dynamic);
+        const entry = geometry(object.mesh, object.dynamic, Boolean(object.jointBase));
+        if (object.jointBase) entry.revision = skinRevision;
         if (entry.motion?.update(object.wave, stats)) entry.revision++;
         group = { entry, all: [], seen: [] };
         groups.set(object.mesh, group);

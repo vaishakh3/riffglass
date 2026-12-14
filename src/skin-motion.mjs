@@ -91,6 +91,7 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
 
   return (rest, { clip, seconds }, from) => {
     let result;
-    return { rest, clip, seconds, from, get pose() { return result ??= sample(rest, clip, seconds); } };
+    // A reflecting surface needs its moved positions to build the lens grid.
+    return { rest, clip, seconds, from, mirror: rest.some(part => part.mirror), get pose() { return result ??= sample(rest, clip, seconds); } };
   };
 }

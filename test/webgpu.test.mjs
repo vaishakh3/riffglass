@@ -64,7 +64,8 @@ test('WGSL stage variants compile for solid, vertex-lit, shaded, charted and sha
     { vertexLight: true, shadowed: true }, { imaged: true, raw: true, glass: true }, { glass: true }, { composite: true },
     { ...full, mirror: true }, { ...full, mirror: true, imaged: true, drift: true }, { ...full, capture: 'reflection', raw: true },
     { ...full, capture: 'below', raw: true, localShadows: true, filtered: true },
-    { ...full, shadow: 'local' }, { ...full, shadow: 'local', veil: true }, { maps: [false, true], mirror: true, drift: true },
+    { ...full, skinned: true }, { skinned: true, spinning: false }, { skinned: true, shadow: true },
+    { ...full, skinned: true, shadow: 'local', veil: true }, { ...full, shadow: 'local' }, { ...full, shadow: 'local', veil: true }, { maps: [false, true], mirror: true, drift: true },
     ...['first', 'half', 'horizontal', 'vertical'].map(bloomStep => ({ bloomStep })), full, { ...full, shadow: true }].map(stageWGSL));
   assert.deepEqual(errors, []);
 });

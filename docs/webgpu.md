@@ -47,6 +47,14 @@ With `.withBloom(strength, threshold)`, the stage first draws to a half-float ta
 
 A level mirror adds a reflected camera pass. Clear water adds a second view for submerged objects. These passes keep one half-float sample per pixel and clip on opposite sides of the surface. They share the first mirror object's level, skip other mirror objects and use the same wave curvature as the software renderer. The main view uses both layers to bend the image and glint in the sunlight. Drifting normals follow the simulation time even when frames are rendered out of order.
 
+### Animated characters
+
+Both WebGPU and WebGL2 skin meshes from [`object3d(...).playing(...)`](examples/arm.rg) in their vertex shaders. The browser receives each rest mesh once and uses up to four weighted joints per corner. Normals and tangents rotate with the skin. Different clip times can share a draw. Instances at the same time can share a palette. The renderer uses the transformed extents of each joint’s points for culling, including a limb that reaches into frame from outside. It updates shadow maps even for motion outside the camera view.
+
+The packed buffer uses 48 bytes per joint, at most 3 MiB for 256 different poses with 256 joints each. The renderer uploads the range from the first changed joint through the last. The frame counters `actors`, `jointPoses`, `joints`, `jointBytes` and `geometryBytes` distinguish a moving pose from a mesh upload. Software, path tracing and mesh exports can request the actual bent triangles. A character that is itself a reflecting surface also uses CPU deformation to find the shape of the surface.
+
+In the [animated stage test](../test/skin-stage.test.mjs), three sleeves with two clip times took one color draw together. The floor took one more. The first six joints used 288 bytes. The next frame uploaded 240 joint bytes and zero geometry bytes. Repeating that frame required neither upload and reused the sun and spot maps. At 194 × 146 on Chromium 159 with SwiftShader, single-sample frames differed from software by at most 0.332/255 in mean RGB across interactive and offline captures. A four-weight fixture crosses WebGL's 256-joint row boundary and repeats the comparison after a buffer resize.
+
 ### Simulating water
 
 The WebGPU renderer can deform horizontal sheets directly in a vertex buffer. It uploads each distinct corner once. Matching positions with different UVs, colors or normals stay separate. Gerstner waves and spreading rings use the authored time. For `.stepped()`, two grids carry the latest height and its predecessor. One compute dispatch advances the whole pool by one time step. The GPU and [software solver](../src/waves.mjs) share the time grid, the pulse schedule and the rule for a drop on a step boundary. Wakes can follow a recorded path. A splash balances the displaced volume across the pool.
@@ -64,7 +72,7 @@ Glass bends rays through a slab of the specified thickness. All panes sample one
 During capture, the renderer resolves into its own RGBA texture and copies padded rows to a mapped buffer before exposing the pixels to the shutter and caption compositor. The game presents straight to the browser canvas. A comparison must include the cost of readback on both sides or on neither.
 
 ```sh
-RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_WEBGPU_TEST=1 node --test test/webgpu.test.mjs
+RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_WEBGPU_TEST=1 node --test test/webgpu.test.mjs test/skin-stage.test.mjs
 ```
 
 The [conformance tests](../test/webgpu.test.mjs) compare complete frames, check shadow invalidation and resource reuse, damage and recover a frame, and destroy a running player's device. On Chromium 159 with SwiftShader, six single-sample pictures had mean absolute RGB differences of 0.014–0.279 on the 0–255 scale against software. A five-map 4× MSAA picture measured 0.645 against single-sample software. The four-sample shutter with a four-point lens and 2× spatial sampling measured 0.119. In the [glass tests](../test/glass.test.mjs), eight views including a mirrored floor measured at most 0.23 at pixel centers and 1.26 with 4× MSAA against software at matching sample positions. See the [courtyard comparison](benchmarks/README.md#webgpu-courtyard) for completed-frame timings against Three.js. These are software-adapter picture tests. Hardware timing and browser coverage require separate runs.

@@ -1,7 +1,8 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, maps = [], field = '', shadow = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -30,7 +31,29 @@ struct Corner {
   @location(9) origin: vec3f,
   @location(10) yawScale: vec3f,
   @location(11) spin: vec4f,
+  ${skinned ? '@location(12) joints: vec4f, @location(13) weights: vec4f, @location(14) base: f32,' : ''}
 }
+${skinned ? `
+// Each mat3x4 holds three affine rows. A row vector on the left
+// performs the three dot products without a transpose.
+@group(0) @binding(16) var<storage, read> palette: array<mat3x4f>;
+fn direction(m: mat3x4f, source: vec3f) -> vec3f {
+  let turned = vec4f(source, 0.0) * m;
+  return select(source, normalize(turned), dot(turned, turned) > 1e-14);
+}
+fn deform(c: Corner) -> Corner {
+  let j = vec4u(c.joints) + vec4u(u32(c.base) - 1u);
+  var w = palette[j.x] * c.weights.x;
+  if (c.weights.y > 0.0) { w += palette[j.y] * c.weights.y; }
+  if (c.weights.z > 0.0) { w += palette[j.z] * c.weights.z; }
+  if (c.weights.w > 0.0) { w += palette[j.w] * c.weights.w; }
+  var v = c;
+  v.position = vec4f(c.position, 1.0) * w;
+  v.normal = direction(w, c.normal);
+  ${tangentData ? 'v.tangent = vec4f(direction(w, c.tangent.xyz), c.tangent.w);' : ''}
+  return v;
+}
+` : ''}
 fn rotate(q: vec4f, r: vec3f, p: vec3f) -> vec3f {
   let local = ${spinning ? 'p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p)' : 'p'};
   return vec3f(r.x * local.x + r.y * local.z, local.y, r.x * local.z - r.y * local.x);
@@ -75,7 +98,8 @@ fn bloom(@builtin(global_invocation_id) id: vec3u) {
 @group(1) @binding(0) var<uniform> surface: Passage;` : '';
   if (shadow === 'local') return common + pane + `
 @group(0) @binding(5) var<uniform> layer: vec4u;
-@vertex fn vs(v: Corner) -> @builtin(position) vec4f {
+@vertex fn vs(corner: Corner) -> @builtin(position) vec4f {
+  ${prepare}
   let view = frame.views[layer.x];
   let delta = placed(v) - view.eye.xyz;
   let xy = vec2f(dot(delta, view.right.xyz), -dot(delta, view.up.xyz)) / view.eye.w;
@@ -98,7 +122,8 @@ struct Occluder {
 `;
   if (shadow) return common + pane + `
 @group(0) @binding(5) var<uniform> layer: vec4u;
-@vertex fn vs(v: Corner) -> @builtin(position) vec4f {
+@vertex fn vs(corner: Corner) -> @builtin(position) vec4f {
+  ${prepare}
   let area = frame.area[layer.x];
   let delta = placed(v) - area.xyz;
   let xy = vec2f(dot(delta, frame.lightX.xyz), -dot(delta, frame.lightY.xyz)) / area.w;
@@ -398,7 +423,8 @@ struct Flat {
   @location(1) depth: f32,
   ${shadowed ? '@location(2) @interpolate(flat) direct: vec3f, @location(3) @interpolate(perspective, centroid) sun: vec3f,' : ''}
 }
-@vertex fn vs(v: Corner) -> Flat {
+@vertex fn vs(corner: Corner) -> Flat {
+  ${prepare}
   var o: Flat;
   let point = placed(v);
   let n = rotate(v.spin, v.yawScale, v.normal);
@@ -598,7 +624,8 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
   }
   return 1.0;
 }
-@vertex fn vs(v: Corner) -> Varying {
+@vertex fn vs(corner: Corner) -> Varying {
+  ${prepare}
   var o: Varying;
   o.point = placed(v);
   o.covered = o.point;

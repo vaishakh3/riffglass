@@ -375,8 +375,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       }
     }
     const magnitude = Math.max(1, Math.abs(eye[0]), Math.abs(eye[1]), Math.abs(eye[2]));
-    return ({ mesh, position, yaw, scale, spin }) => {
-      const { center, half } = volume(mesh);
+    return ({ mesh, position, yaw, scale, spin, skinBox }) => {
+      const { center, half } = skinBox ?? volume(mesh);
       const angle = yaw * Math.PI / 180;
       const c = Math.cos(angle), s = Math.sin(angle);
       if (spin) {
@@ -1274,14 +1274,112 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     return vertices.subarray(0, used * stride);
   }
 
-  function stageGeometry(mesh, indexed = false) {
+  // Every weighted point lies in the convex hull of the transformed
+  // joint boxes. Their union gives a conservative bound without skinning
+  // vertices on the CPU, even with translated joints and negative scale.
+  const jointBoxes = new WeakMap(), poseBoxes = new WeakMap();
+  function skinBounds(pose) {
+    if (poseBoxes.has(pose)) return poseBoxes.get(pose);
+    const { geometry, transforms } = pose;
+    let boxes = jointBoxes.get(geometry);
+    if (!boxes) {
+      boxes = [];
+      for (const part of geometry) for (const [f, face] of faces(part).entries()) {
+        for (const [i, point] of face.points.entries()) for (const [j, weight] of part.bind[f][i]) {
+          if (!weight) continue;
+          const box = boxes[j] ??= [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+          for (let axis = 0; axis < 3; axis++) {
+            box[axis] = Math.min(box[axis], point[axis]);
+            box[axis + 3] = Math.max(box[axis + 3], point[axis]);
+          }
+        }
+      }
+      jointBoxes.set(geometry, boxes);
+    }
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    boxes.forEach((box, joint) => {
+      const [r, t] = transforms[joint];
+      for (let axis = 0; axis < 3; axis++) {
+        let min = t[axis], max = min;
+        for (let i = 0; i < 3; i++) {
+          const scale = r[axis * 3 + i], a = box[i] * scale, b = box[i + 3] * scale;
+          min += Math.min(a, b);
+          max += Math.max(a, b);
+        }
+        low[axis] = Math.min(low[axis], min);
+        high[axis] = Math.max(high[axis], max);
+      }
+    });
+    const center = low.map((value, i) => (value + high[i]) * 0.5);
+    const half = low.map((value, i) => (high[i] - value) * 0.5);
+    const reach = Math.hypot(...half.map((radius, i) => radius + Math.abs(center[i])));
+    const result = { center, half, reach };
+    poseBoxes.set(pose, result);
+    return result;
+  }
+
+  // One affine palette for the complete stage, including mirrors, shadow
+  // maps and transparent objects. The per-instance offset survives culling
+  // and reordering. Repeated actors at the same clip time share their rows.
+  function stageSkins() {
+    let data = new Float32Array(), revision = 0;
+    return objects => {
+      if (!objects.some(object => object.actor)) return { objects, joints: 0 };
+      const offsets = new Map();
+      let joints = 0, actors = 0;
+      const placed = objects.map(object => {
+        const pose = !object.actor?.mirror && object.actor?.pose;
+        if (!pose) return object;
+        actors++;
+        if (!offsets.has(pose)) {
+          offsets.set(pose, joints);
+          joints += pose.transforms.length;
+        }
+        const { position, yaw, scale } = object;
+        return { mesh: pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
+          skinBox: skinBounds(pose), jointBase: offsets.get(pose) + 1 };
+      });
+      // 256 actors × 256 joints × three vec4s = 3 MiB. WebGL stores one
+      // row per 256 joints. WebGPU reads the same data as a storage buffer.
+      if (joints > 65536) throw new Error('Too many joint transforms in the stage.');
+      const grow = data.length < joints * 12;
+      if (grow) data = new Float32Array(12 * Math.max(256, 2 ** Math.ceil(Math.log2(joints))));
+      let first = grow ? 0 : joints, last = grow ? joints : 0;
+      for (const [pose, offset] of offsets) {
+        let joint = offset;
+        for (const [r, t] of pose.transforms) {
+          let at = joint * 12, changed = false;
+          for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+            const x = Math.fround(col === 3 ? t[row] : r[row * 3 + col]);
+            if (!Number.isFinite(x)) throw new Error('The joint transform is outside the renderer range.');
+            if (x !== data[at]) {
+              data[at] = x;
+              changed = true;
+            }
+            at++;
+          }
+          if (changed) {
+            first = Math.min(first, joint);
+            last = joint + 1;
+          }
+          joint++;
+        }
+      }
+      if (grow) last = joints;
+      if (last > first) revision++;
+      return { objects: placed, actors, poses: offsets.size, joints, data, first, last, grow, revision,
+        bytes: Math.max(0, last - first) * 48 };
+    };
+  }
+
+  function stageGeometry(mesh, indexed = false, skinned = false) {
     const vertices = [];
     const indices = [];
     const ranges = [];
     const textured = mesh.some(part => part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
     const tangentData = textured && mesh.some(part => part.normalMap && part.tangents);
     const channelData = textured && mesh.some(part => part.placements);
-    const stride = (textured ? 17 : 15) + (tangentData ? 4 : 0) + (channelData ? 8 : 0);
+    const stride = (textured ? 17 : 15) + (tangentData ? 4 : 0) + (channelData ? 8 : 0) + (skinned ? 8 : 0);
     // Solid parts come first, so that one draw of the first `solid` indices leaves the see-through ones out.
     let solid = 0;
     for (const part of [...mesh.filter(part => !pane(part)), ...mesh.filter(pane)]) {
@@ -1297,7 +1395,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
         range.opacity = opacity;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
       }
+      let faceIndex = 0;
       for (const face of faces(part)) {
+        const binding = skinned && part.bind[faceIndex++];
         const start = vertices.length / stride;
         const codes = rgba(face.color).slice(0, 3);
         const tint = codes.map(value => value / 255);
@@ -1310,6 +1410,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
           if (textured) vertices.push(...(face.uvs?.[index] ?? [0, 0]));
           if (tangentData) vertices.push(...(face.tangents?.[index] ?? [0, 0, 0, 0]));
           if (channelData) for (const name of detailMaps) vertices.push(...(face.channels?.[name]?.[index] ?? [0, 0]));
+          if (skinned) {
+            const links = binding[index];
+            for (let i = 0; i < 4; i++) vertices.push(links[i]?.[0] ?? 0);
+            for (let i = 0; i < 4; i++) vertices.push(links[i]?.[1] ?? 0);
+          }
         }
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
       }
@@ -1319,15 +1424,20 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
     const packed = Float32Array.from(vertices);
     const order = Uint32Array.from(indices);
     return { vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
-      ...(tangentData && { tangentData }), ...(channelData && { channelData }), solid };
+      ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid };
   }
 
-  function stageInstances(objects, buffer, spinning = false) {
+  function stageInstances(objects, buffer, spinning = false, skinned = false) {
     let changed = false;
     for (let index = 0; index < objects.length; index++) {
       const { position, yaw, scale } = objects[index];
       const angle = yaw * Math.PI / 180;
-      const offset = index * (spinning ? 10 : 6);
+      const sizeOfPose = spinning ? 10 : 6;
+      const offset = index * (sizeOfPose + +skinned);
+      if (skinned && buffer[offset + sizeOfPose] !== objects[index].jointBase) {
+        buffer[offset + sizeOfPose] = objects[index].jointBase;
+        changed = true;
+      }
       if (spinning) {
         const spin = objects[index].spin;
         for (let i = 0; i < 4; i++) {
@@ -2115,13 +2225,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   function shadowFrame(scene) {
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
-    for (const { mesh, position, scale } of scene.objects) {
-      if (!extents.has(mesh)) {
+    for (const { mesh, position, scale, skinBox, actor } of scene.objects) {
+      const skin = skinBox ?? (actor?.pose && skinBounds(actor.pose));
+      if (!skin && !extents.has(mesh)) {
         let reach = 0;
         for (const part of mesh) for (const face of faces(part)) for (const corner of face.points) reach = Math.max(reach, Math.hypot(...corner));
         extents.set(mesh, reach);
       }
-      const reach = extents.get(mesh) * scale;
+      const reach = (skin?.reach ?? extents.get(mesh)) * scale;
       for (let axis = 0; axis < 3; axis++) {
         low[axis] = Math.min(low[axis], position[axis] - reach);
         high[axis] = Math.max(high[axis], position[axis] + reach);
@@ -2940,6 +3051,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
