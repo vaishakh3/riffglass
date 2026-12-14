@@ -64,7 +64,10 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return { arrayStride: data.stride * 4, attributes };
   }
   function buffer(data, usage) {
-    const result = device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true });
+    // Mapped allocations need whole words, including an odd triangle
+    // count with 16-bit indices. The extra half-word is never drawn.
+    const size = Math.ceil(data.byteLength / 4) * 4;
+    const result = device.createBuffer({ size, usage, mappedAtCreation: true });
     new data.constructor(result.getMappedRange()).set(data);
     result.unmap();
     return result;
@@ -564,13 +567,13 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       meshes.set(mesh, entry);
       return entry;
     }
-    const data = skinned ? graphics.skinBuffers(mesh) : graphics.stageGeometry(mesh, dynamic);
+    const data = graphics.drawBuffers(mesh, skinned, dynamic);
     const compact = Boolean(data.paint);
     const ranges = data.ranges.map(range => material(range, data.paint));
     const vertices = buffer(data.vertices, GPUBufferUsage.VERTEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const indices = buffer(data.indices, GPUBufferUsage.INDEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
-    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * (compact ? 544 : 496) +
+    const bytes = vertices.size + indices.size + ranges.length * (compact ? 544 : 496) +
       ranges.reduce((bytes, range) => bytes + (range.iridescent ? 16 : 0), 0) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const panes = ranges.filter(range => range.pane);
@@ -582,7 +585,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         matte: !mesh.some(part => part.material),
         faceted: !motion && !skinned && !mesh.some(part => part.normals || part.smooth) },
       vertices, motion, revision: 0,
-      indices,
+      indices, indexFormat: data.indices.BYTES_PER_ELEMENT === 2 ? 'uint16' : 'uint32',
       layout: vertexLayout(data), count: data.indices.length,
     };
     stats.geometryBytes += bytes;
@@ -749,7 +752,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   function bindMesh(pass, entry, instances) {
     pass.setVertexBuffer(0, entry.vertices);
     pass.setVertexBuffer(1, instances.buffer);
-    pass.setIndexBuffer(entry.indices, 'uint32');
+    pass.setIndexBuffer(entry.indices, entry.indexFormat);
   }
 
   function shadowPass(encoder, groups, light, maps, i, kind, key, include) {

@@ -161,14 +161,13 @@ export function packGameAssets(core, textures, meshes, deflate) {
     graphics ??= createGraphics();
     const geometry = core.prepareSkin(mesh);
     const { vertices, indices, paint, ranges, ...layout } = graphics.skinBuffers(geometry);
-    const short = vertices.length / layout.stride <= 65_536;
-    const order = short ? Uint16Array.from(indices) : indices;
-    const size = vertices.byteLength + order.byteLength;
+    const short = indices.BYTES_PER_ELEMENT === 2;
+    const size = vertices.byteLength + indices.byteLength;
     if (size > remaining) continue;
     remaining -= size;
     // Encode joint IDs as raw bytes, even if their bit pattern is a NaN.
     const bytes = array => encodeBytes(new Uint8Array(array.buffer, array.byteOffset, array.byteLength));
-    draws.push([key, { ...layout, short, vertices: bytes(vertices), indices: bytes(order),
+    draws.push([key, { ...layout, short, vertices: bytes(vertices), indices: bytes(indices),
       boxes: graphics.skinBoxes(geometry),
       paint: paint && Object.fromEntries(Object.entries(paint).map(([name, value]) => [name, [...value]])),
       ranges: ranges.map(source => {
@@ -217,7 +216,7 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
       }
       buffers.vertices = new Float32Array(assetBytes(vertices).buffer);
       const order = assetBytes(indices).buffer;
-      buffers.indices = short ? Uint32Array.from(new Uint16Array(order)) : new Uint32Array(order);
+      buffers.indices = short ? new Uint16Array(order) : new Uint32Array(order);
       // Unposed and animated instances need separate GPU cache keys.
       const mesh = bank.get(key), drawMesh = mesh.slice();
       Object.defineProperty(drawMesh, 'skinBuffers', { value: buffers });

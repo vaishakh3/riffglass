@@ -49,6 +49,7 @@
     "verify:tidemark": "node benchmarks/tidemark-play.mjs",
     "benchmark:session": "node benchmarks/game-session.mjs",
     "benchmark:memory": "node benchmarks/delivery-memory.mjs",
+    "benchmark:buffers": "node benchmarks/geometry-buffers.mjs",
     "benchmark:stages": "node benchmarks/stages.mjs",
     "benchmark:startup": "node benchmarks/startup.mjs",
     "benchmark:studio-controls": "node benchmarks/studio-controls.mjs"

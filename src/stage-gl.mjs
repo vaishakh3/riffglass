@@ -1667,7 +1667,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       cache.set(mesh, value);
       return value;
     }
-    const data = skinned ? graphics.skinBuffers(mesh) : graphics.stageGeometry(mesh);
+    const data = graphics.drawBuffers(mesh, skinned);
     const { vertices: packed, indices, stride, textured, tangentData, channelData, solid, paint } = data;
     const ranges = paint ? data.ranges.map(range => ({ ...range, paint })) : data.ranges;
     geometryBytes += packed.byteLength + indices.byteLength;
@@ -1710,7 +1710,9 @@ ${graphics.thinFilm.shader('glsl')}`);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     pointInstances({ instances, skinned }, 0, true);
-    const result = { vao, vertices, index, instances, ranges, solid: data.shadowSolid ?? solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
+    const indexBytes = indices.BYTES_PER_ELEMENT;
+    const indexType = indexBytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+    const result = { vao, vertices, index, indexBytes, indexType, instances, ranges, solid: data.shadowSolid ?? solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
       rigid: data.rigid, axes: data.morphAxes, groups: data.morphGroups,
       vertexColors: Boolean(data.vertexColors),
       dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
@@ -1985,7 +1987,7 @@ ${graphics.thinFilm.shader('glsl')}`);
         upload(batch, poses);
         gl.bindVertexArray(batch.vao);
         if (from) pointInstances(batch, from);
-        gl.drawElementsInstanced(gl.TRIANGLES, batch.solid, gl.UNSIGNED_INT, 0, count);
+        gl.drawElementsInstanced(gl.TRIANGLES, batch.solid, batch.indexType, 0, count);
         if (from) pointInstances(batch, 0);
         shadowTriangles += count * batch.solid / 3;
         calls++;
@@ -2004,7 +2006,7 @@ ${graphics.thinFilm.shader('glsl')}`);
             bound = true;
           }
           gl.uniform1f(names.pass, 1 - (range.shadowOpacity ?? range.opacity));
-          gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
+          gl.drawElementsInstanced(gl.TRIANGLES, range.count, batch.indexType, range.offset * batch.indexBytes, count);
           shadowTriangles += count * range.count / 3;
           drawn++;
         }
@@ -2276,13 +2278,13 @@ ${graphics.thinFilm.shader('glsl')}`);
       else gl.enable(gl.CULL_FACE);
       openFaces = both;
     }
-    for (const [{ vao, ranges }, count] of batches) {
+    for (const [{ vao, ranges, indexType, indexBytes }, count] of batches) {
       gl.bindVertexArray(vao);
       for (const range of ranges) {
         if (range.opacity) continue;
         if (used.doubleSided) drawSides(range);
         prepare(range);
-        gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
+        gl.drawElementsInstanced(gl.TRIANGLES, range.count, indexType, range.offset * indexBytes, count);
         triangles += range.count / 3 * count;
         calls++;
       }
@@ -2342,7 +2344,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       let [current, prepared] = [];
       for (const object of panes) {
         const batch = batchOf.get(object.mesh);
-        const [{ vao, ranges }, , poses] = batch;
+        const [{ vao, ranges, indexType, indexBytes }, , poses] = batch;
         if (batch !== current) {
           if (current) pointInstances(current[0], 0);
           gl.bindVertexArray(vao);
@@ -2356,14 +2358,14 @@ ${graphics.thinFilm.shader('glsl')}`);
         gl.uniform1f(uniforms.opacity, 0);
         for (const { range, count } of current.depthSpans) {
           if (used.doubleSided) drawSides(range);
-          gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, range.offset * 4, 1);
+          gl.drawElementsInstanced(gl.TRIANGLES, count, indexType, range.offset * indexBytes, 1);
           calls++;
         }
         for (const range of seen) {
           if (used.doubleSided) drawSides(range);
           if (range !== prepared) prepare(prepared = range);
           else gl.uniform1f(uniforms.opacity, opacityOf(range));
-          gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, 1);
+          gl.drawElementsInstanced(gl.TRIANGLES, range.count, indexType, range.offset * indexBytes, 1);
           triangles += range.count / 3;
           calls++;
         }

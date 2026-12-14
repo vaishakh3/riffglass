@@ -1753,8 +1753,21 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return { ...data, vertices, stride: width, ...(paint && { paint }), ...(rigid && { rigid }) };
   }
 
+  // Use one vertex for corners with identical attributes. The wave
+  // solver reads uint32 storage. WebGL2 reserves 0xffff for primitive
+  // restart, so index 65535 must remain a full word on that path.
+  function narrow(data) {
+    const Order = data.vertices.length / data.stride <= 65_535 ? Uint16Array : Uint32Array;
+    return data.indices instanceof Order ? data : { ...data, indices: new Order(data.indices) };
+  }
+  function drawBuffers(mesh, skinned, dynamic = false) {
+    if (skinned) return skinBuffers(mesh);
+    const data = stageGeometry(mesh, true);
+    return dynamic ? data : narrow(data);
+  }
+
   function skinBuffers(mesh) {
-    return mesh.skinBuffers ?? compactSkin(stageGeometry(mesh, true, true));
+    return narrow(mesh.skinBuffers ?? compactSkin(stageGeometry(mesh, true, true)));
   }
 
   function stageInstances(objects, buffer, spinning = false, skinned = false) {
@@ -3586,6 +3599,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

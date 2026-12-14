@@ -91,3 +91,21 @@ test('pose reports retain all six paired runs and independent checks of bounds a
     }
   }
 });
+
+
+test('geometry payloads fit the recorded vertex counts and use six bytes per triangle', () => {
+  const rows = JSON.parse(readFileSync(new URL('../docs/benchmarks/geometry-buffers.json', import.meta.url)));
+  assert.deepEqual(rows.map(row => row.film), ['Vesper', 'Counterlight', 'Homewater', 'FirstLight']);
+  for (const { instances, meshes, short, triangles, expandedSHA256, previous, current } of rows) {
+    assert.ok(instances >= meshes && meshes > 0 && meshes === short);
+    assert.match(expandedSHA256, /^[0-9a-f]{64}$/);
+    assert.ok(triangles > 0 && current.vertices <= previous.vertices);
+    assert.equal(previous.indexBytes, 12 * triangles);
+    assert.equal(current.indexBytes, 6 * triangles);
+    for (const result of [previous, current]) {
+      assert.ok(result.vertexBytes >= 12 * result.vertices && result.vertices > 0);
+      assert.equal(result.bytes, result.vertexBytes + result.indexBytes);
+    }
+    assert.ok(current.bytes < previous.bytes);
+  }
+});

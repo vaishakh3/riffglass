@@ -18,6 +18,28 @@ npm run benchmark -- --view chase --size 1920x1080 --output /tmp/rover-rally-108
 
 Pass `--chrome /path/to/chrome` to try the same browser build as the published run. Pass `--smoke` for a shorter correctness check. `--swiftshader` enables a software WebGL adapter for machines without hardware acceleration. The report records the actual adapter and whether GPU timing was available.
 
+## Vertex and index memory
+
+Both browser renderers reuse corners with identical attributes and use 16-bit
+indices when every vertex fits below the WebGL2 restart value. WebGPU keeps
+32-bit indices for its wave solver. This leaves UV seams, hard edges, paint,
+normals and rig influences intact.
+
+| Film and time | Instances | Meshes | Bytes before | Bytes now | Saved |
+|---|---:|---:|---:|---:|---:|
+| Vesper · 2.75 s | 230 | 8 | 3,078,720 | 1,208,488 | 60.7% |
+| Counterlight · 5 s | 8 | 8 | 10,806,880 | 6,777,368 | 37.3% |
+| Homewater · 4 s | 241 | 14 | 12,902,896 | 4,759,480 | 63.1% |
+| FirstLight · 8 s | 177 | 37 | 14,996,784 | 3,676,356 | 75.5% |
+
+Run `npm run benchmark:buffers` to [reproduce the counts](geometry-buffers.json).
+The script samples each timeline and counts unpadded vertex and index data once
+per distinct mesh before culling. It reconstructs the layout at `a193f5a`,
+which already shared skinned and morph vertices, and checks the expanded
+attribute words, triangle order, material ranges and shadow ranges for exact
+equality. These counts exclude textures, poses, uniforms, driver allocations
+and instance data. See [stage timings](stages.md) for time per frame.
+
 ## Sampling a school of animated characters
 
 [Pelagic](../examples/pelagic/README.md) exports an original 5.8 m reef manta as a 1,452-triangle game asset and an 11,296-triangle close-up asset. The [model](../examples/pelagic/manta.rg) defines the geometry, weights, markings and skeleton in Riffglass.

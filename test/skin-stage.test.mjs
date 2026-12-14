@@ -33,6 +33,14 @@ const set = scene3d([
 ], eye, "#231d29").lit(point3(2m, 3m, 1m), sunStrength = 2.8).withShadows()
     .withSpot(point3(-2m, 3m, 1m), point3(0m, 1m, 0m), "#ffc9aa", 10, 7m, shadows = 0.75)
     .graded(0.85, "aces")
+const shell = merge([
+    sphere(0.57m, 26).smooth().paint("#33b3bc").material(0.09, 0.43),
+    box(1.45m, 1.05m, 0.04m).at(0m, 0.13m, 0.63m).paint("#e58932").opacity(0.41),
+    box(0.5m, 1.15m, 0.05m).at(0.48m, -0.1m, 0.78m).paint("#743889").opacity(0.64).doubleSided()
+])
+const compact = scene3d([object3d("shell", shell, point3(0m, 0.7m, 0m)), floor], eye, "#274872")
+    .lit(point3(2m, 3m, 1m), sunStrength = 2.8).withShadows()
+    .withSpot(point3(-2m, 3m, 1m), point3(0m, 1m, 0m), "#ffc9aa", 10, 7m, shadows = 0.75)
 const face = ${voice.replace('.withShapeClip', '.morphNormals().withShapeClip')}
 const fin = box(0.7m, 0.6m, 0.12m).paint("#6dced4").material(0.25, 0.45)
 const flexible = fin.withShape("fold", fin.rotate(20deg, 76deg, 14deg)).morphNormals()
@@ -61,6 +69,25 @@ function study() {
   const evaluator = core.createEvaluator([...declarations]);
   return (time, id = 'set') => core.sampleScene(evaluator.evaluate('test.rg#' + id), core.decimal(time));
 }
+
+test('narrow indices reserve WebGL primitive restart and leave simulation storage uint32', () => {
+  const mesh = study()(0).objects.at(-1).mesh;
+  const ordinary = graphics.drawBuffers(mesh, false);
+  const simulated = graphics.drawBuffers(mesh, false, true);
+  assert.ok(ordinary.indices instanceof Uint16Array);
+  assert.ok(simulated.indices instanceof Uint32Array);
+  assert.deepEqual(ordinary.vertices, simulated.vertices);
+  assert.deepEqual(Uint32Array.from(ordinary.indices), simulated.indices);
+  // The same count of index elements can address incompatible vertex ranges.
+  for (const [count, expected] of [[65535, Uint16Array], [65536, Uint32Array], [65537, Uint32Array]]) {
+    const stride = 6, vertices = new Float32Array(count * stride);
+    const indices = Uint32Array.of(2, 1, count - 1);
+    const buffer = graphics.drawBuffers({ skinBuffers: { stride, vertices, indices } }, true);
+    assert.ok(buffer.indices instanceof expected);
+    assert.deepEqual(Uint32Array.from(buffer.indices), indices);
+    assert.equal(buffer.vertices, vertices);
+  }
+});
 
 test('posed bounds follow a reaching limb and shared clips use only changed joint rows', () => {
   const get = study(), pack = graphics.stageSkins();
@@ -152,6 +179,7 @@ async function stagePage(t, backend) {
     const canvas = document.querySelector("canvas");
     const createMorphTargets = ${createMorphTargets};
     const graphics = (${createGraphics})(undefined, undefined, undefined, (${createFields})());
+    window.testGraphics = graphics;
     window.renderer = ${factory};
     window.photo = async (renderer, scene) => {
       let stats;
@@ -169,6 +197,42 @@ async function stagePage(t, backend) {
 }
 
 for (const backend of ['webgl', 'webgpu']) {
+  test(backend + ' shares identical corners and respects 16-bit offsets in opaque and transparent shadow passes',
+    { skip: !chrome, timeout: 120000 }, async t => {
+      const page = await stagePage(t, backend);
+      if (!page) return;
+      const scene = study()(0, 'compact');
+      const photos = await page.evaluate(async scene => {
+        const renderer = await window.renderer;
+        const graphics = window.testGraphics;
+        const compact = graphics.drawBuffers;
+        // An odd number of indices needs padding at mapped WebGPU buffer creation.
+        const part = scene.objects[0].mesh[0];
+        scene.objects[0].mesh.unshift({
+          kind: 'solid', size: [0.8, 0.8, 0.01], color: '#a32c41', center: [0, 0, 0],
+          polygons: [[[-0.4, 0, 0], [0.4, 0, 0], [0, 0.8, 0]]], material: part.material,
+        });
+        const observed = [];
+        graphics.drawBuffers = (...args) => {
+          const data = compact(...args);
+          observed.push([data.indices.BYTES_PER_ELEMENT, data.indices.length]);
+          return data;
+        };
+        const a = await window.photo(renderer, scene);
+        graphics.drawBuffers = mesh => graphics.stageGeometry(mesh);
+        const b = await window.photo(renderer, structuredClone(scene));
+        renderer.dispose();
+        return { a, b, observed };
+      }, scene);
+      const { a, b, observed } = photos;
+      assert.ok(observed.some(([size, length]) => size === 2 && length % 2));
+      assert.ok(a.stats.geometryBytes < b.stats.geometryBytes);
+      assert.equal(a.stats.triangles, b.stats.triangles);
+      assert.ok(a.stats.triangles > 500);
+      assert.equal(a.png, b.png);
+      t.diagnostic(`${a.stats.geometryBytes} vs ${b.stats.geometryBytes} bytes`);
+    });
+
   test(backend + ' shares target buffers, applies weights before joints and refreshes both shadows', { skip: !chrome, timeout: 120000 }, async t => {
     const page = await stagePage(t, backend);
     if (!page) return;

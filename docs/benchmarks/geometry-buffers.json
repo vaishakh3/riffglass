@@ -1,0 +1,86 @@
+[
+  {
+    "film": "Vesper",
+    "seconds": 2.75,
+    "instances": 230,
+    "meshes": 8,
+    "short": 8,
+    "triangles": 22796,
+    "expandedSHA256": "4aeb4c4760d4fb742878763a9be0204b136562ab0b7d1d7239694f032ce22b69",
+    "previous": {
+      "vertices": 47110,
+      "vertexBytes": 2805168,
+      "indexBytes": 273552,
+      "bytes": 3078720
+    },
+    "current": {
+      "vertices": 21198,
+      "vertexBytes": 1071712,
+      "indexBytes": 136776,
+      "bytes": 1208488
+    }
+  },
+  {
+    "film": "Counterlight",
+    "seconds": 5,
+    "instances": 8,
+    "meshes": 8,
+    "short": 8,
+    "triangles": 88734,
+    "expandedSHA256": "add3c0896a47e788098b52665fa15f3a9dc3edc9ac3bd0e573a753b924f5c07d",
+    "previous": {
+      "vertices": 129574,
+      "vertexBytes": 9742072,
+      "indexBytes": 1064808,
+      "bytes": 10806880
+    },
+    "current": {
+      "vertices": 74545,
+      "vertexBytes": 6244964,
+      "indexBytes": 532404,
+      "bytes": 6777368
+    }
+  },
+  {
+    "film": "Homewater",
+    "seconds": 4,
+    "instances": 241,
+    "meshes": 14,
+    "short": 14,
+    "triangles": 71968,
+    "expandedSHA256": "3de73bd8805e91b334aa185c1845d1c93d1031b7d56fda24c5876739a06b41ea",
+    "previous": {
+      "vertices": 181110,
+      "vertexBytes": 12039280,
+      "indexBytes": 863616,
+      "bytes": 12902896
+    },
+    "current": {
+      "vertices": 67704,
+      "vertexBytes": 4327672,
+      "indexBytes": 431808,
+      "bytes": 4759480
+    }
+  },
+  {
+    "film": "FirstLight",
+    "seconds": 8,
+    "instances": 177,
+    "meshes": 37,
+    "short": 37,
+    "triangles": 75806,
+    "expandedSHA256": "1a17a043a2b72a1cda6a56705576534142620d684b32fda3741d926a0e0ed00d",
+    "previous": {
+      "vertices": 216706,
+      "vertexBytes": 14087112,
+      "indexBytes": 909672,
+      "bytes": 14996784
+    },
+    "current": {
+      "vertices": 50482,
+      "vertexBytes": 3221520,
+      "indexBytes": 454836,
+      "bytes": 3676356
+    }
+  }
+]
