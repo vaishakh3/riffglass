@@ -1995,6 +1995,16 @@ export Action to "action.mp4" at 60fps
     assert.equal(actor.clip.name, clip);
     assert.ok(Math.abs(actor.seconds - seconds) < 1e-10);
   }
+  const { clips } = take.scene.assets[0][0].skin;
+  for (const time of [-1, 0, 6]) {
+    clips[0].keys[1].time = time;
+    assert.throws(() => validateTake(take, 'take'), { code: 'RG305' });
+  }
+  clips[0].keys[1].time = 5;
+  clips[1].name = clips[0].name;
+  assert.throws(() => validateTake(take, 'take'), { code: 'RG305' });
+  clips[1].name = 'tip';
+  validateTake(take, 'take');
   take.scene.assets[0][0].skin = 0;
   assert.throws(() => validateTake(take, 'take'), { code: 'RG305' });
 });

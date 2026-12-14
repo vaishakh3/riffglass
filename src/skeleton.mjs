@@ -14,13 +14,38 @@ const quaternion = ([pitch, yaw, roll]) => {
   ];
 };
 
+// Compiled clips and skeletons are immutable. Keep the index only as
+// long as its source is in use. Clips can target different skeletons.
+const motionIndices = new WeakMap(), parentIndices = new WeakMap();
+function byJoint(keys) {
+  let tracks = motionIndices.get(keys);
+  if (!tracks) {
+    tracks = new Map();
+    for (const key of keys) {
+      if (!tracks.has(key.joint)) tracks.set(key.joint, []);
+      tracks.get(key.joint).push(key);
+    }
+    motionIndices.set(keys, tracks);
+  }
+  return tracks;
+}
+function parents(joints) {
+  let slots = parentIndices.get(joints);
+  if (!slots) {
+    const index = new Map(joints.map((joint, at) => [joint.name, at]));
+    slots = joints.map(joint => joint.parent === undefined ? -1 : index.get(joint.parent));
+    parentIndices.set(joints, slots);
+  }
+  return slots;
+}
+
 // The rotation track of each keyed joint as [times, quaternions]. An interchange file turns between keys along the
 // shortest arc, whereas a motion runs each angle linearly, so a span is cut into steps of at most 4°.
 export function rotationTracks(joints, motion) {
   const tracks = [];
   joints.forEach(({ name }, joint) => {
-    const own = motion.keys.filter(key => key.joint === name);
-    if (!own.length) return;
+    const own = byJoint(motion.keys).get(name);
+    if (!own) return;
     const times = [];
     const add = (time, angles) => {
       if (times.at(-1)?.time !== time) times.push({ time, angles });
@@ -86,8 +111,9 @@ export function weights(joints, point, blend) {
 
 // Rotation applied about X, then Y, then Z, as a row-major 3 × 3 matrix.
 function rotation([pitch, yaw, roll]) {
-  const [sx, sy, sz] = [pitch, yaw, roll].map(angle => Math.sin(angle * Math.PI / 180));
-  const [cx, cy, cz] = [pitch, yaw, roll].map(angle => Math.cos(angle * Math.PI / 180));
+  const x = pitch * Math.PI / 180, y = yaw * Math.PI / 180, z = roll * Math.PI / 180;
+  const sx = Math.sin(x), sy = Math.sin(y), sz = Math.sin(z);
+  const cx = Math.cos(x), cy = Math.cos(y), cz = Math.cos(z);
   return [
     cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx,
     sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx,
@@ -100,41 +126,51 @@ export function sampleMotion(joints, { duration, loop, keys }, time) {
   let at = time;
   if (loop && duration > 0) at = ((time % duration) + duration) % duration;
   else at = Math.min(Math.max(time, 0), duration);
+  const tracks = byJoint(keys);
   return joints.map(({ name }) => {
-    const own = keys.filter(key => key.joint === name);
-    if (!own.length) return [0, 0, 0];
+    const own = tracks.get(name);
+    if (!own) return [0, 0, 0];
     if (at <= own[0].time) return own[0].angles;
-    for (let index = 1; index < own.length; index++) {
-      const [before, after] = [own[index - 1], own[index]];
-      if (at <= after.time) {
-        const mix = (at - before.time) / (after.time - before.time);
-        return before.angles.map((angle, axis) => angle + (after.angles[axis] - angle) * mix);
-      }
+    let lo = 0, hi = own.length - 1;
+    if (at > own[hi].time) return own[hi].angles;
+    // Lower bound, including exact hits. Preserve the evaluation order
+    // of the linear scan at a key so existing frames remain bit-exact.
+    while (hi - lo > 1) {
+      const middle = (lo + hi) >> 1;
+      if (at > own[middle].time) lo = middle;
+      else hi = middle;
     }
-    return own.at(-1).angles;
+    const mix = (at - own[lo].time) / (own[hi].time - own[lo].time);
+    const a = own[lo].angles, b = own[hi].angles;
+    return [a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix, a[2] + (b[2] - a[2]) * mix];
   });
 }
 
 // One [3 × 3 rotation, translation] per joint taking rest-pose points to posed points.
 export function jointTransforms(joints, angles) {
-  const index = new Map(joints.map((joint, at) => [joint.name, at]));
+  const slots = parents(joints);
   const result = [];
-  joints.forEach((joint, at) => {
+  for (let at = 0; at < joints.length; at++) {
+    const joint = joints[at];
     const r = rotation(angles[at]);
     const p = joint.at;
     // Turn about the joint's own rest position, then follow the parent.
     let turn = r;
-    let move = [0, 1, 2].map(row => p[row] - (r[row * 3] * p[0] + r[row * 3 + 1] * p[1] + r[row * 3 + 2] * p[2]));
-    if (joint.parent !== undefined) {
-      const [pr, pm] = result[index.get(joint.parent)];
-      turn = Array.from({ length: 9 }, (_, cell) => {
-        const [row, column] = [Math.floor(cell / 3), cell % 3];
-        return pr[row * 3] * r[column] + pr[row * 3 + 1] * r[3 + column] + pr[row * 3 + 2] * r[6 + column];
-      });
-      move = [0, 1, 2].map(row => pr[row * 3] * move[0] + pr[row * 3 + 1] * move[1] + pr[row * 3 + 2] * move[2] + pm[row]);
+    const x = p[0] - (r[0] * p[0] + r[1] * p[1] + r[2] * p[2]);
+    const y = p[1] - (r[3] * p[0] + r[4] * p[1] + r[5] * p[2]);
+    const z = p[2] - (r[6] * p[0] + r[7] * p[1] + r[8] * p[2]);
+    const move = [x, y, z];
+    if (slots[at] >= 0) {
+      const [pr, pm] = result[slots[at]];
+      turn = new Array(9);
+      for (let row = 0, i = 0; row < 3; row++, i += 3) {
+        const a = pr[i], b = pr[i + 1], c = pr[i + 2];
+        for (let j = 0; j < 3; j++) turn[i + j] = a * r[j] + b * r[j + 3] + c * r[j + 6];
+        move[row] = a * x + b * y + c * z + pm[row];
+      }
     }
     result.push([turn, move]);
-  });
+  }
   return result;
 }
 
@@ -236,11 +272,11 @@ export function rigTransforms({ joints, rig }, clip, time) {
     const value = sampleTrack(track, time);
     for (let part = 0; part < value.length; part++) local[track.joint][trackOffset[track.path] + part] = value[part];
   }
-  const index = new Map(joints.map((joint, at) => [joint.name, at]));
+  const slots = parents(joints);
   const world = [];
   joints.forEach((joint, at) => {
     let matrix = compose(rig.before[at] ?? identity, fromRest(local[at]));
-    if (joint.parent !== undefined) matrix = compose(world[index.get(joint.parent)], matrix);
+    if (slots[at] >= 0) matrix = compose(world[slots[at]], matrix);
     world.push(matrix);
   });
   return world.map((matrix, at) => {

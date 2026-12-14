@@ -21,7 +21,7 @@ import { lettering } from './lettering.mjs';
 import { fontLimit, fontPath, typographyFiles, validateTypeface } from './typography.mjs';
 import { decodeSubtitleObject, subtitleObjectLimit, subtitlePath } from './subtitles.mjs';
 import { readLocale } from './messages.mjs';
-import { clipLimit, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
+import { clipLimit, jointKeyLimit, rigJointLimit, rigProblem, skeletonProblem } from './skeleton.mjs';
 
 export const version = '0.1.0';
 export const language = '0.1';
@@ -197,9 +197,17 @@ function validSkin(skin) {
     !skeletonProblem(skin.joints, skin.rig ? rigJointLimit : undefined) && Number.isFinite(skin.blend) && skin.blend >= 0 && skin.blend <= 1000 &&
     Array.isArray(skin.clips) && skin.clips.length <= clipLimit && skin.clips.every(clip =>
       typeof clip?.name === 'string' && Number.isFinite(clip.duration) && clip.duration > 0) &&
-    (skin.rig ? !rigProblem(skin) : skin.clips.every(clip => Array.isArray(clip.keys) &&
-      clip.keys.every(key => Number.isFinite(key?.time) && Array.isArray(key.angles) && key.angles.length === 3 && key.angles.every(Number.isFinite) &&
-        skin.joints.some(joint => joint.name === key.joint))));
+    new Set(skin.clips.map(clip => clip.name)).size === skin.clips.length &&
+    (skin.rig ? !rigProblem(skin) : skin.clips.every(clip => {
+      if (typeof clip.loop !== 'boolean' || !Array.isArray(clip.keys) || clip.keys.length > jointKeyLimit) return false;
+      const last = new Map(skin.joints.map(joint => [joint.name, -1]));
+      for (const key of clip.keys) {
+        if (!Number.isFinite(key?.time) || key.time < 0 || key.time > clip.duration || !(key.time > last.get(key.joint)) ||
+            !Array.isArray(key.angles) || key.angles.length !== 3 || !key.angles.every(Number.isFinite)) return false;
+        last.set(key.joint, key.time);
+      }
+      return true;
+    }));
 }
 
 // Explicit weights imported from GLB or painted by a field must cover every corner.

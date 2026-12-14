@@ -196,3 +196,31 @@ for (const backend of ['webgl', 'webgpu']) {
     for (let i = 0; i < 3; i++) check(t, pictures[i], get(times[i]));
   });
 }
+
+test('indexed motion tracks preserve interleaved keys, exact hits, seeks and joint order', async () => {
+  const { sampleMotion } = await import('../src/skeleton.mjs');
+  const keys = [];
+  for (let i = 0; i < 128; i++) {
+    const a = { joint: 'a', time: i / 64, angles: [i / 7, 40 * Math.cos(i), -3 * i] };
+    keys.push(a);
+    if (i % 3 === 0) keys.push({ joint: 'b', time: i / 60, angles: [-i / 9, 0.25, i * 2] });
+  }
+  const clip = { duration: 3, keys, loop: false };
+  const joints = ['b', 'c', 'a'].map(name => ({ name }));
+  function scan({ name }, time) {
+    const track = keys.filter(key => key.joint === name);
+    if (!track.length) return [0, 0, 0];
+    if (time <= track[0].time) return track[0].angles;
+    const high = track.findIndex(key => time <= key.time);
+    if (high < 0) return track.at(-1).angles;
+    const low = track[high - 1];
+    const f = (time - low.time) / (track[high].time - low.time);
+    return low.angles.map((v, n) => v + (track[high].angles[n] - v) * f);
+  }
+  for (const order of [joints, joints.toReversed()]) {
+    for (let k = 0; k < 512; k++) {
+      const time = ((k * 97) % 512) / 128 - 0.5;
+      assert.deepEqual(sampleMotion(order, clip, time), order.map(j => scan(j, time)));
+    }
+  }
+});
