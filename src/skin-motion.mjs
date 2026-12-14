@@ -127,9 +127,10 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
   }
   class Actor {
     #pose;
-    constructor(rest, { clip, seconds, blend }, from, full) {
+    constructor(rest, { clip, seconds, blend }, from, full, shape) {
       this.rest = rest;
       this.full = full;
+      this.shape = shape;
       this.clip = clip;
       this.seconds = seconds;
       this.from = from;
@@ -137,10 +138,13 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
       // A reflecting surface needs its moved positions to build the lens grid.
       this.mirror = rest.some(part => part.mirror);
     }
-    get pose() { return this.#pose ??= sample(this.rest, this.clip, this.seconds, this.blend); }
+    // Bones and shape weights run on the same clock. A GPU can read the
+    // original bind surface, while geometry consumers still see the exact pose.
+    get drawPose() { return this.#pose ??= sample(this.rest, this.clip, this.seconds, this.blend); }
+    get pose() { return this.shape ? sample(this.shape.mesh, this.clip, this.seconds, this.blend) : this.drawPose; }
   }
-  function actor(rest, playback, from, full) {
-    return new Actor(rest, playback, from, full);
+  function actor(rest, playback, from, full, shape) {
+    return new Actor(rest, playback, from, full, shape);
   }
   actor.prepare = prepare;
   return actor;

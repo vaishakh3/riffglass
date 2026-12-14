@@ -89,7 +89,7 @@ const routes = new Map([
 function script(url, source = url) {
   routes.set('/' + url, ['text/javascript', readFileSync(join(root, source))]);
 }
-for (const file of ['core.mjs', 'collision3d.mjs', 'graphics.mjs', 'web-audio.mjs', 'stage-gl.mjs', ...Object.keys(coreTools),
+for (const file of ['core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'web-audio.mjs', 'stage-gl.mjs', ...Object.keys(coreTools),
   ...gpu ? ['stage-gpu.mjs', 'stage-wgsl.mjs'] : []]) script('src/' + file);
 for (const file of ['shoal-page.mjs', 'shoal-three.mjs']) script('benchmarks/' + file);
 routes.set('/models.mjs', ['text/javascript', `${assetBytes}\n${openImages}\nexport ${openGameAssets}`]);

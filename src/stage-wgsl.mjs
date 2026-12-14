@@ -1,6 +1,6 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
@@ -45,6 +45,7 @@ struct Frame {
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
+  ${morphed ? '@builtin(vertex_index) vertex: u32,' : ''}
   @location(0) position: vec3f,
   @location(1) normal: vec3f,
   ${compact ? '' : `@location(2) tint: vec3f,
@@ -66,16 +67,35 @@ fn direction(m: mat3x4f, source: vec3f) -> vec3f {
   let turned = vec4f(source, 0.0) * m;
   return select(source, normalize(turned), dot(turned, turned) > 1e-14);
 }
+${morphed ? `
+fn changedAxis(base: vec3f, shift: vec3f) -> vec3f {
+  let axis = base + shift;
+  return select(base, normalize(axis), dot(axis, axis) > 1e-24);
+}
+` : ''}
 fn deform(c: Corner) -> Corner {
-  let j = vec4u(c.joints) + vec4u(u32(c.base) - 1u);
+  var v = c;
+  ${morphed ? `let base = u32(-c.base) - 1u;
+  let info = palette[base - 1u];
+  let count = u32(info[2].y);
+  let first = u32(info[2].x) + c.vertex * count;
+  var shift: mat3x4f;
+  for (var i = 0u; i < count; i++) {
+    let weight = info[i >> 2u][i & 3u];
+    if (weight != 0.0) { shift += palette[first + i] * weight; }
+  }
+  v.position += shift[0].xyz;
+  v.normal = changedAxis(c.normal, shift[1].xyz);
+  ${tangentData ? 'v.tangent = vec4f(changedAxis(c.tangent.xyz, shift[2].xyz), c.tangent.w);' : ''}`
+  : 'let base = u32(c.base) - 1u;'}
+  let j = vec4u(c.joints) + vec4u(base);
   var w = palette[j.x] * c.weights.x;
   w += palette[j.y] * c.weights.y;
   w += palette[j.z] * c.weights.z;
   w += palette[j.w] * c.weights.w;
-  var v = c;
-  v.position = vec4f(c.position, 1.0) * w;
-  v.normal = direction(w, c.normal);
-  ${tangentData ? 'v.tangent = vec4f(direction(w, c.tangent.xyz), c.tangent.w);' : ''}
+  v.position = vec4f(v.position, 1.0) * w;
+  v.normal = direction(w, v.normal);
+  ${tangentData ? 'v.tangent = vec4f(direction(w, v.tangent.xyz), c.tangent.w);' : ''}
   return v;
 }
 ` : ''}

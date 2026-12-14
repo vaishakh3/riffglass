@@ -6,13 +6,13 @@ export function lensGeometry(scene, graphics, skinPoint) {
   if (!scene.view.lens || scene.view.lens.raw) return scene;
   const cache = new Map();
   function localMesh(object) {
-    const pose = object.actor?.pose;
-    const { spin } = object;
-    if (!pose && !spin) return object.mesh;
-    const source = pose ?? object.mesh;
+    const { spin, morph } = object;
+    const pose = morph ? object.actor?.drawPose : object.actor?.pose;
+    if (!pose && !spin && !morph) return object.mesh;
+    const source = pose ?? morph?.rest ?? object.mesh;
     if (!cache.has(source)) cache.set(source, new Map());
     const variants = cache.get(source);
-    const key = spin?.join();
+    const key = morph ? [spin, ...morph.amounts].join('|') : spin?.join();
     if (variants.has(key)) return variants.get(key);
 
     const rotate = spin && (([a, b, c]) => {
@@ -22,12 +22,19 @@ export function lensGeometry(scene, graphics, skinPoint) {
     });
     const mesh = (pose?.geometry ?? source).map(part => {
       const polygons = [];
+      const moves = morph && part.shapes && morph.amounts.map(([name, weight]) =>
+        [part.shapes.find(s => s.name === name)?.moves, weight]).filter(([positions, weight]) => positions && weight);
       for (const [face, { points }] of graphics.faces(part).entries()) {
-        let moved = pose ? points.map((p, i) => skinPoint(p, part.bind[face][i], pose.transforms)) : points;
+        let moved = points;
+        if (moves?.length) moved = points.map((p, i) => p.map((value, axis) => {
+          for (const [positions, weight] of moves) value += positions[face][i][axis] * weight;
+          return value;
+        }));
+        if (pose) moved = moved.map((p, i) => skinPoint(p, part.bind[face][i], pose.transforms));
         if (rotate) moved = moved.map(rotate);
         // A deformed polygon need not be planar. Use the same fan as the
         // GPU index buffer so back-face tests follow the bent surface.
-        if (pose) {
+        if (pose || morph) {
           for (let i = 1; i + 1 < moved.length; i++) polygons.push([moved[0], moved[i], moved[i + 1]]);
         } else polygons.push(moved);
       }

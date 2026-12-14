@@ -9,6 +9,8 @@ import { createGamePictureKey } from '../src/authored-player.mjs';
 import { createFields } from '../src/fields.mjs';
 import { graphics } from '../src/artifacts.mjs';
 import { createGraphics } from '../src/graphics.mjs';
+import { createMorphTargets } from '../src/morph-stream.mjs';
+import { voice } from './fixtures/expressions.mjs';
 import { createStageRenderer } from '../src/stage-gl.mjs';
 import { createGPUStage } from '../src/stage-gpu.mjs';
 import { stageWGSL } from '../src/stage-wgsl.mjs';
@@ -27,6 +29,18 @@ const set = scene3d([
     object3d("a", polished, point3(-1m, 0m, 0m), roll = 12deg).playing("wave"),
     object3d("b", polished, point3(0m, 0m, 0m), yaw = 45deg).playing("wave", 320ms),
     object3d("c", polished, point3(1m, 0m, 0m), pitch = 18deg).playing("wave"),
+    floor
+], eye, "#231d29").lit(point3(2m, 3m, 1m), sunStrength = 2.8).withShadows()
+    .withSpot(point3(-2m, 3m, 1m), point3(0m, 1m, 0m), "#ffc9aa", 10, 7m, shadows = 0.75)
+    .graded(0.85, "aces")
+const face = ${voice.replace('.withShapeClip', '.morphNormals().withShapeClip')}
+const fin = box(0.7m, 0.6m, 0.12m).paint("#6dced4").material(0.25, 0.45)
+const flexible = fin.withShape("fold", fin.rotate(20deg, 76deg, 14deg)).morphNormals()
+const cast = scene3d([
+    object3d("one", face, point3(-1m, 0m, 0m), roll = -8deg).playing("call"),
+    object3d("two", face, point3(0m, 0m, 0m)).playing("call", 380ms),
+    object3d("fin", flexible, point3(-0.6m, 0.8m, 0.3m)).shaping("fold", [shapeKey(0s, -0.3), shapeKey(1s, 1.15)]),
+    object3d("arm", polished, point3(1m, 0m, 0m), pitch = 18deg).playing("wave"),
     floor
 ], eye, "#231d29").lit(point3(2m, 3m, 1m), sunStrength = 2.8).withShadows()
     .withSpot(point3(-2m, 3m, 1m), point3(0m, 1m, 0m), "#ffc9aa", 10, 7m, shadows = 0.75)
@@ -120,26 +134,90 @@ function check(t, png, scene) {
   assert.ok(delta.meanRGB < 1 && delta.shareOver8 < 0.02);
 }
 
+async function stagePage(t, backend) {
+  const browser = await chromium.launch({ executablePath: chrome, args: flags });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html',
+    body: `<!doctype html><canvas width="${width}" height="${height}"></canvas>` }));
+  await page.goto('http://localhost/');
+  if (backend === 'webgpu' && !await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()))) {
+    assert.ok(!process.env.RIFFGLASS_WEBGPU_TEST, 'A WebGPU adapter is required.');
+    return t.skip('No WebGPU on this host.');
+  }
+  const factory = backend === 'webgpu'
+    ? `(${createGPUStage})(canvas, graphics, ${stageWGSL}, { readback: true, antialias: false })`
+    : `(${createStageRenderer})(canvas, graphics, { preserveDrawingBuffer: true, antialias: false })`;
+  await page.addScriptTag({ content: `{
+    const canvas = document.querySelector("canvas");
+    const createMorphTargets = ${createMorphTargets};
+    const graphics = (${createGraphics})(undefined, undefined, undefined, (${createFields})());
+    window.renderer = ${factory};
+    window.photo = async (renderer, scene) => {
+      let stats;
+      if (renderer.capture) stats = await renderer.capture(scene);
+      else {
+        renderer.render(scene);
+        stats = renderer.stats();
+        const error = renderer.gl.getError();
+        if (error !== renderer.gl.NO_ERROR) throw new Error('GL error ' + error);
+      }
+      return { stats, png: renderer.canvas.toDataURL().split(',')[1] };
+    };
+  }` });
+  return page;
+}
+
 for (const backend of ['webgl', 'webgpu']) {
+  test(backend + ' shares target buffers, applies weights before joints and refreshes both shadows', { skip: !chrome, timeout: 120000 }, async t => {
+    const page = await stagePage(t, backend);
+    if (!page) return;
+    const get = study(), meshes = [];
+    const frames = [0.02, 0.54, 0.54, 0.97, 0.02].map(time => get(time, 'cast'));
+    const scenes = frames.map(({ objects, ...scene }) => ({ ...scene, objects: objects.map(object => {
+      const { morph, actor, position, yaw, scale, instance } = object;
+      const mesh = actor?.drawPose.geometry ?? morph?.rest ?? object.mesh;
+      if (!meshes.includes(mesh)) meshes.push(mesh);
+      return { index: meshes.indexOf(mesh), position, yaw, scale, spin: instance?.spin,
+        amounts: morph?.amounts, transforms: actor?.drawPose.transforms };
+    }) }));
+    assert.equal(meshes.length, 4);
+    const results = await page.evaluate(async ({ scenes, meshes }) => {
+      const renderer = await window.renderer, results = [];
+      for (const scene of scenes) {
+        scene.objects = scene.objects.map(({ index, amounts, transforms, ...object }) => {
+          const mesh = meshes[index], pose = transforms && { geometry: mesh, transforms };
+          return { ...object, ...(amounts && { morph: { rest: mesh, amounts } }),
+            ...(pose && { actor: { drawPose: pose, pose: amounts ? undefined : pose } }),
+            get mesh() {
+              if (amounts || transforms) throw new Error('CPU deformation requested.');
+              return mesh;
+            } };
+        });
+        results.push(await window.photo(renderer, scene));
+      }
+      renderer.dispose();
+      return results;
+    }, { scenes, meshes });
+    const [a, b, c] = results.map(result => result.stats);
+    t.diagnostic(JSON.stringify(a));
+    assert.deepEqual([a.morphActors, a.morphPoses, a.morphMeshes, a.morphTargets], [3, 3, 2, 3]);
+    assert.equal(a.morphBytes, 72 * 48);
+    assert.equal(a.draws ?? a.calls - a.shadowCalls, 4);
+    assert.equal(b.geometryBytes + b.morphBytes, 0);
+    assert.ok(b.jointBytes > 0 && b.jointBytes <= 48 * (b.joints + 3));
+    assert.equal(b.shadowPasses ?? b.shadowMaps, 2);
+    assert.equal(c.geometryBytes + c.jointBytes, 0);
+    assert.equal(c.reusedShadowMaps, 2);
+    assert.equal(results[1].png, results[2].png);
+    assert.equal(results[0].png, results[4].png);
+    assert.notEqual(results[0].png, results[3].png);
+    for (const i of [0, 1, 3]) check(t, Buffer.from(results[i].png, 'base64'), frames[i]);
+  });
+
   test(backend + ' skins simultaneous actions in one instanced draw and keeps both shadow passes current', { skip: !chrome, timeout: 120000 }, async t => {
-    const browser = await chromium.launch({ executablePath: chrome, args: flags });
-    t.after(() => browser.close());
-    const page = await browser.newPage();
-    await page.route('**/*', route => route.fulfill({ contentType: 'text/html',
-      body: `<!doctype html><canvas width="${width}" height="${height}"></canvas>` }));
-    await page.goto('http://localhost/');
-    if (backend === 'webgpu' && !await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()))) {
-      assert.ok(!process.env.RIFFGLASS_WEBGPU_TEST, 'A WebGPU adapter is required.');
-      return t.skip('No WebGPU on this host.');
-    }
-    const factory = backend === 'webgpu'
-      ? `(${createGPUStage})(canvas, graphics, ${stageWGSL}, { readback: true, antialias: false })`
-      : `(${createStageRenderer})(canvas, graphics, { preserveDrawingBuffer: true, antialias: false })`;
-    await page.addScriptTag({ content: `{
-      const canvas = document.querySelector("canvas");
-      const graphics = (${createGraphics})(undefined, undefined, undefined, (${createFields})());
-      window.renderer = ${factory};
-    }` });
+    const page = await stagePage(t, backend);
+    if (!page) return;
     const get = study();
     const frames = [0.09, 0.67, 0.67, 1.01, 0.09].map(time => get(time));
     const meshes = [], scenes = frames.map(({ objects, ...scene }) => {
@@ -176,15 +254,7 @@ for (const backend of ['webgl', 'webgpu']) {
           poses[pose] ??= { geometry: padded && pose === 1 ? wide : meshes[index], transforms: transforms[pose] };
           return { ...object, actor: { pose: poses[pose] }, get mesh() { throw new Error('Skinned vertices on the CPU'); } };
         });
-        let stats;
-        if (renderer.capture) stats = await renderer.capture(scene);
-        else {
-          renderer.render(scene);
-          stats = renderer.stats();
-          const error = renderer.gl.getError();
-          if (error !== renderer.gl.NO_ERROR) throw new Error('GL error ' + error);
-        }
-        output.push({ stats, png: renderer.canvas.toDataURL().split(',')[1] });
+        output.push(await window.photo(renderer, scene));
       }
       renderer.dispose();
       return output;

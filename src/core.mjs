@@ -517,9 +517,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
   const played = new WeakMap();
-  const { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapedMesh,
+  const { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets } = tools.createShapeMotion?.({
-    asNumber, compare, fault, clipLimit, actorAt, weights, partPolygons, solid, triangleCount,
+    asNumber, compare, fault, clipLimit, actorAt, weights, partPolygons, solid, triangleCount, createGraphics: tools.createGraphics,
   }) ?? { shapeClip: () => undefined, allShapes: () => undefined, mergeShapes: parts => parts };
   function playClock(mesh, { clip: name, from }, time) {
     const curves = shapeClip(mesh, name);
@@ -703,6 +703,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   function posedObject(object, turns, seconds, actor) {
     // Keep the live channels off the serialized picture. The software renderer
     // (or an older replay digest) can still request the exact triangle mesh.
+    const morph = object.shaped && 'mesh' in object.shaped && object.shaped;
+    if (morph) Object.defineProperty(object, 'morph', { value: morph });
     if (actor) Object.defineProperty(object, 'actor', { value: actor });
     if (actor?.full) {
       let high;
@@ -715,6 +717,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // A recording or a camera query also needs only the rest pose and time.
       if (actor) {
         Object.defineProperty(object, 'mesh', actorMesh);
+      } else if (morph) {
+        Object.defineProperty(object, 'mesh', { enumerable: true, get: () => morph.mesh });
       } else if (object.waved) {
         let result;
         Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= wavedMesh(object.waved, object.wave) });
@@ -723,14 +727,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
     let baked;
     const original = object.mesh;
-    const source = actor ? () => baked ??= playedMesh(original, actor) : () => original;
+    const source = actor ? () => baked ??= playedMesh(original, actor) : morph ? () => morph.mesh : () => original;
     if (actor && !actor.full && object.full) Object.defineProperty(object, 'full', { enumerable: true, get: source });
     if (!original.some(part => part.mirror)) {
       const { tumble, lean, tilt } = turns;
       let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
       if (lean) spin = spin ? product(localTurn(...lean), spin) : localTurn(...lean);
       if (tilt) spin = spin ? product(tilt, spin) : tilt;
-      Object.defineProperty(object, 'instance', { value: actor ? { get mesh() { return source(); }, spin } : { mesh: original, spin } });
+      Object.defineProperty(object, 'instance', { value: actor || morph ? { get mesh() { return source(); }, spin } : { mesh: original, spin } });
     }
     let shown;
     Object.defineProperty(object, 'mesh', { enumerable: true, get: () => shown ??= poseMesh(source(), turns, seconds) });
@@ -847,8 +851,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const playback = node.play && playbackPose(node.mesh, node.play, time);
       const keyed = node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       const amounts = allShapes(playback, keyed);
-      let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
-      const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
+      const shaped = amounts && shapeFrame(node.mesh, amounts, playback && keyed, animated);
+      let mesh = node.mesh;
+      const waved = !amounts && !node.detail && mesh.some(part => part.waves);
       // Keep animated GLB topology stable over camera moves. A single
       // frame can still freeze the mesh chosen by its own camera.
       if (node.detail && !(animated && playback) && view.mode === 'perspective') {
@@ -856,8 +861,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
-      const actor = playback && !animated && (legacy && !playback.blend && mesh === node.mesh ? { rest: mesh, ...playback }
-        : actorAt(mesh, playback, node.play.from, mesh === node.mesh || amounts ? undefined : node.mesh));
+      const actor = playback && !animated && (legacy && !playback.blend && !shaped && mesh === node.mesh ? { rest: mesh, ...playback }
+        : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh, shaped));
       const { tilt, position, yaw, scale } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
@@ -865,7 +870,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.mesh;
       objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
-        ...(amounts && { shaped: { rest: node.mesh, amounts, ...(playback && keyed && { keyed }) } }), ...(turns && { turns }),
+        ...(shaped && { shaped }), ...(turns && { turns }),
         ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), position, yaw, scale,
@@ -2538,6 +2543,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
+        case 'morphNormals':
+          return morphNormals(target, node.loc, meshCharge);
         case 'withShape': {
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A shape name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
           if (target.some(part => part.shapes?.some(shape => shape.name === a))) fault('RG308', `This mesh already has a shape named ${a}.`, node.loc);
@@ -3775,7 +3782,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const timeline = tools.createTimeline?.({
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-    allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
     curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound,
   });
@@ -3787,7 +3794,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-  allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+  allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, soundAt, synthesizeSound,
 }) {
   return function timeline(clips) {
@@ -4270,10 +4277,11 @@ function createTimeline({
             }
             const shapes = allShapes(playback, keyed);
             const waved = !shapes && rest.some(part => part.waves);
-            const mesh = animated ? rest : shapes ? shapedMesh(rest, shapes) : waved && turns ? wavedMesh(rest, seconds) : rest;
-            if (playback && !animated) actor = actorAt(mesh, playback, action.from);
+            const shaped = shapes && shapeFrame(rest, shapes, undefined, animated);
+            const mesh = !animated && waved && turns ? wavedMesh(rest, seconds) : rest;
+            if (playback && !animated) actor = actorAt(rest, playback, action.from, undefined, shaped);
             return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
-              ...(animated && shapes && { shaped: { rest, amounts: shapes } }),
+              ...(shaped && { shaped }),
               ...(animated && playback && { playback }),
               ...(waved && !turns && { waved: rest, wave: seconds }),
               ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime, actor);

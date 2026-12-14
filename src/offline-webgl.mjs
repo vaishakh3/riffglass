@@ -1,5 +1,6 @@
 import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
+import { createMorphTargets } from './morph-stream.mjs';
 import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
@@ -204,7 +205,13 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
       };
       const palette = poses?.map(([mesh, transforms]) => ({ geometry: meshes.get(mesh), transforms }));
       const scene = { view, background, light, fieldTime, objects: objects.map(object => {
-        if (object.pose !== undefined) return { ...object, actor: { pose: palette[object.pose] } };
+        const pose = palette?.[object.pose];
+        if (object.amounts) {
+          const mesh = meshes.get(object.mesh);
+          return { ...object, mesh, morph: { rest: mesh, amounts: object.amounts },
+            ...(pose && { actor: { drawPose: pose } }) };
+        }
+        if (pose) return { ...object, actor: { pose } };
         return object.wave !== undefined && createGPUStage
           ? { ...object, waved: meshes.get(object.mesh), get mesh() { return shown(object); } }
           : { ...object, mesh: shown(object) };
@@ -262,7 +269,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
   const label = gpu ? 'WebGPU' : 'WebGL';
   const width = outputWidth * spatial;
   const height = outputHeight * spatial;
-  const { requiresSoftwareRace } = createGraphics();
+  const { requiresSoftwareRace, targets } = createGraphics();
   let chromium;
   try {
     ({ chromium } = await import('playwright'));
@@ -276,7 +283,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
     browser = await chromium.launch({ headless: true, executablePath, args: driver.args,
       ...(driver.env && { env: { ...process.env, ...driver.env } }) });
     const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
-    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
+    const script = `const createMorphTargets = ${createMorphTargets}, waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {
@@ -349,12 +356,14 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
         const frames = stage ? shots.map((shot, index) => {
           const scene = shutterPose(shot, index, temporal);
           const poses = [], active = new Map();
+          const selected = scene.objects.some(object => object.morph) ? targets.select(scene.objects) : undefined;
           const objects = scene.objects.map(object => {
             const { waved, wave, id: name, position, yaw, scale, instance } = object;
             // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.
             const rest = waved?.every(part => !part.waves || part.kind === 'solid') ? waved : undefined;
-            const actor = object.actor?.mirror ? undefined : object.actor?.pose;
-            const mesh = actor?.geometry ?? rest ?? instance?.mesh ?? object.mesh;
+            const morph = selected?.get(object);
+            const actor = morph ? morph.motion : object.actor?.mirror ? undefined : object.actor?.pose;
+            const mesh = morph?.base ?? actor?.geometry ?? rest ?? instance?.mesh ?? object.mesh;
             if (!meshIds.has(mesh)) meshIds.set(mesh, nextMesh++);
             const id = meshIds.get(mesh);
             used.set(id, mesh);
@@ -363,6 +372,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
               poses.push([id, actor.transforms]);
             }
             return { id: name, mesh: id, position, yaw, scale, ...(instance && { spin: instance.spin }),
+              ...(morph && { amounts: object.morph.amounts }),
               ...(actor && { pose: active.get(actor) }), ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
           });
           return { view: scene.view, background: scene.background, light: scene.light, fieldTime: scene.fieldTime, ...captionData(scene),

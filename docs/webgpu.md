@@ -57,6 +57,23 @@ A skinned mesh with a single paint can keep the tint and material settings once 
 
 In the [animated stage test](../test/skin-stage.test.mjs), three sleeves with two clip times took one color draw together. The floor took one more. The first six joints used 288 bytes. The next frame uploaded 240 joint bytes and zero geometry bytes. Repeating that frame required neither upload and reused the sun and spot maps. At 194 × 146 on Chromium 159 with SwiftShader, single-sample frames differed from software by at most 0.332/255 in mean RGB across interactive and offline captures. A four-weight fixture crosses WebGL's 256-joint row boundary and repeats the comparison after a buffer resize.
 
+### Animating shapes
+
+A character can blink, turn its head and smile in the same draw. Apply shape displacements to the rest positions, normals and tangents, then skin the result. Light and camera passes read the same vertex data. The offline renderer sends each eligible model once per page while cached, even for shuffled frames. Focus blur evaluates the same moved corners for its depth probes.
+
+```riffglass
+const petal = box(0.5m, 0.08m, 0.2m)
+const opening = petal.withShape("lift", petal.rotate(0deg, 0deg, 55deg)).morphNormals()
+const bud = object3d("bud", opening, point3(0m, 0.3m, 0m))
+    .shaping("lift", [shapeKey(0s, 0), shapeKey(2s, 1)], "smooth")
+```
+
+Use `morphNormals()` for procedural geometry when you want to blend the lighting directions between endpoint poses. GLB assets with explicit directions and fixed texture coordinates already qualify. Automatic relighting or moving UVs, deformed mirrors, wave simulation and unusually large targets use the CPU path. This preserves the original geometry and material behavior. Negative weights expand the visibility bounds in the opposite direction.
+
+A target occupies 48 bytes per distinct corner. Coincident corners can share an index only if their attributes **and** every offset agree. Before sharing, the frame budget is 262,144 corner–target pairs, or 12 MiB. Each distinct set of weights takes another 48 bytes, with an identity joint for a rigid shape. `jointBytes` counts the entire uploaded range, including `morphBytes` for the target tables. `morphMeshes`, `morphActors`, `morphPoses` and `morphTargets` count the resident models, instances, distinct combined poses and named shapes in the current frame.
+
+The [mixed shadow test](../test/skin-stage.test.mjs) draws three morphing instances from two meshes alongside an animated arm and a floor. Both backends uploaded 3,456 target bytes on the first frame, zero on the next, and reused the sun and spot shadow maps when the frame repeated. [A change in one expression](../test/morph-stage.test.mjs) with the skeleton held still required one 48-byte update.
+
 ### Simulating water
 
 The WebGPU renderer can deform horizontal sheets directly in a vertex buffer. It uploads each distinct corner once. Matching positions with different UVs, colors or normals stay separate. Gerstner waves and spreading rings use the authored time. For `.stepped()`, two grids carry the latest height and its predecessor. One compute dispatch advances the whole pool by one time step. The GPU and [software solver](../src/waves.mjs) share the time grid, the pulse schedule and the rule for a drop on a step boundary. Wakes can follow a recorded path. A splash balances the displaced volume across the pool.

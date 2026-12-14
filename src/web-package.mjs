@@ -2,6 +2,7 @@ import { methods } from './builtins.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
+import { createMorphTargets } from './morph-stream.mjs';
 import { createThinFilm } from './thin-film.mjs';
 import { createPanels, panelFit } from './panels.mjs';
 import { createUnderwater } from './underwater.mjs';
@@ -242,7 +243,7 @@ const operations = {
   'object-grid.mjs': ['objectGrid'],
   'ground-walk.mjs': ['walkOn'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
-  'shape-motion.mjs': ['withShape', 'withShapeClip', 'shaped', 'shaping', 'meshFile'],
+  'shape-motion.mjs': ['withShape', 'withShapeClip', 'morphNormals', 'shaped', 'shaping', 'meshFile'],
   'skin-motion.mjs': ['playing', 'withWeights'],
   'skeleton.mjs': ['skeleton', 'withWeights', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
   'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],
@@ -290,12 +291,14 @@ export function createWebPackage(read, core, deflate) {
 })();`;
     const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'reflecting', 'vertexColors', 'displaced', 'warped']));
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'morphNormals', 'reflecting', 'vertexColors', 'displaced', 'warped']));
     if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
+      const targets = value.kind === 'stage' && (uses(['withShape', 'shaping']) ||
+        [...meshes].some(([, mesh]) => mesh.some(part => part.shapes)));
       const films = uses(['iridescence']) || [...(meshes ?? [])].some(([, mesh]) => mesh.some(p => p.material?.iridescence));
       const coating = films ? `, (${createThinFilm})()` : '';
       const panels = uses(['withPanel']) ? `, (${createPanels})("${panelFit}")` : coating ? ', undefined' : '';
@@ -309,7 +312,8 @@ export function createWebPackage(read, core, deflate) {
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
         .replace('<!-- RIFFGLASS_PRESENTATION -->', () => read('./game-title.html')) : authoredShell;
       return credited(shell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`${needsGraphics ? `const createGraphics = ${createGraphics};` : ''}
+        withAssets(`${targets ? `const createMorphTargets = ${createMorphTargets};` : ''}
+${needsGraphics ? `const createGraphics = ${createGraphics};` : ''}
 const runtime = ${runtime};
 (${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))}${gpu});`));
     }

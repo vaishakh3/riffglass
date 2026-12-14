@@ -1,3 +1,5 @@
+import { createMorphTargets } from './morph-stream.mjs';
+
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
 export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm) {
@@ -1443,8 +1445,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // Merge only identical GPU inputs. A shared position at a UV seam,
   // opposite face, sharp edge or change of tint still needs both corners.
   // Work in place, with a checked hash table independent of mesh topology.
-  function shareCorners(vertices, indices, stride) {
+  function shareCorners(vertices, indices, stride, targets) {
     const words = new Uint32Array(vertices.buffer);
+    // Coincident rest vertices can separate under even one target.
+    // Compare and move their complete records with the corner.
+    const shifts = targets && new Uint32Array(targets.deltas.buffer);
+    const extra = targets?.stride ?? 0;
     const count = vertices.length / stride;
     const slots = new Uint32Array(2 ** Math.ceil(Math.log2(count * 1.5)));
     const mask = slots.length - 1;
@@ -1453,16 +1459,26 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (let corner = 0, from = 0; corner < count; corner++, from += stride) {
       let hash = 2166136261;
       for (let k = 0; k < stride; k++) hash = Math.imul(hash ^ words[from + k], 16777619);
+      const start = corner * extra;
+      for (let k = 0; k < extra; k++) hash = Math.imul(hash ^ shifts[start + k], 16777619);
       let slot = (hash ^ hash >>> 16) & mask;
       while (slots[slot]) {
         const saved = (slots[slot] - 1) * stride;
         let k = 0;
         while (k < stride && words[saved + k] === words[from + k]) k++;
-        if (k === stride) break;
+        if (k === stride) {
+          const other = (slots[slot] - 1) * extra;
+          let j = 0;
+          while (j < extra && shifts[other + j] === shifts[start + j]) j++;
+          if (j === extra) break;
+        }
         slot = (slot + 1) & mask;
       }
       if (!slots[slot]) {
-        if (used !== corner) words.copyWithin(used * stride, from, from + stride);
+        if (used !== corner) {
+          words.copyWithin(used * stride, from, from + stride);
+          if (shifts) shifts.copyWithin(used * extra, start, start + extra);
+        }
         slots[slot] = ++used;
       }
       remap[corner] = slots[slot] - 1;
@@ -1515,7 +1531,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     // A reused animation sample can drive multiple sets of vertices.
     // Only share a box when both the sample and rest bounds agree.
     const key = pose.rows ?? pose;
-    const boxes = pose.drawMesh?.skinBuffers.boxes ?? skinBoxes(pose.geometry);
+    const boxes = pose.boxes ?? pose.drawMesh?.skinBuffers.boxes ?? skinBoxes(pose.geometry);
     const cached = poseBoxes.get(key);
     if (cached?.boxes === boxes) return cached.result;
     rows ??= skinRows(pose);
@@ -1547,39 +1563,57 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return result;
   }
 
+  const targets = typeof createMorphTargets === 'function'
+    ? createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skinRows, faces }) : undefined;
+
   // One affine palette for the complete stage, including mirrors, shadow
-  // maps and transparent objects. The per-instance offset survives culling
-  // and reordering. Repeated actors at the same clip time share their rows.
+  // maps and transparent objects. A positive instance index addresses
+  // ordinary skinning. Its negative also reads the preceding weight record.
   function stageSkins() {
-    let data = new Float32Array(), revision = 0;
+    let data = new Float32Array(), revision = 0, resident;
     return objects => {
-      if (!objects.some(object => object.actor)) return { objects, joints: 0 };
+      const morphs = targets && objects.some(object => object.morph) && targets.frame(objects);
+      if (!morphs && !objects.some(object => object.actor)) return { objects, joints: 0 };
       const offsets = new Map();
-      let joints = 0, actors = 0;
+      let joints = 0, actors = 0, headers = 0;
+      const prefix = morphs?.size ?? 0;
       const placed = objects.map(object => {
-        const pose = !object.actor?.mirror && object.actor?.pose;
+        const pose = morphs?.instances?.get(object) ?? (!object.actor?.mirror && object.actor?.pose);
         if (!pose) return object;
         actors++;
         let entry = offsets.get(pose);
         if (!entry) {
           const rows = skinRows(pose);
-          entry = { rows, offset: joints, box: skinBounds(pose, rows) };
+          if (pose.header) headers++;
+          const offset = prefix + joints + headers;
+          entry = { rows, offset, box: skinBounds(pose, rows), header: pose.header };
           offsets.set(pose, entry);
           joints += rows.length / 12;
         }
         const { position, yaw, scale } = object;
         return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
-          skinBox: entry.box, jointBase: entry.offset + 1 };
+          skinBox: entry.box, jointBase: (entry.offset + 1) * (entry.header ? -1 : 1) };
       });
-      // 256 actors × 256 joints × three vec4s = 3 MiB. WebGL stores one
-      // row per 256 joints. WebGPU reads the same data as a storage buffer.
-      if (joints > 65536) throw new Error('Too many joint transforms in the stage.');
-      const grow = data.length < joints * 12;
-      if (grow) data = new Float32Array(12 * Math.max(256, 2 ** Math.ceil(Math.log2(joints))));
-      let begin = grow ? 0 : joints * 12, end = 0;
-      for (const { rows, offset } of offsets.values()) {
-        for (let i = 0, at = offset * 12; i < rows.length; i++, at++) {
-          const x = Math.fround(rows[i]);
+      if (joints > 65536 || headers > 256) throw new Error('Too many joint transforms in the stage.');
+      // Immutable target tables come first so stepping, hiding a duplicate
+      // actor or changing the number of distinct poses never moves them.
+      const total = prefix + headers + joints;
+      const grow = data.length < total * 12;
+      if (grow) data = new Float32Array(12 * Math.max(256, 2 ** Math.ceil(Math.log2(total))));
+      const changed = morphs && (grow || resident?.length !== morphs.tables.length ||
+        morphs.tables.some((table, i) => table !== resident[i]));
+      resident = morphs?.tables;
+      if (changed) {
+        let start = 0;
+        for (const table of resident) {
+          data.set(table, start);
+          start += table.length;
+        }
+      }
+      let begin = grow || changed ? 0 : total * 12, end = changed ? prefix * 12 : 0;
+      function update(values, offset) {
+        for (let i = 0, at = offset * 12; i < values.length; i++, at++) {
+          const x = Math.fround(values[i]);
           if (!Number.isFinite(x)) throw new Error('The joint transform is outside the renderer range.');
           if (x === data[at]) continue;
           data[at] = x;
@@ -1587,10 +1621,16 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           end = at + 1;
         }
       }
-      const first = Math.floor(begin / 12), last = grow ? joints : Math.ceil(end / 12);
+      for (const { rows, offset, header } of offsets.values()) {
+        if (header) update(header, offset - 1);
+        update(rows, offset);
+      }
+      const first = Math.floor(begin / 12), last = grow ? total : Math.ceil(end / 12);
       if (last > first) revision++;
+      const metrics = morphs && { morphActors: morphs.instances.size, morphPoses: headers,
+        morphMeshes: resident.length, morphTargets: morphs.count, morphBytes: changed ? prefix * 48 : 0 };
       return { objects: placed, actors, poses: offsets.size, joints, data, first, last, grow, revision,
-        bytes: Math.max(0, last - first) * 48 };
+        ...(metrics && { morphs: metrics }), bytes: Math.max(0, last - first) * 48 };
     };
   }
 
@@ -1607,7 +1647,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return spans;
   }
 
-  function stageGeometry(mesh, indexed = false, skinned = false) {
+  function stageGeometry(mesh, indexed = false, skinned = false, targets) {
     const vertices = [];
     const indices = [];
     const ranges = [];
@@ -1638,6 +1678,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         if (opacity && part.noShadow) range.noShadow = true;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
       }
+      targets?.part(part);
       let faceIndex = 0;
       for (const face of faces(part)) {
         const binding = skinned && part.bind[faceIndex++];
@@ -1658,6 +1699,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           if (channelData) for (const name of detailMaps) vertices.push(...(face.channels?.[name]?.[index] ?? [0, 0]));
           if (skinned) {
             const links = binding[index];
+            targets?.corner(faceIndex - 1, index, links);
             for (let i = 0; i < 4; i++) vertices.push(links[i]?.[0] ?? 0);
             for (let i = 0; i < 4; i++) vertices.push(links[i]?.[1] ?? 0);
           }
@@ -1673,7 +1715,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const packed = Float32Array.from(vertices);
     const order = Uint32Array.from(indices);
     return { ...(mesh.some(part => part.colors) && { vertexColors: true }),
-      vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
+      vertices: indexed ? shareCorners(packed, order, stride, targets) : packed, indices: order, ranges, stride, textured,
       ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid, ...(shadowSolid !== solid && { shadowSolid }) };
   }
 
@@ -3481,6 +3523,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

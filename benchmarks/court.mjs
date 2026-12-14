@@ -87,7 +87,7 @@ const threeEntry = values.webgpu ? 'three.webgpu.js' : 'three.module.js';
 const routes = new Map([
   ['/', ['text/html', '<!doctype html><script type="importmap">{"imports":{"three":"/' + threeEntry + '"}}</script>']],
   ['/fixture.json', ['application/json', packed]],
-  ...['src/graphics.mjs', 'src/stage-gl.mjs', 'benchmarks/court-page.mjs', ...(values.webgpu ? ['src/stage-gpu.mjs', 'src/stage-wgsl.mjs'] : [])]
+  ...['src/graphics.mjs', 'src/morph-stream.mjs', 'src/stage-gl.mjs', 'benchmarks/court-page.mjs', ...(values.webgpu ? ['src/stage-gpu.mjs', 'src/stage-wgsl.mjs'] : [])]
     .map(file => ['/' + file, ['text/javascript', readFileSync(join(root, file))]]),
   ...['three.core.js', threeEntry, ...(values.webgpu ? ['three.tsl.js'] : [])].map(file => ['/' + file, ['text/javascript', readFileSync(join(root, 'node_modules/three/build', file))]]),
 ]);

@@ -76,6 +76,7 @@ const server = createServer((request, response) => {
   const send = (body, type) => response.writeHead(200, { 'content-type': type }).end(body);
   if (url.pathname === '/') return send(page, 'text/html');
   if (url.pathname === '/sample.json') return send(JSON.stringify(sample), 'application/json');
+  if (url.pathname === '/src/morph-stream.mjs') return send(readFileSync(join(root, 'src/morph-stream.mjs')), 'text/javascript');
   if (url.pathname === '/src/graphics.mjs') return send(readFileSync(join(root, 'src/graphics.mjs')), 'text/javascript');
   if (url.pathname === '/stage-gl.mjs') {
     const source = readFileSync(join(root, 'src/stage-gl.mjs'), 'utf8');

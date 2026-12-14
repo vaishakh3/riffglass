@@ -118,9 +118,9 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     constant(0, camera), constant(5, layer), constant(16, palette),
   ] }));
   let depthGroups = depthBindings();
-  function uploadSkins({ joints, actors, poses, data, grow, first, last, bytes }) {
+  function uploadSkins({ joints, actors, poses, data, grow, first, last, bytes, morphs }) {
     if (!joints) return;
-    Object.assign(stats, { joints, actors, jointPoses: poses, jointBytes: bytes });
+    Object.assign(stats, { joints, actors, jointPoses: poses, jointBytes: bytes }, morphs);
     if (grow) {
       resident += data.byteLength - (palette.size === 48 ? 0 : palette.size);
       palette.destroy();
@@ -552,7 +552,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const panes = ranges.filter(range => range.pane);
     const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes,
       depthSpans: graphics.paneSpans(panes),
-      shape: { textured, tangentData, channelData, skinned, compact, vertexColors: Boolean(data.vertexColors),
+      shape: { textured, tangentData, channelData, skinned, compact, morphed: Boolean(data.morphed), vertexColors: Boolean(data.vertexColors),
         dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
         matte: !mesh.some(part => part.material),
         faceted: !motion && !skinned && !mesh.some(part => part.normals || part.smooth) },
@@ -628,7 +628,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const submerged = Boolean(light?.water && !shadow);
     const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
-    const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {

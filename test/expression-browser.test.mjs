@@ -22,7 +22,8 @@ function setup(t, prepared = false) {
   const root = mkdtempSync(join(tmpdir(), 'riffglass-faces-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   initializeProject(root, 'stage');
-  const source = prepared ? performanceSource.replace('const puppet =', 'input puppet: Mesh =') : performanceSource;
+  const cast = performanceSource.replace('.withShapeClip', '.morphNormals().withShapeClip');
+  const source = prepared ? cast.replace('const puppet =', 'input puppet: Mesh =') : cast;
   writeFileSync(join(root, 'main.rg'), source);
   writeFileSync(join(root, 'cast.json'), JSON.stringify({ commands: [{ keys: [], ticks: 24 }] }));
   const project = loadProject(root);
@@ -54,9 +55,15 @@ for (const backend of ['webgl', 'webgpu']) {
     const reference = timeline('Reference'), edited = timeline('Animated');
     const times = [13, 25, 29, 0, 40, 13].map(frame => core.tickTime(frame, 24));
     const scenes = times.map(time => edited.sample(time));
-    for (const scene of scenes) for (const actor of scene.objects) Object.defineProperty(actor, 'mesh', {
-      get() { throw new Error('The host baked the actor before sending it to the browser.'); },
-    });
+    for (const scene of scenes) for (const object of scene.objects) {
+      assert.ok(object.morph && object.actor.drawPose.geometry[0].shapes);
+      Object.defineProperty(object, 'mesh', {
+        get() { throw new Error('The host baked the actor before sending it to the browser.'); },
+      });
+      Object.defineProperty(object.actor, 'pose', {
+        get() { throw new Error('The host deformed the rest geometry before sending it to the browser.'); },
+      });
+    }
     const pictures = await renderer.render(scenes);
     assert.deepEqual(pictures.at(-1), pictures[0]);
     for (const [index, time] of times.entries()) compare(t, pictures[index], reference.sample(time), width, height);

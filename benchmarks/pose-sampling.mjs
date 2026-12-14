@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -92,6 +92,7 @@ const src = resolve(import.meta.dirname, '../src'), reference = resolve(values.r
 function digest(dir) {
   if (!values.scene) return hash(readFileSync(dir));
   const files = ['core.mjs', 'skin-motion.mjs', 'graphics.mjs', 'skeleton.mjs'];
+  if (existsSync(join(dir, 'morph-stream.mjs'))) files.push('morph-stream.mjs');
   return hash(Buffer.concat(files.map(file => readFileSync(join(dir, file)))));
 }
 if (values.block) {

@@ -1,5 +1,5 @@
 // The host and standalone games share the same curves and bind-space deformation.
-export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, actorAt, weights, partPolygons, solid, triangleCount }) {
+export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, actorAt, weights, partPolygons, solid, triangleCount, createGraphics }) {
   // A glTF animation can drive both bones and shape weights. Keep the
   // two domains on one clock. A shorter track holds its last key while
   // the other finishes. Explicit shaping() tracks override named weights.
@@ -205,6 +205,51 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     return made.get(id);
   }
 
+  // A GLB timeline exports the rest mesh and the scalar channels.
+  // A live scene also offers exact geometry on demand, for software
+  // rendering, reflections, collision queries and frozen frames.
+  function shapeFrame(rest, amounts, keyed, animated) {
+    const frame = { rest, amounts, ...(keyed && { keyed }) };
+    if (!animated) {
+      let mesh;
+      Object.defineProperty(frame, 'mesh', { get: () => mesh ??= shapedMesh(rest, amounts) });
+    }
+    return frame;
+  }
+
+  // Freeze the surface basis at the authored endpoints. This is an
+  // explicit choice for procedural shapes: blending corner normals is
+  // different from recomputing area-weighted normals after every move.
+  let graphics;
+  function morphNormals(mesh, loc, charge) {
+    if (!mesh.some(part => part.shapes)) fault('RG302', 'morphNormals() needs a mesh with at least one shape.', loc);
+    graphics ??= createGraphics();
+    return mesh.map(part => {
+      if (!part.shapes) return part;
+      const faces = graphics.faces(part, true);
+      const uvs = part.uvs ?? faces.map(face => face.primary ?? face.uvs);
+      // Imported directions and relative offsets must survive unmodified.
+      if (part.normals) return { ...part, uvs };
+      const directions = list => list.map(face => face.normals ?? face.points.map(() => face.normal));
+      const normals = directions(faces);
+      if (normals.some(face => face.some(v => !v.every(Number.isFinite)))) {
+        fault('RG302', 'morphNormals() needs a rest surface without collapsed faces.', loc);
+      }
+      const shapes = part.shapes.map(shape => {
+        charge([part], loc);
+        const polygons = part.polygons.map((face, f) => face.map((p, c) =>
+          p.map((value, axis) => value + shape.moves[f][c][axis])));
+        const target = directions(graphics.faces({ ...part, polygons }));
+        // A collapsed target (a closed eyelid, for example) has no
+        // unique face normal. Keep its bind direction at that endpoint.
+        const normalDeltas = target.map((face, f) => face.map((v, c) => v.every(Number.isFinite)
+          ? v.map((value, axis) => value - normals[f][c][axis]) : [0, 0, 0]));
+        return { ...shape, normalDeltas };
+      });
+      return { ...part, shapes, normals, uvs };
+    });
+  }
+
   function shapeOffsets(name, rest, moved, base, target) {
     const delta = (from, to) => from.map((face, i) => face.map((v, j) =>
       [0, 1, 2].map(k => to[i][j][k] - v[k])));
@@ -229,6 +274,6 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     }));
   }
 
-  return { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapedMesh,
+  return { shapeClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets };
 }

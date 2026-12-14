@@ -15,8 +15,25 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       return mat3x4(texelFetch(palette, cell, 0), texelFetch(palette, cell + ivec2(1, 0), 0),
                      texelFetch(palette, cell + ivec2(2, 0), 0));
     }
+    #ifdef MORPH
+    mat3x4 blendTargets() {
+      mat3x4 info = rows(-int(jointBase) - 2);
+      int count = int(info[2].y);
+      int first = int(info[2].x) + gl_VertexID * count;
+      mat3x4 shift = mat3x4(0.0);
+      for (int i = 0; i < count; i++) {
+        float weight = info[i >> 2][i & 3];
+        if (weight != 0.0) shift += rows(first + i) * weight;
+      }
+      return shift;
+    }
+    vec3 changedAxis(vec3 base, vec3 shift) {
+      vec3 axis = base + shift;
+      return dot(axis, axis) > 1e-24 ? normalize(axis) : base;
+    }
+    #endif
     mat3x4 skinMatrix() {
-      ivec4 j = ivec4(joints) + int(jointBase) - 1;
+      ivec4 j = ivec4(joints) + int(abs(jointBase)) - 1;
       // Empty slots use joint zero with zero weight. Unconditional fetches
       // keep adjacent vertices on the same control path.
       mat3x4 w = rows(j.x) * weights.x;
@@ -95,7 +112,15 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec3 localNormal = normal;
       vec3 along = basis.xyz;
       #ifdef SKIN
-      if (jointBase > 0.0) {
+      if (jointBase != 0.0) {
+        #ifdef MORPH
+        if (jointBase < 0.0) {
+          mat3x4 shift = blendTargets();
+          placed += shift[0].xyz;
+          localNormal = changedAxis(localNormal, shift[1].xyz);
+          along = changedAxis(along, shift[2].xyz);
+        }
+        #endif
         mat3x4 bind = skinMatrix();
         placed = vec4(placed, 1.0) * bind;
         localNormal = skinAxis(bind, localNormal);
@@ -919,7 +944,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
       vec3 local = position;
       #ifdef SKIN
-      if (jointBase > 0.0) local = vec4(local, 1.0) * skinMatrix();
+      #ifdef MORPH
+      if (jointBase < 0.0) local += blendTargets()[0].xyz;
+      #endif
+      if (jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
       #endif
       vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
@@ -948,7 +976,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
       vec3 local = position;
       #ifdef SKIN
-      if (jointBase > 0.0) local = vec4(local, 1.0) * skinMatrix();
+      #ifdef MORPH
+      if (jointBase < 0.0) local += blendTargets()[0].xyz;
+      #endif
+      if (jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
       #endif
       vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
@@ -996,7 +1027,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   }
 
   const programs = new Set();
-  function link(vertexSource, fragmentSource, names, skinned = false) {
+  function link(vertexSource, fragmentSource, names, skinned = false, morphed = false) {
+    if (morphed) vertexSource = vertexSource.replace('#version 300 es', '#version 300 es\n#define MORPH');
     if (skinned) vertexSource = vertexSource.replace('#version 300 es', '#version 300 es\n#define SKIN');
     // Queue both stages before blocking on the driver. Linking also checks
     // compilation. Only request the individual logs on a failed link.
@@ -1162,7 +1194,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
         .replace('uniform vec4 optical;', used.transmission ? '$&' : 'const vec4 optical = vec4(0.0, 1.5, 0.0, 0.0);')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
-        .replace('if (jointBase > 0.0) {', used.compact ? '{' : '$&')
+        .replace('if (jointBase != 0.0) {', used.compact ? '{' : '$&')
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('const bool twoSides = false;', used.doubleSided ? 'const bool twoSides = true;' : '$&')
@@ -1212,7 +1244,7 @@ ${graphics.thinFilm.shader('glsl')}`);
           float rayDepth = dot(sampleAt - eye, forward);
           vec3 directSun = waterSun(sunLight, sampleAt, waterPixel * (perspective ? rayDepth : 1.0), plain, sightLine);`)
         .replace('// WATER_SIGHT', 'result = waterSight(result, sampleAt, sightLine, perspective ? length(eye - sampleAt) : rayDepth);');
-      variant = link(fixed(vertex), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned);
+      variant = link(fixed(vertex), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned, used.morphed);
       gl.useProgram(variant[0]);
       if (panels) {
         const index = gl.getUniformBlockIndex(variant[0], 'PanelFit');
@@ -1263,7 +1295,8 @@ ${graphics.thinFilm.shader('glsl')}`);
   };
   const caster = (v, f, names) => {
     const fixed = later(() => link(v, f, names)), moving = later(() => link(v, f, names, true));
-    return () => skin.joints ? moving() : fixed();
+    const morphed = later(() => link(v, f, names, true, true));
+    return () => skin.morphs ? morphed() : skin.joints ? moving() : fixed();
   };
   const shadowPass = caster(shadowVertex, shadowFragment, frameNames);
   const spotPass = caster(spotVertex, spotFragment, spotNames);
@@ -1798,7 +1831,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
     const used = { water: Boolean(light?.water), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
-      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
+      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
@@ -2331,7 +2364,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.useProgram(program);
     }
     metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length, geometryBytes,
-      ...(skin.joints && { actors: skin.actors, jointPoses: skin.poses, joints: skin.joints, jointBytes: skin.bytes }),
+      ...(skin.joints && { actors: skin.actors, jointPoses: skin.poses, joints: skin.joints, jointBytes: skin.bytes, ...skin.morphs }),
       culled: objects.length - visible.length, shadowCalls, shadowTriangles, shadowMaps, reusedShadowMaps, uploads, uploadedBytes };
     // Evict only after the pass. A scene with more than 64 meshes can still be using
     // the earliest VAOs right up to the last transparent draw.

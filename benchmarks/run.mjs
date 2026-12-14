@@ -205,7 +205,7 @@ img,canvas{display:block;width:100%;height:auto}canvas{width:${width}px;height:$
 const routes = new Map([
   ['/', { body: html, type: 'text/html' }],
   ['/fixture.json', { body: fixture, type: 'application/json' }],
-  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'benchmarks/lit-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/stage-gl.mjs']
+  ...['benchmarks/webgl-page.mjs', 'benchmarks/stage-page.mjs', 'benchmarks/lit-page.mjs', 'src/chase.mjs', 'src/top.mjs', 'src/webgl-batch.mjs', 'src/graphics.mjs', 'src/morph-stream.mjs', 'src/stage-gl.mjs']
     .map(file => ['/' + file, { path: resolve(root, file), type: 'text/javascript' }]),
   ...['three.module.js', 'three.core.js']
     .map(file => ['/three/' + file, { path: resolve(root, 'node_modules/three/build', file), type: 'text/javascript' }]),
