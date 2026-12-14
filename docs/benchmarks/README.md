@@ -500,6 +500,29 @@ Linux, AMD EPYC 7763 host, 640 × 360, four samples per pixel. The [initial comp
 
 Only the last row clears both 0.90 targets. It moves the constant lighting of each flat face and the projection into a single sun shadow map to vertices. The visibility lookup, fog and display transform still run at each pixel. Riffglass uses the general shader when a surface needs smooth normals, local lamps, layered materials or related features. Median CPU submission took 0.368 vs 0.476 ms. Neither completed-frame result reaches 16.67 ms here. Repeat on hardware before drawing conclusions about desktop or mobile play.
 
+### WebGPU courtyard
+
+```sh
+npm run benchmark:court -- --webgpu --pictures --out build/gpu-initial
+npm run benchmark:court -- --webgpu --pictures --linear-fog --out build/gpu-fog
+npm run benchmark:court -- --webgpu --linear-fog --match-clear --blocks 5 --frames 24 --out build/gpu-court
+```
+
+Both WebGPU implementations use Chromium 159.0.8154.6, SwiftShader, RGBA8, 4× MSAA, 640 × 360 and Three.js r187 on the same Linux host as above. The reference is Three.js `WebGPURenderer` with its native Lambert and shadow shaders. A frame includes each engine's own submission and the wait for `GPUQueue.onSubmittedWorkDone()`. Readback and encoding are excluded from both timings. The WebGL measurements above include a readback, so the two tables answer different questions.
+
+Three.js applies fog in linear light before tone mapping on this WebGPU path. It also grades the background, where the authored Riffglass clear color is already a display value. The [original five views](court-webgpu-initial.json) missed the gate at 4.578–6.234. Switching the source to smooth linear fog [still missed](court-webgpu-fog.json) at 3.072–4.998. The final variant specifies the same intended clear color in both engines. It computes the corresponding input radiance for Three.js once by inverting the ACES curve on the known clear color. No rendered pixels are used to fit the transfer.
+
+![Three.js and Riffglass WebGPU courtyard comparison](court-webgpu.png)
+
+Each row uses five independent browser launches with 24 views per run in the same ABBA order, 240 timed frames per engine. All five pictures passed, including silhouettes. Mean absolute RGB error was 2.194–2.688. The p95 largest channel errors were 20, 23, 23, 22 and 23. About 9.7–13.5% of pixels still differed by more than eight levels in a channel.
+
+| WebGPU shader | Median ms, Riffglass / Three.js | Median ratio (95% interval) | p95 ms, Riffglass / Three.js | p95 ratio (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| [General](court-webgpu-baseline.json), 7b3b3af | 160.09 / 145.33 | 1.102 (1.057–1.148) | 194.20 / 184.72 | 1.051 (0.987–1.119) |
+| [Vertex lighting](court-webgpu-optimized.json), 7817e3a | 108.18 / 136.11 | 0.795 (0.754–0.837) | 142.06 / 172.27 | 0.825 (0.793–0.857) |
+
+With the specialized shader, median submission was 0.423 vs 1.090 ms. Both completed-time intervals fall below 0.90. This result applies to instanced matte geometry, one static sunlight map and a moving camera. It leaves animated scenes, gameplay, hardware and large film deliveries unmeasured.
+
 ## Seeking in a water shot
 
 ```sh

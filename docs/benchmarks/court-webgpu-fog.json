@@ -1,0 +1,213 @@
+{
+  "command": "node benchmarks/court.mjs --webgpu --linear-fog",
+  "completion": "device.queue.onSubmittedWorkDone",
+  "smoke": true,
+  "picturesOnly": false,
+  "width": 640,
+  "height": 360,
+  "node": "v24.22.3",
+  "fog": {
+    "color": "#ffdfc1",
+    "start": 11,
+    "end": 48,
+    "falloff": "smooth"
+  },
+  "normalBias": "1 texel",
+  "moduleSHA256": {
+    "/src/graphics.mjs": "c54ac10551c4258c704ad479f24688677570def0f02157462cc61a83be5f7ab8",
+    "/src/stage-gl.mjs": "1425bf93481a85fd973e15a830aa0eb65d2ff88b6d46d76f667a943b852fd5bf",
+    "/benchmarks/court-page.mjs": "b41279f88f0d431c46162fd83347447ef564d488fed214a7dc3dbdfbb7ac36dd",
+    "/src/stage-gpu.mjs": "45ba1a7522ec835d13bf826cbf2383b27c250ca38500773e3514c1d7d7039d8b",
+    "/src/stage-wgsl.mjs": "d5c852b74896d022f69041b570b2bbca4f6b459207566275906f123faa7c88df",
+    "/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+    "/three.webgpu.js": "eafead3154ec06093f3108bddceab360f048a6fcebd7c085d5aae0ab5404bd25",
+    "/three.tsl.js": "d8f3cdb8b85b799a5631bd9a8d77e185d88ce1eb1bb051f48b332728a5423e3f"
+  },
+  "host": "linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "sourceSHA256": "39e3569869a5c92f00cdd0afd13c94399c4771d280ed68387942168fe2502b3b",
+  "fixtureSHA256": "f581eeefa81b4c62c69f7788af5cb6af2acb804dce1a3253b23e96782366edf4",
+  "order": [
+    "riffglass",
+    "three",
+    "three",
+    "riffglass"
+  ],
+  "columns": [
+    "submitMs",
+    "completeMs",
+    "colorTriangles",
+    "calls",
+    "visibleInstances",
+    "transformBytes",
+    "shadowCalls"
+  ],
+  "instances": 233,
+  "parts": 4844,
+  "indices": [0,48,96,143,191,239],
+  "pictures": [
+    {
+      "index": 0,
+      "meanRGB": 3.1758506944444442,
+      "p95MaxRGB": 20,
+      "shareOver8": 0.15605034722222222,
+      "riffglass": {
+        "png": "c50b33cfd444d170e57e76d2d3cfe8a6d0dc5784bb9f680e8fb2c4ace9b1282f",
+        "calls": 6,
+        "triangles": 31220,
+        "instances": 233,
+        "visibleInstances": 63,
+        "culled": 170,
+        "uploadedBytes": 380992,
+        "shadowCalls": 6
+      },
+      "three": {
+        "png": "ceff09141918be3e7723f0060a4677fbb4a265a543b9ae726cf3fba3fd0c4b84",
+        "calls": 7,
+        "triangles": 31220,
+        "instances": 233,
+        "visibleInstances": 63,
+        "culled": 170,
+        "uploads": 5,
+        "uploadedBytes": 3968,
+        "shadowCalls": 0,
+        "outputTriangles": 1
+      }
+    },
+    {
+      "index": 59,
+      "meanRGB": 3.2369328703703704,
+      "p95MaxRGB": 22,
+      "shareOver8": 0.16183159722222223,
+      "riffglass": {
+        "png": "e121aa0dfb6fe73ca24bcddbdacad92a241645e4082b9f5d386ac400e4fe04f9",
+        "calls": 6,
+        "triangles": 27984,
+        "instances": 233,
+        "visibleInstances": 56,
+        "culled": 177,
+        "uploadedBytes": 2200,
+        "shadowCalls": 0
+      },
+      "three": {
+        "png": "2f593df8ea164c2c175d9917ebd5d8cbaecfe6a737909da9616abc25eccf5d58",
+        "calls": 7,
+        "triangles": 27984,
+        "instances": 233,
+        "visibleInstances": 56,
+        "culled": 177,
+        "uploads": 5,
+        "uploadedBytes": 3520,
+        "shadowCalls": 0,
+        "outputTriangles": 1
+      }
+    },
+    {
+      "index": 119,
+      "meanRGB": 3.0721903935185186,
+      "p95MaxRGB": 22,
+      "shareOver8": 0.15681857638888888,
+      "riffglass": {
+        "png": "153459e2fa6a143278b8fe6404c902f816ff37f1c41ec84c0df42066da4551c4",
+        "calls": 6,
+        "triangles": 26108,
+        "instances": 233,
+        "visibleInstances": 53,
+        "culled": 180,
+        "uploadedBytes": 2080,
+        "shadowCalls": 0
+      },
+      "three": {
+        "png": "9b28538bd004c92ea54fdf65fc933d720ec2ca1904c4b8159a4d7051699784eb",
+        "calls": 7,
+        "triangles": 26108,
+        "instances": 233,
+        "visibleInstances": 53,
+        "culled": 180,
+        "uploads": 5,
+        "uploadedBytes": 3328,
+        "shadowCalls": 0,
+        "outputTriangles": 1
+      }
+    },
+    {
+      "index": 179,
+      "meanRGB": 3.5630598958333333,
+      "p95MaxRGB": 22,
+      "shareOver8": 0.1883984375,
+      "riffglass": {
+        "png": "617ebf7b6aca4a56bc9e3fc4eedba4d120b96af484359b42636ce43371b26814",
+        "calls": 6,
+        "triangles": 27092,
+        "instances": 233,
+        "visibleInstances": 54,
+        "culled": 179,
+        "uploadedBytes": 1640,
+        "shadowCalls": 0
+      },
+      "three": {
+        "png": "3ff2a3cf68760c72fdd75c1dd9021b2a62321bc85a9adf644dccdc3d1e35bb10",
+        "calls": 7,
+        "triangles": 27092,
+        "instances": 233,
+        "visibleInstances": 54,
+        "culled": 179,
+        "uploads": 4,
+        "uploadedBytes": 2624,
+        "shadowCalls": 0,
+        "outputTriangles": 1
+      }
+    },
+    {
+      "index": 239,
+      "meanRGB": 4.9984346064814815,
+      "p95MaxRGB": 23,
+      "shareOver8": 0.2728862847222222,
+      "riffglass": {
+        "png": "2b88edb189c90d9e222bef8089b8eeacadc287cf87f556ee5ceeba53a5e48d3a",
+        "calls": 6,
+        "triangles": 29208,
+        "instances": 233,
+        "visibleInstances": 58,
+        "culled": 175,
+        "uploadedBytes": 2280,
+        "shadowCalls": 0
+      },
+      "three": {
+        "png": "1abc60c7d7feb0ede70d153a71c2564d06f6e1326869543cf178df3b4304f8c9",
+        "calls": 7,
+        "triangles": 29208,
+        "instances": 233,
+        "visibleInstances": 58,
+        "culled": 175,
+        "uploads": 5,
+        "uploadedBytes": 3648,
+        "shadowCalls": 0,
+        "outputTriangles": 1
+      }
+    }
+  ],
+  "blocks": [],
+  "failures": [
+    "Picture comparison failed. Timing withheld."
+  ],
+  "profile": {
+    "riffglass": {
+      "backend": "webgpu",
+      "canvas": "rgba8unorm",
+      "samples": 4,
+      "device": "google / swiftshader"
+    },
+    "three": {
+      "backend": "webgpu",
+      "canvas": "rgba8unorm",
+      "samples": 4,
+      "device": "google / swiftshader"
+    },
+    "revision": "187",
+    "isolated": true,
+    "dpr": 1
+  },
+  "chromium": "159.0.8154.6",
+  "passed": false
+}
