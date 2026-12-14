@@ -110,72 +110,140 @@ export function weights(joints, point, blend) {
 }
 
 // Rotation applied about X, then Y, then Z, as a row-major 3 × 3 matrix.
-function rotation([pitch, yaw, roll]) {
-  const x = pitch * Math.PI / 180, y = yaw * Math.PI / 180, z = roll * Math.PI / 180;
+function rotation(angles, out) {
+  const x = angles[0] * Math.PI / 180, y = angles[1] * Math.PI / 180, z = angles[2] * Math.PI / 180;
   const sx = Math.sin(x), sy = Math.sin(y), sz = Math.sin(z);
   const cx = Math.cos(x), cy = Math.cos(y), cz = Math.cos(z);
-  return [
-    cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx,
-    sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx,
-    -sy, cy * sx, cy * cx,
-  ];
+  out[0] = cz * cy;
+  out[1] = cz * sy * sx - sz * cx;
+  out[2] = cz * sy * cx + sz * sx;
+  out[3] = sz * cy;
+  out[4] = sz * sy * sx + cz * cx;
+  out[5] = sz * sy * cx - cz * sx;
+  out[6] = -sy;
+  out[7] = cy * sx;
+  out[8] = cy * cx;
+  return out;
+}
+
+function motionTime({ duration, loop }, time) {
+  return loop && duration > 0 ? ((time % duration) + duration) % duration : Math.min(Math.max(time, 0), duration);
+}
+function anglesAt(track, at, out) {
+  if (!track) {
+    out[0] = out[1] = out[2] = 0;
+    return out;
+  }
+  if (at <= track[0].time) return track[0].angles;
+  let lo = 0, hi = track.length - 1;
+  if (at > track[hi].time) return track[hi].angles;
+  // Lower bound, including exact hits. Preserve the evaluation order of
+  // the linear scan at a key so existing frames remain bit-exact.
+  while (hi - lo > 1) {
+    const middle = (lo + hi) >> 1;
+    if (at > track[middle].time) lo = middle;
+    else hi = middle;
+  }
+  const mix = (at - track[lo].time) / (track[hi].time - track[lo].time);
+  const a = track[lo].angles, b = track[hi].angles;
+  for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * mix;
+  return out;
 }
 
 // The angles of every joint at a time: linear between a joint's keys, held before its first and after its last.
-export function sampleMotion(joints, { duration, loop, keys }, time) {
-  let at = time;
-  if (loop && duration > 0) at = ((time % duration) + duration) % duration;
-  else at = Math.min(Math.max(time, 0), duration);
-  const tracks = byJoint(keys);
-  return joints.map(({ name }) => {
-    const own = tracks.get(name);
-    if (!own) return [0, 0, 0];
-    if (at <= own[0].time) return own[0].angles;
-    let lo = 0, hi = own.length - 1;
-    if (at > own[hi].time) return own[hi].angles;
-    // Lower bound, including exact hits. Preserve the evaluation order
-    // of the linear scan at a key so existing frames remain bit-exact.
-    while (hi - lo > 1) {
-      const middle = (lo + hi) >> 1;
-      if (at > own[middle].time) lo = middle;
-      else hi = middle;
-    }
-    const mix = (at - own[lo].time) / (own[hi].time - own[lo].time);
-    const a = own[lo].angles, b = own[hi].angles;
-    return [a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix, a[2] + (b[2] - a[2]) * mix];
-  });
+export function sampleMotion(joints, motion, time) {
+  const at = motionTime(motion, time), tracks = byJoint(motion.keys);
+  return joints.map(({ name }) => anglesAt(tracks.get(name), at, [0, 0, 0]));
 }
 
-// One [3 × 3 rotation, translation] per joint taking rest-pose points to posed points.
-export function jointTransforms(joints, angles, blend) {
+// Keep the parent chain in double precision. Each pose owns its rows
+// because callers can keep a frame while sampling another one. Only
+// the two temporary vectors are reused as we walk the hierarchy.
+function composeRows(joints, angles, tracks, seconds, blend) {
   const next = blend?.amount > 0 && sampleMotion(joints, blend.clip, blend.seconds);
-  const slots = parents(joints);
-  const result = [];
+  const slots = parents(joints), out = new Float64Array(joints.length * 12);
+  const scratch = new Float64Array(3), local = new Float64Array(9);
   for (let at = 0; at < joints.length; at++) {
     const joint = joints[at];
+    const value = angles ? angles[at] : anglesAt(tracks[at], seconds, scratch);
     // Interpolate local rotations before following the joint's parent.
     // Blending matrices after composition would shrink rotating limbs.
-    const r = !next ? rotation(angles[at]) : blend.amount === 1 ? rotation(next[at])
-      : rotationMatrix(slerp(quaternion(angles[at]), quaternion(next[at]), blend.amount));
+    const r = !next ? rotation(value, local) : blend.amount === 1 ? rotation(next[at], local)
+      : rotationMatrix(slerp(quaternion(value), quaternion(next[at]), blend.amount));
     const p = joint.at;
     // Turn about the joint's own rest position, then follow the parent.
-    let turn = r;
     const x = p[0] - (r[0] * p[0] + r[1] * p[1] + r[2] * p[2]);
     const y = p[1] - (r[3] * p[0] + r[4] * p[1] + r[5] * p[2]);
     const z = p[2] - (r[6] * p[0] + r[7] * p[1] + r[8] * p[2]);
-    const move = [x, y, z];
-    if (slots[at] >= 0) {
-      const [pr, pm] = result[slots[at]];
-      turn = new Array(9);
-      for (let row = 0, i = 0; row < 3; row++, i += 3) {
-        const a = pr[i], b = pr[i + 1], c = pr[i + 2];
-        for (let j = 0; j < 3; j++) turn[i + j] = a * r[j] + b * r[j + 3] + c * r[j + 6];
-        move[row] = a * x + b * y + c * z + pm[row];
+    let i = at * 12, parent = slots[at] * 12;
+    if (parent < 0) {
+      out[i] = r[0]; out[i + 1] = r[1]; out[i + 2] = r[2]; out[i + 3] = x;
+      out[i + 4] = r[3]; out[i + 5] = r[4]; out[i + 6] = r[5]; out[i + 7] = y;
+      out[i + 8] = r[6]; out[i + 9] = r[7]; out[i + 10] = r[8]; out[i + 11] = z;
+    } else {
+      for (let row = 0; row < 3; row++, i += 4, parent += 4) {
+        const a = out[parent], b = out[parent + 1], c = out[parent + 2];
+        for (let j = 0; j < 3; j++) out[i + j] = a * r[j] + b * r[j + 3] + c * r[j + 6];
+        out[i + 3] = a * x + b * y + c * z + out[parent + 3];
       }
     }
-    result.push([turn, move]);
+  }
+  return out;
+}
+
+// Actors at different phases can visit the very same point in a clip.
+// Keep only the double-precision transforms, without retaining meshes,
+// sampled vertices or even the asset itself. Each core shares a
+// FIFO of at most 512 samples and 512 KiB of matrix data across rigs.
+export function createMotionSampler() {
+  const rigs = new WeakMap(), history = new Array(512);
+  let bytes = 0, start = 0, count = 0;
+  return (joints, clip, time, blend) => {
+    let clips = rigs.get(joints);
+    if (!clips) rigs.set(joints, clips = new WeakMap());
+    let entry = clips.get(clip);
+    if (!entry) {
+      const named = byJoint(clip.keys);
+      const tracks = joints.map(joint => named.get(joint.name));
+      clips.set(clip, entry = { tracks, samples: new Map() });
+    }
+    const { tracks, samples } = entry;
+    // Use exactly the wrapped or clamped time consumed by interpolation.
+    // A fade depends on two independent clocks and an amount. Bypass
+    // this table for blends rather than rounding any of these inputs.
+    const at = motionTime(clip, time);
+    if (blend) return composeRows(joints, undefined, tracks, at, blend);
+    const cached = samples.get(at);
+    if (cached) return cached;
+    const rows = composeRows(joints, undefined, tracks, at);
+    if (rows.byteLength > 512 * 1024) return rows;
+    while (count === history.length || bytes + rows.byteLength > 512 * 1024) {
+      const old = history[start];
+      old.samples.delete(old.at);
+      bytes -= old.size;
+      history[start] = undefined;
+      start = (start + 1) % history.length;
+      count--;
+    }
+    samples.set(at, rows);
+    history[(start + count) % history.length] = { samples, at, size: rows.byteLength };
+    count++;
+    bytes += rows.byteLength;
+    return rows;
+  };
+}
+
+// Software skinning uses one [3 × 3 rotation, translation] per joint.
+export function rowTransforms(rows) {
+  const result = [];
+  for (let i = 0; i < rows.length; i += 12) {
+    result.push([[rows[i], rows[i + 1], rows[i + 2], rows[i + 4], rows[i + 5], rows[i + 6],
+      rows[i + 8], rows[i + 9], rows[i + 10]], [rows[i + 3], rows[i + 7], rows[i + 11]]]);
   }
   return result;
+}
+export function jointTransforms(joints, angles, blend) {
+  return rowTransforms(composeRows(joints, angles, undefined, 0, blend));
 }
 
 export function skinPoint(point, influence, transforms) {

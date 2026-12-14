@@ -1,5 +1,5 @@
 // Isolate the CPU work that produces the browser's joint buffer. Supply
-// a local copy of src/skeleton.mjs from the release to compare against.
+// a local copy of src/skeleton.mjs or use --scene --reference old/src.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,13 +11,14 @@ import { parseArgs } from 'node:util';
 import { graphics } from '../src/artifacts.mjs';
 import { loadProject } from '../src/project.mjs';
 import * as engine from '../src/skeleton.mjs';
-import { paired } from './paired-samples.mjs';
+import { paired, percentile } from './paired-samples.mjs';
 
 const { values } = parseArgs({ options: {
   blocks: { type: 'string', default: '6' }, output: { type: 'string', default: 'build/pose-sampling.json' },
-  reference: { type: 'string' }, block: { type: 'boolean' },
+  reference: { type: 'string' }, block: { type: 'boolean' }, scene: { type: 'boolean' }, stagger: { type: 'boolean' },
 } });
-assert.ok(values.reference, 'Supply --reference path/to/old-skeleton.mjs');
+assert.ok(values.reference, 'Supply --reference old-skeleton.mjs or --scene --reference old/src');
+assert.ok(values.scene || !values.stagger, 'Use --stagger with --scene.');
 const count = Number(values.blocks);
 assert.ok(Number.isInteger(count) && count > 0 && count <= 100);
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -38,41 +39,89 @@ function test(mesh, { jointTransforms, sampleMotion }) {
     });
     return stage(objects);
   };
-  const digest = createHash('sha256');
+  return check(joints, tick);
+}
+
+// Include scene playback, bounds and actual GPU packing when comparing
+// complete source trees. Both versions share the same immutable asset.
+async function scene(mesh, dir) {
+  const module = file => import(pathToFileURL(join(dir, file)));
+  const { createCore } = await module('core.mjs');
+  const { createGraphics } = await module('graphics.mjs');
+  const core = createCore(), stage = createGraphics().stageSkins();
+  const { joints, clips: [clip] } = mesh[0].skin;
+  const nodes = Array.from({ length: actors }, (_, i) => ({
+    id: 'manta-' + i, mesh, pose: { position: [i % 12, 0, Math.floor(i / 12)], yaw: 12 * i, scale: 1 },
+    play: { clip: clip.name, from: core.decimal(values.stagger ? -clip.duration * (i * 0.61803398875 % 1)
+      : -clip.duration * (i * 257 % actors) / actors) },
+  }));
+  const world = { kind: 'scene3d', nodes };
+  // Unevenly spaced starts and a continuous clock prevent repeats in
+  // the bounded history, including between warmup and timed windows.
+  let continuous = 0;
+  return check(joints, i => stage(core.sampleScene(world,
+    core.fraction(BigInt(values.stagger ? continuous++ : i), 60n)).objects));
+}
+
+function check(joints, tick) {
+  const digest = createHash('sha256'), bounds = createHash('sha256');
   for (let i = 0; i < frames; i++) {
     const ready = tick(i);
     assert.equal(ready.joints, joints.length * actors);
+    assert.equal(ready.poses, actors);
     digest.update(ready.data.subarray(0, ready.joints * 12));
+    const boxes = ready.objects.flatMap(({ skinBox: { center, half, reach }, jointBase }) => [...center, ...half, reach, jointBase]);
+    bounds.update(new Float64Array(boxes));
   }
-  return { sha256: digest.digest('hex'), measure() {
+  return { sha256: digest.digest('hex'), boxes: bounds.digest('hex'), measure() {
+    const times = [];
     const cpu = process.cpuUsage(), start = performance.now();
-    for (let i = 0; i < frames; i++) tick(i);
+    for (let i = 0; i < frames; i++) {
+      const before = performance.now();
+      tick(i);
+      times.push(performance.now() - before);
+    }
     const elapsed = performance.now() - start;
     const used = process.cpuUsage(cpu);
-    return { msPerFrame: elapsed / frames, cpuPerFrame: (used.user + used.system) / 1000 / frames };
+    return { msPerFrame: elapsed / frames, cpuPerFrame: (used.user + used.system) / 1000 / frames,
+      median: percentile(times, 0.5), p95: percentile(times, 0.95), p99: percentile(times, 0.99) };
   } };
 }
 
+const src = resolve(import.meta.dirname, '../src'), reference = resolve(values.reference);
+function digest(dir) {
+  if (!values.scene) return hash(readFileSync(dir));
+  const files = ['core.mjs', 'skin-motion.mjs', 'graphics.mjs', 'skeleton.mjs'];
+  return hash(Buffer.concat(files.map(file => readFileSync(join(dir, file)))));
+}
 if (values.block) {
   const project = loadProject(root);
   const data = project.plan(project.target('Manta')).value;
-  const previous = await import(pathToFileURL(resolve(values.reference)));
-  const paths = { current: test(data, engine), reference: test(data, previous) };
+  const paths = values.scene
+    ? { current: await scene(data, src), reference: await scene(data, reference) }
+    : { current: test(data, engine), reference: test(data, await import(pathToFileURL(reference))) };
   assert.equal(paths.current.sha256, paths.reference.sha256);
+  assert.equal(paths.current.boxes, paths.reference.boxes);
   const block = order.map(name => paths[name].measure());
-  console.log(JSON.stringify({ paletteSHA256: paths.current.sha256, joints: data[0].skin.joints.length, block }));
+  console.log(JSON.stringify({ paletteSHA256: paths.current.sha256, boundsSHA256: paths.current.boxes,
+    joints: data[0].skin.joints.length, block }));
 } else {
   const report = { version: process.version, host: platform(), cpu: cpus()[0].model, actors, frames, order,
-    currentSHA256: hash(readFileSync(new URL('../src/skeleton.mjs', import.meta.url))),
-    referenceSHA256: hash(readFileSync(values.reference)), sourceSHA256: hash(readFileSync(join(root, 'manta.rg'))), blocks: [] };
+    ...(values.scene && { phases: values.stagger ? 'staggered' : 'even' }),
+    mode: values.scene ? 'scene and GPU packing' : 'skeleton and GPU packing',
+    currentSHA256: digest(values.scene ? src : join(src, 'skeleton.mjs')),
+    referenceSHA256: digest(reference), sourceSHA256: hash(readFileSync(join(root, 'manta.rg'))), blocks: [] };
   for (let i = 0; i < count; i++) {
-    const { block, paletteSHA256, joints } = JSON.parse(execFileSync(process.execPath,
-      [import.meta.filename, '--reference', values.reference, '--block']));
-    if (i) assert.equal(report.paletteSHA256, paletteSHA256);
-    Object.assign(report, { paletteSHA256, joints });
+    const { block, paletteSHA256, boundsSHA256, joints } = JSON.parse(execFileSync(process.execPath,
+      [import.meta.filename, '--reference', reference, '--block', ...values.scene ? ['--scene'] : [], ...values.stagger ? ['--stagger'] : []]));
+    if (i) {
+      assert.equal(report.paletteSHA256, paletteSHA256);
+      assert.equal(report.boundsSHA256, boundsSHA256);
+    }
+    Object.assign(report, { paletteSHA256, boundsSHA256, joints });
     report.blocks.push(block);
   }
-  for (const name of ['msPerFrame', 'cpuPerFrame']) {
+  for (const name of ['msPerFrame', 'cpuPerFrame', 'median', 'p95', 'p99']) {
     const { riffglass: current, three: reference, ...rest } = paired(report.blocks, sample => sample[name]);
     report[name] = { current, reference, ...rest };
     console.log(name, report[name]);

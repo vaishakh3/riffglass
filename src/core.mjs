@@ -23,11 +23,11 @@ export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
   'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
-  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
+  'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
 export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, walkGround, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
-  const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
+  const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, createMotionSampler, rowTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
   }
@@ -468,7 +468,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // A playing object shows its skinned mesh bent at the scene time; equal times share one mesh so renderers can reuse it.
   const actorAt = tools.createSkinMotion?.({ createGraphics: tools.createGraphics, weights, skinPoint, solid,
-    sampleMotion, jointTransforms, rigTransforms, triangleCount });
+    createMotionSampler, rowTransforms, rigTransforms, triangleCount });
   // A lower-detail skin reuses the full character's clip. Require the
   // same ordered joint hierarchy and rest transforms, but allow different
   // topology and vertex weights. Validate each immutable pair only once.
@@ -744,6 +744,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
   // inspection and the replay digest can still request the fully posed geometry.
+  const actorMesh = { enumerable: true, get() { return playedMesh(this.actor.rest, this.actor); } };
   function posedObject(object, turns, seconds, actor) {
     // Keep the live channels off the serialized picture. The software renderer
     // (or an older replay digest) can still request the exact triangle mesh.
@@ -758,8 +759,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // Offline WebGL steps this mesh in its own page from the shared rest pose.
       // A recording or a camera query also needs only the rest pose and time.
       if (actor) {
-        let result;
-        Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= playedMesh(actor.rest, actor) });
+        Object.defineProperty(object, 'mesh', actorMesh);
       } else if (object.waved) {
         let result;
         Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= wavedMesh(object.waved, object.wave) });
@@ -902,7 +902,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       const actor = playback && !animated && (legacy && !playback.blend && mesh === node.mesh ? { rest: mesh, ...playback }
         : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh));
-      const { tilt, ...placement } = pose;
+      const { tilt, position, yaw, scale } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
       // Store the full-resolution source before applying rotations.
@@ -912,7 +912,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
         ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
-        ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
+        ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), position, yaw, scale,
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time), actor));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),

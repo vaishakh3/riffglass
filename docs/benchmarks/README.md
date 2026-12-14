@@ -30,6 +30,26 @@ node benchmarks/pose-sampling.mjs --reference build/previous-skeleton.mjs
 
 [Raw results](pose-sampling.json) on a Linux AMD EPYC 7763 host with Node 24.22.3 show **0.758 vs 5.399 ms per frame**. The geometric mean of paired ratios was 0.140 with a 95% block bootstrap interval of [0.117, 0.175]. Process CPU cost fell from 6.274 to 0.946 ms per frame. The new code groups keys once, uses binary search and reuses parent indices. Each implementation produces the same 58,752-byte joint palette per frame. The other film render on this host was paused during measurement.
 
+### Updating a complete animated scene
+
+The stage sampler writes 3 × 4 joint matrices directly, keeps double precision until upload and shares exact clip samples across actors. A core retains up to 512 sets of matrices and 512 KiB of matrix data. Blends keep both clocks and bypass the shared table. Bounds also depend on the rest surface, so a character swapping to a simpler model keeps its own culling box.
+
+The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes the scene graph and playback clocks. It compares against Riffglass `c19a8ca`, before these changes. For the first schedule, characters spaced evenly around a loop can reach one another's earlier poses. The second staggers their starts and advances time continuously, so the sampler has to calculate new matrices. Both schedules use 72 animals, 17 joints and 144 frames per pass. Every warmup frame must have identical GPU bytes and identical double-precision box centers, extents, radii and joint offsets on both sides.
+
+| Phase schedule and raw samples | Median ms, new / previous | Ratio [95%] | p95 ms, new / previous | Ratio [95%] |
+| --- | ---: | ---: | ---: | ---: |
+| [Even](pose-scene-even.json) | 0.419 / 1.787 | 0.234 [0.178, 0.321] | 0.920 / 3.788 | 0.243 [0.164, 0.368] |
+| [Staggered](pose-scene-stagger.json) | 1.401 / 1.639 | 0.855 [0.758, 0.953] | 2.125 / 4.829 | 0.440 [0.309, 0.605] |
+
+Each row combines six fresh Node 24.22.3 processes on Linux with an AMD EPYC 7763. The benchmark had three logical CPUs. Four film jobs shared a separate CPU. Each process warmed both versions and ran new, previous, previous, new. Intervals resample whole processes. The times cover CPU work through preparation of the upload buffer. See the next comparison for drawing and GPU completion.
+
+```sh
+mkdir -p build/before
+git archive c19a8ca src | tar -x -C build/before
+node benchmarks/pose-sampling.mjs --scene --reference build/before/src --output build/even.json
+node benchmarks/pose-sampling.mjs --scene --reference build/before/src --stagger --output build/stagger.json
+```
+
 ### Animating 72 mantas on the GPU
 
 The [school benchmark](../../benchmarks/shoal.mjs) uses the same rest mesh and clip in three implementations. Each animal has its own clock. All 72 stay in view, so each frame must draw 104,544 triangles and show 72 distinct poses. The [Three.js control](../../benchmarks/shoal-three.mjs) loads a validated GLB and samples each cloned rig with `AnimationMixer`. Stock draws 72 skinned meshes. The instanced version uploads one matrix atlas to `InstancedMesh` and uses a joint texture on WebGL2 or a TSL storage buffer on WebGPU. It keeps the standard material lighting. [Riffglass](../../benchmarks/shoal-page.mjs) evaluates the compiled model and uses the game stage directly. It sends 58,752 bytes of affine joint matrices, no geometry and one draw per measured frame. Three's WebGPU renderer also uses a final screen pass.
@@ -57,6 +77,21 @@ Both WebGPU medians clear the 10% target across their intervals. Only stock WebG
 Loading also needs work. The compiled JSON with baked textures is 479,098 bytes gzipped against a 402,733-byte GLB. With those assets already fetched, median WebGL2 model creation in the instanced run took 68.03 / 21.71 ms, setting up copies took 0.31 / 22.83 ms and completing the first draw took 290.66 / 190.97 ms. The WebGPU equivalents were 71.16 / 19.89, 0.31 / 27.70 and 445.84 / 498.30 ms. These measurements exclude navigation, import and device setup.
 
 Five poses per run check 34,848 deformed corners apiece against the Three.js skin to within 0.003 mm. Every actor's screen region must change. Full-frame mean absolute RGB errors were 0.486–0.489 on [WebGL2](shoal-gl-batch.png) and 0.894–0.906 on [WebGPU](shoal-gpu-batch.png). Background covers most of this picture. Restricting the comparison to the union of both silhouettes raises the ranges to **3.96–4.00** and **7.32–7.39**. The renderers resolve their own antialiased edges. Riffglass also includes a sky reflection where Three's hemisphere light supplies diffuse irradiance. The full-frame gate passes with visible differences on the animals. The reports keep both measures.
+
+### Instanced school after the animation update
+
+These runs use the two `--instanced` commands above after the [CPU changes](#updating-a-complete-animated-scene). Chromium 159.0.8154.6 had three logical CPUs on the same Linux host. Four Riffglass film renders shared a separate CPU. This differs from the earlier runs, so compare only the engines in the same row. All **20 decoded image hashes** matched the earlier instanced runs for the same engine, backend and pose. That includes the visible silhouette differences described above.
+
+Both engines draw 72 independently animated mantas in a single batch. Each row combines six fresh browsers, each with four 30-frame runs in the same alternating order as before. Times are in milliseconds, Riffglass / Three.js r187. Submission covers updating the scene through issuing the draw. Completion includes that time and waits for the GPU.
+
+| Backend and raw samples | Median | Ratio [95%] | p95 | Ratio [95%] | p99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [WebGL2 submission](shoal-gl-poses.json) | 0.778 / 1.441 | 0.540 [0.512, 0.570] | 2.169 / 3.270 | 0.663 [0.607, 0.728] | 3.620 / 6.092 |
+| [WebGL2 completion](shoal-gl-poses.json) | 192.72 / 190.48 | 1.012 [0.974, 1.047] | 252.43 / 245.06 | 1.030 [0.974, 1.079] | 278.73 / 266.27 |
+| [WebGPU submission](shoal-gpu-poses.json) | 1.096 / 2.600 | 0.422 [0.374, 0.473] | 4.034 / 12.521 | 0.322 [0.227, 0.483] | 9.356 / 22.138 |
+| [WebGPU completion](shoal-gpu-poses.json) | 229.81 / 312.54 | 0.735 [0.673, 0.795] | 310.22 / 412.01 | 0.753 [0.674, 0.869] | 328.89 / 465.37 |
+
+WebGPU cleared the 10% completion target at both percentiles on SwiftShader. WebGL2 submission improved relative to the control. Its completed frames were slightly slower and both intervals include a tie. Neither backend reached 60 Hz here. Physical GPU results are still open.
 
 ### Opening a school of mantas
 

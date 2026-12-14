@@ -225,6 +225,67 @@ test('indexed motion tracks preserve interleaved keys, exact hits, seeks and joi
   }
 });
 
+test('native joint rows retain full precision through seeks, fades and cache eviction', async () => {
+  const { createMotionSampler, jointTransforms, rowTransforms, sampleMotion } = await import('../src/skeleton.mjs');
+  const sample = createMotionSampler();
+  const joints = [{ name: 'root', at: [0.02, -0.5, 0.3] },
+    { name: 'hinge', parent: 'root', at: [0.7, 0.1, -0.5] },
+    { name: 'tip', parent: 'hinge', at: [0.2, 0.03, 0.7] }];
+  const clip = { name: 'open', duration: 2, loop: true, keys: [
+    { joint: 'root', time: 0, angles: [0.3, -20, 0] },
+    { joint: 'hinge', time: 0, angles: [0, 0, 0] },
+    { joint: 'hinge', time: 0.7, angles: [-100, 0, 90] },
+    { joint: 'root', time: 2, angles: [90, 180, 0] },
+  ] };
+  const other = { ...clip, loop: false, keys: clip.keys.map(k => ({ ...k, angles: k.angles.map(v => -v) })) };
+  const first = sample(joints, clip, 0.25), copy = first.slice();
+  assert.equal(first, sample(joints, clip, -1.75));
+  assert.equal(first, sample(joints, clip, 2.25));
+  assert.notEqual(first, sample(joints, clip, 0.25 + 1e-13));
+  assert.notDeepEqual(first, sample(joints, other, 0.25));
+  assert.notDeepEqual(first, sample(joints.map(j => ({ ...j, at: [0, 0, 0] })), clip, 0.25));
+  assert.equal(sample(joints, other, 4), sample(joints, other, 2));
+  for (const blend of [undefined, ...[0, 0.1, 0.7, 1].map(amount => ({ clip: other, seconds: 0.49, amount }))]) {
+    for (const t of [-3.5, 1.7, 0.4, 0.7, 0, 2, 0.25]) {
+      const rows = sample(joints, clip, t, blend);
+      assert.ok(rows instanceof Float64Array);
+      assert.deepEqual(rowTransforms(rows), jointTransforms(joints, sampleMotion(joints, clip, t), blend));
+    }
+  }
+  for (let i = 0; i < 512; i++) sample(joints, other, i / 512);
+  assert.notEqual(sample(joints, clip, 0.25), first);
+  assert.deepEqual(first, copy);
+  assert.deepEqual(sample(joints, clip, 0.25), copy);
+
+  const large = Array.from({ length: 64 }, (_, i) => ({ name: 'j' + i, at: [i, 0, 0] }));
+  const held = sample(large, clip, 0);
+  const capacity = Math.floor(512 * 1024 / held.byteLength);
+  for (let i = 1; i < capacity; i++) sample(large, clip, i / 128);
+  assert.equal(held, sample(large, clip, 0));
+  sample(large, clip, capacity / 128);
+  assert.notEqual(held, sample(large, clip, 0));
+});
+
+test('one joint sample can drive different rest boxes without sharing visibility', () => {
+  const rows = new Float64Array([1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0]);
+  const actor = radius => ({ actor: { pose: {
+    rows, get transforms() { throw new Error('Unpacked a live matrix'); },
+    drawMesh: { skinBuffers: { boxes: [[-radius, -radius, -radius, radius, radius, radius]] } },
+  } } });
+  const small = actor(1), large = actor(10);
+  const stage = graphics.stageSkins();
+  for (const list of [[small, large], [large, small]]) {
+    const { objects } = stage(list);
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i] === small ? 1 : 10;
+      assert.deepEqual(objects[i].skinBox.half, [r, r, r]);
+      assert.deepEqual(objects[i].skinBox.center, [2, 0, 0]);
+    }
+  }
+  rows[0] = Number.MAX_VALUE;
+  assert.throws(() => stage([large]), /outside the renderer range/);
+});
+
 test('single material vertices retain float weights, independent UVs and joints at both byte boundaries', () => {
   for (const extras of [0, 2, 6, 10, 14]) {
     const stride = 23 + extras;

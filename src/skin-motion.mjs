@@ -1,8 +1,9 @@
 // A single rest surface for software, the path tracer and both browser
 // backends. Bind at rest so creases and automatic UVs follow the skin.
 // Do none of this work when recording a tick or inspecting a camera.
-export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sampleMotion, jointTransforms, rigTransforms, triangleCount }) {
+export function createSkinMotion({ createGraphics, weights, skinPoint, solid, createMotionSampler, rowTransforms, rigTransforms, triangleCount }) {
   let graphics;
+  const motionRows = createMotionSampler?.();
   const surfaces = new WeakMap(), poses = new WeakMap(), clips = new WeakMap();
   let nextClip = 0;
   function prepare(mesh) {
@@ -72,38 +73,74 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     if (!clips.has(clip)) clips.set(clip, ++nextClip);
     return clips.get(clip);
   }
+  // Keep these getters on the prototype. Each visible actor used to
+  // allocate four closures before we could read even a single joint.
+  class Pose {
+    #rest;
+    #clip;
+    #time;
+    #blend;
+    #rows;
+    #palette;
+    #mesh;
+    constructor(rest, clip, time, blend) {
+      this.#rest = rest;
+      this.#clip = clip;
+      this.#time = time;
+      this.#blend = blend;
+      this.drawMesh = rest.drawMesh;
+    }
+    get geometry() { return prepare(this.#rest); }
+    get rows() {
+      const skin = this.#rest[0].skin;
+      if (skin.rig) return undefined;
+      return this.#rows ??= motionRows(skin.joints, this.#clip, this.#time, this.#blend);
+    }
+    get transforms() {
+      const skin = this.#rest[0].skin;
+      return this.#palette ??= skin.rig ? rigTransforms(skin, this.#clip, this.#time, this.#blend)
+        : rowTransforms(this.rows);
+    }
+    get mesh() { return this.#mesh ??= bend(this); }
+  }
   function sample(rest, clip, seconds, blend) {
-    if (!poses.has(rest)) poses.set(rest, new Map());
-    const cache = poses.get(rest);
-    // Characters may reuse the same distant surface while playing
-    // different source motions that happen to share a clip name.
-    const primary = `${clipIndex(clip)}:${seconds}`;
-    const key = blend ? `${primary}:${clipIndex(blend.clip)}:${blend.seconds}:${blend.amount}` : primary;
-    if (cache.has(key)) return cache.get(key);
-    // Poses retain at most 65,536 posed triangles per character (or one
-    // larger pose). The shared rest mesh persists for the life of the asset.
-    const keep = Math.max(1, Math.min(64, Math.floor(65536 / triangleCount(rest))));
-    if (cache.size >= keep) cache.delete(cache.keys().next().value);
-    const skin = rest[0].skin;
-    let palette, mesh;
-    const value = {
-      drawMesh: rest.drawMesh,
-      get geometry() { return prepare(rest); },
-      get transforms() {
-        return palette ??= skin.rig ? rigTransforms(skin, clip, seconds, blend)
-          : jointTransforms(skin.joints, sampleMotion(skin.joints, clip, seconds), blend);
-      },
-      get mesh() { return mesh ??= bend(value); },
-    };
+    let store = poses.get(rest);
+    if (!store) {
+      // Bound the number of retained poses to 65,536 triangles per
+      // character (or one larger pose). Share the immutable rest mesh.
+      const keep = Math.max(1, Math.min(64, Math.floor(65536 / triangleCount(rest))));
+      poses.set(rest, store = { cache: new Map(), keep, clip });
+    }
+    // A number suffices for the first clip. Other clips may share its
+    // name and even its LOD mesh, so preserve distinct identity keys.
+    let key = seconds;
+    if (store.clip !== clip || blend) {
+      const primary = `${clipIndex(clip)}:${seconds}`;
+      key = blend ? `${primary}:${clipIndex(blend.clip)}:${blend.seconds}:${blend.amount}` : primary;
+    }
+    const cache = store.cache, cached = cache.get(key);
+    if (cached) return cached;
+    if (cache.size >= store.keep) cache.delete(cache.keys().next().value);
+    const value = new Pose(rest, clip, seconds, blend);
     cache.set(key, value);
     return value;
   }
-
-  function actor(rest, { clip, seconds, blend }, from, full) {
-    let result;
-    // A reflecting surface needs its moved positions to build the lens grid.
-    return { rest, full, clip, seconds, from, blend, mirror: rest.some(part => part.mirror),
-      get pose() { return result ??= sample(rest, clip, seconds, blend); } };
+  class Actor {
+    #pose;
+    constructor(rest, { clip, seconds, blend }, from, full) {
+      this.rest = rest;
+      this.full = full;
+      this.clip = clip;
+      this.seconds = seconds;
+      this.from = from;
+      this.blend = blend;
+      // A reflecting surface needs its moved positions to build the lens grid.
+      this.mirror = rest.some(part => part.mirror);
+    }
+    get pose() { return this.#pose ??= sample(this.rest, this.clip, this.seconds, this.blend); }
+  }
+  function actor(rest, playback, from, full) {
+    return new Actor(rest, playback, from, full);
   }
   actor.prepare = prepare;
   return actor;

@@ -1410,30 +1410,57 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     return boxes;
   }
-  function skinBounds(pose) {
-    if (poseBoxes.has(pose)) return poseBoxes.get(pose);
+  // Imported rigs and offline film batches supply rotation / translation
+  // pairs. Native motion already has the exact 3 × 4 layout of the GPU.
+  function skinRows(pose) {
+    const direct = pose.rows;
+    if (direct) return direct;
     const { transforms } = pose;
-    const boxes = pose.drawMesh?.skinBuffers.boxes ?? skinBoxes(pose.geometry);
-    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
-    boxes.forEach((box, joint) => {
-      if (!box) return; // an unused joint becomes null through JSON
-      const [r, t] = transforms[joint];
+    const rows = new Float64Array(transforms.length * 12);
+    let at = 0;
+    for (const [r, t] of transforms) {
       for (let axis = 0; axis < 3; axis++) {
-        let min = t[axis], max = min;
+        rows[at++] = r[axis * 3];
+        rows[at++] = r[axis * 3 + 1];
+        rows[at++] = r[axis * 3 + 2];
+        rows[at++] = t[axis];
+      }
+    }
+    return rows;
+  }
+  function skinBounds(pose, rows) {
+    // A reused animation sample can drive multiple sets of vertices.
+    // Only share a box when both the sample and rest bounds agree.
+    const key = pose.rows ?? pose;
+    const boxes = pose.drawMesh?.skinBuffers.boxes ?? skinBoxes(pose.geometry);
+    const cached = poseBoxes.get(key);
+    if (cached?.boxes === boxes) return cached.result;
+    rows ??= skinRows(pose);
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (let joint = 0; joint < boxes.length; joint++) {
+      const box = boxes[joint];
+      if (!box) continue; // an unused joint becomes null through JSON
+      for (let axis = 0, at = joint * 12; axis < 3; axis++, at += 4) {
+        let min = rows[at + 3], max = min;
         for (let i = 0; i < 3; i++) {
-          const scale = r[axis * 3 + i], a = box[i] * scale, b = box[i + 3] * scale;
+          const scale = rows[at + i], a = box[i] * scale, b = box[i + 3] * scale;
           min += Math.min(a, b);
           max += Math.max(a, b);
         }
         low[axis] = Math.min(low[axis], min);
         high[axis] = Math.max(high[axis], max);
       }
-    });
-    const center = low.map((value, i) => (value + high[i]) * 0.5);
-    const half = low.map((value, i) => (high[i] - value) * 0.5);
-    const reach = Math.hypot(...half.map((radius, i) => radius + Math.abs(center[i])));
+    }
+    // Reuse the temporary extrema for the final center and radii.
+    const center = low, half = high;
+    for (let i = 0; i < 3; i++) {
+      const min = low[i], max = high[i];
+      center[i] = (min + max) * 0.5;
+      half[i] = (max - min) * 0.5;
+    }
+    const reach = Math.hypot(half[0] + Math.abs(center[0]), half[1] + Math.abs(center[1]), half[2] + Math.abs(center[2]));
     const result = { center, half, reach };
-    poseBoxes.set(pose, result);
+    poseBoxes.set(key, { boxes, result });
     return result;
   }
 
@@ -1450,41 +1477,34 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const pose = !object.actor?.mirror && object.actor?.pose;
         if (!pose) return object;
         actors++;
-        if (!offsets.has(pose)) {
-          offsets.set(pose, joints);
-          joints += pose.transforms.length;
+        let entry = offsets.get(pose);
+        if (!entry) {
+          const rows = skinRows(pose);
+          entry = { rows, offset: joints, box: skinBounds(pose, rows) };
+          offsets.set(pose, entry);
+          joints += rows.length / 12;
         }
         const { position, yaw, scale } = object;
         return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
-          skinBox: skinBounds(pose), jointBase: offsets.get(pose) + 1 };
+          skinBox: entry.box, jointBase: entry.offset + 1 };
       });
       // 256 actors × 256 joints × three vec4s = 3 MiB. WebGL stores one
       // row per 256 joints. WebGPU reads the same data as a storage buffer.
       if (joints > 65536) throw new Error('Too many joint transforms in the stage.');
       const grow = data.length < joints * 12;
       if (grow) data = new Float32Array(12 * Math.max(256, 2 ** Math.ceil(Math.log2(joints))));
-      let first = grow ? 0 : joints, last = grow ? joints : 0;
-      for (const [pose, offset] of offsets) {
-        let joint = offset;
-        for (const [r, t] of pose.transforms) {
-          let at = joint * 12, changed = false;
-          for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
-            const x = Math.fround(col === 3 ? t[row] : r[row * 3 + col]);
-            if (!Number.isFinite(x)) throw new Error('The joint transform is outside the renderer range.');
-            if (x !== data[at]) {
-              data[at] = x;
-              changed = true;
-            }
-            at++;
-          }
-          if (changed) {
-            first = Math.min(first, joint);
-            last = joint + 1;
-          }
-          joint++;
+      let begin = grow ? 0 : joints * 12, end = 0;
+      for (const { rows, offset } of offsets.values()) {
+        for (let i = 0, at = offset * 12; i < rows.length; i++, at++) {
+          const x = Math.fround(rows[i]);
+          if (!Number.isFinite(x)) throw new Error('The joint transform is outside the renderer range.');
+          if (x === data[at]) continue;
+          data[at] = x;
+          if (begin > at) begin = at;
+          end = at + 1;
         }
       }
-      if (grow) last = joints;
+      const first = Math.floor(begin / 12), last = grow ? joints : Math.ceil(end / 12);
       if (last > first) revision++;
       return { objects: placed, actors, poses: offsets.size, joints, data, first, last, grow, revision,
         bytes: Math.max(0, last - first) * 48 };
