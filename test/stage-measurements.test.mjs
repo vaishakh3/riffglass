@@ -65,31 +65,53 @@ for (const scene of ['court', 'school', 'moth']) for (const api of ['gl', 'gpu']
   });
 }
 
-test('pose reports retain all six paired runs and independent checks of bounds and palette data', () => {
-  for (const kind of ['moth', 'rig']) {
-    const reports = ['even', 'stagger'].map(mode =>
-      JSON.parse(readFileSync(new URL(`../docs/benchmarks/pose-${kind}-${mode}.json`, import.meta.url))));
+function poseReport(name) {
+  return JSON.parse(readFileSync(new URL(`../docs/benchmarks/pose-${name}.json`, import.meta.url)));
+}
+
+function verifyPoseReport(row, blocks, joints) {
+  assert.equal(row.processPerRun, true);
+  assert.deepEqual([row.verificationFrames, row.warmupFrames, row.frames], [144, 432, 432]);
+  assert.deepEqual([row.actors, row.joints, row.blocks.length], [72, joints, blocks]);
+  assert.deepEqual(row.order, ['current', 'reference', 'reference', 'current']);
+  for (const key of ['currentSHA256', 'referenceSHA256', 'sourceSHA256', 'paletteSHA256', 'boundsSHA256']) {
+    assert.match(row[key], /^[\da-f]{64}$/);
+  }
+  for (const key of ['msPerFrame', 'cpuPerFrame', 'median', 'p95', 'p99']) {
+    const { riffglass, three, ratio, ratios, interval } = paired(row.blocks, run => run[key]);
+    const saved = row[key];
+    const actual = [riffglass, three, ratio, ...ratios, ...interval];
+    const reported = [saved.current, saved.reference, saved.ratio, ...saved.ratios, ...saved.interval];
+    assert.equal(reported.length, actual.length);
+    assert.ok(reported.every((v, i) => Math.abs(v - actual[i]) < 1e-9), key);
+  }
+}
+
+test('pose reports retain paired blocks, isolated warmups and exact palette and bounds checks', () => {
+  for (const kind of ['moth', 'rig', 'scene', 'slots-moth', 'slots-rig']) {
+    const reports = ['even', 'stagger'].map(mode => poseReport(`${kind}-${mode}`));
     const [even, staggered] = reports;
     assert.deepEqual(reports.map(row => row.phases), ['even', 'staggered']);
     for (const key of ['currentSHA256', 'referenceSHA256', 'sourceSHA256']) assert.equal(even[key], staggered[key]);
-    for (const key of ['paletteSHA256', 'boundsSHA256']) {
-      assert.notEqual(even[key], staggered[key]);
-      for (const row of reports) assert.match(row[key], /^[\da-f]{64}$/);
-    }
+    for (const key of ['paletteSHA256', 'boundsSHA256']) assert.notEqual(even[key], staggered[key]);
     for (const row of reports) {
       assert.notEqual(row.currentSHA256, row.referenceSHA256);
-      assert.equal(row.joints, kind === 'moth' ? 0 : 17);
-      assert.deepEqual([row.frames, row.actors, row.blocks.length], [144, 72, 6]);
-      assert.deepEqual(row.order, ['current', 'reference', 'reference', 'current']);
-      for (const key of ['msPerFrame', 'cpuPerFrame', 'median', 'p95', 'p99']) {
-        const { riffglass, three, ratio, interval } = paired(row.blocks, run => run[key]);
-        const saved = row[key];
-        for (const [i, value] of [saved.current, saved.reference, saved.ratio, ...saved.interval].entries()) {
-          assert.ok(Math.abs(value - [riffglass, three, ratio, ...interval][i]) < 1e-9);
-        }
+      const recent = kind.startsWith('slots-');
+      verifyPoseReport(row, recent ? 10 : 6, kind.endsWith('moth') ? 0 : 17);
+      if (recent) {
+        const original = poseReport(kind.slice(6) + (row === even ? '-even' : '-stagger'));
+        for (const key of ['sourceSHA256', 'paletteSHA256', 'boundsSHA256']) assert.equal(row[key], original[key]);
       }
     }
   }
+  const skeleton = poseReport('sampling');
+  verifyPoseReport(skeleton, 6, 17);
+  assert.notEqual(skeleton.currentSHA256, skeleton.referenceSHA256);
+  const control = poseReport('control');
+  verifyPoseReport(control, 10, 0);
+  assert.equal(control.currentSHA256, control.referenceSHA256);
+  const moths = poseReport('slots-moth-stagger');
+  for (const key of ['sourceSHA256', 'paletteSHA256', 'boundsSHA256']) assert.equal(control[key], moths[key]);
 });
 
 
