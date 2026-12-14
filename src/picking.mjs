@@ -62,7 +62,7 @@ export function createScreenTools({ graphics, sampleScene, triangleCount, poseIn
     if (fresh || entry.step !== step) charge(entry.cost, loc);
     entry.step = step;
     if (fresh) {
-      indexOf ??= poseIndex(part => graphics.faces(part, true), skinPoint, true);
+      indexOf ??= poseIndex(part => graphics.faces(part, true), skinPoint, true, triangleCount);
       entry.index = indexOf(sampleScene(scene, time).objects);
       entry.time = time;
     }
@@ -77,12 +77,15 @@ export function createScreenTools({ graphics, sampleScene, triangleCount, poseIn
     if (!hit.instance) return none;
     const { instance, triangle, front, u, v } = hit;
     const { mesh } = instance;
-    const face = mesh.polygons[triangle], corner = mesh.corners[triangle];
-    const uv = face.primary ?? face.uvs;
+    const face = mesh.polygons?.[triangle], corner = mesh.corners[triangle];
+    const uv = face ? face.primary ?? face.uvs : graphics.primaryUVs(mesh.parts[triangle], mesh.faceIds[triangle]);
     const w = 1 - u - v;
     const channel = i => w * uv[0][i] + u * uv[corner][i] + v * uv[corner + 1][i];
     const normal = areaVector(instance, triangle), size = Math.hypot(...normal);
-    const at = point(origin.map((value, i) => value + distance * direction[i]));
+    const at = {
+      x: origin[0] + distance * direction[0], y: origin[1] + distance * direction[1],
+      z: origin[2] + distance * direction[2],
+    };
     return { variant: 'Some', values: [{
       id: instance.id, part: mesh.parts[triangle].key ?? '', triangle, at, distance, front,
       normalX: normal[0] / size, normalY: normal[1] / size, normalZ: normal[2] / size,
@@ -99,11 +102,17 @@ export function createScreenTools({ graphics, sampleScene, triangleCount, poseIn
     const { eye, forward, perspective } = axes;
     if (x < 0 || x > 1 || y < 0 || y > 1) return none;
     const index = sceneAt(scene, time, loc);
-    const delta = offset(axes, x, y, aspect);
-    if (!perspective) return intersect(index, eye.map((p, i) => p + delta[i]), forward, near, far);
-    const direction = forward.map((v, i) => v + delta[i]);
-    const length = Math.hypot(...direction);
-    return intersect(index, eye, direction.map(v => v / length), near * length, far * length);
+    // Put the ray straight into the traversal format. Dragging over one
+    // rigid scene should not allocate a series of intermediate vectors.
+    const along = (x - 0.5) * axes.span * aspect, above = (0.5 - y) * axes.span;
+    const { right, up } = axes;
+    const dx = right[0] * along + up[0] * above;
+    const dy = right[1] * along + up[1] * above;
+    const dz = right[2] * along + up[2] * above;
+    if (!perspective) return intersect(index, [eye[0] + dx, eye[1] + dy, eye[2] + dz], forward, near, far);
+    const a = forward[0] + dx, b = forward[1] + dy, c = forward[2] + dz;
+    const length = Math.hypot(a, b, c);
+    return intersect(index, eye, [a / length, b / length, c / length], near * length, far * length);
   }
   function raycast(scene, from, to, time, loc) {
     time = checkedTime(time, loc);

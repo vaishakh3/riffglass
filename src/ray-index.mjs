@@ -19,7 +19,7 @@ function area(box) {
 
 // Binned surface area heuristic. A node holds six limits followed by the
 // offsets of its children, or the start and negative length of a leaf.
-function tree(boxes) {
+function tree(boxes, maxLeaf = leafSize) {
   const count = boxes.length / 6;
   const order = Uint32Array.from({ length: count }, (_, i) => i);
   const nodes = [];
@@ -36,7 +36,7 @@ function tree(boxes) {
     }
     const node = nodes.length;
     nodes.push(...bounds, low, low - high);
-    if (high - low <= leafSize || depth >= 48) return node;
+    if (high - low <= maxLeaf || depth >= 48) return node;
     let best = (high - low - 1) * area(bounds);
     let split, cut;
     for (let axis = 0; axis < 3; axis++) {
@@ -128,6 +128,160 @@ export function rayGeometry(mesh, faces) {
   return { ...tree(boxes), data, parts, polygons, corners };
 }
 
+// Start with the authored part bounds. A rigid pick needs neither
+// smoothed normals nor a triangle index for every part of every model.
+// Cache the completed portions on the shared immutable mesh.
+function pickBounds(mesh, faces, count, triangleCount) {
+  const nodes = empty();
+  for (const part of mesh) includePart(nodes, 0, part);
+  let index;
+  return { nodes, load: () => index ??= pickGeometry(mesh, faces, count, triangleCount) };
+}
+
+function includePart(nodes, at, { center, size }) {
+  for (let i = 0; i < 3; i++) {
+    const reach = size[i] * 0.5 + 1e-10 * (1 + Math.abs(center[i]) + size[i]);
+    nodes[at + i] = Math.min(nodes[at + i], center[i] - reach);
+    nodes[at + i + 3] = Math.max(nodes[at + i + 3], center[i] + reach);
+  }
+}
+
+// First partition the parts. On first contact replace a part leaf in
+// place with a subtree over short runs of its polygons. Only a run
+// visited by a ray needs its actual triangle vectors. All offsets use
+// source order so hits and UVs are independent of query order.
+function pickGeometry(mesh, faces, count, triangleCount) {
+  const run = 4;
+  const offsets = new Uint32Array(mesh.length);
+  let triangles = 0, leaves = 0, capacity = mesh.length;
+  for (const [i, part] of mesh.entries()) {
+    offsets[i] = triangles;
+    if (i + 1 < mesh.length) triangles += triangleCount([part]);
+    const polygonCount = part.kind === 'box' ? 6 : part.kind === 'wheel' ? part.sides + 2 : part.polygons.length;
+    const runs = Math.ceil(polygonCount / run);
+    capacity = Math.max(capacity, runs);
+    leaves += runs;
+  }
+  const nodes = new Float64Array(8 * (2 * leaves - 1));
+  const slots = new Uint32Array(capacity);
+  const pages = new Array(2 * leaves - 1);
+  const order = new Uint32Array(count), data = new Float64Array(count * 9);
+  const parts = new Array(count);
+  const faceIds = new Uint32Array(count), corners = new Uint32Array(count);
+  // Store the initial part leaves after their parents. A zero in the
+  // child/length slot identifies a branch still waiting to be expanded.
+  let next = 0;
+  for (let i = 0; i < mesh.length; i++) {
+    const at = slots[i] = 8 * (mesh.length - 1 + i);
+    nodes.set(empty(), at);
+    includePart(nodes, at, mesh[i]);
+    nodes[at + 6] = i;
+  }
+  split(0, mesh.length, 0);
+  next = (2 * mesh.length - 1) * 8;
+
+  function expand(node) {
+    const index = nodes[node + 6];
+    const part = mesh[index], solid = part.kind === 'solid';
+    const polygons = solid ? part.polygons : faces(part);
+    const center = solid ? part.center : [0, 0, 0];
+    let triangle = offsets[index], runs = 0;
+    for (let first = 0; first < polygons.length; first += run) {
+      const end = Math.min(first + run, polygons.length);
+      const at = polygons.length <= run ? node : next;
+      if (at !== node) next += 8;
+      slots[runs++] = at;
+      pages[at / 8] = { part, polygons, center, first, end };
+      nodes[at + 6] = triangle;
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let f = first; f < end; f++) {
+        const p = solid ? polygons[f] : polygons[f].points;
+        triangle += p.length - 2;
+        for (let i = 0; i < p.length; i++) {
+          const q = p[i];
+          x0 = Math.min(q[0], x0); x1 = Math.max(q[0], x1);
+          y0 = Math.min(q[1], y0); y1 = Math.max(q[1], y1);
+          z0 = Math.min(q[2], z0); z1 = Math.max(q[2], z1);
+        }
+      }
+      nodes[at + 7] = nodes[at + 6] - triangle;
+      const guard = 1e-10 * (1 + Math.max(Math.abs(x0), Math.abs(y0), Math.abs(z0), Math.abs(x1), Math.abs(y1), Math.abs(z1),
+        Math.abs(center[0]), Math.abs(center[1]), Math.abs(center[2])));
+      nodes[at] = x0 + center[0] - guard;
+      nodes[at + 1] = y0 + center[1] - guard;
+      nodes[at + 2] = z0 + center[2] - guard;
+      nodes[at + 3] = x1 + center[0] + guard;
+      nodes[at + 4] = y1 + center[1] + guard;
+      nodes[at + 5] = z1 + center[2] + guard;
+    }
+    if (runs > 1) split(0, runs, 0, node);
+  }
+
+  // Partition the widest centroid span. Within each level (parts,
+  // then runs) halve by count after 12 spatial splits so both fit
+  // comfortably in the bounded traversal stack even for skewed meshes.
+  function split(begin, end, depth, root) {
+    if (end - begin === 1) return slots[begin];
+    const at = root ?? next;
+    if (root === undefined) next += 8;
+    let axis = 0, span = 0, middle;
+    for (let d = 0; d < 3; d++) {
+      let low = Infinity, high = -Infinity;
+      for (let i = begin; i < end; i++) {
+        const j = slots[i] + d;
+        const c = nodes[j] + nodes[j + 3];
+        low = Math.min(low, c);
+        high = Math.max(high, c);
+      }
+      if (high - low > span) {
+        axis = d;
+        span = high - low;
+        middle = (low + high) * 0.5;
+      }
+    }
+    let pivot = begin;
+    if (span && depth < 12) for (let i = begin; i < end; i++) {
+      const j = slots[i] + axis;
+      if (nodes[j] + nodes[j + 3] < middle) {
+        const temp = slots[pivot];
+        slots[pivot++] = slots[i];
+        slots[i] = temp;
+      }
+    }
+    if (pivot === begin || pivot === end) pivot = (begin + end) >>> 1;
+    const a = split(begin, pivot, depth + 1), b = split(pivot, end, depth + 1);
+    nodes[at + 6] = a;
+    nodes[at + 7] = b;
+    for (let i = 0; i < 3; i++) {
+      nodes[at + i] = Math.min(nodes[a + i], nodes[b + i]);
+      nodes[at + i + 3] = Math.max(nodes[a + i + 3], nodes[b + i + 3]);
+    }
+    return at;
+  }
+
+  function fill(node, id) {
+    const { part, polygons, center, first, end } = pages[node / 8];
+    pages[node / 8] = undefined;
+    const solid = part.kind === 'solid';
+    for (let f = first; f < end; f++) {
+      const p = solid ? polygons[f] : polygons[f].points;
+      for (let corner = 1; corner + 1 < p.length; corner++, id++) {
+        for (let i = 0; i < 3; i++) {
+          const v = p[0][i] + center[i];
+          data[id * 9 + i] = v;
+          data[id * 9 + 3 + i] = p[corner][i] + center[i] - v;
+          data[id * 9 + 6 + i] = p[corner + 1][i] + center[i] - v;
+        }
+        order[id] = id;
+        parts[id] = part;
+        faceIds[id] = f;
+        corners[id] = corner;
+      }
+    }
+  }
+  return { nodes, order, data, parts, corners, faceIds, expand, fill };
+}
+
 // Column-major object-to-world rotation. A pose's residual quaternion is
 // applied before the separately recorded yaw, exactly as in the stage player.
 function rotation(spin, yaw) {
@@ -183,13 +337,13 @@ function entry(nodes, at, x, y, z, ix, iy, iz, near, far) {
 }
 
 // Non-shading queries can supply a position-only hierarchy for moving skins.
-export function rayInstances(objects, indexOf, kernelFactory) {
+export function rayInstances(objects, indexOf, kernelFactory, lazy = false) {
   const instances = [];
   const limits = [];
   for (const object of objects) {
     const { position, yaw, scale } = object;
     const mesh = indexOf(object);
-    if (!mesh.order.length) continue;
+    if (!mesh.load && !mesh.order.length) continue;
     const axes = rotation(object.instance?.spin, yaw);
     const { nodes } = mesh;
     const bounds = [...position, ...position];
@@ -202,7 +356,7 @@ export function rayInstances(objects, indexOf, kernelFactory) {
     instances.push({ id: object.id, position, scale, axes, mesh,
       translated: !object.instance?.spin && yaw === 0 && scale === 1 });
   }
-  const scene = tree(limits);
+  const scene = tree(limits, lazy ? 1 : leafSize);
   // Depth-first traversal keeps one pending sibling per tree level.
   const outer = new Uint32Array(50), inner = new Uint32Array(50);
   const outerDistance = new Float64Array(50), innerDistance = new Float64Array(50);
@@ -228,16 +382,18 @@ export function rayInstances(objects, indexOf, kernelFactory) {
   }
 
   function visit(index, instance, x, y, z, dx, dy, dz, near, far, hit) {
-    const { nodes, order, data } = index;
     const stack = instance ? inner : outer, distances = instance ? innerDistance : outerDistance;
     const ix = dx ? 1 / dx : 1e300, iy = dy ? 1 / dy : 1e300, iz = dz ? 1 / dz : 1e300;
-    if (entry(nodes, 0, x, y, z, ix, iy, iz, near, far) >= far) return far;
+    if (entry(index.nodes, 0, x, y, z, ix, iy, iz, near, far) >= far) return far;
+    if (lazy && index.load) index = instance.mesh = index.load();
+    const { nodes, order, data } = index;
     let size = 1;
     stack[0] = 0;
     distances[0] = near;
     while (size) {
       const node = stack[--size];
       if (distances[size] >= far) continue;
+      if (lazy && nodes[node + 7] === 0) index.expand(node);
       const a = nodes[node + 6], b = nodes[node + 7];
       if (b > 0) {
         const left = entry(nodes, a, x, y, z, ix, iy, iz, near, far);
@@ -258,6 +414,7 @@ export function rayInstances(objects, indexOf, kernelFactory) {
         far = distance;
         continue;
       }
+      if (lazy && index.fill && !index.parts[a]) index.fill(node, a);
       for (let i = a; i < a - b; i++) {
         // Two-sided Möller–Trumbore. A tiny barycentric allowance keeps
         // adjacent triangles joined along shared edges after rotation.
@@ -412,7 +569,7 @@ function refit(rest, transforms, skinPoint, points = rest.points) {
   return { data, nodes, order, ...rest.surface };
 }
 
-export function poseIndex(faces, skinPoint, details = false) {
+export function poseIndex(faces, skinPoint, details = false, triangleCount) {
   const meshes = new WeakMap(), binds = new WeakMap(), poses = new WeakMap();
   const targets = new WeakMap();
   function indexOf(object) {
@@ -448,8 +605,11 @@ export function poseIndex(faces, skinPoint, details = false) {
       return poses.get(pose);
     }
     const source = object.instance?.mesh ?? object.mesh;
-    if (!meshes.has(source)) meshes.set(source, rayGeometry(source, faces));
+    if (!meshes.has(source)) {
+      const count = triangleCount?.(source);
+      meshes.set(source, count ? pickBounds(source, faces, count, triangleCount) : rayGeometry(source, faces));
+    }
     return meshes.get(source);
   }
-  return objects => rayInstances(objects, indexOf);
+  return objects => rayInstances(objects, indexOf, undefined, Boolean(triangleCount));
 }

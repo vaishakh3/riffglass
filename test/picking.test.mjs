@@ -10,6 +10,7 @@ import { compile } from '../src/compiler.mjs';
 import { createGameSaveCodec } from '../src/game-saves.mjs';
 import { build, capture, replay } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
+import { poseIndex } from '../src/ray-index.mjs';
 import { rayScene, trianglePoint } from '../src/ray-scene.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { voice } from './fixtures/expressions.mjs';
@@ -139,6 +140,83 @@ test('a rolled camera agrees with Three.js on screen coordinates and the closest
     }
   }
   assert.ok(hits > 250 && misses > 250);
+});
+
+test('rigid picks preserve fan order, winding and UVs on transformed instances', () => {
+  const { call, get } = runtime(`
+const part = merge([
+    torus(0.58m, 0.144m, 112, 16).rotate(67deg, 19deg, 15deg).namedPart("rim"),
+    wheel(0.28m, 0.26m, 31).at(0.01m, 0.025m, -0.04m).namedPart("axle"),
+    box(0.22m, 0.18m, 0.15m).at(0.63m, -0.7m, 0m).uvRegion(0.15, 0.2, 0.7, 0.6).namedPart("step")
+]).unwrap()
+const view = orthographic(point3(0m, 0m, 5m), point3(0m, 0m, 0m), 2.4m).rolled(-8deg)
+const props = scene3d([
+    object3d("left", part, point3(-1m, 0m, 0m), scale = 1.04, roll = 11deg, yaw = 22deg),
+    object3d("right", part, point3(1m, 0m, 0m), yaw = 47deg).tumbling(8deg, 64deg)
+], view)
+record Probe(x: Float, y: Float, time: Time)
+fn aim(p: Probe) -> Option<SurfaceHit> { return props.pick(p.x, p.y, p.time, aspect = 2.0) }
+`);
+  const scene = get('props'), seen = new Set();
+  const { right, up, forward } = graphics.cameraBasis(scene.view);
+  const baseline = [];
+  for (const t of [0, 0.711, 0]) {
+    const time = core.decimal(t);
+    const reference = rayScene(core.sampleScene(scene, time).objects, part => graphics.faces(part, true), new WeakMap(), false);
+    for (let k = 0; k < 32 * 64; k++) {
+      const x = (k % 64 + 0.718) / 64, y = (Math.floor(k / 64) + 0.129) / 32;
+      const origin = scene.view.eye.map((p, i) => p + (x - 0.5) * 4.8 * right[i] + (0.5 - y) * 2.4 * up[i]);
+      const ref = {};
+      const distance = reference.cast(origin, forward, 0.05, 50000, ref);
+      const hit = call('aim', { x, y, time }).values[0];
+      if (t === 0) {
+        if (baseline.length <= k) baseline.push(hit);
+        else assert.deepEqual(hit, baseline[k]);
+      }
+      assert.equal(hit?.id, ref.instance?.id);
+      if (!hit) continue;
+      const mesh = ref.instance.mesh;
+      seen.add(hit.id + '/' + hit.part);
+      assert.equal(hit.part, mesh.parts[ref.triangle].key);
+      assert.equal(hit.front, ref.front);
+      assert.equal(hit.triangle, ref.triangle);
+      close(hit.distance, distance);
+      const face = mesh.polygons[ref.triangle], j = mesh.corners[ref.triangle];
+      const uv = face.primary ?? face.uvs;
+      const interpolate = i => uv[0][i] * (1 - ref.u - ref.v) + uv[j][i] * ref.u + uv[j + 1][i] * ref.v;
+      close(hit.u, interpolate(0));
+      close(hit.v, interpolate(1));
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['left/axle', 'left/rim', 'left/step', 'right/axle', 'right/rim', 'right/step']);
+});
+
+test('a rigid scene shares the expanded mesh and skips untouched geometry', () => {
+  let built = 0;
+  const index = poseIndex(part => { built++; return graphics.faces(part, true); }, undefined, true, mesh => mesh.length * 12);
+  const box = () => [{ kind: 'box', size: [2, 2, 1], center: [0.5, 0, 0] }];
+  const common = box();
+  common.push({ ...box()[0], center: [0.5, 4, 0] });
+  const actors = [box(), common, common, box()].map((mesh, i) => ({
+    mesh, yaw: 0, id: 'box' + i, position: [i * 4, 0, 0], scale: 1,
+  }));
+  const scene = index(actors);
+  const cast = (scene, x) => {
+    const hit = {};
+    scene.cast([x, 0, 6], [0, 0, -1], 0, 100, hit);
+    return hit.instance?.id;
+  };
+  assert.equal(cast(scene, 2), undefined);
+  assert.equal(built, 0);
+  assert.equal(cast(scene, 5.5), 'box1');
+  assert.equal(cast(scene, 7.5), 'box2');
+  assert.equal(cast(index(actors), 8), 'box2');
+  assert.equal(built, 1);
+  const hit = {};
+  scene.cast([4, 4, 6], [0, 0, -1], 0, 100, hit);
+  assert.equal(hit.instance.id, 'box1');
+  assert.ok(hit.triangle >= 12 && hit.triangle < 24);
+  assert.equal(built, 2);
 });
 
 const actorSource = `

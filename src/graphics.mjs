@@ -309,6 +309,24 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return { primary, uvs: mapUvs(part, index, 'texture', primary), channels };
   }
 
+  function faceNormal(points) {
+    const vector = cross(minus(points[1], points[0]), minus(points[2], points[0]));
+    const length = Math.hypot(...vector);
+    return vector.map(coordinate => coordinate / length);
+  }
+
+  // Only the winning triangle needs a primary UV in a game query. Use
+  // exactly the source layout, before per-map transforms and repeats.
+  function primaryUVs(part, index) {
+    if (part.uvs) return part.uvs[index];
+    if (part.kind !== 'solid') {
+      const face = faces(part, true)[index];
+      return face.primary ?? face.uvs;
+    }
+    const points = part.polygons[index];
+    return faceUvs(part.kind, part.size, part.sides, index, faceNormal(points), points);
+  }
+
   const faceCache = new WeakMap();
   function faces(part, includeUVs = false) {
     const saved = faceCache.get(part);
@@ -336,9 +354,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
     }
     const result = polygons.map((points, index) => {
-      const vector = cross(minus(points[1], points[0]), minus(points[2], points[0]));
-      const length = Math.hypot(...vector);
-      const normal = vector.map(coordinate => coordinate / length);
+      const normal = faceNormal(points);
       return {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
@@ -3599,6 +3615,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
