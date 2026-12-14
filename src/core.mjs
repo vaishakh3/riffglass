@@ -970,19 +970,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   // A solid is a closed set of planar convex polygons around its bounding-box centre.
-  function solid(polygons, base = {}) {
+  function solidFrame(rows, faces) {
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
-    for (const polygon of polygons) for (const point of polygon) for (let axis = 0; axis < 3; axis++) {
+    for (const row of rows) for (const point of row) for (let axis = 0; axis < 3; axis++) {
       low[axis] = Math.min(low[axis], point[axis]);
       high[axis] = Math.max(high[axis], point[axis]);
     }
     const center = low.map((value, axis) => (value + high[axis]) / 2);
     const size = low.map((value, axis) => Math.max(high[axis] - value, 0.001));
-    if (polygons.length > 4096) fault('RG302', 'A solid can have up to 4,096 faces.');
+    if (faces > 4096) fault('RG302', 'A solid can have up to 4,096 faces.');
     if (size.some(value => !Number.isFinite(value) || value > 1000) || center.some(value => Math.abs(value) > 10000)) {
       fault('RG302', 'Mesh dimensions must stay within 1000m and 10,000m of the origin.');
     }
+    return { size, center };
+  }
+
+  function solid(polygons, base = {}) {
+    const { size, center } = solidFrame(polygons, polygons.length);
     return {
       ...base, kind: 'solid', size, center,
       polygons: polygons.map(polygon => polygon.map(point => point.map((value, axis) => value - center[axis]))),
@@ -1834,10 +1839,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (b < 3 || b > 512) fault('RG302', 'revolve() sides must be between 3 and 512.', loc);
           if (a.some(point => point.x < 0)) fault('RG302', 'revolve() profile must stay at or right of the Y axis (x ≥ 0).');
           const { points } = outline(a, 'revolve()');
-          const around = ([radius, height], step) => {
-            const angle = step % b * 2 * Math.PI / b;
-            return [radius * Math.cos(angle), height, radius * Math.sin(angle)];
-          };
           const polygons = [];
           // An image wraps once around the axis, reading left to right from outside, and runs along the profile by
           // distance. The profile is taken counter-clockwise, so one drawn from the bottom up puts the image upright.
@@ -1849,30 +1850,45 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const faces = spans.filter(Boolean).length * b;
           if (faces > 4096) fault('RG302', `This revolution has ${faces} faces. Reduce sides or profile edges to fit 4,096.`, loc);
           const total = spans.reduce((sum, span) => sum + span, 0);
-          let along = 0;
-          for (const [index, from] of points.entries()) {
-            const to = points[(index + 1) % points.length];
-            const [v0, v1] = [1 - along / total, 1 - (along + spans[index]) / total];
+          // Share points between faces. Keep every step of a pole, even
+          // for zero radius, to preserve the original signed coordinates.
+          const circle = Array.from({ length: b }, (_, step) => {
+            const angle = step * 2 * Math.PI / b;
+            return [Math.cos(angle), Math.sin(angle)];
+          });
+          const rings = points.map(([radius, height], i) => !spans[i] && !spans.at(i - 1) ? [] :
+            circle.map(([x, z]) => [radius * x, height, radius * z]));
+          const { size, center } = solidFrame(rings, faces);
+          for (const ring of rings) for (const point of ring) {
+            for (let i = 0; i < 3; i++) point[i] -= center[i];
+          }
+          // Texture rows share corners along each band. The two ends of
+          // either seam need different UVs at the same spatial point.
+          const u = Array.from({ length: b + 1 }, (_, i) => 1 - i / b);
+          let along = 0, top = u.map(x => [x, 1]);
+          for (let index = 0; index < points.length; index++) {
+            if (!spans[index]) continue;
+            const next = (index + 1) % points.length;
+            const from = rings[index], to = rings[next], bottom = top;
             along += spans[index];
-            if (from[0] < 1e-9 && to[0] < 1e-9) continue;
+            const height = 1 - along / total;
+            top = u.map(x => [x, height]);
             for (let step = 0; step < b; step++) {
-              const ring = [around(from, step), around(to, step), around(to, step + 1), around(from, step + 1)];
-              const [u0, u1] = [1 - step / b, 1 - (step + 1) / b];
-              const middle = (u0 + u1) / 2;
-              if (from[0] < 1e-9) {
-                polygons.push(ring.slice(1));
-                uvs.push([[u0, v1], [u1, v1], [middle, v0]]);
-              } else if (to[0] < 1e-9) {
-                polygons.push([ring[0], ring[1], ring[3]]);
-                uvs.push([[u0, v0], [middle, v1], [u1, v0]]);
+              const end = (step + 1) % b;
+              if (points[index][0] < 1e-9) {
+                polygons.push([to[step], to[end], from[end]]);
+                uvs.push([top[step], top[step + 1], [(u[step] + u[step + 1]) / 2, bottom[step][1]]]);
+              } else if (points[next][0] < 1e-9) {
+                polygons.push([from[step], to[step], from[end]]);
+                uvs.push([bottom[step], [(u[step] + u[step + 1]) / 2, height], bottom[step + 1]]);
               } else {
-                polygons.push(ring);
-                uvs.push([[u0, v0], [u0, v1], [u1, v1], [u1, v0]]);
+                polygons.push([from[step], to[step], to[end], from[end]]);
+                uvs.push([bottom[step], top[step], top[step + 1], bottom[step + 1]]);
               }
             }
           }
           // `wrapped` marks a layout made here, which an export leaves out until an image uses it.
-          return [solid(polygons, { color: defaultColor, uvs, wrapped: true })];
+          return [{ color: defaultColor, uvs, wrapped: true, kind: 'solid', size, center, polygons }];
         }
         case 'abs': return Math.abs(a);
         case 'min': return Math.min(a, b);

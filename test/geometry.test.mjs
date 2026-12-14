@@ -84,6 +84,29 @@ test('revolves a profile about Y into a closed solid, including points on the ax
   near(washer.min[1], 0); near(washer.max[1], 1); near(washer.max[0], 2);
 });
 
+test('turned meshes share spatial corners across both seams and split the UVs', () => {
+  const [ring] = mesh('torus(1m, 0.13m, 32, 9)');
+  assert.equal(new Set(ring.polygons.flat()).size, 32 * 9);
+  assert.equal(new Set(ring.uvs.flat()).size, 33 * 10);
+  for (let band = 0; band < 9; band++) for (let step = 0; step < 32; step++) {
+    const face = band * 32 + step;
+    const across = band * 32 + (step + 1) % 32;
+    const above = (band + 1) % 9 * 32 + step;
+    assert.equal(ring.polygons[face][3], ring.polygons[across][0]);
+    assert.equal(ring.polygons[face][1], ring.polygons[above][0]);
+    assert.equal(ring.uvs[face][3] === ring.uvs[across][0], step < 31);
+    assert.equal(ring.uvs[face][1] === ring.uvs[above][0], band < 8);
+  }
+  // Extra points along the axis produce no faces, even if they cross
+  // the profile seam. Each pole still takes the middle U of its face.
+  const [drum] = mesh('revolve([point2(0m, 1m), point2(0m, 0m), point2(1m, 0m), point2(1m, 2m), point2(0m, 2m)], 7)');
+  assert.equal(drum.polygons.length, 21);
+  for (let i = 0; i < 7; i++) {
+    near(drum.uvs[i][2][0], 1 - (i + 0.5) / 7);
+    near(drum.uvs[i + 14][1][0], 1 - (i + 0.5) / 7);
+  }
+});
+
 test('rotates and scales any mesh about its origin while keeping volume, keys and paint', () => {
   const turned = mesh('box(2m, 1m, 4m).at(3m, 0m, 0m).namedPart("deck").paint("#ff0000").rotate(0deg, 90deg, 0deg)');
   const { volume, open, min, max } = measure(turned);
