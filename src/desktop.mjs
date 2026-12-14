@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Diagnostic } from './diagnostic.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { fileInside, hash, json, parseJson, version } from './project.mjs';
@@ -38,7 +39,40 @@ function metadataOrMissing(filename, size) {
   }
 }
 
-async function runtimeArchive(project, platform, pin, { runtime, offline }) {
+// A connection can close partway through the release download. Each
+// attempt starts from byte zero. Keep one deadline for the whole transfer.
+async function downloadRuntime(url, temporary) {
+  const signal = AbortSignal.timeout(180_000);
+  for (let attempt = 0; ; attempt++) {
+    let server = false;
+    try {
+      const response = await fetch(url, { signal });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        server = [408, 500, 502, 503, 504].includes(response.status);
+        throw new Diagnostic('RG427', `Could not fetch the pinned Electron runtime (HTTP ${response.status}).`);
+      }
+      let size = 0;
+      const bound = new Transform({
+        transform(chunk, _encoding, callback) {
+          size += chunk.length;
+          callback(size > archiveLimit ? new Diagnostic('RG427', 'Desktop runtime archive exceeds 256 MiB.') : null, chunk);
+        },
+      });
+      await pipeline(response.body, bound, createWriteStream(temporary, { flags: 'wx' }));
+      return;
+    } catch (error) {
+      const code = error.cause?.code ?? error.code;
+      const network = ['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT',
+        'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(code);
+      if (attempt >= 2 || signal.aborted || !(network || server)) throw error;
+      rmSync(temporary, { force: true });
+      await delay(250 * 2 ** attempt, undefined, { signal });
+    }
+  }
+}
+
+export async function runtimeArchive(project, platform, pin, { runtime, offline }) {
   const name = `electron-v${electronVersion}-${platform}.zip`;
   const cached = fileInside(project.root, `build/_desktop/runtime/${name}`, { write: true });
   if (metadataOrMissing(cached)?.sha256 === pin) return cached;
@@ -50,16 +84,7 @@ async function runtimeArchive(project, platform, pin, { runtime, offline }) {
     if (runtime) copyFileSync(resolve(runtime), temporary, constants.COPYFILE_EXCL);
     else {
       const url = `https://github.com/electron/electron/releases/download/v${electronVersion}/${name}`;
-      const response = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-      if (!response.ok) throw new Diagnostic('RG427', `Could not fetch the pinned Electron runtime (HTTP ${response.status}).`);
-      let size = 0;
-      const bound = new Transform({
-        transform(chunk, _encoding, callback) {
-          size += chunk.length;
-          callback(size > archiveLimit ? new Diagnostic('RG427', 'Desktop runtime archive exceeds 256 MiB.') : null, chunk);
-        },
-      });
-      await pipeline(response.body, bound, createWriteStream(temporary, { flags: 'wx' }));
+      await downloadRuntime(url, temporary);
     }
     const info = fileMetadata(temporary);
     if (info?.sha256 !== pin) throw new Diagnostic('RG427', `The supplied runtime does not match the published SHA-256 for ${name}.`);

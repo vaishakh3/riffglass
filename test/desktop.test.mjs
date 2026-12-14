@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { desktopTargets, electronVersion } from '../src/desktop.mjs';
+import { desktopTargets, electronVersion, runtimeArchive } from '../src/desktop.mjs';
 import { fileMetadata } from '../src/file-metadata.mjs';
 import { projectJobs } from '../src/mcp/jobs.mjs';
 
@@ -62,6 +63,57 @@ async function nativeDownload(instance, page, name, destination) {
   await page.getByRole('button', { name, exact: true }).click();
   assert.equal(await instance.evaluate(() => globalThis.riffglassDownload), 'completed');
 }
+
+test('a partial runtime download restarts cleanly and only verified bytes enter the offline cache', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'rg-runtime-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const dir = join(root, 'build', '_desktop', 'runtime');
+  const payload = 'complete';
+  const pin = createHash('sha256').update(payload).digest('hex');
+  const signals = new Set();
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    assert.equal(url, `https://github.com/electron/electron/releases/download/v${electronVersion}/electron-v${electronVersion}-linux-x64.zip`);
+    calls++;
+    signals.add(signal);
+    assert.deepEqual(readdirSync(dir), []);
+    if (calls === 1) {
+      let start = true;
+      return new Response(new ReadableStream({
+        pull(controller) {
+          if (start) controller.enqueue(Buffer.from('truncated'));
+          else controller.error(new TypeError('terminated', { cause: { code: 'UND_ERR_SOCKET' } }));
+          start = false;
+        },
+      }));
+    }
+    if (calls === 2) return new Response('temporarily unavailable', { status: 503 });
+    return new Response(payload);
+  });
+  const path = await runtimeArchive({ root }, 'linux-x64', pin, {});
+  assert.equal(readFileSync(path, 'utf8'), payload);
+  assert.equal(await runtimeArchive({ root }, 'linux-x64', pin, { offline: true }), path);
+  assert.equal(calls, 3);
+  assert.equal(signals.size, 1);
+  assert.equal(readdirSync(dir).length, 1);
+});
+
+test('runtime retries stop at three attempts and never retry permanent errors or failed verification', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'rg-runtime-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  let status, calls;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return new Response('unverified', { status });
+  });
+  for (const [code, count, pattern] of [[502, 3, /HTTP 502/], [404, 1, /HTTP 404/], [200, 1, /SHA-256/]]) {
+    status = code;
+    calls = 0;
+    await assert.rejects(runtimeArchive({ root }, 'linux-x64', '0'.repeat(64), {}), { code: 'RG427', message: pattern });
+    assert.equal(calls, count);
+    assert.deepEqual(readdirSync(join(root, 'build', '_desktop', 'runtime')), []);
+  }
+});
 
 test('rejects non-game targets and unverified archives during desktop preflight', t => {
   const root = mkdtempSync(join(tmpdir(), 'rg-desktop-preflight-'));
