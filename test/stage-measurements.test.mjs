@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { shoalModules } from '../benchmarks/shoal-engine.mjs';
 import { pictureDifference } from '../benchmarks/picture-difference.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import test from 'node:test';
 import { paired, percentile } from '../benchmarks/paired-samples.mjs';
+
+test('the isolated character benchmark serves every dependency of the stage and evaluator', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-shoal-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const gpu of [false, true]) {
+    for (const file of shoalModules(gpu)) copyFileSync(new URL('../src/' + file, import.meta.url), join(root, file));
+    const entries = gpu ? ['stage-gpu.mjs', 'stage-wgsl.mjs'] : ['core.mjs', 'graphics.mjs', 'stage-gl.mjs'];
+    for (const file of entries) await import(pathToFileURL(join(root, file)));
+  }
+});
 
 for (const scene of ['court', 'school', 'moth']) for (const api of ['gl', 'gpu']) {
   const name = `stage-${scene}-${api}`;

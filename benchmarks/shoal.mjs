@@ -10,7 +10,7 @@ import { deflateSync, gzipSync } from 'node:zlib';
 import validator from 'gltf-validator';
 import { chromium } from 'playwright';
 import { encodeGlb, graphics, meshBuffers, png } from '../src/artifacts.mjs';
-import { coreTools } from '../src/core.mjs';
+import { shoalModules } from './shoal-engine.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { assetBytes, openGameAssets, openImages, packGameAssets } from '../src/web-package.mjs';
@@ -95,8 +95,7 @@ const routes = new Map([
 function script(url, source = url) {
   routes.set('/' + url, ['text/javascript', readFileSync(join(root, source))]);
 }
-for (const file of ['core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'web-audio.mjs', 'stage-gl.mjs', ...Object.keys(coreTools),
-  ...gpu ? ['stage-gpu.mjs', 'stage-wgsl.mjs'] : []]) script('src/' + file);
+for (const file of shoalModules(gpu)) script('src/' + file);
 for (const file of ['shoal-page.mjs', 'shoal-three.mjs']) script('benchmarks/' + file);
 routes.set('/models.mjs', ['text/javascript', `${assetBytes}\n${openImages}\nexport ${openGameAssets}`]);
 for (const file of ['three.core.js', main, ...gpu ? ['three.tsl.js'] : []]) script(file, 'node_modules/three/build/' + file);
