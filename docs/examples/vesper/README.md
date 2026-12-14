@@ -16,18 +16,18 @@ An Indian moon moth built in [Riffglass](moth.rg). The eyespots, veins and bands
 
 ## Build the models
 
-From the repository root, with Node.js 22 or newer and dependencies installed, run
+From the repository root, with Node.js 22 or newer and dependencies installed, build both GLBs. For the film, install FFmpeg and set `RIFFGLASS_CHROME` to a Chromium executable.
 
 ```sh
 node bin/riffglass.mjs build Luna --project docs/examples/vesper
 node bin/riffglass.mjs build Selene --project docs/examples/vesper
-node bin/riffglass.mjs render Wingbeat --project docs/examples/vesper --preset proxy --renderer webgl
+node bin/riffglass.mjs render Wingbeat --project docs/examples/vesper --preset proxy --renderer webgl --chrome "$RIFFGLASS_CHROME"
 ```
 
-The study is silent. To reproduce the 60 fps loop above, install FFmpeg and Chromium, set `RIFFGLASS_CHROME` to the executable and run
+The study is silent. To reproduce the 60 fps loop above, run
 
 ```sh
-node bin/riffglass.mjs render Wingbeat --project docs/examples/vesper --renderer webgl \
+node bin/riffglass.mjs render Wingbeat --project docs/examples/vesper --renderer webgl --chrome "$RIFFGLASS_CHROME" \
   --preset 1080p --temporal 2 --shutter 108
 ```
 
@@ -53,4 +53,4 @@ npm run benchmark:shoal -- --morph --instanced --blocks 6 --frames 30 --out buil
 npm run benchmark:shoal -- --morph --instanced --webgpu --blocks 6 --frames 30 --out build/moths-gpu
 ```
 
-Set `RIFFGLASS_CHROME` to the Chromium executable. The benchmark enlarges Luna to fit the test camera, places 72 actors at distinct phases and compares five pictures before timing. Three.js r187 loads the same GLB with `GLTFLoader`, samples the cubic track and writes the weights with `InstancedMesh.setMorphAt`. Riffglass uses `playing("flight")` and uploads only the changed weights after the first draw.
+[See the measured frame times and pictures](../../benchmarks/stages.md). The benchmark enlarges Luna to fit the test camera, places 72 actors at distinct phases and compares five pictures before timing. Three.js r187 loads the same GLB with `GLTFLoader`, samples the cubic track and writes the weights with `InstancedMesh.setMorphAt`. Riffglass uses `playing("flight")` and uploads only the changed weights after the first draw.

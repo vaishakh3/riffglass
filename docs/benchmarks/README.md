@@ -1,6 +1,8 @@
 # Riffglass benchmarks
 
-The benchmark measures browser renderer submission, GPU draw time and animation-frame cadence on the same scene. It also checks production artifacts from a real Rover Rally source edit.
+[**Matched frames against Three.js r187**](stages.md) · Courtyard, 72 mantas and 72 moths on WebGL2 and WebGPU. The comparison includes the paired timing samples, pictures, geometric errors, asset sizes and reproduction commands.
+
+The studies below cover game startup, display cadence, rendering, asset conversion and film delivery. Each reports the workload and revision it measured. Use the paired measurements within a run when comparing engines.
 
 ## Reproduce
 
