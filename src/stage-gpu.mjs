@@ -73,6 +73,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     { binding: 5, visibility: F, texture: {} },
     { binding: 6, visibility: F, texture: {} },
     { binding: 7, visibility: F, sampler: {} },
+    { binding: 8, visibility: F, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+    { binding: 9, visibility: F, texture: { viewDimension: '2d-array' } },
   ] });
   const screenLayout = device.createPipelineLayout({ bindGroupLayouts: [mainLayout] });
   const depthLayout = device.createBindGroupLayout({ entries: [
@@ -198,7 +200,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   }
 
   const skies = new Map();
-  let currentSky, sun, frameGroup, lastShadows = [];
+  const clearVeil = device.createTexture({ size: [1, 1], format: 'r8unorm', usage: sampled });
+  let currentSky, sun, veilDepth, veilPass, frameGroup, lastShadows = [];
   function skyTexture(levels) {
     const texture = device.createTexture({ size: [levels[0].width, levels[0].height],
       format: 'rgba16float', mipLevelCount: levels.length, usage: upload });
@@ -226,9 +229,14 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     skies.set(id, stored);
     return stored;
   }
-  function frameTextures(size, layers, sky) {
-    if (sun?.width !== size || sun.depthOrArrayLayers !== layers) {
+  function frameTextures(size, layers, sky, veiled) {
+    if (sun?.width !== size || sun.depthOrArrayLayers !== layers || veiled !== Boolean(veilDepth)) {
       sun?.destroy();
+      veilDepth?.destroy();
+      veilPass?.destroy();
+      const settings = { size: [size, size, layers], usage: render | sampled };
+      veilDepth = veiled ? device.createTexture({ ...settings, format: depth }) : undefined;
+      veilPass = veiled ? device.createTexture({ ...settings, format: 'r8unorm' }) : undefined;
       lastShadows = [];
       sun = device.createTexture({ size: [size, size, layers], format: depth, usage: render | sampled });
     } else if (currentSky === sky) return;
@@ -238,6 +246,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       binding(3, sun.createView({ dimension: '2d-array' })), binding(4, compare),
       binding(5, (sky?.radiance ?? reflective).createView()), binding(6, (sky?.irradiance ?? reflective).createView()),
       binding(7, skySampler),
+      binding(8, (veilDepth ?? sun).createView({ dimension: '2d-array' })),
+      binding(9, (veilPass ?? clearVeil).createView({ dimension: '2d-array' })),
     ] });
   }
 
@@ -292,7 +302,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const layout = device.createBindGroupLayout({ entries });
     const pipeline = device.createPipelineLayout({ bindGroupLayouts: [mainLayout, layout] });
-    const result = { layout, pipeline };
+    const veilPipeline = device.createPipelineLayout({ bindGroupLayouts: [depthLayout, layout] });
+    const result = { layout, pipeline, veilPipeline };
     layouts.set(mask, result);
     return result;
   }
@@ -319,14 +330,14 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   function material(range) {
     const maps = slots.map(slot => Boolean(range[slot] && (slot !== 'normalMap' || range.normalScale > 0)));
     const mask = maps.reduce((bits, yes, i) => bits | (+yes << i), 0);
-    const { layout, pipeline } = materialLayout(mask, maps);
+    const { layout, pipeline, veilPipeline } = materialLayout(mask, maps);
     const data = new Float32Array(112);
     const { fields, placements, repeat } = range;
     const field = fields && graphics.fields.shader([fields], 'wgsl');
     const bindingInfo = field?.bindings.get(fields);
     data.set([range.clearcoat ?? 0, range.clearcoatRoughness ?? 0.1, bindingInfo?.slot ?? 0, range.normalScale ?? 0]);
     data.set([...(placements ? [1, 1] : repeat ?? [1, 1]), range.normalRepeat ?? 1, placements ? 1 : 0], 4);
-    data.set([+range.soft, range.opacity ?? 1], 8);
+    data.set([+range.soft, range.opacity ?? 1, 1 - (range.shadowOpacity ?? range.opacity ?? 1)], 8);
     if (bindingInfo) data.set(bindingInfo.data, 16);
     const parameters = buffer(data, uniform);
     const entries = [constant(0, parameters)];
@@ -340,7 +351,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       entries.push(binding(i * 2 + 1, stored.view), binding(i * 2 + 2, samplers[+range.soft + 2 * +wrap]));
     }
     const group = device.createBindGroup({ layout, entries });
-    return { group, maps, mask, pipeline, parameters, images, field, offset: range.offset, count: range.count };
+    return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
   function geometry(mesh) {
@@ -354,7 +365,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const ranges = data.ranges.map(material);
     const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 448;
     const { textured, tangentData, channelData } = data;
-    const result = { id: ++serial, bytes, ranges,
+    const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
       shape: { textured, tangentData, channelData, matte: !mesh.some(part => part.material),
         faceted: !mesh.some(part => part.normals || part.smooth) },
       vertices: buffer(data.vertices, GPUBufferUsage.VERTEX),
@@ -404,27 +415,36 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return state;
   }
 
-  function pipeline(entry, range, light, shadow) {
+  const blend = {
+    color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+    alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+  };
+  function pipeline(entry, range, light, shadow, cover = false) {
+    const veil = shadow && Boolean(range);
+    const pane = Boolean(!shadow && range?.pane);
+    const filtered = Boolean(veilDepth && !pane && !shadow);
     const lamps = light?.lamps?.length ?? 0;
     const shadowed = light?.shadows > 0;
     const { layout, shape, spinning } = entry;
-    const vertexLight = Boolean(light && !shadow && !light.image && !lamps && sun.depthOrArrayLayers === 1 &&
+    const vertexLight = Boolean(light && !filtered && !shadow && !light.image && !lamps && sun.depthOrArrayLayers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [Boolean(glow), Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [pane, cover, veil, filtered, Boolean(glow), Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), lamps, shadowed, shadow, range?.mask, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, raw: Boolean(glow), imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
+      const code = shader({ ...shape, veil, filtered, raw: Boolean(glow), imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
-        layout: shadow ? depthPipelineLayout : range.pipeline,
+        layout: veil ? range.veilPipeline : shadow ? depthPipelineLayout : range.pipeline,
         vertex: { module, entryPoint: 'vs', buffers: [layout, poseLayout] },
-        ...(!shadow && { fragment: { module, entryPoint: 'fs', targets: [{ format: glow ? hdr : format }] } }),
+        ...((!shadow || veil) && { fragment: { module, entryPoint: cover ? 'cover' : 'fs',
+          targets: [{ format: veil ? 'r8unorm' : glow ? hdr : format,
+            ...(cover ? { writeMask: 0 } : pane ? { blend } : {}) }] } }),
         primitive: { topology: 'triangle-list', cullMode: shadow ? 'none' : 'back', frontFace: 'ccw' },
-        depthStencil: { format: depth, depthCompare: 'less', depthWriteEnabled: true },
+        depthStencil: { format: depth, depthCompare: pane ? 'less-equal' : 'less', depthWriteEnabled: !pane || cover },
         multisample: { count: shadow ? 1 : samples },
       });
       stats.compilations++;
@@ -460,7 +480,6 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         for (const part of mesh) {
           if (part.material?.glass) reason = 'glass';
           if (part.mirror) reason = 'mirrors';
-          if (part.opacity) reason = 'translucent parts';
         }
         exclusions.set(mesh, reason);
       }
@@ -491,10 +510,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const inView = graphics.frustum(view, canvas.width / canvas.height, axes);
     const projection = light?.shadows > 0 && objects.length ? graphics.shadowFrame({ view, light, objects }) : undefined;
     const areas = projection ? [projection.focus, projection.around, projection].filter(Boolean) : [];
-    frameTextures(projection?.size ?? 1, areas.length || 1, panorama(light?.image?.texture));
-    frameUniforms(scene, axes, projection, areas);
+
 
     const groups = new Map();
+    const panes = [];
+    let veiled = false;
     for (const object of objects) {
       const visible = inView(object);
       if (!visible) {
@@ -506,9 +526,18 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         group = { entry: geometry(object.mesh), all: [], seen: [] };
         groups.set(object.mesh, group);
       }
+      if (group.entry.panes.length) {
+        if (projection) veiled = true;
+        if (visible) {
+          const ahead = object.position.reduce((sum, x, i) => sum + (x - view.eye[i]) * axes.forward[i], 0);
+          panes.push({ group, place: group.seen.length, ahead });
+        }
+      }
       if (visible) group.seen.push(object);
       if (projection) group.all.push(object);
     }
+    frameTextures(projection?.size ?? 1, areas.length || 1, panorama(light?.image?.texture), veiled);
+    frameUniforms(scene, axes, projection, areas);
     for (const group of groups.values()) {
       const { entry, all, seen } = group;
       entry.spinning = (all.length ? all : seen).some(object => Boolean(object.spin));
@@ -525,18 +554,38 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         stats.reusedShadowMaps++;
         continue;
       }
+      const layer = { dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 };
       const pass = encoder.beginRenderPass({ colorAttachments: [],
-        depthStencilAttachment: depthTarget(sun.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 })) });
+        depthStencilAttachment: depthTarget(sun.createView(layer)) });
       pass.setBindGroup(0, depthGroups[i]);
       stats.shadowPasses++;
       for (const { entry, casters } of groups.values()) {
+        if (!entry.solid) continue;
         pass.setPipeline(pipeline(entry, undefined, light, true));
         bindMesh(pass, entry, casters);
-        pass.drawIndexed(entry.count, casters.count);
+        pass.drawIndexed(entry.solid, casters.count);
         stats.shadowDraws++;
-        stats.shadowTriangles += casters.count * entry.count / 3;
+        stats.shadowTriangles += casters.count * entry.solid / 3;
       }
       pass.end();
+      if (veiled) {
+        const filter = encoder.beginRenderPass({ colorAttachments: [{
+          view: veilPass.createView(layer), clearValue: [1, 1, 1, 1], loadOp: 'clear', storeOp: 'store',
+        }], depthStencilAttachment: depthTarget(veilDepth.createView(layer)) });
+        filter.setBindGroup(0, depthGroups[i]);
+        for (const { entry, casters } of groups.values()) {
+          if (!entry.panes.length) continue;
+          bindMesh(filter, entry, casters);
+          for (const range of entry.panes) {
+            filter.setPipeline(pipeline(entry, range, light, true));
+            filter.setBindGroup(1, range.group);
+            filter.drawIndexed(range.count, casters.count, range.offset);
+            stats.shadowDraws++;
+            stats.shadowTriangles += casters.count * range.count / 3;
+          }
+        }
+        filter.end();
+      }
     }
     const screen = (output ?? context.getCurrentTexture()).createView();
     const target = glow?.scene ?? screen;
@@ -549,6 +598,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (!visible) continue;
       bindMesh(pass, entry, visible);
       for (const range of entry.ranges) {
+        if (range.pane) continue;
         pass.setPipeline(pipeline(entry, range, light, false));
         pass.setBindGroup(1, range.group);
         pass.drawIndexed(range.count, visible.count, range.offset);
@@ -557,6 +607,23 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
     }
     if (light?.image?.shown && !glow) drawBackground(pass);
+    // Draw the nearest translucent surface of each object, back to front.
+    // firstInstance selects a pose from the same immutable visible buffer.
+    for (const { group: { entry, visible }, place } of panes.sort((a, b) => b.ahead - a.ahead)) {
+      bindMesh(pass, entry, visible);
+      const first = entry.panes[0];
+      pass.setPipeline(pipeline(entry, first, light, false, true));
+      pass.setBindGroup(1, first.group);
+      pass.drawIndexed(entry.count - entry.solid, 1, entry.solid, 0, place);
+      stats.draws++;
+      for (const range of entry.panes) {
+        pass.setPipeline(pipeline(entry, range, light, false));
+        pass.setBindGroup(1, range.group);
+        pass.drawIndexed(range.count, 1, range.offset, 0, place);
+        stats.draws++;
+        stats.triangles += range.count / 3;
+      }
+    }
     pass.end();
     if (glow) bloomPass(encoder, screen);
     if (output) encoder.copyTextureToBuffer({ texture: output }, { buffer: staging, bytesPerRow: pitch }, [targetWidth, targetHeight]);

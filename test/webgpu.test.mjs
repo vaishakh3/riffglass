@@ -365,3 +365,32 @@ test('WebGPU compute bloom resolves HDR light, skips the backdrop and resizes al
   assert.equal(results[1].png, results[3].png);
   assert.notEqual(results[1].png, results[2].png);
 });
+
+test('transparent WebGPU instances sort their nearest surface and filter sunlight without self-shadowing', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const get = cases(demonstration + `
+const window = box(1.4m, 0.9m, 0.12m).paint("#3af5ad").opacity(0.53)
+const inset = merge([window, box(0.35m, 0.8m, 0.12m).paint("#d7ce47").opacity(0.8).at(0m, 0m, 0.2m)])
+const plate = box(4m, 0.12m, 3.5m).paint("#aacacf")
+const panes = scene3d([
+    object3d("first", window, point3(0.1m, -0.05m, 0.52m)),
+    object3d("floor", plate, point3(0m, -0.58m, 0m)),
+    object3d("last", window, point3(-0.07m, 0.09m, -0.53m)),
+    object3d("middle", inset, origin, yaw = 27deg, roll = -6deg)
+], lens, "#110a21")
+const sunlight = panes.lit(point3(-1m, 2m, 1m)).withShadows().graded(0.8, "aces")
+const mist = sunlight.withBloom(0.22, 0.65).withFog("#aaccee", 3m, 10m)
+`);
+  for (const name of ['panes', 'sunlight', 'mist', 'lit']) {
+    const { stats, repeated, delta } = await picture(page, get(name));
+    t.diagnostic(name + ' ' + JSON.stringify(delta));
+    assert.ok(delta.meanRGB < 0.65 && delta.shareOver8 < 0.016);
+    if (name === 'sunlight' || name === 'mist') {
+      assert.equal(stats.shadowDraws, 4);
+      assert.equal(stats.shadowTriangles, stats.triangles);
+      assert.equal(repeated.shadowDraws, 0);
+      assert.equal(repeated.reusedShadowMaps, 1);
+    }
+  }
+});

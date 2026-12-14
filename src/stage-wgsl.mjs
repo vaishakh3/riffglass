@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  raw = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -75,6 +75,9 @@ fn bloom(@builtin(global_invocation_id) id: vec3u) {
   let xy = vec2f(dot(delta, frame.lightX.xyz), -dot(delta, frame.lightY.xyz)) / area.w;
   return vec4f(xy, 0.5 - dot(delta, frame.toSun.xyz) * 0.5 / frame.deep[layer.x], 1.0);
 }
+${veil ? `struct Passage { controls: vec4f, layoutUv: vec4f, finish: vec4f }
+@group(1) @binding(0) var<uniform> surface: Passage;
+@fragment fn fs() -> @location(0) f32 { return surface.finish.z; }` : ''}
 `;
   const [paint, normals, surface, glow, shade] = maps;
   const mapped = maps.map((present, i) => present ? `
@@ -90,6 +93,8 @@ struct Material {
 @group(0) @binding(2) var smoothRead: sampler;
 @group(0) @binding(3) var depths: texture_depth_2d_array;
 @group(0) @binding(4) var compareDepth: sampler_comparison;
+@group(0) @binding(8) var veilDepth: texture_depth_2d_array;
+@group(0) @binding(9) var veilPass: texture_2d_array<f32>;
 @group(1) @binding(0) var<uniform> material: Material;
 ${mapped}
 ${field}
@@ -189,6 +194,7 @@ fn spill(image: texture_2d<f32>, pixel: vec2f) -> vec3f {
 }
 `;
   const finish = `
+@fragment fn cover() -> @location(0) vec4f { return vec4f(0); }
 fn outputColor(c: vec3f, depth: f32) -> vec4f {
   let f = frame.fogRange;
   var amount = 0.0;
@@ -286,6 +292,29 @@ struct Flat {
 }
 `;
   return common + bindings + varyings + transfer + panorama + finish + filter + `
+// Visible opaque surfaces can also lie behind the nearest translucent
+// caster. Keep its transmission separately so it cannot shade itself.
+fn through(point: vec3f, n: vec3f) -> f32 {
+  let size = frame.lightX.w;
+  for (var i = 0; i < i32(frame.lightY.w); i++) {
+    let area = frame.area[i];
+    let delta = point + n * (area.w / size * 0.5) - area.xyz;
+    let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
+    if (i + 1 < i32(frame.lightY.w) && (any(cell < vec2f(1.0)) || any(cell >= vec2f(size - 1.0)))) { continue; }
+    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - 2.0 * area.w / frame.deep[i] / size;
+    var open = 0.0;
+    for (var y = -1; y <= 1; y++) {
+      for (var x = -1; x <= 1; x++) {
+        let at = vec2i(cell) + vec2i(x, y);
+        if (any(at < vec2i(0)) || any(at >= vec2i(i32(size))) || reference <= textureLoad(veilDepth, at, i, 0)) {
+          open += 1.0;
+        } else { open += textureLoad(veilPass, at, i, 0).r; }
+      }
+    }
+    return open / 9.0;
+  }
+  return 1.0;
+}
 fn shadow(point: vec3f, n: vec3f) -> f32 {
   let size = frame.lightX.w;
   let facing = abs(dot(n, frame.toSun.xyz));
@@ -431,7 +460,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (dot(geometric, geometric) > 0.0) { normal = normalize(geometric) * select(1.0, -1.0, dot(geometric, normal) < 0.0); }`}
   let edge = dot(normal, toSun);
   if (edge > 0.0 && (facing > 0.0 || (coat > 0.0 && outer > 0.0))) {
-    sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal));
+    sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal)${filtered ? ' * through(v.covered, normal)' : ''});
   }` : ''}
   let isMatte = ${matte ? 'true' : 'v.surface.x < 0.0'};
   let view = max(1e-4, dot(n, toEye));
