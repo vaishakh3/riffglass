@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { framePng } from '../src/artifacts.mjs';
+import { framePng, graphics } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { capture, replay } from '../src/jobs.mjs';
@@ -206,4 +206,99 @@ test('unwrapped tracks carry a child through signed turns on all axes between sh
   }
   const bad = fixture(t, version.replace('"unwrapped"', '"wrapping"')).project;
   assert.throws(() => bad.plan(bad.target('Model')), { code: 'RG308', message: /unwrapped/ });
+});
+
+test('a rigid camera mount inherits the orientation of nested groups, with world-sized offsets and a stable horizon', t => {
+  const { project } = fixture(t, study + `
+const localLens = perspective(point3(0m, 0m, 2m), home, 46deg).rolled(20deg)
+const ride = sceneShot(dock, 1s).withView(localLens).mountedOn("hinge").withoutObjects(["arm"])
+video Boom { sequence [ride] }
+video Closer { sequence [ride.trim(200ms, 900ms).retime(2).withLens(0.02m)] }
+video Horizon { sequence [ride.travelingWith("hinge")] }
+video Spot { sequence [ride.aimedAt("pin").withLens(0.02m).focusedOn("pin")] }
+video Wrong { sequence [ride.mountedOn("unknown")] }
+export Boom to "boom.mp4" at 24fps
+export Closer to "boom-cut.mp4" at 24fps
+export Horizon to "horizon.mp4" at 24fps
+export Spot to "spot.mp4" at 24fps
+export Wrong to "wrong.mp4" at 24fps
+`);
+  const film = name => core.timeline(project.plan(project.target(name)).value);
+  const boom = film('Boom'), short = film('Closer'), level = film('Horizon'), spot = film('Spot');
+  const up = new Vector3(0, 1, 0).applyQuaternion(q(0, 0, 20));
+  for (const tick of [73, 0, 95, 31, 50, 84, 67, 32]) {
+    const phase = tick / 100;
+    const root = q(75, 46, 170).slerp(q(115, 92, -127), phase);
+    const tilt = root.clone().multiply(q(35, -14, 8));
+    const pivot = new Vector3(1, 0, 0.3).multiplyScalar(1.1 + 0.4 * phase).applyQuaternion(root);
+    const expectedEye = new Vector3(0, 0, 2).applyQuaternion(tilt).add(pivot);
+    const frame = at(boom, tick, 100);
+    near(new Vector3(...frame.view.eye), expectedEye);
+    near(new Vector3(...frame.view.target), pivot);
+    near(new Vector3(...graphics.cameraBasis(frame.view).up), up.clone().applyQuaternion(tilt));
+    near(new Vector3(...at(level, tick, 100).view.eye), pivot.clone().add(new Vector3(0, 0, 2)));
+    const follow = at(spot, tick, 100).view;
+    near(new Vector3(...follow.eye), expectedEye);
+    near(new Vector3(...follow.target), new Vector3(-2, 0, 1));
+    assert.ok(Math.abs(follow.lens.focus - expectedEye.distanceTo(new Vector3(-2, 0, 1))) < 1e-8);
+    if (tick >= 20 && tick < 90) {
+      const cut = at(short, tick - 20, 200);
+      near(new Vector3(...graphics.cameraBasis(cut.view).up), up.clone().applyQuaternion(tilt));
+      assert.ok(Math.abs(cut.view.lens.focus - 2) < 1e-9);
+      assert.deepEqual(cut.view, short.cameraAt(core.tickTime(tick - 20, 200)));
+    }
+  }
+  assert.throws(() => film('Wrong'), { code: 'RG305', message: /unknown/ });
+});
+
+test('a hidden camera mount follows water, tumbling, held ticks and interpolated captured poses', t => {
+  const version = study + `
+const local = perspective(point3(0m, 0m, 1m), home, 46deg)
+fn rig(clip: Clip) -> Clip {
+    return clip.withView(local).mountedOn("buoy").withoutObjects(["buoy"])
+}
+video Live { sequence [rig(sceneShot(dock, 1s))] }
+video Ride { sequence [rig(run.window(0s, 1s))] }
+video Smooth { sequence [rig(run.window(0s, 1s).interpolated())] }
+export Live to "live.mp4" at 24fps
+export Ride to "ride.mp4" at 24fps
+export Smooth to "smooth.mp4" at 24fps
+`;
+  const { root, record, edits } = fixture(t, version);
+  const { data, saved } = record();
+  const references = edits();
+  const project = loadProject(root);
+  for (const [name, reference] of [['Live', 'Model'], ['Ride', 'Held'], ['Smooth', 'Flow']]) {
+    const film = core.timeline(project.plan(project.target(name)).value);
+    for (const tick of [1, 13, 18, 0, 9, 5, 23, 13]) {
+      const model = get(at(references[reference], tick), 'buoy');
+      const spin = q(0, model.yaw, 0).multiply(new Quaternion(...model.instance.spin));
+      const frame = at(film, tick);
+      assert.equal(get(frame, 'buoy'), undefined);
+      near(new Vector3(...frame.view.eye), new Vector3(0, 0, 1).applyQuaternion(spin).add(new Vector3(...model.position)));
+      near(new Vector3(...graphics.cameraBasis(frame.view).right), new Vector3(1, 0, 0).applyQuaternion(spin));
+    }
+  }
+  data.samples[0][2] = data.samples[0][2].filter(([id]) => id !== 'buoy');
+  writeFileSync(join(root, saved.output), JSON.stringify(data));
+  const missing = loadProject(root);
+  assert.throws(() => at(core.timeline(missing.plan(missing.target('Ride')).value), 0), { code: 'RG305', message: /mount buoy is missing/ });
+});
+
+test('a full loop over the zenith carries the camera up vector through both poles', t => {
+  const { project } = fixture(t, study + `
+const spinner = group3d("head", home).motion([
+    poseKey(0s, home), poseKey(1s, home, pitch = 360deg)
+], rotation = "unwrapped")
+const lens2 = perspective(point3(0m, 0m, 3m), home, 39deg)
+video Turn { sequence [sceneShot(scene3d([spinner, fin], lens2), 1s).mountedOn("head")] }
+export Turn to "turn.mp4" at 48fps
+`);
+  const film = core.timeline(project.plan(project.target('Turn')).value);
+  for (const i of [0, 24999, 25000, 25001, 50000, 74999, 75000, 75001, 99999]) {
+    const axes = graphics.cameraBasis(film.cameraAt(core.tickTime(i, 100000)));
+    const angle = 2 * Math.PI * i / 100000;
+    near(new Vector3(...axes.up), new Vector3(0, Math.cos(angle), Math.sin(angle)));
+    near(new Vector3(...axes.right), new Vector3(1, 0, 0));
+  }
 });

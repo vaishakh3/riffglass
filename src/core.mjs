@@ -735,6 +735,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       return [x, y * cx - z * sx, y * sx + z * cx];
     });
   }
+  function visualSpin(turns, seconds) {
+    const { tumble, lean, tilt } = turns;
+    let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
+    if (lean) spin = spin ? product(localTurn(...lean), spin) : localTurn(...lean);
+    if (tilt) spin = spin ? product(tilt, spin) : tilt;
+    return spin;
+  }
   function poseMesh(mesh, turns, seconds) {
     if (turns.tumble) mesh = tumble(mesh, turns.tumble, seconds);
     if (turns.lean) mesh = tumble(mesh, turns.lean, 1);
@@ -776,10 +783,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const source = actor ? () => baked ??= playedMesh(original, actor) : morph ? () => morph.mesh : () => original;
     if (actor && !actor.full && object.full) Object.defineProperty(object, 'full', { enumerable: true, get: source });
     if (!original.some(part => part.mirror)) {
-      const { tumble, lean, tilt } = turns;
-      let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
-      if (lean) spin = spin ? product(localTurn(...lean), spin) : localTurn(...lean);
-      if (tilt) spin = spin ? product(tilt, spin) : tilt;
+      const spin = visualSpin(turns, seconds);
       Object.defineProperty(object, 'instance', { value: actor || morph ? { get mesh() { return source(); }, spin } : { mesh: original, spin } });
     }
     let shown;
@@ -858,7 +862,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     Object.defineProperty(object, 'morph', { value: shaped });
     return object;
   }
-  function sampleScene(scene, time, world, view = scene.view, posesOnly = false, animated = false, legacy = false, selection) {
+  function sampleScene(scene, time, world, view = scene.view, posesOnly = false, animated = false, legacy = false, selection, mount) {
     const objects = [];
     // A flat display list does not need an id map. Tracking and inspection
     // pass their own map and still receive every pose, including groups.
@@ -905,6 +909,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const [pitch, roll] = [Math.atan2(oz, ny) / radians * node.float.lean, -Math.asin(Math.max(-1, Math.min(1, ox))) / radians * node.float.lean];
         if (pitch || roll) lean = [Math.round(pitch * 100) / 100, Math.round(roll * 100) / 100];
       }
+      const { tilt, position, yaw, scale } = pose;
+      const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
+        ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
+      if (mount && node.id === mount && (node.tumble || lean)) {
+        // Keep secondary spin local to the mount. A mesh-only tumble
+        // must not change the node transform inherited by children.
+        world.set(node.id, { ...pose, mountTilt: visualSpin(turns, asNumber(time)) });
+      }
       // Tracking and inspection only need world coordinates. Avoid deforming,
       // skinning or baking the entire shot just to read a subject position.
       // Resolve transforms first. A hidden parent or tracking point still
@@ -932,9 +944,6 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
       const actor = playback && !animated && (legacy && !playback.blend && !shaped && mesh === node.mesh ? { rest: mesh, ...playback }
         : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh, shaped));
-      const { tilt, position, yaw, scale } = pose;
-      const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
-        ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
       if (shaped && !animated && !actor && !turns && !node.rig && !drift) {
         objects.push(shapeObject(node.id, shaped, position, yaw, scale));
         continue;
@@ -1176,7 +1185,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const lighting = tools.createLighting?.({ asNumber, fault, makePanel, cameraKeys, colorPattern });
 
   const shotMethods = new Set([
-    'withView', 'withViews', 'onRail', 'aimOnRail', 'aimedAt', 'travelingWith',
+    'withView', 'withViews', 'onRail', 'aimOnRail', 'aimedAt', 'travelingWith', 'mountedOn',
     'withCamera', 'withCameras', 'withLens', 'withFocus', 'focusedOn', 'pathTraced',
     'interpolated', 'onlyObjects', 'withoutObjects', 'withShadowMaps', 'withShadows', 'withGround',
     'underwater', 'withFog', 'withHaze', 'withMist', 'withLamp', 'withSpot',
@@ -3562,6 +3571,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           return { ...target, lens: { ...target.lens, subject: undefined, keys: a, origin: target.start ?? zero } };
         case 'focusedOn':
         case 'aimedAt':
+        case 'mountedOn':
         case 'travelingWith': {
           const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
           if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Following an object with the camera requires a scene shot or a captured 3D game clip.', node.loc);
@@ -3570,7 +3580,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             const names = [...ids];
             fault('RG305', `This clip has no object named ${a}.`, node.loc, [`It has ${names.slice(0, 12).join(', ') || 'no objects'}${names.length > 12 ? ', …' : ''}.`]);
           }
-          if (node.name === 'travelingWith') return { ...target, travel: a };
+          if (node.name === 'travelingWith') return { ...target, travel: a, mount: undefined };
+          if (node.name === 'mountedOn') return { ...target, travel: a, mount: { loc: node.loc } };
           if (!Number.isFinite(b) || Math.abs(b) > 1000) fault('RG308', 'The lift must be between -1000m and 1000m.', node.loc);
           if (node.name === 'focusedOn') {
             if (!target.lens) fault('RG305', 'Use withLens() before setting focus.', node.loc);
@@ -3991,7 +4002,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   // A game plays its own simulation. Only film hosts need the timeline.
   const timeline = tools.createTimeline?.({
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
-    actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
+    actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
     allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
     curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound,
@@ -4003,7 +4014,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
 function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
-  actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
+  actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
   allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, soundAt, synthesizeSound,
 }) {
@@ -4272,10 +4283,14 @@ function createTimeline({
     // The view a clip's camera takes among objects at these positions: carried along with one, turned to look at another.
     // The eye is never turned onto its own target.
     // `place(name, back)` is where an object was `back` seconds of the clip's own time ago.
-    function aimed(view, clip, place, time) {
+    function aimed(view, clip, place, time, turn) {
       const carry = clip.travel && place(clip.travel, zero);
-      const eye = carry ? view.eye.map((value, axis) => value + carry[axis]) : view.eye;
-      let target = carry ? view.target.map((value, axis) => value + carry[axis]) : view.target;
+      if (clip.mount && !carry) {
+        fault('RG305', `The camera mount ${clip.travel} is missing at this time. Trim the shot to its visible ticks.`, clip.mount.loc);
+      }
+      const offset = point => (turn ? rotated(turn, point) : point).map((v, i) => v + carry[i]);
+      const eye = carry ? offset(view.eye) : view.eye;
+      let target = carry ? offset(view.target) : view.target;
       let at = clip.aim && place(clip.aim.object, zero);
       if (at && clip.aim.lag.n) {
         // A lagging aim looks at the object's average place over the last two lags, which trails steady motion by one lag.
@@ -4296,6 +4311,18 @@ function createTimeline({
       }
       if ((clip.rail || clip.aimRail) && Math.hypot(...target.map((value, axis) => value - eye[axis])) < 0.001) {
         fault('RG308', 'The camera rail meets its target. Keep the eye and aim at least 0.001m apart.', (clip.aimRail ?? clip.rail).loc);
+      }
+      if (turn) {
+        // Rebuild the horizon from the mounted right vector even when
+        // the camera goes vertical. An explicit aim is a world point, so
+        // solve its direction in the rig's local frame before rolling.
+        const [x, y, z, w] = turn;
+        const local = at ? { ...view, eye: [0, 0, 0],
+          target: rotated([-x, -y, -z, w], target.map((v, i) => v - eye[i])) } : view;
+        const axis = rotated(turn, cameraBasis(local).right);
+        const basis = cameraBasis({ eye, target });
+        const dot = v => v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2];
+        view = rolledView(view, Math.atan2(dot(basis.up), dot(basis.right)) * 180 / Math.PI);
       }
       if (!clip.lens) return carry || at ? { ...view, eye, target } : view;
       const { aperture, samples, blades, subject, keys, origin } = clip.lens;
@@ -4423,7 +4450,7 @@ function createTimeline({
         // A travelling camera uses an eye offset. Resolve the world-space
         // eye before picking the detail level, even for a stationary model.
         const travelDetail = !cameraOnly && clip.travel && clip.scene.nodes.some(node => node.detail);
-        let sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly || travelDetail, animated, false, clip.selection);
+        let sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly || travelDetail, animated, false, clip.selection, clip.mount && clip.travel);
         const place = (name, back) => {
           if (!back.n) return world.get(name)?.position;
           const earlier = new Map();
@@ -4431,7 +4458,8 @@ function createTimeline({
           sampleScene(clip.scene, compare(past, zero) < 0 ? zero : past, earlier, view, true);
           return earlier.get(name)?.position;
         };
-        const camera = aimed(view, clip, place, sceneTime);
+        const mount = clip.mount && world.get(clip.travel);
+        const camera = aimed(view, clip, place, sceneTime, mount && rotation(mount.yaw, mount.mountTilt ?? mount.tilt));
         if (emitter) return { camera, position: place(emitter, zero) };
         if (cameraOnly) return camera;
         if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, undefined, camera, false, animated, false, clip.selection);
@@ -4467,12 +4495,14 @@ function createTimeline({
           const past = back.n ? stageAt(clip, mul(sub(takeTime, back), fraction(BigInt(take.tickRate))), name)[2] : objects;
           return past.find(([id]) => id === name)?.slice(2, 5);
         };
-        const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime);
+        const seconds = asNumber(takeTime);
+        const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
+        const mount = clip.mount && objects.find(([id]) => id === clip.travel);
+        const turn = mount && rotation(mount[5], mount[8] && visualSpin(mount[8], poseTime));
+        const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime, turn);
         if (emitter) return { camera, position: place(emitter, zero) };
         if (cameraOnly) return camera;
         const light = shotLighting(clip, recorded, camera, takeTime);
-        const seconds = asNumber(takeTime);
-        const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
         const selected = clip.selection ? objects.filter(([id]) => visibleObject(clip.selection, id)) : objects;
         const usage = selected.reduce((level, [id, asset]) =>
           Math.max(level, meshFields(clip.bindings?.get(id)?.mesh ?? take.scene.assets[asset])), 0);

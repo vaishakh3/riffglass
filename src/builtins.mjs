@@ -586,6 +586,7 @@ export const methods = {
     withFocus: { params: [parameter('keys', 'List<FocusKey>')], result: 'Clip' },
     focusedOn: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0)], result: 'Clip' },
     aimedAt: { params: [parameter('object', 'String'), parameter('lift', 'Length', 0), parameter('lag', 'Time', 0)], result: 'Clip' },
+    mountedOn: { params: [parameter('object', 'String')], result: 'Clip' },
     travelingWith: { params: [parameter('object', 'String')], result: 'Clip' },
     withCameras: { params: [parameter('keys', 'List<CameraKey>')], result: 'Clip' },
     withCaption: { params: [parameter('text', 'String')], result: 'Clip' },
