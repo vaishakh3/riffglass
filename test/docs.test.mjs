@@ -71,7 +71,7 @@ test('compiles every complete documentation example', t => {
   assert.ok(complete.length >= 5);
   for (const example of complete) {
     const result = spawnSync(process.execPath, [cli, 'check', '--json', '--project', standalone(t, example.body.join('\n') + '\n')], { encoding: 'utf8' });
-    assert.equal(result.status, 0, `${at(example)} does not compile: ${result.stdout}`);
+    assert.equal(result.status, 0, `${at(example)} does not compile: ${result.stdout}${result.stderr}`);
   }
 });
 

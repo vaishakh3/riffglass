@@ -77,9 +77,15 @@ export Signal to "signal.mp4" at 30fps
 - Shots can add `.withLamp` and `.withSpot` to the lights already present. The optional final argument `space` selects `"world"` (default), `"camera"` (origin at the eye), or `"target"` (origin at the aim). Both moving spaces follow the sampled camera after tracking and roll. X points right, Y up and negative Z forward. Spot position and aim use the same space. The lighting stays fixed across lens samples at one instant. All eight light slots and the limits on shadow-casting spots and lamps include the original scene. [Shot lighting tests](../test/shot-lighting.test.mjs)
 
 ```riffglass
-let lit = run.window(0s, 1s).interpolated().aimedAt("guide")
+const centre = point3(0m, 0m, 0m)
+const camera = perspective(point3(0m, 1m, 6m), centre, 38deg)
+const guide = object3d("guide", sphere(1m, 32).smooth().paint("#367085"), centre)
+const room = scene3d([guide], camera).lit(point3(1m, 1m, -1m))
+const fill = sceneShot(room, 1s).aimedAt("guide")
     .withLamp(point3(-2m, 1m, 3m), "#c8fcff", 12, 9m, space = "target")
     .graded(1.08, "aces")
+video Portrait { sequence [fill] }
+export Portrait to "portrait.mp4" at 24fps
 ```
 
 - `.withShadowMaps(size = 2048, levels = 3)` on a lit scene, scene shot or stage take clip sets a budget for rasterized sun shadows. Choose 256, 512, 1024 or 2048 cells per side. Level 1 covers the world, 2 allows a second grid near the target and 3 also allows an intermediate grid. Smaller maps use less memory and soften fine detail. For example, two 1024² depth grids use 8 MiB compared with 48 MiB for three 2048² grids, before translucent shadows. A game can use `.withShadows(0.88).withShadowMaps(1024, 2)` and a film can use `run.window(0s, 1s).withShadowMaps()` for full detail on that shot. The strength stays at 0.88. Lamps and path tracing use their own shadow methods.
