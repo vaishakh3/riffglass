@@ -28,18 +28,40 @@ export function openProject(directory) {
     mesh(name) {
       const target = item(name);
       if (target.type !== 'Mesh') throw new Diagnostic('RG404', `${name} is not a model target.`);
-      const { positions, normals, uvs, uvs1, tangents, min, max, groups } = meshBuffers(project.plan(target).value);
+      const plan = project.plan(target);
+      const { positions, normals, uvs, uvs1, tangents, min, max, groups } = meshBuffers(plan.value);
+      // Material slots share images within one export. Keep mutable copies
+      // separate from the renderer's immutable cached input textures.
+      const images = new Map();
+      function maps(group) {
+        const result = {};
+        for (const name of ['texture', 'surfaceMap', 'normalMap', 'glowMap', 'shadeMap']) {
+          const image = group[name];
+          if (!image) continue;
+          const { id, width, height } = image;
+          if (!images.has(id)) images.set(id, { id, width, height, pixels: graphics.texturePixels(image).slice() });
+          result[name] = images.get(id);
+        }
+        if (!Object.keys(result).length) return;
+        return { maps: result, soft: Boolean(group.soft), repeat: Boolean(group.repeat),
+          ...(group.normalMap && { normalScale: group.normalScale, normalRepeat: group.normalRepeat ?? 1 }) };
+      }
       return {
         positions, normals, ...(uvs && { uvs }), ...(uvs1 && { uvs1 }), ...(tangents && { tangents }), bounds: { min, max },
-        groups: groups.map(({ color, key, material, opacity, indices, placements }) => ({
-          // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
-          color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,
-          ...(placements && { placements: structuredClone(placements) }),
-          ...(material?.glass && { glass: { ...material.glass } }),
-          ...(material?.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),
-          ...(material?.emissiveStrength !== undefined && { emissiveStrength: material.emissiveStrength }),
-          emissive: material?.emissive ?? '#000000', opacity: opacity ?? 1, indices,
-        })),
+        ...(plan.surfaceBake && { surfaceBake: plan.surfaceBake }),
+        groups: groups.map(group => {
+          const { color, key, material, opacity, indices, placements } = group;
+          return {
+            // A part with no material() is drawn plainly; the factors given for it are the ones a GLB export writes.
+            color, part: key ?? null, plain: !material, metallic: material?.metallic ?? 0, roughness: material?.roughness ?? 0.8,
+            ...maps(group),
+            ...(placements && { placements: structuredClone(placements) }),
+            ...(material?.glass && { glass: { ...material.glass } }),
+            ...(material?.clearcoat && { clearcoat: material.clearcoat, clearcoatRoughness: material.clearcoatRoughness }),
+            ...(material?.emissiveStrength !== undefined && { emissiveStrength: material.emissiveStrength }),
+            emissive: material?.emissive ?? '#000000', opacity: opacity ?? 1, indices,
+          };
+        }),
       };
     },
     // A film target's timing, and any of its frames drawn by the software renderer, without sound.

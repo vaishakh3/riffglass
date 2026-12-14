@@ -1,6 +1,8 @@
 // A static frame freezes deformers. An animated shot keeps local joint
 // and morph channels. Both keep object poses in world space.
 import { encodeGlbScene, graphics, linearColor } from './artifacts.mjs';
+import { textureFromPixels } from './texture-assets.mjs';
+import { freezeSurfaces } from './freeze-surface.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { core } from './project.mjs';
 import { jointChannels } from './skeleton.mjs';
@@ -47,18 +49,25 @@ function graphForGlb(scene, width, height, animated = false) {
     if (animated && object.waved) throw new Diagnostic('RG405', 'Animated GLB cannot store a changing water grid. Use --frame to freeze the surface.');
     const mesh = object.instance?.mesh ?? object.mesh;
     if (animated && mesh.some(part => part.waves)) throw new Diagnostic('RG405', 'Animated GLB cannot store a changing water grid. Use --frame to freeze the surface.');
+    const spatial = mesh.some(part => part.fields && !core.fieldTools.flat(part.fields));
+    if (animated && (spatial || mesh.some(part => part.fields?.code.some(([op]) => op === 'time')))) {
+      throw new Diagnostic('RG405', 'Animated GLB needs UV-only materials. Use --frame to freeze a time, world or camera-dependent field.');
+    }
+    // A surface that sees world space can differ between two instances.
+    const identity = spatial ? object : mesh;
+    const rotation = core.rotation(object.yaw, object.instance?.spin);
     const seen = object.playback ? actors : shared;
     const count = core.triangleCount(mesh);
     triangles += count;
-    if (!seen.has(mesh)) {
+    if (!seen.has(identity)) {
       storedTriangles += count;
-      seen.set(mesh, models.length);
+      seen.set(identity, models.length);
       const shapes = animated && !object.playback ? [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))] : [];
-      models.push({ name: object.id, mesh, shapes, rigged: Boolean(object.playback) });
+      models.push({ name: object.id, mesh, shapes, rigged: Boolean(object.playback),
+        ...(spatial && { rotation, position: object.position, scale: object.scale }) });
       if (mesh.some(part => part.mirror)) omitted.add('mirror and water shading');
     }
-    const rotation = core.rotation(object.yaw, object.instance?.spin);
-    const index = seen.get(mesh);
+    const index = seen.get(identity);
     const { shapes } = models[index];
     const weights = shapes.length ? new Map(object.shaped?.amounts) : undefined;
     if (object.playback) rigs.set(nodes.length, jointChannels(mesh[0].skin, object.playback));
@@ -113,13 +122,15 @@ function graphForGlb(scene, width, height, animated = false) {
     meshes: models.length, triangles, storedTriangles, camera: name, lights: lights.length,
     omitted: [...omitted],
   };
-  return { models, nodes, cameras, lights, rigs, description, background: scene.background };
+  return { models, nodes, cameras, lights, rigs, description, background: scene.background, view, time: scene.fieldTime };
 }
 
 function delivery(graph, animation) {
   const description = { ...graph.description, ...(animation && { animation: animation.summary }) };
+  const { models, report } = freezeSurfaces(graph.models, core, textureFromPixels, graph);
+  if (report) description.surfaceBake = report;
   const extras = { riffglass: { background: graph.background, ...description } };
-  return { description, encode: copyright => encodeGlbScene({ ...graph, animation, extras }, copyright) };
+  return { description, encode: copyright => encodeGlbScene({ ...graph, models, animation, extras }, copyright) };
 }
 
 export function stageForGlb(scene, width, height) {

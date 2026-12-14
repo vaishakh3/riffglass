@@ -6,7 +6,7 @@ import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
 
-export const graphics = createGraphics(filmText, undefined, traceFilm);
+export const graphics = createGraphics(filmText, undefined, traceFilm, core.fieldTools);
 export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
 
 export function describeAsset(mesh, bounds = graphics.bounds(mesh)) {

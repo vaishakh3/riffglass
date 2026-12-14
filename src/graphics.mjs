@@ -1,6 +1,6 @@
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -296,7 +296,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
         points: points.map(point => point.map((coordinate, axis) => coordinate + center[axis])),
         normal, color,
         ...(part.tangents && { tangents: part.tangents[index] }),
-        ...((part.uvs1 || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
+        ...((part.uvs1 || part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap) &&
           layouts(part, index, part.uvs?.[index] ?? faceUvs(kind, size, sides, index, normal, points))),
       };
     });
@@ -1247,7 +1247,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     const vertices = [];
     const indices = [];
     const ranges = [];
-    const textured = mesh.some(part => part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
+    const textured = mesh.some(part => part.fields || part.texture || part.normalMap || part.surfaceMap || part.glowMap || part.shadeMap);
     const tangentData = textured && mesh.some(part => part.normalMap && part.tangents);
     const channelData = textured && mesh.some(part => part.placements);
     const stride = (textured ? 17 : 15) + (tangentData ? 4 : 0) + (channelData ? 8 : 0);
@@ -1258,10 +1258,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       const strength = part.normalMap ? part.normalScale : 0;
       const { clearcoat, clearcoatRoughness, glass } = part.material ?? {};
       const opacity = part.opacity ?? (glass ? 1 : undefined);
-      if (!range || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
+      if (!range || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
-        range = { offset: indices.length, count: 0, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
+        range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = opacity;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
@@ -1593,7 +1593,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           const record = records.length;
           records.push({
             albedo: rgba(face.color).slice(0, 3).map(code => linear[code]), normal, part, opacity: part.opacity ?? 1,
-            surface: part.material, scale: object.scale, glow: part.material && emitted(part.material),
+            field: part.fields && fields.forPart(part), surface: part.material, scale: object.scale, glow: part.material && emitted(part.material),
             texture: part.texture, pixels: part.texture && texturePixels(part.texture), mirror: mirrored && part.mirror,
             ...(face.uvs && part.surfaceMap && { surfaceMap: part.surfaceMap, surfacePixels: texturePixels(part.surfaceMap) }),
             ...(face.uvs && part.glowMap && { glowMap: part.glowMap, glowPixels: texturePixels(part.glowMap) }),
@@ -1761,6 +1761,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
       }
       const length = Math.hypot(varying[index * 5], varying[index * 5 + 1], varying[index * 5 + 2]);
       const normal = [varying[index * 5] / length, varying[index * 5 + 1] / length, varying[index * 5 + 2] / length];
+      let { surface, glow } = record;
+      if (record.field) {
+        const sample = record.field(varying[index * 5 + 3], varying[index * 5 + 4], scene.fieldTime, point, normal, dot(normal, toEye));
+        albedo = albedo.map((value, i) => value * sample.color[i]);
+        surface = { ...surface, metallic: sample.metallic ?? surface.metallic, roughness: sample.roughness ?? surface.roughness };
+        glow = sample.emission ?? glow;
+      }
       // The film of varnish follows the original surface, independent of the paint's normal map.
       const coatNormal = record.surface?.clearcoat && record.relief ? normal.slice() : normal;
       if (record.relief) {
@@ -1794,7 +1801,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
           for (const axis of [right, up, forward]) curve = Math.max(curve, Math.abs(dot(change, axis)));
         }
       }
-      let { surface, glow } = record;
       // glTF's layout: green scales roughness, blue scales metallic, and a glow map's color scales the glow.
       if (record.surfaceMap) {
         selectMap('surfaceMap', record.surfaceMap);
@@ -2813,13 +2819,15 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
     return shade;
   }
 
+  function sampleMap(out, map, u, v, part, name) {
+    tiling = mapRepeat(part, name);
+    readTexel(out, map, texturePixels(map), u, v, part.soft);
+  }
+
   function rayTools(scene) {
     return {
-      forScene: rayTools, faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
-      sample(out, map, u, v, part, name) {
-        tiling = mapRepeat(part, name);
-        readTexel(out, map, texturePixels(map), u, v, part.soft);
-      },
+      forScene: rayTools, fields, fieldTime: scene.fieldTime, faces, cameraBasis, shader: surfaceShader(scene.light, [], true), emitted, bloom, linear, rgba, srgb, toLinear,
+      sample: sampleMap,
       reliefFrame,
       relief(normal, frame, u, v, part, stored) {
         const times = frame.repeat;
@@ -2884,6 +2892,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, spotFrame, lampFrames, stageGeometry, stageInstances, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

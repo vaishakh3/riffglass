@@ -143,13 +143,14 @@ export function createWebPackage(read, core, deflate) {
     if (value.kind === 'grid' || value.kind === 'stage') {
       // A grid only draws rectangles on a 2D canvas. Keep WebGL, the fallback rasterizer
       // and the precomputed sky reflectance table out of its offline page.
-      const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}), ${createStageRenderer}` : 'undefined, undefined';
+      const renderer = value.kind === 'stage' ? `(${createGraphics})(undefined, ${skyTable()}, undefined, runtime.fieldTools), ${createStageRenderer}` : 'undefined, undefined';
       const themed = value.presentation || value.result;
       const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)
         .replace('<!-- RIFFGLASS_PRESENTATION -->', () => read('./game-title.html')) : authoredShell;
       return credited(shell).replace('/* RIFFGLASS_BOOT */', () =>
-        withAssets(`(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, ${runtime}, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
+        withAssets(`const runtime = ${runtime};
+(${startAuthoredPlayer})(${escape(JSON.stringify(value.id))}, ${JSON.stringify(value.version)}, ${escape(language)}, ${escape(JSON.stringify(sounds))}, runtime, ${renderer}, ${createGameSaveCodec}, ${createGameSaveSlot}, (sounds, unavailable) => (${createGameAudio})(sounds, unavailable, synthesizeSound), (${createGameInput})(false), ${mountGameControls}, ${maxAuthoredRecordingTicks}, ${assets}, ${createGamePictureKey}, ${themed ? mountGameTitle : 'undefined'}, ${escape(JSON.stringify(locales.map(({ locale, name, messages, ui }) => ({ locale, name, messages, ui }))))});`));
     }
     const viewEngine = value.view === 'top' ? createTopEngine : createChaseEngine;
     const { meshes: [mesh, gameMesh, arch] } = core.packTextureMeshes([value.mesh, value.gameMesh, value.arch]);

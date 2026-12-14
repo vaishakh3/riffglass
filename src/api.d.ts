@@ -11,6 +11,14 @@ export declare class Diagnostic extends Error {
 }
 
 export interface Target { name: string; kind: 'model' | 'game' | 'film'; path: string }
+export type MapSlot = 'texture' | 'normalMap' | 'surfaceMap' | 'glowMap' | 'shadeMap';
+export interface MapImage {
+  id: string;
+  width: number;
+  height: number;
+  /** RGBA8, rows from the top. Base color and emission are sRGB. */
+  pixels: Uint8Array;
+}
 export interface SurfaceGroup {
   /** sRGB hex, such as "#4da98d". */
   color: string;
@@ -30,8 +38,14 @@ export interface SurfaceGroup {
   /** Multiplier on linear emitted radiance. Defaults to 1. */
   emissiveStrength?: number;
   opacity: number;
+  /** Image data shared by ID within this mesh. Repeat scale is already in uvs. */
+  maps?: Partial<Record<MapSlot, MapImage>>;
+  soft?: boolean;
+  repeat?: boolean;
+  normalScale?: number;
+  normalRepeat?: number;
   /** Independent texture layouts. Shift holds offset U,V, rotation in radians and scale U,V. */
-  placements?: Partial<Record<'texture' | 'normalMap' | 'surfaceMap' | 'glowMap' | 'shadeMap', {
+  placements?: Partial<Record<MapSlot, {
     set: 0 | 1; shift: [number, number, number, number, number]; wrap: boolean;
   }>>;
   /** Three indices into positions for each triangle. */
@@ -47,6 +61,7 @@ export interface Mesh {
   tangents?: Float32Array;
   bounds: { min: [number, number, number]; max: [number, number, number] };
   groups: SurfaceGroup[];
+  surfaceBake?: { time: number; patterns: number; atlases: number; textures: number; bytes: number };
 }
 export type GameKey = 'up' | 'down' | 'left' | 'right' | 'action';
 export interface GameSnapshot {

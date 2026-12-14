@@ -1,3 +1,4 @@
+import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
 import { createChaseEngine } from './chase.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
@@ -177,7 +178,7 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
     for (const { objects } of frames) for (const { mesh } of objects) if (!meshes.has(mesh)) throw new Error('The render batch omitted a mesh after it left the page.');
     const captions = await decodeCaptions(tiles);
     const { include, pngs } = pictures();
-    for (const { view, background, light, objects, caption, captionTile } of frames) {
+    for (const { view, background, light, fieldTime, objects, caption, captionTile } of frames) {
       // A mesh with waves arrives once at rest; its points at this frame's time are worked out here.
       const waved = new Map();
       const shown = ({ mesh, wave }) => {
@@ -186,7 +187,7 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
         if (!waved.has(rest)) waved.set(rest, rest.map(part => part.waves ? waveMesh(part, wave) : part));
         return waved.get(rest);
       };
-      const scene = { view, background, light, objects: objects.map(object => ({ ...object, mesh: shown(object) })) };
+      const scene = { view, background, light, fieldTime, objects: objects.map(object => ({ ...object, mesh: shown(object) })) };
       if (!view.lens) {
         stage.render(scene);
         include(stage, caption, captions.get(captionTile));
@@ -230,7 +231,7 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
     const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
     browser = await chromium.launch({ headless: true, executablePath,
       args: card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
-    const script = `(${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
+    const script = `(${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {
@@ -290,7 +291,7 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
         if (shots.some(scene => scene.tracing)) throw new Diagnostic('RG408', 'Path-traced clips require the software film renderer.');
         const stage = shots[0]?.kind === 'scene3d';
         const frames = stage ? shots.map(scene => ({
-          view: scene.view, background: scene.background, light: scene.light, ...captionData(scene),
+          view: scene.view, background: scene.background, light: scene.light, fieldTime: scene.fieldTime, ...captionData(scene),
           objects: scene.objects.map(object => {
             const { waved, wave, id: name, position, yaw, scale, instance } = object;
             // The page waves a mesh of solid parts itself, so it is sent once and not for every frame.

@@ -2,6 +2,7 @@ import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { traceScene } from '../src/path-tracer.mjs';
+import { freezeSurfaces } from '../src/freeze-surface.mjs';
 import { createGlb } from '../src/glb.mjs';
 import { importGlb, importGlbLights, importGlbViews } from '../src/gltf-import.mjs';
 import { rotationTracks, weights } from '../src/skeleton.mjs';
@@ -66,7 +67,7 @@ function stored(bytes) {
 }
 
 const core = createCore();
-const graphics = createGraphics(undefined, undefined, traceScene);
+const graphics = createGraphics(undefined, undefined, traceScene, core.fieldTools);
 const glb = createGlb({ Buffer: Bytes, deflate: stored, graphics, core, weights, rotationTracks, version: 'playground' });
 // The page hands over its WebGL canvas once; software pictures go back to it as pixels.
 let stage;
@@ -175,7 +176,14 @@ function evaluate(text, wanted, files = new Map()) {
     });
     return { names, name: item.name, page };
   }
-  if (item.type === 'Mesh') return { names, name: item.name, mesh: value };
+  if (item.type === 'Mesh') {
+    const frozen = freezeSurfaces([{ mesh: value }], core, (width, height, pixels) => {
+      let rgba = '';
+      for (let at = 0; at < pixels.length; at += 0x8000) rgba += String.fromCharCode(...pixels.subarray(at, at + 0x8000));
+      return { id: imageId('field', { width, height, pixels }), width, height, rgba: btoa(rgba) };
+    });
+    return { names, name: item.name, mesh: frozen.models[0].mesh };
+  }
   if (item.type === 'Video') {
     const edit = core.timeline(value);
     return { names, name: item.name, edit, duration: Number(edit.duration.n) / Number(edit.duration.d) };

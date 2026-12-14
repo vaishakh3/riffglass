@@ -79,6 +79,12 @@ test('bake a separate atlas on primitives and keep the old paint, normal transfo
   const data = openProject(root).mesh('Product');
   assert.ok(Math.max(...data.uvs) > 1 && Math.max(...data.uvs1) <= 1);
   assert.equal(data.groups[0].placements.shadeMap.set, 1);
+  assert.equal(data.groups[0].maps.texture, data.groups[1].maps.texture);
+  assert.equal(data.groups[0].maps.texture.pixels.length, 64 * 64 * 4);
+  assert.equal(data.groups[0].maps.shadeMap.width, 128);
+  assert.equal(data.groups[0].maps.normalMap.height, 64);
+  assert.equal(data.groups[0].normalScale, 1);
+  assert.equal(data.groups[0].repeat, true);
   assert.ok(data.tangents.length === data.positions.length / 3 * 4);
   writeFileSync(join(root, 'input.json'), '{"commands":[{"ticks":4,"keys":[]}]}');
   const shot = capture(project, 'Gallery', 'takes/final.take', undefined, 'input.json');

@@ -9,7 +9,7 @@ import { coreTools } from '../src/core.mjs';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
 const engine = ['compiler', 'parser', 'messages', 'diagnostic', 'builtins', 'core', 'collision3d',
-  ...[...Object.keys(coreTools), ...pathFiles].map(name => name.slice(0, -4)), 'graphics', 'glb', 'gltf-import', 'stage-gl',
+  ...[...Object.keys(coreTools), ...pathFiles].map(name => name.slice(0, -4)), 'graphics', 'glb', 'freeze-surface', 'gltf-import', 'stage-gl',
   'web-package', 'chase', 'top', 'webgl-batch', 'player', 'authored-player', 'game-saves', 'web-audio', 'game-input', 'game-controls', 'game-title', 'game-audio', 'media-format'];
 const pages = webPages;
 

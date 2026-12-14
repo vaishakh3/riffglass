@@ -70,6 +70,31 @@ function blocked({ root, order }, triangles, origin, direction, reach) {
   return false;
 }
 
+// Raster and material bakes use the same texel centers and thin-face rule.
+// Negative entries in seen are unoccupied.
+export function coverUvTriangle(uv, size, thin, seen, write) {
+  const [[u0, v0], [u1, v1], [u2, v2]] = uv.map(([u, v]) => [u * size, v * size]);
+  const area = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+  if (Math.abs(area) < 1e-12) return;
+  const columns = [Math.max(0, Math.floor(Math.min(u0, u1, u2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(u0, u1, u2) - 0.5))];
+  const rows = [Math.max(0, Math.floor(Math.min(v0, v1, v2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(v0, v1, v2) - 0.5))];
+  for (let row = rows[0]; row <= rows[1]; row++) for (let column = columns[0]; column <= columns[1]; column++) {
+    const [u, v] = [column + 0.5, row + 0.5];
+    let b = ((u - u0) * (v2 - v0) - (u2 - u0) * (v - v0)) / area;
+    let c = ((u1 - u0) * (v - v0) - (u - u0) * (v1 - v0)) / area;
+    let a = 1 - b - c;
+    const outside = a < -1e-9 || b < -1e-9 || c < -1e-9;
+    if (outside !== thin || thin && seen[row * size + column] >= 0) continue;
+    if (thin) {
+      [a, b, c] = [Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)];
+      const sum = a + b + c;
+      [a, b, c] = [a / sum, b / sum, c / sum];
+      if (Math.hypot(u0 * a + u1 * b + u2 * c - u, v0 * a + v1 * b + v2 * c - v) > 0.75) continue;
+    }
+    write(a, b, c, row, column);
+  }
+}
+
 // `parts` is a list of { polygons, uvs } in the same shape. Returns size × size RGBA bytes: gray 255 where a point
 // sees all of its surroundings, darker where the mesh itself is in the way within `reach`.
 export function bakeOcclusion(parts, size, reach) {
@@ -102,24 +127,7 @@ export function bakeOcclusion(parts, size, reach) {
     const sideLength = Math.hypot(...side);
     const right = side.map(value => value / sideLength);
     const up = [normal[1] * right[2] - normal[2] * right[1], normal[2] * right[0] - normal[0] * right[2], normal[0] * right[1] - normal[1] * right[0]];
-    const [[u0, v0], [u1, v1], [u2, v2]] = uv.map(([u, v]) => [u * size, v * size]);
-    const area = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
-    if (Math.abs(area) < 1e-12) continue;
-    const columns = [Math.max(0, Math.floor(Math.min(u0, u1, u2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(u0, u1, u2) - 0.5))];
-    const rows = [Math.max(0, Math.floor(Math.min(v0, v1, v2) - 0.5)), Math.min(size - 1, Math.ceil(Math.max(v0, v1, v2) - 0.5))];
-    for (let row = rows[0]; row <= rows[1]; row++) for (let column = columns[0]; column <= columns[1]; column++) {
-      const [u, v] = [column + 0.5, row + 0.5];
-      let b = ((u - u0) * (v2 - v0) - (u2 - u0) * (v - v0)) / area;
-      let c = ((u1 - u0) * (v - v0) - (u - u0) * (v1 - v0)) / area;
-      let a = 1 - b - c;
-      const outside = a < -1e-9 || b < -1e-9 || c < -1e-9;
-      if (outside !== thin || thin && seen[row * size + column] >= 0) continue;
-      if (thin) {
-        [a, b, c] = [Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)];
-        const sum = a + b + c;
-        [a, b, c] = [a / sum, b / sum, c / sum];
-        if (Math.hypot(u0 * a + u1 * b + u2 * c - u, v0 * a + v1 * b + v2 * c - v) > 0.75) continue;
-      }
+    coverUvTriangle(uv, size, thin, seen, (a, b, c, row, column) => {
       const origin = [0, 1, 2].map(at => corners[0][at] * a + corners[1][at] * b + corners[2][at] * c + normal[at] * lift);
       // Each texel turns the set by its own angle, which trades the outline of every direction for fine grain.
       const mixed = 0.06711056 * column + 0.00583715 * row;
@@ -133,7 +141,7 @@ export function bakeOcclusion(parts, size, reach) {
         if (!blocked(index, triangles, origin, direction, reach)) clear++;
       }
       seen[row * size + column] = clear / rays;
-    }
+    });
   }
   // Texels between regions take the mean of their filled neighbors, so a lookup at a region's edge stays inside it.
   for (let pass = 0; pass < 4; pass++) {

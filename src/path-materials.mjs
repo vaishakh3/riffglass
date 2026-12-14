@@ -1,4 +1,4 @@
-import { areaVector, rotate } from './ray-scene.mjs';
+import { areaVector, rotate, trianglePoint } from './ray-scene.mjs';
 import { cosine, dot, luminance, reflection, scale, unitVector } from './path-sampling.mjs';
 
 const black = [0, 0, 0];
@@ -14,7 +14,9 @@ function base(part, tools) {
   }
   return colors.get(part);
 }
-export const power = (part, tools) => luminance(base(part, tools).glow) * (part.opacity ?? 1);
+// A procedural emitter may be dark at the center or vary over time. Give
+// it a positive sampling weight. Both MIS paths use the same density.
+export const power = (part, tools) => (part.fields?.out[5] >= 0 ? 1 : luminance(base(part, tools).glow)) * (part.opacity ?? 1);
 
 function interpolate(values, corner, u, v, channel) {
   return values[0][channel] * (1 - u - v) + values[corner][channel] * u + values[corner + 1][channel] * v;
@@ -29,11 +31,21 @@ function mapColor(color, name, part, face, corner, u, v, tools) {
   return [color[0] * tools.toLinear(texel[0]), color[1] * tools.toLinear(texel[1]), color[2] * tools.toLinear(texel[2])];
 }
 
+function fieldAt(instance, triangle, u, v, tools, normal, facing) {
+  const { parts, polygons, corners } = instance.mesh;
+  const { uvs } = polygons[triangle];
+  const corner = corners[triangle];
+  return tools.fields.forPart(parts[triangle])(
+    interpolate(uvs, corner, u, v, 0), interpolate(uvs, corner, u, v, 1),
+    tools.fieldTime, trianglePoint(instance, triangle, u, v), normal, facing);
+}
+
 // Read the actual emission at the sampled point. The area distribution may
 // overestimate a dim texel, but the estimator uses this value, not the bound.
-export function emission({ mesh }, triangle, u, v, tools) {
+export function emission(instance, triangle, u, v, tools) {
+  const { mesh } = instance;
   const part = mesh.parts[triangle];
-  const glow = base(part, tools).glow;
+  const glow = part.fields?.out[5] >= 0 ? fieldAt(instance, triangle, u, v, tools).emission : base(part, tools).glow;
   const { uvs } = mesh.polygons[triangle];
   if (!part.glowMap || !uvs) return glow;
   const corner = mesh.corners[triangle];
@@ -60,6 +72,12 @@ export function materialAt({ instance, triangle, u, v, front }, eye, tools) {
   const surface = part.material;
   let metal = surface?.metallic ?? 0;
   let roughness = surface?.roughness ?? 1;
+  if (part.fields) {
+    const sample = fieldAt(instance, triangle, u, v, tools, coatNormal, dot(coatNormal, eye));
+    albedo = albedo.map((value, i) => value * sample.color[i]);
+    metal = sample.metallic ?? metal;
+    roughness = sample.roughness ?? roughness;
+  }
   let open = 1;
   if (uvs) {
     if (part.texture) albedo = mapColor(albedo, 'texture', part, face, corner, u, v, tools);

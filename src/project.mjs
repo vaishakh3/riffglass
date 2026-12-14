@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { compile, encodeProgram, reachable } from './compiler.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { pathFiles } from './path-tracer.mjs';
+import { freezeSurfaces } from './freeze-surface.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { decodeMedia, mediaLimit, mediaPath } from './media-format.mjs';
 import { glbLimit, importGlb, importGlbLights, importGlbViews } from './gltf-import.mjs';
@@ -33,8 +34,8 @@ export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
   Game: ['player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs'],
-  Mesh: ['artifacts.mjs', 'glb.mjs'],
-  Video: ['artifacts.mjs', 'glb.mjs', 'scene-glb.mjs', 'jobs.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
+  Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
+  Video: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'webgl-batch.mjs',
     'stage-gl.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
@@ -280,6 +281,7 @@ function validWater({ waves, walls, mirror, skin, normalMap }) {
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
+    (part.fields === undefined || part.material && core.fieldTools.valid(part.fields)) &&
     validWater(part) && (part.texture === undefined || textures.has(part.texture)) &&
     (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) && (part.shadeMap === undefined || textures.has(part.shadeMap)) &&
     (part.normalRepeat === undefined || part.normalMap !== undefined && Number.isFinite(part.normalRepeat) && part.normalRepeat >= 1 && part.normalRepeat <= 256) &&
@@ -713,8 +715,14 @@ export function loadProject(directory, sources = new Map(), {
       // Load every reachable texture, including those first used after a state change.
       for (const [id, decl] of declarations) if (decl.kind === 'input' && ['Texture', 'Mesh'].includes(decl.type)) evaluator.evaluate(id);
     }
-    const value = evaluator.evaluate(item.id);
+    let value = evaluator.evaluate(item.id);
+    let surfaceBake;
     if (item.type === 'Mesh') {
+      const frozen = freezeSurfaces([{ mesh: value }], core, textureFromPixels, {
+        loc: program.declarations.get(item.id)?.loc, budget: textureBudget - textureBytes,
+      });
+      value = frozen.models[0].mesh;
+      surfaceBake = frozen.report;
       const triangles = value.reduce((sum, part) => sum + (part.kind === 'box' ? 12 : part.kind === 'wheel' ? 4 * part.sides - 4 :
         part.polygons.reduce((count, polygon) => count + polygon.length - 2, 0)), 0);
       const used = new Set(value.flatMap(part => [part.texture, part.normalMap, part.surfaceMap, part.glowMap, part.shadeMap].flatMap(map => map ? [map.id] : [])));
@@ -776,7 +784,7 @@ export function loadProject(directory, sources = new Map(), {
     const used = [...inputs.keys()].filter(path => credits.files[path]).map(path => ({ path, ...credits.files[path] }));
     const legal = credits.license || credits.author || used.length
       ? { ...(credits.license && { license: credits.license }), ...(credits.author && { author: credits.author }), ...(used.length && { credits: used }) } : undefined;
-    return { item, value, fps, evaluator, language, usedNames, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
+    return { item, value, ...(surfaceBake && { surfaceBake }), fps, evaluator, language, usedNames, sounds, soundRecipes, locales, localeDigest, textures, meshes, collisionWorlds, fingerprint, inputs: Object.fromEntries(inputs), packages: requirements, parameters, legal };
   }
 
   function game(name) {

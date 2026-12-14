@@ -154,6 +154,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   const fragment = `#version 300 es
     precision highp float;
     precision highp sampler2D;
+    // FIELD_PROGRAM
     flat in vec3 baseTint;
     flat in float lighting;
     flat in float modelScale;
@@ -639,6 +640,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         }
       }
       vec3 toEye = perspective ? normalize(eye - worldPoint) : -forward;
+      vec2 factors = surfaceValues.xy;
+      vec3 emission = glowLight;
+      // FIELD_APPLY
       // Water to see into; mirrors the read of what lies under it in drawScene3d() in graphics.mjs.
       vec3 through = vec3(0.0);
       if (glassy == 4 && mirrorRipple >= 0.0 && seeInto > 0.0) {
@@ -704,12 +708,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         result = albedo * (openSky + sunLight * facing);
       } else {
         vec2 scaled = mapped.x > 0 ? readDetail(surfaceMap, normalSurfaceUv.zw, sx, sy).bg : vec2(1.0);
-        float metallic = surfaceValues.x * scaled.x;
+        float metallic = factors.x * scaled.x;
         // Measured along the camera's axes, as graphics.mjs and Three.js measure it.
         mat3 toView = transpose(mat3(right, up, forward));
         vec3 bend3 = max(abs(toView * dFdx(plain)), abs(toView * dFdy(plain)));
         float curve = max(max(bend3.x, bend3.y), bend3.z);
-        roughness = min(1.0, max(surfaceValues.y * scaled.y, 0.045) + curve);
+        roughness = min(1.0, max(factors.y * scaled.y, 0.045) + curve);
         if (coat.x > 0.0) {
           // The outer interface has its own roughness and is smooth over normal-mapped paint.
           coatRough = min(1.0, max(coat.y, 0.045) + curve);
@@ -723,7 +727,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         if (optical.x > 0.0) {
           float ratio = (optical.y - 1.0) / (optical.y + 1.0);
           dielectric = ratio * ratio;
-          transmitted = transmit(n, toEye, surfaceValues.y * scaled.y) * albedo * optical.x * (1.0 - metallic);
+          transmitted = transmit(n, toEye, factors.y * scaled.y) * albedo * optical.x * (1.0 - metallic);
           transmitted *= 1.0 - coat.x * (0.04 + 0.96 * pow(max(0.0, 1.0 - coatView), 5.0));
         }
         base = mix(vec3(dielectric), albedo, metallic);
@@ -780,7 +784,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
             }
             shine = mix(shine, held.rgb / exposure * seen, held.a);
           }
-          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? glowLight * toLinear(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : glowLight);
+          result = dull * (1.0 - bounced.a) * openSky + mix(bounced.aaa, bounced.rgb, metallic) * shine + (mapped.y > 0 ? emission * toLinear(readDetail(glowMap, glowShadeUv.xy, sx, sy).rgb) : emission);
           if (facing > 0.0) result += direct(n, toEye, toSun, cosine, view, roughness, dull, base, regain) * sunLight * facing;
           float outer = dot(plain, toSun);
           if (coat.x > 0.0 && outer > 0.0) coatLight += direct(plain, toEye, toSun, outer, coatView, coatRough,
@@ -909,7 +913,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     return shader;
   }
 
-  const programs = [];
+  const programs = new Set();
   function link(vertexSource, fragmentSource, names) {
     const linked = gl.createProgram();
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]]) {
@@ -923,7 +927,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.deleteProgram(linked);
       throw new Error(reason);
     }
-    programs.push(linked);
+    programs.add(linked);
     return [linked, Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)]))];
   }
   // Bloom passes; each mirrors a step of bloom() in graphics.mjs.
@@ -1034,8 +1038,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   const variants = new Map();
   let program;
   let uniforms;
-  function choose(lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy) {
-    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy].join();
+  function choose(lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, used, focused, surrounded, grounded, imaged, glassy, fieldShader) {
+    const key = [lit, perspective, raw, tone, lamps, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
     let variant = variants.get(key);
     if (!variant) {
       const vertexLight = lit && !lamps && !imaged && !glassy && !focused && !surrounded &&
@@ -1082,7 +1086,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform float normalScale;', used.normalMap ? '$&' : 'const float normalScale = 0.0;')
         .replace('uniform vec2 coat;', used.coat ? '$&' : 'const vec2 coat = vec2(0.0);')
         .replace('uniform ivec3 mapped;', used.maps ? '$&' : 'const ivec3 mapped = ivec3(0);');
-      variant = link(fixed(vertex), fixed(fragment), names);
+      const shade = fieldShader ? fragment
+        .replace('// FIELD_PROGRAM', fieldShader.source())
+        .replace('// FIELD_APPLY', `FieldSample field = fieldAt(fieldIndex, texcoord, worldPoint, plain,
+            dot(plain, toEye), fieldClock, factors, emission);
+          albedo *= field.color;
+          factors = field.factors;
+          emission = field.emission;`) : fragment;
+      variant = link(fixed(vertex), fixed(shade), fieldShader ? [...names, 'fieldClock', 'fieldIndex', 'fieldValues'] : names);
       gl.useProgram(variant[0]);
       gl.uniform1i(variant[1].materialMap, 0);
       gl.uniform1i(variant[1].shadowDepths, 1);
@@ -1101,8 +1112,16 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.uniform1i(variant[1].shadeMap, 10);
       gl.uniform1i(variant[1].mirrorPicture, 5);
       gl.uniform1i(variant[1].lens, 5);
-      variants.set(key, variant);
-    }
+      // Bound program memory when a shot or game changes its material graphs.
+      if (variants.size >= 32) {
+        const oldest = variants.keys().next().value;
+        const [stale] = variants.get(oldest);
+        variants.delete(oldest);
+        programs.delete(stale);
+        gl.deleteProgram(stale);
+      }
+    } else variants.delete(key);
+    variants.set(key, variant);
     [program, uniforms] = variant;
     gl.useProgram(program);
   }
@@ -1532,12 +1551,14 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batchOf.set(mesh, batches.at(-1));
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
+    const fieldPrograms = new Set();
     const used = { spinning: visible.some(object => Boolean(object.spin)), texture: false, soft: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
       used.normals ||= normals;
       for (const range of ranges) {
+        if (light && range.fields) fieldPrograms.add(range.fields);
         used.transparent ||= Boolean(range.opacity);
         used.transmission ||= Boolean(light && !capture && range.glass);
         used.texture ||= Boolean(range.texture);
@@ -1548,8 +1569,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         used.maps ||= Boolean(light && (range.surfaceMap || range.glowMap || range.shadeMap));
       }
     }
+    const fieldShader = fieldPrograms.size ? graphics.fields.shader(fieldPrograms, 'glsl') : undefined;
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0,
-      light?.shadows > 0, !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0);
+      light?.shadows > 0, !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
+    if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFrame);
     gl.viewport(left, 0, canvas.width, canvas.height);
     gl.clearColor(...(glow || capture ? [0, 0, 0, 0] : [...rgb(background), 1]));
@@ -1769,6 +1792,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const opacityOf = range => capture && range.glass ? range.shadowOpacity : range.opacity ?? 1;
     // Sets up one range's maps; the caller draws it.
     const prepare = range => {
+      if (fieldShader) {
+        const params = fieldShader.bindings.get(range.fields);
+        gl.uniform1i(uniforms.fieldIndex, params?.slot ?? 0);
+        if (params) gl.uniform4fv(uniforms.fieldValues, params.data);
+      }
       const { texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, mirror, clearcoat, clearcoatRoughness, glass } = range;
       if (used.transmission) {
         if (glass) {

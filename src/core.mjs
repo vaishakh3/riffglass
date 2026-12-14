@@ -229,6 +229,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
 
+  const fieldUsage = new WeakMap();
+  function meshFields(mesh) {
+    if (!fieldUsage.has(mesh)) {
+      let usage = 0;
+      for (const { fields } of mesh) if (fields) {
+        usage = fields.code.some(row => row[0] === 'time') ? 2 : 1;
+        if (usage === 2) break;
+      }
+      fieldUsage.set(mesh, usage);
+    }
+    return fieldUsage.get(mesh);
+  }
+  function fieldClock(usage, time, light) {
+    if (!usage) return;
+    if (!light) fault('RG308', 'A programmable surface needs a lit scene. Use lit() or withLights().');
+    if (usage === 2) return { fieldTime: time };
+  }
+
   function sceneGraph(nodes, view, background, loc) {
     if (!nodes.length || nodes.length > 256) fault('RG308', 'A scene needs 1–256 nodes.', loc);
     const meshes = [];
@@ -262,7 +280,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       ordered.push(node);
     }
     for (const node of nodes) visit(node);
-    return { nodes: ordered, view, background };
+    const fields = fieldTools && meshes.reduce((usage, mesh) => Math.max(usage, meshFields(mesh)), 0);
+    return { nodes: ordered, view, background, ...(fields && { fields }) };
   }
 
   const signedAngle = angle => normalizedYaw(angle + 180) - 180;
@@ -755,7 +774,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
         ...(node.rig && { rig: node.rig }) }, turns, asNumber(time)));
     }
-    return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }), objects };
+    return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),
+      ...(scene.fields && fieldClock(scene.fields, asNumber(time), scene.light)), objects };
   }
   function part(kind, size, sides) {
     if (size.some(value => !Number.isFinite(value) || value < 0.001 || value > 1000)) {
@@ -1618,6 +1638,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'easeOut': { const t = 1 - Math.min(Math.max(a, 0), 1); return 1 - t * t * t; }
         case 'track': return track(a, b, c, d);
         case 'rally':
+          if ([a, f, g].some(mesh => mesh && meshFields(mesh))) fault('RG302', 'A live surface needs a lit stage game. Use bakeSurface() for rally textures.', loc);
           if (!['top', 'chase'].includes(d)) fault('RG302', 'Rally view must be "top" or "chase".');
           if (e < 15 || e > 240) fault('RG302', 'Rally tick rate must be between 15 and 240 Hz.');
           return { mesh: a, course: b, trigger: c, view: d, tickRate: e, gameMesh: f, arch: g };
@@ -1891,6 +1912,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           return { time: a, gain: b, pan: c };
         case 'showcase':
+          if (meshFields(a)) fault('RG302', 'A live surface needs a lit sceneShot(). Use bakeSurface() for a showcase texture.', loc);
           if (compare(b, zero) <= 0) fault('RG302', 'Showcase duration must be positive.');
           return { kind: 'showcase', mesh: a, duration: b };
         case 'compose':
@@ -2513,6 +2535,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG302', 'Scale factors must be between 0.001 and 1000.', node.loc);
           }
           return transformed(target, point => point.map((value, axis) => value * [a, b, c][axis]), true, normal => normal.map((value, axis) => value / [a, b, c][axis]));
+        case 'withSurface': {
+          const fields = fieldTools.compile(a, node.loc);
+          return target.map(part => ({ ...part, fields, color: '#ffffff',
+            material: part.material ?? { metallic: 0, roughness: 0.8, emissive: '#000000' } }));
+        }
         case 'paint': {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));
@@ -3752,7 +3779,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (cameraOnly) return camera;
         const seconds = asNumber(takeTime);
         const poseTime = clip.interpolation ? seconds : (take.startTick + index) / take.tickRate;
-        return { kind: 'scene3d', view: camera, background, ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
+        const usage = objects.reduce((level, [id, asset]) =>
+          Math.max(level, meshFields(clip.bindings?.get(id)?.mesh ?? take.scene.assets[asset])), 0);
+        return { kind: 'scene3d', view: camera, background, ...fieldClock(usage, poseTime, light), ...(light && { light }), ...(clip.tracing && { tracing: clip.tracing }), caption: clip.caption,
           objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];
@@ -3830,7 +3859,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     };
   }
 
-  return { createEvaluator, soundRecipe, fieldTools, rotation, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }

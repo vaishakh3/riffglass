@@ -20,6 +20,33 @@ const Cube = box(1m, 1m, 1m).paint("#ffffff").material(1, 1)
 export Cube to "cube.glb"
 ```
 
+## Live surfaces
+
+Assign a `Surface` to a mesh with `.withSurface(look)` and put that mesh in a lit `scene3d`. This example changes the finish as a function of time, the point's height in the world, and its angle to the camera.
+
+```riffglass
+const phase = fieldInput("time").scale(0.25)
+const stripe = fieldInput("y").scale(2).subtract(phase).wave()
+const rim = fieldInput("facing").oneMinus().power(3)
+const enamel = colorField("#113763").mix(colorField("#30dcca"), stripe)
+const look = surface(enamel.mix(colorField("#efe5ae"), rim))
+    .withRoughness(stripe.scale(0.4, 0.12)).withMetallic(fieldValue(0.4))
+const gem = roundedBox(1m, 1m, 1m, 0.22m).withSurface(look).clearcoat()
+const home = point3(0m, 0m, 0m)
+const lens = perspective(point3(1m, 1m, 3m), home, 38deg)
+const stage = scene3d([object3d("gem", gem, home)], lens).lit(point3(1m, 3m, 2m))
+video Stripe { sequence [sceneShot(stage, 4s)] }
+export Stripe to "stripe.mp4" at 24fps
+```
+
+The graph is evaluated on the visible surface in WebGL2, software and the path tracer. Programs store instructions, references to earlier results and numeric constants. The same checked instructions generate GLSL and WGSL. Numeric parameters are uniforms, so changing those alone can reuse the shader.
+
+- `u` and `v` read the coordinates used for the base color before sampler wrapping. `x`, `y` and `z` give world position in meters. `nx`, `ny` and `nz` give the world normal before the relief map. `facing` is the clamped dot product of that normal with the direction to the eye. A value of 1 means straight on.
+- In games, `time` advances with simulation ticks. A recorded window holds the same tick until the next one unless you use `.interpolated()`. In shots the clock follows scene time, including each shutter sample. Pausing and seeking back to the same time reproduces the same material.
+- `.withSurface()` starts from white. A later `.paint()` and an existing base texture multiply the field color. Material properties set by the graph replace their constant factors. Other properties, including clear coat and glass, carry over. Texture maps still scale the result.
+- Emission can use coordinates, position and time. Keep the normal and view inputs for other channels so the light a surface sends toward nearby objects is independent of the camera. In the path tracer these surfaces act as area lights. Direct raster lighting does not simulate that bounce.
+- For `rally()` and `showcase()`, use an explicit texture bake. Live fields require a lit stage or shot.
+
 ## Building fields
 
 - `fieldValue(number)` is a scalar constant. `fieldInput("u")` and `fieldInput("v")` read texture coordinates. `fieldInput("time")` reads seconds. `noiseField(x, y, seed = 0)` mixes neighboring values on an integer grid with smooth interpolation. Scale the inputs to change its frequency. The seed is an integer from 0 to 65504.
@@ -28,7 +55,15 @@ export Cube to "cube.glb"
 - `colorField("#ff601c")` decodes sRGB. `rgbField(red, green, blue)` takes three linear fields. Colors support `.red()`, `.green()`, `.blue()`, `.add(color)`, `.tint(color)`, `.multiply(field)` and `.mix(color, amount)`. All mixing happens in linear light.
 - `surface(color)` accepts `.withMetallic(field)`, `.withRoughness(field)` and `.withEmission(color)`. Color, metalness and roughness clamp to [0, 1]. Emission may exceed 1. One program supports 96 distinct instructions including constants. Equal subexpressions share one slot. Intermediate computations are single precision, bounded to ±65504.
 
-## Baking for textures and GLB
+## Automatic GLB export
+
+A model target freezes at zero seconds in its own coordinate system. A GLB frame freezes the camera, pose and material clock for that frame. A standalone mesh with a `facing` input needs a camera, so export a frame of a lit scene. An animated GLB can preserve UV-only graphs as static maps. Use `--frame` for graphs that read time, world or view inputs.
+
+For fields within a single UV square the exporter shares 256 × 256 images between identical programs. Layering existing color or material textures, using additional layouts, or reading world or view inputs produces a 512 × 512 surface atlas. Spatial fields can give identical meshes different colors at distinct poses. In that case each pose gets its own atlas. The original normal image keeps its own coordinates. Bright emission uses an sRGB image with a linear multiplier in `KHR_materials_emissive_strength`.
+
+A bake is a finite-resolution snapshot. Check the result at the intended camera distance, especially for very fine stripes, slender triangles or a large number of charts. The manifest's `surfaceBake` reports the time, numbers of shared patterns and atlases, unique generated images, and decoded bytes. The model or shot retains its live fields in Riffglass. Other GLB readers need only the standard images and material extensions.
+
+## Explicit texture bakes
 
 `input picture: Texture = bakeSurface(look, size = 256, map = "color", time = 0s)` samples texel centers in a square of 16 to 1024 pixels per side, in powers of two. It accepts UV and time inputs. The project stores the bake in the offline game so it can run without source files. Use `relief(picture, strength)` for a tangent-space normal map.
 

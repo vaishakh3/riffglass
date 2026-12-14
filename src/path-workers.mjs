@@ -3,6 +3,7 @@
 // Filters run once on the assembled frame. No worker ever samples a halo.
 import { availableParallelism } from 'node:os';
 import { isMainThread, Worker, workerData } from 'node:worker_threads';
+import { createFields } from './fields.mjs';
 import { createGraphics } from './graphics.mjs';
 import { pathBuffer, pathSampler, traceScene } from './path-tracer.mjs';
 
@@ -46,7 +47,7 @@ function takeTiles({ width, height, scene, target, control, span, slot, slots },
 
 if (workerData?.kind === 'riffglass.path-worker') {
   try {
-    takeTiles(workerData, createGraphics().rayTools(workerData.scene));
+    takeTiles(workerData, createGraphics(undefined, undefined, undefined, createFields()).rayTools(workerData.scene));
   } catch {
     // A partial tile cannot be accepted. The calling thread retries with
     // fresh private buffers and reports any underlying rendering error.
@@ -65,7 +66,7 @@ function parallel(scene, width, height, tools, count, target, slot, slots) {
     return { id, position, scale, yaw, ...(instance ? { instance } : { mesh: object.mesh }) };
   });
   const work = { kind: 'riffglass.path-worker', width, height, span, target, control, slot, slots,
-    scene: { objects, view: scene.view, light: scene.light, tracing: scene.tracing } };
+    scene: { objects, fieldTime: scene.fieldTime, view: scene.view, light: scene.light, tracing: scene.tracing } };
   const workers = [];
   try {
     for (let i = 1; i < count; i++) {

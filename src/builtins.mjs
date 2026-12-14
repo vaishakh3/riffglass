@@ -287,6 +287,7 @@ export const meshMethods = {
   repeatTextures: { params: [parameter('across', 'Float'), parameter('up', 'Float', 0)], result: 'Mesh' },
   withTexture: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
   withNormalMap: { params: [parameter('texture', 'Texture'), parameter('strength', 'Float', 1), parameter('repeats', 'Float', 1)], result: 'Mesh' },
+  withSurface: { params: [parameter('surface', 'Surface')], result: 'Mesh' },
   withSurfaceMap: { params: [parameter('texture', 'Texture')], result: 'Mesh' },
   surfacePart: { params: [parameter('key', 'String'), parameter('texture', 'Texture')], result: 'Mesh' },
   withGlowMap: { params: [parameter('texture', 'Texture')], result: 'Mesh' },

@@ -6,11 +6,19 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import validator from 'gltf-validator';
 import { chromium } from 'playwright-core';
-import { graphics } from '../src/artifacts.mjs';
+import { pictureDifference } from '../benchmarks/picture-difference.mjs';
+import { openProject } from '../src/api.mjs';
+import { framePng, graphics } from '../src/artifacts.mjs';
+import { decodeStill } from '../src/ingest.mjs';
+import { openOfflineWebGL } from '../src/offline-webgl.mjs';
 import { compile } from '../src/compiler.mjs';
+import { freezeSurfaces } from '../src/freeze-surface.mjs';
+import { textureFromPixels } from '../src/texture-assets.mjs';
+import { importGlb } from '../src/gltf-import.mjs';
+import { stageForGlb, motionForGlb } from '../src/scene-glb.mjs';
 import { createFields } from '../src/fields.mjs';
-import { build } from '../src/jobs.mjs';
-import { core, hash, loadProject } from '../src/project.mjs';
+import { build, capture, replay } from '../src/jobs.mjs';
+import { core, hash, loadProject, validateTake } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
 const tools = createFields();
@@ -143,10 +151,8 @@ test('surface bakes preserve linear color, packed material controls, time, and t
   }
 });
 
-test('a packaged offline game can look up every material bake with only the embedded runtime', {
-  skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
-}, async t => {
-  const root = fixture(t, baked);
+async function offline(t, source) {
+  const root = fixture(t, source);
   const project = loadProject(root);
   const result = build(project, project.target('Demo'));
   const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
@@ -159,4 +165,362 @@ test('a packaged offline game can look up every material bake with only the embe
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.waitForFunction(() => Number(document.getElementById('ticks').value.split(' ')[1]) >= 3);
   assert.deepEqual(errors, []);
+  return page;
+}
+
+test('a packaged offline game can look up every material bake with only the embedded runtime', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
+}, t => offline(t, baked));
+
+test('field code uses only checked instructions and keeps material values out of the shader key', () => {
+  const copper = program('look', head), silver = program('look', head.replace('#c28046', '#73a6d4'));
+  const solid = program('surface(colorField("#223344"))');
+  for (const dialect of ['glsl', 'wgsl']) {
+    const shader = tools.shader([copper, silver, solid], dialect);
+    const again = tools.shader([solid, silver], dialect);
+    assert.equal(shader.key, again.key);
+    assert.equal(shader.source(), again.source());
+    assert.equal(shader.bindings.get(copper).slot, shader.bindings.get(silver).slot);
+    assert.notDeepEqual(shader.bindings.get(copper).data, shader.bindings.get(silver).data);
+    assert.throws(() => tools.shader([{ code: [['sin;']], out: copper.out }], dialect), { code: 'RG302' });
+  }
+});
+
+test('WGSL evaluates the compiled material over negative UVs, world normals, view angles and clock values', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
+}, async t => {
+  const graph = program(`surface(shine.mix(other, edge))
+    .withMetallic(factor.min(edge)).withRoughness(mist.max(edge).scale(0.6, 0.15))
+    .withEmission(colorField("#fbbe6f").multiply(band))`, head + `
+const edge = fieldInput("facing").oneMinus().power(2.5)
+const n = fieldInput("nz").abs().fract()
+const m = fieldInput("x").scale(2).saturate()
+const other = rgbField(n, m, n.mix(m, u)).tint(colorField("#4a59be"))`);
+  const generated = tools.shader([graph], 'wgsl');
+  const { data } = generated.bindings.get(graph);
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, args: [
+    '--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+    '--use-vulkan=swiftshader', '--ignore-gpu-blocklist',
+  ] });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route('http://localhost/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto('http://localhost/');
+  const rows = await page.evaluate(async ({ code, values }) => {
+    const adapter = await navigator.gpu?.requestAdapter();
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    try {
+      const module = device.createShaderModule({ code: code + `
+@group(0) @binding(0) var<uniform> constants: array<vec4f,24>;
+@group(0) @binding(1) var<storage,read_write> outRows: array<vec4f>;
+@compute @workgroup_size(64) fn readFields(@builtin(global_invocation_id) index: vec3u) {
+  let at = index.x;
+  let u = (f32(at % 32u) - 16.0) / 16.0;
+  let v = (f32(at / 32u) - 17.0) / 16.0;
+  let result = fieldAt(1u, vec2f(u, v), vec3f(v, 0, 0), vec3f(0, 0, u), u, f32(at) / 512.0, vec2f(0.0), vec3f(0.0), constants);
+  outRows[2u * at] = vec4f(result.color, result.factors.x);
+  outRows[2u * at + 1u] = vec4f(result.emission, result.factors.y);
+}` });
+      const errors = (await module.getCompilationInfo()).messages.filter(m => m.type === 'error');
+      if (errors.length) throw new Error(errors.map(m => m.lineNum + ' ' + m.message).join('\n'));
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'readFields' } });
+      const size = 1024 * 8 * 4;
+      const input = device.createBuffer({ size: values.length * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const output = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+      const copy = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      device.queue.writeBuffer(input, 0, new Float32Array(values));
+      const batch = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } }] });
+      const commands = device.createCommandEncoder();
+      const pass = commands.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, batch);
+      pass.dispatchWorkgroups(16);
+      pass.end();
+      commands.copyBufferToBuffer(output, 0, copy, 0, size);
+      device.queue.submit([commands.finish()]);
+      await copy.mapAsync(GPUMapMode.READ);
+      return [...new Float32Array(copy.getMappedRange())];
+    } finally { device.destroy(); }
+  }, { code: generated.source(), values: [...data] });
+  if (!rows && !process.env.RIFFGLASS_WEBGPU_TEST) return t.skip('No WebGPU adapter on this host.');
+  assert.ok(rows, 'WebGPU adapter required');
+  const sample = tools.sampler(graph);
+  let worst = 0;
+  const errors = Array(8).fill(0);
+  for (let at = 0; at < 1024; at++) {
+    const u = (at % 32 - 16) / 16, v = (Math.floor(at / 32) - 17) / 16;
+    const value = sample(u, v, at / 512, [v, 0, 0], [0, 0, u], u);
+    const expected = [...value.color, value.metallic, ...value.emission, value.roughness];
+    for (let i = 0; i < 8; i++) errors[i] = Math.max(errors[i], Math.abs(rows[8 * at + i] - expected[i]));
+  }
+  worst = Math.max(...errors);
+  t.diagnostic('maximum absolute field errors ' + errors);
+  assert.ok(worst < 0.00001, String(worst));
+});
+
+const live = head + `
+const home = point3(0m, 0m, 0m)
+const eyes = perspective(point3(1.3m, 1.2m, 3m), home, 36deg).rolled(-8deg)
+const rim = fieldInput("facing").oneMinus().power(1.4)
+const rock = fieldInput("y").scale(2).add(fieldInput("nz")).add(clock).wave()
+const mineral = surface(colorField("#e13324").mix(colorField("#04db7c"), rock).mix(colorField("#1337fa"), rim))
+const Cube = box(0.7m, 0.8m, 0.8m).withSurface(look).clearcoat()
+const Slate = box(1m, 0.08m, 0.8m).paint("#f04adb")
+const Gem = roundedBox(0.62m, 0.69m, 0.6m, 0.19m).material(0.3, 0.56).withSurface(mineral)
+const layout = scene3d([
+    object3d("copper", Cube, point3(-0.5m, 0m, 0m)),
+    object3d("slate", Slate, point3(0.44m, -0.39m, 0m)),
+    object3d("gem", Gem, point3(0.42m, 0m, 0m), yaw = 20deg)
+], eyes, "#251800").lit(point3(2m, 5m, 3m))
+record State(count: Int)
+system step(state: State, keys: WorldInput) -> State { return State(state.count + 1) }
+fn draw(state: State) -> Scene3D { return layout }
+game Demo { initial = State(0) step = step draw = draw tickRate = 12 }
+export Demo to "demo.html"
+input run = takeFile("takes/run.take")
+video Held { sequence [run.window(0s, 1s)] }
+video Flow { sequence [run.window(0s, 1s).interpolated()] }
+video Study { sequence [sceneShot(layout, 1s)] }
+export Study to "study.mp4" at 24fps
+export Held to "held.mp4" at 24fps
+export Flow to "flow.mp4" at 24fps
+`;
+const timeline = (project, name) => core.timeline(project.plan(project.target(name)).value);
+const at = (clip, frame) => clip.sample(core.fraction(BigInt(frame), 24n));
+
+test('live fields in a game, a take and a shot share the sampled clock, even at sub-tick times', t => {
+  const root = fixture(t, live);
+  writeFileSync(join(root, 'moves.json'), '{"commands":[{"keys":[],"ticks":12}]}');
+  const project = loadProject(root);
+  const saved = capture(project, 'Demo', 'takes/run.take', undefined, 'moves.json');
+  assert.equal(replay(project, 'Demo', saved.replay).ticks, 12);
+  const data = JSON.parse(readFileSync(join(root, saved.output)));
+  assert.equal(data.scene.assets.length, 3);
+  data.scene.assets[0][0].fields.code[0] = ['invalid()'];
+  assert.throws(() => validateTake(data, 'tampered.take'), { code: 'RG305' });
+  const loaded = loadProject(root);
+  const [held, flow, study] = ['Held', 'Flow', 'Study'].map(name => timeline(loaded, name));
+  const { value, evaluator } = project.game('Demo');
+  const game = core.makeAuthoredGame(value, evaluator);
+  const image = scene => hash(framePng(scene, 96, 64));
+  const frames = new Set();
+  for (let i = 0; i < 6; i++) {
+    const current = game.snapshot().scene;
+    assert.equal(current.fieldTime, i / 12);
+    const painted = image(current);
+    assert.equal(painted, image(at(study, i * 2)));
+    assert.equal(painted, image(at(held, i * 2 + 1)));
+    const between = image(at(flow, i * 2 + 1));
+    assert.equal(between, image(at(study, i * 2 + 1)));
+    frames.add(painted);
+    frames.add(between);
+    game.step({});
+  }
+  assert.equal(frames.size, 12);
+  const unlit = loadProject(fixture(t, live.replace('.lit(point3(2m, 5m, 3m))', '')));
+  assert.throws(() => at(timeline(unlit, 'Study'), 1), { code: 'RG308', message: /lit scene/ });
+});
+
+test('WebGL2 and software agree across timed metal, emission, normal and facing expressions and plain parts', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 90000,
+}, async t => {
+  const width = 200, height = 144;
+  const project = loadProject(fixture(t, live));
+  const film = timeline(project, 'Study');
+  const scenes = [0, 2, 19, 21, 0].map(frame => at(film, frame));
+  const tiled = at(timeline(loadProject(fixture(t, live.replace('.withSurface(look)', '.withSurface(look).repeatTextures(2, 3)'))), 'Study'), 0);
+  scenes.splice(1, 0, tiled);
+  const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME, { antialias: false });
+  t.after(() => renderer.close());
+  const images = await renderer.render(scenes);
+  assert.deepEqual(images[0], images.at(-1));
+  assert.notEqual(hash(images[0]), hash(images[1]));
+  const errors = [];
+  for (const [i, image] of images.entries()) {
+    const pixels = graphics.raster(width, height);
+    graphics.draw(pixels, scenes[i]);
+    const delta = pictureDifference(decodeStill(image, width).pixels, pixels.pixels);
+    errors.push(delta.meanRGB.toFixed(4));
+    assert.ok(delta.meanRGB < 0.5 && delta.shareOver8 < 0.005, 'frame ' + i + ': ' + JSON.stringify(delta));
+  }
+  t.diagnostic('field mean errors ' + errors.join(', '));
+});
+
+test('a packaged player draws an animated surface on a stationary mesh without user input', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 90000,
+}, async t => {
+  const page = await offline(t, live.replace('fieldInput("time")', 'fieldInput("time").scale(0.125)'));
+  const canvas = page.locator('canvas[data-renderer="webgl2"]');
+  const first = await canvas.screenshot();
+  const tick = await page.locator('#ticks').evaluate(label => Number(label.value.split(' ')[1]));
+  await page.waitForFunction(tick => Number(document.getElementById('ticks').value.split(' ')[1]) >= tick + 3, tick);
+  const second = await canvas.screenshot();
+  assert.notEqual(hash(first), hash(second));
+});
+
+test('traced procedural emitters illuminate other objects in scene linear light at the shutter time', () => {
+  // A square light at z=2 spans [-1,1] in x and y. Its emission varies
+  // linearly with world x, whose weighted mean is zero by symmetry.
+  const fields = program(`surface(colorField("#000000")).withEmission(rgbField(
+    fieldInput("x").scale(0.5, 0.5).add(fieldInput("time")), fieldInput("v"), fieldInput("time")))`);
+  const emitter = {
+    kind: 'solid', size: [2, 2, 0], center: [0, 0, 0], color: '#ffffff', fields,
+    polygons: [[[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]]],
+    uvs: [[[0, 0], [1, 0], [1, 1], [0, 1]]],
+    material: { metallic: 0, roughness: 1, emissive: '#000000' },
+  };
+  const matte = { kind: 'box', size: [8, 8, 0.05], center: [0, 0, -0.025], color: '#ffffff' };
+  const view = { mode: 'orthographic', eye: [0, 0, 1], target: [0, 0, 0], size: 0.01 };
+  const scene = {
+    kind: 'scene3d', background: '#000000', view,
+    light: { toSun: [0, 0, 1], sun: '#ffffff', sunStrength: 0, sky: '#ffffff', skyStrength: 0 },
+    tracing: { samples: 1024, bounces: 0, seed: 317, denoise: false, clamp: 0 },
+    objects: [matte, emitter].map((part, i) => ({ id: String(i), mesh: [part], position: [0, 0, 2 * i], scale: 1, yaw: 0 })),
+  };
+  const expected = 4 / Math.PI / Math.sqrt(5) * Math.atan(1 / Math.sqrt(5));
+  for (const fieldTime of [0, 0.5, 1]) {
+    const pixels = graphics.raster(1, 1);
+    graphics.draw(pixels, { ...scene, fieldTime });
+    for (const [i, amount] of [0.5 + fieldTime, 0.5, fieldTime].entries()) {
+      close(graphics.linear[pixels.pixels[i]], amount * expected, 0.009);
+    }
+  }
+});
+
+test('one and two ray workers agree on a timed surface including its illumination of nearby props', t => {
+  const project = loadProject(fixture(t, live));
+  const picture = at(timeline(project, 'Study'), 16);
+  picture.tracing = { samples: 16, bounces: 1, seed: 441, denoise: false, clamp: 0 };
+  const previous = process.env.RIFFGLASS_RENDER_WORKERS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RIFFGLASS_RENDER_WORKERS;
+    else process.env.RIFFGLASS_RENDER_WORKERS = previous;
+  });
+  process.env.RIFFGLASS_RENDER_WORKERS = '1';
+  const one = hash(framePng(picture, 100, 64));
+  process.env.RIFFGLASS_RENDER_WORKERS = '2';
+  const two = hash(framePng(picture, 100, 64));
+  assert.equal(one, two);
+});
+
+async function glb(bytes) {
+  const { issues } = await validator.validateBytes(bytes);
+  assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+  return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+}
+
+test('model builds freeze UV surfaces at zero and keep HDR power with ordinary glTF images', async t => {
+  const source = live.replace('multiply(band)', 'multiply(band.scale(8))') + 'export Cube to "pattern.glb"\n';
+  const root = fixture(t, source);
+  const project = loadProject(root);
+  const result = build(project, project.target('Cube'));
+  const report = JSON.parse(readFileSync(join(root, result.manifest))).asset.surfaceBake;
+  assert.deepEqual(report, { time: 0, patterns: 1, atlases: 0, textures: 3, bytes: 3 * 256 * 256 * 4 });
+  const bytes = readFileSync(join(root, result.output));
+  const doc = await glb(bytes);
+  assert.equal(doc.images.length, 3);
+  const api = openProject(root);
+  const mesh = api.mesh('Cube');
+  assert.deepEqual(mesh.surfaceBake, report);
+  const { maps, soft } = mesh.groups[0];
+  assert.equal(soft, true);
+  assert.deepEqual(Object.keys(maps), ['texture', 'surfaceMap', 'glowMap']);
+  const first = maps.texture.pixels[0];
+  maps.texture.pixels[0] ^= 255;
+  assert.equal(api.mesh('Cube').groups[0].maps.texture.pixels[0], first);
+  const material = doc.materials[0];
+  assert.equal(material.pbrMetallicRoughness.metallicFactor, 1);
+  assert.equal(material.pbrMetallicRoughness.roughnessFactor, 1);
+  const peak = material.extensions.KHR_materials_emissive_strength.emissiveStrength;
+  close(peak, graphics.linear[251] * 8, 0.002);
+  const [part] = importGlb(bytes, undefined, image => decodeStill(image, 512), textureFromPixels);
+  assert.equal(part.material.emissiveStrength, peak);
+  const output = at(timeline(project, 'Study'), 0);
+  const original = output.objects[0].mesh[0];
+  assert.ok(original.fields);
+  const sample = tools.sampler(original.fields);
+  for (const [column, row] of [[0, 0], [94, 183], [225, 6], [32, 200]]) {
+    const expected = sample((column + 0.5) / 256, (row + 0.5) / 256);
+    const index = (row * 256 + column) * 4;
+    const data = graphics.texturePixels(part.surfaceMap);
+    close(data[index + 1] / 255, expected.roughness, 0.002);
+    close(data[index + 2] / 255, expected.metallic, 0.002);
+    for (let i = 0; i < 3; i++) {
+      close(graphics.linear[graphics.texturePixels(part.texture)[index + i]], expected.color[i], 0.005);
+      close(peak * graphics.linear[graphics.texturePixels(part.glowMap)[index + i]], expected.emission[i], 0.036);
+    }
+  }
+  const bad = loadProject(fixture(t, live + 'export Gem to "eye.glb"\n'));
+  assert.throws(() => bad.plan(bad.target('Gem')), { code: 'RG405', message: /needs a camera/ });
+});
+
+test('a GLB frame bakes the selected camera, UV, world position and subframe time, with one atlas per pose', async t => {
+  const film = timeline(loadProject(fixture(t, live)), 'Study');
+  const scene = at(film, 7);
+  const delivery = stageForGlb(scene, 192, 144);
+  const bytes = delivery.encode();
+  const doc = await glb(bytes);
+  assert.equal(delivery.description.surfaceBake.atlases, 1);
+  assert.equal(delivery.description.surfaceBake.patterns, 1);
+  assert.equal(delivery.description.surfaceBake.time, 7 / 24);
+  assert.equal(doc.images.length, 4);
+  assert.throws(() => motionForGlb(film, core.fraction(24n), 0, 12, 192, 144, 'Study'), { code: 'RG405', message: /UV-only/ });
+  const models = scene.objects.map(object => ({ ...object, rotation: core.rotation(object.yaw) }));
+  const baked = freezeSurfaces(models, core, textureFromPixels, { time: scene.fieldTime, view: scene.view }).models;
+  const render = objects => {
+    const image = graphics.raster(300, 200);
+    graphics.draw(image, { ...scene, objects });
+    return image.pixels;
+  };
+  const diff = pictureDifference(render(scene.objects), render(baked));
+  t.diagnostic('portable versus live RGB ' + JSON.stringify(diff));
+  assert.ok(diff.meanRGB < 0.8 && diff.shareOver8 < 0.012);
+  assert.ok(scene.objects[2].mesh[0].fields);
+  const [gem] = scene.objects.slice(2);
+  const repeated = { ...scene, objects: [gem, { ...gem, id: 'another', position: [-0.6, 0.15, 0] }] };
+  const extra = stageForGlb(repeated, 192, 144);
+  assert.equal(extra.description.meshes, 2);
+  assert.equal(extra.description.surfaceBake.atlases, 2);
+  const sceneDoc = await glb(extra.encode());
+  assert.equal(sceneDoc.images.length, 2);
+});
+
+test('a field atlas combines existing paint and material maps while retaining the original normal image', async t => {
+  const source = head + `
+input accent: Texture = bricks(64, 4, "#b8bc93", "#db934c")
+input reliefMap: Texture = relief(accent, 0.1)
+const plaque = box(0.62m, 0.42m, 0.2m).withTexture(accent).withNormalMap(reliefMap)
+    .placeTexture("normal", scaleU = 2, scaleV = 2, rotation = 15deg, repeat = true)
+    .material(0, 1).withSurfaceMap(accent).withGlowMap(accent).unwrapShade().withShadeMap(accent)
+    .withSurface(look)
+export plaque to "tile.glb"
+const frame = scene3d([object3d("tile", plaque, point3(0m, 0m, 0m))],
+    perspective(point3(0.3m, 0.1m, 1.5m), point3(0m, 0m, 0m), 30deg)).lit(point3(0m, 1m, 2m))
+video Tile { sequence [sceneShot(frame, 1s)] }
+export Tile to "tile.mp4" at 24fps
+`;
+  const root = fixture(t, source);
+  const project = loadProject(root);
+  const result = build(project, project.target('plaque'));
+  const bytes = readFileSync(join(root, result.output));
+  const doc = await glb(bytes);
+  assert.equal(doc.images.length, 5);
+  assert.equal(doc.materials[0].normalTexture.texCoord, 1);
+  assert.equal(doc.samplers[doc.textures[doc.materials[0].normalTexture.index].sampler].wrapS, 10497);
+  const scene = at(timeline(project, 'Tile'), 0);
+  const from = scene.objects[0].mesh[0];
+  const { declarations } = compile('read.rg', () => 'input model: Mesh = meshFile("tile.glb")');
+  const readMesh = () => importGlb(bytes, undefined, image => decodeStill(image, 512), textureFromPixels);
+  const all = core.createEvaluator([...declarations], { readMesh }).evaluate('read.rg#model');
+  assert.equal(all[0].normalMap.id, from.normalMap.id);
+  const picture = mesh => {
+    const image = graphics.raster(208, 160);
+    graphics.draw(image, { ...scene, objects: [{ ...scene.objects[0], mesh }] });
+    return image.pixels;
+  };
+  const diff = pictureDifference(picture([from]), picture(all));
+  t.diagnostic('five maps through glTF ' + JSON.stringify(diff));
+  assert.ok(diff.meanRGB < 2 && diff.shareOver8 < 0.05);
 });

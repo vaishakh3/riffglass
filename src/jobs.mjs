@@ -46,6 +46,7 @@ export function build(project, item) {
   }
 
   const asset = game ? undefined : assetFiles(plan.value, item.name, copyrightLine(plan.legal));
+  if (plan.surfaceBake) asset.description.surfaceBake = plan.surfaceBake;
   const contents = game ? [webPackage(plan, copyrightLine(plan.legal))] : [asset.mesh, asset.collision, asset.atlas, asset.sprites];
   const outputs = paths.map((name, index) => [name, contents[index]]);
   for (const [name, bytes] of outputs) project.write(`build/${name}`, bytes);
