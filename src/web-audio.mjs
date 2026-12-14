@@ -13,6 +13,32 @@ export function synthesizeSound(made, samples) {
     }
     return output;
   }
+  if (made.kind === 'resonance') {
+    // Each mode is a damped sinusoid. Sum before quantizing. The recurrence
+    // takes two multiplies per sample and needs no per-sample trig functions.
+    const mix = new Float64Array(samples);
+    let gain = 0;
+    for (const mode of made.modes) {
+      const phase = 2 * Math.PI * made.hz * mode.ratio / rate;
+      const decay = 2 ** (-1 / (mode.halfLife * rate));
+      const turn = 2 * Math.cos(phase) * decay, loss = decay * decay;
+      gain += mode.gain;
+      let previous = 0, current = Math.sin(phase) * mode.gain * decay;
+      for (let i = 1; i < samples; i++) {
+        mix[i] += current;
+        const next = current * turn - previous * loss;
+        previous = current;
+        current = next;
+      }
+    }
+    const rise = Math.max(1, made.attack * rate), fall = Math.max(1, made.release * rate);
+    const scale = 24576 / Math.max(1, gain);
+    for (let i = 1; i < samples - 1; i++) {
+      const t = Math.min(1, i / rise, (samples - 1 - i) / fall);
+      output[i] = Math.round(mix[i] * scale * t * t * (3 - 2 * t));
+    }
+    return output;
+  }
   if (made.kind === 'noiseBand') {
     // A state-variable filter with trapezoidal integrators stays stable during
     // rapid sweeps. Move its centre by equal octaves per second.

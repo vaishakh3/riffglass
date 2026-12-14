@@ -210,7 +210,7 @@ export Ridge to "ridge.glb"
 - `imageSequence(source)` plays a pinned numbered PNG or JPEG range at its imported rational rate. The same clip supports trims, retimes, overlays, and narration. [Numbered sequence walkthrough](media.md#cut-a-numbered-image-sequence)
 - `sceneShot(scene, duration)` samples an authored `Scene3D`. `clip.withView(view)` sets the projection and view for a scene shot or a baked 3D game. [Scene and camera contract](scenes.md)
 - `boxCollider(…)`, `meshColliders(…)`, and `collisionWorld(…)` provide collision geometry for `moveBox`, `overlapBox`, and `raycast`. [Collision queries and examples](collision.md)
-- `clip.score(sound, at = 0s, gain = 1, pan = 0, bus = …)` plays one sound from a time inside the clip. Choose a named `sound`, `tone(…)`, `noiseBand(…)` or `tune(…)`. A loop may score many cues on the same picture within the 16,384 audio segment limit. Give it a bus for stem delivery. The sound ends with its own last sample or the end of the clip, whichever arrives first. As with narration, gain is 0–4 and pan is −1 to 1. Chaining calls layers the parts. The [Meridian score](examples/meridian.rg) combines two tunes with chimes and echoes, then fades the whole mix.
+- `clip.score(sound, at = 0s, gain = 1, pan = 0, bus = …)` plays one sound from a time inside the clip. Choose a named `sound`, `tone(…)`, `noiseBand(…)`, `resonate(…)` or `tune(…)`. A loop may score many cues on the same picture within the 16,384 audio segment limit. Give it a bus for stem delivery. The sound ends with its own last sample or the end of the clip, whichever arrives first. As with narration, gain is 0–4 and pan is −1 to 1. Chaining calls layers the parts. The [Meridian score](examples/meridian.rg) combines two tunes with chimes and echoes, then fades the whole mix.
 - `clip.overlay(clip, at, …)` places a picture over another clip with opacity and a normalized rectangle. `dissolve(first, second, overlap)` crossfades picture and sound. `clip.audioGain(gain, fadeIn, fadeOut)` controls the mix over time. [Layer and audio rules](compositing.md)
 - `ellipseMask`, `roundedMask`, `polygonMask`, and `imageMask` construct reusable `Mask` values. Pass one to `overlay` or `.withMask`, or paint a procedural outline with `shape`. [Mask geometry, image channels, and alpha delivery](compositing.md#shape-a-picture-with-masks)
 - `rate(numerator, denominator)` builds an exact frame rate. `seconds(frames, fps)` explicitly converts frame counts to time.
@@ -606,7 +606,19 @@ A grid or 3D player covers its view with a menu whenever play is stopped: **Play
 
 The standalone player unlocks audio on **Start** or **Play** and exposes a keyboard-accessible **Mute** button. Pausing or restoring a save stops active sounds. Captures store committed cue ticks, gain, pan and the sounds themselves as 48 kHz, signed 16-bit stereo PCM. A clip starts or ends its mix at its exact source window. A sound already playing when a cut starts carries its remaining tail, and retiming changes picture and audio speed together. Captured sound remains available after a source file is moved or replaced.
 
-Tones, noise bands and imported effects last at most 5 seconds each. Tunes may run to 16 seconds. Games can package up to 64 sounds and 16 MiB of decoded PCM (about 87 seconds of stereo at 48 kHz), including up to 4 MiB of imported effects. Playback supports 32 simultaneous sounds and drops the oldest when a new cue needs space. Each take stores up to 4,096 cues.
+`resonate(pitch, duration, modes, attack = 4ms, release = 40ms)` builds a sound by adding damped sines. A struck bell can start bright while its lowest tone keeps ringing.
+
+```riffglass
+sound Bell = resonate("A3", 1800ms, [
+    overtone(1, 0.8, 500ms),
+    overtone(2.57, 0.23, 115ms),
+    overtone(6.21, 0.12, 54ms)
+], attack = 8ms, release = 180ms)
+```
+
+Each `overtone(ratio, gain, halfLife)` multiplies the pitch frequency by a positive ratio up to 128. The gain (above 0 and up to 4) halves every `halfLife`, from 1 ms to 30 s. Use 1–16 modes in the 20–20,000 Hz range. Give the sound 5 ms to 5 s and fit both fades inside it. The two edges use smooth fades. The mixer divides the sum by the larger of one and the total initial gain and leaves headroom. The player and film use the same 48 kHz recipe. [Waveform and playback tests](../test/resonance.test.mjs)
+
+Tones, resonances, noise bands and imported effects last at most 5 seconds each. Tunes may run to 16 seconds. Games can package up to 64 sounds and 16 MiB of decoded PCM (about 87 seconds of stereo at 48 kHz), including up to 4 MiB of imported effects. Playback supports 32 simultaneous sounds and drops the oldest when a new cue needs space. Each take stores up to 4,096 cues.
 
 ### Rally games and shared timeline rules
 

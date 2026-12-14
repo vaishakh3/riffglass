@@ -1089,6 +1089,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   function createEvaluator(declarations, host = {}) {
+    function pitchHz(name) {
+      const pitch = /^([A-G])([#b]?)(\d)$/.exec(name);
+      if (!pitch) return;
+      const semitone = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch[1]] + (pitch[2] === '#' ? 1 : pitch[2] === 'b' ? -1 : 0);
+      return 440 * 2 ** ((semitone + 12 * (Number(pitch[3]) + 1) - 69) / 12);
+    }
     const appearances = new WeakMap();
     const objectNames = new WeakMap();
     function namesIn(clip) {
@@ -1923,12 +1929,11 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           return { kind: 'pcm', samples: media.samples, pcm: media.pcm16() };
         }
         case 'note': {
-          const pitch = /^([A-G])([#b]?)(\d)$/.exec(a);
-          if (!pitch || !(b >= 0.0625 && b <= 64) || !(c >= 0 && c <= 1)) {
+          const hz = pitchHz(a);
+          if (!hz || !(b >= 0.0625 && b <= 64) || !(c >= 0 && c <= 1)) {
             fault('RG425', 'A note needs a pitch such as "C4" or "F#3", 1/16 to 64 beats, and a gain from 0 to 1.', loc);
           }
-          const semitone = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch[1]] + (pitch[2] === '#' ? 1 : pitch[2] === 'b' ? -1 : 0);
-          return { hz: 440 * 2 ** ((semitone + 12 * (Number(pitch[3]) + 1) - 69) / 12), beats: b, gain: c };
+          return { hz, beats: b, gain: c };
         }
         case 'rest':
           if (!(a >= 0.0625 && a <= 64)) fault('RG425', 'A rest lasts 1/16 to 64 beats.', loc);
@@ -1946,6 +1951,25 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!a.id) fault('RG425', 'A music layer plays a named sound declaration.', loc);
           if (!(b >= 0 && b <= 4) || c < 0) fault('RG425', 'A music layer needs a gain from 0 to 4 and a start tick of 0 or later.', loc);
           return { id: a.id, gain: b, start: c, samples: a.samples ?? Number(ceil(mul(a.duration, fraction(48_000n)))) };
+        case 'overtone': {
+          const halfLife = asNumber(c);
+          if (!(a > 0 && a <= 128 && b > 0 && b <= 4 && halfLife >= 0.001 && halfLife <= 30)) {
+            fault('RG425', 'An overtone needs a positive ratio up to 128, gain above 0 through 4, and half-life of 1 ms to 30 seconds.', loc);
+          }
+          return { ratio: a, gain: b, halfLife };
+        }
+        case 'resonate': {
+          const hz = pitchHz(a);
+          const [attack, release] = [d, e].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!hz || !c.length || c.length > 16 || !c.every(mode => hz * mode.ratio >= 20 && hz * mode.ratio <= 20000)) {
+            fault('RG425', 'Use a pitch such as "D4" and 1–16 overtones that each fall between 20 and 20000 Hz.', loc);
+          }
+          if (compare(b, fraction(1n, 200n)) < 0 || compare(b, fraction(5n)) > 0 ||
+              !(attack >= 0 && release >= 0 && attack + release <= asNumber(b) + 1e-12)) {
+            fault('RG425', 'A resonance lasts 5 ms to 5 seconds. Fit the nonnegative attack and release inside its duration.', loc);
+          }
+          return { kind: 'resonance', duration: b, hz, modes: c, attack, release };
+        }
         case 'noiseBand': {
           const [attack, release] = [f, g].map(value => typeof value === 'number' ? value : asNumber(value));
           if (!(a >= 20 && a <= 16000) || !(c === 0 || (c >= 20 && c <= 16000)) ||
@@ -3657,6 +3681,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   function soundRecipe(sound) {
+    if (sound.kind === 'resonance') return {
+      samples: Number(ceil(mul(sound.duration, fraction(48_000n)))),
+      made: { kind: 'resonance', hz: sound.hz, modes: sound.modes, attack: sound.attack, release: sound.release },
+    };
     if (sound.kind === 'noiseBand') return {
       samples: Number(ceil(mul(sound.duration, fraction(48_000n)))),
       made: { kind: 'noiseBand', hz: sound.hz, endHz: sound.endHz, q: sound.q,
