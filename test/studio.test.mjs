@@ -1012,6 +1012,10 @@ test('with recovered drafts in several files, the entry file opens and the messa
   const marked = () => page.locator('#sources button:has(.draft-mark) .file-name').allTextContents();
   assert.deepEqual(await marked(), ['main.rg', 'kit.rg']);
   assert.equal(await page.getByRole('button', { name: 'kit.rg draft', exact: true }).count(), 1);
+  // The default shot cannot be inspected before a run has been captured.
+  // Wait for the failed inspection so it can't race the recovery click.
+  await page.locator('#view-empty p').filter({ hasText: 'RG402' }).waitFor({ state: 'attached' });
+  assert.match(await page.locator('#status').textContent(), /Recovered unsaved edits/);
   await page.getByRole('button', { name: 'Open kit.rg', exact: true }).click();
   await page.locator('#source-name').getByText('kit.rg', { exact: false }).waitFor();
   assert.equal(await page.locator('#editor').inputValue(), text['kit.rg'] + '\n// unsaved in kit.rg\n');

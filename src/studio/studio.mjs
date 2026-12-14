@@ -161,7 +161,7 @@ async function offerFixes(problem, request) {
       fixes = first.fix ? [first.fix] : [];
     }
     if (!fixes.length) return;
-    holder.replaceChildren(...statusActions, ...fixes.slice(0, 3).map(fix => {
+    holder.append(...fixes.slice(0, 3).map(fix => {
       const button = make('button', fix.title, 'plain-button');
       button.type = 'button';
       if (fix.remaining) button.title = `Then: ${fix.remaining.message}`;
@@ -1475,7 +1475,16 @@ function setMonitorPicture(response, alt, width = 768, height = 432) {
   get('guides-layer').hidden = get('guides').getAttribute('aria-pressed') !== 'true';
 }
 
-async function showFrame(requested) {
+// Keep failures visible in the monitor. Background previews must also
+// leave the editor's recovery actions and any newer messages in place.
+function previewError(problem, quiet) {
+  if (problem.name === 'AbortError') return;
+  get('view-empty').querySelector('p').textContent = problem.code ? problem.code + ' · ' + problem.message : problem.message;
+  if (!quiet) error(problem);
+}
+
+async function showFrame(requested, quiet = false) {
+  const checking = statusVersion;
   if (!targetInfo?.frames) return;
   const index = Math.min(targetInfo.frames - 1, Math.max(0, Math.trunc(Number(requested) || 0)));
   const selectedName = selected.name;
@@ -1508,8 +1517,9 @@ async function showFrame(requested) {
       void placeCamera?.(Number(frame.value));
     }
   } catch (problem) {
+    if (frameRequest !== controller || selected?.name !== selectedName) return;
     if (problem.name !== 'AbortError') stop();
-    error(problem);
+    previewError(problem, quiet || checking !== statusVersion);
   }
 }
 
@@ -1576,9 +1586,10 @@ async function selectTarget(target, { view = false, preserve = false, quiet = fa
     showControls();
     timeline();
     // A slow preview can finish after an edit, a discard or a queued job.
-    if (!quiet && checking === statusVersion) announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
+    const background = quiet || checking !== statusVersion;
+    if (!background) announce(info.type === 'Video' ? 'Timeline checked' : `${info.type} target checked`);
     if (info.frames) {
-      await showFrame(index);
+      await showFrame(index, background);
       if (sequence === lastTargetRequest) {
         if (info.playbackAudio?.samples) void waveform(sequence, info);
         void filmstrip(sequence, info);
@@ -1593,8 +1604,7 @@ async function selectTarget(target, { view = false, preserve = false, quiet = fa
     }
   } catch (problem) {
     if (sequence !== lastTargetRequest) return;
-    get('view-empty').querySelector('p').textContent = 'Preview is waiting for a checked target.';
-    error(problem);
+    previewError(problem, quiet || checking !== statusVersion);
   }
 }
 
