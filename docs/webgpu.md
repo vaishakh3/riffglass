@@ -31,10 +31,10 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | --- | --- |
 | Meshes and views | Indexed instancing with three-axis transforms, perspective or orthographic cameras, bank, frustum culling, up to 4× MSAA |
 | Materials | Matte, metallic-roughness, emission, clear coat, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
-| Lighting | Hemisphere with a ground color, sun, up to three reusable sun shadow maps and eight unshadowed point or spot lights |
+| Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps and eight unshadowed point or spot lights |
 | Output | Fog and haze, exposure, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 
-A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Image-based lighting, bloom, glass, translucent parts, mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
+A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Bloom, glass, translucent parts, mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
 
 ## Reproduction
 

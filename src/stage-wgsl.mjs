@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  vertexLight = false, spinning = true, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -11,6 +11,7 @@ struct Frame {
   toSun: vec4f, sun: vec4f, sky: vec4f, ground: vec4f, fog: vec4f, fogRange: vec4f,
   lightX: vec4f, lightY: vec4f, area: array<vec4f, 3>, deep: vec4f,
   lamps: array<Lamp, 8>,
+  display: vec4f, levels: array<vec4f, 5>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -103,6 +104,39 @@ fn toneMap(c: vec3f) -> vec3f {
     return mix(adjusted * reduced / peak, vec3f(reduced), gray);
   }
   return c;
+}
+`;
+  const panorama = imaged || backdrop ? `
+@group(0) @binding(5) var radiance: texture_2d<f32>;
+@group(0) @binding(6) var irradiance: texture_2d<f32>;
+@group(0) @binding(7) var skySampler: sampler;
+fn directionUv(d: vec3f) -> vec2f {
+  let across = select(atan2(d.x, -d.z) / 6.283185307179586 + 0.5, 0.5, abs(d.x) + abs(d.z) < 1e-6);
+  return vec2f(across, acos(clamp(d.y, -1.0, 1.0)) / 3.141592653589793);
+}
+fn levelAt(i: u32) -> f32 { return frame.levels[i >> 2u][i & 3u]; }
+fn skyLevel(rough: f32) -> f32 {
+  let at = saturate(rough) * 16.0;
+  let i = min(15u, u32(at));
+  return mix(levelAt(i), levelAt(i + 1u), at - f32(i));
+}
+fn skyAt(ray: vec3f, rough: f32) -> vec3f {
+  return frame.sky.xyz * textureSampleLevel(radiance, skySampler, directionUv(ray), skyLevel(rough)).rgb;
+}
+fn shown(position: vec2f) -> vec3f {
+  let xy = ((position / frame.display.xy) * 2.0 - 1.0) * vec2f(1, -1) / frame.projection.xy - frame.projection.zw;
+  let ray = select(frame.forward.xyz, normalize(frame.forward.xyz + frame.right.xyz * xy.x + frame.up.xyz * xy.y), frame.eye.w > 0.0);
+  return skyAt(ray, frame.display.z) * (frame.sky.w * frame.display.w);
+}
+` : '';
+  const screen = `
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(select(-1.0, 3.0, i == 1u), select(-1.0, 3.0, i == 2u), 1.0, 1.0);
+}
+`;
+  if (backdrop) return common + transfer + panorama + screen + `
+@fragment fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  return vec4f(srgb(toneMap(shown(position.xy))), 1.0);
 }
 `;
   const finish = `
@@ -202,7 +236,7 @@ struct Flat {
   return outputColor(result, v.depth);
 }
 `;
-  return common + bindings + varyings + transfer + finish + filter + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + `
 fn shadow(point: vec3f, n: vec3f) -> f32 {
   let size = frame.lightX.w;
   let facing = abs(dot(n, frame.toSun.xyz));
@@ -297,7 +331,8 @@ fn reflectance(rough: f32, view: f32) -> vec2f {
   return textureSampleLevel(brdf, smoothRead, vec2f(rough, view), 0.0).rg;
 }
 fn environment(ray: vec3f, n: vec3f, rough: f32) -> vec3f {
-  return sky(clamp(ray.y / max(rough, 0.05), -1.0, 1.0));
+  ${imaged ? `let alpha = rough * rough;
+  return skyAt(normalize(mix(ray, n, alpha * alpha)), rough);` : 'return sky(clamp(ray.y / max(rough, 0.05), -1.0, 1.0));'}
 }
 fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let range = lamp.shape;
@@ -333,7 +368,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   ${surface ? 'factors *= ' + sample(2, 'select(v.uv, v.normalSurface.zw, separate)') + '.bg;' : ''}
   ${glow ? 'emission *= linear(' + sample(3, 'select(v.uv, v.glowShade.xy, separate)') + ');' : ''}
   let seen = ${shade ? sample(4, 'select(v.uv, v.glowShade.zw, separate)') + '.r' : '1.0'};
-  let diffuse = sky(n.y) * seen;
+  let diffuse = ${imaged ? 'frame.sky.xyz * textureSampleLevel(irradiance, skySampler, directionUv(n), 0.0).rgb' : 'sky(n.y)'} * seen;
   let toSun = frame.toSun.xyz;
   let facing = dot(n, toSun);
   let outer = dot(axis, toSun);

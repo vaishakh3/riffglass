@@ -59,7 +59,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     result.unmap();
     return result;
   }
-  const globals = new Float32Array(49 * 4);
+  const globals = new Float32Array(55 * 4);
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
   const constant = (slot, buffer) => binding(slot, { buffer });
@@ -69,7 +69,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     { binding: 2, visibility: F, sampler: {} },
     { binding: 3, visibility: F, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
     { binding: 4, visibility: F, sampler: { type: 'comparison' } },
+    { binding: 5, visibility: F, texture: {} },
+    { binding: 6, visibility: F, texture: {} },
+    { binding: 7, visibility: F, sampler: {} },
   ] });
+  const screenLayout = device.createPipelineLayout({ bindGroupLayouts: [mainLayout] });
   const depthLayout = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: V, buffer: {} }, { binding: 5, visibility: V, buffer: {} },
   ] });
@@ -78,17 +82,18 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     constant(0, camera), constant(5, buffer(new Uint32Array([i, 0, 0, 0]), uniform)),
   ] }));
   const reflective = device.createTexture({ size: [16, 16], format: 'rg16float', usage: upload });
-  // Values in the BRDF table are positive and below 2. The fallback for
-  // browsers without Float16Array rounds each mantissa to the nearest bit.
-  const table = graphics.skyReflectance();
-  const half = typeof Float16Array === 'function' ? new Float16Array(table) : Uint16Array.from(table, x => {
-    if (x < 2 ** -14) return Math.round(x * 2 ** 24);
-    const e = Math.floor(Math.log2(x));
-    return (e + 14) * 1024 + Math.round(x * 2 ** (10 - e));
-  });
-  queue.writeTexture({ texture: reflective }, half, { bytesPerRow: 64 }, [16, 16]);
+  // The BRDF and HDR sky tables are nonnegative and bounded by 65504.
+  function half(pixels) {
+    return typeof Float16Array === 'function' ? new Float16Array(pixels) : Uint16Array.from(pixels, x => {
+      if (x < 2 ** -14) return Math.round(x * 2 ** 24);
+      const e = Math.floor(Math.log2(x));
+      return (e + 14) * 1024 + Math.round(x * 2 ** (10 - e));
+    });
+  }
+  queue.writeTexture({ texture: reflective }, half(graphics.skyReflectance()), { bytesPerRow: 64 }, [16, 16]);
   const linear = { magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' };
   const smoothRead = device.createSampler(linear);
+  const skySampler = device.createSampler({ ...linear, addressModeU: 'repeat' });
   const compare = device.createSampler({ ...linear, compare: 'less-equal' });
   const samplers = Array.from({ length: 4 }, (_, id) => {
     const mode = id & 2 ? 'repeat' : 'clamp-to-edge';
@@ -110,15 +115,47 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     targetDepth = device.createTexture({ size, format: depth, sampleCount: samples, usage: render });
     if (samples > 1) color = device.createTexture({ size, format, sampleCount: samples, usage: render });
   }
-  let sun, frameGroup, lastShadows = [];
-  function sunTexture(size, layers) {
-    if (sun?.width === size && sun.depthOrArrayLayers === layers) return;
-    sun?.destroy();
-    lastShadows = [];
-    sun = device.createTexture({ size: [size, size, layers], format: depth, usage: render | sampled });
+  const skies = new Map();
+  let currentSky, sun, frameGroup, lastShadows = [];
+  function skyTexture(levels) {
+    const texture = device.createTexture({ size: [levels[0].width, levels[0].height],
+      format: 'rgba16float', mipLevelCount: levels.length, usage: upload });
+    for (const [mipLevel, { width, height, pixels }] of levels.entries()) {
+      queue.writeTexture({ texture, mipLevel }, half(pixels), { bytesPerRow: width * 8 }, [width, height]);
+      stats.imageBytes += width * height * 8;
+    }
+    return texture;
+  }
+  function panorama(image) {
+    if (!image) return;
+    const { id } = image;
+    let stored = skies.get(id);
+    if (stored) skies.delete(id);
+    else {
+      if (skies.size >= 4) {
+        const [key, old] = skies.entries().next().value;
+        old.radiance.destroy();
+        old.irradiance.destroy();
+        skies.delete(key);
+      }
+      const { levels, glow, byRoughness } = graphics.skyLevels(image);
+      stored = { radiance: skyTexture(levels), irradiance: skyTexture([glow]), byRoughness };
+    }
+    skies.set(id, stored);
+    return stored;
+  }
+  function frameTextures(size, layers, sky) {
+    if (sun?.width !== size || sun.depthOrArrayLayers !== layers) {
+      sun?.destroy();
+      lastShadows = [];
+      sun = device.createTexture({ size: [size, size, layers], format: depth, usage: render | sampled });
+    } else if (currentSky === sky) return;
+    currentSky = sky;
     frameGroup = device.createBindGroup({ layout: mainLayout, entries: [
       constant(0, camera), binding(1, reflective.createView()), binding(2, smoothRead),
       binding(3, sun.createView({ dimension: '2d-array' })), binding(4, compare),
+      binding(5, (sky?.radiance ?? reflective).createView()), binding(6, (sky?.irradiance ?? reflective).createView()),
+      binding(7, skySampler),
     ] });
   }
 
@@ -133,7 +170,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const fogCode = !fog ? 0 : fog.space === 'display' ? 3 : fog.space === 'srgb' ? 2 : 1;
     f.set([...(light?.toSun ?? [0, 1, 0]), light?.shadows ?? 0], 20);
     f.set([...energy(light?.sun ?? white, light?.sunStrength ?? 0), ['none', 'aces', 'neutral'].indexOf(light?.tone ?? 'none')], 24);
-    f.set([...energy(light?.sky ?? white, light?.skyStrength ?? 0), light?.exposure ?? 1], 28);
+    const image = light?.image;
+    f.set([...energy(light?.sky ?? white, (light?.skyStrength ?? 0) * (image?.strength ?? 1)), light?.exposure ?? 1], 28);
     f.set(energy(light?.ground ?? light?.sky ?? white, light?.skyStrength ?? 0), 32);
     f.set([...(fogCode > 1 ? display : energy)(fog?.color ?? white), fogCode], 36);
     f.set([fog?.density ?? fog?.start ?? 0, fog?.density ? 0 : fog?.end ?? 1, +(fog?.falloff === 'smooth')], 40);
@@ -152,6 +190,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       const spread = lamp.angle * Math.PI / 180;
       f.set(lamp.toward ? [lamp.reach, Math.cos(spread), Math.cos(spread * (1 - lamp.soft)), 1] : [lamp.reach, 0, 0, 0], at + 12);
     }
+    f.set([targetWidth, targetHeight, image?.blur ?? 0, image?.shown ? (image.shownAt ?? image.strength) / image.strength : -1], 196);
+    if (currentSky) f.set(currentSky.byRoughness, 200);
     queue.writeBuffer(camera, 0, f);
   }
 
@@ -286,13 +326,13 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const { layout, shape, spinning } = entry;
     const vertexLight = Boolean(light && !shadow && !light.image && !lamps && sun.depthOrArrayLayers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), lamps, shadowed, shadow, range?.mask, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
+      const code = shader({ ...shape, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -310,9 +350,24 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return result;
   }
 
+  let backdrop;
+  function drawBackground(pass) {
+    if (!backdrop) {
+      const module = device.createShaderModule({ code: shader({ backdrop: true }), label: 'sky' });
+      backdrop = device.createRenderPipeline({
+        layout: screenLayout, vertex: { module, entryPoint: 'vs' },
+        fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+        depthStencil: { format: depth, depthCompare: 'less-equal', depthWriteEnabled: false },
+        multisample: { count: samples },
+      });
+      stats.compilations++;
+    }
+    pass.setPipeline(backdrop);
+    pass.setBindGroup(0, frameGroup);
+    pass.draw(3);
+  }
   const exclusions = new WeakMap();
   function unsupported({ light, objects }) {
-    if (light?.image) return 'image-based lighting';
     if (light?.bloom) return 'bloom';
     if (light?.lamps?.some(lamp => lamp.shadows)) return 'lamp shadows';
     for (const object of objects) {
@@ -353,7 +408,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const inView = graphics.frustum(view, canvas.width / canvas.height, axes);
     const projection = light?.shadows > 0 && objects.length ? graphics.shadowFrame({ view, light, objects }) : undefined;
     const areas = projection ? [projection.focus, projection.around, projection].filter(Boolean) : [];
-    sunTexture(projection?.size ?? 1, areas.length || 1);
+    frameTextures(projection?.size ?? 1, areas.length || 1, panorama(light?.image?.texture));
     frameUniforms(scene, axes, projection, areas);
 
     const groups = new Map();
@@ -417,6 +472,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         stats.triangles += visible.count * range.count / 3;
       }
     }
+    if (light?.image?.shown) drawBackground(pass);
     pass.end();
     if (output) encoder.copyTextureToBuffer({ texture: output }, { buffer: staging, bytesPerRow: pitch }, [targetWidth, targetHeight]);
     queue.submit([encoder.finish()]);
@@ -436,6 +492,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     for (const entry of meshes.values()) discard(entry);
     meshes.clear();
     programs.clear();
+    skies.clear();
     layouts.clear();
     if (!readback) context.unconfigure();
     device.destroy();

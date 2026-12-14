@@ -311,3 +311,37 @@ test('an offline stage upgrades on request, keeps running after device loss and 
   assert.equal(await player('webgl2').count(), 1);
   assert.deepEqual(errors, []);
 });
+
+const skyFilm = demonstration + `
+input clouds: Texture = noise(128, 4, 3, "#203060", "#fff0c0")
+input sunset: Texture = daylight(point3(-0.3m, 0.19m, -1m), 8, 1.75, 0.005, 0.26)
+const chrome = sphere(0.64m, sides = 24).paint("#ffc271").material(1, 0.18).clearcoat(0.45, 0.04)
+const product = scene3d([object3d("gold", chrome, origin)], lens)
+    .lit(point3(2m, 1m, 1m), sunStrength = 0).graded(0.56, "aces")
+video Skies {
+    sequence [
+        sceneShot(stage.withSkyImage(clouds, 1.5), 1s),
+        sceneShot(product.withSkyImage(clouds, 1.5, true, 0.43, 0.9), 1s),
+        sceneShot(product.withSkyImage(sunset, 0.58, true, shownAt = 0.46), 1s),
+        sceneShot(lamps.withSkyImage(sunset, 0.36, true, 0.14), 1s),
+        sceneShot(lit, 1s)
+    ]
+}
+export Skies to "skies.mp4" at 24fps
+`;
+test('RGBE and sRGB skies light matte and polished objects and leave the frame clean when removed', webgpu, async t => {
+  const page = await setup(t);
+  if (!page) return;
+  const film = example(t, skyFilm, 'Skies').timeline;
+  const results = [];
+  for (const at of [0, 1, 2, 3, 4, 1]) {
+    const { delta, stats, repeated } = await picture(page, film.sample(core.fraction(BigInt(at))));
+    assert.equal(repeated.imageBytes, 0);
+    results.push([delta.meanRGB.toFixed(4), delta.p95MaxRGB, delta.shareOver8.toFixed(4), stats.imageBytes]);
+  }
+  t.diagnostic('sky comparisons ' + JSON.stringify(results));
+  assert.ok(results.every(([error, p95]) => +error < 0.75 && p95 <= 4));
+  assert.ok(results[0][3] > 0 && results[2][3] > results[0][3]);
+  assert.ok([1, 3, 4, 5].every(i => results[i][3] === 0));
+  assert.deepEqual(results[1], results.at(-1));
+});
