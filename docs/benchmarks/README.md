@@ -58,6 +58,20 @@ Loading also needs work. The compiled JSON with baked textures is 479,098 bytes 
 
 Five poses per run check 34,848 deformed corners apiece against the Three.js skin to within 0.003 mm. Every actor's screen region must change. Full-frame mean absolute RGB errors were 0.486–0.489 on [WebGL2](shoal-gl-batch.png) and 0.894–0.906 on [WebGPU](shoal-gpu-batch.png). Background covers most of this picture. Restricting the comparison to the union of both silhouettes raises the ranges to **3.96–4.00** and **7.32–7.39**. The renderers resolve their own antialiased edges. Riffglass also includes a sky reflection where Three's hemisphere light supplies diffuse irradiance. The full-frame gate passes with visible differences on the animals. The reports keep both measures.
 
+### Opening a school of mantas
+
+Which part of the wait comes from rebuilding the model? Use `node benchmarks/shoal.mjs --instanced --startup --prepared --blocks 12 --out build/shoal-load`. Substitute `--packed` to run the mesh recipe in the browser with the same packed textures. The prepared version indexes vertices, stores shared skeletons once and inflates an immutable `input` in parallel with its textures. The control loads a GLB with Three.js r187 and sets up the instanced renderer above.
+
+These WebGL2 runs start after fetching assets, importing code and initializing the device. They include decoding the model, setting up 72 characters with distinct clocks, submitting the first 640 × 360 four-sample frame and waiting for `readPixels`. The first draw includes shader compilation and uploads. Each row alternates the starting engine across twelve fresh Chrome 159 processes on Linux with SwiftShader. Two consecutive processes form one ABBA block. Each column measures Riffglass / Three.js in ms, using geometric means over six pairs. Total times are computed per run before averaging. Payloads use gzip and exclude engine code.
+
+| Model and measurements | Payload in bytes | Decode | Decode + setup | First draw | Total | Total ratio [95%] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Recipe](shoal-load-recipe.json) · `2d160ac` | 292,646 / 402,733 | 103.80 / 24.80 | 104.31 / 50.90 | 356.73 / 269.17 | 464.27 / 321.21 | 1.445 [1.273, 1.599] |
+| [Prepared](shoal-load-prepared.json) · `2d160ac` | 308,845 / 402,733 | 13.00 / 23.99 | 13.48 / 50.59 | 351.52 / 247.48 | 365.09 / 299.67 | 1.218 [1.063, 1.345] |
+| [Prepared, new sRGB filter](shoal-load-mips.json) · `4413f27` | 308,845 / 402,733 | 23.76 / 39.85 | 24.34 / 77.40 | 532.16 / 389.76 | 558.97 / 472.99 | 1.182 [1.013, 1.383] |
+
+Compare within each row. The host slowed down for both engines on the third run. Preparing the model at build time brings decode and setup below the control, but all three totals miss the 0.90 target. The five Riffglass picture hashes match the animated WebGL2 run above in every case. These numbers measure a loaded scene's path to its first frame. Navigation and download still matter in a full game.
+
 ## Atelier path tracing
 
 The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ceiling light and colored studio walls. A white plaster pedestal holds a rough brass sphere. A painted red ball is close to the camera. The other sphere has a clear coat. All runs here use 160 × 90 pixels, four indirect bounces, no path clamp, exposure 0.82 and the same ACES display curve.
