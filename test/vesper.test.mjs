@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import validator from 'gltf-validator';
-import { build } from '../src/jobs.mjs';
+import { createAudioMeter, describeAudioMeter, mixWav } from '../src/artifacts.mjs';
+import { framing } from '../src/framing.mjs';
+import { build, estimateRender, prepareRender } from '../src/jobs.mjs';
 import { core, loadProject } from '../src/project.mjs';
 import { wingContacts } from './fixtures/wing-contacts.mjs';
 
@@ -68,4 +70,65 @@ test('the live stage follows the angular curve through twelve full wingbeats', t
   t.diagnostic(`Maximum fractional length error ${length}, maximum angular error ${angle}°`);
   assert.ok(length < 0.000003, String(length));
   assert.ok(angle < 0.0001, String(angle));
+});
+
+test('Vesper carries one phase through both cuts, keeps the silk shot in frame and tracks both halves of each beat', t => {
+  const { project } = fixture(t);
+  const prepared = prepareRender(project, project.target('Vesper'), {
+    preset: '1080p', renderer: 'webgl', temporal: 4, shutter: 108,
+  });
+  const { timeline, fps } = prepared;
+  const frame = time => Number(core.ceil(core.mul(time, fps)));
+  assert.deepEqual(timeline.shots.map(s => [s.name, frame(s.start), frame(s.end)]),
+    [['bell', 0, 60], ['silk', 60, 102], ['clearing', 102, 192]]);
+  const { work } = estimateRender(prepared);
+  assert.deepEqual([work.frames, work.subframes, work.lensViews], [192, 768, 2304]);
+  const report = framing({ ...prepared, first: 60, last: 102 }, { subject: 'selene', margin: 0.04, clearance: 0.05 });
+  assert.equal(report.flagged, 0);
+  const at = n => timeline.sample(core.frameTime(n, fps));
+  const weights = n => at(n).objects.find(node => node.id === 'selene').morph.amounts;
+  for (const cut of [60, 102]) for (const delta of [-1, 0, 1]) {
+    // One wingbeat spans six frames. Subtracting a full period from a
+    // later 1/24-second sample can leave roundoff in the double precision time.
+    const current = weights(cut + delta), expected = weights(6 + delta);
+    assert.equal(current.length, 4);
+    for (const [i, [name, value]] of current.entries()) {
+      assert.equal(name, expected[i][0]);
+      assert.ok(Math.abs(value - expected[i][1]) < 1e-12, name);
+      assert.equal(Math.fround(value), Math.fround(expected[i][1]));
+    }
+  }
+  const air = at(78);
+  assert.equal(air.light.mist.steps, 16);
+  assert.equal(air.view.lens.samples, 12);
+  assert.equal(air.view.lens.joint, true);
+  assert.deepEqual(timeline.audioBuses.map(bus => bus.name), ['canopy', 'reeds', 'tines', 'wings']);
+  const wings = timeline.audio.filter(e => e.bus.name === 'wings').sort((a, b) => core.compare(a.start, b.start));
+  assert.equal(wings.length, 64);
+  for (const [i, event] of wings.entries()) {
+    assert.equal(core.show(core.mul(event.start, core.fraction(1000n))), String((i >> 1) * 250 + (i % 2 ? 202 : 94)));
+    assert.ok(event.envelopes.at(-1).keys.length >= 7);
+  }
+  const meter = createAudioMeter();
+  const pcm = mixWav(timeline, 48000, core.zero, timeline.duration, { meter });
+  assert.equal(pcm.length, 44 + 384000 * 4);
+  const summary = describeAudioMeter(meter);
+  assert.deepEqual(summary.clippedSamples, [0, 0]);
+  assert.ok(summary.loudnessLufs < -18 && summary.loudnessLufs > -24);
+});
+
+test('the flower carries glass and baked petal color and the fern retains its vertex paint', async t => {
+  const { root, project } = fixture(t);
+  for (const [name, count] of [['Lily', 11064], ['Frond', 2000]]) {
+    const bytes = readFileSync(join(root, build(project, project.target(name)).output));
+    const { issues, info } = await validator.validateBytes(bytes);
+    assert.equal(issues.numErrors + issues.numWarnings + issues.numInfos, 0, JSON.stringify(issues.messages));
+    assert.equal(info.totalTriangleCount, count);
+    const doc = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+    if (name === 'Lily') {
+      assert.ok(doc.extensionsUsed.includes('KHR_materials_transmission'));
+      assert.ok(doc.materials.some(m => m.extensions?.KHR_materials_ior?.ior === 1.333));
+      assert.equal(doc.images.length, 2);
+    } else assert.ok(doc.meshes.some(m => m.primitives.some(p => 'COLOR_0' in p.attributes)));
+  }
 });

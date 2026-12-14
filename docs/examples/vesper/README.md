@@ -35,6 +35,23 @@ The preview crops the sides of the frame. The MP4 preserves the full 16∶9 pict
 
 Open the GLBs in `docs/examples/vesper/build/models`. Play the `flight` action in repeat mode. The three-second [Wingbeat study](main.rg) shows the detailed model over twelve cycles.
 
+## Vesper in the forest
+
+[Vesper](main.rg) runs for eight seconds at 24 fps. The focus moves from a spotted lily to Selene as she enters the clearing. The camera looks down over both pairs of wings, then falls back as she climbs into the light. One motion track and one wing cycle continue across the two cuts.
+
+```sh
+cd docs/examples/vesper
+node ../../../bin/riffglass.mjs framing Vesper --shot silk --subject selene --margin 0.04 --clearance 0.05 --check
+node ../../../bin/riffglass.mjs render Vesper --preset 1080p --renderer webgl --chrome "$RIFFGLASS_CHROME" \
+  --temporal 4 --shutter 108 --stems --loudness=-16
+```
+
+Use `--preset proxy --shot silk` in place of `--preset 1080p` for a short preview. The master uses 2,304 camera views. Each frame shares twelve aperture samples across four shutter positions. [Mist](../../mist.md) uses the same samples for the tree shadows. Allow several hours on a CPU.
+
+- [Grove](grove.rg) builds the trees, ferns, two lilies and 80 drifting sparks. Build `Lily` and `Frond` separately to use the GLBs in a game. The petal veins are baked into a texture and the fern carries its color on the vertices.
+- [Dusk](dusk.rg) has four stereo stems. Each wingbeat triggers a pair of noise sweeps that follow the moth in space. The other buses carry tines, reeds and the sound of the canopy.
+- [Check the framing](../../render-quality.md#check-the-framing) separately for each composition. The first shot deliberately begins without the moth. The next two keep every wingtip inside a 4% inset at each frame time.
+
 ## How a wing turns
 
 A single blend between two positions cuts through the circle and shortens the wing. Two shapes, rotated +70° and −70° about the hinge, let a point on the wing follow the arc. For the desired angle θ, define
