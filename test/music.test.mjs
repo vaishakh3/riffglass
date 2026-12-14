@@ -183,7 +183,7 @@ export Middle to "middle.mp4" at 30fps
 });
 
 test('a packaged game carries how to make a tone or tune, not its samples', t => {
-  const { root, run } = project(t, game(adaptive));
+  const { root, run } = project(t, game(adaptive.replace('s.t >= 7', 'layers.length() > 0 && s.t >= 7')));
   const page = readFileSync(run('play', 'Jukebox').file, 'utf8');
   const { sounds, soundRecipes } = loadProject(root).game('Jukebox');
   assert.equal(sounds.length, 2);
@@ -193,9 +193,31 @@ test('a packaged game carries how to make a tone or tune, not its samples', t =>
   }
   assert.ok(page.includes('"wave":"square"'));
   assert.doesNotMatch(page, /function (?:createLighting|createGraphics|createStageRenderer|createShapeMotion|skyReflectance|loftGeometry|waveMesh|bakePattern|createCollision3d|createTimeline|timeline)\(/);
-  assert.doesNotMatch(page, /function (?:openImages|openGameAssets|assetBytes)\(/);
+  assert.doesNotMatch(page, /function (?:openImages|openGameAssets|assetBytes|createClipEditor|editShot|rebindTake)\(/);
   t.diagnostic(`Jukebox uses ${page.length} characters`);
   assert.ok(page.length < 330_000, `the page is ${page.length} characters`);
+});
+
+test('a dormant clip edit is available in the packaged player when the branch first runs', async t => {
+  const source = game(adaptive).replace('return State(s.t + 1)', `
+    if s.t == 2 {
+        let cut = card("Act II", "", 2s).trim(1s, 2s).retime(2)
+    }
+    return State(s.t + 1)`);
+  const { run } = project(t, source);
+  const built = run('play', 'Jukebox');
+  assert.match(readFileSync(built.file, 'utf8'), /function createClipEditor\(/);
+  if (!process.env.RIFFGLASS_CHROME) return;
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(pathToFileURL(built.file).href);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForFunction(() => Number(document.querySelector('#ticks').textContent.replace(/\D/g, '')) >= 4);
+  assert.deepEqual(errors, []);
 });
 
 test('loops each layer in the browser at the phase its start tick gives, and resumes it after a pause', {

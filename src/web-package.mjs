@@ -233,6 +233,7 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
 const pickingOps = ['Scene3D.pick', 'Scene3D.raycast'];
 const screenOps = [...pickingOps, 'View3D.project', 'View3D.unproject'];
 const operations = {
+  'clip-editor.mjs': ['method.Clip', 'method.Take', 'method.AudioLevels', 'method.Events'],
   'ray-index.mjs': pickingOps,
   'picking.mjs': screenOps,
   'scene-lighting.mjs': [...Object.keys(methods.Scene3D).filter(key => key !== 'pick' && key !== 'raycast'), 'withPanelTrack'],

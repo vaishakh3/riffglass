@@ -51,6 +51,9 @@ function serializeProgram(declarations) {
   const language = JSON.stringify(declarations, (key, entry) => {
     if (compilerMetadata.has(key)) return undefined;
     if (key === 'name' && typeof entry === 'string') usedNames.add(entry);
+    // Keep the receiver type so list.length() and events.length() can
+    // pull in different player modules, even in a dormant branch.
+    if (entry?.kind === 'method' && entry.target?.type) usedNames.add('method.' + entry.target.type.split('<', 1)[0]);
     // A terrain raycast doesn't need the scene BVH. A user record field
     // named pointerX shouldn't change touch behavior in an offline player.
     if (entry?.kind === 'method' && (entry.target?.type === 'Scene3D' || entry.target?.type === 'View3D')) {
