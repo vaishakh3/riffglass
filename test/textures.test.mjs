@@ -721,8 +721,9 @@ export Soft to "soft.glb"
   const validation = await validator.validateBytes(artifact);
   assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
   const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
-  assert.deepEqual(document.textures, [{ source: 0, sampler: 1 }]);
-  assert.deepEqual(document.samplers[1], { magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 });
+  assert.deepEqual(document.textures, [{ source: 0, sampler: 0 }]);
+  assert.deepEqual(document.samplers, [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }]);
+  assert.equal(validation.issues.numInfos, 0);
 });
 
 test('a smoothed image drawn smaller than its pixels is read from its half-size copies, in the film renderer and WebGL', { skip: !process.env.RIFFGLASS_CHROME }, async t => {
@@ -1234,8 +1235,9 @@ export Tiled to "tiled.glb"
   const validation = await validator.validateBytes(artifact);
   assert.deepEqual([validation.issues.numErrors, validation.issues.numWarnings], [0, 0], JSON.stringify(validation.issues.messages));
   const document = JSON.parse(artifact.subarray(20, 20 + artifact.readUInt32LE(12)));
-  assert.deepEqual(document.textures, [{ source: 0, sampler: 2 }]);
-  assert.deepEqual(document.samplers[2], { magFilter: 9728, minFilter: 9728, wrapS: 10497, wrapT: 10497 });
+  assert.deepEqual(document.textures, [{ source: 0, sampler: 0 }]);
+  assert.deepEqual(document.samplers, [{ magFilter: 9728, minFilter: 9728, wrapS: 10497, wrapT: 10497 }]);
+  assert.equal(validation.issues.numInfos, 0);
   // Read back, the coordinates fit 0 to 1 again and the part repeats by the same counts.
   const { importGlb } = await import('../src/gltf-import.mjs');
   const { textureFromPixels } = await import('../src/texture-assets.mjs');

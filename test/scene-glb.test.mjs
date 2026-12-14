@@ -148,7 +148,11 @@ video Test { sequence [sceneShot(set, 1s)] }
 export Test to "test.mp4" at 24fps`);
   const doc = await valid(openProject(root).film('Test').frameGlb(0));
   assert.equal(doc.images.length, 2);
+  assert.equal(doc.samplers.length, 2);
+  assert.deepEqual(new Set(doc.textures.map(t => t.sampler)), new Set([0, 1]));
   const [a, b] = doc.materials;
+  assert.equal(doc.samplers[doc.textures[a.normalTexture.index].sampler].wrapS, 10497);
+  assert.equal(doc.samplers[doc.textures[a.pbrMetallicRoughness.baseColorTexture.index].sampler].wrapS, 33071);
   assert.equal(a.pbrMetallicRoughness.baseColorTexture.index, b.pbrMetallicRoughness.baseColorTexture.index);
   assert.equal(a.occlusionTexture.texCoord, 1);
   assert.deepEqual(a.normalTexture.extensions.KHR_texture_transform.offset, [0.2, 0]);

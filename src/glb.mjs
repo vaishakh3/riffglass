@@ -335,8 +335,18 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const materials = [];
     const textureIds = new Map();
     const imageIds = new Map();
-    const textures = [];
+    const textures = [], samplers = [], modes = [];
     const images = [];
+    // Allocate on first use. A file with just a single repeating or
+    // filtered map has one sampler, regardless of the filter settings.
+    function samplerFor(soft, repeat) {
+      const mode = (soft ? 1 : 0) + (repeat ? 2 : 0);
+      const index = modes.indexOf(mode);
+      if (index !== -1) return index;
+      modes.push(mode);
+      const wrap = repeat ? 10497 : 33071;
+      return samplers.push({ magFilter: soft ? 9729 : 9728, minFilter: soft ? 9987 : 9728, wrapS: wrap, wrapT: wrap }) - 1;
+    }
     let byteLength = 0;
 
     function bufferView(bytes, target) {
@@ -362,7 +372,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     }
 
     return { buffers, bufferViews, accessors, materials, textureIds, imageIds, textures, images,
-      bufferView, accessor, get byteLength() { return byteLength; } };
+      bufferView, accessor, samplers, samplerFor, get byteLength() { return byteLength; } };
   }
 
   function writeModel(file, { quantization, grid, positions, normals, colors, uvs, uvs1, tangents, groups, min, max, skin, joints, weights: weighting, shapes, shapeClips }, name) {
@@ -543,7 +553,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       function reference(map, name) {
         const placement = placements?.[name];
         const times = name === 'normalMap' && normalRepeat || 1;
-        const sampler = (soft ? 1 : 0) + ((repeat && placement?.set !== 1) || times !== 1 || placement?.wrap ? 2 : 0);
+        const sampler = file.samplerFor(soft, (repeat && placement?.set !== 1) || times !== 1 || placement?.wrap);
         const id = `${map.id}:${sampler}`;
         if (!textureIds.has(id)) {
           if (!imageIds.has(map.id)) {
@@ -733,12 +743,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       ...(extensionsUsed.length && { extensionsUsed }),
       ...(file.quantized && { extensionsRequired: ['KHR_mesh_quantization'] }),
       materials, accessors, bufferViews, buffers: [{ byteLength }],
-      ...(images.length && { images, textures,
-        // Sharp or blended texels, and held at the edge or repeated; only as many as the file uses.
-        samplers: [[9728, 9728, 33071], [9729, 9987, 33071], [9728, 9728, 10497], [9729, 9987, 10497]]
-          .slice(0, Math.max(...textures.map(texture => texture.sampler)) + 1)
-          .map(([magFilter, minFilter, wrap]) => ({ magFilter, minFilter, wrapS: wrap, wrapT: wrap })),
-      }),
+      ...(images.length && { images, textures, samplers: file.samplers }),
     }));
     const padding = Buffer.alloc((4 - document.length % 4) % 4, 32);
     const header = Buffer.alloc(12);
