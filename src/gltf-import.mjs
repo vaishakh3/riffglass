@@ -443,7 +443,34 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     return known[slot];
   }
 
-  // Animations of morph weights become shape clips. Steps become straight lines.
+  // The exporter keys every target at common times. Remove a redundant
+  // key only if the compact curve reproduces its value AND both slopes.
+  function morphCurve(shape, keys) {
+    const plain = ({ time, amount }) => ({ time, amount });
+    const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+    if (keys.every((b, i) => {
+      if (!i) return true;
+      const a = keys[i - 1], rate = (b.amount - a.amount) / (b.time - a.time);
+      return near(a.outgoing, rate) && near(b.incoming, rate);
+    })) return { shape, easing: 'linear', keys: keys.map(plain) };
+    const flat = key => !key.incoming && !key.outgoing;
+    if (flat(keys[0]) && flat(keys.at(-1))) {
+      const compact = keys.filter(flat);
+      let right = 1;
+      if (keys.every(key => {
+        while (key.time > compact[right].time) right++;
+        if (flat(key)) return true;
+        const a = compact[right - 1], b = compact[right];
+        const width = b.time - a.time, t = (key.time - a.time) / width;
+        const value = a.amount + (b.amount - a.amount) * t * t * (3 - 2 * t);
+        const rate = (b.amount - a.amount) / width * 6 * t * (1 - t);
+        return near(value, key.amount) && near(rate, key.incoming) && near(rate, key.outgoing);
+      })) return { shape, easing: 'smooth', keys: compact.map(plain) };
+    }
+    return { shape, easing: 'cubic', keys };
+  }
+
+  // Animations of morph weights become shape clips.
   function readShapeClips() {
     const clips = [];
     const taken = new Set();
@@ -458,30 +485,25 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         const mode = sampler?.interpolation ?? 'LINEAR';
         if (!['LINEAR', 'STEP', 'CUBICSPLINE'].includes(mode)) fail('A GLB animation uses an unknown interpolation.');
         const times = read(sampler.input, 'SCALAR', [5126], 'animation times');
-        let values = read(sampler.output, 'SCALAR', [5126], 'animation weights');
-        const width = values.length / times.length / (mode === 'CUBICSPLINE' ? 3 : 1);
-        if (!times.length || !Number.isInteger(width) || width < shapes.length || !values.every(Number.isFinite) ||
-            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 || time >= times[at - 1]))) fail('A GLB animation has keys that do not match its times.');
-        // A spline key is [in-slope, value, out-slope] per target. Slopes that follow the straight line between keys make
-        // a linear track; otherwise the track eases between the keys where it is level, and other keys are dropped.
-        const spline = mode === 'CUBICSPLINE' && values;
-        if (spline) values = values.filter((_, at) => Math.floor(at / width) % 3 === 1);
-        const slope = (at, slot, out) => spline[(at * 3 + (out ? 2 : 0)) * width + slot];
-        const straight = slot => times.every((time, at) => {
-          if (!at || time === times[at - 1]) return true;
-          const chord = (values[at * width + slot] - values[(at - 1) * width + slot]) / (time - times[at - 1]);
-          return Math.abs(slope(at - 1, slot, true) - chord) < 1e-4 && Math.abs(slope(at, slot, false) - chord) < 1e-4;
-        });
-        const level = (at, slot) => Math.abs(slope(at, slot, false)) < 1e-4 && Math.abs(slope(at, slot, true)) < 1e-4;
-        // Keys at one time keep the last; more than 256 keys are thinned evenly.
+        const values = read(sampler.output, 'SCALAR', [5126], 'animation weights');
+        const cubic = mode === 'CUBICSPLINE';
+        const stride = values.length / times.length;
+        const width = stride / (cubic ? 3 : 1);
+        if (times.length < (cubic ? 2 : 1) || !Number.isInteger(width) || width < shapes.length || !values.every(Number.isFinite) ||
+            !times.every((time, at) => Number.isFinite(time) && time >= 0 && (at === 0 ||
+              (cubic ? time > times[at - 1] : time >= times[at - 1])))) fail('A GLB animation has keys that do not match its times.');
+        // Keep the last value of a repeated time. Bound memory for dense
+        // baked tracks while retaining the first and last samples.
         let kept = times.map((_, at) => at).filter(at => at === times.length - 1 || times[at + 1] > times[at]);
-        if (kept.length > 256) kept = Array.from({ length: 256 }, (_, at) => kept[Math.round(at * (kept.length - 1) / 255)]);
+        if (kept.length > 4096) kept = Array.from({ length: 4096 }, (_, at) => kept[Math.round(at * (kept.length - 1) / 4095)]);
         for (const [slot, shape] of shapes.entries()) {
           if (tracks.some(track => track.shape === shape)) continue;
-          const eased = spline && !straight(slot);
-          const keys = eased ? kept.filter((at, order) => order === 0 || order === kept.length - 1 || level(at, slot)) : kept;
-          tracks.push({ shape, easing: eased ? 'smooth' : 'linear',
-            keys: keys.map(at => ({ time: times[at], amount: Math.min(Math.max(values[at * width + slot], -1), 2) })) });
+          const keys = kept.map(at => {
+            const offset = at * stride + slot;
+            return { time: times[at], amount: Math.min(Math.max(values[offset + (cubic ? width : 0)], -1), 2),
+              ...(cubic && { incoming: values[offset], outgoing: values[offset + 2 * width] }) };
+          });
+          tracks.push(cubic ? morphCurve(shape, keys) : { shape, easing: mode === 'STEP' ? 'step' : 'linear', keys });
         }
       }
       if (!tracks.length) continue;

@@ -469,7 +469,7 @@ async function playedGap(bytes, clipName, times, corners) {
       if (!object.isMesh) return;
       const position = object.geometry.getAttribute('position');
       for (let at = 0; at < position.count; at++) {
-        const point = object.isSkinnedMesh ? object.getVertexPosition(at, new Vector3()) : new Vector3().fromBufferAttribute(position, at);
+        const point = object.getVertexPosition(at, new Vector3());
         point.applyMatrix4(object.matrixWorld);
         let gap = Infinity;
         for (const [x, y, z] of expected) gap = Math.min(gap, Math.hypot(point.x - x, point.y - y, point.z - z));
@@ -559,6 +559,45 @@ test('mix two imported actions with different local channels as the Three.js mix
   }
   t.diagnostic(`Five weights × seven times, maximum distance ${worst} m`);
   assert.ok(worst < 1e-5);
+});
+
+test('preserve cubic morph slopes across another target’s keys, hold steps and match the Three.js mixer', async t => {
+  const base = 'box(0.4m, 0.8m, 0.3m)';
+  const both = base + '.withShape("tall", ' + base + '.scale(1, 2, 1)).withShape("wide", ' + base + '.scale(1.4, 1, 1))';
+  const expression = both + `
+    .withShapeClip("curve", "tall", [
+        shapeKey(0s, 0, outgoing = 2.5), shapeKey(0.75s, 1, incoming = -0.5, outgoing = 0.75), shapeKey(2s, 0, incoming = -0.25)
+    ], "cubic")
+    .withShapeClip("curve", "wide", [shapeKey(0s, 0), shapeKey(0.3s, 1), shapeKey(1.75s, 0)])
+    .withShapeClip("click", "tall", [shapeKey(0s, 0), shapeKey(1s, 1), shapeKey(2s, 0)], "step")
+    .withShapeClip("both", "tall", [shapeKey(0s, 0), shapeKey(1s, 1), shapeKey(2s, 0)], "step")
+    .withShapeClip("both", "wide", [shapeKey(0s, 0), shapeKey(2s, 1)], "smooth")`;
+  const authored = source(expression)[0].shapeClips;
+  const curve = authored[0].tracks[0];
+  assert.equal(core.shapeSlope(curve, 0.75, false), -0.5);
+  assert.equal(core.shapeSlope(curve, 0.75, true), 0.75);
+  assert.equal(core.shapeAmount(curve, 0.375), 0.78125);
+  const raw = exported(expression);
+  const mesh = imported(raw);
+  assert.equal(mesh[0].shapeClips[0].tracks[0].keys.length, 5);
+  assert.equal(mesh[0].shapeClips[0].tracks[0].easing, 'cubic');
+  assert.equal(mesh[0].shapeClips[1].tracks[0].easing, 'step');
+  const times = [0, 0.02, 0.23, 0.30, 0.47, 0.75, 0.85, 0.99999, 1, 1.00001, 1.25, 1.55, 1.7501, 1.98];
+  for (const bytes of [raw, Buffer.from(encodeGlb(meshBuffers(mesh), 'again'))]) {
+    const { issues } = await validator.validateBytes(bytes);
+    assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+    const clips = imported(bytes)[0].shapeClips;
+    for (const { name, tracks } of authored) {
+      for (const expected of tracks) {
+        const actual = clips.find(clip => clip.name === name).tracks.find(track => track.shape === expected.shape);
+        for (const time of times) assert.ok(Math.abs(core.shapeAmount(expected, time) - core.shapeAmount(actual, time)) < 2e-6, name + ' at ' + time);
+      }
+      const report = await playedGap(bytes, name, times, time => played(bytes, name, time));
+      t.diagnostic(`${name}, maximum distance ${report.furthest} m`);
+      assert.ok(report.furthest < 2e-6);
+    }
+  }
+  assert.throws(() => source(expression.replace('"cubic"', '"smooth"')), { code: 'RG308', message: /slopes/ });
 });
 
 test('an imported GLB brings its morph targets as shapes and its weight animations as shape clips', async () => {

@@ -168,7 +168,8 @@ export const builtins = {
     parameter('time', 'Time'), parameter('at', 'Point3'), parameter('yaw', 'Angle', 0), parameter('scale', 'Float', 1),
     parameter('pitch', 'Angle', 0), parameter('roll', 'Angle', 0),
   ], result: 'PoseKey' },
-  shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float')], result: 'ShapeKey' },
+  shapeKey: { params: [parameter('time', 'Time'), parameter('amount', 'Float'),
+    parameter('incoming', 'Float', 0), parameter('outgoing', 'Float', 0)], result: 'ShapeKey' },
   heightField: { params: [parameter('heights', 'Texture'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('height', 'Length')], result: 'HeightField' },
   sheet: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('across', 'Int', 32), parameter('along', 'Int', 32)], result: 'Mesh' },
   ripple: { params: [

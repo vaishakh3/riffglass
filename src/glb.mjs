@@ -322,20 +322,35 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       // One weights channel per clip, keyed at every time any of its shapes is keyed. A shape the clip does not key stays at 0.
       // With a smooth track the keys carry their slopes, so the cubic between two keys is the eased curve exactly.
       animations = [...animations ?? [], ...shapeClips.map(clip => {
-        const times = [...new Set(clip.tracks.flatMap(track => track.keys.map(key => key.time)))].sort((a, b) => a - b);
+        const stamps = new Set(clip.tracks.flatMap(track => track.keys.map(key => key.time)));
+        const step = clip.tracks.every(track => track.easing === 'step');
+        // One channel has one interpolation mode. If a clip also has
+        // continuous curves, hold each step until the preceding float32 time.
+        if (!step && clip.tracks.some(track => track.easing === 'step')) {
+          const rounded = new Set([...stamps].map(Math.fround));
+          const float = new Float32Array(1), bits = new Uint32Array(float.buffer);
+          for (const track of clip.tracks) if (track.easing === 'step') for (const { time } of track.keys.slice(1)) {
+            float[0] = time;
+            if (float[0] > 0) {
+              bits[0]--;
+              if (!rounded.has(float[0])) stamps.add(float[0]);
+            }
+          }
+        }
+        const times = [...stamps].sort((a, b) => a - b);
         const tracks = shapes.map(shape => clip.tracks.find(track => track.shape === shape.name));
-        const cubic = times.length > 1 && clip.tracks.some(track => track.easing === 'smooth');
+        const cubic = times.length > 1 && clip.tracks.some(track => track.easing === 'smooth' || track.easing === 'cubic');
         const row = (time, read) => tracks.map(track => track ? read(track, time) : 0);
         const values = times.flatMap(time => [
           ...(cubic ? row(time, (track, at) => core.shapeSlope(track, at, false)) : []),
-          ...row(time, core.shapeAmount),
+          ...row(time, (track, at) => core.shapeAmount(track, at, false)),
           ...(cubic ? row(time, (track, at) => core.shapeSlope(track, at, true)) : []),
         ]);
         return { name: clip.name,
           samplers: [{
             input: accessor(Float32Array.from(times), 'SCALAR', 1, 5126, undefined, { min: [Math.fround(times[0])], max: [Math.fround(times.at(-1))] }),
             output: accessor(Float32Array.from(values), 'SCALAR', 1, 5126),
-            interpolation: cubic ? 'CUBICSPLINE' : 'LINEAR',
+            interpolation: step ? 'STEP' : cubic ? 'CUBICSPLINE' : 'LINEAR',
           }],
           channels: [{ sampler: 0, target: { node: 0, path: 'weights' } }] };
       })];

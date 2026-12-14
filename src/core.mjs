@@ -478,19 +478,30 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // Keyed shape amounts: a track is { shape, keys: [{ time (seconds), amount }], easing }, held before its first key and after its last.
   const stretch = ({ keys }, seconds, later) => {
-    let next = keys.findIndex(key => later ? key.time > seconds : key.time >= seconds);
-    if (next < 0) next = keys.length;
+    let next = 0, end = keys.length;
+    while (next < end) {
+      const index = (next + end) >> 1;
+      if (later ? keys[index].time > seconds : keys[index].time >= seconds) end = index;
+      else next = index + 1;
+    }
     return next === 0 || next === keys.length ? undefined : [keys[next - 1], keys[next]];
   };
 
-  function shapeAmount(track, seconds) {
+  function shapeAmount(track, seconds, bounded = true) {
     const { keys, easing } = track;
     if (seconds <= keys[0].time) return keys[0].amount;
     if (seconds >= keys.at(-1).time) return keys.at(-1).amount;
     const [before, after] = stretch(track, seconds, true);
-    let phase = (seconds - before.time) / (after.time - before.time);
-    if (easing === 'smooth') phase = phase * phase * (3 - 2 * phase);
-    return before.amount + (after.amount - before.amount) * phase;
+    if (easing === 'step') return before.amount;
+    const span = after.time - before.time;
+    const t = (seconds - before.time) / span;
+    const phase = easing === 'smooth' || easing === 'cubic' ? t * t * (3 - 2 * t) : t;
+    const value = before.amount + (after.amount - before.amount) * phase;
+    if (easing !== 'cubic') return value;
+    const result = value + span * t * (1 - t) * (before.outgoing * (1 - t) - after.incoming * t);
+    // Playback observes the shape range. A GLB export splitting a span
+    // to insert another target's key needs the value of the original cubic.
+    return bounded ? Math.min(2, Math.max(-1, result)) : result;
   }
 
   // The rate of change per second just before (`later` false) or just after a time.
@@ -499,9 +510,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     if (!between) return 0;
     const [before, after] = between;
     const rate = (after.amount - before.amount) / (after.time - before.time);
-    if (track.easing !== 'smooth') return rate;
+    if (track.easing === 'step') return 0;
+    if (track.easing === 'linear') return rate;
     const phase = (seconds - before.time) / (after.time - before.time);
-    return rate * 6 * phase * (1 - phase);
+    const smooth = rate * 6 * phase * (1 - phase);
+    if (track.easing === 'smooth') return smooth;
+    return smooth + before.outgoing * (1 - phase) * (1 - 3 * phase) + after.incoming * phase * (3 * phase - 2);
   }
 
   function shapeTrack(mesh, shape, keys, easing, loc) {
@@ -509,10 +523,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const names = [...new Set(mesh.flatMap(part => part.shapes?.map(entry => entry.name) ?? []))];
       fault('RG430', `This mesh has no shape named ${shape}.`, loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
     }
-    if (!['linear', 'smooth'].includes(easing)) fault('RG308', 'Shape easing must be "linear" or "smooth".', loc);
+    if (!['linear', 'smooth', 'step', 'cubic'].includes(easing)) fault('RG308', 'Shape easing must be "linear", "smooth", "step" or "cubic".', loc);
+    if (easing !== 'cubic' && keys.some(key => key.incoming || key.outgoing)) fault('RG308', 'Shape slopes need "cubic" easing.', loc);
     if (keys.length < 1 || keys.length > 256) fault('RG308', 'A shape needs 1 to 256 keys.', loc);
     if (keys.some((key, index) => index && compare(key.time, keys[index - 1].time) <= 0)) fault('RG308', 'Shape keys must be in order of time, each later than the one before.', loc);
-    return { shape, keys: keys.map(key => ({ time: asNumber(key.time), amount: key.amount })), easing };
+    return { shape, keys: keys.map(key => ({ time: asNumber(key.time), amount: key.amount,
+      ...(easing === 'cubic' && { incoming: key.incoming ?? 0, outgoing: key.outgoing ?? 0 }) })), easing };
   }
 
   function shapedBy(mesh, name, amount) {
@@ -2128,7 +2144,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'shapeKey':
           if (compare(a, zero) < 0) fault('RG308', 'A keyframe time must be nonnegative.', loc);
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', loc);
-          return { time: a, amount: b };
+          if (![c, d].every(value => Number.isFinite(Math.fround(value ?? 0)))) fault('RG302', 'Shape slopes must be finite single-precision values.', loc);
+          return { time: a, amount: b, ...(c && { incoming: c }), ...(d && { outgoing: d }) };
         case 'focusKey':
         case 'viewKey':
         case 'cameraKey':

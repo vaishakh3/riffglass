@@ -226,10 +226,11 @@ function validShapeClips({ shapes, shapeClips }) {
     new Set(shapeClips.map(clip => clip?.name)).size === shapeClips.length && shapeClips.every(clip =>
       /^[a-z][a-z0-9_-]{0,63}$/.test(clip.name) && Array.isArray(clip.tracks) && clip.tracks.length >= 1 &&
       new Set(clip.tracks.map(track => track?.shape)).size === clip.tracks.length && clip.tracks.every(track =>
-        shapes.some(shape => shape?.name === track.shape) && ['linear', 'smooth'].includes(track.easing) &&
-        Array.isArray(track.keys) && track.keys.length >= 1 && track.keys.length <= 256 && track.keys.every((key, index) =>
+        shapes.some(shape => shape?.name === track.shape) && ['linear', 'smooth', 'step', 'cubic'].includes(track.easing) &&
+        Array.isArray(track.keys) && track.keys.length >= 1 && track.keys.length <= 4096 && track.keys.every((key, index) =>
           Number.isFinite(key?.time) && key.time >= 0 && key.time > (track.keys[index - 1]?.time ?? -1) &&
-          Number.isFinite(key.amount) && key.amount >= -1 && key.amount <= 2)));
+          Number.isFinite(key.amount) && key.amount >= -1 && key.amount <= 2 &&
+          (track.easing !== 'cubic' || [key.incoming, key.outgoing].every(value => Number.isFinite(value) && Number.isFinite(Math.fround(value)))))));
 }
 
 function validShapes({ shapes, polygons, kind, shapeClips }) {
