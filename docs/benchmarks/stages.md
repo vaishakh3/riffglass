@@ -57,28 +57,37 @@ All six launches per row produced the same five pairs of image hashes. The schoo
 
 ## Sampling shapes and skeletons
 
-The [CPU benchmark](../../benchmarks/pose-sampling.mjs) measures the part before drawing. It compares Riffglass [c0f2182](https://github.com/vaishakh3/riffglass/tree/c0f21827855f41fc0e17ceac5cab6c1bf3c59a28) with [b07150e](https://github.com/vaishakh3/riffglass/tree/b07150e26b76429af418e0b7af1cce6c3d1b8ece). Both sample 72 actors and fill the actual GPU buffers at 144 successive ticks of a 60 Hz clock. The harness rejects differences in palette data or double-precision culling bounds. Timings exclude those checks, model construction, GPU uploads and rendering.
+The [CPU benchmark](../../benchmarks/pose-sampling.mjs) measures the part before drawing. It compares Riffglass [c0f2182](https://github.com/vaishakh3/riffglass/tree/c0f21827855f41fc0e17ceac5cab6c1bf3c59a28) with [b07150e](https://github.com/vaishakh3/riffglass/tree/b07150e26b76429af418e0b7af1cce6c3d1b8ece). Both sample 72 actors and fill the actual GPU buffers through three 144-tick windows at 60 Hz. The harness rejects differences in palette data or double-precision culling bounds. Timings exclude those checks, model construction, GPU uploads and rendering.
 
 | Workload | Median ms, new / old | Ratio (95% interval) | p95 ms, new / old | Ratio (95% interval) |
 | --- | ---: | ---: | ---: | ---: |
-| [Moths · even](pose-moth-even.json) | 0.299 / 0.704 | 0.425 (0.276–0.637) | 0.781 / 1.574 | 0.496 (0.373–0.669) |
-| [Moths · staggered](pose-moth-stagger.json) | 0.302 / 0.921 | 0.328 (0.261–0.424) | 0.779 / 2.390 | 0.326 (0.185–0.534) |
-| [Mantas · even](pose-rig-even.json) | 0.251 / 0.283 | 0.889 (0.739–1.052) | 0.489 / 0.477 | 1.025 (0.870–1.204) |
-| [Mantas · staggered](pose-rig-stagger.json) | 0.714 / 0.909 | 0.785 (0.691–0.905) | 1.672 / 2.258 | 0.741 (0.483–1.043) |
+| [Moths · even](pose-moth-even.json) | 0.220 / 0.829 | 0.266 (0.236–0.301) | 0.365 / 1.878 | 0.194 (0.147–0.254) |
+| [Moths · staggered](pose-moth-stagger.json) | 0.290 / 1.081 | 0.269 (0.241–0.291) | 0.434 / 2.326 | 0.187 (0.112–0.302) |
+| [Mantas · even](pose-rig-even.json) | 0.357 / 0.419 | 0.852 (0.758–0.977) | 0.715 / 0.849 | 0.842 (0.686–1.019) |
+| [Mantas · staggered](pose-rig-stagger.json) | 1.006 / 1.175 | 0.856 (0.783–0.918) | 2.133 / 2.090 | 1.020 (0.732–1.322) |
 
-The evenly spaced phases restart the clock on each run. The staggered phases start at irregular offsets and keep advancing the clock across runs. Each row uses six fresh Node.js 24.22.3 processes with two runs per version in ABBA order and 10,000 paired resamples. Only the staggered mantas show a clear change in median skeleton cost. Both moth schedules improved at the median and p95.
+Even phases restart the clock after each 144-tick window. Staggered phases use irregular starts and a continuously advancing clock. Both moth schedules improved at the median and p95. The mantas improved at the median, with inconclusive p95 changes.
+
+**Measurement correction.** Earlier CPU runs loaded both implementations in one V8 isolate. In a follow-up control, reversing initialization reversed an apparent speed difference between identical copies. The tables here and in the [skeleton tests](README.md#updating-a-complete-animated-scene) now give every run a fresh Node.js 24.22.3 process. Six blocks each run new, old, old, new. Each process reads the same serialized model, verifies 144 untimed frames, warms up for another 432 frames and times 432. We resample paired blocks 10,000 times. These changes concern the internal CPU tests. The browser tests above use a separate harness.
+
+A [control with identical engines](pose-control.json) used the staggered moth workload and ten blocks. Its median ratio was 0.983 (95% interval 0.808–1.220). To repeat, use `--scene --morph --stagger --blocks 10` with both paths pointing at copies of `b5e8612`.
 
 Morph channels now check a neighboring channel’s time interval before searching. A numeric hash selects candidate poses, then every weight must match at full precision. The WebGL2 renderer can skip joint calculations and specialize the number of weight groups when all visible batches support it. [An alternating scene](../../test/skin-stage.test.mjs) checks one, four and eight channels and their mixtures on both browser backends.
 
-To repeat the CPU comparison, start in a checkout at `c0f2182` with the dependency install complete.
+To repeat the CPU comparison, use the current benchmark with the two source trees archived side by side.
 
 ```sh
-mkdir -p build/before
-git archive b07150e src | tar -x -C build/before
-node benchmarks/pose-sampling.mjs --scene --morph --reference build/before/src --output build/moth-even.json
-node benchmarks/pose-sampling.mjs --scene --morph --stagger --reference build/before/src --output build/moth-stagger.json
-node benchmarks/pose-sampling.mjs --scene --reference build/before/src --output build/rig-even.json
-node benchmarks/pose-sampling.mjs --scene --stagger --reference build/before/src --output build/rig-stagger.json
+for rev in c0f2182 b07150e; do
+  mkdir -p build/$rev
+  git archive "$rev" src | tar -x -C build/$rev
+done
+compare_poses() {
+  node benchmarks/pose-sampling.mjs --scene --current build/c0f2182/src --reference build/b07150e/src "$@"
+}
+compare_poses --morph --output build/moth-even.json
+compare_poses --morph --stagger --output build/moth-stagger.json
+compare_poses --output build/rig-even.json
+compare_poses --stagger --output build/rig-stagger.json
 ```
 
 ## Conditions

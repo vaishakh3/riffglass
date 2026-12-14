@@ -8,14 +8,13 @@ import { cpus, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { graphics } from '../src/artifacts.mjs';
-import { loadProject } from '../src/project.mjs';
-import * as engine from '../src/skeleton.mjs';
+import { deserialize, serialize } from 'node:v8';
 import { paired, percentile } from './paired-samples.mjs';
 
 const { values } = parseArgs({ options: {
   blocks: { type: 'string', default: '6' }, output: { type: 'string', default: 'build/pose-sampling.json' },
-  reference: { type: 'string' }, block: { type: 'boolean' }, morph: { type: 'boolean' }, scene: { type: 'boolean' }, stagger: { type: 'boolean' },
+  current: { type: 'string' }, reference: { type: 'string' }, sample: { type: 'boolean' },
+  morph: { type: 'boolean' }, scene: { type: 'boolean' }, stagger: { type: 'boolean' },
 } });
 assert.ok(values.reference, 'Supply --reference old-skeleton.mjs or --scene --reference old/src');
 assert.ok(values.scene || !values.stagger, 'Use --stagger with --scene.');
@@ -25,9 +24,9 @@ assert.ok(Number.isInteger(count) && count > 0 && count <= 100);
 const hash = data => createHash('sha256').update(data).digest('hex');
 const root = resolve(import.meta.dirname, '../docs/examples', values.morph ? 'vesper' : 'pelagic');
 const order = ['current', 'reference', 'reference', 'current'];
-const actors = 72, frames = 144;
+const actors = 72, cycle = 144, frames = cycle * 3;
 
-function test(mesh, { jointTransforms, sampleMotion }) {
+function test(mesh, { jointTransforms, sampleMotion }, graphics) {
   const { joints, clips: [clip] } = mesh[0].skin;
   // Feed the rest surface once and use the same bounds, padding and
   // upload comparison on both sides. No mesh build or GL draw is timed.
@@ -70,7 +69,7 @@ async function scene(mesh, dir) {
 
 function check(joints, tick) {
   const digest = createHash('sha256'), bounds = createHash('sha256');
-  for (let i = 0; i < frames; i++) {
+  for (let i = 0; i < cycle; i++) {
     const ready = tick(i);
     assert.equal(ready.joints, joints.length * actors);
     assert.equal(ready.poses, actors);
@@ -96,7 +95,7 @@ function check(joints, tick) {
     const cpu = process.cpuUsage(), start = performance.now();
     for (let i = 0; i < frames; i++) {
       const before = performance.now();
-      tick(i);
+      tick(i % cycle);
       times.push(performance.now() - before);
     }
     const elapsed = performance.now() - start;
@@ -114,33 +113,41 @@ function digest(dir) {
   if (existsSync(join(dir, 'morph-stream.mjs'))) files.push('morph-stream.mjs');
   return hash(Buffer.concat(files.map(file => readFileSync(join(dir, file)))));
 }
-if (values.block) {
+// If two versions run in the same V8 isolate the first one can train
+// optimizations on its own object shapes. Even two copies of identical
+// code can then appear to have different costs. Compile one asset in the
+// parent and give each timed run its own process and a fresh copy.
+if (values.sample) {
+  const data = deserialize(readFileSync(0));
+  const path = values.scene
+    ? await scene(data, reference)
+    : test(data, await import(pathToFileURL(reference)), (await import('../src/artifacts.mjs')).graphics);
+  path.measure(); // warm-up, after the verification cycle
+  console.log(JSON.stringify({ paletteSHA256: path.sha256, boundsSHA256: path.boxes, stats: path.measure() }));
+} else {
+  const { loadProject } = await import('../src/project.mjs');
   const project = loadProject(root);
   const data = project.plan(project.target(values.morph ? 'Luna' : 'Manta')).value;
-  const paths = values.scene
-    ? { current: await scene(data, src), reference: await scene(data, reference) }
-    : { current: test(data, engine), reference: test(data, await import(pathToFileURL(reference))) };
-  assert.equal(paths.current.sha256, paths.reference.sha256);
-  assert.equal(paths.current.boxes, paths.reference.boxes);
-  const block = order.map(name => paths[name].measure());
-  console.log(JSON.stringify({ paletteSHA256: paths.current.sha256, boundsSHA256: paths.current.boxes,
-    joints: data[0].skin?.joints.length ?? 0, block }));
-} else {
+  const input = serialize(data);
+  const current = values.current ? resolve(values.current) : values.scene ? src : join(src, 'skeleton.mjs');
   const report = { version: process.version, host: platform(), cpu: cpus()[0].model, actors, frames, order,
+    processPerRun: true, verificationFrames: cycle, warmupFrames: frames, joints: data[0].skin?.joints.length ?? 0,
     ...(values.scene && { phases: values.stagger ? 'staggered' : 'even' }),
     mode: values.morph ? 'moon moth scene and GPU packing' : values.scene ? 'scene and GPU packing' : 'skeleton and GPU packing',
-    currentSHA256: digest(values.scene ? src : join(src, 'skeleton.mjs')),
-    referenceSHA256: digest(reference), sourceSHA256: hash(readFileSync(join(root, values.morph ? 'moth.rg' : 'manta.rg'))), blocks: [] };
+    currentSHA256: digest(current), referenceSHA256: digest(reference),
+    sourceSHA256: hash(readFileSync(join(root, values.morph ? 'moth.rg' : 'manta.rg'))), blocks: [] };
   for (let i = 0; i < count; i++) {
-    const { block, paletteSHA256, boundsSHA256, joints } = JSON.parse(execFileSync(process.execPath,
-      [import.meta.filename, '--reference', reference, '--block', ...values.scene ? ['--scene'] : [], ...values.stagger ? ['--stagger'] : [],
-        ...values.morph ? ['--morph'] : []]));
-    if (i) {
+    report.blocks.push(order.map(name => {
+      const path = name === 'current' ? current : reference;
+      const { stats, paletteSHA256, boundsSHA256 } = JSON.parse(execFileSync(process.execPath,
+        [import.meta.filename, '--reference', path, '--sample', ...values.scene ? ['--scene'] : [],
+          ...values.stagger ? ['--stagger'] : [], ...values.morph ? ['--morph'] : []], { input }));
+      report.paletteSHA256 ??= paletteSHA256;
+      report.boundsSHA256 ??= boundsSHA256;
       assert.equal(report.paletteSHA256, paletteSHA256);
       assert.equal(report.boundsSHA256, boundsSHA256);
-    }
-    Object.assign(report, { paletteSHA256, boundsSHA256, joints });
-    report.blocks.push(block);
+      return stats;
+    }));
   }
   for (const name of ['msPerFrame', 'cpuPerFrame', 'median', 'p95', 'p99']) {
     const { riffglass: current, three: reference, ...rest } = paired(report.blocks, sample => sample[name]);

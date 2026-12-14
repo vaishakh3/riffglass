@@ -44,34 +44,37 @@ and instance data. See [stage timings](stages.md) for time per frame.
 
 [Pelagic](../examples/pelagic/README.md) exports an original 5.8 m reef manta as a 1,452-triangle game asset and an 11,296-triangle close-up asset. The [model](../examples/pelagic/manta.rg) defines the geometry, weights, markings and skeleton in Riffglass.
 
-The [CPU comparison](../../benchmarks/pose-sampling.mjs) measures a change inside Riffglass. It samples 72 distinct phases of a 17-joint cycle at 60 Hz for 144 frames, including joint boxes, packing and comparison with the previous upload. It excludes the scene graph, browser and draw. Each of six fresh Node processes warmed both implementations through a whole cycle and required **identical float32 joint buffers** across all frames before timing current, previous, previous, current. The reference is the joint sampler at `3f5463e`. The first run with the indexed sampler used `3b3a147`. Compare the same two revisions with
+The [CPU comparison](../../benchmarks/pose-sampling.mjs) measures a change inside Riffglass. It samples 72 distinct phases of a 17-joint cycle at 60 Hz, including joint boxes, packing and comparison with the previous upload. It excludes the scene graph, browser and draw. Each of six paired blocks runs the indexed sampler (`3b3a147`), the previous sampler (`3f5463e`) twice, then the indexed sampler. All four runs have independent processes under the [corrected timing method](stages.md#sampling-shapes-and-skeletons). Only the skeleton module varies in this test.
 
 ```sh
 mkdir -p build
+git show 3b3a147:src/skeleton.mjs > build/indexed-skeleton.mjs
 git show 3f5463e:src/skeleton.mjs > build/previous-skeleton.mjs
-node benchmarks/pose-sampling.mjs --reference build/previous-skeleton.mjs
+node benchmarks/pose-sampling.mjs --current build/indexed-skeleton.mjs --reference build/previous-skeleton.mjs
 ```
 
-[Raw results](pose-sampling.json) on a Linux AMD EPYC 7763 host with Node 24.22.3 show **0.758 vs 5.399 ms per frame**. The geometric mean of paired ratios was 0.140 with a 95% block bootstrap interval of [0.117, 0.175]. Process CPU cost fell from 6.274 to 0.946 ms per frame. The new code groups keys once, uses binary search and reuses parent indices. Each implementation produces the same 58,752-byte joint palette per frame. The other film render on this host was paused during measurement.
+[Raw results](pose-sampling.json) on a Linux AMD EPYC 7763 host with Node 24.22.3 show **0.983 vs 6.905 ms per frame**. The geometric mean of paired ratios was 0.142 with a 95% block bootstrap interval of [0.117, 0.168]. Process CPU cost fell from 6.980 to 1.033 ms per frame. The new code groups keys once, uses binary search and reuses parent indices. Each implementation produces the same 58,752-byte joint palette per frame. Concurrent film jobs shared a separate CPU.
 
 ### Updating a complete animated scene
 
 The stage sampler writes 3 × 4 joint matrices directly, keeps double precision until upload and shares exact clip samples across actors. A core retains up to 512 sets of matrices and 512 KiB of matrix data. Blends keep both clocks and bypass the shared table. Bounds also depend on the rest surface, so a character swapping to a simpler model keeps its own culling box.
 
-The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes the scene graph and playback clocks. It compares against Riffglass `c19a8ca`, before these changes. For the first schedule, characters spaced evenly around a loop can reach one another's earlier poses. The second staggers their starts and advances time continuously, so the sampler has to calculate new matrices. Both schedules use 72 animals, 17 joints and 144 frames per pass. Every warmup frame must have identical GPU bytes and identical double-precision box centers, extents, radii and joint offsets on both sides.
+The [same benchmark](../../benchmarks/pose-sampling.mjs) with `--scene` includes the scene graph and playback clocks. It compares Riffglass `11a38d1` against `c19a8ca`, before these changes. For the first schedule, characters spaced evenly around a loop can reach one another's earlier poses. The second staggers their starts and advances time continuously, so the sampler has to calculate new matrices. Both schedules use 72 animals, 17 joints and 432 timed frames per pass. Every one of the first 144 verification frames must have identical GPU bytes and identical double-precision box centers, extents, radii and joint offsets on both sides.
 
 | Phase schedule and raw samples | Median ms, new / previous | Ratio [95%] | p95 ms, new / previous | Ratio [95%] |
 | --- | ---: | ---: | ---: | ---: |
-| [Even](pose-scene-even.json) | 0.419 / 1.787 | 0.234 [0.178, 0.321] | 0.920 / 3.788 | 0.243 [0.164, 0.368] |
-| [Staggered](pose-scene-stagger.json) | 1.401 / 1.639 | 0.855 [0.758, 0.953] | 2.125 / 4.829 | 0.440 [0.309, 0.605] |
+| [Even](pose-scene-even.json) | 0.386 / 1.402 | 0.275 [0.248, 0.305] | 0.861 / 2.920 | 0.295 [0.231, 0.373] |
+| [Staggered](pose-scene-stagger.json) | 1.149 / 1.771 | 0.649 [0.597, 0.704] | 2.289 / 4.009 | 0.571 [0.470, 0.700] |
 
-Each row combines six fresh Node 24.22.3 processes on Linux with an AMD EPYC 7763. The benchmark had three logical CPUs. Four film jobs shared a separate CPU. Each process warmed both versions and ran new, previous, previous, new. Intervals resample whole processes. The times cover CPU work through preparation of the upload buffer. See the next comparison for drawing and GPU completion.
+Each row combines six paired blocks on Linux with Node 24.22.3 and an AMD EPYC 7763. The benchmark had three logical CPUs. Concurrent films shared a separate CPU. The revised sampler runs in a fresh process on each side of each pair, with 432 untimed frames after verification. Intervals resample whole blocks. The times cover CPU work through preparation of the upload buffer. See the next comparison for drawing and GPU completion.
 
 ```sh
-mkdir -p build/before
-git archive c19a8ca src | tar -x -C build/before
-node benchmarks/pose-sampling.mjs --scene --reference build/before/src --output build/even.json
-node benchmarks/pose-sampling.mjs --scene --reference build/before/src --stagger --output build/stagger.json
+for rev in 11a38d1 c19a8ca; do
+  mkdir -p build/$rev
+  git archive "$rev" src | tar -x -C build/$rev
+done
+node benchmarks/pose-sampling.mjs --scene --current build/11a38d1/src --reference build/c19a8ca/src --output build/even.json
+node benchmarks/pose-sampling.mjs --scene --current build/11a38d1/src --reference build/c19a8ca/src --stagger --output build/stagger.json
 ```
 
 ### Animating 72 mantas on the GPU
