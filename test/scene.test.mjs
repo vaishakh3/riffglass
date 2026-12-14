@@ -1590,6 +1590,21 @@ test('WebGL keeps the sun\'s dark marks where walls and floor meet few, and a th
   }
 });
 
+test('WebGPU sunlight keeps a close shadow without striping a sphere at grazing incidence',
+  { skip: !process.env.RIFFGLASS_CHROME || !process.env.RIFFGLASS_WEBGPU_TEST }, async t => {
+    const offline = await openOfflineWebGL(320, 320, process.env.RIFFGLASS_CHROME, { renderer: 'webgpu' });
+    t.after(() => offline.close());
+    const fixtures = rollingSuns.flatMap(sun => [rollingScene(t, false, sun), rollingScene(t, true, sun)]);
+    const sun = 'point3(2m, 3m, 1m), sunStrength = 1';
+    for (const [, place] of cornerSheets) {
+      for (const effect of ['', '.withShadows()']) fixtures.push(cornerScene(t, effect, place, true, sun));
+    }
+    const frames = (await offline.render(fixtures)).map(bytes => pngPixels(Buffer.from(bytes)));
+    const count = i => darkened(frames[i * 2], frames[i * 2 + 1], 320).size;
+    for (const [i, direction] of rollingSuns.entries()) assert.equal(count(i), 0, direction);
+    for (const [i, [label, , least]] of cornerSheets.entries()) assert.ok(count(rollingSuns.length + i) > least, label);
+  });
+
 test('a faceted metal drum under a lamp has no bright lines along its facet edges', t => {
   const root = workspace(t);
   writeFileSync(join(root, 'main.rg'), `

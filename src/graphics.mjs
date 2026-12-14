@@ -2811,10 +2811,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const facing = Math.abs(dot(normal, toSun));
       const steep = Math.min(10, Math.sqrt(1 - Math.min(1, facing * facing)) / Math.max(facing, 1e-6));
       for (const [index, { depths, veil, place, offset, slack: level }] of maps.entries()) {
-        // The solid receiver moves two cells along its normal, just
-        // as in the GPU stages. A sample in the air has no receiver.
+        // The slope check below keeps neighboring faces from shadowing
+        // one another. A quarter-cell lift preserves thin contact shadows
+        // and samples the veil at the same place. Air needs no lift.
         const slack = volume ? 0 : level * (1 + 1.5 * steep);
-        const bias = volume ? 0 : offset * 8;
+        const bias = volume ? 0 : offset;
         const [x, y, depth] = place([point[0] + normal[0] * bias, point[1] + normal[1] * bias, point[2] + normal[2] * bias]);
         const [column, row] = [Math.floor(x), Math.floor(y)];
         if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
@@ -2842,14 +2843,11 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         // A see-through surface takes solid shadows only: its own veil would mark it.
         if (!veil || !open || pane) return open / 9;
         // Light that reaches the point through see-through parts keeps the share the nearest one lets by, cell by cell.
-        const [vx, vy, vz] = volume ? [x, y, depth] : place([
-          point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
-        const left = Math.floor(vx), top = Math.floor(vy);
         let through = 0;
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const [u, v] = [left + dx, top + dy];
-            through += u < 0 || v < 0 || u >= size || v >= size || vz - (volume ? 0 : 2 * level) <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
+            const [u, v] = [column + dx, row + dy];
+            through += u < 0 || v < 0 || u >= size || v >= size || depth - (volume ? 0 : 2 * level) <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
           }
         }
         return open / 9 * through / 9;

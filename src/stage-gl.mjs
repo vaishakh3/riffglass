@@ -3,6 +3,11 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
   const gl = canvas.getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer });
   if (!gl) return undefined;
 
+  // The farthest corner of a 3x3 PCF footprint is 1.5 * sqrt(2)
+  // cells from the receiver. Subtract the depth slope allowance along
+  // its normal and lift only what remains. One cell spans two radius
+  // units here, so the diagonal coefficient rounds up to 4.25.
+  const sunLift = 'clamp(4.25 * sqrt(max(1.0 - facing * facing, 0.0)) - 2.0 * abs(facing) * steep, 0.5, 4.0)';
   // Attribute 9 is disabled on compact yaw-only batches. Its default (0,0,0,1) is the identity.
   const spinVertex = `
     #ifdef SKIN
@@ -179,7 +184,7 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
         if (shadowed) {
           glowLight = direct * shadows * clamp(facing * 5.0, 0.0, 1.0);
           float steep = 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(abs(facing), 1e-6));
-          vec3 offset = world + n * (shadowRadius / shadowSize * 4.0) - shadowCenter;
+          vec3 offset = world + n * (shadowRadius / shadowSize * ${sunLift}) - shadowCenter;
           coveredPoint.xy = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
           coveredPoint.z = 0.5 - dot(offset, toSun) / shadowDeep * 0.5 - steep * shadowRadius / shadowDeep / shadowSize;
         }
@@ -401,20 +406,21 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       // As in shadowMap(): the allowance grows with the surface's slope to the sun, up to 10 to 1.
       float facing = abs(dot(normal, toSun));
       float steep = volume ? 0.0 : 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(facing, 1e-6));
+      float lift = ${sunLift};
       // A finer map's shape is its radius and depth range; the finest that has all nine texels answers.
       if (focused) {
-        vec3 offset = point + normal * (focusShape.x / shadowSize * 4.0) - focusCenter;
+        vec3 offset = point + normal * (focusShape.x / shadowSize * lift) - focusCenter;
         vec2 base = floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / focusShape.x * 0.5 + 0.5) * shadowSize);
         if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0))))
           return nine(focusDepths, base, shadowSize, 0.5 - dot(offset, toSun) / focusShape.y * 0.5 - steep * focusShape.x / focusShape.y / shadowSize);
       }
       if (surrounded) {
-        vec3 offset = point + normal * (aroundShape.x / shadowSize * 4.0) - aroundCenter;
+        vec3 offset = point + normal * (aroundShape.x / shadowSize * lift) - aroundCenter;
         vec2 base = floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / aroundShape.x * 0.5 + 0.5) * shadowSize);
         if (all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(shadowSize - 1.0))))
           return nine(aroundDepths, base, shadowSize, 0.5 - dot(offset, toSun) / aroundShape.y * 0.5 - steep * aroundShape.x / aroundShape.y / shadowSize);
       }
-      vec3 offset = point + normal * (shadowRadius / shadowSize * 4.0) - shadowCenter;
+      vec3 offset = point + normal * (shadowRadius / shadowSize * lift) - shadowCenter;
       vec2 cell = (vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shadowRadius * 0.5 + 0.5) * shadowSize;
       float depth = 0.5 - dot(offset, toSun) / shadowDeep * 0.5;
       vec2 base = floor(cell);

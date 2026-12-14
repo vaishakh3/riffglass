@@ -502,6 +502,8 @@ fn boundary(cell: vec2f, size: f32, reference: f32, i: i32) -> f32 {
   return open / 9.0;
 }
 `;
+  // Match the normal lift for the 3x3 sun filter in stage-gl.mjs.
+  const sunLift = 'clamp(4.25 * sqrt(max(1.0 - facing * facing, 0.0)) - 2.0 * abs(facing) * steep, 0.5, 4.0)';
   // For a planar matte surface under the sun and hemisphere, only
   // visibility and fog change per pixel. Project the single sun map
   // at the vertices and interpolate its coordinates at covered samples.
@@ -527,9 +529,9 @@ struct Flat {
   let deep = frame.deep.x;
   let facing = dot(n, toSun);
   o.direct = direct * frame.toSun.w * saturate(facing * 5.0);
-  let offset = point + n * (area.w / size * 4.0) - area.xyz;
-  let uv = (vec2f(dot(offset, frame.lightX.xyz), dot(offset, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size;
   let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(abs(facing), 1e-6));
+  let offset = point + n * (area.w / size * ${sunLift}) - area.xyz;
+  let uv = (vec2f(dot(offset, frame.lightX.xyz), dot(offset, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size;
   o.sun = vec3f(uv, 0.5 - dot(offset, toSun) / deep * 0.5 - steep * area.w / deep / size);` : ''}
   ${project}
   return o;
@@ -706,7 +708,7 @@ fn shadow(point: vec3f, n: vec3f, volume: bool) -> f32 {
   let steep = select(1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6)), 0.0, volume);
   for (var i = 0; i < i32(frame.lightY.w); i++) {
     let area = frame.area[i];
-    let delta = point + n * (area.w / size * 4.0) - area.xyz;
+    let delta = point + n * (area.w / size * ${sunLift}) - area.xyz;
     let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
     let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - steep * area.w / frame.deep[i] / size;
     if (all(cell >= vec2f(1)) && all(cell < vec2f(size - 1.0))) {
