@@ -16,8 +16,9 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
                      texelFetch(palette, cell + ivec2(2, 0), 0));
     }
     #ifdef MORPH
-    mat3x4 blendTargets() {
+    mat3x4 blendTargets(out bool jointed) {
       mat3x4 info = rows(-int(jointBase) - 2);
+      jointed = info[2].z == 0.0;
       int count = int(info[2].y);
       int first = int(info[2].x) + gl_VertexID * count;
       mat3x4 shift = mat3x4(0.0);
@@ -113,18 +114,21 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
       vec3 along = basis.xyz;
       #ifdef SKIN
       if (jointBase != 0.0) {
+        bool jointed = true;
         #ifdef MORPH
         if (jointBase < 0.0) {
-          mat3x4 shift = blendTargets();
+          mat3x4 shift = blendTargets(jointed);
           placed += shift[0].xyz;
           localNormal = changedAxis(localNormal, shift[1].xyz);
           along = changedAxis(along, shift[2].xyz);
         }
         #endif
-        mat3x4 bind = skinMatrix();
-        placed = vec4(placed, 1.0) * bind;
-        localNormal = skinAxis(bind, localNormal);
-        along = skinAxis(bind, along);
+        if (jointed) {
+          mat3x4 bind = skinMatrix();
+          placed = vec4(placed, 1.0) * bind;
+          localNormal = skinAxis(bind, localNormal);
+          along = skinAxis(bind, along);
+        }
       }
       #endif
       if (spinning) {
@@ -944,10 +948,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
       vec3 local = position;
       #ifdef SKIN
+      bool jointed = true;
       #ifdef MORPH
-      if (jointBase < 0.0) local += blendTargets()[0].xyz;
+      if (jointBase < 0.0) local += blendTargets(jointed)[0].xyz;
       #endif
-      if (jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
+      if (jointed && jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
       #endif
       vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
@@ -976,10 +981,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       mat2 yaw = mat2(rotation.x, -rotation.y, rotation.y, rotation.x);
       vec3 local = position;
       #ifdef SKIN
+      bool jointed = true;
       #ifdef MORPH
-      if (jointBase < 0.0) local += blendTargets()[0].xyz;
+      if (jointBase < 0.0) local += blendTargets(jointed)[0].xyz;
       #endif
-      if (jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
+      if (jointed && jointBase != 0.0) local = vec4(local, 1.0) * skinMatrix();
       #endif
       vec3 placed = turn(local);
       vec2 rotated = yaw * placed.xz;
@@ -1651,11 +1657,11 @@ ${graphics.thinFilm.shader('glsl')}`);
     if (channelData) {
       gl.enableVertexAttribArray(11);
       gl.enableVertexAttribArray(12);
-      const offset = stride - (paint ? 13 : skinned ? 16 : 8);
+      const offset = stride - (data.rigid ? 8 : paint ? 13 : skinned ? 16 : 8);
       gl.vertexAttribPointer(11, 4, gl.FLOAT, false, stride * 4, offset * 4);
       gl.vertexAttribPointer(12, 4, gl.FLOAT, false, stride * 4, (offset + 4) * 4);
     }
-    if (skinned) {
+    if (skinned && !data.rigid) {
       gl.enableVertexAttribArray(13);
       gl.enableVertexAttribArray(14);
       gl.vertexAttribPointer(13, 4, paint ? gl.UNSIGNED_BYTE : gl.FLOAT, false, stride * 4, (stride - (paint ? 5 : 8)) * 4);
@@ -1714,7 +1720,7 @@ ${graphics.thinFilm.shader('glsl')}`);
   function render(scene) {
     geometryBytes = 0;
     skin = skins(scene.objects);
-    if (skin.joints) {
+    if (skin.actors) {
       uploadSkins(skin);
       scene = { ...scene, objects: skin.objects };
     }
@@ -2364,7 +2370,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       gl.useProgram(program);
     }
     metrics = { calls, triangles, instances: objects.length, visibleInstances: visible.length, geometryBytes,
-      ...(skin.joints && { actors: skin.actors, jointPoses: skin.poses, joints: skin.joints, jointBytes: skin.bytes, ...skin.morphs }),
+      ...(skin.actors && { actors: skin.actors, jointPoses: skin.poses, joints: skin.joints, jointBytes: skin.bytes, ...skin.morphs }),
       culled: objects.length - visible.length, shadowCalls, shadowTriangles, shadowMaps, reusedShadowMaps, uploads, uploadedBytes };
     // Evict only after the pass. A scene with more than 64 meshes can still be using
     // the earliest VAOs right up to the last transparent draw.

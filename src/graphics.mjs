@@ -1586,9 +1586,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           const rows = skinRows(pose);
           if (pose.header) headers++;
           const offset = prefix + joints + headers;
-          entry = { rows, offset, box: skinBounds(pose, rows), header: pose.header };
+          entry = { rows: pose.rigid ? undefined : rows, offset, box: skinBounds(pose, rows), header: pose.header };
           offsets.set(pose, entry);
-          joints += rows.length / 12;
+          if (!pose.rigid) joints += rows.length / 12;
         }
         const { position, yaw, scale } = object;
         return { mesh: pose.drawMesh ?? pose.geometry, position, yaw, scale, spin: object.instance?.spin ?? object.spin,
@@ -1623,7 +1623,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       for (const { rows, offset, header } of offsets.values()) {
         if (header) update(header, offset - 1);
-        update(rows, offset);
+        if (rows) update(rows, offset);
       }
       const first = Math.floor(begin / 12), last = grow ? total : Math.ceil(end / 12);
       if (last > first) revision++;
@@ -1723,27 +1723,32 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   // paint, surface factors and emission once, and each of the four joint
   // indices as one byte. Keep positions, normals, UVs and weights at
   // float32 precision. This copy is only made once per rest mesh.
-  function compactSkin(data) {
+  function compactSkin(data, rigid = false) {
     const { vertices: v, stride } = data;
-    if (!data.skinned || !v.length || v[9] < 0 || data.vertexColors) return data;
-    for (let i = stride; i < v.length; i += stride) {
-      for (let j = 6; j < 15; j++) if (v[i + j] !== v[j]) return data;
+    if (!data.skinned || !v.length) return data;
+    let common = v[9] >= 0 && !data.vertexColors;
+    for (let i = stride; common && i < v.length; i += stride) {
+      for (let j = 6; j < 15; j++) if (v[i + j] !== v[j]) { common = false; break; }
     }
-    const tint = v.slice(6, 9), surface = v.slice(9, 12), glow = v.slice(12, 15);
-    const paint = { tint, surface, glow, albedo: tint.map(value => linear[Math.round(value * 255)]) };
-    const width = stride - 12;
+    if (!common && !rigid) return data;
+    let paint;
+    if (common) {
+      const tint = v.slice(6, 9), surface = v.slice(9, 12), glow = v.slice(12, 15);
+      paint = { tint, surface, glow, albedo: tint.map(value => linear[Math.round(value * 255)]) };
+    }
+    const width = stride - (common ? 9 : 0) - (rigid ? 8 : 3);
     const vertices = new Float32Array(v.length / stride * width);
     const bytes = new Uint8Array(vertices.buffer);
     for (let src = 0, dst = 0; src < v.length; src += stride, dst += width) {
       const joint = src + stride - 8;
       for (let j = 0; j < 6; j++) vertices[dst + j] = v[src + j];
-      for (let j = src + 15; j < joint; j++) vertices[dst + j - src - 9] = v[j];
-      for (let j = 0; j < 4; j++) {
+      for (let j = src + (common ? 15 : 6), k = dst + 6; j < joint; j++) vertices[k++] = v[j];
+      if (!rigid) for (let j = 0; j < 4; j++) {
         bytes[(dst + width - 5) * 4 + j] = v[joint + j];
         vertices[dst + width - 4 + j] = v[joint + 4 + j];
       }
     }
-    return { ...data, vertices, stride: width, paint };
+    return { ...data, vertices, stride: width, ...(paint && { paint }), ...(rigid && { rigid }) };
   }
 
   function skinBuffers(mesh) {

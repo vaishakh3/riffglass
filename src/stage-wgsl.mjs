@@ -1,6 +1,6 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, rigid = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
   medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, linearDisplay = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
@@ -57,7 +57,8 @@ struct Corner {
   @location(9) origin: vec3f,
   @location(10) yawScale: vec3f,
   @location(11) spin: vec4f,
-  ${skinned ? `@location(12) joints: ${compact ? 'vec4u' : 'vec4f'}, @location(13) weights: vec4f, @location(14) base: f32,` : ''}
+  ${skinned && !rigid ? `@location(12) joints: ${compact ? 'vec4u' : 'vec4f'}, @location(13) weights: vec4f,` : ''}
+  ${skinned ? '@location(14) base: f32,' : ''}
 }
 ${skinned ? `
 // Each mat3x4 holds three affine rows. A row vector on the left
@@ -88,14 +89,14 @@ fn deform(c: Corner) -> Corner {
   v.normal = changedAxis(c.normal, shift[1].xyz);
   ${tangentData ? 'v.tangent = vec4f(changedAxis(c.tangent.xyz, shift[2].xyz), c.tangent.w);' : ''}`
   : 'let base = u32(c.base) - 1u;'}
-  let j = vec4u(c.joints) + vec4u(base);
+  ${rigid ? '' : `let j = vec4u(c.joints) + vec4u(base);
   var w = palette[j.x] * c.weights.x;
   w += palette[j.y] * c.weights.y;
   w += palette[j.z] * c.weights.z;
   w += palette[j.w] * c.weights.w;
   v.position = vec4f(v.position, 1.0) * w;
   v.normal = direction(w, v.normal);
-  ${tangentData ? 'v.tangent = vec4f(direction(w, v.tangent.xyz), c.tangent.w);' : ''}
+  ${tangentData ? 'v.tangent = vec4f(direction(w, v.tangent.xyz), c.tangent.w);' : ''}`}
   return v;
 }
 ` : ''}

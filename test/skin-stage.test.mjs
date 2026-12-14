@@ -174,6 +174,13 @@ for (const backend of ['webgl', 'webgpu']) {
     if (!page) return;
     const get = study(), meshes = [];
     const frames = [0.02, 0.54, 0.54, 0.97, 0.02].map(time => get(time, 'cast'));
+    // Drop all skeletons while keeping the same target, then restore
+    // the ensemble. Both the forward and shadow programs must follow.
+    for (const i of [0, 1, 1]) {
+      const frame = frames[i];
+      frames.push({ ...frame, objects: [frame.objects[2], frame.objects[4]] });
+    }
+    frames.push(frames[0]);
     const scenes = frames.map(({ objects, ...scene }) => ({ ...scene, objects: objects.map(object => {
       const { morph, actor, position, yaw, scale, instance } = object;
       const mesh = actor?.drawPose.geometry ?? morph?.rest ?? object.mesh;
@@ -212,7 +219,17 @@ for (const backend of ['webgl', 'webgpu']) {
     assert.equal(results[1].png, results[2].png);
     assert.equal(results[0].png, results[4].png);
     assert.notEqual(results[0].png, results[3].png);
-    for (const i of [0, 1, 3]) check(t, Buffer.from(results[i].png, 'base64'), frames[i]);
+    assert.equal(a.joints, 9);
+    const [start, changed, same] = results.slice(5).map(result => result.stats);
+    assert.equal(start.joints, 0);
+    assert.equal(start.morphPoses, 1);
+    assert.equal(changed.jointBytes, 48);
+    assert.equal(changed.morphBytes + changed.geometryBytes + same.jointBytes, 0);
+    assert.equal(same.reusedShadowMaps, 2);
+    assert.notEqual(results[5].png, results[6].png);
+    assert.equal(results[6].png, results[7].png);
+    assert.equal(results[0].png, results[8].png);
+    for (const i of [0, 1, 3, 5, 6]) check(t, Buffer.from(results[i].png, 'base64'), frames[i]);
   });
 
   test(backend + ' skins simultaneous actions in one instanced draw and keeps both shadow passes current', { skip: !chrome, timeout: 120000 }, async t => {

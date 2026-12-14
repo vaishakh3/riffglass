@@ -151,3 +151,19 @@ test('depth probes follow the same shapes before joint and instance rotations', 
     }
   }
 });
+
+test('a shape-only draw omits the joint attributes and uploads one weight record per distinct change', () => {
+  const { sample } = study(), pack = graphics.stageSkins();
+  const at = time => sample(time).objects[3];
+  const batch = [at(0.1), at(0.4), at(0.7), at(0.1)];
+  const frame = pack(batch);
+  const buffers = graphics.skinBuffers(frame.objects[0].mesh);
+  assert.ok(buffers.rigid && buffers.paint);
+  assert.equal(buffers.stride, 6);
+  assert.deepEqual([frame.joints, frame.actors, frame.poses], [0, 4, 3]);
+  assert.equal(frame.objects[3].jointBase, frame.objects[0].jointBase);
+  assert.equal(frame.bytes - frame.morphs.morphBytes, 3 * 48);
+  assert.equal(pack(batch).bytes, 0);
+  assert.equal(pack([at(0.1), at(0.45), at(0.7)]).bytes, 48);
+  assert.equal(pack([at(0.15), at(0.55), at(0.8)]).bytes, 144);
+});

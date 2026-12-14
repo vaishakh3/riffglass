@@ -82,7 +82,7 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
           }
         }
       },
-    }));
+    }), rigid);
     const table = deltas.slice(0, data.vertices.length / data.stride * stride);
     if (!table.every(Number.isFinite)) throw new Error('A shape offset is outside the renderer range.');
     const drawMesh = Object.defineProperty(geometry.slice(), 'skinBuffers', { value: { ...data, morphed: true } });
@@ -159,7 +159,10 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         }
         header[8] = entry.offset;
         header[9] = info.names.length;
-        pose = { header, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
+        // A shape without a rig uses the identity only to bound it on
+        // the CPU. It has no joint attributes or joint rows on the GPU.
+        header[10] = motion ? 0 : 1;
+        pose = { header, rigid: !motion, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
           rows: motion ? skinRows(motion) : identity };
         matches.set(id, pose);
       }
