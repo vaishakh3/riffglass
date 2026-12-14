@@ -193,6 +193,8 @@ test('a packaged game carries how to make a tone or tune, not its samples', t =>
   }
   assert.ok(page.includes('"wave":"square"'));
   assert.doesNotMatch(page, /function (?:createLighting|createGraphics|createStageRenderer|createShapeMotion|skyReflectance|loftGeometry|waveMesh|bakePattern|createCollision3d|createTimeline|timeline)\(/);
+  assert.doesNotMatch(page, /function (?:openImages|openGameAssets|assetBytes)\(/);
+  t.diagnostic(`Jukebox uses ${page.length} characters`);
   assert.ok(page.length < 330_000, `the page is ${page.length} characters`);
 });
 

@@ -285,13 +285,16 @@ export function createWebPackage(read, core, deflate) {
     const escape = string => string.replaceAll('<', '\\u003c');
     const packed = packGameAssets(core, textures, meshes, deflate);
     const assets = 'textures, models';
-    const withAssets = start => `(async () => {
-  const synthesizeSound = ${synthesizeSound};
-  const assetBytes = ${assetBytes};
+    const open = meshes.size || packed.images.length
+      ? `const assetBytes = ${assetBytes};
   const openImages = ${openImages};
   ${meshes.size ? `const { textures, models } = await (${openGameAssets})(${escape(JSON.stringify(packed))}, ${JSON.stringify(core.mapNames)});`
     : `const images = await openImages(${escape(JSON.stringify(packed.images))});
-  const textures = ${escape(JSON.stringify(packed.named))}.map(([key, slot]) => [key, images[slot]]), models = [];`}
+  const textures = ${escape(JSON.stringify(packed.named))}.map(([key, slot]) => [key, images[slot]]), models = [];`}`
+      : 'const textures = [], models = [];';
+    const withAssets = start => `(async () => {
+  const synthesizeSound = ${synthesizeSound};
+  ${open}
   ${start}
 })();`;
     const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
