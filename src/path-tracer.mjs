@@ -25,6 +25,7 @@ function integrator(scene, tools, forward, sequence, total) {
   const index = rayScene(scene.objects, tools.faces, geometry, tools.accelerate);
   const { cast, instances } = index;
   const panes = instances.some(({ mesh }) => mesh.parts.some(part => part.opacity < 1));
+  const selective = instances.some(({ mesh }) => mesh.parts.some(part => part.noShadow));
   const glass = instances.some(({ mesh }) => mesh.parts.some(part => part.material?.glass));
   const { rays } = tools.shader;
   const ambient = environment(rays, light);
@@ -36,14 +37,14 @@ function integrator(scene, tools, forward, sequence, total) {
 
   // A stochastic cover test lets the same opacity affect camera, indirect
   // and shadow rays without an exponential tree of reflected paths.
-  function intersect(origin, direction, near, far, out) {
-    if (!panes) return cast(origin, direction, near, far, out);
+  function intersect(origin, direction, near, far, out, directLight = false) {
+    if (!panes && !(selective && directLight)) return cast(origin, direction, near, far, out);
     const record = out ?? blockers;
     while (near < far) {
       const distance = cast(origin, direction, near, far, record);
       if (distance >= far) return far;
-      const opacity = record.instance.mesh.parts[record.triangle].opacity;
-      if (opacity === undefined || sequence.extra(extra++) < opacity) return distance;
+      const part = record.instance.mesh.parts[record.triangle];
+      if (!(directLight && part.noShadow) && (part.opacity === undefined || sequence.extra(extra++) < part.opacity)) return distance;
       near = distance + margin(origin);
     }
     return far;
@@ -53,7 +54,7 @@ function integrator(scene, tools, forward, sequence, total) {
   // reflected path through glass. Reserve straight-through connections for
   // delta sources, which cannot be found by that estimator.
   function passing(p, direction, near, far, incoming, media) {
-    const distance = intersect(p, direction, near, far, blockers);
+    const distance = intersect(p, direction, near, far, blockers, true);
     if (distance === far && !media?.length) return incoming;
     const flux = incoming.slice();
     const stack = media?.slice() ?? [];
@@ -66,7 +67,7 @@ function integrator(scene, tools, forward, sequence, total) {
       const s = materialAt(blockers, eye, tools);
       shadowBoundary(s, blockers.front, direction, stack, flux);
       last = at;
-      at = intersect(p, direction, last + near, far, blockers);
+      at = intersect(p, direction, last + near, far, blockers, true);
     }
   }
 
@@ -80,7 +81,7 @@ function integrator(scene, tools, forward, sequence, total) {
     if (glass && (pdf === undefined || sunlight) && !(focus && sunlight)) {
       radiance = passing(p, direction, epsilon, far, radiance, media);
       if (!radiance) return;
-    } else if (intersect(p, direction, epsilon, far) < far) return;
+    } else if (intersect(p, direction, epsilon, far, undefined, pdf === undefined || sunlight) < far) return;
     if (sunlight && rays.water) radiance = rays.water.sunlight(radiance, p);
     if (pdf !== undefined) gain *= weight(pdf, f[3]) / pdf;
     accumulate(result, throughput, radiance, f, gain);

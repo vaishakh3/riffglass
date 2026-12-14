@@ -482,7 +482,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const group = device.createBindGroup({ layout, entries });
     return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, linearFilter, isotropic, glass: Boolean(glass),
-      coated: Boolean(range.clearcoat),
+      coated: Boolean(range.clearcoat), noShadow: range.noShadow,
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
@@ -501,7 +501,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
     const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * (compact ? 544 : 496) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
-    const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
+    const result = { id: ++serial, bytes, ranges, solid: data.solid, shadowSolid: data.shadowSolid ?? data.solid, panes: ranges.filter(range => range.pane),
       shape: { textured, tangentData, channelData, skinned, compact,
         dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
         matte: !mesh.some(part => part.material),
@@ -645,12 +645,12 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     pass.setBindGroup(0, depthGroups[i]);
     stats.shadowPasses++;
     for (const { entry, casters } of groups.values()) {
-      if (!entry.solid) continue;
+      if (!entry.shadowSolid) continue;
       pass.setPipeline(pipeline(entry, undefined, light, kind));
       bindMesh(pass, entry, casters);
-      pass.drawIndexed(entry.solid, casters.count);
+      pass.drawIndexed(entry.shadowSolid, casters.count);
       stats.shadowDraws++;
-      stats.shadowTriangles += casters.count * entry.solid / 3;
+      stats.shadowTriangles += casters.count * entry.shadowSolid / 3;
     }
     pass.end();
     if (maps.veiled) {
@@ -662,6 +662,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         if (!entry.panes.length) continue;
         bindMesh(filter, entry, casters);
         for (const range of entry.panes) {
+          if (range.noShadow) continue;
           filter.setPipeline(pipeline(entry, range, light, kind));
           filter.setBindGroup(1, range.group);
           filter.drawIndexed(range.count, casters.count, range.offset);
@@ -759,7 +760,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         groups.set(object.mesh, group);
       }
       if (group.entry.panes.length) {
-        if (casting) veiled = true;
+        if (casting && group.entry.panes.some(range => !range.noShadow)) veiled = true;
         if (visible) {
           glass ||= Boolean(!capture && light && group.entry.panes.some(range => range.glass));
           const ahead = object.position.reduce((sum, x, i) => sum + (x - view.eye[i]) * axes.forward[i], 0);

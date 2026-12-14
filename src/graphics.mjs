@@ -1425,20 +1425,24 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const tangentData = textured && mesh.some(part => part.normalMap && part.tangents);
     const channelData = textured && mesh.some(part => part.placements);
     const stride = (textured ? 17 : 15) + (tangentData ? 4 : 0) + (channelData ? 8 : 0) + (skinned ? 8 : 0);
-    // Solid parts come first, so that one draw of the first `solid` indices leaves the see-through ones out.
-    let solid = 0;
-    for (const part of [...mesh.filter(part => !pane(part)), ...mesh.filter(pane)]) {
+    // Keep each opaque pass to one index span. Casters are a prefix of the
+    // solid parts. Panes retain their order and their individual shadow flags.
+    let solid = 0, shadowSolid = 0;
+    const opaque = mesh.filter(part => !pane(part));
+    if (opaque.some(part => part.noShadow)) opaque.sort((a, b) => Number(!!a.noShadow) - Number(!!b.noShadow));
+    for (const part of [...opaque, ...mesh.filter(pane)]) {
       let range = ranges.at(-1);
       const strength = part.normalMap ? part.normalScale : 0;
       const { clearcoat, clearcoatRoughness, glass } = part.material ?? {};
       const opacity = part.opacity ?? (glass ? 1 : undefined);
-      if (!range || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
+      if (!range || (opacity && range.noShadow !== part.noShadow) || range.fields !== part.fields || range.placements !== part.placements || range.clearcoat !== clearcoat || range.clearcoatRoughness !== clearcoatRoughness
         || range.glass !== glass || (glass && range.shadowOpacity !== shadowOpacity(part)) || range.opacity !== opacity || range.texture?.id !== part.texture?.id || range.normalMap?.id !== part.normalMap?.id || range.normalScale !== strength || range.normalRepeat !== part.normalRepeat
         || range.surfaceMap?.id !== part.surfaceMap?.id || range.glowMap?.id !== part.glowMap?.id || range.shadeMap?.id !== part.shadeMap?.id || range.filter?.taps !== part.filter?.taps || range.filter?.linear !== part.filter?.linear
         || range.soft !== Boolean(part.soft) || String(range.repeat) !== String(part.repeat) || range.mirror?.ripple !== part.mirror?.ripple || range.mirror?.clear !== part.mirror?.clear || range.mirror?.drift?.speed !== part.mirror?.drift?.speed || range.mirror?.drift?.glitter !== part.mirror?.drift?.glitter) {
         range = { offset: indices.length, count: 0, fields: part.fields, placements: part.placements, clearcoat, clearcoatRoughness, texture: part.texture, normalMap: part.normalMap, normalScale: strength, normalRepeat: part.normalRepeat, surfaceMap: part.surfaceMap, glowMap: part.glowMap, shadeMap: part.shadeMap, soft: Boolean(part.soft), filter: part.filter, repeat: part.repeat, mirror: part.mirror };
         ranges.push(range);
         range.opacity = opacity;
+        if (opacity && part.noShadow) range.noShadow = true;
         if (glass) Object.assign(range, { glass, shadowOpacity: shadowOpacity(part) });
       }
       let faceIndex = 0;
@@ -1465,12 +1469,15 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         for (let index = 1; index < face.points.length - 1; index++) indices.push(start, start + index, start + index + 1);
       }
       range.count = indices.length - range.offset;
-      if (!opacity) solid = indices.length;
+      if (!opacity) {
+        solid = indices.length;
+        if (!part.noShadow) shadowSolid = solid;
+      }
     }
     const packed = Float32Array.from(vertices);
     const order = Uint32Array.from(indices);
     return { vertices: indexed ? shareCorners(packed, order, stride) : packed, indices: order, ranges, stride, textured,
-      ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid };
+      ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid, ...(shadowSolid !== solid && { shadowSolid }) };
   }
 
   // A single material often covers an entire character. Store constant
@@ -2390,7 +2397,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       for (const object of scene.objects) {
         const sine = Math.sin(object.yaw * Math.PI / 180);
         const cosine = Math.cos(object.yaw * Math.PI / 180);
-        for (const part of object.mesh) for (const face of faces(part)) {
+        for (const part of object.mesh) for (const face of part.noShadow ? [] : faces(part)) {
           const corners = face.points.map(([x, y, z]) => place([
             (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],
             (z * cosine - x * sine) * object.scale + object.position[2]]));
@@ -2492,7 +2499,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     for (const object of scene.objects) {
       const sine = Math.sin(object.yaw * Math.PI / 180);
       const cosine = Math.cos(object.yaw * Math.PI / 180);
-      for (const part of object.mesh) for (const face of faces(part)) {
+      for (const part of object.mesh) for (const face of part.noShadow ? [] : faces(part)) {
         if (pane(part) && !veil) veil = { depths: new Float32Array(size * size).fill(1), passes: new Float32Array(size * size).fill(1) };
         const points = face.points.map(([x, y, z]) => seen([
           (x * cosine + z * sine) * object.scale + object.position[0], y * object.scale + object.position[1],

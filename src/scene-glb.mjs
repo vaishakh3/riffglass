@@ -65,6 +65,7 @@ function graphForGlb(scene, width, height, animated = false) {
       const shapes = animated && !object.playback ? [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))] : [];
       models.push({ name: object.id, mesh, shapes, rigged: Boolean(object.playback),
         ...(spatial && { rotation, position: object.position, scale: object.scale }) });
+      if (mesh.some(part => part.noShadow)) omitted.add('shadow settings');
       if (mesh.some(part => part.mirror)) omitted.add('mirror and water shading');
     }
     const index = seen.get(identity);

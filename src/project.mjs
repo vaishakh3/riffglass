@@ -294,6 +294,7 @@ function validWater({ waves, walls, mirror, skin, normalMap }) {
 function validParts(parts, textures) {
   return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
+    (part.noShadow === undefined || part.noShadow === true) &&
     (part.fields === undefined || part.material && core.fieldTools.valid(part.fields)) &&
     validWater(part) && (part.texture === undefined || textures.has(part.texture)) &&
     (part.surfaceMap === undefined || textures.has(part.surfaceMap) && part.material) && (part.glowMap === undefined || textures.has(part.glowMap) && part.material) && (part.shadeMap === undefined || textures.has(part.shadeMap)) &&

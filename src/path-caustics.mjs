@@ -92,8 +92,8 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin,
   if (!photons || !light.sunStrength) return;
   const sun = light.toSun;
   function projected(instance, triangle) {
-    const glass = instance.mesh.parts[triangle].material?.glass;
-    if (!glass) return 0;
+    const part = instance.mesh.parts[triangle], glass = part.material?.glass;
+    if (!glass || part.noShadow) return 0;
     const vector = areaVector(instance, triangle);
     const area = dot(vector, sun);
     const bound = disk ? length(vector) * disk.edge : 0;
@@ -111,14 +111,14 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin,
   const sequence = { extra, band: () => ({ channel: (path + seed) % 3, gain: 3 }) };
   const hit = {};
   let lane;
-  function nextHit(p, direction) {
+  function nextHit(p, direction, direct = false) {
     const step = margin(p);
     let near = step;
     for (;;) {
       const dist = cast(p, direction, near, Infinity, hit);
       if (!Number.isFinite(dist)) return Infinity;
-      const opacity = hit.instance.mesh.parts[hit.triangle].opacity;
-      if (!opacity || extra(lane++) < opacity) return dist;
+      const part = hit.instance.mesh.parts[hit.triangle];
+      if (!(direct && part.noShadow) && (!part.opacity || extra(lane++) < part.opacity)) return dist;
       near = dist + step;
     }
   }
@@ -131,7 +131,7 @@ export function caustics({ light, tracing }, { instances, cast }, tools, margin,
     const source = disk ? disk.sample(extra(lane++), extra(lane++)) : sun;
     const facing = dot(areaVector(instance, triangle), source);
     if (facing <= 0 && instance.mesh.parts[triangle].material.glass.thickness) return;
-    if (nextHit(p, source) !== Infinity) return;
+    if (nextHit(p, source, true) !== Infinity) return;
     const opacity = instance.mesh.parts[triangle].opacity;
     if (opacity && extra(lane++) >= opacity) return;
     let direction = disk ? scale(source, -1) : incoming;

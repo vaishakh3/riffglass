@@ -2668,6 +2668,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           return target.map(part => ({ ...part, fields, color: '#ffffff',
             material: part.material ?? { metallic: 0, roughness: 0.8, emissive: '#000000' } }));
         }
+        case 'castsShadow':
+          return target.map(({ noShadow, ...part }) => a ? part : { ...part, noShadow: true });
         case 'paint': {
           const color = meshColor(a, node.loc);
           return target.map(part => ({ ...part, color }));

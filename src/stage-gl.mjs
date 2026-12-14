@@ -1503,7 +1503,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     pointInstances({ instances, skinned }, 0, true);
-    const result = { vao, vertices, index, instances, ranges, solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
+    const result = { vao, vertices, index, instances, ranges, solid: data.shadowSolid ?? solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
       dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
       material: mesh.some(part => part.material), normals: skinned || mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
@@ -1665,7 +1665,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       batches.push([batch, poses.length, poses]);
       batchOf.set(mesh, batches.at(-1));
     }
-    const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
+    const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
     const used = { water: Boolean(light?.water), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
@@ -1747,7 +1747,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       for (const [{ vao, ranges }, count] of shadowBatches) {
         gl.bindVertexArray(vao);
         for (const range of ranges) {
-          if (!range.opacity) continue;
+          if (!range.opacity || range.noShadow) continue;
           gl.uniform1f(names.pass, 1 - (range.shadowOpacity ?? range.opacity));
           gl.drawElementsInstanced(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.offset * 4, count);
           shadowTriangles += count * range.count / 3;
