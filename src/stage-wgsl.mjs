@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, morphAxes = 0, morphGroups = 0, rigid = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', air = '', horizon = '', panelProgram = '', filmProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, linearDisplay = false, compactColor = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
 @group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
@@ -42,6 +42,7 @@ struct Frame {
   sea: vec4f, swell: vec4f, shaft: vec4f,
   panels: array<vec4f, 16>,
   mirrorPlane: vec4f,
+  mistColor: vec4f, mistLayer: vec4f, mistSky: vec4f,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -464,7 +465,7 @@ fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f 
   ${compactColor ? `// A single sample at or above 4 saturates even an otherwise dark
   // pixel. Preserve that headroom and give shadows more precision.
   return vec4f(sqrt(saturate(code * 0.25)), 1.0);` :
-    `return vec4f(code, ${capture ? '1.0 - material.finish.z' : 'material.finish.y'});`}
+    `return vec4f(code, ${horizon ? '1.0' : capture ? '1.0 - material.finish.z' : 'material.finish.y'});`}
 }
 `;
   const project = `
@@ -615,7 +616,7 @@ fn lampLayer(lamp: Lamp, delta: vec3f) -> i32 {
 // A perspective plane has constant slope in reciprocal distance. Use
 // two steps on each side to distinguish its slope from a discontinuity.
 // This is the same nine-cell test as the WebGL and software paths.
-fn lampEdge(cell: vec2i, size: i32, reference: f32, face: i32) -> f32 {
+fn lampEdge(cell: vec2i, size: i32, reference: f32, face: i32, volume: bool) -> f32 {
   var stored: array<f32, 49>;
   let last = vec2i(size - 1);
   for (var y = 0; y < 7; y++) {
@@ -631,6 +632,7 @@ fn lampEdge(cell: vec2i, size: i32, reference: f32, face: i32) -> f32 {
       if (any(at < vec2i(0)) || any(at > last)) { open += 1.0; continue; }
       let i = (y + 3) * 7 + x + 3;
       let here = stored[i];
+      if (volume) { open += select(0.0, 1.0, 1.0 / reference >= here); continue; }
       let left = min(abs(stored[i-1] - here), abs(stored[i-2] - stored[i-1]));
       let right = min(abs(stored[i+1] - here), abs(stored[i+2] - stored[i+1]));
       let bottom = min(abs(stored[i-7] - here), abs(stored[i-14] - stored[i-7]));
@@ -641,7 +643,7 @@ fn lampEdge(cell: vec2i, size: i32, reference: f32, face: i32) -> f32 {
   }
   return open / 9.0;
 }
-fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
+fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f, volume: bool) -> f32 {
   if (lamp.toward.w <= 0.0) { return 1.0; }
   let delta = point - lamp.at.xyz;
   let face = lampLayer(lamp, delta);
@@ -656,15 +658,17 @@ fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f) -> f32 {
   if (along <= reach * 0.001) { return 1.0; }
   let plane = vec2f(dot(offset, view.right.xyz), dot(offset, view.up.xyz)) / (along * spread);
   let cell = floor((plane * 0.5 + 0.5) * size);
-  let reference = along / reach * (1.0 - 1.0 / size);
+  let reference = along / reach * select(1.0 - 1.0 / size, 1.0, volume);
   let inside = all(cell >= vec2f(1.0)) && all(cell < vec2f(size - 1.0));
   var open = 1.0;
-  if (!inside || nine(lampDepth, cell, size, reference, face) <= 0.999) {
+  if (volume && inside) {
+    open = nine(lampDepth, cell, size, reference, face);
+  } else if (!inside || nine(lampDepth, cell, size, reference, face) <= 0.999) {
     if (inside && nine(lampDepth, cell, size, reference * 0.95, face) < 0.001) { return 1.0 - lamp.toward.w; }
-    open = lampEdge(vec2i(cell), i32(size), reference, face);
+    open = lampEdge(vec2i(cell), i32(size), reference, face, volume);
   }
   ${filtered ? `if (open > 0.0) {
-    open *= shadeThrough(lampScreens, lampPass, vec2i(cell), i32(size), along / reach * (1.0 - 2.0 / size), face);
+    open *= shadeThrough(lampScreens, lampPass, vec2i(cell), i32(size), along / reach * select(1.0 - 2.0 / size, 1.0, volume), face);
   }` : ''}
   return 1.0 - lamp.toward.w * (1.0 - open);
 }
@@ -684,22 +688,22 @@ fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell:
   }
   return open / 9.0;
 }
-fn through(point: vec3f, n: vec3f) -> f32 {
+fn through(point: vec3f, n: vec3f, volume: bool) -> f32 {
   let size = frame.lightX.w;
   for (var i = 0; i < i32(frame.lightY.w); i++) {
     let area = frame.area[i];
     let delta = point + n * (area.w / size * 0.5) - area.xyz;
     let cell = floor((vec2f(dot(delta, frame.lightX.xyz), dot(delta, frame.lightY.xyz)) / area.w * 0.5 + 0.5) * size);
     if (i + 1 < i32(frame.lightY.w) && (any(cell < vec2f(1.0)) || any(cell >= vec2f(size - 1.0)))) { continue; }
-    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - 2.0 * area.w / frame.deep[i] / size;
+    let reference = 0.5 - dot(delta, frame.toSun.xyz) / frame.deep[i] * 0.5 - select(2.0 * area.w / frame.deep[i] / size, 0.0, volume);
     return shadeThrough(veilDepth, veilPass, vec2i(cell), i32(size), reference, i);
   }
   return 1.0;
 }
-fn shadow(point: vec3f, n: vec3f) -> f32 {
+fn shadow(point: vec3f, n: vec3f, volume: bool) -> f32 {
   let size = frame.lightX.w;
   let facing = abs(dot(n, frame.toSun.xyz));
-  let steep = 1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6));
+  let steep = select(1.0 + 1.5 * min(10.0, sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 1e-6)), 0.0, volume);
   for (var i = 0; i < i32(frame.lightY.w); i++) {
     let area = frame.area[i];
     let delta = point + n * (area.w / size * 4.0) - area.xyz;
@@ -804,6 +808,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   return fall * f * f * (3.0 - 2.0 * f);
 }
 
+${air}
+${horizon ? screen.replace('fn vs(', 'fn skyVS(') + horizon : ''}
 @fragment fn fs(v: Varying${doubleSided ? ', @builtin(front_facing) showingFront: bool' : ''}) -> @location(0) vec4f {
   let side = ${doubleSided ? 'select(-1.0, 1.0, showingFront)' : '1.0'};
   let tex = ${paint ? colorSample(0, 'v.uv') : 'vec3f(1.0)'};
@@ -852,7 +858,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (dot(geometric, geometric) > 0.0) { normal = normalize(geometric) * select(1.0, -1.0, dot(geometric, normal) < 0.0); }`}
   let edge = dot(normal, toSun);
   if (edge > 0.0 && (facing > 0.0 || (coat > 0.0 && outer > 0.0))) {
-    sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal)${filtered ? ' * through(v.covered, normal)' : ''});
+    sunlit = 1.0 - frame.toSun.w * min(1.0, edge * 5.0) * (1.0 - shadow(v.covered, normal, false)${filtered ? ' * through(v.covered, normal, false)' : ''});
   }` : ''}
   ${clip}
   ${capture === 'below' ? 'sunlit *= lensLight(v.point, toSun);' : ''}
@@ -923,7 +929,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let front = dot(axis, toward);
     let share = attending(lamp, toward, lengthToLamp);
     if (share <= 0.0 || (cosine <= 0.0 && (coat <= 0.0 || front <= 0.0))) { continue; }
-    let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis * side)' : ''};
+    let light = lamp.energy.rgb * share${localShadows ? ' * lampOpen(lamp, v.covered, v.axis * side, false)' : ''};
     if (cosine > 0.0) {
       if (isMatte) { result += albedo * light * cosine; }
       else { result += direct(n, toEye, toward, cosine, view, rough, dull, base, regain, filmSpec) * light * cosine; }
@@ -938,6 +944,9 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
   }
   ${medium ? 'result = waterSight(result, sampleAt, sightLine, select(rayDepth, length(frame.eye.xyz - sampleAt), frame.eye.w > 0.0));' : ''}
+  ${air ? `let airLength = select(v.depth, length(frame.eye.xyz - v.point), frame.eye.w > 0.0);
+  let airOrigin = select(v.point - frame.forward.xyz * v.depth, frame.eye.xyz, frame.eye.w > 0.0);
+  result = scatterAir(result, airOrigin, -toEye, airLength, v.projected.xy);` : ''}
   let color = outputColor(result, v.depth${mirror ? ', beyond.rgb' : ''});
   ${capture === 'below' ? `let distanceToSurface = max(0.0, frame.water.x - v.point.y) / max(abs(toEye.y), 0.05);
   let left = exp(-distanceToSurface / frame.water.y);

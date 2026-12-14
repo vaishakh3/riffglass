@@ -33,6 +33,7 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | Materials | Opaque and translucent matte and metallic-roughness surfaces, emission, clear coat, tinted glass with roughness and dispersion, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
 | Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight local lights. Four spots and two point lights may cast shadows. Four rectangular lights support glossy and diffuse reflections without shadows |
 | Water | A reflected camera, moving normal layers, Snell refraction, tinted depth falloff and focused lighting below waves |
+| Atmosphere | [Height-dependent mist](mist.md), sun shafts, point and spot lights, colored sky and ground, translucent blockers |
 | Output | Fog and haze, exposure, HDR bloom, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 
 A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.

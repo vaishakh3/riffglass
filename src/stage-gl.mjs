@@ -376,7 +376,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       return sum / 9.0;
     }
     // Mirrors the veil in shadowMap() in graphics.mjs: the finest map that has all nine cells answers.
-    float sunThrough(vec3 point, vec3 normal) {
+    float sunThrough(vec3 point, vec3 normal, bool volume) {
       int size = int(shadowSize);
       for (int map = 0; map < 3; map++) {
         if (map == 0 && !focused || map == 1 && !surrounded) continue;
@@ -385,22 +385,22 @@ ${conversions}    // The even share of the nine texels around one, in four looku
         vec3 offset = point + normal * (shape.x / shadowSize * 0.5) - center;
         ivec2 cell = ivec2(floor((vec2(dot(offset, shadowRight), dot(offset, shadowUp)) / shape.x * 0.5 + 0.5) * shadowSize));
         if (map < 2 && (any(lessThan(cell, ivec2(1))) || any(greaterThanEqual(cell, ivec2(size - 1))))) continue;
-        float reference = 0.5 - dot(offset, toSun) / shape.y * 0.5 - 2.0 * shape.x / shape.y / shadowSize;
+        float reference = 0.5 - dot(offset, toSun) / shape.y * 0.5 - (volume ? 0.0 : 2.0 * shape.x / shape.y / shadowSize);
         return veilNine(sunVeil, ivec2(map == 2 ? 0 : (map + 1) * size, 0), cell, size, reference);
       }
       return 1.0;
     }
     float wholeSun(vec2 base, float reference);
-    float sunSolid(vec3 point, vec3 normal);
+    float sunSolid(vec3 point, vec3 normal, bool volume);
     float sunShare(vec3 point, vec3 normal) {
-      float open = sunSolid(point, normal);
+      float open = sunSolid(point, normal, false);
       // A see-through surface takes solid shadows only: its own veil would mark it.
-      return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 && optical.x == 0.0 ? open * sunThrough(point, normal) : open;
+      return (veiled & 1) != 0 && open > 0.0 && opacity == 1.0 && optical.x == 0.0 ? open * sunThrough(point, normal, false) : open;
     }
-    float sunSolid(vec3 point, vec3 normal) {
+    float sunSolid(vec3 point, vec3 normal, bool volume) {
       // As in shadowMap(): the allowance grows with the surface's slope to the sun, up to 10 to 1.
       float facing = abs(dot(normal, toSun));
-      float steep = 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(facing, 1e-6));
+      float steep = volume ? 0.0 : 1.0 + 1.5 * min(10.0, sqrt(1.0 - min(1.0, facing * facing)) / max(facing, 1e-6));
       // A finer map's shape is its radius and depth range; the finest that has all nine texels answers.
       if (focused) {
         vec3 offset = point + normal * (focusShape.x / shadowSize * 4.0) - focusCenter;
@@ -451,10 +451,10 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       return skyAt(normalize(mix(ray, n, alpha * alpha)), shineLevel(roughness));
     }
     // Mirrors spotShadowMap() in graphics.mjs: how much of lamp i's light is left at a point after the spot's shadows.
-    float spotSolid(int i, vec3 point, vec3 normal);
-    float spotOpen(int i, vec3 point, vec3 normal) {
-      float left = spotSolid(i, point, normal);
-      if ((veiled & 2) == 0 || opacity < 1.0 || optical.x > 0.0) return left;
+    float spotSolid(int i, vec3 point, vec3 normal, bool volume);
+    float spotOpen(int i, vec3 point, vec3 normal, bool volume) {
+      float left = spotSolid(i, point, normal, volume);
+      if ((veiled & 2) == 0 || (!volume && (opacity < 1.0 || optical.x > 0.0))) return left;
       int slot = spotSlot(i, point);
       if (slot < 0) return left;
       vec4 shape = spotShape[slot];
@@ -470,10 +470,10 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       int size = int(shape.z);
       int grid = max(spotGrid, 1);
       ivec2 cell = ivec2(floor((vec2(dot(offset, spotRight[slot]), dot(offset, spotUp[slot])) / (along * shape.x) * 0.5 + 0.5) * shape.z));
-      float through = veilNine(spotVeil, ivec2(slot % grid, slot / grid) * size, cell, size, along / shape.y * (1.0 - 2.0 / shape.z));
+      float through = veilNine(spotVeil, ivec2(slot % grid, slot / grid) * size, cell, size, along / shape.y * (volume ? 1.0 : 1.0 - 2.0 / shape.z));
       return 1.0 - shape.w * (1.0 - open * through);
     }
-    float spotSolid(int i, vec3 point, vec3 normal) {
+    float spotSolid(int i, vec3 point, vec3 normal, bool volume) {
       int slot = spotSlot(i, point);
       if (slot < 0) return 1.0;
       vec4 shape = spotShape[slot];
@@ -485,11 +485,12 @@ ${conversions}    // The even share of the nine texels around one, in four looku
       float along = dot(offset, spotToward[slot]);
       if (along <= near) return 1.0;
       vec2 base = floor((vec2(dot(offset, spotRight[slot]), dot(offset, spotUp[slot])) / (along * shape.x) * 0.5 + 0.5) * size);
-      float reference = along / shape.y * (1.0 - 1.0 / size);
+      float reference = along / shape.y * (volume ? 1.0 : 1.0 - 1.0 / size);
       int grid = max(spotGrid, 1);
       vec2 corner = vec2(slot % grid, slot / grid) * size;
       // Where all nine cells are behind the point, as the card's own comparison finds them, nothing more is needed.
       bool inside = all(greaterThanEqual(base, vec2(1.0))) && all(lessThan(base, vec2(size - 1.0)));
+      if (volume && inside) return 1.0 - shape.w * (1.0 - nine(spotDepths, base + corner, size * float(grid), reference));
       if (inside && nine(spotDepths, base + corner, size * float(grid), reference) > 0.999) return 1.0;
       // And where all nine are nearer the light by a twentieth of the distance or more, they are another object's:
       // no join between faces stands that far in front of a point on it, unless seen from the light at under 2 degrees.
@@ -514,6 +515,7 @@ ${conversions}    // The even share of the nine texels around one, in four looku
           }
           int index = (dy + 3) * 7 + dx + 3;
           float here = stored[index];
+          if (volume) { open += float(1.0 / reference >= here); continue; }
           // As in graphics.mjs: a step counts on a side as far as the step after it agrees, and the steeper side's
           // step is the one that counts; that much in front is the same flat surface, seen at this cell's centre.
           float left = min(abs(stored[index - 1] - here), abs(stored[index - 2] - stored[index - 1]));
@@ -665,6 +667,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     // FILM_PROGRAM
     // PANEL_PROGRAM
+    // MIST_PROGRAM
     // WATER_PROGRAM
     void finishColor(vec3 result, vec3 through) {
       // A range that ends at 0 is haze: its start is the density.
@@ -921,7 +924,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         float reaching = lampShare(i, toLamp, distance);
         float outer = coat.x > 0.0 ? dot(plain, toLamp) : 0.0;
         if (reaching > 0.0 && (lampCosine > 0.0 || outer > 0.0)) {
-          float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal * side);
+          float open = spotGrid == 0 ? 1.0 : spotOpen(i, coveredPoint, faceNormal * side, false);
           if (lampCosine > 0.0) {
             vec3 lampLit = lampLight[i] * (reaching * open * lampCosine);
             if (matte) result += albedo * lampLit;
@@ -937,6 +940,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         result = result * (1.0 - coat.x * (0.04 + 0.96 * edge)) + coatLight * coat.x;
       }
       // WATER_SIGHT
+      // MIST_SIGHT
       finishColor(result, through);
       if (optical.x > 0.0) color.rgb = raw ? color.rgb + transmitted : toSRGB(toLinear(color.rgb) + transmitted);
       if (glassy == 3) {
@@ -1182,7 +1186,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const key = [lit, perspective, raw, tone, lamps, panels, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
     let variant = variants.get(key);
     if (!variant) {
-      const vertexLight = lit && !used.water && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
+      const vertexLight = lit && !used.water && !used.mist && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
         !used.doubleSided && !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
@@ -1265,7 +1269,18 @@ ${graphics.thinFilm.shader('glsl')}`);
           float rayDepth = dot(sampleAt - eye, forward);
           vec3 directSun = waterSun(sunLight, sampleAt, waterPixel * (perspective ? rayDepth : 1.0), plain, sightLine);`)
         .replace('// WATER_SIGHT', 'result = waterSight(result, sampleAt, sightLine, perspective ? length(eye - sampleAt) : rayDepth);');
-      variant = link(fixed(vertex), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned, used.morphed);
+      let corners = vertex;
+      if (used.mist) {
+        const air = graphics.mist;
+        slots = [...slots, ...air.names];
+        corners = corners.replace('void main() {', air.skyVertex);
+        shade = shade.replace('// MIST_PROGRAM', air.shader('glsl', shadowed, used.veils, lamps, spot))
+          .replace('void main() {', air.skyFragment)
+          .replace('// MIST_SIGHT', `float airLength = perspective ? length(worldPoint - eye) : viewDepth;
+            result = scatterAir(result, perspective ? eye : worldPoint - forward * airLength, -toEye, airLength,
+              vec2(gl_FragCoord.x, mistDisplay.y - gl_FragCoord.y));`);
+      }
+      variant = link(fixed(corners), fixed(shade), used.water ? [...slots, 'sea', 'swell', 'shaft', 'waterFrame', 'waterPixel'] : slots, used.skinned, used.morphed);
       gl.useProgram(variant[0]);
       if (panels) {
         const index = gl.getUniformBlockIndex(variant[0], 'PanelFit');
@@ -1851,7 +1866,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { water: Boolean(light?.water), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
+    const used = { water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
@@ -1877,6 +1892,7 @@ ${graphics.thinFilm.shader('glsl')}`);
       Boolean(sunFrame), !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
     if (light?.panels?.length) gl.uniform4fv(uniforms.panelSource, graphics.panels.uniforms(light.panels, graphics.linear));
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
+    if (used.mist) graphics.mist.bind(gl, uniforms, light, rgb(background).map(toLinear), graphics.linear);
     if (used.water) {
       const values = graphics.underwater.uniforms(light, scene.fieldTime, graphics.linear);
       gl.uniform3f(uniforms.waterFrame, canvas.width, canvas.height, left);
@@ -2253,7 +2269,10 @@ ${graphics.thinFilm.shader('glsl')}`);
       }
     }
     if (openFaces) drawSides();
-    if (light?.image?.shown && !glow && !capture) {
+    if (used.mist) {
+      graphics.mist.draw(gl, uniforms);
+      calls++;
+    } else if (light?.image?.shown && !glow && !capture) {
       // The shown sky image, at the farthest depth: only pixels that no solid surface covers are shaded.
       const [backdrop, names] = backdropPass();
       gl.useProgram(backdrop);

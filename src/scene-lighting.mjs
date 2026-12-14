@@ -62,6 +62,7 @@ export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel
       case 'underwater':
       case 'withFog':
       case 'withHaze':
+      case 'withMist':
       case 'withLamp':
       case 'withSpot':
       case 'withPanel':
@@ -175,6 +176,16 @@ export function createLighting({ zero, one, add, mul, asNumber, fault, makePanel
           if (!(Math.abs(g) <= 16)) fault('RG308', 'Water speed must be between -16 and 16.', node.loc);
           const water = { surface, visibility, scatter: c, caustics: d, shafts: e, scale, speed: g };
           return change({ water });
+        }
+        if (node.name === 'withMist') {
+          const [distance, level, fade] = [a, e, f].map(value => typeof value === 'number' ? value : asNumber(value));
+          if (!(distance >= 0.01 && distance <= 50_000)) fault('RG308', 'Mist distance must be between 0.01m and 50000m.', node.loc);
+          if (!colorPattern.test(b)) fault('RG308', 'Mist tint needs a six-digit hex color.', node.loc);
+          if (!(c >= -0.9 && c <= 0.9)) fault('RG308', 'Mist anisotropy must be between -0.9 and 0.9.', node.loc);
+          if (!Number.isInteger(d) || d < 1 || d > 64) fault('RG308', 'Mist needs 1–64 lighting steps.', node.loc);
+          if (!(Math.abs(level) <= 50_000)) fault('RG308', 'Mist level must be between -50000m and 50000m.', node.loc);
+          if (fade !== 0 && !(fade >= 0.01 && fade <= 50_000)) fault('RG308', 'Mist fade must be 0m or between 0.01m and 50000m.', node.loc);
+          return change({ mist: { distance, tint: b, anisotropy: c, steps: d, level, fade } });
         }
         if (node.name === 'withHaze') {
           if (!colorPattern.test(a)) fault('RG308', 'Haze needs a six-digit hex color.', node.loc);

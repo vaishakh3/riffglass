@@ -90,7 +90,15 @@ function integrator(scene, tools, forward, sequence, total) {
     accumulate(result, throughput, radiance, f, gain);
   }
 
-  return function integrate(ray, guide) {
+  const white = [1, 1, 1];
+  function transmission(point, direction, reach) {
+    const far = reach - 1e-6;
+    if (!glass) return +(intersect(point, direction, 1e-6, far, undefined, true) === far);
+    const light = passing(point, direction, 1e-6, far, white);
+    return light ? luminance(light) : 0;
+  }
+
+  function integrate(ray, guide) {
     let { origin, direction } = ray;
     let near = 0.05 / dot(direction, forward);
     let far = 50000 / dot(direction, forward);
@@ -145,7 +153,7 @@ function integrator(scene, tools, forward, sequence, total) {
         guide.normal = s.normal;
         guide.albedo = s.albedo;
         guide.object = hit.instance.id;
-        if (rays.water) {
+        if (rays.water || rays.scatter) {
           guide.point = p;
           guide.toward = eye;
           guide.travel = distance;
@@ -220,7 +228,8 @@ function integrator(scene, tools, forward, sequence, total) {
       far = Infinity;
     }
     return result;
-  };
+  }
+  return { integrate, transmission };
 }
 
 const floats = size => new Float32Array(size);
@@ -244,8 +253,9 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
   const offset = slot * tracing.samples;
   const sequence = samples({ ...tracing, samples: total, panels: light.panels?.length });
   const primary = camera(view, basis, width, height);
-  const path = integrator(scene, tools, basis.forward, sequence, total);
-  const { haze, fogAmount, water } = tools.shader.rays;
+  const { integrate, transmission } = integrator(scene, tools, basis.forward, sequence, total);
+  const { haze, fogAmount, water, scatter } = tools.shader.rays;
+  const background = scatter && tools.rgba(scene.background).slice(0, 3).map(code => tools.linear[code]);
   const guide = {};
   return function sample(first, last) {
     for (let i = first; i < last; i++) {
@@ -255,7 +265,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
         sequence.begin(i, offset + k);
         guide.depth = 0;
         const ray = primary(x, y, sequence, total === 1);
-        const color = path(ray, guide);
+        const color = integrate(ray, guide) ?? (scatter && background.slice());
         if (!color) continue;
         hits++;
         if (tracing.clamp) {
@@ -263,6 +273,7 @@ export function pathSampler(scene, width, height, tools, { rgb, coverage, guides
           if (brightest > tracing.clamp) for (let c = 0; c < 3; c++) color[c] *= tracing.clamp / brightest;
         }
         if (water && guide.depth) water.sight(color, guide.point, guide.toward, guide.travel);
+        if (scatter) scatter(color, ray.origin, ray.direction, guide.depth ? guide.travel : 50_000, undefined, transmission, x, y, offset + k);
         if (haze && guide.depth) {
           const amount = fogAmount(guide.depth);
           if (displayFog) displayFog[i] += amount;

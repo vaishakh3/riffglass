@@ -34,10 +34,10 @@ export const maximumTake = 32 * 1024 * 1024;
 export const maxVideoFrames = 216_000;
 const sharedEngine = ['parser.mjs', 'compiler.mjs', 'builtins.mjs', 'core.mjs', 'collision3d.mjs', 'graphics.mjs', 'morph-stream.mjs', 'project.mjs', 'packages.mjs', 'texture-assets.mjs', 'ingest.mjs', 'png-input.mjs', 'gltf-import.mjs', 'lettering.mjs', 'draco.mjs', ...Object.keys(coreTools)];
 const engineFiles = {
-  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs'],
+  Game: ['game-recording.mjs', 'stage-take.mjs', 'player.html', 'player.mjs', 'authored-player.html', 'authored-player.mjs', 'game-title.mjs', 'game-title.css', 'game-title.html', 'game-input.mjs', 'game-controls.mjs', 'game-controls.html', 'game-controls.css', 'game-saves.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'web.mjs', 'web-package.mjs', 'chase.mjs', 'top.mjs', 'webgl-batch.mjs', 'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs'],
   Mesh: ['artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs'],
   Video: ['stage-take.mjs', 'game-input.mjs', 'artifacts.mjs', 'glb.mjs', 'freeze-surface.mjs', 'scene-glb.mjs', 'jobs.mjs', 'frame-input.mjs', 'game-audio.mjs', 'web-audio.mjs', 'media-format.mjs', 'chase.mjs', 'offline-webgl.mjs', 'lens-depth.mjs', 'webgl-batch.mjs',
-    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
+    'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs', 'panel-fit.mjs', 'thin-film.mjs', 'wave-gpu.mjs', 'path-workers.mjs', 'openexr.mjs', 'cryptomatte.mjs', 'film-plate.mjs', ...pathFiles, 'render-quality.mjs', 'subtitles.mjs', 'typography.mjs', ...typographyFiles],
 };
 const engineDigests = new Map();
 
@@ -457,6 +457,11 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           value.filter(lamp => lamp.shadows && lamp.toward).length <= 4 && value.filter(lamp => lamp.shadows && !lamp.toward).length <= 2,
         bloom: value => value && typeof value === 'object' && Object.keys(value).sort().join() === 'strength,threshold' &&
           value.strength >= 0 && value.strength <= 4 && value.threshold >= 0 && value.threshold <= 64,
+        mist: value => value && typeof value === 'object' &&
+          Object.keys(value).sort().join() === 'anisotropy,distance,fade,level,steps,tint' &&
+          coordinate(value.distance, 50_000) && value.distance >= 0.01 && color(value.tint) &&
+          coordinate(value.anisotropy, 0.9) && Number.isInteger(value.steps) && value.steps >= 1 && value.steps <= 64 &&
+          coordinate(value.level, 50_000) && (value.fade === 0 || coordinate(value.fade, 50_000) && value.fade >= 0.01),
         water: value => value && typeof value === 'object' &&
           Object.keys(value).sort().join() === 'caustics,scale,scatter,shafts,speed,surface,visibility' &&
           coordinate(value.surface, 50_000) && coordinate(value.speed, 16) && color(value.scatter) &&

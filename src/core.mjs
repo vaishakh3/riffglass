@@ -3105,6 +3105,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'underwater':
         case 'withFog':
         case 'withHaze':
+        case 'withMist':
         case 'withLamp':
         case 'withSpot':
         case 'withPanel':

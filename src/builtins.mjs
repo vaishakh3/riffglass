@@ -480,6 +480,10 @@ export const methods = {
       parameter('surface', 'Length'), parameter('visibility', 'Length', 18), parameter('scatter', 'String', '#08677d'),
       parameter('caustics', 'Float', 1), parameter('shafts', 'Float', 1), parameter('scale', 'Length', 5), parameter('speed', 'Float', 1),
     ], result: 'Scene3D' },
+    withMist: { params: [
+      parameter('distance', 'Length'), parameter('tint', 'String', '#ffffff'), parameter('anisotropy', 'Float', 0.35),
+      parameter('steps', 'Int', 16), parameter('level', 'Length', 0), parameter('fade', 'Length', 0),
+    ], result: 'Scene3D' },
     withHaze: { params: [parameter('color', 'String'), parameter('density', 'Float'), parameter('space', 'String', 'linear')], result: 'Scene3D' },
     withFog: { params: [parameter('color', 'String'), parameter('start', 'Length'), parameter('end', 'Length'), parameter('space', 'String', 'linear'), parameter('falloff', 'String', 'linear')], result: 'Scene3D' },
     withLights: { params: [parameter('rig', 'LightRig'), parameter('gain', 'Float', 1), parameter('shadows', 'Float', 0)], result: 'Scene3D' },
@@ -590,7 +594,7 @@ export const methods = {
 
 // Shots share scene lighting values. A film light can additionally follow
 // the final camera or the point at which it looks.
-for (const name of ['withShadows', 'withGround', 'withFog', 'withHaze', 'underwater', 'withBloom', 'graded', 'withLamp', 'withSpot', 'withPanel']) {
+for (const name of ['withShadows', 'withGround', 'withFog', 'withHaze', 'withMist', 'underwater', 'withBloom', 'graded', 'withLamp', 'withSpot', 'withPanel']) {
   const { params } = methods.Scene3D[name];
   const lamp = ['withLamp', 'withSpot', 'withPanel'].includes(name);
   methods.Clip[name] = { params: lamp ? [...params, parameter('space', 'String', 'world')] : params, result: 'Clip' };

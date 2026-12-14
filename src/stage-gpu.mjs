@@ -74,7 +74,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const seaOffset = 59 * 4 + maxLampViews * 16;
   const panelOffset = seaOffset + 12;
   const mirrorOffset = panelOffset + 4 * 16;
-  const globals = new Float32Array(mirrorOffset + 4);
+  const mistOffset = mirrorOffset + 4;
+  const globals = new Float32Array(mistOffset + 12);
   let panelTable;
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
@@ -467,6 +468,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (lens?.size) f.set([lens.x, lens.z, lens.width, lens.depth], 232);
     }
     if (light?.panels?.length) f.set(graphics.panels.uniforms(light.panels, graphics.linear), panelOffset);
+    if (light?.mist) f.set(graphics.mist.uniforms(light, graphics.linear), mistOffset);
     if (light?.water) f.set(graphics.underwater.uniforms(light, fieldTime, graphics.linear), seaOffset);
     queue.writeBuffer(camera, 0, f);
   }
@@ -651,18 +653,20 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const shadowed = light?.shadows > 0;
     const { layout, shape, spinning } = entry;
     const submerged = Boolean(light?.water && !shadow);
-    const vertexLight = Boolean(light && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
+    const mist = Boolean(light?.mist && !shadow && !capture);
+    const vertexLight = Boolean(light && !mist && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
     const key = [film, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, compactColor, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.morphAxes, shape.morphGroups, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
-      Boolean(light), submerged, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
+      Boolean(light), submerged, mist, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
+      const air = mist ? graphics.mist.shader('wgsl', shadowed, filtered, lamps, localShadows) : '';
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
       const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
       const filmProgram = film ? graphics.thinFilm.shader('wgsl') : '';
-      const code = shader({ ...shape, medium, panelProgram, filmProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const code = shader({ ...shape, medium, air, panelProgram, filmProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -680,6 +684,36 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     programs.set(key, result);
     return result;
+  }
+
+  function drawMist(pass, light) {
+    const lamps = light.lamps?.length ?? 0, shadowed = light.shadows > 0;
+    const localShadows = lampMaps.size > 1;
+    const imaged = Boolean(light.image?.shown), filtered = Boolean(sunMaps.veiled || lampMaps.veiled);
+    const key = ['mist', lamps, shadowed, localShadows, imaged, filtered, post?.mode].join();
+    let pipeline = programs.get(key);
+    if (!pipeline) {
+      const compactColor = post?.mode === 'opaque';
+      const code = shader({
+        air: graphics.mist.shader('wgsl', shadowed, filtered, lamps, localShadows),
+        horizon: graphics.mist.horizon(imaged), fogged: false, imaged, filtered, lamps, shadowed, localShadows,
+        raw: Boolean(post), linearDisplay: compactColor || post?.mode === 'linear', compactColor,
+      });
+      const module = device.createShaderModule({ code, label: 'mist horizon' });
+      pipeline = device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [mainLayout] }),
+        vertex: { module, entryPoint: 'skyVS' },
+        fragment: { module, entryPoint: 'skyFS', targets: [{ format: compactColor ? packed : post ? hdr : format }] },
+        depthStencil: { format: depth, depthCompare: 'less-equal', depthWriteEnabled: false },
+        multisample: { count: samples },
+      });
+      if (programs.size >= 64) programs.delete(programs.keys().next().value);
+      programs.set(key, pipeline);
+      stats.compilations++;
+    }
+    pass.setPipeline(pipeline);
+    pass.draw(3);
+    stats.draws++;
   }
 
   let backdrop;
@@ -923,7 +957,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         stats.triangles += visible.count * range.count / 3;
       }
     }
-    if (!capture && light?.image?.shown && !post) drawBackground(pass);
+    if (!capture && light?.mist) drawMist(pass, light);
+    else if (!capture && light?.image?.shown && !post) drawBackground(pass);
     if (glass) {
       // Refracted rays must see an immutable opaque picture, even when
       // there are several volumes. Preserve individual coverage samples.

@@ -2,7 +2,7 @@ import { createMorphTargets } from './morph-stream.mjs';
 
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -2247,7 +2247,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     const shadow = lighting.shadow;
     const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)), false, scene.fieldTime);
-    if (lit.image?.shown && !capture) {
+    const air = lit.mist && !capture;
+    if (lit.mist) {
+      shader.shadow = shadow;
+      shader.capture = capture;
+    }
+    if (lit.image?.shown && !capture && !air) {
       // The sky image fills the frame before anything is drawn: each pixel shows it along the pixel's line of sight.
       // An orthographic view has one line of sight, so one color. stage-gl.mjs mirrors this in skyShown.
       const seen = [0, 0, 0];
@@ -2266,6 +2271,31 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const glare = (capture || lit.bloom) && new Float32Array(width * height * 3);
     // With bloom, how much of each pixel the surfaces drawn so far cover; the background shows through the rest.
     const cover = glare && new Float32Array(width * height);
+    if (air) {
+      // A clear pixel still has a path through the atmosphere. Include its
+      // radiance behind translucent surfaces and in the linear bloom buffer.
+      const background = rgba(scene.background).slice(0, 3).map(code => linear[code]);
+      const origin = eye.slice(), ray = forward.slice(), seen = [0, 0, 0];
+      for (let i = 0; i < owner.length; i++) {
+        if (owner[i] >= 0) continue;
+        const x = (i % width + 0.5 - centerX) / focal;
+        const y = (centerY - Math.floor(i / width) - 0.5) / focal;
+        const length = perspective ? Math.hypot(1, x, y) : 1;
+        for (let k = 0; k < 3; k++) {
+          const shift = right[k] * x + up[k] * y;
+          if (perspective) ray[k] = (forward[k] + shift) / length;
+          else origin[k] = eye[k] + shift;
+        }
+        shader.horizon(seen, background, origin, ray, i % width, Math.floor(i / width));
+        if (glare) {
+          cover[i] = 1;
+          glare.set(seen, i * 3);
+        } else {
+          const shown = shader.tone(seen);
+          for (let k = 0; k < 3; k++) surface.pixels[i * 4 + k] = Math.max(0, Math.min(255, Math.round(srgb(shown[k]))));
+        }
+      }
+    }
     const out = surface.pixels;
     const point = [0, 0, 0];
     const toEye = forward.map(value => -value);
@@ -2523,7 +2553,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const kept = 1 - submerged.cover[at] * passed;
         albedo = albedo.map(value => value * kept);
       }
-      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up);
+      const exposed = shader(albedo, normal, toEye, surface, glow, sunlit, z, curve, point, open, record.normal, coatNormal, travel, 1 / factor, right, up, index, width);
       if (through) for (let channel = 0; channel < 3; channel++) exposed[channel] += through[channel];
       const transmitted = surface?.glass && backdrop ? throughGlass(record, surface, albedo, normal, coatNormal) : undefined;
       let opacity = surface?.glass && capture ? shadowOpacity(record.part) : record.opacity;
@@ -2775,14 +2805,17 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     });
     // The share of nine neighbouring cells that see the sun from a point, moved off its surface to avoid
     // self-shadowing. The finest map that has all nine cells answers; the whole frame answers elsewhere.
-    function lit(point, normal, pane) {
+    function lit(point, normal, pane, volume = false) {
       // A surface the sun grazes changes depth quickly from one cell to the next, so its allowance grows with its
       // slope to the sun (up to 10 to 1): without it such a surface shades itself in stripes.
       const facing = Math.abs(dot(normal, toSun));
       const steep = Math.min(10, Math.sqrt(1 - Math.min(1, facing * facing)) / Math.max(facing, 1e-6));
       for (const [index, { depths, veil, place, offset, slack: level }] of maps.entries()) {
-        const slack = level * (1 + 1.5 * steep);
-        const [x, y, depth] = place([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+        // The solid receiver moves two cells along its normal, just
+        // as in the GPU stages. A sample in the air has no receiver.
+        const slack = volume ? 0 : level * (1 + 1.5 * steep);
+        const bias = volume ? 0 : offset * 8;
+        const [x, y, depth] = place([point[0] + normal[0] * bias, point[1] + normal[1] * bias, point[2] + normal[2] * bias]);
         const [column, row] = [Math.floor(x), Math.floor(y)];
         if (index < maps.length - 1 && !(column >= 1 && row >= 1 && column < size - 1 && row < size - 1)) continue;
         const stored = (u, v) => depths[(v < 0 ? 0 : v >= size ? size - 1 : v) * size + (u < 0 ? 0 : u >= size ? size - 1 : u)];
@@ -2794,6 +2827,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
               open++;
               continue;
             }
+            // A sample in open air has no surface whose slope needs correction.
+            if (volume) continue;
             // As for a spot's shadows: a cell in front by no more than a flat surface changes between its centre and
             // the point is that same surface, so where two faces meet neither darkens the other. Depth runs evenly
             // across a flat surface as the sun sees it.
@@ -2807,11 +2842,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         // A see-through surface takes solid shadows only: its own veil would mark it.
         if (!veil || !open || pane) return open / 9;
         // Light that reaches the point through see-through parts keeps the share the nearest one lets by, cell by cell.
+        const [vx, vy, vz] = volume ? [x, y, depth] : place([
+          point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
+        const left = Math.floor(vx), top = Math.floor(vy);
         let through = 0;
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const [u, v] = [column + dx, row + dy];
-            through += u < 0 || v < 0 || u >= size || v >= size || depth - 2 * slack <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
+            const [u, v] = [left + dx, top + dy];
+            through += u < 0 || v < 0 || u >= size || v >= size || vz - (volume ? 0 : 2 * level) <= veil.depths[v * size + u] ? 1 : veil.passes[v * size + u];
           }
         }
         return open / 9 * through / 9;
@@ -2843,7 +2881,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   function lampShadowMap(scene, lamp) {
     if (lamp.toward) return spotShadowMap(scene, spotFrame(lamp));
     const faces = lampFrames(lamp).map(frame => spotShadowMap(scene, frame));
-    return { lit: (point, normal, pane) => faces[lampFace(point[0] - lamp.at[0], point[1] - lamp.at[1], point[2] - lamp.at[2])].lit(point, normal, pane) };
+    return { lit: (point, normal, pane, volume) => faces[lampFace(point[0] - lamp.at[0], point[1] - lamp.at[1], point[2] - lamp.at[2])].lit(point, normal, pane, volume) };
   }
 
   // Distance along a spot's aim to the nearest surface in each cell of its view, as a share of its reach.
@@ -2888,14 +2926,14 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     }
     // The share of nine neighbouring cells that see the spot from a point, moved off its surface by two cells' width there.
     // The share of light the nearest see-through part lets by to a point, over the same nine cells.
-    function through(point, normal) {
+    function through(point, normal, volume) {
       const first = dot(minus(point, at), toward);
       if (first <= near) return 1;
-      const offset = first * spread / size * 4;
+      const offset = volume ? 0 : first * spread / size * 4;
       const [x, y, along] = seen([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
       if (along <= near) return 1;
       const [column, row] = [Math.floor((x / (along * spread) * 0.5 + 0.5) * size), Math.floor((y / (along * spread) * 0.5 + 0.5) * size)];
-      const reference = along / reach * (1 - 2 / size);
+      const reference = along / reach * (volume ? 1 : 1 - 2 / size);
       let sum = 0;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
@@ -2905,18 +2943,18 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       return sum / 9;
     }
-    function lit(point, normal, pane) {
-      const open = solid(point, normal);
-      return veil && open && !pane ? open * through(point, normal) : open;
+    function lit(point, normal, pane, volume = false) {
+      const open = solid(point, normal, volume);
+      return veil && open && !pane ? open * through(point, normal, volume) : open;
     }
-    function solid(point, normal) {
+    function solid(point, normal, volume) {
       const first = dot(minus(point, at), toward);
       if (first <= near) return 1;
-      const offset = first * spread / size * 4;
+      const offset = volume ? 0 : first * spread / size * 4;
       const [x, y, along] = seen([point[0] + normal[0] * offset, point[1] + normal[1] * offset, point[2] + normal[2] * offset]);
       if (along <= near) return 1;
       const [column, row] = [Math.floor((x / (along * spread) * 0.5 + 0.5) * size), Math.floor((y / (along * spread) * 0.5 + 0.5) * size)];
-      const reference = along / reach * (1 - 1 / size);
+      const reference = along / reach * (volume ? 1 : 1 - 1 / size);
       // First each cell as stored: behind the point, in front of it, or in front by a twentieth of the distance or more.
       let [open, front, far] = [0, 0, 0];
       for (let dy = -1; dy <= 1; dy++) {
@@ -2931,6 +2969,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
       // All nine that far in front are another object's: no join between faces stands so far in front of a point on
       // it, unless seen from the light at under 2 degrees.
+      if (volume) return open / 9;
       if (!front) return 1;
       if (far === 9) return 0;
       // Depths are compared as 1 / depth, which changes by equal steps from cell to cell across a flat surface.
@@ -3269,19 +3308,21 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const toLamp = [0, 0, 0];
     const arriving = [0, 0, 0];
     // Light reaching a point from a lamp: inverse square, fading to nothing at its reach, inside a spot's cone.
-    function lampLight(lamp, point) {
+    function lampLight(lamp, point, volume = false) {
       for (let axis = 0; axis < 3; axis++) toLamp[axis] = lamp.at[axis] - point[axis];
       const distance = Math.hypot(toLamp[0], toLamp[1], toLamp[2]);
-      if (distance >= lamp.reach) return 0;
+      if (distance >= lamp.reach || distance < 1e-6) return 0;
       for (let axis = 0; axis < 3; axis++) toLamp[axis] /= distance;
       let share = Math.max(0, 1 - (distance / lamp.reach) ** 4) ** 2 / Math.max(distance * distance, 0.01);
       if (lamp.toward) {
         const step = Math.max(0, Math.min(1, (-dot(toLamp, lamp.toward) - lamp.cone) / Math.max(1e-6, lamp.inner - lamp.cone)));
         share *= step * step * (3 - 2 * step);
       }
-      if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, facet, shade.pane));
+      if (lamp.cover && share > 0) share *= 1 - lamp.shadows * (1 - lamp.cover.lit(point, volume ? toLamp : facet, !volume && shade.pane, volume));
       return share;
     }
+    const scatter = light.mist && mist.prepare(light, linear, sun, lamps, lampLight, toLamp);
+    const origin = scatter && [0, 0, 0], direction = scatter && [0, 0, 0];
     let facet;
     // What a shine shows: the sky, or where a mirror's picture has a surface, that surface's light.
     const reflected = (channel, sky) => shade.mirror ? sky + (shade.mirror[channel] - sky) * shade.mirror[3] : sky;
@@ -3293,7 +3334,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       const visible = 0.5 / Math.max(1e-6, cosine * Math.sqrt(alpha2 + (1 - alpha2) * view * view) + view * Math.sqrt(alpha2 + (1 - alpha2) * cosine * cosine));
       return alpha2 / (spread * spread) * visible;
     }
-    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up) => {
+    const shade = (albedo, normal, toEye, surface, glow, sunlit, depth, curve, point, open = 1, flat = normal, coatNormal = normal, travel, pixel, right, up, index, width) => {
       facet = flat;
       const directSun = water ? water.sunlight(sun, point, pixel, coatNormal, toEye, right, up) : sun;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
@@ -3423,6 +3464,13 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         }
       }
       if (water) water.sight(color, point, toEye, travel);
+      if (scatter && !shade.capture) {
+        for (let k = 0; k < 3; k++) {
+          origin[k] = point[k] + toEye[k] * travel;
+          direction[k] = -toEye[k];
+        }
+        scatter(color, origin, direction, travel, shade.shadow, undefined, index % width, Math.floor(index / width));
+      }
       if (haze && !outputFog) {
         const amount = fogAmount(depth);
         color = srgbFog ? color.map((value, channel) => toLinear(srgb(value) * (1 - amount) + haze[channel] * amount))
@@ -3441,7 +3489,16 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     shade.tone = tone;
     if (tracing) shade.rays = {
       sun, sky, ground, skyAt, image: image?.[0], backgroundLevel: light.image?.blur ? shineLevel(light.image.blur) : 0,
-      lamps, lampLight, toLamp, haze, fogAmount, water,
+      lamps, lampLight, toLamp, haze, fogAmount, water, scatter,
+    };
+    if (scatter) shade.horizon = (out, background, eye, ray, x, y) => {
+      if (light.image?.shown) {
+        skyAt(out, ...ray, light.image.blur ? shineLevel(light.image.blur) : 0);
+        const gain = (light.image.shownAt ?? light.image.strength) / light.image.strength;
+        for (let c = 0; c < 3; c++) out[c] *= gain;
+      } else for (let c = 0; c < 3; c++) out[c] = background[c];
+      scatter(out, eye, ray, 50_000, shade.shadow, undefined, x, y);
+      for (let c = 0; c < 3; c++) out[c] *= exposure;
     };
     // The displayed color of the sky image straight along a direction, for a scene that shows it behind everything.
     shade.backdrop = (out, x, y, z) => {
@@ -3528,6 +3585,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
