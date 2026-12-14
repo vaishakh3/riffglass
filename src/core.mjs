@@ -20,7 +20,7 @@ export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -3559,7 +3559,25 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return { samples: sound.samples };
   }
 
-  function timeline(clips) {
+  // A game plays its own simulation. Only film hosts need the timeline.
+  const timeline = tools.createTimeline?.({
+    fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
+    actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
+    recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    synthesizeSound: tools.synthesizeSound,
+  });
+  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
+    fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+}
+
+function createTimeline({
+  fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
+  actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
+  recordedAction, sampleKeys, sampleScene, sampleViews, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+  synthesizeSound,
+}) {
+  return function timeline(clips) {
     const raceScenes = new WeakMap();
     // A film can have thousands of cues. Keep at most 16 synthesized sounds (24 MiB)
     // and make the samples only when a requested audio range actually touches them.
@@ -3577,7 +3595,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           let mono = voices.get(sound);
           if (!mono) {
             if (voices.size === 16) voices.delete(voices.keys().next().value);
-            mono = tools.synthesizeSound(made, samples);
+            mono = synthesizeSound(made, samples);
             voices.set(sound, mono);
           }
           return mono[index] / 32768;
@@ -4038,9 +4056,5 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         return subtitle?.burn ? { ...scene, timedSubtitle: subtitle } : scene;
       },
     };
-  }
-
-  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
-    packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
-    fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
+  };
 }
