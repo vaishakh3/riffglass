@@ -78,6 +78,23 @@ Compare within each row. Both engines slowed down on the third run. Preparing th
 
 [WebGPU, prepared with buffers](shoal-load-gpu.json) at `db998ff` uses `--prepared --instanced --startup --webgpu --blocks 16`. Both shading modules load before timing. This comparison waits for `onSubmittedWorkDone` on the two WebGPU queues. Riffglass / Three.js took **20.80 / 28.69 ms** to decode, **21.41 / 63.29 ms** through actor setup and **362.11 / 714.90 ms** for the first completed draw. Total **384.89 / 780.37 ms** gave a ratio of **0.493 [0.430, 0.570]**. All five pictures matched their earlier WebGPU hashes. This clears the 0.90 target for this scene on SwiftShader. Separate completion methods and driver stacks make comparisons across APIs unreliable.
 
+## Moving underwater light
+
+[Underwater lighting](../underwater.md) projects moving lines of concentrated light onto a tilted view of a sand bed. How much does the pattern flicker as it moves? Run `npm run benchmark:underwater`. For each of four times, [the test](../../benchmarks/underwater.mjs) draws the same 240 × 135 view with one central sample, an analytic pixel filter, and 8 × 8 unfiltered samples averaged in linear light. This measures reconstruction error against that high-sample image. It does not test the physics against a real pool.
+
+| [Single sample](underwater-point.png) | [Filtered](underwater-filtered.png) | [64-sample reference](underwater-reference.png) |
+| --- | --- | --- |
+| ![Single point per pixel](underwater-point.png) | ![Filtered bright folds](underwater-filtered.png) | ![Sixty-four points per pixel](underwater-reference.png) |
+
+| Error against the reference, 8-bit channels | Single sample | Filtered |
+| --- | ---: | ---: |
+| Mean absolute RGB over each frame | 4.66–4.74 | 1.47–1.48 |
+| p95 of worst channel per pixel | 28–29 | 10–11 |
+| Pixels with a channel off by more than 8 | 23.1–23.5% | 6.6–6.9% |
+| Mean absolute error in the frame-to-frame RGB change, first 1/24 s | 1.588 | 0.507 |
+
+[The report](underwater.json) includes the scene source, per-frame errors and RGBA hashes. A separate [renderer test](../../test/underwater.test.mjs) compares eight frames at 128 × 72 without multisampling. On Chrome 159 with SwiftShader the largest average difference from software was 0.023 for WebGL2 and 0.023 for WebGPU, including the camera roll, clear coat, entry from air, bloom and seek cases. The direct lighting and view attenuation also have an analytic test on a traced ray. The shafts are checked against 65,536 midpoint samples along each of four segments.
+
 ## Atelier path tracing
 
 The [scene](../examples/atelier.rg) contains 5636 triangles, including a warm ceiling light and colored studio walls. A white plaster pedestal holds a rough brass sphere. A painted red ball is close to the camera. The other sphere has a clear coat. All runs here use 160 × 90 pixels, four indirect bounces, no path clamp, exposure 0.82 and the same ACES display curve.

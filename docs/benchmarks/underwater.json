@@ -1,0 +1,78 @@
+{
+  "command": "node benchmarks/underwater.mjs",
+  "node": "v24.22.3",
+  "source": "const basin = object3d(\"sand\", sheet(640m, 640m, 4, 4).paint(\"#e4c69f\"), point3(0m, -2m, 0m))\nconst view = perspective(point3(1m, 1.5m, 0m), point3(0m, -2m, -7.5m), 40deg)\nconst sea = scene3d([basin], view, \"#03516b\")\n    .lit(point3(1m, 4m, 2m), \"#ffefdd\", 2.1, \"#7abaca\", 0.3)\n    .underwater(5m, 25m, \"#03516b\", 1.2, 0.75, 5m)\n    .graded(0.76, \"aces\")\n",
+  "width": 240,
+  "height": 135,
+  "samplesPerReferencePixel": 64,
+  "frames": [
+    {
+      "time": 0,
+      "reference": "f547e0e98e193a1c04f0a985598862087835111d6781dec2ee27fe1790f08f3f",
+      "point": {
+        "meanRGB": 4.695144032921811,
+        "p95MaxRGB": 28,
+        "shareOver8": 0.23512345679012345,
+        "sha256": "b2933245c87422ceab2ced6ff45318333f3c7f864c85c39649a9c3a944888d8e"
+      },
+      "filtered": {
+        "meanRGB": 1.4758024691358025,
+        "p95MaxRGB": 10,
+        "shareOver8": 0.06614197530864198,
+        "sha256": "9f15ec635dc28b3edba743118b93fb0c1c47a78baf65732768a8f3e282d2ee15"
+      }
+    },
+    {
+      "time": 0.041666667,
+      "reference": "dd85f8514775d9002d4bb4e1f26ca911236505977746c8a17f4258c447a9fc94",
+      "point": {
+        "meanRGB": 4.697232510288066,
+        "p95MaxRGB": 28,
+        "shareOver8": 0.2337962962962963,
+        "sha256": "4a843a23c9b089e32d582ddc14dd4f6dd8176b4686e90956f885b0c287307d8d"
+      },
+      "filtered": {
+        "meanRGB": 1.4725925925925927,
+        "p95MaxRGB": 10,
+        "shareOver8": 0.06617283950617284,
+        "sha256": "ef3f30ad32389fbcf4fc87500764665d320e16b9239e640ce3d7f38b0a71be8c"
+      }
+    },
+    {
+      "time": 0.83,
+      "reference": "e56e34f2bce6bcf5489a0408592a71b9763b45eb6a472e760b5b09305e3d680e",
+      "point": {
+        "meanRGB": 4.738446502057613,
+        "p95MaxRGB": 29,
+        "shareOver8": 0.23416666666666666,
+        "sha256": "19cd97a94de124e5da708eee48a0c95e96d3178274139a68d39d0bfc3fd4d798"
+      },
+      "filtered": {
+        "meanRGB": 1.4798765432098766,
+        "p95MaxRGB": 11,
+        "shareOver8": 0.06919753086419753,
+        "sha256": "baa490751763090ca64a257607843d961089c0954cef625bc10bd0b9f81a53c5"
+      }
+    },
+    {
+      "time": 1.72,
+      "reference": "92eaa05ecfc2142b0639a2a1a376209a515e52d5d51b77ca3c1be577d4eff44a",
+      "point": {
+        "meanRGB": 4.659763374485597,
+        "p95MaxRGB": 29,
+        "shareOver8": 0.23135802469135802,
+        "sha256": "f208b3fe530b665407fa0c463fd0eba414752826eaf0eea55235e5b5532bd543"
+      },
+      "filtered": {
+        "meanRGB": 1.4775925925925926,
+        "p95MaxRGB": 11,
+        "shareOver8": 0.06929012345679013,
+        "sha256": "df769bc166a913ce48876377c8c2630e87fc4ad43ae87d6a102aa38223ba638e"
+      }
+    }
+  ],
+  "motion": {
+    "point": 1.5884053497942388,
+    "filtered": 0.5069547325102881
+  }
+}

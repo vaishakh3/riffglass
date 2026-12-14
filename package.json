@@ -30,6 +30,7 @@
     "benchmark:collision": "node benchmarks/collision.mjs",
     "benchmark:rays": "node benchmarks/ray-kernel.mjs",
     "benchmark:atelier": "node benchmarks/atelier.mjs",
+    "benchmark:underwater": "node benchmarks/underwater.mjs",
     "benchmark:shoal": "node benchmarks/shoal.mjs",
     "benchmark:court": "node benchmarks/court.mjs",
     "verify:tidemark": "node benchmarks/tidemark-play.mjs",
