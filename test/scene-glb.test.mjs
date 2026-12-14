@@ -339,3 +339,42 @@ test('recorded poses are exportable inside a stable part of a run and a mesh cha
   assert.equal(doc.animations, undefined);
   assert.equal(doc.scenes[0].extras.riffglass.animation.channels, 0);
 });
+
+test('a long game take keeps two independent skeletons for sub-tick sampling and GLB export', async t => {
+  const root = puppetScene(t);
+  const program = join(root, 'main.rg');
+  writeFileSync(program, readFileSync(program, 'utf8').replace('scale = 0.68', 'scale = 0.68, roll = 23deg') + `
+record State(tick: Int)
+system advance(state: State, input: WorldInput) -> State { return State(input.tick) }
+fn draw(state: State) -> Scene3D { return set }
+game Cast { initial = State(0) step = advance draw = draw tickRate = 12 }
+export Cast to "play/cast.html"
+input run = takeFile("takes/cast.take")
+video Film { sequence [run.window(0s, 1s).interpolated()] }
+video Held { sequence [run.window(0s, 1s)] }
+export Film to "cut.mp4" at 24fps
+export Held to "held.mp4" at 24fps
+`);
+  writeFileSync(join(root, 'drive.json'), JSON.stringify({ commands: [{ ticks: 512, keys: [] }] }));
+  const recorded = capture(loadProject(root), 'Cast', 'takes/cast.take', undefined, 'drive.json');
+  const take = JSON.parse(readFileSync(join(root, recorded.output)));
+  assert.equal(take.scene.assets.length, 2);
+  assert.equal(take.samples.length, 513);
+  assert.deepEqual(take.samples.at(-1)[2][1][7], { clip: 'clip-1', from: '9/50' });
+  assert.equal(take.samples[0][2][1][8].tilt.length, 4);
+  const api = openProject(root).film('Film');
+  const bytes = api.animationGlb();
+  const doc = await valid(bytes);
+  assert.equal(doc.skins.length, 2);
+  assert.equal(doc.meshes.length, 2);
+  // Compare the imported animation to the original scene, independent of capture.
+  const maximum = await playback(root, bytes, 0, 24);
+  t.diagnostic(`${take.samples.length} ticks, ${JSON.stringify(take).length} characters, maximum animated error ${maximum} m`);
+  assert.ok(maximum < 0.00001);
+  const direct = film(root), held = film(root, 'Held'), smooth = film(root, 'Film');
+  for (const frame of [19, 1, 23, 0, 13, 2, 9]) {
+    const before = core.fraction(BigInt(frame & ~1), 24n), now = core.fraction(BigInt(frame), 24n);
+    assert.deepEqual(held.sample(now).objects[1].mesh, direct.sample(before).objects[1].mesh);
+    assert.deepEqual(smooth.sample(now).objects[1].mesh, direct.sample(now).objects[1].mesh);
+  }
+});

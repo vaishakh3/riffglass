@@ -41,7 +41,7 @@ Rebuilding the same source with the same toolchain writes the same bytes.
 
 Use `riffglass render Meridian --glb` for a whole single-shot film, `riffglass render Solstice --glb --shot blossom` for a named shot or `riffglass render Meridian --glb --range 12:36` for frames 12 to 35. A range starts its local clock at zero. The last pose holds for one frame. A static selection writes no animation tracks.
 
-- The writer samples object and camera transforms, light poses, morph weights and local joint channels at the export frame rate. glTF interpolates between samples. A skeleton keeps its joints, fixed parents and bind matrices. Instances can share the buffers and play different motions. Captures carry only what was recorded, so an already baked skin cannot regain its joints.
+- The writer samples object and camera transforms, light poses, morph weights and local joint channels at the export frame rate. glTF interpolates between samples. A skeleton keeps its joints, fixed parents and bind matrices. Instances can share the buffers and play different motions. New recordings preserve joint channels. Older captures made of separate posed meshes cannot recover the original joints.
 - A changing lens, light color, intensity, range or cone uses `KHR_animation_pointer`. Check `scene.animation.pointers` in the JSON report for the exact properties. Viewers without support, including Three.js r187's stock GLTFLoader, hold those values at the start. Core transform, joint and weight animation works without the extension.
 - A cut, projection switch, changing object order, mesh change such as a level-of-detail swap, a change of light type or a simulated water grid requires a shorter selection or a static frame. The complete grid of candidate animation values is limited to 64 MiB of float32 samples. Riffglass stores only changing channels and one time accessor in the GLB.
 
@@ -101,7 +101,11 @@ Exporting a Riffglass mesh and importing the file gives the same triangles, boun
 
 ### Stage take transforms
 
-The `riffglass.stage-take/1` camera may include a `roll` in degrees from −180 inclusive to 180 exclusive. An omitted roll means zero. Each object starts with `[id, meshIndex, x, y, z, yaw, scale]`. Index 7 holds shape weights when present. A ninth field stores extra turns. In a nine-field row use `null` at index 7 for an object without shapes.
+The `riffglass.stage-take/1` camera may include a `roll` in degrees from −180 inclusive to 180 exclusive. An omitted roll means zero. Each object starts with `[id, meshIndex, x, y, z, yaw, scale]`. Index 7 holds shape weights or a skeletal action when present. A ninth field stores extra turns. In a nine-field row use `null` at index 7 for an object without either channel.
+
+A skeletal action looks like `{"clip":"wave","from":"9/50"}`. Its exact start in seconds is relative to game time. Resolve the named clip on the rest mesh. Later parts can use `"skin":0` to share the first part's joints and clips while retaining their own corner weights. A take window with `interpolated()` samples the held clip at the requested time, even across a loop or a switch to another clip on the next tick. A rigid rebind to another skeleton requires every recorded clip by name. A static replacement follows just the recorded transform.
+
+The [game recording test](../test/scene.test.mjs) captured over 500 distinct poses in a 720-tick game using one mesh and 132,792 bytes. A second [round trip](../test/scene-glb.test.mjs) plays two independent instances of an imported rig through Three.js after capture and animated GLB export. Its largest world-space vertex difference across 24 frames was 0.00036 mm rounded up.
 
 | Field at index 8 | Value |
 | --- | --- |

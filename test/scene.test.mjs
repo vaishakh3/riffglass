@@ -7,6 +7,7 @@ import test from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { framePng, graphics, mixWav } from '../src/artifacts.mjs';
 import { core, loadProject, validateTake } from '../src/project.mjs';
+import { recordAuthoredGame, verifyAuthoredReplay } from '../src/game-recording.mjs';
 import { build, capture, render, replay } from '../src/jobs.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { packImage, openImages } from '../src/web-package.mjs';
@@ -443,7 +444,7 @@ export Wave to "wave.mp4" at 30fps
   failing('object3d("arm", Arm, point3(0m, 0m, 0m)).playing("kick")', 'RG430', /no clip named kick/);
 });
 
-test('plays a skinned clip in a 3D game on game time and records each pose in the take', t => {
+test('records a skinned clip once and can still verify baked pose checkpoints for the same game build', t => {
   const root = workspace(t);
   const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
   const source = readFileSync(join(root, 'main.rg'), 'utf8');
@@ -456,10 +457,37 @@ test('plays a skinned clip in a 3D game on game time and records each pose in th
   const recorded = capture(project, 'DockingBay', 'takes/crane.take', undefined, 'solve.json');
   assert.equal(capture(project, 'DockingBay', 'takes/again.take', undefined, 'solve.json').content, recorded.content);
   const take = JSON.parse(readFileSync(join(root, recorded.output)));
-  const crane = take.samples.map(([, , objects]) => objects.find(([id]) => id === 'crane')[1]);
-  // The crane shows a different mesh on successive ticks, and the take stores one per distinct pose.
-  assert.ok(new Set(crane).size > 4, `The crane used ${new Set(crane).size} meshes over ${crane.length} ticks.`);
-  assert.notEqual(crane[0], crane[1]);
+  const crane = take.samples.map(([, , objects]) => objects.find(([id]) => id === 'crane'));
+  assert.equal(new Set(crane.map(row => row[1])).size, 1);
+  assert.ok(take.scene.assets[crane[0][1]][0].skin);
+  for (const row of crane) assert.deepEqual(row[7], { clip: 'wave', from: '0' });
+  const compact = JSON.parse(readFileSync(join(root, recorded.replay)));
+  assert.equal(compact.checkpointHash, 'trajectory/2');
+  assert.equal(replay(project, 'DockingBay', recorded.replay).ticks, 23);
+  const { value: game, evaluator, sounds } = project.game('DockingBay');
+  const old = recordAuthoredGame(game, evaluator, compact.commands, sounds, false, true);
+  assert.equal(old.replay.checkpointHash, 'trajectory/1');
+  assert.equal(verifyAuthoredReplay(game, evaluator, old.replay).ticks, 23);
+  assert.throws(() => verifyAuthoredReplay(game, evaluator, { ...compact, checkpoints: old.replay.checkpoints }), { code: 'RG406' });
+  assert.ok(JSON.stringify(old.take).length > JSON.stringify(take).length * 4);
+  const path = join(root, 'takes/final.take');
+  const read = data => {
+    writeFileSync(path, JSON.stringify(data));
+    return timeline(root, 'DockReview');
+  };
+  const before = read(old.take), after = read(take);
+  for (const time of [0, 1.2, 0.76, 0.1, 0.25, 0.041]) {
+    const pose = film => at(film, time).objects.find(object => object.id === 'crane').mesh;
+    assert.deepEqual(pose(after), pose(before));
+  }
+  for (const bad of [{ clip: 'other', from: '0' }, { clip: 'wave', from: '1/0' },
+    { clip: 'wave', from: '0', bad: true }, { clip: 'wave', from: 0 }, {}]) {
+    crane[0][7] = bad;
+    assert.throws(() => validateTake(take, recorded.output), { code: 'RG305' });
+  }
+  crane[0][7] = { clip: 'wave', from: '0' };
+  crane[0][1] = take.scene.assets.findIndex(mesh => !mesh[0].skin);
+  assert.throws(() => validateTake(take, recorded.output), { code: 'RG305' });
 });
 
 test('records the authored light of a 3D game in its take and rejects a damaged one', t => {
@@ -1923,4 +1951,49 @@ export Shapes to "shapes.mp4" at 30fps
   refused('object3d("head", Head, point3(0m, 0m, 0m)).playing("shrink")', 'RG308', /skinned\(\) or has a clip from withShapeClip/);
   refused('object3d("head", Head, point3(0m, 0m, 0m)).playing("grow").withDetail(5m, Head)', 'RG308', /levels of detail/);
   refused('object3d("head", Head, point3(0m, 0m, 0m)).shaping("tall", [shapeKey(0s, 1)]).playing("grow")', 'RG308', /already keys/);
+});
+
+test('more than 500 unique poses use one multipart rig, retaining loop boundaries, clip changes and exact origins', t => {
+  const root = workspace(t);
+  const source = `
+const bones = skeleton([joint("pivot", point3(0m, 0m, 0m))])
+const arc = jointMotion(5s, [jointKey(0s, "pivot"), jointKey(5s, "pivot", roll = 85deg)], loop = true)
+const tip = jointMotion(1s, [jointKey(0s, "pivot"), jointKey(1s, "pivot", pitch = 70deg)], loop = false)
+const arm = merge([box(0.2m, 1m, 0.2m).at(0m, 0.5m, 0m), box(0.3m, 0.2m, 0.3m).at(0m, 1m, 0m)])
+    .skinned(bones).withClip("arc", arc).withClip("tip", tip)
+const lens = perspective(point3(0m, 1m, 4m), point3(0m, 0m, 0m), 45deg)
+record StageState(tick: Int)
+system advance(state: StageState, input: WorldInput) -> StageState { return StageState(input.tick) }
+fn draw(state: StageState) -> Scene3D {
+    let body = object3d("arm", arm, point3(0m, 0m, 0m), roll = 13deg)
+    if state.tick >= 603 { return scene3d([body.playing("tip", 5s)], lens) }
+    return scene3d([body.playing("arc", 5ms)], lens)
+}
+game Motion { initial = StageState(0) step = advance draw = draw tickRate = 120 }
+export Motion to "play.html"
+input recording = takeFile("takes/action.take")
+video Action { sequence [recording.window(0s, 6s).interpolated()] }
+export Action to "action.mp4" at 60fps
+`;
+  writeFileSync(join(root, 'main.rg'), source);
+  writeFileSync(join(root, 'action.json'), JSON.stringify({ commands: [{ keys: [], ticks: 720 }] }));
+  const project = loadProject(root);
+  const record = capture(project, 'Motion', 'takes/action.take', undefined, 'action.json');
+  assert.equal(replay(project, 'Motion', record.replay).ticks, 720);
+  const take = JSON.parse(readFileSync(join(root, record.output)));
+  assert.equal(take.scene.assets.length, 1);
+  assert.equal(take.scene.assets[0][1].skin, 0);
+  const [first, second] = validateTake(take, 'take', undefined, { hydrate: true }).scene.assets[0];
+  assert.equal(first.skin, second.skin);
+  assert.equal(take.scene.assets[0][1].skin, 0);
+  t.diagnostic(`${statSync(join(root, record.output)).size} bytes for 720 ticks with 1 shared skeleton`);
+  const edit = timeline(root, 'Action');
+  for (const [time, clip, seconds] of [[5.004, 'arc', 4.999], [5.005, 'arc', 0], [5.007, 'arc', 0.002],
+    [5.024, 'arc', 0.019], [5.025, 'tip', 0.025], [0.004, 'arc', 0], [0.012, 'arc', 0.007]]) {
+    const actor = at(edit, time).objects[0].actor;
+    assert.equal(actor.clip.name, clip);
+    assert.ok(Math.abs(actor.seconds - seconds) < 1e-10);
+  }
+  take.scene.assets[0][0].skin = 0;
+  assert.throws(() => validateTake(take, 'take'), { code: 'RG305' });
 });

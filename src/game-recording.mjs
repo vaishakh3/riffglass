@@ -39,9 +39,10 @@ export function validateCommands(commands) {
 }
 
 const trajectory = 'trajectory/1';
+const animatedTrajectory = 'trajectory/2';
 const tickJson = (_, value) => typeof value === 'bigint' ? value.toString() : value;
 
-export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false) {
+export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false, bakeActors = legacy) {
   const endTick = validateCommands(commands);
   const world = core.makeAuthoredGame(game, evaluator);
   const stage = game.kind === 'stage';
@@ -60,20 +61,24 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
   const identities = new WeakMap();
   const objectRigs = new Map();
   const rigs = [];
-  let assetParts = 0;
+  let assetParts = 0, hasActors = false;
   let eventBytes = 0;
   let count = 0;
 
-  function meshIndex(mesh) {
+  function meshIndex(mesh, actor) {
     if (identities.has(mesh)) return identities.get(mesh);
-    const text = JSON.stringify(core.packTextureMeshes([mesh]).meshes[0]);
+    // A glTF rig can contain a large animation. Other parts of the same
+    // character point back to the skin of part zero, keeping their own weights.
+    const stored = actor && mesh.length > 1 ? mesh.map((part, index) =>
+      index && part.skin === mesh[0].skin ? { ...part, skin: 0 } : part) : mesh;
+    const text = JSON.stringify(core.packTextureMeshes([stored]).meshes[0]);
     if (!contents.has(text)) {
       if (assets.length === 256 || (assetParts += mesh.length) > maximumAssetParts) {
         throw new Diagnostic('RG405', 'The stage take exceeds its mesh budget.');
       }
       history?.update('mesh ').update(text).update('\n');
       contents.set(text, assets.length);
-      assets.push(mesh);
+      assets.push(stored);
     }
     const index = contents.get(text);
     identities.set(mesh, index);
@@ -99,9 +104,10 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
       const light = packedLight(snapshot.scene.light);
       if ((count += objects.length) > maximumObjects) throw new Diagnostic('RG405', 'The take exceeds 85,000 captured object poses.');
       samples.push([view, background, objects.map(object => {
-        const { id, full, shaped, waved, position, yaw, scale, rig, turns } = object;
-        // A mesh with keyed shapes is stored once at rest; each tick holds its amounts.
-        const mesh = shaped?.rest ?? waved ?? full ?? object.mesh;
+        const { id, shaped, waved, position, yaw, scale, rig, turns } = object;
+        // Store the rest mesh once. Each tick holds its active channels.
+        const actor = bakeActors ? undefined : object.actor;
+        const mesh = actor?.rest ?? shaped?.rest ?? waved ?? object.full ?? object.mesh;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {
@@ -114,8 +120,11 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
         }
         // A drifting floater can turn across zero or complete more than one turn.
         const heading = yaw >= 0 && yaw < 360 ? yaw : (yaw % 360 + 360) % 360;
-        const pose = [id, meshIndex(mesh), ...position, heading, scale];
-        if (shaped || turns) pose.push(shaped?.amounts ?? null);
+        const pose = [id, meshIndex(mesh, actor), ...position, heading, scale];
+        if (actor) {
+          hasActors = true;
+          pose.push({ clip: actor.clip.name, from: core.show(actor.from) });
+        } else if (shaped || turns) pose.push(shaped?.amounts ?? null);
         if (turns) pose.push(turns);
         return pose;
       }), ...(light ? [light] : [])]);
@@ -171,7 +180,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
     },
     replay: {
       format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,
-      commands, ...(history && { checkpointHash: trajectory }), checkpoints,
+      commands, ...(history && { checkpointHash: hasActors ? animatedTrajectory : trajectory }), checkpoints,
     },
   };
 }
@@ -179,10 +188,12 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
 export function verifyAuthoredReplay(game, evaluator, data) {
   if (data?.format !== `riffglass.${game.kind}-replay/1` || data.game !== game.id || data.version !== game.version ||
       data.tickRate !== game.tickRate || !Array.isArray(data.checkpoints) ||
-      (data.checkpointHash !== undefined && (game.kind !== 'stage' || data.checkpointHash !== trajectory))) {
+      (data.checkpointHash !== undefined && (game.kind !== 'stage' || ![trajectory, animatedTrajectory].includes(data.checkpointHash)))) {
     throw new Diagnostic('RG405', 'Replay is incompatible with this game version.');
   }
-  const { take, replay } = recordAuthoredGame(game, evaluator, data.commands, [], data.checkpointHash === undefined);
+  const { take, replay } = recordAuthoredGame(game, evaluator, data.commands, [],
+    data.checkpointHash === undefined, data.checkpointHash !== animatedTrajectory);
+  if (data.checkpointHash !== replay.checkpointHash) throw new Diagnostic('RG405', 'Replay checkpoint algorithm does not match the captured motion.');
   if (data.checkpoints.length !== replay.checkpoints.length) throw new Diagnostic('RG405', 'Replay checkpoint count is invalid.');
   for (const [index, [tick, actual]] of replay.checkpoints.entries()) {
     const saved = data.checkpoints[index];

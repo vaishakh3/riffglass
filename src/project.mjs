@@ -290,7 +290,7 @@ function validParts(parts, textures) {
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && !(part.mirror && part.material?.glass) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
     (part.tangents === undefined || part.kind === 'solid' && !part.skin && !part.shapes) &&
-    (part.shapes === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && validSkin(part.skin)) &&
+    (part.shapes === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && (part !== parts[0] && part.skin === parts[0].skin || validSkin(part.skin))) &&
     (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)) && validLayouts(part));
 }
@@ -321,7 +321,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       take.startTick !== 0 || !integer(take.endTick, 1, authored ? 2048 : 72_000) ||
       typeof take.game !== 'string' || !/^[a-f0-9]{64}$/.test(take.version) ||
       typeof take.binding?.name !== 'string' || typeof take.binding.id !== 'string') invalid('invalid version, range or binding.');
-  const scene = take.scene;
+  let scene = take.scene;
   const allTextureIds = validateTextureAssets(take.textures, invalid);
   // A sky file is light for a scene, never a mesh's paint.
   const skyIds = new Set((take.textures ?? []).filter(texture => texture.rgbe !== undefined).map(texture => texture.id));
@@ -354,9 +354,20 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       }
     }
   } else if (stage) {
-    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || !scene.assets.every(mesh => validParts(mesh, textureIds)) ||
+    if (!Array.isArray(scene?.assets) || scene.assets.length > 256 || scene.assets.some(mesh => !Array.isArray(mesh)) ||
         scene.assets.reduce((parts, mesh) => parts + mesh.length, 0) > 8192) invalid('invalid stage mesh assets.');
+    // Resolve a shared skin within its own mesh, without changing the bytes
+    // validated by the caller. A missing, chained or cross-mesh link is invalid.
+    const assets = scene.assets.map(mesh => {
+      if (!mesh.some(part => part?.skin === 0)) return mesh;
+      const skin = mesh[0]?.skin;
+      if (!skin || typeof skin !== 'object') invalid('invalid captured skeleton reference.');
+      return mesh.map(part => part?.skin === 0 ? { ...part, skin } : part);
+    });
+    if (!assets.every(mesh => validParts(mesh, textureIds))) invalid('invalid stage mesh assets.');
+    scene = { ...scene, assets };
     const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
+    const actors = new Map();
     const coordinate = (value, max) => Number.isFinite(value) && Math.abs(value) <= max;
     const point = value => Array.isArray(value) && value.length === 3 && value.every(axis => coordinate(axis, 10_000));
     let count = 0;
@@ -423,7 +434,21 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
                 return false;
               })) invalid('invalid captured object rotation.');
         }
-        if (row.length === 8 || row.length === 9 && row[7] !== null) {
+        const motion = row[7];
+        if (motion && !Array.isArray(motion) && typeof motion === 'object') {
+          const mesh = scene.assets[row[1]];
+          if (!actors.has(mesh)) {
+            const skin = mesh[0]?.skin;
+            const key = JSON.stringify(skin);
+            if (!skin || mesh.some(part => !part.skin || part.skin !== skin && JSON.stringify(part.skin) !== key || core.triangleCount([part]) > 4096) ||
+                new Set(skin.clips.map(clip => clip.name)).size !== skin.clips.length) invalid('invalid captured skeleton.');
+            actors.set(mesh, new Set(skin.clips.map(clip => clip.name)));
+          }
+          if (Object.keys(motion).sort().join() !== 'clip,from' || !motion.clip || !actors.get(mesh).has(motion.clip) ||
+              !validValue(motion.from, 'Time') || !motion.from.split('/').every(value => Number.isFinite(Number(value)))) {
+            invalid('invalid captured skeletal motion.');
+          }
+        } else if (row.length === 8 || row.length === 9 && row[7] !== null) {
           const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));
           if (!Array.isArray(row[7]) || row[7].length < 1 || row[7].length > 8 || new Set(row[7].map(pair => pair?.[0])).size !== row[7].length ||
               !row[7].every(pair => Array.isArray(pair) && pair.length === 2 && names.has(pair[0]) && Number.isFinite(pair[1]) && pair[1] >= -1 && pair[1] <= 2)) {

@@ -414,15 +414,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
     return { clip, seconds };
   }
-  function playedMesh(mesh, play, time) {
+  function playedMesh(mesh, { clip, seconds }) {
     const { joints, blend } = mesh[0].skin;
-    const { clip, seconds } = playbackPose(mesh, play, time);
     const name = clip.name;
     if (!played.has(mesh)) played.set(mesh, new Map());
     const poses = played.get(mesh);
     const id = `${name}:${seconds}`;
     if (!poses.has(id)) {
-      if (poses.size >= 256) poses.delete(poses.keys().next().value);
+      // Never hold hundreds of copies of a full character in a loop.
+      const keep = Math.max(1, Math.min(64, Math.floor(65536 / triangleCount(mesh))));
+      if (poses.size >= keep) poses.delete(poses.keys().next().value);
       poses.set(id, bent(mesh, joints, clip, seconds, blend, undefined, mesh[0].skin.rig && mesh[0].skin));
     }
     return poses.get(id);
@@ -625,26 +626,35 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
   // inspection and the replay digest can still request the fully posed geometry.
-  function posedObject(object, turns, seconds) {
+  function posedObject(object, turns, seconds, actor) {
+    // Keep the live channels off the serialized picture. The software renderer
+    // (or an older replay digest) can still request the exact triangle mesh.
+    if (actor) Object.defineProperty(object, 'actor', { value: actor });
     if (!turns) {
       // Offline WebGL steps this mesh in its own page from the shared rest pose.
       // A recording or a camera query also needs only the rest pose and time.
-      if (object.waved) {
+      if (actor) {
+        let result;
+        Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= playedMesh(actor.rest, actor) });
+      } else if (object.waved) {
         let result;
         Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= wavedMesh(object.waved, object.wave) });
       }
       return object;
     }
-    const source = object.mesh;
-    if (!source.some(part => part.mirror)) {
+    let baked;
+    const original = object.mesh;
+    const source = actor ? () => baked ??= playedMesh(original, actor) : () => original;
+    if (actor && object.full) Object.defineProperty(object, 'full', { enumerable: true, get: source });
+    if (!original.some(part => part.mirror)) {
       const { tumble, lean, tilt } = turns;
       let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
       if (lean) spin = spin ? product(localTurn(...lean), spin) : localTurn(...lean);
       if (tilt) spin = spin ? product(tilt, spin) : tilt;
-      Object.defineProperty(object, 'instance', { value: { mesh: source, spin } });
+      Object.defineProperty(object, 'instance', { value: actor ? { get mesh() { return source(); }, spin } : { mesh: original, spin } });
     }
     let shown;
-    Object.defineProperty(object, 'mesh', { enumerable: true, get: () => shown ??= poseMesh(source, turns, seconds) });
+    Object.defineProperty(object, 'mesh', { enumerable: true, get: () => shown ??= poseMesh(source(), turns, seconds) });
     return object;
   }
 
@@ -752,9 +762,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // skinning or baking the entire shot just to read a subject position.
       if (posesOnly) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
-      // Interchange needs the rest mesh with its live channels. The usual
-      // draw path still consumes posed vertices.
-      let mesh = animated ? node.mesh : node.play ? playedMesh(node.mesh, node.play, time) : amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
+      const playback = node.play && playbackPose(node.mesh, node.play, time);
+      const actor = playback && !animated && { rest: node.mesh, from: node.play.from, ...playback };
+      let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
       if (node.detail && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
@@ -764,15 +774,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const { tilt, ...placement } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
-      // Store the full-resolution source before applying rotations. Skinning is already baked by the game.
+      // Store the full-resolution source before applying rotations.
       if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
-      const full = node.play ? mesh : node.mesh;
+      const full = node.mesh;
       objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
         ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
-        ...(animated && node.play && { playback: playbackPose(node.mesh, node.play, time) }),
+        ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), ...placement,
-        ...(node.rig && { rig: node.rig }) }, turns, asNumber(time)));
+        ...(node.rig && { rig: node.rig }) }, turns, asNumber(time), actor));
     }
     return { kind: 'scene3d', view: scene.view, background: scene.background, ...(scene.light && { light: scene.light }),
       ...(scene.fields && fieldClock(scene.fields, asNumber(time), scene.light)), objects };
@@ -2165,7 +2175,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         charge(take.samples.length, loc);
         for (const [, , objects] of take.samples) {
           charge(objects.length, loc);
-          const meshes = objects.map(([id, index]) => bindings.get(id)?.mesh ?? take.scene.assets[index]);
+          const meshes = objects.map(row => {
+            const [id, index] = row, next = bindings.get(id)?.mesh;
+            if (next?.[0]?.skin && row[7]?.clip && !next[0].skin.clips.some(({ name }) => name === row[7].clip)) {
+              fault('RG305', `Replacement mesh for ${id} is missing recorded clip ${row[7].clip}.`, loc);
+            }
+            return next ?? take.scene.assets[index];
+          });
           if (!validSceneMeshes(meshes)) fault('RG305', 'The replacement appearance exceeds the mesh budget in a recorded frame.', loc);
         }
       }
@@ -2848,6 +2864,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
           if (target.detail) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}. ${clips.length ? `It has ${clips.map(clip => clip.name).join(', ')}.` : 'It has no clips.'}`, node.loc);
+          if (target.mesh.some(part => triangleCount([part]) > 4096)) fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
           return { ...target, play: { clip: a, from: b || zero } };
         }
         case 'withDetail': {
@@ -3712,8 +3729,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
         const turn = (other[5] - yaw + 540) % 360 - 180;
         const pose = [id, mesh, mix(x, other[2]), mix(y, other[3]), mix(z, other[4]), normalizedYaw(yaw + turn * phase), mix(scale, other[6])];
-        if (amounts) {
-          const weights = new Map(other[7]);
+        if (amounts?.clip) {
+          // Sample the held action on the continuous clock. Do not tween a
+          // loop's last second backwards to zero or anticipate a new action.
+          pose.push(amounts);
+        } else if (amounts) {
+          const weights = new Map(Array.isArray(other[7]) ? other[7] : []);
           pose.push(amounts.map(([name, amount]) => [name, mix(amount, weights.get(name) ?? amount)]));
         }
         const laterTurns = other[8];
@@ -3785,13 +3806,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           objects: objects.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];
-            const shaped = amounts && !replacement;
+            const shaped = Array.isArray(amounts) && !replacement;
+            let playback, actor;
+            if (amounts?.clip && rest[0]?.skin) {
+              const [n, d = 1n] = amounts.from.split('/').map(BigInt);
+              const from = fraction(n, d);
+              const clock = clip.interpolation ? takeTime : tickTime(take.startTick + index, take.tickRate);
+              playback = playbackPose(rest, { clip: amounts.clip, from }, clock);
+              if (!animated) actor = { rest, from, ...playback };
+            }
             const waved = !shaped && rest.some(part => part.waves);
             const mesh = animated ? rest : shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
             return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
               ...(animated && shaped && { shaped: { rest, amounts } }),
+              ...(animated && playback && { playback }),
               ...(waved && !turns && { waved: rest, wave: seconds }),
-              ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime);
+              ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime, actor);
           }) };
       }
       const mix = Number(exact.n % exact.d) / Number(exact.d);
