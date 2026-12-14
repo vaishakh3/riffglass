@@ -71,7 +71,7 @@ const eventValues = new Set([...scalars, ...quantities, 'Fps', 'String', 'Bool',
 const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
-  'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
+  'AudioBus', 'AudioKey', 'AudioLevels', 'Mask', 'MaskPoint',
   'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'ObjectGrid', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'PanelKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit', 'ScreenPoint', 'SurfaceHit',
   'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'Influence', 'HudItem', 'TapButton', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'TerrainHit', 'Tilemap', 'TileKind', 'Cell', 'Note', 'Overtone', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
@@ -1119,6 +1119,10 @@ export function compile(entry, read, semantic, resolvePackage) {
       if (effect === 'lights-input' && rootDecl.kind === 'input' && rootDecl.type === 'LightRig') continue;
       if (effect === 'view-input' && rootDecl.kind === 'input' && rootDecl.type === 'View3D') continue;
       if (effect === 'texture-input' && rootDecl.kind === 'input' && rootDecl.type === 'Texture') continue;
+      if (effect === 'audio-levels') {
+        if (rootDecl.kind === 'video') continue;
+        fail('RG208', 'Only a video can measure a clip with audioLevels().', rootDecl, [[...chain, decl.name, call.name].join(' → ')]);
+      }
       if (effect === 'sound-input' && rootDecl.kind === 'sound') continue;
       fail('RG208', `${rootDecl.name} reaches a prohibited host operation.`, rootDecl, [
         [...chain, decl.name, call.name].join(' → '),

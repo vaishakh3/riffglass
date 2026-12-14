@@ -51,6 +51,38 @@ The mixer samples world transforms at 120 Hz on the edited clock and interpolate
 
 Hear this in [Counterlight](examples/counterlight/). The bird has its own `flight` stem, while harp, strings and echo keep separate faders.
 
+## Animate from the mix
+
+Use `audioLevels(clip, bus = "master", attack = 25ms, release = 180ms, lowHz = 0, highHz = 24000)` inside a video to drive a needle, a light or a camera move. This example measures the low end twice per film frame. The ball moves on the bass hits while a higher note rings between them.
+
+```riffglass
+const centre = point3(0m, 0m, 0m)
+const front = perspective(point3(0m, 0.62m, 4m), point3(0m, 0.4m, 0m), 32deg)
+
+video LowEnd {
+    let beat = tone(122, 340ms, 54)
+    let song = card("", "", 2s).score(beat).score(beat, 1s)
+        .score(tone(2500, 440ms), 500ms).score(tone(2500, 440ms), 1500ms)
+    let bass = audioLevels(song, highHz = 220, attack = 8ms, release = 130ms)
+    var keys: List<PoseKey> = []
+    for i in range(101) {
+        let t = 20ms * i
+        keys = keys.append(poseKey(t, point3(0m, 2m * bass.at(t), 0m)))
+    }
+    let ball = object3d("pulse", sphere(0.18m).smooth().paint("#e6a454"), centre).motion(keys)
+    let scene = scene3d([ball], front).lit(point3(2m, 3m, 4m))
+    sequence [sceneShot(scene, 2s).overlay(song, 0s, opacity = 0, sound = true)]
+}
+export LowEnd to "low.mp4" at 25fps
+```
+
+Measure once and reuse the resulting `AudioLevels`. `levels.at(t)` returns linear amplitude, which can exceed 1 on a hot mix. `levels.db(t)` returns dBFS with a floor of −120. Time starts at zero on the clip you pass in and includes the end. Reads before or after that interval produce `RG440`. Measurements stay fixed when you seek or render frames out of order.
+
+- Choose the full mix, `"direct"` for unrouted cues, or the exact name of an audible bus. The signal includes edits, playback speed, spatial panning, bus gain, fades and automation. Delivery normalization, limiting and quantization happen later. Apply the same clip to the picture to keep the sound in sync.
+- The detector uses the trailing 10 ms of stereo RMS energy at 48 kHz. It starts in silence and updates at each completed millisecond and at the clip end. Attack and release are exponential time constants from 0 to 5 seconds. Zero tracks the window immediately. Channels with opposite polarity still register.
+- Each active edge applies a second-order Butterworth filter per channel. Use 0 and 24000 Hz to disable the low and high cutoffs respectively. Active cutoffs run from 1 through 23999 Hz with at least 1 Hz between edges.
+- Measure up to five minutes per clip, subject to the shared evaluation budget. Trim first for a long or dense score. A motion track accepts up to 512 pose keys. Use wider key spacing for long moves. [Stereo, band and timing tests](../test/audio-levels.test.mjs)
+
 ## Export and verify
 
 ```sh

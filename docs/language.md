@@ -777,4 +777,6 @@ The CLI and Studio use the same mixer. WAV export and verification read and writ
 
 Use `audioBus`, `.withAudioBus`, and `.narrate(..., bus = …)` to route a film mix. Use `audioKey` with `.audioAutomation` for gain and stereo balance on the clip clock. Add `--stems` for per-bus WAVs with sample indices matching the master. [Mix syntax and verified delivery](audio-mix.md)
 
+Inside a video, `audioLevels(clip)` measures the edited mix once. Use `.at(time)` for linear amplitude or `.db(time)` for dBFS. Select a bus or frequency range to animate from just one part of the score. [Animate from the mix](audio-mix.md#animate-from-the-mix)
+
 Per-target manifests record the toolchain version, a plan fingerprint that includes the engine code, declared take digests, output settings, and deliverable hashes. Builds reuse verified assets and web packages. Frame caches include dimensions and store a checksum per PNG. Complete verified WebGL sequences can be recovered using their recorded profile without starting Chrome. A matching manifest and verified WAV and MP4 also skip re-encoding. Rebuilds replace missing or corrupt artifacts. Encodes write a temporary MP4 and replace the destination after FFmpeg succeeds. Individual artifact writes use atomic replacement. [Engineering decisions and 1.0 acceptance gaps](engineering.md)

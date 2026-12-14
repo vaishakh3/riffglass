@@ -123,6 +123,10 @@ export const builtins = {
   ], result: 'Typography' },
   subtitleCue: { params: [parameter('start', 'Time'), parameter('end', 'Time'), parameter('text', 'String')], result: 'SubtitleCue' },
   subtitles: { params: [parameter('cues', 'List<SubtitleCue>')], result: 'SubtitleTrack' },
+  audioLevels: { params: [
+    parameter('clip', 'Clip'), parameter('bus', 'String', 'master'), parameter('attack', 'Time', 0.025),
+    parameter('release', 'Time', 0.18), parameter('lowHz', 'Float', 0), parameter('highHz', 'Float', 24000),
+  ], result: 'AudioLevels', effect: 'audio-levels' },
   audioBus: { params: [parameter('name', 'String'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0)], result: 'AudioBus' },
   audioKey: { params: [parameter('time', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0)], result: 'AudioKey' },
   showcase: { params: [parameter('mesh', 'Mesh'), parameter('duration', 'Time')], result: 'Clip' },
@@ -554,6 +558,10 @@ export const methods = {
     ], result: 'Wave' },
     rebind: { params: [parameter('entity', 'Entity'), parameter('mesh', 'Mesh'), parameter('rig', 'RigidRig')], result: 'Take' },
     window: { params: [parameter('start', 'Time'), parameter('end', 'Time')], result: 'Clip' },
+  },
+  AudioLevels: {
+    at: { params: [parameter('time', 'Time')], result: 'Float' },
+    db: { params: [parameter('time', 'Time')], result: 'Float' },
   },
   Clip: {
     withCamera: { params: [parameter('camera', 'Camera')], result: 'Clip' },

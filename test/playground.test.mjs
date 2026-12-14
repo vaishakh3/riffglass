@@ -94,7 +94,11 @@ test('the built playground compiles, draws, reports problems and shares links in
 const brass = sphere(0.8m, 32).smooth().paint("#e3bb7a").material(1, 0.26).brushed(0.94, ${degrees}deg)
 const face = perspective(point3(0m, 0m, 3m), centre, 42deg)
 const world = scene3d([object3d("ball", brass, centre)], face, "#020204").lit(point3(1m, 2m, 4m))
-video Bronze { sequence [sceneShot(world, 1s)] }
+video Bronze {
+    let cue = card("", "", 1s).score(tone(400, 800ms))
+    let level = audioLevels(cue).at(125ms)
+    sequence [sceneShot(world, 1s).graded(1 + level)]
+}
 export Bronze to "bronze.mp4" at 24fps`);
     await settled(process.env.CI ? 60_000 : 20_000);
     const { drawn, sum } = await picture();

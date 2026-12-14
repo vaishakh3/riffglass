@@ -19,6 +19,7 @@ import { createScreenTools } from './picking.mjs';
 import * as objects from './object-grid.mjs';
 import { walkGround } from './ground-walk.mjs';
 import * as waving from './waves.mjs';
+import { audioLevels } from './audio-mix.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
@@ -32,7 +33,7 @@ export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createTimeline }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createTimeline, audioLevels }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, createMotionSampler, rowTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -2176,6 +2177,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         }
         case 'subtitleCue': return subtitleCue(a, b, c, loc);
         case 'subtitles': return subtitleTrack(a, loc);
+        case 'audioLevels':
+          return tools.audioLevels({ asNumber, compare, add, sub, div, tickTime, one, zero, fault, timeline },
+            values, loc, units => charge(units, loc));
         case 'audioBus':
           if (!/^[a-z][a-z0-9-]{0,23}$/.test(a) || a === 'master' || a === 'direct' || !validAudioLevels(b, c)) {
             fault('RG440', 'A bus needs a lowercase name of up to 24 letters, digits or hyphens, gain 0–4 and pan −1 to 1. Master and direct are reserved.', loc);
@@ -2530,6 +2534,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }
 
     function method(node, target, values, clock) {
+      if (node.target.type === 'AudioLevels') {
+        const time = values[0];
+        const edge = compare(time, target.duration);
+        if (compare(time, zero) < 0 || edge > 0) {
+          fault('RG440', `Read audio levels from 0s through ${show(target.duration)}s.`, node.loc);
+        }
+        const amplitude = edge === 0 ? target.levels.at(-1) : target.levels[Number(time.n * 1000n / time.d)];
+        return node.name === 'db' ? 20 * Math.log10(Math.max(amplitude, 1e-6)) : amplitude;
+      }
       if (node.target.type === 'Clip' && !clock && shotMethods.has(node.name)) return editShot(node, target, values);
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
@@ -3969,7 +3982,7 @@ function createTimeline({
   allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, soundAt, synthesizeSound,
 }) {
-  return function timeline(clips) {
+  return function timeline(clips, { spend } = {}) {
     const raceScenes = new WeakMap();
     // A film can have thousands of cues. Keep at most 16 synthesized sounds (24 MiB)
     // and make the samples only when a requested audio range actually touches them.
@@ -3987,6 +4000,7 @@ function createTimeline({
           let mono = voices.get(sound);
           if (!mono) {
             if (voices.size === 16) voices.delete(voices.keys().next().value);
+            spend?.(Math.ceil(samples / 96));
             mono = synthesizeSound(made, samples);
             voices.set(sound, mono);
           }
@@ -4042,6 +4056,7 @@ function createTimeline({
     }
 
     function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, mix) {
+      spend?.(1);
       // A loop can score thousands of beats on one shot. Consume consecutive
       // sound wrappers iteratively, keeping individual retimes, routes and trims.
       while (clip.kind === 'narration' || clip.kind === 'score') {
@@ -4515,6 +4530,7 @@ function createTimeline({
         const start = keys.length ? 1 : 0;
         const count = steps + 1 - start;
         if (count > remainingLevels) fault('RG440', 'The film exceeds 131072 tracked sound keys. Shorten or combine cues.', loc);
+        spend?.(count);
         remainingLevels -= count;
         for (let k = start; k <= steps; k++) {
           const time = k === steps ? last : add(first, tickTime(k, 120));

@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import { mixSamples, sampleBoundary } from './audio-mix.mjs';
 import { createGraphics } from './graphics.mjs';
 import { createAnisotropy } from './anisotropy.mjs';
 import { thinFilm } from './thin-film.mjs';
@@ -11,6 +12,7 @@ import { core, json, version } from './project.mjs';
 import { rotationTracks, weights } from './skeleton.mjs';
 import { createGlb } from './glb.mjs';
 
+export { sampleBoundary };
 export const graphics = createGraphics(filmText, undefined, traceFilm, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist(), createAnisotropy());
 export const { png, meshBuffers, linearColor, encodeGlb, encodeGlbScene } = createGlb({ Buffer, deflate: deflateSync, graphics, core, weights, rotationTracks, version });
 
@@ -72,56 +74,6 @@ export function describeMask(mask) {
   if (mask.kind !== 'image') return mask;
   const { kind, media, channel, invert } = mask;
   return { kind, channel, invert, source: media.path, size: [media.width, media.height] };
-}
-
-export function sampleBoundary(time, sampleRate = 48_000) {
-  return time.n * BigInt(sampleRate) / time.d;
-}
-
-function gainWindows(envelopes, rate) {
-  const fades = [];
-  const curves = [];
-  for (const window of envelopes ?? []) {
-    if (window.keys) {
-      curves.push(window.keys.map(({ time, gain, pan }) => ({ sample: core.asNumber(time) * rate, gain, pan })));
-    } else {
-      const { start, end, fadeIn, fadeOut, gain } = window;
-      fades.push({
-        start: core.asNumber(start) * rate, end: core.asNumber(end) * rate,
-        inSamples: core.asNumber(fadeIn) * rate, outSamples: core.asNumber(fadeOut) * rate, gain,
-      });
-    }
-  }
-  return { fades, curves };
-}
-
-function levelsAt(index, { fades, curves }, levels) {
-  let volume = 1;
-  for (const { start, end, inSamples, outSamples, gain } of fades) {
-    const entry = inSamples ? Math.max(0, Math.min(1, (index - start) / inSamples)) : 1;
-    const exit = outSamples ? Math.max(0, Math.min(1, (end - index) / outSamples)) : 1;
-    volume *= gain * entry * exit;
-  }
-  let left = volume;
-  let right = volume;
-  for (const keys of curves) {
-    let low = 0;
-    let high = keys.length;
-    while (low < high) {
-      const middle = (low + high) >>> 1;
-      if (keys[middle].sample <= index) low = middle + 1;
-      else high = middle;
-    }
-    const start = keys[Math.max(0, low - 1)];
-    const end = keys[Math.min(keys.length - 1, low)];
-    const phase = start === end ? 0 : (index - start.sample) / (end.sample - start.sample);
-    const gain = start.gain + (end.gain - start.gain) * phase;
-    const pan = start.pan + (end.pan - start.pan) * phase;
-    left *= gain * (1 - Math.max(0, pan));
-    right *= gain * (1 + Math.min(0, pan));
-  }
-  levels[0] = left;
-  levels[1] = right;
 }
 
 export const createAudioMeter = () => ({ samplePeak: [0, 0], clippedSamples: [0, 0], loudness: null, between: null });
@@ -266,7 +218,7 @@ function limiterGains(timeline, sampleRate, first, last, gain) {
   const size = lead + count + limiterReach;
   // Six samples more each side, to rebuild the sound between the first and last samples as the true-peak meter does.
   const before = Number(from < 6n ? from : 6n);
-  const master = mixSamples(timeline, sampleRate, from - BigInt(before), from + BigInt(size + 6));
+  const master = mixSamples(core, timeline, sampleRate, from - BigInt(before), from + BigInt(size + 6));
   if (!master) return null;
   const needed = new Float64Array(size).fill(1);
   let any = false;
@@ -319,7 +271,7 @@ function limiterGains(timeline, sampleRate, first, last, gain) {
 
 function mixPcm(timeline, sampleRate, first, last, { bus, meter, gain = 1, limit = false } = {}) {
   const count = Number(last - first);
-  const mixed = mixSamples(timeline, sampleRate, first, last, bus);
+  const mixed = mixSamples(core, timeline, sampleRate, first, last, bus);
   const left = mixed?.left;
   const right = mixed?.right;
   if (left && gain !== 1) {
@@ -355,72 +307,6 @@ function mixPcm(timeline, sampleRate, first, last, { bus, meter, gain = 1, limit
     pcm.writeInt16LE(Math.round(32767 * Math.max(-1, Math.min(1, right[i]))), 2 + i * 4);
   }
   return pcm;
-}
-
-function mixSamples(timeline, sampleRate, first, last, selected) {
-  const count = Number(last - first);
-  let left;
-  let right;
-  const firstIndex = Number(first);
-  const levels = [1, 1];
-  const includes = bus => !selected || selected === 'master' || selected === (bus?.name ?? 'direct');
-  for (const { clip, start, envelopes, bus } of timeline.cueSegments ?? timeline.segments) {
-    if (clip.kind !== 'take' || !includes(bus)) continue;
-    if (sampleBoundary(start, sampleRate) >= last) continue;
-    const clipEnd = sampleBoundary(core.add(start, clip.duration), sampleRate);
-    if (clipEnd <= first) continue;
-    const windows = gainWindows(envelopes, sampleRate);
-    const leftGain = bus ? bus.gain * (1 - Math.max(0, bus.pan)) : 1;
-    const rightGain = bus ? bus.gain * (1 + Math.min(0, bus.pan)) : 1;
-    for (const event of clip.take.events) {
-      const time = core.tickTime(event.tick, clip.take.tickRate);
-      if (core.compare(time, clip.start) < 0 || core.compare(time, clip.end) >= 0) continue;
-      const relative = core.div(core.sub(time, clip.start), clip.speed ?? core.one);
-      const cue = sampleBoundary(core.add(start, relative), sampleRate);
-      const audible = Number((clipEnd < last ? clipEnd : last) - cue);
-      const begin = Math.max(0, Number(first - cue));
-      const length = Math.min(Math.round(sampleRate * 0.22), audible);
-      if (begin >= length) continue;
-      left ??= new Float64Array(count);
-      right ??= new Float64Array(count);
-      for (let i = begin; i < length; i++) {
-        const t = i / sampleRate;
-        const envelope = Math.min(1, t * 700) * Math.max(0, 1 - t / 0.22) ** 2;
-        levelsAt(Number(cue) + i, windows, levels);
-        const tone = Math.sin(t * Math.PI * 2 * 540) * 0.25 + Math.sin(t * Math.PI * 2 * 810) * 0.08;
-        const index = Number(cue - first) + i;
-        left[index] += levels[0] * leftGain * envelope * tone;
-        right[index] += levels[1] * rightGain * envelope * tone;
-      }
-    }
-  }
-  for (const { media, start, end, sourceStart, speed, gain, pan, envelopes, bus } of timeline.audio ?? []) {
-    if (!includes(bus)) continue;
-    const cue = sampleBoundary(start, sampleRate);
-    const stop = sampleBoundary(end, sampleRate);
-    const begin = Math.max(0, Number(cue - first));
-    const finish = Math.min(count, Number(stop - first));
-    if (begin >= finish) continue;
-    left ??= new Float64Array(count);
-    right ??= new Float64Array(count);
-    const initial = core.asNumber(sourceStart) * media.sampleRate;
-    const step = core.asNumber(speed) * media.sampleRate / sampleRate;
-    const leftGain = gain * (1 - Math.max(0, pan)) * (bus ? bus.gain * (1 - Math.max(0, bus.pan)) : 1);
-    const rightGain = gain * (1 + Math.min(0, pan)) * (bus ? bus.gain * (1 + Math.min(0, bus.pan)) : 1);
-    const offset = Number(first - cue);
-    const windows = gainWindows(envelopes, sampleRate);
-    for (let i = begin; i < finish; i++) {
-      const position = initial + (i + offset) * step;
-      const sample = Math.floor(position);
-      const interpolation = position - sample;
-      const leftSample = media.audio(sample, 0);
-      const rightSample = media.audio(sample, 1);
-      levelsAt(firstIndex + i, windows, levels);
-      left[i] += levels[0] * leftGain * (leftSample + (media.audio(sample + 1, 0) - leftSample) * interpolation);
-      right[i] += levels[1] * rightGain * (rightSample + (media.audio(sample + 1, 1) - rightSample) * interpolation);
-    }
-  }
-  return left ? { left, right } : null;
 }
 
 export function mixWav(timeline, sampleRate = 48_000, from = core.zero, until = timeline.duration, options) {
