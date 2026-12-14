@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pictureDifference } from '../benchmarks/picture-difference.mjs';
 import { decodeStill } from '../src/ingest.mjs';
-import { openOfflineWebGL } from '../src/offline-webgl.mjs';
+import { openOfflineBrowser } from '../src/offline-webgl.mjs';
 import { graphics } from '../src/artifacts.mjs';
 import { compile } from '../src/compiler.mjs';
 import { core } from '../src/project.mjs';
@@ -138,7 +138,7 @@ function covered(scene, samples) {
   return pictures[0].map((_, i) => pictures.reduce((sum, picture) => sum + picture[i], 0) / pictures.length);
 }
 
-test('WebGL and CPU agree on tilted and curved glass, roughness, dispersion, shadows, water, bloom and reuse', {
+for (const backend of ['webgl', 'webgpu']) test(backend + ' and CPU agree on tilted and curved glass, roughness, dispersion, shadows, bloom and reuse', {
   skip: !process.env.RIFFGLASS_CHROME || process.env.RIFFGLASS_MEDIA_TEST !== '1',
 }, async t => {
   const scene = display();
@@ -153,7 +153,8 @@ test('WebGL and CPU agree on tilted and curved glass, roughness, dispersion, sha
     { ...scene, objects: [board, slab] },
     { ...scene, objects: [board, ball] },
     { ...scene, objects: [board, ball], view, light: studio },
-    { ...scene, objects: [board, ball, floor], view, light: glow },
+    { ...scene, objects: [board, ball], view, light: glow },
+    ...(backend === 'webgl' ? [{ ...scene, objects: [board, ball, floor], view, light: glow }] : []),
     { ...scene, objects: [slab], view, light: glow },
     scene,
     { ...scene, objects: [board, slab] },
@@ -161,10 +162,15 @@ test('WebGL and CPU agree on tilted and curved glass, roughness, dispersion, sha
   // A separate, stricter pixel-center run isolates optics from differences
   // in how drivers cover a high-contrast edge. Check both paths in full.
   for (const antialias of [false, true]) {
-    const renderer = await openOfflineWebGL(width, height, process.env.RIFFGLASS_CHROME, { antialias });
+    const renderer = await openOfflineBrowser(width, height, process.env.RIFFGLASS_CHROME, { antialias, renderer: backend })
+      .catch(error => {
+        if (backend === 'webgpu' && !process.env.RIFFGLASS_WEBGPU_TEST && error.notes?.some(note => note.includes('open a WebGPU adapter'))) return;
+        throw error;
+      });
+    if (!renderer) return t.skip('No WebGPU adapter on this host.');
     try {
       const { samples, device } = renderer.profile;
-      if (!antialias) assert.equal(samples, 0);
+      if (!antialias) assert.equal(samples, backend === 'webgl' ? 0 : 1);
       const images = await renderer.render(scenes);
       const limits = antialias ? [2, 0.075] : [1, 0.025];
       const measured = [];

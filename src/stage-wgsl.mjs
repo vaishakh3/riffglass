@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, maps = [], field = '', shadow = false,
-  raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
+  glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const common = `
 struct Lamp {
   at: vec4f, energy: vec4f, toward: vec4f, shape: vec4f,
@@ -87,7 +87,7 @@ ${veil ? `struct Passage { controls: vec4f, layoutUv: vec4f, finish: vec4f }
   const bindings = `
 struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
-  values: array<vec4f, 24>,
+  values: array<vec4f, 24>, extinction: vec4f,
 }
 @group(0) @binding(1) var brdf: texture_2d<f32>;
 @group(0) @binding(2) var smoothRead: sampler;
@@ -114,6 +114,7 @@ struct Varying {
   @location(9) normalSurface: vec4f,
   @location(10) glowShade: vec4f,
   @location(11) depth: f32,
+  ${glass ? '@location(12) @interpolate(flat) scale: f32,' : ''}
 }
 `;
   const transfer = `
@@ -291,7 +292,56 @@ struct Flat {
   return outputColor(result, v.depth);
 }
 `;
-  return common + bindings + varyings + transfer + panorama + finish + filter + `
+  // Each refracted ray reads the same opaque picture, before panes.
+  // Without bloom this picture already includes the sky and tone curve.
+  const optics = glass ? `
+@group(0) @binding(10) var backdropImage: texture_2d<f32>;
+fn backdropAt(p: vec2i) -> vec3f {
+  let at = clamp(p, vec2i(0), vec2i(frame.display.xy) - 1);
+  let pixel = textureLoad(backdropImage, at, 0);
+  ${raw ? `var sky = frame.background.xyz;
+  ${imaged ? 'if (pixel.a < 1.0 && frame.display.w >= 0.0) { sky = saturate(toneMap(shown(vec2f(at) + 0.5))); }' : ''}
+  return pixel.rgb + (1.0 - pixel.a) * sky;` : 'return linear(pixel.rgb);'}
+}
+fn backdropRead(p: vec2f) -> vec3f {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  return mix(mix(backdropAt(i), backdropAt(i + vec2i(1, 0)), f.x),
+    mix(backdropAt(i + vec2i(0, 1)), backdropAt(i + 1), f.x), f.y);
+}
+fn transmittedBand(v: Varying, n: vec3f, toEye: vec3f, cosine: f32, rough: f32, ior: f32) -> vec3f {
+  let outgoing = sqrt(max(0.0, 1.0 - (1.0 - cosine * cosine) / (ior * ior)));
+  let distance = v.scale * material.extra.z / max(0.05, outgoing);
+  let delta = v.point - frame.eye.xyz + distance * (-toEye / ior + (cosine / ior - outgoing) * n);
+  let depth = select(1.0, max(dot(delta, frame.forward.xyz), 0.05), frame.eye.w > 0.0);
+  let projected = vec2f(dot(delta, frame.right.xyz), dot(delta, frame.up.xyz)) / depth + frame.projection.zw;
+  let uv = projected * frame.projection.xy * vec2f(0.5, -0.5) + 0.5;
+  let p = uv * frame.display.xy - 0.5;
+  var held = backdropRead(p);
+  let blur = min(12.0, rough * rough * 0.5 * frame.projection.y * frame.display.y * distance / depth);
+  if (blur > 0.25) {
+    let du = vec2f(blur, 0.0);
+    held = (held * 2.0 + backdropRead(p - du) + backdropRead(p + du) + backdropRead(p - du.yx) + backdropRead(p + du.yx)) / 6.0;
+  }
+  let ratio = (ior - 1.0) / (ior + 1.0);
+  let passed = select((1.0 - ratio * ratio) * (1.0 - pow(1.0 - cosine, 5.0)), 1.0, ior == 1.0);
+  let tint = material.extinction;
+  if (distance * tint.a > 0.0) { held *= pow(tint.rgb, vec3f(distance * tint.a)); }
+  return held * passed;
+}
+fn transmit(v: Varying, n: vec3f, toEye: vec3f, rough: f32) -> vec3f {
+  let cosine = saturate(dot(n, toEye));
+  let ior = material.extra.y;
+  var passed = transmittedBand(v, n, toEye, cosine, rough, ior);
+  if (material.extra.w > 0.0) {
+    let by = (ior - 1.0) * 0.025 * material.extra.w;
+    passed.r = transmittedBand(v, n, toEye, cosine, rough, ior - by).r;
+    passed.b = transmittedBand(v, n, toEye, cosine, rough, ior + by).b;
+  }
+  return passed;
+}
+` : '';
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn through(point: vec3f, n: vec3f) -> f32 {
@@ -340,6 +390,7 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
   o.axis = n;
   o.surface = v.surface;
   o.glow = v.glow;
+  ${glass ? 'o.scale = v.yawScale.z;' : ''}
   o.base = vec4f(${lit ? 'select(linear(v.tint), v.glow, v.surface.x < 0.0)' : 'v.tint'},
     0.48 + 0.48 * max(0.0, dot(n, vec3f(-0.34, 0.78, 0.49))));
   ${textured ? 'o.uv = v.uv * material.layoutUv.xy;' : ''}
@@ -468,8 +519,14 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let rough = min(1.0, max(factors.y, 0.045) + curve);
   let coatRough = min(1.0, max(material.controls.y, 0.045) + curve);
   let metal = factors.x;
-  let base = mix(vec3f(0.04), albedo, metal);
-  let dull = albedo * (1.0 - metal);
+  ${glass ? `let ior = material.extra.y;
+  let ratio = (ior - 1.0) / (ior + 1.0);
+  let dielectric = ratio * ratio;
+  let optical = material.extra.x;
+  let transmitted = transmit(v, n, toEye, factors.y) * albedo * optical * (1.0 - metal) *
+    (1.0 - coat * (0.04 + 0.96 * pow(max(0.0, 1.0 - coatView), 5.0)));` : 'let dielectric = 0.04; let optical = 0.0;'}
+  let base = mix(vec3f(dielectric), albedo, metal);
+  let dull = albedo * (1.0 - metal) * (1.0 - optical);
   var regain = vec3f(1.0);
   var result = vec3f(0.0);
   var top = vec3f(0.0);
@@ -479,7 +536,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let fit = reflectance(rough, view);
     regain = 1.0 + base * (1.0 / (fit.x + fit.y) - 1.0);
     let lost = 1.0 - fit.x - fit.y;
-    let start = vec4f(albedo, 0.04);
+    let start = vec4f(albedo, dielectric);
     let once = start * fit.x + fit.y;
     let mean = start + (1.0 - start) / 21.0;
     let bounced = once + once * mean / (1.0 - lost * mean) * lost;
@@ -513,7 +570,8 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   if (coat > 0.0) {
     result = result * (1.0 - coat * (0.04 + 0.96 * fresnel(coatView))) + top * coat;
   }
-  return outputColor(result, v.depth);
+  let color = outputColor(result, v.depth);
+  ${glass ? `return vec4f(${raw ? 'color.rgb + transmitted' : 'srgb(linear(color.rgb) + transmitted)'}, color.a);` : 'return color;'}
 }
 `;
 }

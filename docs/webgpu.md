@@ -30,11 +30,11 @@ The second command includes the film’s sound and requires FFmpeg. Studio and M
 | Supported in the stage renderer | Details |
 | --- | --- |
 | Meshes and views | Indexed instancing with three-axis transforms, perspective or orthographic cameras, bank, frustum culling, up to 4× MSAA |
-| Materials | Opaque and translucent matte and metallic-roughness surfaces, emission, clear coat, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
+| Materials | Opaque and translucent matte and metallic-roughness surfaces, emission, clear coat, tinted glass with roughness and dispersion, five image slots, independent UVs, tangents, mip levels and [typed fields](fields.md) |
 | Lighting | Hemisphere with a ground color, filtered HDR and sRGB panoramas, sun, up to three reusable sun shadow maps with translucent casters and eight unshadowed point or spot lights |
 | Output | Fog and haze, exposure, HDR bloom, ACES and neutral tone mapping, captions, lens and sub-frame sampling, checkpoints, PNGs and MP4 |
 
-A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Glass, mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
+A requested WebGPU stage export reports `RG408` if the adapter or a required effect is unavailable. Mirrors and lamp shadows currently require a different renderer. Path tracing, layered compositing and chase frames still use the software film renderer in this profile. An entirely traced range bypasses the browser. Use software explicitly for OpenEXR.
 
 ## Reproduction
 
@@ -42,10 +42,12 @@ The offline renderer uses a local, empty page with external requests blocked. On
 
 With `.withBloom(strength, threshold)`, the stage first draws to a half-float target. Compute shaders select highlights in exposed linear light, filter them at five scales and combine them before tone mapping. The visible sky is filled after the highlight extraction, so a bright backdrop cannot flood a foreground silhouette.
 
+Glass bends rays through a slab of the specified thickness. All panes sample one resolved copy of the opaque image, including its environment. With bloom the copy retains the highlights in half-float linear light. This screen-space method cannot recover a hidden object, resolve nested volumes or follow a ray beyond the screen. Use [path tracing](path-tracing.md#glass-and-refraction) for those shots.
+
 During capture, the renderer resolves into its own RGBA texture and copies padded rows to a mapped buffer before exposing the pixels to the shutter and caption compositor. The game presents straight to the browser canvas. A comparison must include the cost of readback on both sides or on neither.
 
 ```sh
 RIFFGLASS_CHROME=/path/to/chrome RIFFGLASS_WEBGPU_TEST=1 node --test test/webgpu.test.mjs
 ```
 
-The [conformance tests](../test/webgpu.test.mjs) compare complete frames, check shadow invalidation and resource reuse, damage and recover a frame, and destroy a running player's device. On Chromium 159 with SwiftShader, six single-sample pictures had mean absolute RGB differences of 0.014–0.279 on the 0–255 scale against software. A five-map 4× MSAA picture measured 0.645 against single-sample software. The four-sample shutter with a four-point lens and 2× spatial sampling measured 0.119. These are software-adapter picture tests. Hardware timing and browser coverage require separate runs.
+The [conformance tests](../test/webgpu.test.mjs) compare complete frames, check shadow invalidation and resource reuse, damage and recover a frame, and destroy a running player's device. On Chromium 159 with SwiftShader, six single-sample pictures had mean absolute RGB differences of 0.014–0.279 on the 0–255 scale against software. A five-map 4× MSAA picture measured 0.645 against single-sample software. The four-sample shutter with a four-point lens and 2× spatial sampling measured 0.119. In the [glass tests](../test/glass.test.mjs), seven views measured at most 0.10 at pixel centers and 1.08 with 4× MSAA against software at matching sample positions. See the [courtyard comparison](benchmarks/README.md#webgpu-courtyard) for completed-frame timings against Three.js. These are software-adapter picture tests. Hardware timing and browser coverage require separate runs.

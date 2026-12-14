@@ -75,6 +75,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     { binding: 7, visibility: F, sampler: {} },
     { binding: 8, visibility: F, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
     { binding: 9, visibility: F, texture: { viewDimension: '2d-array' } },
+    { binding: 10, visibility: F, texture: {} },
   ] });
   const screenLayout = device.createPipelineLayout({ bindGroupLayouts: [mainLayout] });
   const depthLayout = device.createBindGroupLayout({ entries: [
@@ -103,7 +104,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     return device.createSampler({ ...(id & 1 ? linear : {}), addressModeU: mode, addressModeV: mode });
   });
   let targetDepth, color, output, staging, pitch, targetWidth = 0, targetHeight = 0;
-  let glow, bloomPrograms;
+  let glow, bloomPrograms, refracted;
   function resize(bloom) {
     if (canvas.width === targetWidth && canvas.height === targetHeight && bloom === Boolean(glow)) return;
     if (glow) {
@@ -156,7 +157,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       textures.push(image);
       return image.createView();
     }
-    const scene = target(size, render);
+    const scene = target(size, render | GPUTextureUsage.COPY_SRC);
     const views = [scene];
     const passes = [];
     let [width, height] = size;
@@ -176,7 +177,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       step(steps.vertical, b, a);
       views.push(a);
     }
-    return { scene, textures, passes, group: device.createBindGroup({
+    return { scene, image: textures[0], textures, passes, group: device.createBindGroup({
       layout: images, entries: views.map((view, i) => binding(i, view)),
     }) };
   }
@@ -229,7 +230,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     skies.set(id, stored);
     return stored;
   }
-  function frameTextures(size, layers, sky, veiled) {
+  function frameTextures(size, layers, sky, veiled, glass) {
+    const source = glow ? hdr : format;
+    if (refracted && (refracted.width !== targetWidth || refracted.height !== targetHeight || refracted.format !== source)) {
+      refracted.destroy();
+      refracted = frameGroup = undefined;
+    }
+    if (glass && !refracted) {
+      refracted = device.createTexture({ size: [targetWidth, targetHeight], format: source, usage: upload });
+      frameGroup = undefined;
+    }
     if (sun?.width !== size || sun.depthOrArrayLayers !== layers || veiled !== Boolean(veilDepth)) {
       sun?.destroy();
       veilDepth?.destroy();
@@ -239,7 +249,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       veilPass = veiled ? device.createTexture({ ...settings, format: 'r8unorm' }) : undefined;
       lastShadows = [];
       sun = device.createTexture({ size: [size, size, layers], format: depth, usage: render | sampled });
-    } else if (currentSky === sky) return;
+    } else if (frameGroup && currentSky === sky) return;
     currentSky = sky;
     frameGroup = device.createBindGroup({ layout: mainLayout, entries: [
       constant(0, camera), binding(1, reflective.createView()), binding(2, smoothRead),
@@ -248,6 +258,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       binding(7, skySampler),
       binding(8, (veilDepth ?? sun).createView({ dimension: '2d-array' })),
       binding(9, (veilPass ?? clearVeil).createView({ dimension: '2d-array' })),
+      binding(10, (refracted ?? reflective).createView()),
     ] });
   }
 
@@ -331,7 +342,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const maps = slots.map(slot => Boolean(range[slot] && (slot !== 'normalMap' || range.normalScale > 0)));
     const mask = maps.reduce((bits, yes, i) => bits | (+yes << i), 0);
     const { layout, pipeline, veilPipeline } = materialLayout(mask, maps);
-    const data = new Float32Array(112);
+    const data = new Float32Array(116);
     const { fields, placements, repeat } = range;
     const field = fields && graphics.fields.shader([fields], 'wgsl');
     const bindingInfo = field?.bindings.get(fields);
@@ -339,6 +350,11 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     data.set([...(placements ? [1, 1] : repeat ?? [1, 1]), range.normalRepeat ?? 1, placements ? 1 : 0], 4);
     data.set([+range.soft, range.opacity ?? 1, 1 - (range.shadowOpacity ?? range.opacity ?? 1)], 8);
     if (bindingInfo) data.set(bindingInfo.data, 16);
+    const { glass } = range;
+    if (glass) {
+      data.set([glass.amount, glass.ior, glass.thickness, glass.dispersion], 12);
+      data.set([...energy(glass.tint), glass.distance ? 1 / glass.distance : 0], 112);
+    }
     const parameters = buffer(data, uniform);
     const entries = [constant(0, parameters)];
     const images = [];
@@ -351,7 +367,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       entries.push(binding(i * 2 + 1, stored.view), binding(i * 2 + 2, samplers[+range.soft + 2 * +wrap]));
     }
     const group = device.createBindGroup({ layout, entries });
-    return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, pane: Boolean(range.opacity), offset: range.offset, count: range.count };
+    return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, glass: Boolean(glass), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
   function geometry(mesh) {
@@ -363,7 +379,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const data = graphics.stageGeometry(mesh);
     const ranges = data.ranges.map(material);
-    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 448;
+    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 464;
     const { textured, tangentData, channelData } = data;
     const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
       shape: { textured, tangentData, channelData, matte: !mesh.some(part => part.material),
@@ -428,13 +444,13 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const { layout, shape, spinning } = entry;
     const vertexLight = Boolean(light && !filtered && !shadow && !light.image && !lamps && sun.depthOrArrayLayers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [pane, cover, veil, filtered, Boolean(glow), Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+    const key = [range?.glass, pane, cover, veil, filtered, Boolean(glow), Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
       Boolean(light), lamps, shadowed, shadow, range?.mask, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, veil, filtered, raw: Boolean(glow), imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
+      const code = shader({ ...shape, glass: range?.glass, veil, filtered, raw: Boolean(glow), imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, maps: range?.maps, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -478,7 +494,6 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (!exclusions.has(mesh)) {
         let reason;
         for (const part of mesh) {
-          if (part.material?.glass) reason = 'glass';
           if (part.mirror) reason = 'mirrors';
         }
         exclusions.set(mesh, reason);
@@ -514,7 +529,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
 
     const groups = new Map();
     const panes = [];
-    let veiled = false;
+    let veiled = false, glass = false;
     for (const object of objects) {
       const visible = inView(object);
       if (!visible) {
@@ -529,6 +544,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (group.entry.panes.length) {
         if (projection) veiled = true;
         if (visible) {
+          glass ||= Boolean(light && group.entry.panes.some(range => range.glass));
           const ahead = object.position.reduce((sum, x, i) => sum + (x - view.eye[i]) * axes.forward[i], 0);
           panes.push({ group, place: group.seen.length, ahead });
         }
@@ -536,7 +552,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (visible) group.seen.push(object);
       if (projection) group.all.push(object);
     }
-    frameTextures(projection?.size ?? 1, areas.length || 1, panorama(light?.image?.texture), veiled);
+    frameTextures(projection?.size ?? 1, areas.length || 1, panorama(light?.image?.texture), veiled, glass);
     frameUniforms(scene, axes, projection, areas);
     for (const group of groups.values()) {
       const { entry, all, seen } = group;
@@ -587,12 +603,15 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
         filter.end();
       }
     }
-    const screen = (output ?? context.getCurrentTexture()).createView();
+    const texture = output ?? context.getCurrentTexture();
+    const screen = texture.createView();
     const target = glow?.scene ?? screen;
-    const pass = encoder.beginRenderPass({ colorAttachments: [{
-      view: color ? color.createView() : target, ...(color && { resolveTarget: target }),
-      clearValue: glow ? [0, 0, 0, 0] : [...display(scene.background), 1], loadOp: 'clear', storeOp: color ? 'discard' : 'store',
-    }], depthStencilAttachment: depthTarget(targetDepth.createView()) });
+    const attachment = { view: color ? color.createView() : target, ...(color && { resolveTarget: target }) };
+    const z = depthTarget(targetDepth.createView());
+    let pass = encoder.beginRenderPass({ colorAttachments: [{
+      ...attachment, clearValue: glow ? [0, 0, 0, 0] : [...display(scene.background), 1],
+      loadOp: 'clear', storeOp: color && !glass ? 'discard' : 'store',
+    }], depthStencilAttachment: z });
     pass.setBindGroup(0, frameGroup);
     for (const { entry, visible } of groups.values()) {
       if (!visible) continue;
@@ -607,6 +626,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       }
     }
     if (light?.image?.shown && !glow) drawBackground(pass);
+    if (glass) {
+      // Refracted rays must see an immutable opaque picture, even when
+      // there are several volumes. Preserve individual coverage samples.
+      pass.end();
+      encoder.copyTextureToTexture({ texture: glow?.image ?? texture }, { texture: refracted }, [targetWidth, targetHeight]);
+      pass = encoder.beginRenderPass({ colorAttachments: [{
+        ...attachment, loadOp: 'load', storeOp: color ? 'discard' : 'store',
+      }], depthStencilAttachment: { ...z, depthLoadOp: 'load' } });
+      pass.setBindGroup(0, frameGroup);
+    }
     // Draw the nearest translucent surface of each object, back to front.
     // firstInstance selects a pose from the same immutable visible buffer.
     for (const { group: { entry, visible }, place } of panes.sort((a, b) => b.ahead - a.ahead)) {
