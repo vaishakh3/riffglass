@@ -313,22 +313,35 @@ test('an offline stage upgrades on request, keeps running after device loss and 
   await page.goto('http://localhost/game');
   await player('webgl2').waitFor();
   assert.equal(await page.evaluate(() => !!window.device), false);
+  // The material repeats every second. On a busy GPU two screenshots
+  // separated by "at least two ticks" can land on exactly the same phase.
+  // Stop the simulation clock between submissions and the compositor.
+  await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2025-01-01T01:00:00Z'));
   await page.goto('http://localhost/game?renderer=webgpu');
   await page.waitForSelector('canvas[data-renderer-fallback], canvas[data-renderer="webgpu"]', { timeout: 30000 });
   const renderer = await page.evaluate(() => ({ ...document.querySelector('canvas').dataset }));
   assert.equal(renderer.renderer, 'webgpu', JSON.stringify(renderer));
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  const ready = n => page.waitForFunction(n => Number(document.getElementById('ticks').value.split(' ')[1]) >= n, n);
-  await ready(3);
-  const first = await player('webgpu').screenshot();
-  const tick = await page.locator('#ticks').evaluate(label => Number(label.value.split(' ')[1]));
-  await ready(tick + 2);
-  const second = await player('webgpu').screenshot();
+  const tickAt = async (ms, expected) => {
+    await page.clock.runFor(ms);
+    assert.equal(await page.locator('#ticks').evaluate(label => label.value), 'Tick ' + expected);
+  };
+  const photo = async () => {
+    await page.evaluate(() => window.device.queue.onSubmittedWorkDone());
+    return player('webgpu').screenshot();
+  };
+  await tickAt(300, 3);
+  const first = await photo();
+  await tickAt(250, 6);
+  const second = await photo();
   assert.notDeepEqual(first, second);
   await page.evaluate(() => window.device.destroy());
   await player('webgl2').waitFor();
   assert.ok(await player('webgl2').getAttribute('data-renderer-fallback'));
-  await ready(tick + 6);
+  const restored = await player('webgl2').screenshot();
+  await tickAt(250, 9);
+  assert.notDeepEqual(restored, await player('webgl2').screenshot());
   await page.goto('http://localhost/game?renderer=webgpu&missing');
   await page.locator('canvas[data-renderer-fallback="WebGPU unavailable"]').waitFor();
   assert.equal(await player('webgl2').count(), 1);
