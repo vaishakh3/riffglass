@@ -54,7 +54,7 @@ Chromium 159 · **SwiftShader software rendering** · 640 × 360 · 4× MSAA. Th
 
 Five frame-time comparisons favored Riffglass. WebGL2 mantas were [too close to call](docs/benchmarks/stages.md#completed-frames). Three.js submitted the moths faster on WebGL2. [Pictures, CPU costs and p95 times](docs/benchmarks/stages.md#cpu-submission)
 
-[Rectangular lights](docs/benchmarks/README.md#rectangular-studio-lights) · Across 18 test scenes, mean RGB error against numerical integration was **0.31/255** for Riffglass and **1.40/255** for Three.js. [See the lights on a mechanical watch.](docs/sidereal.md)
+[Turn the grain of a brushed plate](docs/benchmarks/README.md#brushed-surfaces-under-rectangular-lights) under a strip light. Across 36 panel scenes, mean RGB error against numerical integration was **1.25/255** for Riffglass and **7.99/255** for Three.js. [See the 18 unbrushed cases](docs/benchmarks/README.md#rectangular-studio-lights) · [Watch study](docs/sidereal.md)
 
 [Methods, images and raw runs](docs/benchmarks/) · [Action plan](docs/release/plan.md) · [Tested platforms](docs/release/support.md)
 

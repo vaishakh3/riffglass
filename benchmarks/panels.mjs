@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { compile } from '../src/compiler.mjs';
 import { graphics, png } from '../src/artifacts.mjs';
@@ -10,7 +11,8 @@ import { openOfflineBrowser } from '../src/offline-webgl.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { pictureDifference } from './picture-difference.mjs';
 
-const out = resolve(process.argv[2] ?? 'build/panels');
+const { positionals, values: { brushed } } = parseArgs({ allowPositionals: true, options: { brushed: { type: 'boolean' } } });
+const out = resolve(positionals[0] ?? (brushed ? 'build/brushed' : 'build/panels'));
 mkdirSync(out, { recursive: true });
 const executablePath = process.env.RIFFGLASS_CHROME;
 const width = 160, height = 90, fov = 47;
@@ -20,12 +22,19 @@ const lights = [
   { name: 'grazing', at: [-2.5, 0, 0.4], width: 3.7, height: 1, color: '#428cee', strength: 1.65, roll: 63 },
   { name: 'strip', at: [1.7, -0.7, 2.3], width: 0.28, height: 3.1, color: '#ffebdc', strength: 4.2, roll: -24 },
 ];
-const materials = [[0, 0.8], [0, 0.28], [0.4, 0.45], [1, 0.7], [1, 0.35], [1, 0.16]];
-const cases = lights.flatMap(light => materials.map(([metal, rough]) => ({ light, metal, rough })));
-function scene({ metal, rough, light }) {
+// Each brushed pair holds the base color, metalness, strength and
+// roughness fixed and turns the wide axis a quarter revolution.
+const materials = brushed ? [
+  [0, 0.28, 0.62, 0], [0, 0.28, 0.62, 90], [0.4, 0.45, 0.78, 30], [0.4, 0.45, 0.78, 120],
+  [1, 0.65, 0.85, -45], [1, 0.65, 0.85, 45], [1, 0.35, 0.6, 0], [1, 0.35, 0.6, 90],
+  [1, 0.24, 0.76, -30], [1, 0.24, 0.76, 60], [1, 0.16, 0.5, 15], [1, 0.16, 0.5, 105],
+] : [[0, 0.8], [0, 0.28], [0.4, 0.45], [1, 0.7], [1, 0.35], [1, 0.16]];
+const cases = lights.flatMap(light => materials.map(([metal, rough, strength = 0, angle = 0]) =>
+  ({ light, metal, rough, strength, angle })));
+function scene({ metal, rough, light, strength, angle }) {
   const source = `const zero = point3(0m, 0m, 0m)
 const lens = perspective(point3(0m, 0m, 4m), zero, ${fov}deg)
-const wall = box(60m, 60m, 0.1m).paint("${color}").material(${metal}, ${rough})
+const wall = box(60m, 60m, 0.1m).paint("${color}").material(${metal}, ${rough})${strength ? `.brushed(${strength}, ${angle}deg)` : ''}
 const world = scene3d([object3d("wall", wall, point3(0m, 0m, -0.05m))], lens)
     .lit(point3(0m, 0m, 1m), skyStrength = 0, sunStrength = 0)
     .withPanel(point3(${light.at.map(v => v + 'm').join(', ')}), zero, ${light.width}m, ${light.height}m,
@@ -36,8 +45,8 @@ const world = scene3d([object3d("wall", wall, point3(0m, 0m, -0.05m))], lens)
   return core.sampleScene(value, core.zero);
 }
 const scenes = cases.map(scene);
-const report = { command: 'node benchmarks/panels.mjs', node: process.version, width, height, fov, color,
-  msaa: false, lights, materials, points: { firstPixel: [5, 5], step: 10, orders: [10, 20] }, pictures: [] };
+const report = { command: 'node benchmarks/panels.mjs' + (brushed ? ' --brushed' : ''), node: process.version, width, height, fov, color,
+  msaa: false, lights, materials, points: { firstPixel: [5, 5], step: 10, orders: brushed ? [18, 36] : [10, 20] }, pictures: [] };
 const decode = bytes => decodeStill(bytes, width).pixels;
 
 async function reference() {
@@ -64,7 +73,7 @@ async function reference() {
       return route.fulfill({ contentType: 'text/javascript', body: routes.get(url.pathname) });
     });
     await page.goto(origin);
-    const { version, renderer, pictures } = await page.evaluate(async ({ cases, width, height, fov, color }) => {
+    const { version, renderer, pictures, controls } = await page.evaluate(async ({ cases, width, height, fov, color }) => {
       const THREE = await import('three');
       const { RectAreaLightUniformsLib } = await import('/RectAreaLightUniformsLib.js');
       RectAreaLightUniformsLib.init();
@@ -74,10 +83,13 @@ async function reference() {
       const camera = new THREE.PerspectiveCamera(fov, width / height, 0.05, 50000);
       camera.position.z = 4;
       const geometry = new THREE.BoxGeometry(60, 60, 0.1);
-      const pictures = [];
-      for (const { metal, rough, light } of cases) {
+      if (cases[0].strength) geometry.computeTangents();
+      const pictures = [], controls = [];
+      for (const { metal, rough, light, strength, angle } of cases) {
         const scene = new THREE.Scene();
-        const material = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
+        const finish = { color, metalness: metal, roughness: rough };
+        const material = strength ? new THREE.MeshPhysicalMaterial({ ...finish, anisotropy: strength,
+          anisotropyRotation: angle * Math.PI / 180 }) : new THREE.MeshStandardMaterial(finish);
         const plane = new THREE.Mesh(geometry, material);
         plane.position.z = -0.05;
         const lamp = new THREE.RectAreaLight(light.color, light.strength, light.width, light.height);
@@ -87,6 +99,16 @@ async function reference() {
         scene.add(plane, lamp);
         gpu.render(scene, camera);
         pictures.push(gpu.domElement.toDataURL().split(',')[1]);
+        if (strength) {
+          // Prove that the same geometry and material respond to rotation
+          // in Three.js when swapping only the emitter.
+          const point = new THREE.PointLight(light.color, light.strength);
+          point.position.copy(lamp.position);
+          scene.remove(lamp);
+          scene.add(point);
+          gpu.render(scene, camera);
+          controls.push(gpu.domElement.toDataURL().split(',')[1]);
+        }
         material.dispose();
       }
       const gl = gpu.getContext();
@@ -94,11 +116,22 @@ async function reference() {
       const renderer = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
       geometry.dispose();
       gpu.dispose();
-      return { version: THREE.REVISION, renderer, pictures };
+      return { version: THREE.REVISION, renderer, pictures, controls };
     }, { cases, width, height, fov, color });
     assert.deepEqual(errors, []);
     report.three = { version, renderer, chrome: browser.version() };
-    return pictures.map(encoded => decode(Buffer.from(encoded, 'base64')));
+    const bytes = encoded => decode(Buffer.from(encoded, 'base64'));
+    const area = pictures.map(bytes);
+    if (brushed) {
+      const points = controls.map(bytes);
+      report.three.pointSHA256 = points.map(hash);
+      report.three.quarterTurns = [];
+      for (let i = 0; i < points.length; i += 2) {
+        report.three.quarterTurns.push({ first: i,
+          point: pictureDifference(points[i], points[i + 1]), panel: pictureDifference(area[i], area[i + 1]) });
+      }
+    }
+    return area;
   } finally {
     await browser.close();
   }
@@ -151,14 +184,18 @@ function knots(center, axis, d, direction, travel, alpha, extra = []) {
   return [...new Set(ends.filter(point => point >= -1 && point <= 1))].sort((a, b) => a - b);
 }
 
-function integrate({ metal, rough, light }, { at, right, up }, px, py, rule) {
+function integrate({ metal, rough, light, strength, angle }, { at, right, up }, px, py, rule) {
   const step = 8 * Math.tan(fov * Math.PI / 360) / height;
   const x = (px + 0.5 - width / 2) * step;
   const y = (height / 2 - py - 0.5) * step;
   const eye = Math.hypot(x, y, 4);
   const vx = -x / eye, vy = -y / eye, vz = 4 / eye;
-  const a2 = rough ** 4;
-  const kV = Math.sqrt(a2 + (1 - a2) * vz * vz);
+  // Both walls face +Z with the tangent along +X. Project the view,
+  // light and half-vector onto the two roughness axes.
+  const c = Math.cos(angle * Math.PI / 180), s = Math.sin(angle * Math.PI / 180);
+  const ay = rough * rough, ax = ay + (1 - ay) * strength * strength;
+  const vt = vx * c + vy * s, vb = vy * c - vx * s;
+  const kV = Math.sqrt((ax * vt) ** 2 + (ay * vb) ** 2 + vz * vz);
   const d = Math.max(0, ((at[0] - x) * at[0] + (at[1] - y) * at[1] + at[2] ** 2) / Math.hypot(...at));
   if (!d) return [0, 0, 0];
   if (Math.abs(up[2]) > Math.abs(right[2])) [right, up] = [up, right];
@@ -185,11 +222,11 @@ function integrate({ metal, rough, light }, { at, right, up }, px, py, rule) {
         const r2 = dx * dx + dy * dy + dz * dz;
         const inv = 1 / Math.sqrt(r2);
         const nl = dz * inv, vl = (vx * dx + vy * dy + vz * dz) * inv;
-        const nh2 = (vz + nl) ** 2 / (2 * (1 + vl));
-        const denominator = 1 + (a2 - 1) * nh2;
-        const visibility = 0.5 / (nl * kV + vz * Math.sqrt(a2 + (1 - a2) * nl * nl));
+        const lt = (dx * c + dy * s) * inv, lb = (dy * c - dx * s) * inv;
+        const shape = (((vt + lt) / ax) ** 2 + ((vb + lb) / ay) ** 2 + (vz + nl) ** 2) / (2 * (1 + vl));
+        const visibility = 0.5 / (nl * kV + vz * Math.sqrt((ax * lt) ** 2 + (ay * lb) ** 2 + nl * nl));
         const projected = wy * rule[i][1] * span * delta * nl * inv / r2;
-        const spec = projected * visibility * a2 / (denominator * denominator);
+        const spec = projected * visibility / (ax * ay * shape * shape);
         diffuse += projected;
         specular += spec;
         edge += spec * (1 - Math.sqrt(0.5 + 0.5 * vl)) ** 5;
@@ -217,10 +254,32 @@ for (const backend of ['webgl', 'webgpu']) {
   }
 }
 
+// Two fully integrated pictures for visual inspection. The middle
+// roughness on the strip keeps both the wide and narrow axes visible.
+const stripRows = [];
+function stripPicture(subject, panel, name, images) {
+  const pixels = Buffer.alloc(width * height * 4, 255);
+  let maxChange = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const [a, b] = rules.map(rule => integrate(subject, panel, x, y, rule));
+    for (let c = 0; c < 3; c++) {
+      maxChange = Math.max(maxChange, Math.abs(a[c] - b[c]));
+      pixels[4 * (x + y * width) + c] = Math.round(b[c]);
+    }
+  }
+  assert.ok(maxChange < 0.1, 'refine the reference image for ' + name);
+  writeFileSync(join(out, name + '-integral.png'), png({ width, height, pixels }));
+  for (let i = 0; i < pixels.length; i += width * 4) {
+    for (const frame of [pixels, images.webgl, images.three]) stripRows.push(frame.subarray(i, i + width * 4));
+  }
+  return { maxChange, sha256: hash(pixels),
+    toIntegral: Object.fromEntries(Object.entries(images).map(([k, image]) => [k, pictureDifference(image, pixels)])) };
+}
+
 const probe = { coarse: [], fine: [], webgl: [], webgpu: [], three: [] };
 for (const [i, subject] of cases.entries()) {
   const { metal, rough, light } = subject;
-  const name = light.name + '-' + metal + '-' + rough;
+  const name = light.name + '-' + metal + '-' + rough + (brushed ? '-' + subject.angle : '');
   const scene = scenes[i];
   const target = graphics.raster(width, height);
   graphics.draw(target, scene);
@@ -244,6 +303,9 @@ for (const [i, subject] of cases.entries()) {
   frame.gridMaxChange = drift;
   frame.toIntegral = {};
   for (const key of ['webgl', 'webgpu', 'three']) frame.toIntegral[key] = pictureDifference(probe[key].slice(start), probe.fine.slice(start));
+  if (brushed && light.name === 'strip' && metal === 1 && rough === 0.35) {
+    frame.wholePicture = stripPicture(subject, scene.light.panels[0], name, images);
+  }
   report.pictures.push(frame);
   console.log(name, ...[frame.webglToThree.meanRGB, frame.webglToCPU.meanRGB, drift,
     frame.toIntegral.webgl.meanRGB, frame.toIntegral.three.meanRGB].map(n => n.toFixed(4)));
@@ -251,10 +313,23 @@ for (const [i, subject] of cases.entries()) {
 report.toIntegral = Object.fromEntries(['coarse', 'webgl', 'webgpu', 'three'].map(key =>
   [key, pictureDifference(probe[key], probe.fine)]));
 report.probePixels = probe.fine.length / 4;
-writeFileSync(join(out, 'panels.json'), JSON.stringify(report, null, 2) + '\n');
+if (brushed) {
+  const pixels = Buffer.concat(stripRows);
+  assert.equal(pixels.length, width * height * 6 * 4);
+  report.sheetSHA256 = hash(pixels);
+  writeFileSync(join(out, 'brushed.png'), png({ width: 3 * width, height: 2 * height, pixels }));
+}
+writeFileSync(join(out, brushed ? 'brushed.json' : 'panels.json'), JSON.stringify(report, null, 2) + '\n');
 console.table(report.toIntegral);
 for (const row of report.pictures) {
   assert.ok(row.gridMaxChange < 0.1, 'refine the reference for ' + row.name);
   assert.ok(row.webglToCPU.meanRGB <= 1 && row.webgpuToCPU.meanRGB <= 1, row.name);
-  assert.ok(row.webglToThree.meanRGB <= 4, row.name);
+  if (!brushed) assert.ok(row.webglToThree.meanRGB <= 4, row.name);
+}
+if (brushed) {
+  for (const turn of report.three.quarterTurns) assert.ok(turn.point.meanRGB > 0, 'check the orientation control');
+  for (const api of ['webgl', 'webgpu']) {
+    assert.ok(report.toIntegral[api].meanRGB < 3, 'brushed mean error for ' + api);
+    assert.ok(report.toIntegral[api].p95MaxRGB < 24, 'brushed p95 error for ' + api);
+  }
 }

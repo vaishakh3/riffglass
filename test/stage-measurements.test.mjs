@@ -131,3 +131,48 @@ test('geometry payloads fit the recorded vertex counts and use six bytes per tri
     assert.ok(current.bytes < previous.bytes);
   }
 });
+
+test('brushed panels retain the emitter control and both complete reference pictures', () => {
+  const path = ext => new URL('../docs/benchmarks/brushed.' + ext, import.meta.url);
+  const report = JSON.parse(readFileSync(path('json')));
+  const { pictures, materials, lights, width, height, three, probePixels, toIntegral } = report;
+  const digest = pixels => createHash('sha256').update(pixels).digest('hex');
+  assert.equal(pictures.length, 36);
+  assert.equal(pictures.length, materials.length * lights.length);
+  assert.equal(three.quarterTurns.length * 2, pictures.length);
+  assert.equal(three.pointSHA256.length, pictures.length);
+  assert.equal(probePixels, pictures.length * width * height / 100);
+  assert.equal(toIntegral.coarse.meanRGB, 0);
+  for (const key of ['webgl', 'webgpu', 'three']) {
+    const mean = pictures.reduce((acc, row) => acc + row.toIntegral[key].meanRGB, 0) / pictures.length;
+    assert.ok(Math.abs(mean - toIntegral[key].meanRGB) < 1e-12);
+  }
+  assert.ok(pictures.every(row => row.gridMaxChange < 0.001));
+  for (const [index, { first, panel, point }] of three.quarterTurns.entries()) {
+    assert.equal(first, index * 2);
+    const [a, b] = materials.slice(first % materials.length, first % materials.length + 2);
+    assert.deepEqual(a.slice(0, 3), b.slice(0, 3));
+    assert.equal(b[3] - a[3], 90);
+    assert.ok(point.meanRGB > 0);
+    assert.notEqual(three.pointSHA256[first], three.pointSHA256[first + 1]);
+    assert.equal(panel.meanRGB === 0, pictures[first].sha256.three === pictures[first + 1].sha256.three);
+    assert.notEqual(pictures[first].sha256.webgl, pictures[first + 1].sha256.webgl);
+  }
+  const sheet = decodeStill(readFileSync(path('png')), 3 * width);
+  assert.equal(sheet.width, 3 * width);
+  assert.equal(sheet.height, 2 * height);
+  assert.equal(digest(sheet.pixels), report.sheetSHA256);
+  const strips = pictures.filter(row => row.wholePicture);
+  assert.equal(strips.length, 2);
+  for (const [j, row] of strips.entries()) {
+    const columns = [0, 1, 2].map(column => Buffer.concat(Array.from({ length: height }, (_, y) => {
+      const start = ((j * height + y) * 3 + column) * 4 * width;
+      return sheet.pixels.subarray(start, start + 4 * width);
+    })));
+    const { wholePicture, sha256 } = row;
+    assert.deepEqual(columns.map(digest), [wholePicture.sha256, sha256.webgl, sha256.three]);
+    for (const [i, api] of ['webgl', 'three'].entries()) {
+      assert.deepEqual(pictureDifference(columns[0], columns[i + 1]), wholePicture.toIntegral[api]);
+    }
+  }
+});

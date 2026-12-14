@@ -804,6 +804,30 @@ At pixel (5, 5) and every tenth pixel in both directions, a separate calculation
 
 Riffglass had lower mean error on 17 finishes. Three.js was closer on the strip light with metalness 0.4 and roughness 0.45, at 0.296 against 0.368. These measurements cover direct illumination of an unoccluded plane. They leave shadow quality, complex geometry and throughput unmeasured. The [browser tests](../../test/panel-browser.test.mjs) separately check clear coat, four panels and changing a scene's lights between frames.
 
+### Brushed surfaces under rectangular lights
+
+Turn a metal plate's grain by 90°. The horizontal reflection should stretch vertically.
+
+![A warm strip reflected by brushed metal. The first two columns follow the grain as it turns. The last looks the same both times.](brushed.png)
+
+**Left to right** · numerical integration, Riffglass WebGL2, Three.js r187 WebGL2. Top and bottom use the same metal at 0° and 90°. Every pixel of the left column was integrated independently. The full-picture mean errors in the two rows were 2.695 and 1.863 for Riffglass and 18.036 and 9.237 for Three.js.
+
+```sh
+npm run benchmark:panels -- --brushed build/brushed
+```
+
+The [driver](../../benchmarks/panels.mjs) repeats the same three lights on six pairs of finishes with varying roughness, metalness and brushing strength. The reference integrates the anisotropic GGX distribution and height-correlated Smith visibility over the rectangle. The two widths are roughness squared and that value mixed toward 1 by strength squared. Raising the quadrature order from 18 to 36 changed the largest unrounded probe channel by less than 0.00071, with no differences after rounding.
+
+| 5,184 probes across 36 images | Mean absolute RGB error | p95 worst channel | Pixels over 8 |
+| --- | ---: | ---: | ---: |
+| Riffglass WebGL2 | 1.254 | 8 | 4.71% |
+| Riffglass WebGPU | 1.254 | 8 | 4.71% |
+| Three.js r187 WebGL2 | 7.994 | 49 | 33.26% |
+
+Riffglass was closer in all 36 images. Its two projected cosine profiles approximate the elliptical lobe and share a horizon. The largest mean error was 5.025 on the strip at roughness 0.24 and 60°. Both browser paths were within 0.003 mean RGB of software on every image.
+
+Three.js used `MeshPhysicalMaterial`, computed tangents and `anisotropyRotation` in radians. Its `RectAreaLight` pictures stayed byte-identical across all 18 quarter turns. As a control, switching just the emitter to a `PointLight` at the same location changed all 18 pairs. This result is specific to the rectangular light path in this revision. The [raw report](brushed.json) includes the controls and both full-frame comparisons. This measures direct lighting accuracy on a plane. No shadows or timings enter the score.
+
 ## Varying terrain detail in Switchback
 
 Run `npm run benchmark:terrain-detail -- --output switchback.json` with `RIFFGLASS_CHROME` set. [Source](../../benchmarks/terrain-detail.mjs) · [120 frames and 12 transitions](terrain-detail.json) · [Terrain guide](../fields.md#terrain-from-a-function)
