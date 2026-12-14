@@ -893,7 +893,7 @@ function deliverySettings() {
   return {
     ...range,
     ...(profile.endsWith('-exr') && { exr: true, passes: get('render-passes').value === 'passes' }),
-    ...(profile === 'webgl' && { renderer: 'webgl' }),
+    ...(['webgl', 'webgpu'].includes(profile) && { renderer: profile }),
     ...(sampling === 'eight' && { temporal: 8 }),
     ...(['proxy', '1080p', '4k'].includes(name) && { preset: name }),
     ...((profile === 'portrait' || profile.endsWith('-portrait')) && { portrait: true }),
@@ -1929,7 +1929,7 @@ async function refresh(first = false) {
     get('workspace-name').textContent = project.name;
     access.textContent = project.capabilities.applySource ? 'Edit access' : 'Read-only source';
     access.dataset.readonly = String(!project.capabilities.applySource);
-    get('webgl-option').hidden = !project.capabilities.webglJobs;
+    get('webgl-option').hidden = get('webgpu-option').hidden = !project.capabilities.webglJobs;
     const target = (selected && project.targets.find(target => target.name === selected.name)) ??
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
     const recovered = first ? await recoverDrafts() : [];

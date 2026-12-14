@@ -3,21 +3,30 @@ import { createGraphics } from './graphics.mjs';
 import { createChaseEngine } from './chase.mjs';
 import { createWebGLBatch } from './webgl-batch.mjs';
 import { createStageRenderer } from './stage-gl.mjs';
+import { createGPUStage } from './stage-gpu.mjs';
+import { stageWGSL } from './stage-wgsl.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { waveMesh } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
 
-function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh) {
+async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, createGPUStage, stageWGSL) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
-  const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer: true });
-  if (!probe) throw new Error('Chrome could not open a WebGL2 context.');
-  const debug = probe.getExtension('WEBGL_debug_renderer_info');
-  window.rendererProfile = {
-    canvas: probe.getParameter(probe.VERSION),
-    device: probe.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : probe.RENDERER),
-    samples: probe.getParameter(probe.SAMPLES),
-  };
-  probe.getExtension('WEBGL_lose_context')?.loseContext();
+  let stage;
+  if (createGPUStage) {
+    stage = await createGPUStage(makeCanvas(), graphics, stageWGSL, { antialias, readback: true });
+    if (!stage) throw new Error('Chrome could not open a WebGPU adapter.');
+    window.rendererProfile = stage.profile;
+  } else {
+    const probe = makeCanvas().getContext('webgl2', { alpha: false, antialias, preserveDrawingBuffer: true });
+    if (!probe) throw new Error('Chrome could not open a WebGL2 context.');
+    const debug = probe.getExtension('WEBGL_debug_renderer_info');
+    window.rendererProfile = {
+      canvas: probe.getParameter(probe.VERSION),
+      device: probe.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : probe.RENDERER),
+      samples: probe.getParameter(probe.SAMPLES),
+    };
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+  }
 
   const engine = createChaseEngine(graphics);
   const scenes = new Map();
@@ -27,7 +36,6 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
   const delivery = sampled && Object.assign(makeCanvas(), { width: width / spatial, height: height / spatial });
   const overlays = new Map();
   const stageMeshes = new Map();
-  let stage;
   let aperture;
 
   function getRenderer(id, game) {
@@ -171,7 +179,7 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
     for (const [, mesh] of definitions) for (const part of mesh) for (const field of imageFields) if (part[field]) part[field] = stageTextures.get(part[field].ref);
     for (const { light } of frames) if (light?.image) light.image.texture = stageTextures.get(light.image.texture.ref);
     stage ??= createStageRenderer(makeCanvas(), graphics, { preserveDrawingBuffer: true, antialias });
-    if (!stage || stage.gl.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
+    if (!stage || stage.gl?.isContextLost()) throw new Error('Chrome could not start or lost the scene renderer.');
     // A mesh arrives once and is kept while it is among the 256 last used; heldMeshes() below keeps the same list.
     for (const [id, mesh] of definitions) if (!stageMeshes.has(id)) stageMeshes.set(id, mesh);
     const meshes = stageMeshes;
@@ -189,7 +197,8 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
       };
       const scene = { view, background, light, fieldTime, objects: objects.map(object => ({ ...object, mesh: shown(object) })) };
       if (!view.lens) {
-        stage.render(scene);
+        if (createGPUStage) await stage.capture(scene);
+        else stage.render(scene);
         include(stage, caption, captions.get(captionTile));
         continue;
       }
@@ -197,7 +206,8 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
       aperture ??= makeCanvas().getContext('2d', { alpha: false, willReadFrequently: true });
       const frame = graphics.exposure(width, height);
       for (const pinhole of graphics.apertureViews(view)) {
-        stage.render({ ...scene, view: pinhole });
+        if (createGPUStage) await stage.capture({ ...scene, view: pinhole });
+        else stage.render({ ...scene, view: pinhole });
         aperture.drawImage(stage.canvas, 0, 0);
         frame.add(aperture.getImageData(0, 0, width, height).data);
       }
@@ -214,7 +224,11 @@ function startOfflinePage(width, height, spatial, temporal, antialias, graphics,
   };
 }
 
-export async function openOfflineWebGL(outputWidth, outputHeight, executablePath, { spatial = 1, temporal = 1, antialias = true } = {}) {
+export { openOfflineBrowser as openOfflineWebGL };
+export async function openOfflineBrowser(outputWidth, outputHeight, executablePath,
+  { spatial = 1, temporal = 1, antialias = true, renderer = 'webgl' } = {}) {
+  const gpu = renderer === 'webgpu';
+  const label = gpu ? 'WebGPU' : 'WebGL';
   const width = outputWidth * spatial;
   const height = outputHeight * spatial;
   const { requiresSoftwareRace } = createGraphics();
@@ -222,27 +236,38 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
   try {
     ({ chromium } = await import('playwright'));
   } catch {
-    throw new Diagnostic('RG408', 'WebGL delivery needs Playwright. Install it in the CLI environment or use the software renderer.');
+    throw new Diagnostic('RG408', label + ' delivery needs Playwright. Install it in the CLI environment or use the software renderer.');
   }
 
   let browser;
   try {
     // Headless Chrome on Linux draws in software unless asked for the graphics card.
     const card = process.platform === 'linux' && process.env.RIFFGLASS_GPU === '1';
-    browser = await chromium.launch({ headless: true, executablePath,
-      args: card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan'] : [] });
-    const script = `(${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh});`;
+    const args = card ? ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan']
+      : gpu && process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+        '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [];
+    browser = await chromium.launch({ headless: true, executablePath, args });
+    const extra = gpu ? ', ' + createGPUStage + ', ' + stageWGSL : '';
+    const script = `window.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {
-        await page.route('**/*', route => route.abort());
+        // WebGPU requires a secure context. Fulfil the empty origin locally
+        // and reject every other request, including localhost subresources.
+        const address = 'http://localhost/';
+        await page.route('**/*', route => gpu && route.request().isNavigationRequest() && route.request().url() === address
+          ? route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }) : route.abort());
+        if (gpu) await page.goto(address);
         await page.evaluate(source => {
           const entry = document.createElement('script');
           entry.textContent = source;
           document.head.appendChild(entry);
         }, script);
-        const reported = await page.evaluate(() => window.rendererProfile);
-        if (!reported) throw new Error('Chrome did not initialize WebGL2.');
+        const reported = await page.evaluate(async () => {
+          await window.rendererReady;
+          return window.rendererProfile;
+        });
+        if (!reported) throw new Error('Chrome did not initialize ' + label + '.');
         return { page, reported };
       } catch (error) {
         await page.close();
@@ -303,6 +328,7 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
             return { id: name, mesh: id, position, yaw, scale, ...(instance && { spin: instance.spin }), ...(rest && { wave }), ...(object.drift !== undefined && { drift: object.drift }) };
           }),
         })) : shots.map(scene => {
+          if (gpu) throw new Diagnostic('RG408', 'WebGPU capture requires a 3D stage.');
           const game = scene.game;
           if (requiresSoftwareRace(game)) throw new Diagnostic('RG408', 'Textured chase shots use the software renderer.');
           if (!definitions.has(game)) definitions.set(game, nextScene++);
@@ -395,14 +421,14 @@ export async function openOfflineWebGL(outputWidth, outputHeight, executablePath
           pngs ??= await capture(page, frames);
           return pngs.map(png => Buffer.from(png, 'base64'));
         } catch (error) {
-          throw new Diagnostic('RG408', 'WebGL frame capture failed.', undefined, [error.message]);
+          throw new Diagnostic('RG408', label + ' frame capture failed.', undefined, [error.message]);
         }
       },
       close: () => browser.close(),
     };
   } catch (error) {
     await browser?.close();
-    throw new Diagnostic('RG408', 'Could not start the WebGL delivery profile.', undefined, [
+    throw new Diagnostic('RG408', 'Could not start the ' + label + ' delivery profile.', undefined, [
       error.message,
       'Install a Playwright Chromium browser, pass --chrome with a Chrome executable, or choose --renderer software.',
     ]);

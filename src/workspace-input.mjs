@@ -21,7 +21,7 @@ export const sourceInput = z.strictObject({ path: pathName });
 export const batchInput = z.strictObject({
   path: pathName.regex(/^(?!-).+\.json$/).optional(),
   spec: z.record(z.string(), z.json()).optional(),
-  renderer: z.enum(['software', 'webgl']).optional(),
+  renderer: z.enum(['software', 'webgl', 'webgpu']).optional(),
 });
 export const targetInput = z.strictObject({ target: targetName });
 export const controlInput = targetInput.extend({
@@ -51,7 +51,7 @@ export const audioMeterInput = targetInput.extend({
 export const listInput = z.strictObject({ limit: z.number().int().min(1).max(64).default(20) });
 const renderInput = targetInput.extend({
   ...pictureOptions,
-  renderer: z.enum(['software', 'webgl']).optional(),
+  renderer: z.enum(['software', 'webgl', 'webgpu']).optional(),
   frame: frameIndex.optional(), range: z.tuple([frameIndex, z.number().int().min(1).max(maxVideoFrames)]).optional(),
   shot: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/).optional(),
   exr: z.boolean().optional(), passes: z.boolean().optional(),
@@ -81,10 +81,10 @@ export const jobInput = z.discriminatedUnion('kind', [
 ]);
 
 export function validateJob(request, allowGPU) {
-  if (request.renderer === 'webgl' && !allowGPU) throw new Diagnostic('RG414', 'WebGL jobs are disabled for this session.');
+  if (['webgl', 'webgpu'].includes(request.renderer) && !allowGPU) throw new Diagnostic('RG414', (request.renderer === 'webgpu' ? 'WebGPU' : 'WebGL') + ' jobs are disabled for this session.');
   if (request.shot && (request.frame !== undefined || request.range)) throw new Diagnostic('RG405', 'Choose one of a shot, frame or range.');
   if (request.passes && !request.exr) throw new Diagnostic('RG405', 'Object passes require OpenEXR.');
-  if (request.exr && (request.pngOnly || request.audioOnly || request.stems || request.loudness !== undefined || request.renderer === 'webgl')) {
+  if (request.exr && (request.pngOnly || request.audioOnly || request.stems || request.loudness !== undefined || ['webgl', 'webgpu'].includes(request.renderer))) {
     throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
   }
   if (request.frame !== undefined && request.range) throw new Diagnostic('RG405', 'Choose a single frame or a frame range.');

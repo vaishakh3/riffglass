@@ -49,7 +49,7 @@ function commandArguments(request, chrome) {
     ...(request.first === undefined ? [] : ['--first', String(request.first)])];
   if (kind === 'replay') return [kind, target, request.path];
   if (kind === 'render-batch') return [kind, request.path ?? '-', ...(request.renderer ? ['--renderer', request.renderer] : []),
-    ...(request.renderer === 'webgl' && chrome ? ['--chrome', chrome] : [])];
+    ...(['webgl', 'webgpu'].includes(request.renderer) && chrome ? ['--chrome', chrome] : [])];
   const args = [kind, target];
   if (kind === 'capture') {
     if (request.path) args.push('--out', request.path);
@@ -72,7 +72,7 @@ function commandArguments(request, chrome) {
     if (request.stems) args.push('--stems');
     if (request.loudness !== undefined) args.push('--loudness', request.loudness.toFixed(1));
     if (request.renderer) args.push('--renderer', request.renderer);
-    if (request.renderer === 'webgl' && chrome) args.push('--chrome', chrome);
+    if (['webgl', 'webgpu'].includes(request.renderer) && chrome) args.push('--chrome', chrome);
   }
   return args;
 }

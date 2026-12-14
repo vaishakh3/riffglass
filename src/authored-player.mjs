@@ -21,7 +21,7 @@ export function createGamePictureKey() {
 
 // Serialized into the offline web package together with the evaluator.
 export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, createStageRenderer,
-  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, mountTitle, locales = []) {
+  createGameSaveCodec, createGameSaveSlot, createGameAudio, input, mountGameControls, recordingLimit, textures, meshes, createPictureKey, mountTitle, locales = [], openGPU) {
   const get = name => document.getElementById(name);
   let canvas = document.querySelector('canvas');
   const status = get('status');
@@ -39,20 +39,30 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   canvas.closest('section').setAttribute('aria-label', stage ? '3D game' : 'Game board');
   if (stage) canvas.style.imageRendering = 'auto';
   let renderer;
+  let gpu;
+  let fallback = canvas;
   let context;
   let surface;
   let frameImage;
 
+  function swap(next) {
+    if (canvas === next) return;
+    const focused = canvas === document.activeElement;
+    if (next.width !== canvas.width) next.width = canvas.width;
+    if (next.height !== canvas.height) next.height = canvas.height;
+    next.setAttribute('aria-label', canvas.getAttribute('aria-label'));
+    canvas.replaceWith(next);
+    canvas = next;
+    if (focused) canvas.focus({ preventScroll: true });
+  }
+
   function useSoftware() {
-    if (stage) {
-      const replacement = canvas.cloneNode(true);
-      canvas.replaceWith(replacement);
-      canvas = replacement;
-      surface = graphics.raster(canvas.width, canvas.height);
-      frameImage = new ImageData(surface.pixels, surface.width, surface.height);
-    }
-    context = canvas.getContext('2d');
-    canvas.dataset.renderer = 'software';
+    renderer = undefined;
+    const previous = fallback;
+    if (stage) fallback = previous.cloneNode(true);
+    context = fallback.getContext('2d');
+    fallback.dataset.renderer = 'software';
+    if (canvas === previous) swap(fallback);
   }
 
   if (stage) {
@@ -61,7 +71,6 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
       canvas.dataset.renderer = 'webgl2';
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
-        renderer = undefined;
         useSoftware();
         repaint();
       }, { once: true });
@@ -143,10 +152,6 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     if (width === canvas.width) return;
     canvas.width = width;
     canvas.height = width * 9 / 16;
-    if (!renderer) {
-      surface = graphics.raster(canvas.width, canvas.height);
-      frameImage = new ImageData(surface.pixels, surface.width, surface.height);
-    }
   }
   function repaint() {
     const snapshot = world.snapshot();
@@ -206,6 +211,47 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     canvas.setAttribute('aria-label', spoken.length ? `Game viewport. ${spoken.join('. ')}` : 'Game viewport');
   }
 
+  // The title and the game can use different effects. Keep the original
+  // canvas alive so a change of renderer never changes the running world.
+  function unavailable(error) {
+    gpu?.dispose();
+    gpu = undefined;
+    fallback.dataset.rendererFallback = error?.message ?? 'WebGPU unavailable';
+  }
+  async function tryGPU() {
+    try {
+      gpu = await openGPU(canvas.cloneNode(true), graphics, error => {
+        unavailable(error);
+        repaint();
+      });
+      if (!gpu || gpu.failure) unavailable(gpu?.failure);
+      else gpu.canvas.dataset.renderer = 'webgpu';
+    } catch (error) { unavailable(error); }
+    repaint();
+  }
+  function paintStage(scene) {
+    if (gpu) {
+      const reason = gpu.unsupported(scene);
+      if (!reason) {
+        try {
+          swap(gpu.canvas);
+          gpu.render(scene);
+          return;
+        } catch (error) { unavailable(error); }
+      } else fallback.dataset.rendererFallback = reason;
+    }
+    swap(fallback);
+    if (renderer) renderer.render(scene);
+    else {
+      if (surface?.width !== canvas.width || surface?.height !== canvas.height) {
+        surface = graphics.raster(canvas.width, canvas.height);
+        frameImage = new ImageData(surface.pixels, surface.width, surface.height);
+      }
+      graphics.draw(surface, scene);
+      context.putImageData(frameImage, 0, 0);
+    }
+  }
+
   const pictureKey = createPictureKey();
   let drawnView;
   let drawnHud;
@@ -218,11 +264,8 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
     drawnView = viewNow;
     if (same) {
       // Nothing in view changed.
-    } else if (renderer) renderer.render(scene);
-    else if (stage) {
-      graphics.draw(surface, scene);
-      context.putImageData(frameImage, 0, 0);
-    } else {
+    } else if (stage) paintStage(scene);
+    else {
       context.fillStyle = '#211932';
       context.fillRect(0, 0, canvas.width, canvas.height);
       for (const { x, y, color } of tiles) {
@@ -458,4 +501,5 @@ export function startAuthoredPlayer(id, version, plans, sounds, core, graphics, 
   }
 
   repaint();
+  if (stage && openGPU && new URLSearchParams(location.search).get('renderer') === 'webgpu') tryGPU();
 }

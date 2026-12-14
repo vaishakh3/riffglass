@@ -7,7 +7,7 @@ import { reachable } from './compiler.mjs';
 import { applyControlPatch, controlPatch } from './control-value.mjs';
 import { graphics, sampleBoundary } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
-import { estimateRender, prepareRender, renderPrepared, renderPreparedWebGL } from './jobs.mjs';
+import { estimateRender, prepareRender, renderPrepared, renderPreparedBrowser } from './jobs.mjs';
 import { batchSpecLimit, pictureOptions } from './workspace-input.mjs';
 
 export { batchSpecLimit };
@@ -268,7 +268,7 @@ export async function renderBatch(directory, source, { renderer = 'software', ch
       }
       prepared.outputBase = `${variant.directory}/film`;
       const options = { ...specification, chrome, renderer };
-      variant.delivery = renderer === 'webgl' ? await renderPreparedWebGL(project, prepared, options) :
+      variant.delivery = ['webgl', 'webgpu'].includes(renderer) ? await renderPreparedBrowser(project, prepared, options) :
         renderPrepared(project, prepared, options);
       variant.status = 'succeeded';
     } catch (error) {

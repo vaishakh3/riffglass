@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Diagnostic } from '../src/diagnostic.mjs';
 import { core, loadProject, version } from '../src/project.mjs';
-import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderWebGL, replay } from '../src/jobs.mjs';
+import { build, capture, estimateRender, exportSubtitles, prepareRender, render, renderBrowser, replay } from '../src/jobs.mjs';
 import { describeAsset } from '../src/artifacts.mjs';
 import { creditReport, creditText } from '../src/credits.mjs';
 import { warnings, warningText } from '../src/lint.mjs';
@@ -75,11 +75,11 @@ Options:
   --profile <profile>    Package a release (default) or debug desktop game
   --runtime <zip>        Use a local copy of the pinned Electron desktop runtime
   --offline              Package with a verified runtime already on disk
-  --renderer <profile>   Select software (default) or webgl for video
-  --chrome <path>        Use this Chrome executable for WebGL delivery
+  --renderer <profile>   Select software (default), webgl or webgpu for video
+  --chrome <path>        Use this Chrome executable for browser delivery
   --allow-write          Enable checked source writes through MCP or Studio
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
-  --allow-gpu            Enable WebGL jobs with --allow-jobs
+  --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
   --transport <type>     Use stdio (default) or http for MCP
   --port <number>        Bind Studio or HTTP MCP to this loopback port (random by default)
   --version              Print the toolchain version
@@ -200,11 +200,11 @@ try {
         ['size', 'preset', 'spatial', 'temporal', 'shutter', 'renderer', 'chrome'].some(option => values[option] !== undefined))) {
       throw new Diagnostic('RG000', 'Use --audio-only without picture sizing, renderer, or PNG options.');
     }
-    if (values.renderer !== undefined && !['software', 'webgl'].includes(values.renderer)) {
-      throw new Diagnostic('RG000', 'Choose --renderer software or --renderer webgl.');
+    if (values.renderer !== undefined && !['software', 'webgl', 'webgpu'].includes(values.renderer)) {
+      throw new Diagnostic('RG000', 'Choose --renderer software, --renderer webgl or --renderer webgpu.');
     }
-    if (values.chrome !== undefined && !localHost && command !== 'doctor' && values.renderer !== 'webgl') {
-      throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl.');
+    if (values.chrome !== undefined && !localHost && command !== 'doctor' && !['webgl', 'webgpu'].includes(values.renderer)) {
+      throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
     if (command === 'doctor') {
       const { doctor, doctorText } = await import('../src/doctor.mjs');
@@ -392,7 +392,7 @@ try {
             report(result, `${result.target} · ${work}`);
             break;
           }
-          const result = values.renderer === 'webgl' ? await renderWebGL(project, target, settings) : render(project, target, settings);
+          const result = ['webgl', 'webgpu'].includes(values.renderer) ? await renderBrowser(project, target, settings) : render(project, target, settings);
           const info = result.sampleFrames !== undefined ? `${result.sampleFrames} stereo samples at ${result.sampleRate} Hz` :
             result.frame !== undefined ? `frame ${result.frame} at ${result.time}s` :
             result.shot !== undefined ? `shot ${result.shot} · frames ${result.range[0]}–${result.range[1] - 1} at ${result.rate} fps` : `${result.frames} timeline frames at ${result.rate} fps`;

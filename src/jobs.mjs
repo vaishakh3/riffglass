@@ -11,7 +11,7 @@ import { audioRate } from './media-format.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
-import { openOfflineWebGL } from './offline-webgl.mjs';
+import { openOfflineBrowser } from './offline-webgl.mjs';
 import { rallyInput, recordAuthoredGame, validateCommands, verifyAuthoredReplay } from './game-recording.mjs';
 import { encodeSubtitleSidecars } from './subtitles.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
@@ -151,7 +151,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
     throw new Diagnostic('RG405', 'Use --glb with an optional --frame, --shot or --range and camera size. Omit picture, sound and renderer options.');
   }
   if (options.passes && !options.exr) throw new Diagnostic('RG405', 'Use --passes with --exr.');
-  if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || options.renderer === 'webgl')) {
+  if (options.exr && (options.pngOnly || options.audioOnly || options.stems || options.loudness !== undefined || ['webgl', 'webgpu'].includes(options.renderer))) {
     throw new Diagnostic('RG405', 'OpenEXR is a software picture delivery. Render the WAV or display copy separately.');
   }
   if (options.shot !== undefined && (options.frame !== undefined || options.range !== undefined)) {
@@ -226,7 +226,7 @@ export function prepareRender(project, item, options = {}, checkedPlan) {
   return { plan, timeline, fps, layout, first, last, width, height, details, subtitleStreams, ...(shot && { shot: shot.name }), options: { ...options } };
 }
 
-// If the entire requested range uses the CPU, even a WebGL request should
+// If the entire requested range uses the CPU, even a browser request should
 // work on a machine without Chrome and reuse the same verified PNGs.
 function onlyTraced({ timeline, first, last, fps }) {
   return timeline.segments.every(({ clip, start, end }) => clip.tracing ||
@@ -334,8 +334,9 @@ function renderJob(project, prepared, options, renderer) {
   const framePath = index => `${folder}/frame-${String(index).padStart(6, '0')}.png`;
   const sizing = options.preset ? `.${options.preset}` : sampled && options.size ? `.${options.size}` : '';
   const sampling = sampled ? `.aa${spatial}.t${temporal}-s${shutterDegrees}` : '';
-  const suffix = (options.portrait ? '.portrait' : '') + sizing + sampling + (renderer.backend === 'webgl2' ? '.webgl' : '');
-  const base = prepared.outputBase ? prepared.outputBase + (renderer.backend === 'webgl2' ? '-' + hash(JSON.stringify(renderer)).slice(0, 24) : '') :
+  const profile = renderer.backend === 'webgl2' ? '.webgl' : renderer.backend === 'webgpu' ? '.webgpu' : '';
+  const suffix = (options.portrait ? '.portrait' : '') + sizing + sampling + profile;
+  const base = prepared.outputBase ? prepared.outputBase + (profile ? '-' + hash(JSON.stringify(renderer)).slice(0, 24) : '') :
     `build/${plan.item.path.slice(0, -4)}${suffix}`;
   const info = { ...details, renderer };
 
@@ -787,19 +788,24 @@ function drawTogether(project, prepared, missing, write) {
   return done;
 }
 
-export async function renderWebGL(project, item, options = {}) {
-  if (options.audioOnly) throw new Diagnostic('RG405', 'WAV-only delivery does not need WebGL.');
-  return renderPreparedWebGL(project, prepareRender(project, item, { ...options, renderer: 'webgl' }), options);
+export { renderBrowser as renderWebGL, renderPreparedBrowser as renderPreparedWebGL };
+export async function renderBrowser(project, item, options = {}) {
+  const renderer = options.renderer === 'webgpu' ? 'webgpu' : 'webgl';
+  if (options.audioOnly) throw new Diagnostic('RG405', 'WAV-only delivery does not need ' + (renderer === 'webgl' ? 'WebGL.' : 'WebGPU.'));
+  return renderPreparedBrowser(project, prepareRender(project, item, { ...options, renderer }), { ...options, renderer });
 }
 
-export async function renderPreparedWebGL(project, prepared, options = {}) {
+export async function renderPreparedBrowser(project, prepared, options = {}) {
   if (onlyTraced(prepared)) return { ...renderPrepared(project, prepared, options), browserStarted: false };
   const { first, last, width, height } = prepared;
   const { quality } = prepared.details;
-  const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null]));
+  const gpu = options.renderer === 'webgpu';
+  const backend = gpu ? 'webgpu' : 'webgl2';
+  const selector = hash(JSON.stringify([prepared.plan.fingerprint, quality.rasterSize, options.chrome ?? null, backend,
+    process.env.RIFFGLASS_GPU === '1']));
   const record = `build/_frames/${selector.slice(0, 24)}.renderer.json`;
   const existing = savedRecord(project, record);
-  if (existing?.backend === 'webgl2' && typeof existing.chrome === 'string' &&
+  if (existing?.backend === backend && typeof existing.chrome === 'string' &&
       typeof existing.device === 'string' && typeof existing.canvas === 'string' &&
       Number.isSafeInteger(existing.samples)) {
     const job = renderJob(project, prepared, options, existing);
@@ -808,10 +814,11 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
     if (index === last) return { ...job.finish(), reusedFrames: last - first, browserStarted: false };
   }
 
-  const browser = await openOfflineWebGL(width, height, options.chrome, quality);
+  const browser = await openOfflineBrowser(width, height, options.chrome, { ...quality, renderer: options.renderer });
   const profile = {
     ...browser.profile, ...(prepared.timeline.overlays.length ? { layeredCompositing: 'software-linear-srgb' } : {}),
-    ...(prepared.timeline.segments.some(({ clip }) => clip.raceScene && graphics.requiresSoftwareRace(clip.raceScene)) && {
+    ...(gpu && prepared.timeline.segments.some(({ clip }) => clip.raceScene) && { chase: 'software' }),
+    ...(!gpu && prepared.timeline.segments.some(({ clip }) => clip.raceScene && graphics.requiresSoftwareRace(clip.raceScene)) && {
       texturedChase: 'software',
     }),
   };
@@ -835,7 +842,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
       const scenes = job.exposure(index).map(time => prepared.timeline.sample(time));
       const kind = scenes[0].kind;
       if (scenes.every(scene => scene.kind === kind && ((kind === 'scene3d' && !scene.tracing) ||
-          (kind === 'race' && !graphics.requiresSoftwareRace(scene.game))))) {
+          (!gpu && kind === 'race' && !graphics.requiresSoftwareRace(scene.game))))) {
         if (batch.length && batch[0].scenes[0].kind !== kind) await flush();
         batch.push({ index, scenes });
         if (batch.length * quality.temporal >= 8) await flush();
@@ -845,7 +852,7 @@ export async function renderPreparedWebGL(project, prepared, options = {}) {
   } finally {
     await browser.close();
   }
-  // Frames WebGL cannot draw (layered pictures, say) come from the film renderer, shared among cores like any other render.
+  // Frames outside the selected browser profile (layered pictures, say) come from the film renderer, shared among cores like any other render.
   let drawn = new Set();
   if (plain.length) {
     const began = performance.now();

@@ -51,8 +51,8 @@ The local endpoint validates Host and Origin and requires the token on every req
 | Default | Source and project inspection, preflight, in-memory edit validation, and software PNG frame previews |
 | `--allow-write` | Adds template initialization and revision-checked source-file creation and replacement |
 | `--allow-jobs` | Adds project-local builds, package bundling and dependency installation, media import, scripted captures, replay checks, and single or batch film renders |
-| `--allow-gpu` | With `--allow-jobs`, adds the WebGL film profile |
-| `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for WebGL jobs with `--allow-gpu` |
+| `--allow-gpu` | With `--allow-jobs`, adds the WebGL and [WebGPU](webgpu.md) film profiles |
+| `--chrome /absolute/path/to/chrome` | Selects a Chrome executable for browser renders with `--allow-gpu` |
 
 A host controls these launch options. Source operations are confined to the selected project and apply to Riffglass source files. Jobs call the installed CLI with schema-checked arguments. Job process and artifact limits apply to both transports.
 

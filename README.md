@@ -40,7 +40,7 @@ Lengths, angles and times are typed, so `30m + 2s` is a compile error with a lin
 | --- | --- |
 | **Assets** | Procedural meshes, [programmable materials](docs/fields.md) and textures, exported as validated GLB, sprite atlases and PNG |
 | **Scenes** | Lit 3D scenes with sun shadows, lamps, haze, a computed sky, water that mirrors, ripples and bounces off walls, terrain raised from noise |
-| **Games** | 2D and 3D browser games in WebGL2 with a software fallback, keyboard, gamepad and touch |
+| **Games** | 2D and 3D browser games, WebGL2, optional [WebGPU stages](docs/webgpu.md), software fallback, keyboard, gamepad and touch |
 | **Films** | Shots cut on typed events from a recorded game, real footage, subtitles and audio, delivered as H.264/AAC MP4 or PNG and WAV |
 | **Tools** | Studio (a local editor with a timeline), a VS Code extension, a browser playground, and an MCP server for coding agents |
 

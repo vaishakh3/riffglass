@@ -22,6 +22,8 @@ The included input script unlocks the gate on tick 3 and reaches the dock on tic
 
 Rendering with `--size 640x360` and probing the MP4 yields 30 H.264 frames and 1.250 seconds of stereo AAC at 48 kHz. The conformance test also verifies that mixing the cut at frame 12 and joining the two PCM ranges yields the same samples as mixing it continuously. [Scene conformance test](../test/scene.test.mjs)
 
+[WebGPU stages](webgpu.md) are available with `?renderer=webgpu` on a game URL or `--renderer webgpu` for a film. See the profile for compatible lights and materials.
+
 ## Repeated scenery
 
 [Saffron Court](examples/court.rg) reuses six meshes in 233 placements. A moving camera passes lanterns, tiled paths and stone arches. The film and the two exported GLBs share their source geometry.

@@ -7,6 +7,8 @@ import { chromium } from 'playwright-core';
 import { core, loadProject } from '../src/project.mjs';
 import { initializeProject } from '../src/templates.mjs';
 import { compile } from '../src/compiler.mjs';
+import { build, render, renderBrowser } from '../src/jobs.mjs';
+import { validateJob } from '../src/workspace-input.mjs';
 import { graphics } from '../src/artifacts.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { pictureDifference } from '../benchmarks/picture-difference.mjs';
@@ -17,15 +19,15 @@ import { stageWGSL } from '../src/stage-wgsl.mjs';
 
 const chrome = process.env.RIFFGLASS_CHROME;
 const webgpu = { skip: !chrome, timeout: 150000 };
-const flags = ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-  '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'];
+const flags = process.platform === 'linux' ? ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+  '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--ignore-gpu-blocklist'] : [];
 
-async function session(t) {
+async function session(t, embedded) {
   const browser = await chromium.launch({ executablePath: chrome, args: flags });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  await page.route('**/*', route => route.request().url() === 'http://localhost/'
-    ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><canvas></canvas>' }) : route.abort());
+  await page.route('**/*', route => route.request().url() === 'http://localhost/' || embedded && route.request().url().startsWith('http://localhost/game')
+    ? route.fulfill({ contentType: 'text/html', body: route.request().url() === 'http://localhost/' ? '<!doctype html><canvas></canvas>' : embedded }) : route.abort());
   await page.goto('http://localhost/');
   const ready = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
   if (!ready && !process.env.RIFFGLASS_WEBGPU_TEST) {
@@ -211,4 +213,100 @@ test('WebGPU maps, independent charts, 4x resolves, padded export rows and shado
   assert.ok(moved.poseBytes > 0 && moved.shadowPasses > 0);
   assert.equal(returned.culled, 0);
   assert.equal(returned.shadowTriangles, returned.triangles);
+});
+
+const preview = demonstration + `
+video Study { sequence [sceneShot(animated, 1s).withLens(0.08m, 2.4m, 4)] }
+export Study to "optics.mp4" at 24fps
+`;
+test('WebGPU jobs require the GPU capability and do not accept software-only outputs', async t => {
+  const { project, target } = example(t, preview, 'Study');
+  const request = { renderer: 'webgpu', size: '160x90', frame: '4' };
+  assert.throws(() => validateJob(request, false), { code: 'RG414', message: /WebGPU/ });
+  validateJob(request, true);
+  assert.throws(() => validateJob({ ...request, exr: true }, true), { code: 'RG405', message: /OpenEXR/ });
+  await assert.rejects(renderBrowser(project, target, { ...request, exr: true }), { code: 'RG405', message: /OpenEXR/ });
+  await assert.rejects(renderBrowser(project, target, { ...request, audioOnly: true }), { code: 'RG405', message: /WebGPU/ });
+});
+
+test('WebGPU delivery combines timed lens and shutter samples, isolates the cache and recovers a damaged PNG', webgpu, async t => {
+  const { project, target } = example(t, preview, 'Study');
+  const options = { renderer: 'webgpu', size: '160x90', frame: '4', chrome, temporal: 4, spatial: 2 };
+  const run = () => renderBrowser(project, target, options);
+  const delivery = await run().catch(error => {
+    if (!process.env.RIFFGLASS_WEBGPU_TEST && error.notes?.some(note => note.includes('open a WebGPU adapter'))) return;
+    throw error;
+  });
+  if (!delivery) return t.skip('No WebGPU adapter on this host.');
+  assert.equal(delivery.renderer.backend, 'webgpu');
+  assert.equal(delivery.renderer.samples, 4);
+  assert.equal(delivery.sampleTimes.length, 4);
+  const software = render(project, target, { ...options, renderer: 'software' });
+  assert.notEqual(delivery.output, software.output);
+  const from = file => readFileSync(join(project.root, file));
+  const original = from(delivery.output);
+  const delta = pictureDifference(decodeStill(original, 160).pixels, decodeStill(from(software.output), 160).pixels);
+  t.diagnostic('depth of field × shutter ' + JSON.stringify(delta));
+  assert.ok(delta.meanRGB < 1.25 && delta.p95MaxRGB < 5);
+  const reused = await run();
+  assert.equal(reused.reusedFrames, 1);
+  assert.equal(reused.browserStarted, false);
+  writeFileSync(join(project.root, delivery.output), 'incomplete');
+  const refreshed = await run();
+  assert.equal(refreshed.reusedFrames, 0);
+  assert.deepEqual(from(refreshed.output), original);
+  const gl = await renderBrowser(project, target, { ...options, renderer: 'webgl' });
+  assert.notEqual(gl.output, delivery.output);
+  assert.equal(gl.renderer.backend, 'webgl2');
+  assert.equal((await run()).browserStarted, false);
+});
+
+const game = preview + `
+record State(count: Int)
+system step(state: State, keys: WorldInput) -> State { return State(state.count + 1) }
+fn draw(state: State) -> Scene3D { return animated }
+game Demo { initial = State(0) step = step draw = draw tickRate = 12 }
+export Demo to "demo.html"
+`;
+test('an offline stage upgrades on request, keeps running after device loss and handles missing WebGPU', webgpu, async t => {
+  const { project } = example(t, game, 'Study');
+  const result = build(project, project.target('Demo'));
+  const page = await session(t, readFileSync(join(project.root, result.output), 'utf8'));
+  if (!page) return;
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    if (location.search.includes('missing')) {
+      Object.defineProperty(navigator, 'gpu', { value: undefined });
+      return;
+    }
+    const request = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = async function (...args) {
+      return window.device = await request.apply(this, args);
+    };
+  });
+  const player = kind => page.locator('canvas[data-renderer="' + kind + '"]');
+  await page.goto('http://localhost/game');
+  await player('webgl2').waitFor();
+  assert.equal(await page.evaluate(() => !!window.device), false);
+  await page.goto('http://localhost/game?renderer=webgpu');
+  await page.waitForSelector('canvas[data-renderer-fallback], canvas[data-renderer="webgpu"]', { timeout: 30000 });
+  const renderer = await page.evaluate(() => ({ ...document.querySelector('canvas').dataset }));
+  assert.equal(renderer.renderer, 'webgpu', JSON.stringify(renderer));
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const ready = n => page.waitForFunction(n => Number(document.getElementById('ticks').value.split(' ')[1]) >= n, n);
+  await ready(3);
+  const first = await player('webgpu').screenshot();
+  const tick = await page.locator('#ticks').evaluate(label => Number(label.value.split(' ')[1]));
+  await ready(tick + 2);
+  const second = await player('webgpu').screenshot();
+  assert.notDeepEqual(first, second);
+  await page.evaluate(() => window.device.destroy());
+  await player('webgl2').waitFor();
+  assert.ok(await player('webgl2').getAttribute('data-renderer-fallback'));
+  await ready(tick + 6);
+  await page.goto('http://localhost/game?renderer=webgpu&missing');
+  await page.locator('canvas[data-renderer-fallback="WebGPU unavailable"]').waitFor();
+  assert.equal(await player('webgl2').count(), 1);
+  assert.deepEqual(errors, []);
 });
