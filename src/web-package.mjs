@@ -1,3 +1,4 @@
+import { methods } from './builtins.mjs';
 import { coreTools, createCore } from './core.mjs';
 import { createCollision3d } from './collision3d.mjs';
 import { createGraphics } from './graphics.mjs';
@@ -227,6 +228,7 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
 // The plan contains all branches, including input-dependent code that may only run
 // late in a game. Leave unlisted modules in the package by default.
 const operations = {
+  'scene-lighting.mjs': [...Object.keys(methods.Scene3D), 'withPanelTrack'],
   'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface', 'vertexColors', 'displaced', 'warped'],
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],
