@@ -83,6 +83,8 @@ Measure once and reuse the resulting `AudioLevels`. `levels.at(t)` returns linea
 - Each active edge applies a second-order Butterworth filter per channel. Use 0 and 24000 Hz to disable the low and high cutoffs respectively. Active cutoffs run from 1 through 23999 Hz with at least 1 Hz between edges.
 - Measure up to five minutes per clip, subject to the shared evaluation budget. Trim first for a long or dense score. A motion track accepts up to 512 pose keys. Use wider key spacing for long moves. [Stereo, band and timing tests](../test/audio-levels.test.mjs)
 
+[Runout](examples/runout/) samples the music and record noise every 30 ms. A spring and damper turn those levels into a physical meter motion. The motor, click of the lift and room sound join the mix after measurement, so starting the turntable leaves the needle at rest.
+
 ## Export and verify
 
 ```sh
