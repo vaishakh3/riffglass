@@ -352,7 +352,13 @@ test('drives a capture, previews an event frame, builds an asset and cancels a r
   const directory = workspace(t);
   const { client, call, success, close } = await connect('legacy', directory, '--allow-jobs');
   const start = operation => success('job_start', { operation });
-  const wait = (id, requestOptions) => success('job_wait', { id, waitMs: 2500 }, requestOptions);
+  // A wait can return an active job on a busy machine. Check progress
+  // notifications for the first request only, then poll until terminal.
+  const wait = (id, requestOptions) => eventually(async () => {
+    const job = await success('job_wait', { id, waitMs: 2500 }, requestOptions);
+    requestOptions = undefined;
+    return !['queued', 'running'].includes(job.status) && job;
+  }, `job ${id} did not finish`);
   try {
     const gpu = await call('job_start', { operation: { kind: 'render', target: 'Trailer', renderer: 'webgl' } });
     assert.equal(gpu.structuredContent.diagnostics[0].code, 'RG414');
