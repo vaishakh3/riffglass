@@ -732,7 +732,7 @@ function sceneTree(nodes) {
   placeScene = index => {
     if (built !== hierarchyRequest) return;
     wanted = index;
-    if (asking) return;
+    if (asking || tree.dataset.frame === String(index)) return;
     asking = true;
     const asked = wanted;
     api('hierarchy', { target, frame: asked, fingerprint: targetInfo?.fingerprint }).then(place, () => {}).finally(() => {
@@ -770,8 +770,19 @@ function sceneTree(nodes) {
 
 const cameraState = { open: false, track: 'Lens' };
 let placeCamera;
-function showInspector() {
+function clipDetails(time) {
+  const { segments, overlays = [] } = targetInfo;
+  const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
+  const overlayCount = overlays.filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
+  const masks = [...new Set(masksAt(overlays, time))];
+  return { segment, overlayCount, masks, key: [segment?.start, overlayCount, ...masks].join('/') };
+}
+
+function showInspector(clip) {
   placeCamera = undefined;
+  hierarchyRequest++;
+  placeScene = () => {};
+  detailsFrameKey = undefined;
   const panel = get('target-inspector');
   get('target-kind').textContent = selected?.type ?? '';
   if (!selected) {
@@ -794,10 +805,10 @@ function showInspector() {
     panel.append(section);
   }
   if (segments) {
-    const time = Number(frame.value) / number(fps);
-    const segment = segments.find(segment => time < number(segment.end)) ?? segments.at(-1);
-    const overlayCount = (targetInfo.overlays ?? []).filter(layer => time >= number(layer.start) && time < number(layer.end)).length;
-    const masks = [...new Set(masksAt(targetInfo.overlays, time))];
+    // The first preview may arrive after a user already selected a node.
+    // Record the clip at installation time so the picture keeps that DOM.
+    const { segment, overlayCount, masks, key } = clip ?? clipDetails(Number(frame.value) / number(fps));
+    detailsFrameKey = key;
     if (segment?.projection || segment?.cameraSocket || segment?.caption || segment?.sourceRate ||
         segment?.appearance || segment?.outline || overlayCount || masks.length) {
       const summary = detailsHeading('Current clip');
@@ -824,7 +835,6 @@ function showInspector() {
       placeCamera = camera.place;
     }
     if (segment?.nodes?.length) panel.append(sceneTree(segment.nodes));
-    else { hierarchyRequest++; placeScene = () => {}; }
   }
   if (inputs && Object.keys(inputs).length) {
     const linked = detailsHeading('Pinned inputs');
@@ -1501,17 +1511,14 @@ async function showFrame(requested, quiet = false) {
     }, controller.signal);
     if (frameRequest !== controller || selected?.name !== selectedName) return;
     setMonitorPicture(response, `${selectedName}, frame ${index}`, width, height);
-    const time = number(response.time);
-    const segment = targetInfo.segments.find(segment => time < number(segment.end));
-    const overlapping = targetInfo.overlays?.filter(layer => time >= number(layer.start) && time < number(layer.end)).length ?? 0;
+    const clip = clipDetails(number(response.time));
+    const { segment } = clip;
     const projection = response.sourceImage === null ?
       (segment?.projection ? title(segment.projection) : segmentNames[segment?.kind] ?? 'Timeline') :
       `Image sequence · #${response.sourceImage}`;
     get('monitor-mode').textContent = response.quality ? `${previewQuality.selectedOptions[0].textContent} · ${projection}` : projection;
-    const frameKey = `${segment?.start ?? ''}/${overlapping}`;
-    if (detailsFrameKey !== frameKey) {
-      detailsFrameKey = frameKey;
-      showInspector();
+    if (detailsFrameKey !== clip.key) {
+      showInspector(clip);
     } else {
       placeScene(Number(frame.value));
       void placeCamera?.(Number(frame.value));
@@ -1576,6 +1583,7 @@ async function selectTarget(target, { view = false, preserve = false, quiet = fa
     if (sequence !== lastTargetRequest) return;
     targetInfo = info;
     if (info.type === 'Video') {
+      frame.value = Math.min(info.frames - 1, Math.max(0, Math.trunc(index) || 0));
       if (!preserve) previewQuality.value = 'layout';
       previewQuality.hidden = !sampledFilm(info);
       deliveryChoices(info);

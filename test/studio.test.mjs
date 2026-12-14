@@ -683,6 +683,17 @@ test('graphs a scene object’s keyed motion over the clip and jumps the playhea
   page.setDefaultTimeout(20_000 * patience);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  // Let the user choose a graph before the first picture arrives. The
+  // completed preview must not tear down the inspector or lose its focus.
+  const blocked = Promise.withResolvers();
+  t.after(() => blocked.resolve());
+  let motionReads = 0;
+  await page.route('**/api', async route => {
+    const { action } = route.request().postDataJSON();
+    if (action === 'preview') await blocked.promise;
+    if (action === 'motion') motionReads++;
+    await route.continue();
+  });
   await page.goto(url.href);
   const tree = page.getByRole('tree', { name: 'Scene objects' });
   await tree.locator('[data-node="grid"] > .scene-row').click();
@@ -691,6 +702,12 @@ test('graphs a scene object’s keyed motion over the clip and jumps the playhea
   const graph = page.getByRole('img', { name: /^pivot over this clip/ });
   // The turn passes 360° between frames 11 and 12: 330° + 95° × smooth(11/30) = 358.95°, and smooth(12/30) gives 363.44° = 3.44°.
   assert.equal(await graph.getAttribute('aria-label'), 'pivot over this clip: Y 2.28 to 2.67 m; Turn 3.44 to 358.95 °; Scale 1 to 1.14');
+  const original = await graph.elementHandle();
+  blocked.resolve();
+  await page.locator('#picture').waitFor({ state: 'visible' });
+  assert.equal(await original.evaluate(svg => svg.isConnected), true);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.node), 'pivot');
+  assert.equal(motionReads, 1);
   assert.equal(await graph.locator('path').count(), 3);
   assert.equal(await page.locator('.motion').getByText('1 of 4 keys fall outside this clip.').count(), 1);
   assert.equal(await page.locator('.motion-now').first().textContent(), '2.28 m');
