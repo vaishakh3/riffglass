@@ -1,0 +1,108 @@
+{
+  "routes": [
+    {
+      "game": "Tidemark",
+      "clock": "simulated",
+      "offline": true,
+      "browser": "159.0.8154.6",
+      "renderer": "webgl2",
+      "title": "Gold",
+      "score": "12.98 s",
+      "tick": 486,
+      "commands": 25,
+      "bytes": 2264531,
+      "build": "c406cf45f6583223c7a25fcf5f8bf7dcef86a291219d21e94c4338b6cf474d25",
+      "replay": "d6e710557c52299a6129ad78541f7f4698a174df23cdfb6c90ca5ec0cf247f73",
+      "buffers": {
+        "main.rg#Surge": "f733a48fa3e6ac0e73f79d13ccef22e702a0fbc5538b61c3148455fc3c864cdd",
+        "main.rg#Jet": "c0a8c96987ababa39bce7e21a98655a31c6a6f3f2ece06f996f476556ead5dc6",
+        "main.rg#Clear": "1410f77546e371af540147ff3a32b55ee98a9cd4234fc246abb327d870d51cfc",
+        "main.rg#End": "d65379feb2c218db271b34bbdfc6535714cd9852e596640bc137984c5513bbc2",
+        "main.rg#Bass": "7c2c55e9671568eff0fde81121df6eba377bb40db45d1e10f2789fc792842cc3",
+        "main.rg#Glass": "dd1ab4e437009f1326630e5b09d26afc3d39e88059bbb4bdb4305fb8ec854c43",
+        "main.rg#Echo": "7ce8862d9c22cca169366bbe8186c90fa2c0492605d38b8896bde7e429977fed",
+        "main.rg#Slip": "868492f6368fd04702ca0d7c4e694649e7c360dfa5aced327c718a4cf1267b45"
+      }
+    },
+    {
+      "game": "Tidemark",
+      "clock": "simulated",
+      "offline": true,
+      "browser": "159.0.8154.6",
+      "renderer": "webgpu",
+      "title": "Gold",
+      "score": "12.98 s",
+      "tick": 486,
+      "commands": 25,
+      "bytes": 2264531,
+      "build": "c406cf45f6583223c7a25fcf5f8bf7dcef86a291219d21e94c4338b6cf474d25",
+      "replay": "d6e710557c52299a6129ad78541f7f4698a174df23cdfb6c90ca5ec0cf247f73",
+      "buffers": {
+        "main.rg#Surge": "f733a48fa3e6ac0e73f79d13ccef22e702a0fbc5538b61c3148455fc3c864cdd",
+        "main.rg#Jet": "c0a8c96987ababa39bce7e21a98655a31c6a6f3f2ece06f996f476556ead5dc6",
+        "main.rg#Clear": "1410f77546e371af540147ff3a32b55ee98a9cd4234fc246abb327d870d51cfc",
+        "main.rg#End": "d65379feb2c218db271b34bbdfc6535714cd9852e596640bc137984c5513bbc2",
+        "main.rg#Bass": "7c2c55e9671568eff0fde81121df6eba377bb40db45d1e10f2789fc792842cc3",
+        "main.rg#Glass": "dd1ab4e437009f1326630e5b09d26afc3d39e88059bbb4bdb4305fb8ec854c43",
+        "main.rg#Echo": "7ce8862d9c22cca169366bbe8186c90fa2c0492605d38b8896bde7e429977fed",
+        "main.rg#Slip": "868492f6368fd04702ca0d7c4e694649e7c360dfa5aced327c718a4cf1267b45"
+      }
+    }
+  ],
+  "fullScreen": {
+    "finish.png": {
+      "meanRGB": 0.06709454571759259,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0012261284722222222,
+      "sha256": [
+        "dc4f72bc1f7fc2362c37618aaddbf8d309c28282cafcc28b91b8581b7e000740",
+        "a929dd5fe52fb671c419b0f50ad9e95a042adc729dc78fa90594f095b9e7e108"
+      ]
+    },
+    "tick-117.png": {
+      "meanRGB": 0.5006456163194445,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.023270399305555557,
+      "sha256": [
+        "06f61f5b2af5af5db7d908537df382e22c85d2878b9f651da3ab0850406bdf14",
+        "53236de85b1b7f34e96aceb6891ee8e627ac86dea94758a2878ead2cb8ee2cd1"
+      ]
+    },
+    "tick-390.png": {
+      "meanRGB": 0.3854691116898148,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.018472222222222223,
+      "sha256": [
+        "e118a366701b038f43d8dec638a462edfad906e4b819561d6484e9e4a454d983",
+        "8caf14506e4f048e89269af5fd8ffc890b60dd0e7a156f8a86272812a77d0362"
+      ]
+    },
+    "tick-42.png": {
+      "meanRGB": 0.43973813657407407,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.021315104166666668,
+      "sha256": [
+        "3891b3015d25095b94559003b02376acec9a453d34e754be7d307c239f3a441b",
+        "31c7568dd6804e6f38b92e5b2fca822416a4f4bd459a7ac57a1d66687d2d9e09"
+      ]
+    },
+    "tick-91.png": {
+      "meanRGB": 0.46641456886574073,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.022535807291666668,
+      "sha256": [
+        "8042a4fabc643826e320b0587b529c26a1991afeecb3d0d66f483ef100a44866",
+        "35b56aa4e01b150148db6516083ec086ffe2a667369f4f36a06e8ab42b5bc466"
+      ]
+    },
+    "title.png": {
+      "meanRGB": 0.0733250144675926,
+      "p95MaxRGB": 0,
+      "shareOver8": 0.0037261284722222223,
+      "sha256": [
+        "cee63dbdf83e63e24e0871f8ee10df03d4e1e10548eacf834c62f28a4d757231",
+        "4966b967e98db2d1878ee486a1c7a72b85e1f2e77789c7e39b6427f3a2ccdf59"
+      ]
+    }
+  }
+}

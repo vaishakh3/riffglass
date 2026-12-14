@@ -320,6 +320,20 @@ Measured on an Intel Xeon Platinum 8259CL with a Tesla T4 through ANGLE Vulkan. 
 
 Before three changes the same Riffglass page was shown at a median of 147 ms, behind Three.js. A stage page now carries its sky reflection table instead of working it out, links the shadow and bloom shaders only when a frame needs them, and does not load the browser's language names for a game in one language. Earlier the page weighed 695,211 bytes (214,545 gzip): tones and tunes now travel as their notes, and the page makes the samples on first play.
 
+## Tidemark route on two renderers
+
+```sh
+npm run verify:tidemark -- --pictures --out build/tidemark-gl
+npm run verify:tidemark -- --webgpu --pictures --out build/tidemark-gpu
+node benchmarks/tidemark-compare.mjs build/tidemark-gl build/tidemark-gpu
+```
+
+The [test](../../benchmarks/tidemark-play.mjs) drives the same [exported game](../examples/tidemark/README.md) from disk with the network disabled. The title screen uses the default resolution. Before playing, the test selects 640 × 360. It checks the renderer at the title and after every input, downloads the recorded commands through the session menu, then captures and replays them using the CLI implementation. It hashes both channels of each Web Audio buffer and compares them against the take.
+
+On Linux with Chrome 159 and SwiftShader at def4217, both jobs ran all 486 ticks and 25 commands and reached Gold, 12.98 s. The [build, replay and eight sound hashes](tidemark-renderers.json) are identical. Both routes use the same 2,264,531-byte HTML. The browser clock is controlled. This checks correctness, with no inference about frame cadence or input latency.
+
+The [comparison](../../benchmarks/tidemark-compare.mjs) covers all 1280 × 720 pixels of the presented window, including the interface. The title and results screen differ by 0.073 and 0.067 RGB code values on average. At ticks 42, 91, 117 and 390 the errors were 0.440, 0.466, 0.501 and 0.386. The largest p95 per-pixel channel difference was 3. Run both commands with the same browser, font set and checkout. By default the comparison requires identical state and audio, and a mean RGB difference of at most one on each capture.
+
 ## A five-minute play session
 
 ```sh
