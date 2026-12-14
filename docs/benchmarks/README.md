@@ -755,7 +755,7 @@ Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --t
 
 ## Checking encoded movies
 
-[Verification](../render-quality.md#check-the-finished-movie) ran on four 1920 × 1080 WebGL exports with FFmpeg 7.1.5 on Linux. All 1,008 limited-range BT.709 video frames decoded in order. All audio was delivered as 48 kHz stereo. Each row links its full JSON report with the MP4 and ordered PNG hashes. The first three exports predate the manifest fields for the full PNG digest and alpha conversion. The comparison checked each cached frame's own SHA-256 and used the opaque conversion for these three opaque films. New manifests record both properties.
+[Verification](../render-quality.md#check-the-finished-movie) ran on seven 1920 × 1080 WebGL exports with FFmpeg 7.1.5 on Linux. All 1,728 limited-range BT.709 video frames decoded in order. All audio was delivered as 48 kHz stereo. Each row links its full JSON report with the MP4 and ordered PNG hashes. The first three exports predate the manifest fields for the full PNG digest and alpha conversion. The comparison checked each cached frame's own SHA-256 and used the opaque conversion for these three opaque films. New manifests record both properties.
 
 | Project and source revision | Frames and rate | Mean SSIM | Lowest SSIM (frame) | PSNR dB | Lowest PSNR dB (frame) | Decoded LUFS | Decoded dBTP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -763,8 +763,11 @@ Run `RIFFGLASS_PICTURE_REPORT=1 RIFFGLASS_CHROME=/path/to/chrome node --test --t
 | [Saffron Court](verified-court.json), e66290e | 240 at 30 | 0.995187 | 0.994291 (107) | 45.74 | 44.59 (11) | −16.00 | −3.76 |
 | [Strait](verified-strait.json), 74c1473 with 906ec35 renderer | 288 at 24 | 0.993774 | 0.989145 (27) | 47.30 | 44.50 (33) | −16.07 | −2.38 |
 | [First Light](verified-first-light.json), c2a8350 · Mesa | 384 at 24 | 0.994637 | 0.990555 (227) | 47.58 | 45.38 (8) | −16.06 | −4.48 |
+| [Sidereal](verified-sidereal.json), c2a8350 · Mesa | 192 at 24 | 0.995393 | 0.992508 (47) | 48.58 | 46.12 (91) | −16.04 | −0.97 |
+| [Counterlight](verified-counterlight.json), c2a8350 · Mesa | 192 at 24 | 0.995526 | 0.992585 (79) | 48.82 | 47.09 (137) | −16.03 | −5.42 |
+| [Homewater](verified-homewater.json), c2a8350 · Mesa | 336 at 24 | 0.991407 | 0.987141 (198) | 47.70 | 45.78 (71) | −16.07 | −4.18 |
 
-Independent FFmpeg `ebur128=peak=true` readings were −16.0, −16.0, −16.1 and −16.1 LUFS and −7.4, −3.8, −2.4 and −4.5 dBTP in table order. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
+Independent FFmpeg `ebur128=peak=true` readings agreed with each loudness and true peak measurement to within 0.1 LU and 0.1 dB. None of the seven decoded soundtracks clipped. These scores measure how closely the compressed pictures match the frames sent to FFmpeg. They tell us nothing about the accuracy of a reflection or the realism of the motion. The [verification tests](../../test/verify-film.test.mjs) include a transparent custom renderer at 30000/1001 fps, a partial delivery, a browser capture and damage to the source frames, PCM and MP4.
 
 ## A game and seven moving cameras under water
 

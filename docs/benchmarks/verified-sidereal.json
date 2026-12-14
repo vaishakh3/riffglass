@@ -1,0 +1,87 @@
+{
+  "target": "Sidereal",
+  "manifest": "build/sidereal.1080p.aa1.t2-s124.webgl.video.manifest.json",
+  "output": "build/sidereal.1080p.aa1.t2-s124.webgl.mp4",
+  "sha256": "b5c821c2dd8edacd4a43ab5c1ccfffc70a5d7b6fc3584c91ec5873899a929a21",
+  "files": 6,
+  "video": {
+    "frames": 192,
+    "range": [
+      0,
+      192
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "9444dd54f9321e3f2b0ee92f3e9dcd0262e02cae6750ce4a0a252e4e86f15b8d",
+    "digestInManifest": true,
+    "meanSSIM": 0.995393,
+    "minSSIM": 0.992508,
+    "worstSSIM": 47,
+    "psnrDb": 48.5815,
+    "minPsnrDb": 46.115814,
+    "worstPSNR": 91
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 384000,
+    "containerSamples": 384000,
+    "decodedSamples": 384000,
+    "comparedSamples": 384000,
+    "master": {
+      "samplePeak": [
+        0.889343262,
+        0.872619629
+      ],
+      "peakDbfs": [
+        -1.018612,
+        -1.1835
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.891236342,
+        0.875945525
+      ],
+      "truePeakDbtp": [
+        -1,
+        -1.15
+      ],
+      "loudnessLufs": -16.02
+    },
+    "decoded": {
+      "samplePeak": [
+        0.893108904,
+        0.878182411
+      ],
+      "peakDbfs": [
+        -0.981912,
+        -1.128305
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.894698652,
+        0.87963396
+      ],
+      "truePeakDbtp": [
+        -0.97,
+        -1.11
+      ],
+      "loudnessLufs": -16.04
+    },
+    "snrDb": 30.53985
+  },
+  "warnings": []
+}

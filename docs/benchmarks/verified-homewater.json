@@ -1,0 +1,87 @@
+{
+  "target": "Homewater",
+  "manifest": "build/film/homewater.1080p.aa1.t4-s108.webgl.video.manifest.json",
+  "output": "build/film/homewater.1080p.aa1.t4-s108.webgl.mp4",
+  "sha256": "b6f20881191d59ffc855acc1931eb1a3ed853365f980257d13cf7db6186766fb",
+  "files": 6,
+  "video": {
+    "frames": 336,
+    "range": [
+      0,
+      336
+    ],
+    "width": 1920,
+    "height": 1080,
+    "rate": "24",
+    "codec": "h264",
+    "pixelFormat": "yuv420p",
+    "color": "bt709",
+    "rangeMode": "limited"
+  },
+  "comparison": {
+    "frameDigest": "f61a75bdb2bcfb0fece374bf6e414a927f478be78b397ee7b4b1450b6c9fea0c",
+    "digestInManifest": true,
+    "meanSSIM": 0.991407,
+    "minSSIM": 0.987141,
+    "worstSSIM": 198,
+    "psnrDb": 47.702809,
+    "minPsnrDb": 45.782086,
+    "worstPSNR": 71
+  },
+  "audio": {
+    "rate": 48000,
+    "channels": 2,
+    "samples": 672000,
+    "containerSamples": 672000,
+    "decodedSamples": 672768,
+    "comparedSamples": 672000,
+    "master": {
+      "samplePeak": [
+        0.61831665,
+        0.530517578
+      ],
+      "peakDbfs": [
+        -4.175781,
+        -5.506004
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.61831665,
+        0.530517578
+      ],
+      "truePeakDbtp": [
+        -4.18,
+        -5.51
+      ],
+      "loudnessLufs": -16
+    },
+    "decoded": {
+      "samplePeak": [
+        0.613314152,
+        0.528057575
+      ],
+      "peakDbfs": [
+        -4.24634,
+        -5.546374
+      ],
+      "clippedSamples": [
+        0,
+        0
+      ],
+      "truePeak": [
+        0.617970024,
+        0.528388708
+      ],
+      "truePeakDbtp": [
+        -4.18,
+        -5.54
+      ],
+      "loudnessLufs": -16.07
+    },
+    "snrDb": 22.155229
+  },
+  "warnings": []
+}
