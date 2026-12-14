@@ -121,6 +121,37 @@ test('publishes audio cues only from a tick that commits successfully', () => {
   assert.deepEqual(game.step({}).cues, [{ id: 'main.rg#Beep', tick: 1, gain: 0.5, pan: 0 }]);
 });
 
+test('for iterates filtered take events in recorded order with exact times and typed payloads', () => {
+  const source = `
+event NoteOn(note: Int, hold: Time)
+record Echo(count: Int, phrase: Int, times: List<Time>)
+fn echoes(take: Take) -> Echo {
+    let keys = take.events<NoteOn>().where(e => e.note > 1)
+    var phrase = 0
+    var times: List<Time> = []
+    for key in keys {
+        phrase = phrase * 10 + key.note
+        times = times.append(key.time + key.hold)
+    }
+    for miss in keys.where(e => e.note == 1) { phrase = 0 }
+    return Echo(keys.length(), phrase, times)
+}
+`;
+  const { declarations } = program({ 'main.rg': source });
+  const id = 'main.rg#NoteOn';
+  const schemas = [{ id, fields: [{ name: 'note', type: 'Int' }, { name: 'hold', type: 'Time' }] }];
+  const events = [1, 5, 2, 1, 3].map((note, i) => ({ id, tick: i < 3 ? 2 : 7, fields: { note, hold: '1/6' } }));
+  const plans = JSON.parse(JSON.stringify([...declarations]));
+  const evaluate = events => core.createEvaluator(plans).layout('main.rg#echoes', { tickRate: 24, schemas, events });
+  const result = evaluate(events);
+  assert.equal(result.count, 3);
+  assert.equal(result.phrase, 523);
+  assert.deepEqual(result.times.map(core.show), ['1/4', '1/4', '11/24']);
+  assert.equal(evaluate([]).count, 0);
+  assert.throws(() => program({ 'main.rg': source.replace('key.hold', 'key.missing') }), /missing/);
+  assert.throws(() => program({ 'main.rg': source.replace('in keys {', 'in 3 {') }), { code: 'RG203' });
+});
+
 test('mutates only lexical var bindings and budgets enclosing loops', () => {
   const source = `
     enum Mode { Ready, Run }

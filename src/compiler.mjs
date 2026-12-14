@@ -568,6 +568,9 @@ export function compile(entry, read, semantic, resolvePackage) {
     if (event && node.name === 'where') {
       return bind(node, { params: [param('predicate', `Predicate<${event}>`)], result: target }, ctx);
     }
+    if (event && node.name === 'length') {
+      return bind(node, { params: [], result: 'Int' }, ctx);
+    }
     if (event && node.name === 'exactlyOne') {
       return bind(node, { params: [], result: `Event<${event}>` }, ctx);
     }
@@ -753,8 +756,9 @@ export function compile(entry, read, semantic, resolvePackage) {
         }
         case 'for': {
           const iterable = expression(statement.iterable, scope);
-          const item = inside(iterable, 'List');
-          if (!item) fail('RG203', 'A for loop expects a List.', statement);
+          const event = inside(iterable, 'Events');
+          const item = event ? `Event<${event}>` : inside(iterable, 'List');
+          if (!item) fail('RG203', 'A for loop expects a list or a recorded event query.', statement);
           if (locals.has(statement.name)) fail('RG202', `Repeated local ${statement.name}.`, statement);
           semantic?.define(statement, 'let', item);
           const symbols = semantic && new Map(localSymbols).set(statement.name, statement);

@@ -1276,7 +1276,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             break;
           }
           case 'for': {
-            for (const item of expr(node.iterable, locals)) {
+            const iterable = expr(node.iterable, locals);
+            const items = node.iterable.type.startsWith('Events<') ? iterable.entries : iterable;
+            for (const item of items) {
               charge(1, node.loc);
               returned = statements(node.body, Object.assign(child(locals), { [node.name]: item }), emit);
               if (returned) break;
@@ -3306,6 +3308,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           ]));
           return { name, entries, candidates: entries };
         }
+        case 'length': return target.entries.length;
         case 'where':
           return { ...target, entries: target.entries.filter(a) };
         case 'exactlyOne':
