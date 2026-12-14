@@ -183,6 +183,10 @@ test('estimates a sampled delivery read-only and runs the same frame plan throug
     const { fingerprint } = await inspector.success('check', { target: request.target });
     estimate = await inspector.success('render_estimate', { ...request, fingerprint });
     assert.deepEqual(estimate.work, { frames: 1, subframes: 4, rasterPixels: 2_073_600, rgbaBytes: 518_400 });
+    const dense = await inspector.success('render_estimate', { ...request, temporal: 32 });
+    assert.equal(dense.work.subframes, 32);
+    assert.equal(dense.work.rasterPixels, 16_588_800);
+    assert.equal((await inspector.call('render_estimate', { ...request, temporal: 33 })).isError, true);
     assert.equal(estimate.fingerprint, fingerprint);
     assert.equal(existsSync(join(directory, 'build')), false);
     const stale = await inspector.call('render_estimate', { ...request, fingerprint: '0'.repeat(64) });

@@ -197,3 +197,37 @@ test('an EXR sequence resumes across shots, single frames and different worker c
   assert.deepEqual(result.sampleTimes, ['27/40', '83/120']);
   assert.deepEqual(decode(readFileSync(join(project.root, result.output))).data, decode(original).data);
 });
+
+test('full-sample Cryptomatte ranks all 131072 contributions without wrapping IDs or losing late entries', () => {
+  const n = 1024 * 32 * 4;
+  const matte = objectMattes(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 2, n);
+  for (let i = 0; i < n; i++) {
+    matte.add(0, 'a');
+    matte.add(1, i < 6 ? 'abcdef'[i] : 'g');
+  }
+  const planes = matte.channels();
+  assert.equal(planes['CryptoObject00.R'](0), matteID('a').value);
+  assert.equal(planes['CryptoObject00.G'](0), 1);
+  assert.equal(planes['CryptoObject00.R'](1), matteID('g').value);
+  assert.equal(planes['CryptoObject00.G'](1), (n - 6) / n);
+  assert.equal(planes['CryptoObject00.B'](1), matteID('a').value);
+  assert.equal(planes['CryptoObject00.A'](1), 1 / n);
+  assert.throws(() => objectMattes(['a'], 1, 1 << 18), { code: 'RG408' });
+});
+
+test('a dense 2× plate keeps its albedo, normals and exact object coverage at maximum path count', t => {
+  const project = fixture(t);
+  const { timeline, fps } = prepareRender(project, project.target('Light'));
+  const scene = timeline.sample(core.zero);
+  const fixed = { ...scene, view: { ...scene.view, size: 0.5 },
+    tracing: { ...scene.tracing, samples: 1024, bounces: 0 } };
+  const quality = pictureQuality({ temporal: 32, spatial: 2 }, 1, 1);
+  const bytes = plateExr({ sample: () => fixed }, Array(32).fill(core.zero),
+    1, 1, quality, 0, fps, true, graphics.rayTools);
+  const row = scanline(bytes, decode(bytes), 0);
+  assert.equal(row('A', 0), 1);
+  assert.equal(row('albedo.R', 0), 0);
+  assert.equal(row('normal.Z', 0), 1);
+  assert.equal(row('CryptoObject00.R', 0), matteID('cube').value);
+  assert.equal(row('CryptoObject00.G', 0), 1);
+});

@@ -143,7 +143,7 @@ test('a keyed shutter follows edits, stops at inset cuts and matches the JavaScr
   }
   const sampled = render('Shift', 0);
   assert.deepEqual(read(sampled), film.framePng(0, 128, 72));
-  assert.throws(() => film.framePng(1, 128, 72, { temporal: 9 }), { code: 'RG405' });
+  assert.throws(() => film.framePng(1, 128, 72, { temporal: 33 }), { code: 'RG405' });
   assert.throws(() => film.frame(1, 128, 72, { shutter: 250 }), { code: 'RG405' });
   for (const shutter of [90, 360, 90]) {
     const png = film.framePng(3, 128, 72, { temporal: 2, shutter });
@@ -313,3 +313,45 @@ test('a render shared among processor cores writes the same frames, and falls ba
   assert.deepEqual(frames('3'), alone);
   assert.deepEqual(frames('3', true), alone);
 });
+
+test('32 shutter samples preserve the cut, frame limits, estimates and still bytes', t => {
+  const { root, run, read, reject } = fixture(t);
+  const settings = ['--size', '128x72', '--frame', '1'];
+  const args = [...settings, '--temporal', '32', '--shutter', '360'];
+  const estimate = run('Shutter', ...args, '--check');
+  assert.equal(estimate.work.subframes, 32);
+  assert.equal(estimate.work.rasterPixels, 32 * 128 * 72);
+  assert.equal(estimate.sampleTimes.length, 32);
+  assert.equal(estimate.sampleTimes[0], '321/3200');
+  assert.equal(estimate.sampleTimes.at(-1), '383/3200');
+  const image = run('Shutter', ...args);
+  assert.deepEqual(image.sampleTimes, estimate.sampleTimes);
+  assert.deepEqual(read(image), openProject(root).film('Shutter').framePng(1, 128, 72, { temporal: 32, shutter: 360 }));
+  assert.equal(reject('Shutter', ...settings, '--temporal', '33', '--check').code, 'RG405');
+});
+
+for (const renderer of ['webgl', 'webgpu']) {
+  test(renderer + ' integrates a dense shutter before the next cut and reuses the same pixels', {
+    skip: !process.env.RIFFGLASS_CHROME || (renderer === 'webgpu' ? process.env.RIFFGLASS_WEBGPU_TEST : process.env.RIFFGLASS_MEDIA_TEST) !== '1',
+  }, t => {
+    const { run, read } = fixture(t);
+    const args = ['--size', '128x72', '--frame', '1', '--temporal', '32'];
+    const gpu = ['--renderer', renderer, '--chrome', process.env.RIFFGLASS_CHROME];
+    const a = run('Shift', ...args);
+    const b = run('Shift', ...args, ...gpu);
+    assert.equal(b.frameShutterDegrees, 90);
+    assert.equal(b.sampleTimes.length, 32);
+    assert.deepEqual(b.sampleTimes, a.sampleTimes);
+    assert.equal(run('Shift', ...args, ...gpu).reusedFrames, 1);
+    const pixels = image => decodeStill(read(image), 128).pixels;
+    const x = pixels(a), y = pixels(b);
+    let total = 0, moving = 0;
+    for (let i = 0; i < x.length; i += 4) {
+      total += Math.abs(x[i] - y[i]);
+      assert.equal(y[i], y[i + 1]);
+      if (y[i] > 32 && y[i] < 250) moving++;
+    }
+    assert.ok(moving > 50);
+    assert.ok(total / (128 * 72) < 1.5);
+  });
+}

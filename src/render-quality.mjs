@@ -3,6 +3,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { core } from './project.mjs';
 
 export const picturePresets = Object.freeze({ proxy: '480x270', '1080p': '1920x1080', '4k': '3840x2160' });
+export const maxTemporalSamples = 32;
 const maxRasterPixels = 9_000_000;
 
 export function pictureSize({ size, preset, portrait }) {
@@ -17,9 +18,9 @@ export function pictureSize({ size, preset, portrait }) {
 }
 
 export function pictureQuality({ spatial = 1, temporal = 1, shutter }, width, height) {
-  if (![1, 2].includes(spatial) || !Number.isInteger(temporal) || temporal < 1 || temporal > 8 ||
+  if (![1, 2].includes(spatial) || !Number.isInteger(temporal) || temporal < 1 || temporal > maxTemporalSamples ||
       (shutter !== undefined && (temporal === 1 || !Number.isInteger(shutter) || shutter < 1 || shutter > 360))) {
-    throw new Diagnostic('RG405', 'Choose spatial 1 or 2, temporal 1–8, and an optional 1–360 degree shutter with multiple temporal samples.');
+    throw new Diagnostic('RG405', `Choose spatial 1 or 2, temporal 1–${maxTemporalSamples}, and an optional 1–360 degree shutter with multiple temporal samples.`);
   }
   const rasterSize = [width * spatial, height * spatial];
   if ((spatial > 1 || temporal > 1) && rasterSize[0] * rasterSize[1] > maxRasterPixels) {

@@ -30,9 +30,15 @@ export function matteID(name) {
 
 export function objectMattes(names, size, samples) {
   const unique = [...new Set(names)].sort();
-  // Sixteen bits hold an ordinal. The other sixteen count up to
-  // 1024 paths x 8 poses x a 2x2 spatial grid for this output pixel.
-  if (unique.length > 65535 || samples > 65535) throw new Diagnostic('RG408', 'Too many objects or samples for a Cryptomatte exposure.');
+  // Keep one uint32 per ranked slot. At most 256 objects × 32 poses
+  // can contribute to a shot. Dense shutters can need 18 bits for
+  // 1024 paths × 32 poses × four spatial samples per output pixel.
+  const bits = samples > 65535 ? 14 : 16;
+  const increment = 1 << bits;
+  const mask = increment - 1;
+  if (unique.length > mask || samples > (0xffffffff >>> bits)) {
+    throw new Diagnostic('RG408', 'Too many objects or samples for a Cryptomatte exposure.');
+  }
   const index = new Map(), ids = [0], manifest = Object.create(null), used = new Set();
   for (const name of unique) {
     const { hex, value } = matteID(name);
@@ -50,14 +56,14 @@ export function objectMattes(names, size, samples) {
   // Most pixels see one object. Only allocate an overflow map when
   // at least seven objects share a pixel. Keep every count to the end.
   const pairs = new Uint32Array(size * levels), overflow = new Map();
-  const pack = (key, n) => ((n << 16) | (65535 - key)) >>> 0;
+  const pack = (key, n) => ((n << bits) | (mask - key)) >>> 0;
   function add(i, name) {
     const key = index.get(name);
     const start = i * levels;
     for (let k = start; k < start + levels; k++) {
       const entry = pairs[k];
       if (!entry) { pairs[k] = pack(key, 1); return; }
-      if ((entry & 65535) === 65535 - key) { pairs[k] += 65536; return; }
+      if ((entry & mask) === mask - key) { pairs[k] += increment; return; }
     }
     let more = overflow.get(i);
     if (!more) overflow.set(i, more = new Map());
@@ -88,9 +94,9 @@ export function objectMattes(names, size, samples) {
       const prefix = layer + '0' + Math.floor(j / 2);
       result[prefix + (j % 2 ? '.B' : '.R')] = i => {
         const entry = pairs[i * levels + j];
-        return entry ? ids[65535 - (entry & 65535)] : 0;
+        return entry ? ids[mask - (entry & mask)] : 0;
       };
-      result[prefix + (j % 2 ? '.A' : '.G')] = i => (pairs[i * levels + j] >>> 16) / samples;
+      result[prefix + (j % 2 ? '.A' : '.G')] = i => (pairs[i * levels + j] >>> bits) / samples;
     }
     return result;
   }

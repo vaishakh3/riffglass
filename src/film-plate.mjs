@@ -12,7 +12,7 @@ function surfacePasses(names, width, height, spatial, paths) {
   const count = width * height;
   const matte = objectMattes(names, count, paths * spatial * spatial);
   const depth = new Float32Array(count);
-  const samples = new Uint16Array(count);
+  const samples = paths * spatial * spatial > 65535 ? new Uint32Array(count) : new Uint16Array(count);
   const normal = new Float32Array(count * 3);
   const albedo = new Float32Array(count * 3);
   const stride = width * spatial;

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Diagnostic } from './diagnostic.mjs';
 import { maxVideoFrames, relativePath } from './project.mjs';
 import { audioRate, maxSequenceFrames, sequencePattern, sequenceRate } from './media-format.mjs';
-import { picturePresets } from './render-quality.mjs';
+import { maxTemporalSamples, picturePresets } from './render-quality.mjs';
 
 export const targetName = z.string().max(128).regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const pathName = z.string().min(4).max(499);
@@ -14,7 +14,7 @@ export const pictureOptions = {
   size: z.string().regex(/^\d{2,4}x\d{2,4}$/).optional(),
   preset: z.enum(Object.keys(picturePresets)).optional(),
   portrait: z.boolean().optional(), spatial: z.number().int().min(1).max(2).optional(),
-  temporal: z.number().int().min(1).max(8).optional(), shutter: z.number().int().min(1).max(360).optional(),
+  temporal: z.number().int().min(1).max(maxTemporalSamples).optional(), shutter: z.number().int().min(1).max(360).optional(),
 };
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
 export const sourceInput = z.strictObject({ path: pathName });

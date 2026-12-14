@@ -929,6 +929,8 @@ function deliverySettings() {
     ...(profile.endsWith('-exr') && { exr: true, passes: get('render-passes').value === 'passes' }),
     ...(['webgl', 'webgpu'].includes(profile) && { renderer: profile }),
     ...(sampling === 'eight' && { temporal: 8 }),
+    ...(sampling === 'sixteen' && { temporal: 16 }),
+    ...(sampling === 'thirty-two' && { temporal: 32 }),
     ...(['proxy', '1080p', '4k'].includes(name) && { preset: name }),
     ...((profile === 'portrait' || profile.endsWith('-portrait')) && { portrait: true }),
     ...(profile === 'frames' && { pngOnly: true }),

@@ -151,11 +151,8 @@ export interface DeliverOptions {
   /** Also write one WAV for each audio bus. */
   stems?: boolean;
 }
-export interface PictureOptions {
+export interface PictureOptions extends FrameSampling {
   preset?: 'proxy' | '1080p' | '4k';
-  spatial?: 1 | 2;
-  temporal?: number;
-  shutter?: number;
 }
 /** Paths are relative to the project. */
 export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; [detail: string]: unknown }
@@ -228,7 +225,7 @@ export interface FramingReport {
 export interface FrameSampling {
   /** Render at one or two times the size on each axis. */
   spatial?: 1 | 2;
-  /** Sample one to eight poses per frame. One uses the frame start. */
+  /** Sample 1–32 poses per frame. One uses the frame start. */
   temporal?: number;
   /** Fallback shutter angle in degrees for shots without a shutter track. */
   shutter?: number;

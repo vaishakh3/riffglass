@@ -66,8 +66,8 @@ Options:
   --size <WxH>           Override the even-numbered output dimensions
   --preset <name>        Select proxy, 1080p, or 4k dimensions
   --spatial <1|2>        Use a supersampling grid per axis
-  --temporal <1–8>       Take multiple shutter samples per frame
-  --shutter <degrees>    Set the exposure angle, 1–360 (default 180 with temporal sampling)
+  --temporal <1–32>      Take multiple shutter samples per frame
+  --shutter <degrees>    Set the fallback exposure angle, 1–360 (default 180 with temporal sampling)
   --subject <id>         Check this object's silhouette in framing
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)

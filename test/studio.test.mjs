@@ -338,6 +338,8 @@ test('works through editing, capture and event-frame preview in the browser', {
   await delivery.selectOption('4k');
   assert.equal(await sampling.inputValue(), 'motion');
   await page.locator('#render-estimate').getByText('3840 × 2160 · 30 fr · 120 samples').waitFor();
+  await sampling.selectOption('thirty-two');
+  await page.locator('#render-estimate').getByText('3840 × 2160 · 30 fr · 960 samples').waitFor();
   await page.setViewportSize({ width: 393, height: 852 });
   assert.ok(await page.locator('#render-field').evaluate(element => element.scrollWidth <= element.clientWidth));
   await delivery.selectOption('stems');

@@ -332,7 +332,7 @@ video Over { sequence [shotTest.overlay(spread, at = 1s, x = 0.1, y = 0.1, width
   assert.equal(shutterPose(original, 0, 1), original);
   const traced = { ...original, tracing: {} };
   assert.equal(shutterPose(traced, 1, 3), traced);
-  for (const samples of [4, 8, 11, 17, 64, 127, 128]) for (let count = 2; count <= 8; count++) {
+  for (const samples of [4, 8, 11, 17, 64, 127, 128]) for (let count = 2; count <= 32; count++) {
     const view = { ...original.view, lens: { ...original.view.lens, samples } };
     const scene = { ...original, view };
     const perPose = Math.ceil(samples / count);
