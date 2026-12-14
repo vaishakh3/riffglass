@@ -128,8 +128,9 @@ export function createCollision3d(fault) {
     return { at: point(center), blockedX: blocked[0], blockedY: blocked[1], blockedZ: blocked[2], grounded, contacts, triggers };
   }
 
-  function travel(colliders, center, extent, remaining, loc) {
+  function travel(colliders, center, extent, remaining, loc, slope = false) {
     const destination = plus(center, remaining);
+    const goingUp = remaining[1] > 0;
     if (destination.some(value => Math.abs(value) > area)) fail('The requested move must end inside ±10,000m.', loc);
     const nearby = colliders.map(collider => {
       const [low, high] = expanded(collider, extent);
@@ -175,6 +176,9 @@ export function createCollision3d(fault) {
           struck.push({ id, axis });
         }
       }
+      // A wall changes the projected path. A ceiling can only be reached
+      // by climbing. Re-query the ground before spending either remainder.
+      if (slope && (blocked[0] || blocked[2] || blocked[1] && goingUp)) break;
     }
     sense([0, 0, 0]);
     const grounded = solids.some(({ low, high }) => cast(center, [0, -1, 0], low, high, true)?.normal[1] === 1);
@@ -302,7 +306,7 @@ export function createCollision3d(fault) {
 
   // A walker is moved by intent, not by forces: it goes where it is steered, climbs steps, stays on
   // the ground when walking down them, and jumps slightly early or late without missing.
-  function walk(target, mover, x, z, jump, seconds, gravity, bodies, mask, loc) {
+  function walk(target, mover, x, z, jump, seconds, gravity, bodies, mask, loc, terrain) {
     if (!(seconds > 0 && seconds <= 0.25)) fail('A walk step lasts more than 0s and at most 250ms.', loc);
     if (!(gravity >= 0 && gravity <= 1000)) fail('A walker needs gravity from 0 to 1000 m/s².', loc);
     if (!(Math.abs(x) <= 1 && Math.abs(z) <= 1)) fail('Walk directions run from −1 to 1 on each axis.', loc);
@@ -318,6 +322,10 @@ export function createCollision3d(fault) {
       return { id: item.id, sensor: false, low: minus(at, half), high: plus(at, half) };
     // Bodies do not see the walker, so one may have moved into it. It is ignored until they part.
     }).filter(item => !inside(center, ...expanded(item, extent)));
+    if (terrain) {
+      if (!(terrain.maxSlope >= 0 && terrain.maxSlope <= 90)) fail('A walker climbs slopes from 0deg to 90deg.', loc);
+      if (!/^[A-Za-z_][\w-]{0,63}$/.test(terrain.id) || names.has(terrain.id)) fail('The ground needs a valid, unique collider ID.', loc);
+    }
     const colliders = [...selected(target, mask, loc), ...boxes];
     const contacts = new Set();
     const triggers = new Set();
@@ -342,6 +350,31 @@ export function createCollision3d(fault) {
     const wanted = [x * shrink * mover.speed * scale * seconds + part[0], rising * seconds + part[1], z * shrink * mover.speed * scale * seconds + part[2]];
     const whole = wanted.map(value => Math.round(value) || 0);
     const rest = wanted.map((value, axis) => value - whole[axis] || 0);
+    function result(position, blockedFlat, supported) {
+      if (blockedFlat[0]) rest[0] = 0;
+      if (blockedFlat[1]) rest[2] = 0;
+      const grounded = supported && rising <= 0;
+      return {
+        ...mover, at: point(position),
+        velocity: point([blockedFlat[0] ? 0 : x * shrink * mover.speed * scale, rising, blockedFlat[1] ? 0 : z * shrink * mover.speed * scale]),
+        grounded, contacts: [...contacts].sort(), triggers: [...triggers].sort(),
+        air: grounded ? 0 : jumped ? 1 : Math.min(1, mover.air + seconds), wish, held: jump, carry: point(rest),
+      };
+    }
+    if (terrain) {
+      const sweep = (at, delta) => {
+        terrain.charge(1 + colliders.length * 4);
+        return travel(colliders, at, extent, delta, loc, true);
+      };
+      const moved = terrain.walk(terrain, center, extent, whole, mm(mover.step), mover.grounded && !jumped,
+        rising <= 0, sweep, message => fail(message, loc));
+      note(moved);
+      if (moved.blocked[1]) {
+        rising = 0;
+        rest[1] = 0;
+      }
+      return result(moved.center, [moved.blocked[0], moved.blocked[2]], moved.grounded);
+    }
     const flat = [whole[0], 0, whole[2]];
     const reach = at => (at[0] - center[0]) ** 2 + (at[2] - center[2]) ** 2;
     let moved = travel(colliders, center, extent, flat, loc);
@@ -376,15 +409,7 @@ export function createCollision3d(fault) {
         rest[1] = 0;
       }
     }
-    if (blockedFlat[0]) rest[0] = 0;
-    if (blockedFlat[1]) rest[2] = 0;
-    const grounded = fall.grounded && rising <= 0;
-    return {
-      ...mover, at: point(fall.center),
-      velocity: point([blockedFlat[0] ? 0 : x * shrink * mover.speed * scale, rising, blockedFlat[1] ? 0 : z * shrink * mover.speed * scale]),
-      grounded, contacts: [...contacts].sort(), triggers: [...triggers].sort(),
-      air: grounded ? 0 : jumped ? 1 : Math.min(1, mover.air + seconds), wish, held: jump, carry: point(rest),
-    };
+    return result(fall.center, blockedFlat, fall.grounded);
   }
 
   function rayIndex(colliders) {

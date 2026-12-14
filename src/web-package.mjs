@@ -236,6 +236,7 @@ const operations = {
   'loft.mjs': ['loft'],
   'rounded-box.mjs': ['roundedBox'],
   'terrain.mjs': ['heightField'],
+  'ground-walk.mjs': ['walkOn'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
   'skin-motion.mjs': ['playing', 'withWeights'],
   'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],

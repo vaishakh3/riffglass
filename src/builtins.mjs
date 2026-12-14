@@ -399,6 +399,11 @@ export const methods = {
     simulate: { params: [
       parameter('bodies', 'List<Body>'), parameter('dt', 'Time'), parameter('gravity', 'Float', 9.81), parameter('mask', 'Int', 65535),
     ], result: 'List<Body>' },
+    walkOn: { params: [
+      parameter('ground', 'HeightField'), parameter('walker', 'Walker'), parameter('x', 'Float'), parameter('z', 'Float'),
+      parameter('jump', 'Bool'), parameter('dt', 'Time'), parameter('maxSlope', 'Angle', 45), parameter('gravity', 'Float', 9.81),
+      parameter('bodies', 'List<Body>', []), parameter('mask', 'Int', 65535), parameter('id', 'String', 'ground'),
+    ], result: 'Walker' },
     walk: { params: [
       parameter('walker', 'Walker'), parameter('x', 'Float'), parameter('z', 'Float'), parameter('jump', 'Bool'), parameter('dt', 'Time'),
       parameter('gravity', 'Float', 9.81), parameter('bodies', 'List<Body>', []), parameter('mask', 'Int', 65535),

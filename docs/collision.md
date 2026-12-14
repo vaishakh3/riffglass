@@ -62,7 +62,33 @@ A `Walker` is a character moved by intent instead of forces. `world.walk(walker,
 
 A walker changes direction at once, on the ground and in the air. It climbs any rise up to `step` and stays on the ground when it walks down one. A jump still happens when the control is pressed up to 100 ms after walking off an edge or up to 120 ms before landing. Releasing the control while rising halves the remaining upward speed, so a tap gives a short jump. Holding the control does not jump again on landing.
 
-There are no sloped colliders. A ramp is a staircase, so a walker rises along it in small jumps of `height / steps`; choose enough steps that each rise is under the walker's `step`. Bodies treat a ramp as stairs and do not slide down it. A walker does not push bodies and is not carried by one it stands on; steer a `Body` when the player must push things. `simulate` does not see walkers, so a body can move into one. That body is ignored by the walker until they separate. A game with `saveVersion` can keep a `Walker` in its state.
+`rampColliders` makes a staircase of boxes. Choose enough steps that each rise of `height / steps` is within the walker’s `step`. Bodies treat a ramp as stairs and do not slide down it. A walker does not push bodies and is not carried by one it stands on. Steer a `Body` when the player must push things. `simulate` does not see walkers, so a body can move into one. That body is ignored by the walker until they separate. A game with `saveVersion` can keep a `Walker` in its state.
+
+## Walking on terrain
+
+![A red probe stands above a cyan contact ring, then jumps away from it on snow marked with contour lines](media/summit.jpg)
+
+[Summit](examples/summit.rg) draws a cyan ring on the triangle below a probe. Jump and the ring stays on the ground. Walk past the edge and the ray misses, so the ring disappears. The [browser test](../test/ground-player.test.mjs) downloads the state and controls, then checks the route against the command-line player.
+
+```sh
+node bin/riffglass.mjs init summit --template stage
+cp docs/examples/summit.rg summit/main.rg
+node bin/riffglass.mjs build Summit --project summit
+```
+
+Open `summit/build/summit.html` offline. Use the arrow keys to move and Space to jump. The angle in the corner comes from the triangle supporting the probe.
+
+```riffglass excerpt=examples/summit.rg
+let next = walls.walkOn(ground, state.hiker, input.axisX, -input.axisY, input.action, input.dt,
+    maxSlope = 75deg, id = "tundra")
+```
+
+`world.walkOn(ground, walker, x, z, jump, dt, maxSlope = 45deg, gravity = 9.81, bodies = [], mask = 65535, id = "ground")` returns a `Walker`. Use the same [height field](language.md) for its mesh and its queries.
+
+- Start the centre of the walker at least `half.y` above the sampled surface. The centre of the feet follows each triangle crossed. The box still sweeps against walls, ceilings, sensors and bodies. A wide foot can overhang or clip a slope.
+- An uphill face steeper than `maxSlope` blocks the approach. Set an angle from 0° through 90°. A jump can clear the crest. Descent beyond the limit uses gravity and the usual step-down allowance. The edge is finite. Stepping off it starts a fall.
+- A walker can step onto low boxes and slide along walls on a slope. `step` controls ledges and boxes. A walkable continuous slope needs no step allowance. Movement is resolved in millimetres.
+- The field has a unique contact ID. `mask` filters the world's boxes. The selected terrain and any supplied bodies always participate. Saves can carry the walker and `TerrainHit` values. `world.simulate` continues to handle box bodies only.
 
 ## Docking Bay
 
@@ -70,4 +96,4 @@ Docking Bay derives its barricade and gate collision boxes from the visible mesh
 
 An integration test widens the gate from 0.49 m to 0.71 m. It records the stopped cargo position changing from −0.615 m to −0.725 m. The first take and its rendered frame stay byte-identical. Docking Bay converts version 1 saves from grid coordinates to lengths and resumes at the saved tick. Baked takes from the previous build can still be used in the new project. Recorded input replays require their matching build. [Save upgrades](language.md#upgrade-a-save) · [Physics and take test](../test/scene.test.mjs)
 
-The current profile models static axis-aligned colliders, authored kinematic motion, walkers, and box bodies that do not rotate. Rotating bodies, sloped and other shapes, and joints remain release work. [Release gates](engineering.md)
+The current profile models static axis-aligned colliders, authored kinematic motion, walkers, and box bodies that do not rotate. Walkers can use a height field. Dynamic sloped bodies, rotations and joints remain release work. [Release gates](engineering.md)
