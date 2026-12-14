@@ -53,7 +53,7 @@ function graphForGlb(scene, width, height, animated = false) {
     if (!seen.has(identity)) {
       storedTriangles += count;
       seen.set(identity, models.length);
-      const shapes = animated && !object.playback ? [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))] : [];
+      const shapes = animated ? [...new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? []))] : [];
       models.push({ name: object.id, mesh, shapes, rigged: Boolean(object.playback),
         ...(spatial && { rotation, position: object.position, scale: object.scale }) });
       if (mesh.some(part => part.noShadow)) omitted.add('shadow settings');

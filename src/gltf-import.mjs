@@ -407,10 +407,24 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     rig.fixed.set(nodeIndex, at);
     return at;
   }
+  // Allocate once per animation, including unnamed clips. Independent
+  // counters could attach another animation's expressions to a joint clip.
+  const animationNames = new Map(), usedNames = new Set();
+  function animationName(animation) {
+    if (animationNames.has(animation)) return animationNames.get(animation);
+    const base = typeof animation.name === 'string' ?
+      animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
+    let name = base;
+    for (let i = animationNames.size + 1; !name || usedNames.has(name); i++) name = (base || 'clip') + '-' + i;
+    animationNames.set(animation, name);
+    usedNames.add(name);
+    return name;
+  }
+
   function readClips() {
     const clips = [];
-    const taken = new Set();
-    for (const animation of list(document.animations).slice(0, clipLimit)) {
+    for (const animation of list(document.animations)) {
+      if (clips.length === clipLimit) break;
       const samplers = list(animation?.samplers);
       const tracks = [];
       const seen = new Set();
@@ -443,9 +457,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         tracks.push({ joint, path, step: mode === 'STEP', ...(cubic && { cubic }), times, values });
       }
       if (!tracks.length) continue;
-      let name = typeof animation.name === 'string' ? animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
-      if (!name || taken.has(name)) name = `${name || 'clip'}-${clips.length + 1}`;
-      taken.add(name);
+      const name = animationName(animation);
       clips.push({ name, duration: Math.max(duration, 1 / 1000), loop: true, tracks });
     }
     return clips;
@@ -459,7 +471,9 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
     if (!known[slot]) {
       const given = list(mesh.extras?.targetNames)[slot];
       let name = typeof given === 'string' ? given.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
-      if (!name || known.includes(name)) name = `${name || 'shape'}-${slot + 1}`;
+      const base = name || 'shape';
+      let suffix = slot + 1;
+      while (!name || known.includes(name)) name = `${base}-${suffix++}`;
       known[slot] = name;
     }
     return known[slot];
@@ -495,7 +509,6 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   // Animations of morph weights become shape clips.
   function readShapeClips() {
     const clips = [];
-    const taken = new Set();
     for (const animation of list(document.animations)) {
       if (clips.length === clipLimit) break;
       const samplers = list(animation?.samplers);
@@ -529,9 +542,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
         }
       }
       if (!tracks.length) continue;
-      let name = typeof animation.name === 'string' ? animation.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 56) : '';
-      if (!name || taken.has(name)) name = `${name || 'clip'}-${clips.length + 1}`;
-      taken.add(name);
+      const name = animationName(animation);
       clips.push({ name, tracks });
     }
     return clips;
@@ -675,8 +686,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
           const whole = [[fixedJoint(nodeIndex, placed), 1]];
           influence = Array.from({ length: count }, () => whole);
         }
-        // Morph targets become shapes: per corner, how far the point moves at full amount. A rigged file keeps its rig instead.
-        const targets = rig ? [] : list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
+        // Deltas belong to the bind mesh. Skinning happens after morphing.
+        const targets = list(primitive.targets).slice(0, shapeLimit).map((target, slot) => {
           const moves = read(target?.POSITION, 'VEC3', quantized ? [5120, 5122, 5126] : [5126], 'morph target positions');
           if (moves.length !== count * 3 || !moves.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) fail('A GLB morph target does not match its vertices.');
           return { name: shapeName(mesh, slot), moves, faces: [] };
@@ -892,7 +903,8 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
       const problem = skeletonProblem(skin.joints, rigJointLimit) ?? rigProblem(skin);
       if (problem) fail(`The GLB rig cannot be used: ${problem}`);
       for (const part of parts) part.skin = skin;
-    } else if (shaped.size) {
+    }
+    if (shaped.size) {
       if (new Set([...shaped.values()].flat()).size > shapeLimit) fail(`An imported mesh can have up to ${shapeLimit} shapes.`);
       const shapeClips = readShapeClips();
       if (shapeClips.length) for (const part of parts) part.shapeClips = shapeClips;

@@ -124,7 +124,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
         const { id, shaped, waved, position, yaw, scale, rig, turns } = object;
         // Store the rest mesh once. Each tick holds its active channels.
         const actor = bakeActors ? undefined : object.actor;
-        const mesh = actor?.full ?? actor?.rest ?? shaped?.rest ?? waved ?? object.full ?? object.mesh;
+        const mesh = shaped?.rest ?? actor?.full ?? actor?.rest ?? waved ?? object.full ?? object.mesh;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {
@@ -141,7 +141,9 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
         if (actor) {
           hasActors = true;
           const { blend } = actor;
-          pose.push({ clip: actor.clip.name, from: core.show(actor.from), ...(blend && { blend: {
+          // Same-name shape clips follow the actor clock on replay.
+          // Additional expression tracks are sampled with the game.
+          pose.push({ clip: actor.clip.name, from: core.show(actor.from), ...(shaped?.keyed && { shapes: shaped.keyed }), ...(blend && { blend: {
             clip: blend.clip.name, from: core.show(blend.from),
             ...(blend.duration ? { duration: core.show(blend.duration) } : { amount: blend.amount }),
           } }) });

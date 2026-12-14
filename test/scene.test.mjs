@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { performanceSource } from './fixtures/expressions.mjs';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2007,4 +2008,50 @@ export Action to "action.mp4" at 60fps
   validateTake(take, 'take');
   take.scene.assets[0][0].skin = 0;
   assert.throws(() => validateTake(take, 'take'), { code: 'RG305' });
+});
+
+test('a take keeps the two actors on one bind mesh and samples joint and face channels through a loop and a fade', t => {
+  const root = workspace(t);
+  writeFileSync(join(root, 'main.rg'), performanceSource);
+  writeFileSync(join(root, 'cast.json'), JSON.stringify({ commands: [{ keys: [], ticks: 24 }] }));
+  const project = loadProject(root);
+  const record = capture(project, 'Cast', 'takes/cast.take', undefined, 'cast.json');
+  assert.equal(replay(project, 'Cast', record.replay).ticks, 24);
+  const take = JSON.parse(readFileSync(join(root, record.output)));
+  assert.equal(take.scene.assets.length, 1);
+  assert.equal(take.scene.assets[0][0].shapes.length, 2);
+  for (const [tick, [, , [left, right]]] of take.samples.entries()) {
+    assert.equal(left[1], right[1]);
+    assert.deepEqual(left[7], { clip: 'call', from: '0' });
+    assert.deepEqual(right[7].shapes, [['wide', tick / 24]]);
+    assert.deepEqual(right[7].blend, { clip: 'rest', from: '1', duration: '1/2' });
+  }
+  const [reference, smooth, held] = ['Reference', 'Animated', 'Held'].map(name => timeline(root, name));
+  for (const index of [0, 1, 6, 11, 24, 25, 29, 30, 31, 33, 37, 45, 3]) {
+    const time = core.tickTime(index, 24);
+    for (const [edit, wanted] of [[smooth, time], [held, core.tickTime(index >> 1, 12)]]) {
+      const source = reference.sample(wanted).objects;
+      const actual = edit.sample(time).objects;
+      for (const [i, item] of actual.entries()) {
+        assert.equal(item.actor.seconds, source[i].actor.seconds);
+        const points = parts => parts[0].polygons.flat().map(corner => corner.map((x, axis) => x + parts[0].center[axis]));
+        const expected = points(source[i].mesh);
+        for (const [j, point] of points(item.mesh).entries()) {
+          const gap = Math.hypot(...point.map((x, k) => x - expected[j][k]));
+          assert.ok(gap < 1e-10, `${item.id} sample ${index} missed by ${gap}m`);
+        }
+      }
+    }
+  }
+  const [left, right] = take.samples[0][2];
+  for (const bad of [null, [], [['other', 0]], [['wide', 9]], [['wide', 0], ['wide', 1]], [[]]]) {
+    right[7].shapes = bad;
+    assert.throws(() => validateTake(take, 'cast.take'), { code: 'RG305', message: /shape amounts/ });
+  }
+  right[7].shapes = [['wide', 0]];
+  validateTake(take, 'cast.take');
+  left[7].unexpected = true;
+  assert.throws(() => validateTake(take, 'cast.take'), { code: 'RG305', message: /skeletal motion/ });
+  const page = build(project, project.target('Cast'));
+  assert.match(readFileSync(join(root, page.output), 'utf8'), /startAuthoredPlayer/);
 });

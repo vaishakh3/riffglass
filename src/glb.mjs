@@ -455,7 +455,8 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     if (shapeClips) {
       // One weights channel per clip, keyed at every time any of its shapes is keyed. A shape the clip does not key stays at 0.
       // With a smooth track the keys carry their slopes, so the cubic between two keys is the eased curve exactly.
-      animations = [...animations ?? [], ...shapeClips.map(clip => {
+      animations ??= [];
+      for (const clip of shapeClips) {
         const stamps = new Set(clip.tracks.flatMap(track => track.keys.map(key => key.time)));
         const step = clip.tracks.every(track => track.easing === 'step');
         // One channel has one interpolation mode. If a clip also has
@@ -472,6 +473,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           }
         }
         const times = [...stamps].sort((a, b) => a - b);
+        const seconds = Float32Array.from(times);
+        if (seconds.some((t, i) => !Number.isFinite(t) || i > 0 && t <= seconds[i - 1])) {
+          throw Object.assign(new RangeError(`The shape keys in ${clip.name} need distinct finite float32 times for GLB export.`), { code: 'RG308' });
+        }
         const tracks = shapes.map(shape => clip.tracks.find(track => track.shape === shape.name));
         const cubic = times.length > 1 && clip.tracks.some(track => track.easing === 'smooth' || track.easing === 'cubic');
         const row = (time, read) => tracks.map(track => track ? read(track, time) : 0);
@@ -480,14 +485,24 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
           ...row(time, (track, at) => core.shapeAmount(track, at, false)),
           ...(cubic ? row(time, (track, at) => core.shapeSlope(track, at, true)) : []),
         ]);
-        return { name: clip.name,
-          samplers: [{
-            input: accessor(Float32Array.from(times), 'SCALAR', 1, 5126, undefined, { min: [Math.fround(times[0])], max: [Math.fround(times.at(-1))] }),
-            output: accessor(Float32Array.from(values), 'SCALAR', 1, 5126),
-            interpolation: step ? 'STEP' : cubic ? 'CUBICSPLINE' : 'LINEAR',
-          }],
-          channels: [{ sampler: 0, target: { node: 0, path: 'weights' } }] };
-      })];
+        const weights = Float32Array.from(values);
+        if (!weights.every(Number.isFinite)) {
+          throw Object.assign(new RangeError(`Shape values and slopes in ${clip.name} must fit in float32 for GLB export.`), { code: 'RG308' });
+        }
+        // glTF players start one animation by name. A face and its rig
+        // must be channels of that same animation, sharing a local clock.
+        let animation = animations.find(item => item.name === clip.name);
+        if (!animation) {
+          animation = { name: clip.name, samplers: [], channels: [] };
+          animations.push(animation);
+        }
+        animation.channels.push({ sampler: animation.samplers.length, target: { node: 0, path: 'weights' } });
+        animation.samplers.push({
+          input: accessor(seconds, 'SCALAR', 1, 5126, undefined, { min: [seconds[0]], max: [seconds.at(-1)] }),
+          output: accessor(weights, 'SCALAR', 1, 5126),
+          interpolation: step ? 'STEP' : cubic ? 'CUBICSPLINE' : 'LINEAR',
+        });
+      }
     }
 
     for (const { color, indices, key, texture, normalMap, normalScale, normalRepeat, surfaceMap, glowMap, shadeMap, soft, repeat, filter,
@@ -607,7 +622,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const meshes = templates.map(entry => entry.meshes[0]);
     const nodes = sourceNodes.map(node => ({ ...node }));
     const roots = nodes.map((_, i) => i);
-    const skeletons = new Map();
+    const skeletons = new Map(), morphNodes = new Map();
     const skins = [];
     const names = new Set(nodes.map(node => node.name));
     function label(base) {
@@ -632,7 +647,10 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
       const actor = nodes[node];
       const { nodes: tree, skins: [skin] } = templates[actor.mesh];
       roots.push(nodes.length);
-      nodes.push({ name: label(actor.name + '-skin'), mesh: actor.mesh, skin: skins.length });
+      if (actor.weights) morphNodes.set(node, nodes.length);
+      nodes.push({ name: label(actor.name + '-skin'), mesh: actor.mesh, skin: skins.length,
+        ...(actor.weights && { weights: actor.weights }) });
+      delete actor.weights;
       delete actor.mesh;
       const start = nodes.length;
       const index = id => id === 1 ? node : start + id - 2;
@@ -656,7 +674,7 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
         const output = file.accessor(data, size === 1 ? 'SCALAR' : 'VEC' + size, size, 5126);
         channels.push({ sampler: samplers.length, target: pointer ?
           { path: 'pointer', extensions: { KHR_animation_pointer: { pointer } } } :
-          { node: joint === undefined ? node : skeletons.get(node)[joint], path } });
+          { node: path === 'weights' ? morphNodes.get(node) ?? node : joint === undefined ? node : skeletons.get(node)[joint], path } });
         samplers.push({ input, output, interpolation: 'LINEAR' });
       }
       animations = [{ name: summary.name, channels, samplers }];

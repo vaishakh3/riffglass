@@ -515,12 +515,47 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
   const played = new WeakMap();
+  // A glTF animation can drive both bones and shape weights. Keep the
+  // two domains on one clock. A shorter track holds its last key while
+  // the other finishes. Explicit shaping() tracks override named weights.
+  const shapeSets = new WeakMap();
+  function shapeClip(mesh, name) {
+    if (!mesh?.[0]?.shapeClips) return;
+    let set = shapeSets.get(mesh);
+    if (!set) {
+      set = new Map();
+      for (const { name, tracks } of mesh[0].shapeClips) {
+        const rig = mesh[0]?.skin?.clips.find(clip => clip.name === name);
+        const end = Math.max(...tracks.map(track => track.keys.at(-1).time));
+        // Joint samplers also wrap by duration. Share the extended clip
+        // identity across ticks so the two sides loop at the same instant.
+        const joint = rig && end > rig.duration ? { ...rig, duration: end } : rig;
+        set.set(name, { tracks, joint });
+      }
+      shapeSets.set(mesh, set);
+    }
+    return set.get(name);
+  }
   function playClock(mesh, { clip: name, from }, time) {
-    const clip = mesh[0].skin.clips.find(entry => entry.name === name);
+    const curves = shapeClip(mesh, name);
+    const clip = curves?.joint ?? mesh[0].skin.clips.find(entry => entry.name === name);
     let seconds = asNumber(sub(time, from));
-    // Before its start the clip holds its first pose.
     seconds = seconds <= 0 ? 0 : clip.loop ? seconds % clip.duration : Math.min(seconds, clip.duration);
-    return { clip, seconds };
+    if (!curves) return { clip, seconds };
+    return { clip, seconds, amounts: curves.tracks.map(track => [track.shape, shapeAmount(track, seconds)]) };
+  }
+  function allShapes(playback, keyed) {
+    const a = playback?.amounts, b = playback?.blend?.amounts;
+    if (!a && !b) return keyed;
+    if (!playback.blend && !keyed) return a;
+    const result = new Map(a);
+    if (playback.blend) {
+      const mix = playback.blend.amount;
+      for (const [shape, weight] of result) result.set(shape, weight * (1 - mix));
+      if (b) for (const [shape, weight] of b) result.set(shape, (result.get(shape) ?? 0) + weight * mix);
+    }
+    if (keyed) for (const [shape, weight] of keyed) result.set(shape, weight);
+    return [...result];
   }
   function playbackPose(mesh, action, time) {
     const current = playClock(mesh, action, time);
@@ -559,6 +594,36 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   }
 
   const shapeLimit = 8;
+  function checkShapeCount(parts, loc, extra) {
+    const names = new Set(extra ? [extra] : []);
+    for (const part of parts) if (part.shapes) for (const shape of part.shapes) names.add(shape.name);
+    if (names.size > shapeLimit) fault('RG302', `A mesh has up to ${shapeLimit} shapes.`, loc);
+  }
+
+  // A shape weight is shared by the whole mesh, including across material
+  // groups. Collect the tracks from every component before binding a rig.
+  function mergeShapes(parts, loc) {
+    if (!parts.some(part => part.shapes)) return parts;
+    checkShapeCount(parts, loc);
+    const sources = new Set(parts.map(part => part.shapeClips).filter(Boolean));
+    if (!sources.size) return parts;
+    const clips = new Map();
+    for (const source of sources) for (const { name, tracks } of source) {
+      if (!clips.has(name)) clips.set(name, new Map());
+      if (clips.size > clipLimit) fault('RG302', `A mesh has up to ${clipLimit} shape clips.`, loc);
+      const byShape = clips.get(name);
+      for (const track of tracks) {
+        const before = byShape.get(track.shape);
+        if (before && before !== track && JSON.stringify(before) !== JSON.stringify(track)) {
+          fault('RG308', `The clip ${name} has conflicting tracks for shape ${track.shape}.`, loc,
+            ['Give the two shapes different names or set their shared track after merge().']);
+        }
+        byShape.set(track.shape, track);
+      }
+    }
+    const shapeClips = [...clips].map(([name, tracks]) => ({ name, tracks: [...tracks.values()] }));
+    return parts.map(part => ({ ...part, shapeClips }));
+  }
 
   // Keyed shape amounts: a track is { shape, keys: [{ time (seconds), amount }], easing }, held before its first key and after its last.
   const stretch = ({ keys }, seconds, later) => {
@@ -615,6 +680,22 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       ...(easing === 'cubic' && { incoming: key.incoming ?? 0, outgoing: key.outgoing ?? 0 }) })), easing };
   }
 
+  // A morph is a displacement in bind space. Freeze automatic weights
+  // and UVs at rest, before moving a vertex nearer another joint.
+  const shapeBases = new WeakMap();
+  function shapeBase(mesh) {
+    if (!mesh[0]?.skin) return mesh;
+    if (shapeBases.has(mesh)) return shapeBases.get(mesh);
+    const prepared = actorAt?.prepare(mesh);
+    const base = mesh.map((part, index) => {
+      const fixed = prepared?.[index];
+      const bind = part.bind ?? fixed?.bind ?? partPolygons(part).map(face =>
+        face.map(point => weights(part.skin.joints, point, part.skin.blend)));
+      return { ...part, bind, ...(fixed?.uvs && { uvs: fixed.uvs }) };
+    });
+    shapeBases.set(mesh, base);
+    return base;
+  }
   function shapedBy(mesh, name, amount) {
     return mesh.map(({ sides, polygons, ...part }) => {
       const moves = part.shapes?.find(shape => shape.name === name)?.moves;
@@ -631,8 +712,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const made = reshaped.get(mesh);
     const id = amounts.map(([shape, amount]) => `${shape}:${amount}`).join(' ');
     if (!made.has(id)) {
-      if (made.size >= 256) made.delete(made.keys().next().value);
-      made.set(id, amounts.reduce((next, [shape, amount]) => amount ? shapedBy(next, shape, amount) : next, mesh).map(({ shapes: _, shapeClips: __, ...part }) => part));
+      const keep = Math.max(1, Math.min(256, Math.floor(65536 / triangleCount(mesh))));
+      if (made.size >= keep) made.delete(made.keys().next().value);
+      made.set(id, amounts.reduce((next, [shape, amount]) => amount ? shapedBy(next, shape, amount) : next, shapeBase(mesh)).map(({ shapes: _, shapeClips: __, ...part }) => part));
     }
     return made.get(id);
   }
@@ -916,8 +998,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // Resolve transforms first. A hidden parent or tracking point still
       // moves its children, the camera, the lens and any lagged aim.
       if (posesOnly || !visibleObject(selection, node.id)) continue;
-      const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       const playback = node.play && playbackPose(node.mesh, node.play, time);
+      const keyed = node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
+      const amounts = allShapes(playback, keyed);
       let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
       // Keep animated GLB topology stable over camera moves. A single
@@ -928,7 +1011,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
       const actor = playback && !animated && (legacy && !playback.blend && mesh === node.mesh ? { rest: mesh, ...playback }
-        : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh));
+        : actorAt(mesh, playback, node.play.from, mesh === node.mesh || amounts ? undefined : node.mesh));
       const { tilt, position, yaw, scale } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
@@ -936,7 +1019,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.mesh;
       objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
-        ...(amounts && { shaped: { rest: node.mesh, amounts } }), ...(turns && { turns }),
+        ...(amounts && { shaped: { rest: node.mesh, amounts, ...(playback && keyed && { keyed }) } }), ...(turns && { turns }),
         ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
         ...(node.mesh.some(part => part.mirror?.drift) && { drift: asNumber(time) }), position, yaw, scale,
@@ -1718,9 +1801,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
               owners.set(key, index);
             }
           }
-          const skins = new Set(new Set(a.flat().map(part => part.skin)).size > 1 ? a.flat().map(part => JSON.stringify(part.skin)) : []);
+          const parts = a.flat();
+          const skins = new Set(new Set(parts.map(part => part.skin)).size > 1 ? parts.map(part => JSON.stringify(part.skin)) : []);
           if (skins.size > 1) fault('RG302', 'A merged mesh must share one skin: merge the pieces first, then call skinned() once.', loc);
-          return a.flat();
+          return mergeShapes(parts, loc);
         }
         case 'range':
           if (a < 0 || a > 4096) fault('RG302', 'range() accepts 0–4096 elements.');
@@ -2594,7 +2678,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
-      if (['subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+      if (['subtract', 'intersect', 'union', 'posed', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.shapes)) {
         fault('RG302', `${node.name}() would leave the shapes of this mesh behind; apply it before withShape().`, node.loc);
       }
@@ -2612,7 +2696,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withShape': {
           if (!/^[a-z][a-z0-9_-]{0,63}$/.test(a)) fault('RG308', 'A shape name must be lowercase letters, digits, - or _, starting with a letter.', node.loc);
           if (target.some(part => part.shapes?.some(shape => shape.name === a))) fault('RG308', `This mesh already has a shape named ${a}.`, node.loc);
-          if (target.some(part => part.shapes?.length >= shapeLimit)) fault('RG302', `A mesh has up to ${shapeLimit} shapes.`, node.loc);
+          checkShapeCount(target, node.loc, a);
           const [rest, moved] = [target, b].map(mesh => mesh.map(partPolygons));
           const alike = rest.length === moved.length && rest.every((polygons, part) => polygons.length === moved[part].length &&
             polygons.every((polygon, face) => polygon.length === moved[part][face].length));
@@ -2768,7 +2852,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             fault('RG430', `This mesh has no shape named ${a}.`, node.loc, [`Available shapes: ${names.join(', ') || 'none'}.`]);
           }
           if (!Number.isFinite(b) || b < -1 || b > 2) fault('RG302', 'A shape amount must be from -1 to 2.', node.loc);
-          return shapedBy(target, a, b);
+          return shapedBy(shapeBase(target), a, b);
         }
         case 'skinned': {
           if (!Number.isFinite(b) || b < 0 || b > 1000) fault('RG302', 'The blend distance must be between 0m and 1000m.', node.loc);
@@ -3196,13 +3280,13 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           return { ...target, shaping: [...target.shaping ?? [], shapeTrack(target.mesh ?? [], a, b, c, node.loc)] };
         }
         case 'playing': {
-          const moving = target.mesh?.find(part => part.shapeClips)?.shapeClips.find(clip => clip.name === a);
-          if (moving) {
-            if (target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          const clips = target.mesh?.[0]?.skin?.clips;
+          const moving = shapeClip(target.mesh, a);
+          if (moving && target.detail) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          if (moving && !clips?.some(clip => clip.name === a)) {
             if (target.shaping) fault('RG308', 'This object already keys its shapes.', node.loc);
             return { ...target, shaping: moving.tracks, shapingFrom: b || zero };
           }
-          const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}. ${clips.length ? `It has ${clips.map(clip => clip.name).join(', ')}.` : 'It has no clips.'}`, node.loc);
           if (target.mesh.some(part => triangleCount([part]) > 4096) ||
@@ -3215,6 +3299,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'crossfade': {
           const fade = node.name === 'crossfade';
           if (!target.play) fault('RG308', 'Start a skeletal clip with playing() before blending.', node.loc);
+          if (target.detail && shapeClip(target.mesh, a)) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
           if (target.play.blend) fault('RG308', 'An object can mix two skeletal clips at once.', node.loc);
           if (!target.mesh[0].skin.clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}.`, node.loc);
           if (fade && (c.n <= 0n || !(asNumber(c) > 0) || !Number.isFinite(asNumber(c)))) {
@@ -3232,7 +3317,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           if (target.play && b.some(part => triangleCount([part]) > 4096)) {
             fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
           }
-          if (target.shaping) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          if (target.shaping || target.play && (shapeClip(target.mesh, target.play.clip) ||
+              target.play.blend && shapeClip(target.mesh, target.play.blend.clip))) {
+            fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
+          }
           if (!Number.isFinite(a) || a <= 0 || a > 50_000) fault('RG308', 'A level of detail starts at a distance above 0m and at most 50,000m.', node.loc);
           const detail = [...target.detail ?? [], { beyond: a, mesh: b }];
           if (detail.length > 4) fault('RG308', 'An object has up to 4 levels of detail.', node.loc);
@@ -3845,7 +3933,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const timeline = tools.createTimeline?.({
     fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-    recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+    allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
     curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound,
   });
@@ -3857,7 +3945,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
-  recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
+  allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
   curveTools, easings, cameraBasis, soundAt, synthesizeSound,
 }) {
   return function timeline(clips) {
@@ -4193,18 +4281,24 @@ function createTimeline({
         if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
         const turn = (other[5] - yaw + 540) % 360 - 180;
         const pose = [id, mesh, mix(x, other[2]), mix(y, other[3]), mix(z, other[4]), normalizedYaw(yaw + turn * phase), mix(scale, other[6])];
+        const mixWeights = (weights, next) => {
+          const values = new Map(next ?? []);
+          return weights.map(([name, value]) => [name, mix(value, values.get(name) ?? value)]);
+        };
         if (amounts?.clip) {
           // Sample the held action on the continuous clock. Do not tween a
           // loop's last second backwards to zero or anticipate a new action.
           const a = amounts.blend, b = other[7]?.blend;
-          if (a?.amount !== undefined && b?.amount !== undefined && amounts.clip === other[7].clip &&
-              amounts.from === other[7].from && a.clip === b.clip && a.from === b.from) {
-            pose.push({ ...amounts, blend: { ...a, amount: mix(a.amount, b.amount) } });
-          } else pose.push(amounts);
-        } else if (amounts) {
-          const weights = new Map(Array.isArray(other[7]) ? other[7] : []);
-          pose.push(amounts.map(([name, amount]) => [name, mix(amount, weights.get(name) ?? amount)]));
-        }
+          const same = amounts.clip === other[7]?.clip && amounts.from === other[7].from;
+          let motion = amounts;
+          if (same && a?.amount !== undefined && b?.amount !== undefined && a.clip === b.clip && a.from === b.from) {
+            motion = { ...motion, blend: { ...a, amount: mix(a.amount, b.amount) } };
+          }
+          if (same && amounts.shapes && other[7].shapes) {
+            motion = { ...motion, shapes: mixWeights(amounts.shapes, other[7].shapes) };
+          }
+          pose.push(motion);
+        } else if (amounts) pose.push(mixWeights(amounts, Array.isArray(other[7]) ? other[7] : []));
         const laterTurns = other[8];
         if (turns || laterTurns) {
           const tilt = mixTilt(yaw, turns?.tilt, other[5], laterTurns?.tilt, pose[5], phase);
@@ -4325,18 +4419,19 @@ function createTimeline({
           objects: selected.map(([id, asset, x, y, z, yaw, scale, amounts, turns]) => {
             const replacement = clip.bindings?.get(id)?.mesh;
             const rest = replacement ?? take.scene.assets[asset];
-            const shaped = Array.isArray(amounts) && !replacement;
-            let playback, actor;
+            const keyed = replacement ? undefined : Array.isArray(amounts) ? amounts : amounts?.shapes;
+            let playback, actor, action;
             if (amounts?.clip && rest[0]?.skin) {
-              const action = recordedAction(amounts);
+              action = recordedAction(amounts);
               const clock = clip.interpolation ? takeTime : tickTime(take.startTick + index, take.tickRate);
               playback = playbackPose(rest, action, clock);
-              if (!animated) actor = actorAt(rest, playback, action.from);
             }
-            const waved = !shaped && rest.some(part => part.waves);
-            const mesh = animated ? rest : shaped ? shapedMesh(rest, amounts) : waved && turns ? wavedMesh(rest, seconds) : rest;
+            const shapes = allShapes(playback, keyed);
+            const waved = !shapes && rest.some(part => part.waves);
+            const mesh = animated ? rest : shapes ? shapedMesh(rest, shapes) : waved && turns ? wavedMesh(rest, seconds) : rest;
+            if (playback && !animated) actor = actorAt(mesh, playback, action.from);
             return posedObject({ id, mesh, position: [x, y, z], yaw, scale,
-              ...(animated && shaped && { shaped: { rest, amounts } }),
+              ...(animated && shapes && { shaped: { rest, amounts: shapes } }),
               ...(animated && playback && { playback }),
               ...(waved && !turns && { waved: rest, wave: seconds }),
               ...(rest.some(part => part.mirror?.drift) && { drift: seconds }) }, turns, poseTime, actor);

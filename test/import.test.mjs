@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { voice } from './fixtures/expressions.mjs';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1266,4 +1267,79 @@ test('export rejects rotation times that collapse in float32 and caps expanded k
   const budget = { values: rigValueLimit - 16 };
   assert.equal(rotationTracks(joints, turns, budget)[0].times.length, 4);
   assert.throws(() => rotationTracks(joints, turns, budget), { code: 'RG308', message: /rotation values/ });
+});
+
+test('shape and joint keys use one clip clock, retain bind weights and play through Three.js and re-import', async t => {
+  const object = mix => source(`scene3d([object3d("jaw", ${voice}, point3(0m, 0m, 0m)).playing("call")${mix}],
+      orthographic(point3(0m, 1m, 8m), point3(0m, 1m, 0m), 4m))`);
+  const bytes = exported(voice);
+  const mesh = imported(bytes);
+  assert.deepEqual(mesh[0].skin.clips.map(clip => clip.name), ['call', 'rest']);
+  assert.deepEqual(mesh[0].shapeClips.map(clip => clip.name), ['call', 'smile']);
+  const times = [0.001, 0.05, 0.381, 0.5, 0.67, 0.859, 1.01, 1.13, 1.249, 1.25, 1.351, 2.27, 2.687];
+  const pose = (scene, s) => core.sampleScene(scene, core.decimal(s)).objects[0];
+  const call = object('');
+  const down = pose(call, 0.5);
+  assert.equal(down.shaped.amounts[0][1], 1);
+  assert.ok(down.actor.pose.geometry[0].bind.flat().every(corner => corner.length === 1 && corner[0][0] === 1));
+  assert.ok(Math.abs(down.mesh[0].center[0] - 0.8 * Math.sin(40 * Math.PI / 180)) < 1e-6);
+  const raised = source(`${voice}.shaped("drop")`);
+  assert.ok(raised[0].bind.flat().every(corner => corner[0][0] === 1));
+  const fade = object('.crossfade("rest", 0.25s, 0.5s)');
+  assert.deepEqual(pose(fade, 0.5).shaped.amounts, [['drop', 0.5], ['wide', 0.25]]);
+  assert.ok(pose(fade, 0.875).shaped.amounts.every(([, w]) => w === 0));
+  const manual = object('.shaping("wide", [shapeKey(0s, 0.875)])');
+  assert.deepEqual(pose(manual, 0.5).shaped.amounts, [['drop', 1], ['wide', 0.875]]);
+  for (const mix of ['', '.blendClip("rest", 0.25)']) {
+    const sample = object(mix);
+    const expected = seconds => {
+      const { positions } = meshBuffers(pose(sample, seconds).mesh);
+      return Array.from({ length: positions.length / 3 }, (_, at) => positions.subarray(at * 3, at * 3 + 3));
+    };
+    for (const input of [bytes, Buffer.from(encodeGlb(meshBuffers(mesh), 'again'))]) {
+      const { issues, info } = await validator.validateBytes(new Uint8Array(input));
+      assert.deepEqual([issues.numErrors, issues.numWarnings], [0, 0], JSON.stringify(issues.messages));
+      assert.equal(info.animationCount, 3);
+      const { furthest, count, names } = await playedGap(input, mix ? [['call', 0.75], ['rest', 0.25]] : 'call', times, expected);
+      assert.deepEqual(names, ['call', 'rest', 'smile']);
+      assert.ok(count >= times.length * 8);
+      t.diagnostic(`${count} vertices, maximum difference ${furthest * 1000} mm`);
+      assert.ok(furthest < 0.00001);
+      for (const seconds of [0.125, 0.499, 1.014, 1.26]) {
+        const points = expected(seconds);
+        for (const [x, y, z] of played(input, 'call', seconds, mix)) {
+          assert.ok(points.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 0.00001));
+        }
+      }
+    }
+  }
+});
+
+test('unnamed and repeated glTF animation names only link channels from the same animation', () => {
+  const bytes = exported(voice);
+  const size = bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.subarray(20, 20 + size));
+  const [both, bone, face] = doc.animations;
+  for (const name of [undefined, 'again']) {
+    doc.animations = [face, bone, both].map(clip => ({ ...clip, name }));
+    const [part] = imported(glb(doc, bytes.subarray(28 + size)));
+    const joint = part.skin.clips.map(clip => clip.name);
+    const shapes = part.shapeClips.map(clip => clip.name);
+    assert.equal(new Set([...joint, ...shapes]).size, 3);
+    assert.equal(joint.at(-1), shapes.at(-1));
+    assert.notEqual(joint[0], shapes[0]);
+  }
+});
+
+test('a GLB animation cannot merge different shape times by rounding them to float32', () => {
+  const buffers = meshBuffers(source(voice));
+  const [drop, wide] = buffers.shapeClips[0].tracks;
+  // The competing keys can come from different tracks on the same sampler.
+  wide.keys[1].time = drop.keys[1].time + 1e-9;
+  assert.throws(() => encodeGlb(buffers, 'model'), { code: 'RG308', message: /shape keys in call.*float32/ });
+  wide.keys[1].time = 1;
+  wide.easing = 'cubic';
+  for (const key of wide.keys) key.incoming = key.outgoing = 0;
+  wide.keys[0].outgoing = 1e40;
+  assert.throws(() => encodeGlb(buffers, 'model'), { code: 'RG308', message: /slopes in call.*float32/ });
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { voice } from './fixtures/expressions.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -582,4 +583,32 @@ test('quantizing a faint influence to zero clears its joint slot', async t => {
   const { WEIGHTS_0 } = doc.meshes[0].primitives[0].attributes;
   assert.equal(doc.accessors[WEIGHTS_0].componentType, 5123);
   assert.ok(await playback(root, bytes, 0, 24, 0.00001) < 0.00001);
+});
+
+test('animated GLB directs morph weights to each skin mesh while its bones retain the instance transform', async t => {
+  const root = fixture(t, `const head = ${voice}
+const view = perspective(point3(3m, 2m, 6m), point3(0m, 1m, 0m), 38deg)
+const set = scene3d([
+    object3d("left", head, point3(-1m, 0.13m, 0.35m), yaw = 36deg).playing("call"),
+    object3d("right", head, point3(1m, 0m, -0.63m), scale = 0.7).playing("call", 0.25s)
+        .crossfade("rest", 0.75s, 0.5s)
+], view)
+video Test { sequence [sceneShot(set, 2s)] }
+export Test to "call.mp4" at 24fps`);
+  const api = openProject(root).film('Test');
+  for (const [from, end] of [[0, 48], [9, 30]]) {
+    const bytes = api.animationGlb(from, end);
+    const doc = await valid(bytes);
+    const weights = doc.animations[0].channels.filter(c => c.target.path === 'weights');
+    assert.equal(weights.length, 2);
+    assert.equal(doc.meshes.length, 1);
+    assert.equal(doc.skins.length, 2);
+    for (const { target } of weights) {
+      const node = doc.nodes[target.node];
+      assert.equal(node.mesh, 0);
+      assert.ok(Number.isInteger(node.skin));
+      assert.equal(node.weights.length, 2);
+    }
+    assert.ok(await playback(root, bytes, from, end) < 0.00001);
+  }
 });

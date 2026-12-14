@@ -229,21 +229,21 @@ function validBind({ bind, skin, polygons }) {
         Math.abs(corner.reduce((sum, pair) => sum + pair[1], 0) - 1) < 1e-6));
 }
 
-function validShapeClips({ shapes, shapeClips }) {
+function validShapeClips({ shapeClips }, names) {
   if (shapeClips === undefined) return true;
-  return Array.isArray(shapes) && Array.isArray(shapeClips) && shapeClips.length >= 1 && shapeClips.length <= 16 &&
+  return names.size > 0 && Array.isArray(shapeClips) && shapeClips.length >= 1 && shapeClips.length <= 16 &&
     new Set(shapeClips.map(clip => clip?.name)).size === shapeClips.length && shapeClips.every(clip =>
       /^[a-z][a-z0-9_-]{0,63}$/.test(clip.name) && Array.isArray(clip.tracks) && clip.tracks.length >= 1 &&
       new Set(clip.tracks.map(track => track?.shape)).size === clip.tracks.length && clip.tracks.every(track =>
-        shapes.some(shape => shape?.name === track.shape) && ['linear', 'smooth', 'step', 'cubic'].includes(track.easing) &&
+        names.has(track.shape) && ['linear', 'smooth', 'step', 'cubic'].includes(track.easing) &&
         Array.isArray(track.keys) && track.keys.length >= 1 && track.keys.length <= 4096 && track.keys.every((key, index) =>
           Number.isFinite(key?.time) && key.time >= 0 && key.time > (track.keys[index - 1]?.time ?? -1) &&
           Number.isFinite(key.amount) && key.amount >= -1 && key.amount <= 2 &&
           (track.easing !== 'cubic' || [key.incoming, key.outgoing].every(value => Number.isFinite(value) && Number.isFinite(Math.fround(value)))))));
 }
 
-function validShapes({ shapes, polygons, kind, shapeClips }) {
-  if (shapes === undefined) return shapeClips === undefined;
+function validShapes({ shapes, polygons, kind }) {
+  if (shapes === undefined) return true;
   return kind === 'solid' && Array.isArray(shapes) && shapes.length >= 1 && shapes.length <= 8 &&
     new Set(shapes.map(shape => shape?.name)).size === shapes.length && shapes.every(shape =>
       /^[a-z][a-z0-9_-]{0,63}$/.test(shape.name) && Array.isArray(shape.moves) && shape.moves.length === polygons.length &&
@@ -304,7 +304,15 @@ function validWater({ waves, walls, mirror, skin, normalMap, shapes, kind }) {
 }
 
 function validParts(parts, textures) {
-  return Array.isArray(parts) && parts.length > 0 && parts.length <= 512 && parts.every(part =>
+  if (!Array.isArray(parts) || !parts.length || parts.length > 512) return false;
+  // A clip addresses the shapes of the complete mesh. A jaw may have
+  // all of the deltas while the eyes and body have none.
+  const names = new Set();
+  for (const part of parts) if (part?.shapes !== undefined) {
+    if (!Array.isArray(part.shapes) || part.shapes.length > 8) return false;
+    for (const shape of part.shapes) names.add(shape?.name);
+  }
+  return names.size <= 8 && parts.every(part =>
     part && ['box', 'wheel', 'solid'].includes(part.kind) && (part.key === undefined || core.validPartKey(part.key)) &&
     (part.doubleSided === undefined || part.doubleSided === true) &&
     (part.noShadow === undefined || part.noShadow === true) &&
@@ -318,9 +326,10 @@ function validParts(parts, textures) {
     Array.isArray(part.center) && part.center.length === 3 && part.center.every(value => Number.isFinite(value) && Math.abs(value) <= 1e6) &&
     Array.isArray(part.size) && part.size.length === 3 && part.size.every(value => Number.isFinite(value) && value >= 0.001 && value <= 1000) &&
     /^#[a-f\d]{6}$/i.test(part.color) && validMaterial(part.material) && !(part.mirror && part.material?.glass) && (part.opacity === undefined || Number.isFinite(part.opacity) && part.opacity > 0 && part.opacity < 1) && (part.smooth === undefined || part.kind === 'solid' && part.smooth > 0 && part.smooth <= 180) &&
-    (part.tangents === undefined || part.kind === 'solid' && !part.shapes) &&
+    (part.tangents === undefined || part.kind === 'solid' && (!part.shapes || part.skin)) &&
+    validShapeClips(part, names) &&
     (part.shapes === undefined || part.kind === 'solid') && (part.normals === undefined || part.kind === 'solid') && (part.skin === undefined || part.kind === 'solid' && (part !== parts[0] && part.skin === parts[0].skin || validSkin(part.skin))) &&
-    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validBind(part) && validShapes(part) && validShapeClips(part) :
+    (part.kind === 'box' || (part.kind === 'solid' ? validPolygons(part) && validNormals(part) && validTangents(part) && validBind(part) && validShapes(part) :
       Number.isInteger(part.sides) && part.sides >= 6 && part.sides <= 64)) && validLayouts(part));
 }
 
@@ -399,7 +408,15 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
     if (!assets.every(mesh => validParts(mesh, textureIds))) invalid('invalid stage mesh assets.');
     scene = { ...scene, assets };
     const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
-    const actors = new Map();
+    const actors = new Map(), expressions = new Map();
+    const checkShapes = (mesh, amounts) => {
+      if (!expressions.has(mesh)) expressions.set(mesh, new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? [])));
+      const names = expressions.get(mesh);
+      if (!Array.isArray(amounts) || amounts.length < 1 || amounts.length > 8 ||
+          new Set(amounts.map(pair => pair?.[0])).size !== amounts.length ||
+          !amounts.every(pair => Array.isArray(pair) && pair.length === 2 && names.has(pair[0]) &&
+            Number.isFinite(pair[1]) && pair[1] >= -1 && pair[1] <= 2)) invalid('invalid captured shape amounts.');
+    };
     const coordinate = (value, max) => Number.isFinite(value) && Math.abs(value) <= max;
     const point = value => Array.isArray(value) && value.length === 3 && value.every(axis => coordinate(axis, 10_000));
     let count = 0;
@@ -494,7 +511,9 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           const clock = stamp => validValue(stamp, 'Time') && stamp.split('/').every(value => Number.isFinite(Number(value)));
           const action = item => item?.clip && actors.get(mesh).has(item.clip) && clock(item.from);
           const blend = motion.blend;
-          if (Object.keys(motion).sort().join() !== (blend ? 'blend,clip,from' : 'clip,from') || !action(motion)) {
+          const keys = (blend ? 'blend,clip,from' : 'clip,from') + (motion.shapes === undefined ? '' : ',shapes');
+          if (motion.shapes !== undefined) checkShapes(mesh, motion.shapes);
+          if (Object.keys(motion).sort().join() !== keys || !action(motion)) {
             invalid('invalid captured skeletal motion.');
           }
           if (blend) {
@@ -504,11 +523,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
             if (!action(blend) || !(weight || fade)) invalid('invalid captured skeletal blend.');
           }
         } else if (row.length === 8 || row.length === 9 && row[7] !== null) {
-          const names = new Set(scene.assets[row[1]].flatMap(part => part.shapes?.map(shape => shape.name) ?? []));
-          if (!Array.isArray(row[7]) || row[7].length < 1 || row[7].length > 8 || new Set(row[7].map(pair => pair?.[0])).size !== row[7].length ||
-              !row[7].every(pair => Array.isArray(pair) && pair.length === 2 && names.has(pair[0]) && Number.isFinite(pair[1]) && pair[1] >= -1 && pair[1] <= 2)) {
-            invalid('invalid captured shape amounts.');
-          }
+          checkShapes(scene.assets[row[1]], row[7]);
         }
         ids.add(row[0]);
         unseenRigs.delete(row[0]);

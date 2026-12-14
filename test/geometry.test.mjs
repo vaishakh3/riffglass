@@ -852,3 +852,24 @@ test('a shape clip exports as a glTF weights animation that Three.js plays to th
   assert.throws(() => mesh('sphere(1m).withShapeClip("talk", "tall", [shapeKey(0s, 1)])'), { code: 'RG430' });
   assert.throws(() => mesh(`${head}.withShapeClip("Talk", "wide", [shapeKey(0s, 1)])`), { code: 'RG308' });
 });
+
+test('parts share a shape namespace and contribute their own tracks to one animation', () => {
+  const eye = (name, end = 1, clip = 'wink') => `box(1m, 1m, 1m).withShape("${name}", box(1m, 0.1m, 1m))
+    .withShapeClip("${clip}", "${name}", [shapeKey(0s, 0), shapeKey(500ms, ${end})])`;
+  const face = `merge([box(2m, 1m, 2m), ${eye('left')}, ${eye('right', 0.2)}, ${eye('left')}, ${eye('left', 0.8, 'blink')}])`;
+  const parts = mesh(face);
+  const { shapes, shapeClips } = meshBuffers(parts);
+  assert.deepEqual(shapes.map(shape => shape.name), ['left', 'right']);
+  assert.ok(parts.every(part => part.shapeClips === shapeClips));
+  assert.deepEqual(shapeClips.map(c => [c.name, c.tracks.map(t => [t.shape, t.keys.at(-1).amount])]), [
+    ['wink', [['left', 1], ['right', 0.2]]], ['blink', [['left', 0.8]]],
+  ]);
+  assert.throws(() => mesh(`merge([${face}, ${eye('left', 0.7)}])`), { code: 'RG308', message: /conflicting tracks/ });
+  const eight = `merge([${Array.from({ length: 8 }, (_, index) => eye('s' + index)).join(', ')}])`;
+  assert.equal(meshBuffers(mesh(eight)).shapes.length, 8);
+  for (const tooMany of [`merge([${eight}, ${eye('s8')}])`, `${eight}.withShape("s8", ${eight})`]) {
+    assert.throws(() => mesh(tooMany), { code: 'RG302', message: /up to 8 shapes/ });
+  }
+  const clips = Array.from({ length: 17 }, (_, index) => eye('left', 1, 'c' + index));
+  assert.throws(() => mesh(`merge([${clips.join(', ')}])`), { code: 'RG302', message: /16 shape clips/ });
+});
