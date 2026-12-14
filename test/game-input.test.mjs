@@ -620,16 +620,23 @@ for (const renderer of ['webgl2', 'software']) test(`a passed Rally arch leaves 
     await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (original => function (kind, ...rest) {
       return kind === 'webgl2' ? null : original.call(this, kind, ...rest);
     })(HTMLCanvasElement.prototype.getContext); });
-    await page.reload();
-    await page.waitForFunction(() => window.pad.polls > 2);
   }
+  // A loaded host can skip up to twelve physics ticks in one animation
+  // frame. Advance three ticks at a time and read the canvas in the same
+  // animation frame, before Chrome discards its WebGL drawing buffer.
+  const epoch = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: epoch });
+  await page.reload();
+  await page.waitForFunction(() => window.pad.polls > 2);
+  await page.clock.pauseAt(new Date(epoch.getTime() + 180000));
   assert.equal(await page.locator('canvas').first().getAttribute('data-renderer'), renderer);
-  await page.getByRole('button', { name: 'Start run' }).click();
-  await page.waitForFunction(count => window.pad.polls > count + 2, await page.evaluate(() => window.pad.polls));
-  await page.evaluate(() => { window.pad.axes = [0, -1]; });
-  // The eye rides 2 cm above the beam of the template's arch. Watch the first three gates go by.
-  // Every frame the page draws is measured, so the few frames in which the beam passes the eye are not missed.
+  await page.getByRole('button', { name: 'Start run' }).evaluate(button => button.click());
+  // Allow the gamepad latch to observe a neutral sample after starting.
+  await page.clock.fastForward(50);
+  await page.clock.fastForward(50);
+  // The eye rides 2 cm above the beam. Watch the first three gates go by.
   await page.evaluate(() => {
+    window.pad.axes = [0, -1];
     window.most = 0;
     const context = new OffscreenCanvas(160, 90).getContext('2d', { willReadFrequently: true });
     const look = () => {
@@ -642,7 +649,11 @@ for (const renderer of ['webgl2', 'software']) test(`a passed Rally arch leaves 
     };
     requestAnimationFrame(look);
   });
-  await page.waitForFunction(() => /^Gate [3-5] /.test(document.querySelector('#split').textContent));
+  for (let step = 0; step < 80; step++) {
+    await page.clock.fastForward(50);
+    if (await page.evaluate(() => /^Gate [3-5] /.test(document.querySelector('#split').textContent))) break;
+  }
+  assert.match(await page.locator('#split').textContent(), /^Gate [3-5] /);
   const most = await page.evaluate(() => window.most);
   assert.ok(most > 0.005 && most < 0.15, `Passed-arch mint covered up to ${(most * 100).toFixed(1)}% of the picture.`);
   t.diagnostic(`mint at most ${(most * 100).toFixed(1)}%`);
