@@ -4,6 +4,7 @@ const parameter = (name, annotation, value) => ({
 const rail = { params: [
   parameter('path', 'Curve3D'), parameter('from', 'Float', 0), parameter('to', 'Float', 1), parameter('easing', 'String', 'linear'),
 ], result: 'Clip' };
+const shadowMaps = [parameter('size', 'Int', 2048), parameter('levels', 'Int', 3)];
 const maskBounds = [
   parameter('x', 'Float', 0), parameter('y', 'Float', 0),
   parameter('width', 'Float', 1), parameter('height', 'Float', 1),
@@ -426,6 +427,7 @@ export const methods = {
       parameter('sunFrom', 'Point3'), parameter('sun', 'String', '#ffffff'), parameter('sunStrength', 'Float', 1),
       parameter('sky', 'String', '#ffffff'), parameter('skyStrength', 'Float', 0.3),
     ], result: 'Scene3D' },
+    withShadowMaps: { params: shadowMaps, result: 'Scene3D' },
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
     withGround: { params: [parameter('color', 'String')], result: 'Scene3D' },
     withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1), parameter('shown', 'Bool', false), parameter('blur', 'Float', 0), parameter('shownAt', 'Float', 0)], result: 'Scene3D' },
@@ -479,6 +481,7 @@ export const methods = {
     interpolated: { params: [parameter('maxDistance', 'Length', 2), parameter('camera', 'Bool', true)], result: 'Clip' },
     onRail: rail,
     aimOnRail: rail,
+    withShadowMaps: { params: shadowMaps, result: 'Clip' },
     withView: { params: [parameter('view', 'View3D')], result: 'Clip' },
     withViews: { params: [parameter('keys', 'List<ViewKey>'), parameter('path', 'String', 'straight')], result: 'Clip' },
     pathTraced: { params: [

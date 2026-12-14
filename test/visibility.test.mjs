@@ -212,6 +212,17 @@ test('cached sun and lamp maps follow changes in geometry, poses, lighting and c
     compare('two extra sun maps');
     scene.view.target[0] += 0.65;
     compare('moving target');
+    scene.light.shadowMaps = { size: 512, levels: 3 };
+    compare('smaller map budget');
+    scene.light.shadowMaps.levels = 1;
+    compare('keep only the whole map');
+    scene.light.shadowMaps.levels = 2;
+    compare('restore a fine layer');
+    scene.light.shadowMaps.size = 1024;
+    compare('double size');
+    scene.light.shadowMaps.size = 256;
+    compare('quarter size');
+    compare('reuse after resizing');
     fast.dispose();
     cold.dispose();
     return results;
@@ -219,6 +230,7 @@ test('cached sun and lamp maps follow changes in geometry, poses, lighting and c
   for (const frame of results) assert.equal(frame.different, 0, JSON.stringify(frame));
   assert.deepEqual(results.map(frame => [frame.shadowMaps, frame.reusedShadowMaps]), [
     [2, 0], [0, 2], [0, 2], [1, 1], [1, 1], [2, 0], [2, 0], [0, 2], [2, 0], [2, 0], [2, 0], [4, 0], [2, 2],
+    [3, 1], [0, 2], [1, 2], [2, 1], [2, 1], [0, 3],
   ]);
   assert.equal(results[1].shadowCalls, 0);
   assert.equal(results[1].uploads, 0);

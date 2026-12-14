@@ -2330,7 +2330,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const scale = Math.hypot(...side);
     const right = side.map(value => value / scale);
     const up = cross(toSun, right);
-    const size = 2048;
+    const { size = 2048, levels = 3 } = scene.light.shadowMaps ?? {};
     // A scene much wider than what the camera looks at gets a second, finer map around the view's target, as wide
     // as the eye is far from it, rounded up to a power of two and placed on whole cells so that it does not
     // shimmer as the camera moves. Its depths run over the whole scene, since anything sunward may cast into it.
@@ -2346,8 +2346,8 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
         const [u, v] = [Math.round(dot(target, right) / cell) * cell, Math.round(dot(target, up) / cell) * cell];
         return { center: right.map((value, axis) => value * u + up[axis] * v), radius: reach, deep };
       };
-      if (near * 4 <= radius) focus = about(near);
-      if (near * 8 <= radius) around = about(near * 4);
+      if (levels >= 2 && near * 4 <= radius) focus = about(near);
+      if (levels >= 3 && near * 8 <= radius) around = about(near * 4);
     }
     return { center, radius, deep: radius, right, up, toSun, size, ...focus && { focus }, ...around && { around } };
   }

@@ -2892,6 +2892,19 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           return { ...target, light };
         }
+        case 'withShadowMaps': {
+          if (![256, 512, 1024, 2048].includes(a) || ![1, 2, 3].includes(b)) {
+            fault('RG308', 'Sun shadow maps need 256, 512, 1024 or 2048 cells and 1–3 levels.', node.loc);
+          }
+          const shadowMaps = { size: a, levels: b };
+          if (node.target.type === 'Scene3D') {
+            if (!target.light) fault('RG308', 'Use lit() before choosing sun shadow maps.', node.loc);
+            return { ...target, light: { ...target.light, shadowMaps } };
+          }
+          const stage = target.kind === 'take' && target.take.format === 'riffglass.stage-take/1';
+          if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Sun shadow maps need a scene shot or a captured 3D game clip.', node.loc);
+          return { ...target, shadowMaps };
+        }
         case 'withShadows':
         case 'withGround':
         case 'withSkyImage':
@@ -4020,6 +4033,7 @@ function createTimeline({
         const camera = aimed(view, clip, place, sceneTime);
         if (cameraOnly) return camera;
         if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated);
+        if (clip.shadowMaps && sampled.light) sampled.light = { ...sampled.light, shadowMaps: clip.shadowMaps };
         return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
@@ -4041,7 +4055,8 @@ function createTimeline({
         return { kind: 'grid', width: take.scene.width, height: take.scene.height, tiles: take.samples[index], caption: clip.caption };
       }
       if (take.format === 'riffglass.stage-take/1') {
-        const [view, background, objects, light] = stageAt(clip, exact);
+        const [view, background, objects, recorded] = stageAt(clip, exact);
+        const light = clip.shadowMaps && recorded ? { ...recorded, shadowMaps: clip.shadowMaps } : recorded;
         if (clip.tracing && !light) fault('RG305', 'The recorded 3D scene needs lit() at every frame used for path tracing.');
         const moved = clip.viewKeys && sampleViews(clip.viewKeys, sub(takeTime, clip.viewOrigin), clip.viewCurved);
         const place = (name, back) => {

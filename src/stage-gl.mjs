@@ -1292,7 +1292,12 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.NONE]]) gl.samplerParameteri(plainDepths, name, value);
   gl.bindSampler(2, plainDepths);
   function shadowBuffer(size, unit = gl.TEXTURE1, key = unit) {
-    if (shadowTargets.has(key)) return shadowTargets.get(key);
+    const previous = shadowTargets.get(key);
+    if (previous?.size === size) return previous;
+    if (previous) {
+      gl.deleteFramebuffer(previous.frame);
+      gl.deleteTexture(previous.depths);
+    }
     const depths = gl.createTexture();
     gl.activeTexture(unit);
     gl.bindTexture(gl.TEXTURE_2D, depths);
@@ -1313,8 +1318,15 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   // The picture a veil is drawn into, kept on its texture unit, with depths of its own to find the nearest part.
   const veilTargets = new Map();
   function veilBuffer(width, height, unit) {
-    const key = `${unit}:${width}:${height}`;
-    if (!veilTargets.has(key)) {
+    // A smaller active cascade count reads the same left-hand cells. Retain
+    // those cells until a new size or an additional level needs a redraw.
+    const previous = veilTargets.get(unit);
+    if (!previous || previous.height !== height || previous.width < width) {
+      if (previous) {
+        gl.deleteTexture(previous.cells);
+        gl.deleteRenderbuffer(previous.depths);
+        gl.deleteFramebuffer(previous.frame);
+      }
       const cells = gl.createTexture();
       gl.activeTexture(unit);
       gl.bindTexture(gl.TEXTURE_2D, cells);
@@ -1329,9 +1341,9 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cells, 0);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depths);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      veilTargets.set(key, { cells, depths, frame });
+      veilTargets.set(unit, { cells, depths, frame, width, height });
     }
-    const target = veilTargets.get(key);
+    const target = veilTargets.get(unit);
     gl.activeTexture(unit);
     gl.bindTexture(gl.TEXTURE_2D, target.cells);
     gl.activeTexture(gl.TEXTURE0);
@@ -1759,6 +1771,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     let calls = 0;
     if (sunFrame) {
       const frame = sunFrame;
+      const veilWidth = frame.size * (frame.around ? 3 : frame.focus ? 2 : 1);
       const place = (names, { center, radius, deep }) => {
         gl.uniform3fv(names.toSun, frame.toSun);
         gl.uniform3fv(names.shadowCenter, center);
@@ -1805,8 +1818,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         if (veils) {
           const [veilProgram, veilUniforms] = sunVeilPass();
           gl.useProgram(veilProgram);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3).frame);
-          gl.viewport(0, 0, frame.size * 3, frame.size);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer(veilWidth, frame.size, gl.TEXTURE3).frame);
+          gl.viewport(0, 0, veilWidth, frame.size);
           gl.clearColor(1, 1, 1, 1);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           for (const [slot, part] of [frame, frame.focus, frame.around].entries()) {
@@ -1822,7 +1835,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         gl.useProgram(program);
       } else if (veils) {
         // Bloom borrows the veil texture units. Restore the cached attachment.
-        veilBuffer(frame.size * 3, frame.size, gl.TEXTURE3);
+        veilBuffer(veilWidth, frame.size, gl.TEXTURE3);
       }
     }
     if (sunFrame && veils) veiled |= 1;

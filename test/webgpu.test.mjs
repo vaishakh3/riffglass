@@ -213,6 +213,11 @@ test('WebGPU maps, independent charts, 4x resolves, padded export rows and shado
     stats.push(await renderer.capture(stage));
     second.position = [-0.38, 0, 0];
     stats.push(await renderer.capture(stage));
+    second.position = [155, 0, 0];
+    for (const [size, levels] of [[512, 3], [512, 2], [256, 2], [256, 1], [256, 1], [1024, 3]]) {
+      stage.light.shadowMaps = { size, levels };
+      stats.push(await renderer.capture(stage));
+    }
     renderer.dispose();
     return { first, png, stats };
   }, { tile: packed(scene), stage: packed(cases()('stage')), width, height });
@@ -231,6 +236,7 @@ test('WebGPU maps, independent charts, 4x resolves, padded export rows and shado
   assert.ok(moved.poseBytes > 0 && moved.shadowPasses > 0);
   assert.equal(returned.culled, 0);
   assert.equal(returned.shadowTriangles, returned.triangles);
+  assert.deepEqual(stats.slice(5).map(frame => frame.shadowPasses), [3, 2, 2, 1, 0, 3]);
 });
 
 const preview = demonstration + `
