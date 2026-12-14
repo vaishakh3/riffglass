@@ -3455,6 +3455,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withTypography': return { ...target, typography: a };
         case 'withSubtitles':
           return { kind: 'subtitled', clip: target, cues: a, at: b || zero, burn: c, duration: target.duration, typography: target.typography, loc: node.loc };
+        case 'scoreAt': {
+          const at = d || zero;
+          if (!validId(b)) fault('RG440', 'Use the name of a 3D object or group for the sound source.', node.loc);
+          if (!(c >= 0.01 && c <= 20_000)) fault('RG440', 'An audible radius must be between 0.01m and 20000m.', node.loc);
+          if (compare(at, zero) < 0 || compare(at, target.duration) >= 0 || !validAudioLevels(e, 0)) {
+            fault('RG440', 'Start the sound within the clip and use a gain between 0 and 4.', node.loc);
+          }
+          return { kind: 'score', clip: target, media: a, at, gain: e, pan: 0, bus: f, duration: target.duration,
+            emitter: { object: b, radius: c, loc: node.loc }, loc: node.loc };
+        }
         case 'score':
         case 'narrate': {
           const scoring = node.name === 'score';
@@ -3599,6 +3609,27 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return controls;
   }
 
+  // Live cues and continuous film tracks share the same listener.
+  function soundAt({ eye, target, roll }, [x, y, z], radius, volume = 1) {
+    const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
+    const distance = Math.hypot(dx, dy, dz);
+    const ahead = target.map((value, axis) => value - eye[axis]);
+    const right = Math.abs(ahead[1] / Math.hypot(...ahead)) > 0.999999 ?
+      [-ahead[1], ahead[0], 0] : [-ahead[2], 0, ahead[0]];
+    if (roll) {
+      // The listener turns with cameraBasis(). Preserve the length of the unnormalized right axis.
+      const [a, b, c] = right;
+      const [x, y, z] = ahead;
+      const cosine = Math.cos(roll * radians), sine = Math.sin(roll * radians) / Math.hypot(...ahead);
+      right[0] = a * cosine + (b * z - c * y) * sine;
+      right[1] = b * cosine + (c * x - a * z) * sine;
+      right[2] = c * cosine + (a * y - b * x) * sine;
+    }
+    const pan = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (Math.hypot(...right) * distance) : 0;
+    const gain = volume * Math.max(0, 1 - distance / radius);
+    return { gain, pan: Math.max(-1, Math.min(1, pan)) };
+  }
+
   function makeAuthoredGame(game, evaluator, saved, legacy = false) {
     const stage = game.kind === 'stage';
     if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
@@ -3668,24 +3699,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const [, { x, y, z }, radius, volume] = values;
           if (radius < 0.01 || radius > 20_000) fault('RG425', 'An audible radius must be between 0.01m and 20000m.', loc);
           if (volume < 0 || volume > 4) fault('RG425', 'Sound gain must be between 0 and 4.', loc);
-          const { eye, target, roll } = nextLayout.scene.view;
-          const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
-          const distance = Math.hypot(dx, dy, dz);
-          const ahead = target.map((value, axis) => value - eye[axis]);
-          const right = Math.abs(ahead[1] / Math.hypot(...ahead)) > 0.999999 ?
-            [-ahead[1], ahead[0], 0] : [-ahead[2], 0, ahead[0]];
-          if (roll) {
-            // The listener turns with cameraBasis(). Preserve the length of the unnormalized right axis.
-            const [a, b, c] = right;
-            const [x, y, z] = ahead;
-            const cosine = Math.cos(roll * radians), sine = Math.sin(roll * radians) / Math.hypot(...ahead);
-            right[0] = a * cosine + (b * z - c * y) * sine;
-            right[1] = b * cosine + (c * x - a * z) * sine;
-            right[2] = c * cosine + (a * y - b * x) * sine;
-          }
-          pan = distance > 0 ? (dx * right[0] + dy * right[1] + dz * right[2]) / (Math.hypot(...right) * distance) : 0;
-          gain = volume * Math.max(0, 1 - distance / radius);
-          pan = Math.max(-1, Math.min(1, pan));
+          ({ gain, pan } = soundAt(nextLayout.scene.view, [x, y, z], radius, volume));
         }
         if (!Number.isFinite(gain) || gain < 0 || gain > 4 || !Number.isFinite(pan) || pan < -1 || pan > 1) {
           fault('RG425', 'Sound gain must be between 0 and 4 and pan between -1 and 1.', loc);
@@ -3830,7 +3844,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
     recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
-    curveTools, easings, synthesizeSound: tools.synthesizeSound,
+    curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound,
   });
   return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, reflectionProblem, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
@@ -3841,7 +3855,7 @@ function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject,
   recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapedMesh, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
-  curveTools, easings, cameraBasis, synthesizeSound,
+  curveTools, easings, cameraBasis, soundAt, synthesizeSound,
 }) {
   return function timeline(clips) {
     const raceScenes = new WeakMap();
@@ -3871,6 +3885,7 @@ function createTimeline({
       return media;
     }
     const audio = [];
+    const emitters = [];
     const cueSegments = [];
     const subtitleSegments = [];
     const shots = [];
@@ -3911,6 +3926,7 @@ function createTimeline({
       audio.push({
         media, start, end: add(start, div(sub(last, first), speed)), sourceStart: sub(first, at), speed, gain, pan, envelopes: mix.envelopes, bus: mix.bus,
       });
+      if (mix.emitter) emitters.push({ event: audio.at(-1), output, ...mix.emitter });
     }
 
     function flatten(output, clip, from, until, outerSpeed, caption, typography, depth, mix) {
@@ -3925,8 +3941,9 @@ function createTimeline({
         caption ??= clip.caption;
         typography ??= clip.typography;
         const media = clip.kind === 'score' ? filmSound(clip.media) : clip.media;
+        const route = clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix;
         addAudio(output, media, clip.at, from, until, outerSpeed,
-          clip.bus ? { ...mix, bus: clip.bus, location: clip.loc } : mix, clip.gain, clip.pan);
+          clip.emitter ? { ...route, emitter: clip.emitter } : route, clip.gain, clip.pan);
         clip = clip.clip;
       }
       if (++nodes > 100_000 || depth > 64) fault('RG307', 'The composition exceeds its nesting or segment budget.');
@@ -4233,14 +4250,18 @@ function createTimeline({
       return { ...light, lamps };
     }
 
-    function sampleLeaf({ clip, start }, time, cameraOnly = false, animated = false) {
+    function sceneSegment(clip) {
+      return clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1';
+    }
+
+    function sampleLeaf({ clip, start }, time, cameraOnly = false, animated = false, emitter) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
         const base = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const view = onRails(base, clip, sceneTime);
         const world = new Map();
-        const tracked = clip.aim || clip.travel || clip.lens?.subject;
+        const tracked = emitter || clip.aim || clip.travel || clip.lens?.subject;
         // A travelling camera uses an eye offset. Resolve the world-space
         // eye before picking the detail level, even for a stationary model.
         const travelDetail = !cameraOnly && clip.travel && clip.scene.nodes.some(node => node.detail);
@@ -4253,6 +4274,7 @@ function createTimeline({
           return earlier.get(name)?.position;
         };
         const camera = aimed(view, clip, place, sceneTime);
+        if (emitter) return { camera, position: place(emitter, zero) };
         if (cameraOnly) return camera;
         if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated, false, clip.selection);
         if (sampled.light && (clip.shadowMaps || clip.lighting)) {
@@ -4288,6 +4310,7 @@ function createTimeline({
           return past.find(([id]) => id === name)?.slice(2, 5);
         };
         const camera = aimed(onRails(moved || (clip.view ?? view), clip, takeTime), clip, place, takeTime);
+        if (emitter) return { camera, position: place(emitter, zero) };
         if (cameraOnly) return camera;
         const light = shotLighting(clip, recorded, camera, takeTime);
         const seconds = asNumber(takeTime);
@@ -4351,9 +4374,52 @@ function createTimeline({
       return layers.length ? { kind: 'layered', base, layers } : base;
     }
 
+    // Resolve motion after flattening. Each cue belongs to the track where
+    // it was scored, including overlays. Segments use that track's clock
+    // while the PCM mixer needs absolute presentation times.
+    let remainingLevels = 131_072;
+    function followSound({ event, output, object, radius, loc }) {
+      const { segments, origin } = output;
+      const from = sub(event.start, origin), until = sub(event.end, origin);
+      const keys = [];
+      let found = false;
+      const index = firstAfter(segments, ({ end }) => compare(end, from) <= 0);
+      for (let i = index; i < segments.length && compare(segments[i].start, until) < 0; i++) {
+        const segment = segments[i];
+        const first = maximum(from, segment.start), last = minimum(until, segment.end);
+        const spatial = sceneSegment(segment.clip);
+        const ticks = Number(ceil(mul(sub(last, first), fraction(120n))));
+        const steps = spatial ? ticks : Math.min(2, ticks);
+        // Retain the outgoing level exactly up to each cut. Glide into the
+        // new listener over the next 1/120 second instead of clicking.
+        const start = keys.length ? 1 : 0;
+        const count = steps + 1 - start;
+        if (count > remainingLevels) fault('RG440', 'The film exceeds 131072 tracked sound keys. Shorten or combine cues.', loc);
+        remainingLevels -= count;
+        for (let k = start; k <= steps; k++) {
+          const time = k === steps ? last : add(first, tickTime(k, 120));
+          let level = { gain: 0, pan: 0 };
+          if (spatial) {
+            // The take ends just before its next tick. Never ask it for
+            // the first pose of a different shot, or a nonexistent row.
+            const at = compare(time, segment.end) < 0 ? time : maximum(first, sub(time, tickTime(1, 1e9)));
+            const { camera, position } = sampleLeaf(segment, at, true, false, object);
+            if (position) {
+              level = soundAt(camera, position, radius);
+              found = true;
+            }
+          }
+          keys.push({ time: add(origin, time), ...level });
+        }
+      }
+      if (!found) fault('RG440', `No 3D source named ${object} appears during this sound. Check its name and cue time.`, loc);
+      event.envelopes = [...event.envelopes, { keys }];
+    }
+
     if (!clips.length) fault('RG307', 'A video needs at least one clip.');
     const output = track();
     for (const clip of clips) flatten(output, clip, zero, clip.duration, one, undefined, undefined, 0, { envelopes: [] });
+    for (const emitter of emitters) followSound(emitter);
     const subtitles = subtitleTrack(subtitleSegments);
     function subtitleAt(time) {
       const cue = subtitles[firstAfter(subtitles, ({ end }) => compare(end, time) <= 0)];
@@ -4365,9 +4431,7 @@ function createTimeline({
       const segment = output.segments[firstAfter(output.segments, ({ end }) => compare(end, time) <= 0)];
       if (!segment || compare(time, segment.start) < 0) return;
       const { clip } = segment;
-      if (clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1') {
-        return sampleLeaf(segment, time, cameraOnly);
-      }
+      if (sceneSegment(clip)) return sampleLeaf(segment, time, cameraOnly);
     }
     return {
       duration: output.duration, segments: output.segments, overlays: output.overlays, audio, cueSegments, subtitles, subtitleAt,

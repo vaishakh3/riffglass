@@ -562,6 +562,10 @@ export const methods = {
       parameter('sound', 'Sound'), parameter('at', 'Time', 0), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
       parameter('bus', 'AudioBus', null),
     ], result: 'Clip' },
+    scoreAt: { params: [
+      parameter('sound', 'Sound'), parameter('object', 'String'), parameter('radius', 'Length'),
+      parameter('at', 'Time', 0), parameter('gain', 'Float', 1), parameter('bus', 'AudioBus', null),
+    ], result: 'Clip' },
     narrate: { params: [
       parameter('source', 'Media'), parameter('at', 'Time'), parameter('gain', 'Float', 1), parameter('pan', 'Float', 0),
       parameter('bus', 'AudioBus', null),

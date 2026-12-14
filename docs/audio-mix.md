@@ -27,6 +27,28 @@ Use `.audioGain` for a fixed level or fade. `.audioAutomation` accepts up to 64 
 
 Gain is a multiplier from 0 to 4. Pan is stereo balance from −1 to 1. At zero both channels retain their level. At −1 only the left channel remains, and at 1 only the right remains. Source gain, automation, and bus faders combine before summing channels. Export quantizes each resulting track independently to signed 16-bit PCM with hard clipping. Summing exported stems can differ from the master because of quantization and clipping.
 
+## Follow a moving source
+
+A car approaches on the left and passes the camera on the right. Attach the engine note to the car once. Moving the camera changes where you hear it.
+
+```riffglass
+const mic = perspective(point3(0m, 1m, 0m), point3(0m, 1m, -4m), 53deg)
+const car = object3d("car", box(2m, 0.8m, 1m), point3(-9m, 1m, -4m)).motion([
+    poseKey(0s, point3(-9m, 1m, -4m)), poseKey(2s, point3(9m, 1m, -4m))
+])
+const street = sceneShot(scene3d([car], mic), 2s)
+video Pass {
+    sequence [street.scoreAt(tone(135, 2s, 81), "car", 9m, gain = 0.6, bus = audioBus("motor"))]
+}
+export Pass to "pass.mp4" at 24fps
+```
+
+At one second the car is centered, four meters from the camera. Both channels get `0.6 × (1 − 4/9)` of the signal. Outside nine meters the car is silent. Balance follows the direction to the source projected onto the camera’s right axis. A source at the eye has full gain and zero pan. The pitch sweep above comes from `tone`. There is no automatic Doppler shift, occlusion or room simulation.
+
+Use `scoreAt` on one 3D shot, a stage take or an edit. On a composite, the source and camera come from the base track. To listen from an overlay, score the overlay first and enable `sound = true` on it. A hidden model retains its position. A missing source goes silent until it reappears. If it never appears during an audible cue, the compiler reports `RG440`.
+
+The mixer samples world transforms at 120 Hz on the edited clock and interpolates gain and balance for each PCM sample. At a cut the old level holds until the cut, then glides to the new one within 1/120 s. Fades, automation, trims and stem routing work as for `score`. The 131,072-key tracking budget covers all moving cues, including endpoints and cut boundaries.
+
 ## Export and verify
 
 ```sh
