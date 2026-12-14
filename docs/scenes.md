@@ -163,6 +163,10 @@ The active scene supplies world positions and directions. The lens and lamps loo
 - The scene supports one sun and eight local lights. Shadows range from 0 to 1. Up to four spots with outer half-angles ≤75° and two points can cast shadows, in addition to the sun. For a larger rig, select the lamps that matter and call `.withLights` separately for shadowed and unshadowed groups.
 - The game package embeds the resolved inputs. A capture stores the resulting view and lighting, so a later edit to the GLB cannot relight a previous take by accident.
 
+## From a ski run to a tracking shot
+
+[Rimepost](examples/rimepost/README.md) draws a 256 m course from forty terrain tiles. Pip’s skis, the flags, the houses and the tracks all use the same ground surface. Record the supplied run and open [the edit](examples/rimepost/main.rg) to see how a camera can follow the boots through a jump while a separate framing check keeps the head in view. The waltz, wind and delivery cues follow the recording through nine cuts.
+
 ## Selecting nearby scenery
 
 [Markers](examples/markers.rg) places 4,096 objects along an eight-kilometre route. The camera moves 15 m/s. At each tick the game asks for a 40 m corridor, with a little extra at its sides and ends.

@@ -14,7 +14,9 @@ assert.deepEqual(routes.map(r => r.renderer), ['webgl2', 'webgpu']);
 assert.deepEqual({ ...routes[0], renderer: 'webgpu' }, routes[1]);
 
 const fullScreen = {};
-const pictures = routes[0].game === 'Pelagic'
+const pictures = routes[0].game === 'Rimepost'
+  ? ['finish', 'tick-40', 'tick-54', 'tick-117', 'tick-126', 'tick-169', 'tick-299', 'tick-385', 'tick-417', 'title']
+  : routes[0].game === 'Pelagic'
   ? ['finish', 'tick-7', 'tick-56', 'tick-140', 'tick-203', 'tick-280', 'tick-385', 'title']
   : ['finish', 'tick-117', 'tick-390', 'tick-42', 'tick-91', 'title'];
 for (const name of pictures) {

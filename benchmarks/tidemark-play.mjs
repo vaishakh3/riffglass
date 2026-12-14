@@ -12,11 +12,22 @@ import { build, capture, replay } from '../src/jobs.mjs';
 import { loadProject } from '../src/project.mjs';
 
 const { values } = parseArgs({ options: {
-  out: { type: 'string' }, pelagic: { type: 'boolean' },
+  out: { type: 'string' }, pelagic: { type: 'boolean' }, rimepost: { type: 'boolean' },
   chrome: { type: 'string' }, gpu: { type: 'boolean' }, webgpu: { type: 'boolean' }, pictures: { type: 'boolean' },
 } });
-const game = values.pelagic ? 'Pelagic' : 'Tidemark';
-const script = values.pelagic ? 'call.json' : 'trial.json';
+if (values.pelagic && values.rimepost) throw new Error('Choose one game to verify.');
+const { game, script, sources, pictures, award, clock, sounds } = values.rimepost ? {
+  game: 'Rimepost', script: 'route.json', pictures: [40, 54, 117, 126, 169, 299, 385, 417],
+  sources: ['alpine.rg', 'hare.rg', 'route.rg', 'village.rg', 'ropeway.rg', 'weather.rg'],
+  award: 'Golden wings', clock: '13.88 s', sounds: 9,
+} : values.pelagic ? {
+  game: 'Pelagic', script: 'call.json', pictures: [7, 56, 140, 203, 280, 385],
+  sources: ['coral.rg', 'reef.rg', 'manta.rg', 'song.rg', 'fusilier.rg'],
+  award: 'Song of the deep', clock: '12.63 s', sounds: 10,
+} : {
+  game: 'Tidemark', script: 'trial.json', pictures: [42, 91, 117, 390],
+  sources: ['boats.rg', 'course.rg'], award: 'Gold', clock: '12.98 s', sounds: 8,
+};
 const out = resolve(values.out ?? 'build/' + game.toLowerCase());
 const root = mkdtempSync(join(tmpdir(), 'riffglass-play-route-'));
 const read = path => readFileSync(join(root, path));
@@ -100,7 +111,7 @@ async function drive(browser, built) {
       await page.clock.fastForward(milliseconds(next) - milliseconds(tick));
       tick = next;
     }
-    if ((values.pelagic ? [7, 56, 140, 203, 280, 385] : [42, 91, 117, 390]).includes(tick)) await picture('tick-' + tick);
+    if (pictures.includes(tick)) await picture('tick-' + tick);
     await checkStage();
     const shown = Number((await byId('ticks').textContent()).replace(/\D/g, ''));
     assert.equal(shown, tick, 'tick after the current command');
@@ -109,8 +120,8 @@ async function drive(browser, built) {
   assert.equal(await byId('view').getAttribute('data-mode'), 'result');
   const title = await byId('game-heading').textContent();
   const score = await byId('menu-state').textContent();
-  assert.equal(title, values.pelagic ? 'Song of the deep' : 'Gold');
-  assert.equal(score, values.pelagic ? '12.63 s' : '12.98 s');
+  assert.equal(title, award);
+  assert.equal(score, clock);
   await click('game-session');
   const download = page.waitForEvent('download');
   await click('download-inputs');
@@ -125,7 +136,6 @@ async function drive(browser, built) {
 
 try {
   mkdirSync(out, { recursive: true });
-  const sources = values.pelagic ? ['coral.rg', 'reef.rg', 'manta.rg', 'song.rg', 'fusilier.rg'] : ['boats.rg', 'course.rg'];
   for (const file of ['main.rg', ...sources, 'riffglass.json', 'riffglass.lock.json', script]) {
     cpSync(join(fixture, file), join(root, file));
   }
@@ -162,12 +172,28 @@ try {
       joined: joined.map(event => event.tick), home: take.events.at(-1).tick,
     };
   }
+  if (values.rimepost) {
+    assert.equal(take.format, 'riffglass.stage-take/3');
+    const gates = take.events.slice(0, -1);
+    assert.deepEqual(gates.map(gate => gate.tick), [40, 83, 126, 169, 213, 256, 299, 342, 385]);
+    assert.ok(gates.every(({ fields }) => fields.delivered));
+    const jumps = gates.filter(({ fields }) => fields.jump);
+    assert.deepEqual(jumps.map(({ fields }) => fields.number), [3, 6, 9]);
+    assert.equal(take.events.at(-1).tick, 417);
+    const rows = take.samples.flatMap(frame => frame[2]);
+    recording = {
+      format: take.format, bytes: read(info.output).length, sha256: info.content,
+      poses: rows.length, stored: rows.filter(Array.isArray).length,
+      reordered: rows.filter(Number.isInteger).length, jumps: jumps.map(({ fields }) => fields.gap),
+      letters: take.events.at(-1).fields.letters, seconds: take.events.at(-1).fields.seconds,
+    };
+  }
   const cues = new Set(audio.cues.map(cue => cue.id));
   for (const { layers } of audio.music) for (const { id, gain } of layers) if (gain) cues.add(id);
   const expected = audio.sounds.filter(([id]) => cues.has(id));
   const buffers = Object.fromEntries(expected.map(([id, { pcm }]) =>
     [id, createHash('sha256').update(Buffer.from(pcm, 'base64')).digest('hex')]));
-  assert.equal(Object.keys(buffers).length, values.pelagic ? 10 : 8);
+  assert.equal(Object.keys(buffers).length, sounds);
   assert.deepEqual(samples.sort(), Object.values(buffers).sort());
   const report = {
     game, clock: 'simulated', offline: true, browser: browser.version(), ...played,

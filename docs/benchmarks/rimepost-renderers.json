@@ -1,0 +1,176 @@
+{
+  "routes": [
+    {
+      "game": "Rimepost",
+      "clock": "simulated",
+      "offline": true,
+      "browser": "159.0.8154.6",
+      "renderer": "webgl2",
+      "title": "Golden wings",
+      "score": "13.88 s",
+      "tick": 484,
+      "commands": 24,
+      "bytes": 2214297,
+      "build": "abd5eb940b9355a419b0bd2f25050882bb9280f9d2a47389e80c7a41e91faa62",
+      "replay": "805289868b2aa7ecfcda766e943e8c47152508eb7e9a77c86ac5d4e66cb90dd8",
+      "recording": {
+        "format": "riffglass.stage-take/3",
+        "bytes": 22511849,
+        "sha256": "a4196cce4a0f1c4a35303b694139651eee76ea9ae0de9a3567b807f78d4c0f6f",
+        "poses": 75213,
+        "stored": 13898,
+        "reordered": 23318,
+        "jumps": [
+          1.8804375567780127,
+          1.7730049767819125,
+          1.2265487343497679
+        ],
+        "letters": 9,
+        "seconds": 13.87744161358811
+      },
+      "buffers": {
+        "main.rg#Snow": "376e2d611d0a56a4e630f341ae89999de421d401dd8f590450e83d657802092a",
+        "main.rg#Fly": "df9ba3e98809155196440de5a6afcdeb586de52e26414d75398ef2afdc1ce7a7",
+        "main.rg#Done": "7bb3a0ac3a3f0d24e64001289f6a2ae532310111095b4e2bcd14916e906d5874",
+        "main.rg#High": "d45bc42d9a4b589c5c0359e7bd20209cc7bca6488ebb5b4da578735a6cc99181",
+        "main.rg#Low": "f51e354879278373e70101ba25fc7d79d2d272ca4d6dba582d6f5a6ca76bf661",
+        "main.rg#Steps": "3d9fbbba4150f625cca107e4136a04cba1e4845c2c542b2a5f778ebcc475b29a",
+        "main.rg#Horn": "25d117d17361d30309678b7cf8c560b1c4ca882957c4c1168cbfa90c2d8a6112",
+        "main.rg#Descant": "eede031241908ca7c4f862c543e497fd220ea19d800304cb5193dc8069be4cf3",
+        "main.rg#Wind": "d63a8c0c9a2aee2bf122b9c6e26e0eafbd9825933e4ba3824e604ae58875b979"
+      }
+    },
+    {
+      "game": "Rimepost",
+      "clock": "simulated",
+      "offline": true,
+      "browser": "159.0.8154.6",
+      "renderer": "webgpu",
+      "title": "Golden wings",
+      "score": "13.88 s",
+      "tick": 484,
+      "commands": 24,
+      "bytes": 2214297,
+      "build": "abd5eb940b9355a419b0bd2f25050882bb9280f9d2a47389e80c7a41e91faa62",
+      "replay": "805289868b2aa7ecfcda766e943e8c47152508eb7e9a77c86ac5d4e66cb90dd8",
+      "recording": {
+        "format": "riffglass.stage-take/3",
+        "bytes": 22511849,
+        "sha256": "a4196cce4a0f1c4a35303b694139651eee76ea9ae0de9a3567b807f78d4c0f6f",
+        "poses": 75213,
+        "stored": 13898,
+        "reordered": 23318,
+        "jumps": [
+          1.8804375567780127,
+          1.7730049767819125,
+          1.2265487343497679
+        ],
+        "letters": 9,
+        "seconds": 13.87744161358811
+      },
+      "buffers": {
+        "main.rg#Snow": "376e2d611d0a56a4e630f341ae89999de421d401dd8f590450e83d657802092a",
+        "main.rg#Fly": "df9ba3e98809155196440de5a6afcdeb586de52e26414d75398ef2afdc1ce7a7",
+        "main.rg#Done": "7bb3a0ac3a3f0d24e64001289f6a2ae532310111095b4e2bcd14916e906d5874",
+        "main.rg#High": "d45bc42d9a4b589c5c0359e7bd20209cc7bca6488ebb5b4da578735a6cc99181",
+        "main.rg#Low": "f51e354879278373e70101ba25fc7d79d2d272ca4d6dba582d6f5a6ca76bf661",
+        "main.rg#Steps": "3d9fbbba4150f625cca107e4136a04cba1e4845c2c542b2a5f778ebcc475b29a",
+        "main.rg#Horn": "25d117d17361d30309678b7cf8c560b1c4ca882957c4c1168cbfa90c2d8a6112",
+        "main.rg#Descant": "eede031241908ca7c4f862c543e497fd220ea19d800304cb5193dc8069be4cf3",
+        "main.rg#Wind": "d63a8c0c9a2aee2bf122b9c6e26e0eafbd9825933e4ba3824e604ae58875b979"
+      }
+    }
+  ],
+  "fullScreen": {
+    "finish.png": {
+      "meanRGB": 0.06440031828703703,
+      "p95MaxRGB": 0,
+      "shareOver8": 0.0015570746527777779,
+      "sha256": [
+        "f728d3c980a3876520c12fc9e60f66a95a160d341aa5b8b46f84c57208656628",
+        "696d188a1e31444f57c5ab58e9881e1127255dc852e40d87b3cad7c332247e62"
+      ]
+    },
+    "tick-40.png": {
+      "meanRGB": 0.4098658130787037,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.01934353298611111,
+      "sha256": [
+        "c5c7af11b092234deb7c237ec903f453f7097dfd992fccaf1029456978ec0e3a",
+        "c44c2375b9701ec6dc5b7cdd2780af2df548d51f669c4e89c0af604aa7a4d805"
+      ]
+    },
+    "tick-54.png": {
+      "meanRGB": 0.38314344618055557,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.018042534722222222,
+      "sha256": [
+        "aad96cba2582a824c79c28a6d15dabd3ae39609647e5bd536a57a1d4d2a7091e",
+        "1650f265172dfccdea0c502e6b1a71753d0b4c9f56033b9922a45d9dc31bcab2"
+      ]
+    },
+    "tick-117.png": {
+      "meanRGB": 0.35516999421296297,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.016370442708333332,
+      "sha256": [
+        "d44e27511e6a8ed92ddfbbe8002203ce1dc2a302e79da6d61cca07964bd59709",
+        "1669f5ff3b3cecf55ee49741a546dde38e2b947da0aade1d3c30eb36b5607d79"
+      ]
+    },
+    "tick-126.png": {
+      "meanRGB": 0.4631561053240741,
+      "p95MaxRGB": 4,
+      "shareOver8": 0.022156032986111112,
+      "sha256": [
+        "99dec6f82e71155eca94862f5144b00fffadcfc669719576917d95d5a1448d77",
+        "0875335387782a8f1569773ddce40e0e6441eab9e6d174355e5457791884f13f"
+      ]
+    },
+    "tick-169.png": {
+      "meanRGB": 0.45601417824074075,
+      "p95MaxRGB": 4,
+      "shareOver8": 0.02222113715277778,
+      "sha256": [
+        "0ea6afacba178c0786f3006f7ffbf203c6d62d6c20fbbbac50bcdaae71910ced",
+        "dba222d84875fb96f63929bcf6106e93e2b2408994f36382dbfbd036686be253"
+      ]
+    },
+    "tick-299.png": {
+      "meanRGB": 0.4190263310185185,
+      "p95MaxRGB": 3,
+      "shareOver8": 0.020040147569444444,
+      "sha256": [
+        "87fdee83ef9cb7ad7c60b85d332abe090649a0b6ab247d9f3c6d10e94a0866dd",
+        "a7e8c817982236da8c9e1fc5c2bb22062ea7d71547b41c70eea4e35cf5f8034b"
+      ]
+    },
+    "tick-385.png": {
+      "meanRGB": 0.35386754918981483,
+      "p95MaxRGB": 2,
+      "shareOver8": 0.01788845486111111,
+      "sha256": [
+        "205ef0ba8bbe974d45e44d20cfe9f872120ab31a3160ab666dc0aac7ff31ef17",
+        "8d55504e5b1b81e2ebf548814808dca8e5e1fb9a055b642ec3e96f3bf127f5fb"
+      ]
+    },
+    "tick-417.png": {
+      "meanRGB": 0.2599978298611111,
+      "p95MaxRGB": 1,
+      "shareOver8": 0.0126953125,
+      "sha256": [
+        "ec269f5f2647f8f0fedf594279944187bc7dbd73bf1772c3218187005210c2e6",
+        "e3cf60a4ae7e7d79ac397bad531526ca433f5c5542eb771826194089b5af9a79"
+      ]
+    },
+    "title.png": {
+      "meanRGB": 0.14103153935185186,
+      "p95MaxRGB": 0,
+      "shareOver8": 0.007123480902777778,
+      "sha256": [
+        "2a8181d863ba5ece0962fb602a73ba6c1494c0138b2fad350165c07b6f9d377e",
+        "cc84018e9104538e926616f0900f5550ff48a232d24f5af99b670247bcfb60cf"
+      ]
+    }
+  }
+}
