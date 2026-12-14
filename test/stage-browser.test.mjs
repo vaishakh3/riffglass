@@ -14,6 +14,9 @@ const at = 'point3(-3m, 0.6m, -3m)';
 
 // Each case adds one object to the stage template; its mesh is made by code the page must carry itself.
 const cases = {
+  'carved stone': [`object3d("extra", carve.paint("#ff00ff"), ${at})`,
+    `const pattern = noiseField(fieldInput("x"), fieldInput("z").scale(2))
+const carve = sphere(0.55m, 10).displaced(0.14m, pattern, 1).warped(0.1m, pattern, pattern, pattern)`],
   'curved cable': [`object3d("extra", cable.tube(0.3m, 12, 4, 0.6).paint("#ff00ff"), route.pointAt(0.5))`,
     `const route = curve3d([point3(-2m, 0.6m, -3m), point3(-4m, 0.6m, -3m)])
 const cable = curve3d([point3(-0.6m, 0m, 0m), point3(0m, 0.5m, 0m), point3(0.6m, 0m, 0m)])`],
@@ -68,6 +71,7 @@ test('a packaged 3D game runs every mesh operation in the page', { skip: !proces
     await page.close();
   }
   // The magenta ball stretched to three times its height covers well over twice the pixels.
+  assert.ok(marked['carved stone'] > 100, JSON.stringify(marked));
   assert.ok(marked['curved cable'] > 100, JSON.stringify(marked));
   assert.ok(marked['rounded edges'] > 100, JSON.stringify(marked));
   assert.ok(marked['raised lettering'] > 60, JSON.stringify(marked));

@@ -226,10 +226,11 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
 // The plan contains all branches, including input-dependent code that may only run
 // late in a game. Leave unlisted modules in the package by default.
 const operations = {
-  'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface'],
+  'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface', 'displaced', 'warped'],
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],
   'simplify.mjs': ['simplify'],
+  'deform.mjs': ['displaced', 'warped'],
   'curves.mjs': ['curve3d', 'pointAt', 'tangentAt', 'tube'],
   'loft.mjs': ['loft'],
   'rounded-box.mjs': ['roundedBox'],
@@ -282,7 +283,7 @@ export function createWebPackage(read, core, deflate) {
 })();`;
     const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights']));
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'displaced', 'warped']));
     if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {

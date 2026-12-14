@@ -1,4 +1,5 @@
 import { createCollision3d } from './collision3d.mjs';
+import * as deform from './deform.mjs';
 import * as fields from './fields.mjs';
 import * as curves from './curves.mjs';
 import * as loft from './loft.mjs';
@@ -16,12 +17,13 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'deform.mjs': ['fieldGeometry'],
   'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['heightAt', 'terrainMesh'],
   'skin-motion.mjs': ['createSkinMotion', 'bindInfluences'],
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...waving, synthesizeSound, createSkinMotion, bindInfluences, createGraphics, createTimeline }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -2367,6 +2369,15 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
               moves: rest[index].map((polygon, face) => polygon.map((point, corner) => point.map((value, axis) => moved[index][face][corner][axis] - value))),
             }],
           }));
+        }
+        case 'displaced':
+        case 'warped': {
+          coordinateTools ??= tools.createGraphics();
+          const along = node.name === 'displaced';
+          const clock = (along ? d : f) || zero;
+          return tools.fieldGeometry(target, a, along ? [b] : [b, c, d], along ? c : e, asNumber(clock), {
+            fields: fieldTools, graphics: coordinateTools, triangleCount, solid, charge, fault, loc: node.loc,
+          });
         }
         case 'raised': {
           if (!(Math.abs(a) >= 0.001 && Math.abs(a) <= 1000)) fault('RG302', 'A mesh is raised by 0.001m to 1000m, up or down.', node.loc);

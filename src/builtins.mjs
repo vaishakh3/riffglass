@@ -274,6 +274,13 @@ export const meshMethods = {
   waving: { params: [parameter('waves', 'List<Wave>')], result: 'Mesh' },
   stepped: { params: [parameter('drops', 'List<Wave>'), parameter('width', 'Length'), parameter('depth', 'Length'), parameter('speed', 'Float', 2), parameter('fade', 'Time', 4), parameter('cells', 'Int', 256), parameter('rule', 'String', 'even')], result: 'Mesh' },
   walled: { params: [parameter('width', 'Length'), parameter('depth', 'Length'), parameter('bounces', 'Int', 1)], result: 'Mesh' },
+  displaced: { params: [
+    parameter('amount', 'Length'), parameter('field', 'Field'), parameter('subdivide', 'Int', 0), parameter('time', 'Time', 0),
+  ], result: 'Mesh' },
+  warped: { params: [
+    parameter('amount', 'Length'), parameter('x', 'Field'), parameter('y', 'Field'), parameter('z', 'Field'),
+    parameter('subdivide', 'Int', 0), parameter('time', 'Time', 0),
+  ], result: 'Mesh' },
   raised: { params: [parameter('height', 'Length'), parameter('cells', 'Int', 4), parameter('seed', 'Int', 0), parameter('layers', 'Int', 4), parameter('ridged', 'Bool', false)], result: 'Mesh' },
   mirroring: { params: [parameter('ripple', 'Float', 3.7)], result: 'Mesh' },
   clear: { params: [parameter('sight', 'Length', 3)], result: 'Mesh' },

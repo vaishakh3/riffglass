@@ -95,3 +95,23 @@ export Sleeve to "sleeve.glb"
 Each `influence(joint, weight)` uses a scalar program of up to 96 instructions. Read `x`, `y` and `z` in metres at rest, relative to the mesh origin, or `u` and `v` in the primary layout before map repeats or transforms. Two face corners at the same position can have different weights across a UV seam. Match the values across a seam to avoid pulling a surface apart. A constant like `fieldValue(1)` attaches a piece to one joint.
 
 Specify each joint at most once. The compiler clamps each result to [0, 1]. Every corner must have a positive contribution. The four strongest survive, with ties resolved in skeleton order. Their weights are divided by their sum. This replaces the previous automatic or imported weights. The stored numbers travel with the mesh into a game take, a movie or an animated GLB. No weight program runs during a draw.
+
+## Shape an asset with fields
+
+`mesh.displaced(amount, field, subdivide = 0, time = 0s)` pushes each point along its angle-weighted normal. `mesh.warped(amount, x, y, z, subdivide = 0, time = 0s)` offsets along three axes. Both accept signed fields, including values outside 0–1. Each component is a multiplier of the length `amount`. For example, the following asset starts with a smooth, low-resolution sphere. Two rounds of triangle subdivision provide enough vertices to show the grain in its silhouette.
+
+```riffglass
+const x = fieldInput("x")
+const y = fieldInput("y")
+const z = fieldInput("z")
+const grit = noiseField(x.scale(3).add(z), y.scale(4).subtract(z), 72)
+const rock = sphere(1m, 16).scale(1.4, 0.67, 1)
+    .displaced(0.17m, grit.scale(2, -1), subdivide = 2)
+    .smooth(55deg).paint("#a18e68")
+export rock to "stone.glb"
+```
+
+- The coordinates belong to the mesh at the point of the call, after any earlier transforms. `u` and `v` read the first UV set. `nx`, `ny` and `nz` use the geometry normal. `time` samples one instant between 0 and 3600 seconds. For animated motion, use several results as compatible `.withShape()` targets. There is no camera input.
+- Each subdivision splits each triangle into four by linear interpolation. Use 0–4 rounds. The mesh can have at most 131,072 final triangles, with 4,096 per named part. The evaluator charges for the number of triangles and field instructions. Each call accepts up to 96 shared field instructions. Keep `amount` within ±1,000 m and respect the normal mesh size limits.
+- Corners sharing a position move together, even across material boundaries and UV seams. Offsets from different UVs at a seam are averaged by corner angle. Both UV sets survive and the result includes the new positions in GLB exports. Stored normals and tangents are discarded. Apply `.smooth()` for continuous shading.
+- Deform before adding a skin, morph targets or waves. Keep the shift small relative to the local curvature and triangle size. Exact collapses are diagnosed. The operation does not detect self-intersections or inverted faces.

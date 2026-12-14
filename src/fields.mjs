@@ -145,7 +145,7 @@ export function createFields() {
     const { code, out } = program;
     const values = new Float32Array(code.length);
     const zero = [0, 0, 0];
-    function sample(u, v, time = 0, point = zero, normal = zero, facing = 1) {
+    function sample(u, v, time = 0, point = zero, normal = zero, facing = 1, signed = false) {
       for (let i = 0; i < code.length; i++) {
         const row = code[i];
         const a = values[row[1]], b = values[row[2]];
@@ -178,6 +178,7 @@ export function createFields() {
         }
         values[i] = bounded(result);
       }
+      if (signed) return [values[out[0]], values[out[1]], values[out[2]]];
       return {
         color: [clamp(values[out[0]]), clamp(values[out[1]]), clamp(values[out[2]])],
         ...(out[3] >= 0 && { metallic: clamp(values[out[3]]) }),
