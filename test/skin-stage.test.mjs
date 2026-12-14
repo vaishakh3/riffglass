@@ -14,6 +14,8 @@ import { createGPUStage } from '../src/stage-gpu.mjs';
 import { stageWGSL } from '../src/stage-wgsl.mjs';
 import { decodeStill } from '../src/ingest.mjs';
 import { openOfflineBrowser } from '../src/offline-webgl.mjs';
+import { lensGeometry } from '../src/lens-depth.mjs';
+import { skinPoint } from '../src/skeleton.mjs';
 
 const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
 const source = arm + `
@@ -32,6 +34,11 @@ const set = scene3d([
 const reflecting = scene3d([
     object3d("mirror", Arm.mirroring(), point3(0m, 0m, 0m), pitch = 13deg).playing("wave")
 ], eye)
+const depth = scene3d([
+    object3d("rib", polished.doubleSided(), point3(-0.6m, 0.01m, 0m), yaw = 17deg, roll = -19deg).playing("wave"),
+    object3d("panel", box(0.32m, 1.2m, 0.05m), point3(0.1m, 1m, 0.2m), pitch = 41deg, roll = 17deg),
+    floor
+], eye, "#231d29").lit(point3(2m, 3m, 1m))
 const edge = scene3d([object3d("arm", Arm, point3(1.45m, 0m, 0m)).playing("wave")],
     orthographic(point3(0m, 1m, 5m), point3(0m, 1m, 0m), 2m)).lit(point3(3m, 4m, 5m))
 `;
@@ -74,6 +81,31 @@ test('a reflecting skin retains its posed surface for the water lens and picture
   const before = key(scene);
   mirror.turns.tilt = [0, 0, 0, 1];
   assert.notEqual(key(scene), before);
+});
+
+function inFocus(time) {
+  const scene = study()(time, 'depth');
+  return { ...scene, view: { ...scene.view, lens: { aperture: 0.25, samples: 5, focus: 4.58, blades: 5 } } };
+}
+
+test('lens probes see deformed triangles and each instance turn exactly once', () => {
+  const scene = inFocus(0.64);
+  const batch = { ...scene, objects: scene.objects.map((o, i) => ({
+    mesh: o.actor ? i : o.instance?.mesh ?? o.mesh, actor: o.actor,
+    spin: o.instance?.spin, position: o.position, yaw: o.yaw, scale: o.scale,
+  })) };
+  const result = lensGeometry(batch, graphics, skinPoint);
+  for (const [i, object] of result.objects.entries()) {
+    const corners = mesh => mesh.flatMap(part => graphics.faces(part).flatMap(face => face.points.flat()));
+    const actual = corners(object.mesh);
+    const expected = corners(scene.objects[i].mesh);
+    assert.equal(actual.length, expected.length);
+    assert.ok(actual.length > 0 && actual.every((value, j) => Math.abs(value - expected[j]) < 1e-9));
+    assert.equal(object.mesh[0].doubleSided, scene.objects[i].mesh[0].doubleSided);
+    assert.equal(object.spin, undefined);
+  }
+  const raw = { ...batch, view: { ...batch.view, lens: { ...batch.view.lens, raw: true } } };
+  assert.equal(lensGeometry(raw, graphics, skinPoint), raw);
 });
 
 const chrome = process.env.RIFFGLASS_CHROME;
@@ -194,6 +226,12 @@ for (const backend of ['webgl', 'webgpu']) {
     const pictures = await renderer.render(shots);
     assert.deepEqual(pictures[0], pictures[3]);
     for (let i = 0; i < 3; i++) check(t, pictures[i], get(times[i]));
+    const posed = inFocus(0.64);
+    const fail = () => { throw new Error('Host baked a pose to resolve the aperture'); };
+    Object.defineProperty(posed.objects[0], 'mesh', { get: fail });
+    Object.defineProperty(posed.objects[0].instance, 'mesh', { get: fail });
+    const [focused] = await renderer.render([posed]);
+    check(t, focused, inFocus(0.64));
   });
 }
 

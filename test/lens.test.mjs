@@ -417,3 +417,30 @@ for (const renderer of ['webgl', 'webgpu']) {
     assert.ok(diff.mean < 2);
   });
 }
+
+test('pupil depth matches the color raster through shifts, clipping, alpha and back faces', () => {
+  const camera = { mode: 'perspective', eye: [0, 0, 0], target: [0, 0, -1], size: 51, roll: -17,
+    lens: { focus: 0.72, aperture: 0.026, samples: 8, blades: 5 } };
+  const item = (part, position, yaw = 0, scale = 1) => ({
+    mesh: [{ kind: 'box', color: '#cc0000', center: [0, 0, 0], ...part }], position, scale, yaw,
+  });
+  const backdrop = item({ size: [32000, 26000, 1700] }, [9000, 200, -49740], 19, 1.2);
+  const wing = item({ kind: 'solid', size: [0.1, 0.1, 0.1], doubleSided: true, polygons: [[
+    [-0.15, -0.01, -0.15], [-0.02, 0.027, -0.02], [0.02, 0.035, -0.11], [-0.02, -0.01, -0.17],
+  ]] }, [0, 0, 0]);
+  const panel = item({ size: [0.28, 0.32, 0.03] }, [0.24, -0.11, -1], -22, 1.1);
+  const pane = item({ ...panel.mesh[0], opacity: 0.5 }, panel.position, panel.yaw, panel.scale);
+  const film = item({ size: [2, 2, 0.01], opacity: 0.499 }, [0, 0, -0.06]);
+  const probe = graphics.raster(120, 72, true);
+  for (const view of graphics.apertureViews(camera)) {
+    const reference = graphics.raster(120, 72);
+    graphics.draw(reference, { kind: 'scene3d', view, background: '#091e21', objects: [wing, panel, backdrop] });
+    graphics.depthProbe(probe, [wing, pane, backdrop, film], view);
+    assert.deepEqual(probe.depth(), reference.depth());
+    for (const [low, high] of [[0, 0.0001], [0.5, 2], [5, 20]]) {
+      assert.ok(probe.depth().some(value => value > low && value < high));
+    }
+  }
+  graphics.depthProbe(probe, [], camera);
+  assert.ok(probe.depth().every(value => value === -Infinity));
+});

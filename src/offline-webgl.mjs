@@ -13,8 +13,10 @@ import { Diagnostic } from './diagnostic.mjs';
 import { waveMesh, waterGrid, waterPulses } from './waves.mjs';
 import { graphics, png } from './artifacts.mjs';
 import { shutterPose } from './render-quality.mjs';
+import { skinPoint } from './skeleton.mjs';
+import { lensGeometry } from './lens-depth.mjs';
 
-async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, createGPUStage, stageWGSL, waveSolver) {
+async function startOfflinePage(width, height, spatial, temporal, antialias, graphics, createChaseEngine, createWebGLBatch, createStageRenderer, waveMesh, lensGeometry, skinPoint, createGPUStage, stageWGSL, waveSolver) {
   const makeCanvas = () => Object.assign(document.createElement('canvas'), { width, height });
   let stage;
   if (createGPUStage) {
@@ -222,7 +224,7 @@ async function startOfflinePage(width, height, spatial, temporal, antialias, gra
         aperture.drawImage(stage.canvas, 0, 0);
         frame.add(aperture.getImageData(0, 0, width, height).data);
       }
-      aperture.putImageData(new ImageData(frame.resolve(undefined, scene), width, height), 0, 0);
+      aperture.putImageData(new ImageData(frame.resolve(undefined, lensGeometry(scene, graphics, skinPoint)), width, height), 0, 0);
       include(aperture, caption, captions.get(captionTile));
     }
     for (const { objects } of frames) for (const { mesh } of objects) {
@@ -259,7 +261,7 @@ export async function openOfflineBrowser(outputWidth, outputHeight, executablePa
         '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : [];
     browser = await chromium.launch({ headless: true, executablePath, args });
     const extra = gpu ? `, ${createGPUStage}, ${stageWGSL}, device => (${createGPUWaves})(device, waterGrid, waterPulses)` : '';
-    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}${extra});`;
+    const script = `const waterGrid = ${waterGrid}, waterPulses = ${waterPulses};\nwindow.rendererReady = (${startOfflinePage})(${width}, ${height}, ${spatial}, ${temporal}, ${Boolean(antialias)}, (${createGraphics})(undefined, undefined, undefined, (${createFields})(), (${createUnderwater})(), (${createPanels})("${panelFit}"), (${createThinFilm})()), ${createChaseEngine}, ${createWebGLBatch}, ${createStageRenderer}, ${waveMesh}, ${lensGeometry}, ${skinPoint}${extra});`;
     async function newRenderer() {
       const page = await browser.newPage();
       try {

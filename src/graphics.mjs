@@ -1242,6 +1242,82 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     return lens.phases && !fullPupil ? views.filter((_, i) => i % lens.phases === lens.phase) : views;
   }
 
+  const near = 0.05;
+  const far = 50_000;
+
+  function clipPlane(points, distance, minimum) {
+    const result = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const inside = minimum ? a[2] >= distance : a[2] <= distance;
+      if (inside) result.push(a);
+      if (inside !== (minimum ? b[2] >= distance : b[2] <= distance)) {
+        const phase = (distance - a[2]) / (b[2] - a[2]);
+        result.push(a.map((value, axis) => axis === 2 ? distance : value + (b[axis] - value) * phase));
+      }
+    }
+    return result;
+  }
+
+  // A lens needs only the reciprocal depth of each opaque silhouette.
+  // Keep the color pass's winding, clipping and barycentrics. Reuse a
+  // single polygon's scratch space instead of allocating world, view,
+  // clipped and projected arrays per face for every pupil position.
+  function depthProbe(surface, objects, view) {
+    const { width, height } = surface;
+    const { eye, size, shift } = view;
+    const basis = cameraBasis(view);
+    const { forward, right, up } = basis;
+    const visible = frustum(view, width / height, basis);
+    const focal = height / (2 * Math.tan(size * Math.PI / 360));
+    const cx = width / 2 + focal * (shift?.[0] ?? 0);
+    const cy = height / 2 - focal * (shift?.[1] ?? 0);
+    const camera = [], projected = [];
+    surface.clearDepth();
+    for (const object of objects) {
+      if (!visible(object)) continue;
+      const { position, scale, yaw } = object;
+      const c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180);
+      for (const part of object.mesh) {
+        if (part.opacity < 0.5) continue;
+        face: for (const { normal, points } of faces(part)) {
+          let low = Infinity, high = -Infinity;
+          for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const x = (p[0] * c + p[2] * s) * scale + position[0] - eye[0];
+            const y = p[1] * scale + position[1] - eye[1];
+            const z = (p[2] * c - p[0] * s) * scale + position[2] - eye[2];
+            if (!i && !part.doubleSided) {
+              const nx = normal[0] * c + normal[2] * s, nz = normal[2] * c - normal[0] * s;
+              if (nx * x + normal[1] * y + nz * z >= 0) continue face;
+            }
+            const q = camera[i] ??= [0, 0, 0];
+            q[0] = x * right[0] + y * right[1] + z * right[2];
+            q[1] = x * up[0] + y * up[1] + z * up[2];
+            q[2] = x * forward[0] + y * forward[1] + z * forward[2];
+            low = Math.min(low, q[2]);
+            high = Math.max(high, q[2]);
+          }
+          if (high < near || low > far) continue;
+          let clipped = camera, count = points.length;
+          if (low < near || high > far) {
+            clipped = clipPlane(clipPlane(camera.slice(0, count), near, true), far, false);
+            count = clipped.length;
+          }
+          for (let i = 0; i < count; i++) {
+            const p = clipped[i], q = projected[i] ??= [0, 0, 0];
+            const factor = focal / p[2];
+            q[0] = cx + p[0] * factor;
+            q[1] = cy - p[1] * factor;
+            q[2] = 1 / p[2];
+            if (i >= 2) surface.triangle(projected[0], projected[i - 1], q, '#000000');
+          }
+        }
+      }
+    }
+  }
+
   // Each sample covers a small area of the pupil. Estimate its projected footprint from
   // reciprocal depth. Probe the centre and extremes on both axes to keep a focused edge
   // crisp even when a blurry foreground object partially conceals it.
@@ -1260,7 +1336,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       probes.add(views.reduce((a, b) => a.shift[axis] > b.shift[axis] ? a : b));
     }
     for (const view of probes) {
-      drawScene3d(surface, { ...scene, view, light: undefined });
+      depthProbe(surface, scene.objects, view);
       const depth = surface.depth();
       let active = 0;
       for (let i = 0; i < footprint.length; i++) {
@@ -1955,26 +2031,9 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
     const focal = perspective ? height / (2 * Math.tan(size * Math.PI / 360)) : height / size;
     const centerX = width / 2 + focal * (scene.view.shift?.[0] ?? 0);
     const centerY = height / 2 - focal * (scene.view.shift?.[1] ?? 0);
-    const near = 0.05;
-    const far = 50_000;
-
-    function clipPlane(points, distance, minimum) {
-      const result = [];
-      for (let i = 0; i < points.length; i++) {
-        const a = points[i];
-        const b = points[(i + 1) % points.length];
-        const inside = minimum ? a[2] >= distance : a[2] <= distance;
-        if (inside) result.push(a);
-        if (inside !== (minimum ? b[2] >= distance : b[2] <= distance)) {
-          const phase = (distance - a[2]) / (b[2] - a[2]);
-          result.push(a.map((value, axis) => axis === 2 ? distance : value + (b[axis] - value) * phase));
-        }
-      }
-      return result;
-    }
 
     if (!capture) {
-      if (!surface.depthOnly) surface.rect(0, 0, width, height, scene.background);
+      surface.rect(0, 0, width, height, scene.background);
       surface.clearDepth();
     }
     const lit = scene.light;
@@ -2059,10 +2118,10 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           const offset = minus(point, eye);
           const cameraPoint = [dot(offset, right), dot(offset, up), dot(offset, forward)];
           if (lit) cameraPoint.push(...(face.normals ? rotate(face.normals[index]) : normal), ...(face.uvs?.[index] ?? [0, 0]));
-          else if (!surface.depthOnly && (face.uvs || face.colors)) cameraPoint.push(...(face.uvs?.[index] ?? [0, 0]));
+          else if (face.uvs || face.colors) cameraPoint.push(...(face.uvs?.[index] ?? [0, 0]));
           if (lit && face.tangents && part.normalMap) cameraPoint.push(...rotate(face.tangents[index]), face.tangents[index][3]);
           if (lit && face.channels) for (const layout of Object.values(face.channels)) cameraPoint.push(...layout[index]);
-          if (face.colors && !surface.depthOnly) cameraPoint.push(...face.colors[index]);
+          if (face.colors) cameraPoint.push(...face.colors[index]);
           if (capture) cameraPoint.push(plane ? dot(point, plane) : point[1]);
           return cameraPoint;
         });
@@ -2103,12 +2162,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
           // A see-through face waits until everything solid is drawn.
           if (pane(part)) (panes.get(object) ?? panes.set(object, []).get(object)).push([corners, record]);
           else for (let i = 1; i < corners.length - 1; i++) plot(corners[0], corners[i], corners[i + 1], record);
-          continue;
-        }
-        if (surface.depthOnly) {
-          if (!(part.opacity < 0.5)) for (let i = 1; i < projected.length - 1; i++) {
-            surface.triangle(projected[0], projected[i], projected[i + 1], '#000000');
-          }
           continue;
         }
         const light = 0.48 + 0.48 * Math.max(0, dot(normal, [-0.34, 0.78, 0.49]));
@@ -3428,6 +3481,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, emitted, sampleMap, toLinear, faces, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, skinBoxes, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }
