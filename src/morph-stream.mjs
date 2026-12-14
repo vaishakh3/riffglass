@@ -113,8 +113,9 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
   function shifted({ boxes, ranges }, weights) {
     return boxes.map((box, joint) => {
       const shifted = box.slice();
-      for (const [slot, range] of ranges[joint].entries()) {
-        const w = weights[slot];
+      const limits = ranges[joint];
+      for (let slot = 0; slot < limits.length; slot++) {
+        const w = weights[slot], range = limits[slot];
         if (w) for (let k = 0; k < 3; k++) {
           const a = w * range[k], b = w * range[k + 3];
           shifted[k] += Math.min(a, b);
@@ -161,27 +162,34 @@ export function createMorphTargets({ stageGeometry, compactSkin, skinBoxes, skin
         count += info.names.length;
       }
       const key = motion ?? base;
-      if (!variants.has(key)) variants.set(key, new Map());
-      const matches = variants.get(key);
-      const id = morph.amounts.join();
-      let pose = matches.get(id);
+      let matches = variants.get(key);
+      if (!matches) variants.set(key, matches = new Map());
+      // Compare the complete vector, including signed weights, without
+      // formatting every scalar as text. A numeric hash only selects a
+      // bucket. Different poses can have the same sum.
+      const header = [0, 0, 0, 0, 0, 0, 0, 0, entry.offset, info.names.length, motion ? 0 : 1, entry.axes];
+      for (let i = 0; i < morph.amounts.length; i++) {
+        const pair = morph.amounts[i];
+        const index = info.names.indexOf(pair[0]);
+        if (index >= 0) header[index] = pair[1];
+      }
+      let sum = 0;
+      for (let i = 0; i < info.names.length; i++) sum = 31 * sum + header[i];
+      const head = matches.get(sum);
+      let pose = head;
+      while (pose) {
+        let i = 0;
+        while (i < info.names.length && pose.header[i] === header[i]) i++;
+        if (i === info.names.length) break;
+        pose = pose.next;
+      }
       if (!pose) {
         // The first two vec4s hold eight amounts. The third addresses a
         // shared table, which stays resident across changing expressions.
-        const header = Array(12).fill(0);
-        for (const [name, amount] of morph.amounts) {
-          const index = info.names.indexOf(name);
-          if (index >= 0) header[index] = amount;
-        }
-        header[8] = entry.offset;
-        header[9] = info.names.length;
-        // A shape without a rig uses the identity only to bound it on
-        // the CPU. It has no joint attributes or joint rows on the GPU.
-        header[10] = motion ? 0 : 1;
-        header[11] = entry.axes;
+        // A shape without a rig needs no joint attributes or joint rows.
         pose = { header, rigid: !motion, drawMesh: entry.drawMesh, boxes: shifted(entry, header),
-          rows: motion ? skinRows(motion) : identity };
-        matches.set(id, pose);
+          rows: motion ? skinRows(motion) : identity, next: head };
+        matches.set(sum, pose);
       }
       instances.set(object, pose);
     }

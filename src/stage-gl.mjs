@@ -1225,7 +1225,11 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
         .replace('uniform vec4 optical;', used.transmission ? '$&' : 'const vec4 optical = vec4(0.0, 1.5, 0.0, 0.0);')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
-        .replace('if (jointBase != 0.0) {', used.compact ? '{' : '$&')
+        .replace('if (jointBase != 0.0) {', used.compact || used.rigid ? '{' : '$&')
+        .replace('if (jointBase < 0.0) {', used.rigid ? '{' : '$&')
+        .replace('if (jointed) {', used.rigid ? 'if (false) {' : '$&')
+        .replace('int axes = int(info[2].w);', used.axes ? `const int axes = ${used.axes};` : '$&')
+        .replace('int groups = (count + 3) >> 2;', used.groups ? `const int groups = ${used.groups};` : '$&')
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('const bool twoSides = false;', used.doubleSided ? 'const bool twoSides = true;' : '$&')
@@ -1707,6 +1711,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     pointInstances({ instances, skinned }, 0, true);
     const result = { vao, vertices, index, instances, ranges, solid: data.shadowSolid ?? solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
+      rigid: data.rigid, axes: data.morphAxes, groups: data.morphGroups,
       vertexColors: Boolean(data.vertexColors),
       dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
       material: mesh.some(part => part.material), normals: skinned || mesh.some(part => part.normals || part.smooth) };
@@ -1875,6 +1880,14 @@ ${graphics.thinFilm.shader('glsl')}`);
     const used = { water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
+    if (used.morphed) {
+      // WebGL2 shares a program across the visible batches. Only fold a
+      // palette dimension when every draw in the pass agrees on it.
+      const [first] = batches[0];
+      used.rigid = batches.every(([batch]) => batch.rigid);
+      used.axes = batches.every(([batch]) => batch.axes === first.axes) ? first.axes : 0;
+      used.groups = batches.every(([batch]) => batch.groups === first.groups) ? first.groups : 0;
+    }
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
       used.normals ||= normals;

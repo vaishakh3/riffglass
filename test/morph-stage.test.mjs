@@ -212,3 +212,75 @@ test('a shape-only draw omits the joint attributes and uploads one weight record
   assert.equal(pack([at(0.1), at(0.45), at(0.7)]).bytes, 48);
   assert.equal(pack([at(0.15), at(0.55), at(0.8)]).bytes, 144);
 });
+
+test('equal numeric hashes never merge different poses, even below GPU precision', () => {
+  const { sample } = study(), pack = graphics.stageSkins();
+  const { morph: { rest }, position, yaw, scale } = sample(0).objects[3];
+  assert.deepEqual(rest[0].shapes.map(s => s.name), ['turn', 'slide']);
+  const at = (turn, slide, reverse = false) => {
+    const amounts = [['turn', turn], ['slide', slide]];
+    return { morph: { rest, amounts: reverse ? amounts.toReversed() : amounts }, position, yaw, scale };
+  };
+  // The first two poses both hash to zero. The next two round to the
+  // same float32 header, but their CPU-space bounds must stay distinct.
+  const zero = at(0, 0), extreme = at(1 / 32, -31 / 32);
+  const poses = [zero, extreme, at(0, 1), at(0, 1 + Number.EPSILON), at(1 / 32, -31 / 32, true), zero];
+  const frame = pack(poses);
+  const [a, b, c, d, e, f] = frame.objects;
+  assert.equal(frame.poses, 4);
+  assert.equal(a.jointBase, f.jointBase);
+  assert.equal(b.jointBase, e.jointBase);
+  assert.notEqual(a.jointBase, b.jointBase);
+  assert.notEqual(c.jointBase, d.jointBase);
+  assert.notDeepEqual(a.skinBox, b.skinBox);
+  const weights = object => frame.data.slice((-object.jointBase - 2) * 12, (-object.jointBase - 2) * 12 + 2);
+  assert.deepEqual([...weights(a)], [0, 0]);
+  assert.deepEqual([...weights(b)], [1 / 32, -31 / 32]);
+  assert.deepEqual(weights(c), weights(d));
+  assert.equal(pack(poses).bytes, 0);
+});
+
+test('offset clocks agree bit for bit with the reduced fraction across starts, seeks and large common factors', () => {
+  const { read } = study();
+  const template = read('ensemble'), node = template.nodes[3];
+  const times = [core.zero, core.fraction(1n, 60n), core.fraction(17n, 24n), core.decimal(0.12500000000000003),
+    core.fraction(36000000000000001n, 72000000000000000n), core.fraction(9203731953692569n, 9007199254740993n)];
+  for (let i = 0; i < 32; i++) times.push(core.decimal((i * 0.61803398875 % 1) / 2));
+  const seconds = (t, start) => Math.min(1, Math.max(0, core.asNumber(core.sub(t, start))));
+  for (const shapingFrom of times) {
+    const scene = { ...template, nodes: [{ ...node, shapingFrom }] };
+    for (const t of times) {
+      const prop = core.sampleScene(scene, t).objects[0];
+      const raw = new Map(prop.morph.amounts);
+      const want = seconds(t, shapingFrom);
+      assert.equal(raw.get('turn'), 2 * want);
+      assert.equal(raw.get('slide'), want ? -want : 0);
+    }
+  }
+  const item = core.sampleScene({ ...template, nodes: [node] }, times[1]).objects[0];
+  assert.equal(item.mesh, item.mesh);
+  assert.deepEqual(Object.keys(item), ['id', 'mesh', 'shaped', 'position', 'yaw', 'scale']);
+  assert.equal(Object.hasOwn(item, 'morph'), true);
+  assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(item)), 'morph'), false);
+});
+
+test('adjacent shape channels can change grids, hold a single key and step at a shared knot', () => {
+  const { read } = study(), template = read('ensemble'), node = template.nodes[3];
+  const channels = [
+    { shape: 'slide', easing: 'linear', keys: [{ time: 0, amount: 0 }, { time: 0.5, amount: 1 }, { time: 1, amount: 0 }] },
+    { shape: 'turn', easing: 'step', keys: [{ time: 0.25, amount: -1 }, { time: 0.5, amount: 0 }, { time: 0.75, amount: 2 }] },
+    { shape: 'slide', easing: 'smooth', keys: [{ time: 0, amount: 2 }, { time: 0.75, amount: 0 }] },
+    { shape: 'turn', easing: 'cubic', keys: [{ time: 0.5, amount: 0.25 }] },
+  ];
+  for (const region of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
+    const shaping = region.map(i => channels[i]);
+    const scene = { ...template, nodes: [{ ...node, shaping }] };
+    for (const tick of [16, 7, 8, 9, 0, 1, 4, 12, 11, 13, 24]) {
+      const prop = core.sampleScene(scene, core.fraction(BigInt(tick), 16n)).objects[0];
+      const expected = shaping.map(track => [track.shape, core.shapeAmount(track, tick / 16)]);
+      assert.deepEqual(prop.morph.amounts, expected);
+      const step = prop.morph.amounts.find(([name]) => name === 'turn');
+      if (region.includes(1)) assert.equal(step[1], tick < 8 ? -1 : tick < 12 ? 0 : 2);
+    }
+  }
+});

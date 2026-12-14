@@ -89,21 +89,22 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
   }
 
   // Keyed shape amounts: a track is { shape, keys: [{ time (seconds), amount }], easing }, held before its first key and after its last.
-  const stretch = ({ keys }, seconds, later) => {
+  function segment(keys, seconds, later, hint) {
+    if (hint > 0 && hint < keys.length && keys[hint - 1].time <= seconds && seconds < keys[hint].time) return hint;
     let next = 0, end = keys.length;
     while (next < end) {
       const index = (next + end) >> 1;
       if (later ? keys[index].time > seconds : keys[index].time >= seconds) end = index;
       else next = index + 1;
     }
-    return next === 0 || next === keys.length ? undefined : [keys[next - 1], keys[next]];
-  };
+    return next;
+  }
 
-  function shapeAmount(track, seconds, bounded = true) {
+  function shapeAmount(track, seconds, bounded = true, next = segment(track.keys, seconds, true)) {
     const { keys, easing } = track;
-    if (seconds <= keys[0].time) return keys[0].amount;
-    if (seconds >= keys.at(-1).time) return keys.at(-1).amount;
-    const [before, after] = stretch(track, seconds, true);
+    if (!next) return keys[0].amount;
+    if (next === keys.length) return keys[next - 1].amount;
+    const before = keys[next - 1], after = keys[next];
     if (easing === 'step') return before.amount;
     const span = after.time - before.time;
     const t = (seconds - before.time) / span;
@@ -116,11 +117,24 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     return bounded ? Math.min(2, Math.max(-1, result)) : result;
   }
 
+  // Imported channels frequently share one timeline. Test the previous
+  // interval against each channel's own keys, even at a step or a hold.
+  function sampleShapes(tracks, seconds) {
+    const amounts = new Array(tracks.length);
+    let next = 0;
+    for (let i = 0; i < tracks.length; i++) {
+      const track = tracks[i];
+      next = segment(track.keys, seconds, true, next);
+      amounts[i] = [track.shape, shapeAmount(track, seconds, true, next)];
+    }
+    return amounts;
+  }
+
   // The rate of change per second just before (`later` false) or just after a time.
   function shapeSlope(track, seconds, later) {
-    const between = stretch(track, seconds, later);
-    if (!between) return 0;
-    const [before, after] = between;
+    const next = segment(track.keys, seconds, later);
+    if (!next || next === track.keys.length) return 0;
+    const before = track.keys[next - 1], after = track.keys[next];
     const rate = (after.amount - before.amount) / (after.time - before.time);
     if (track.easing === 'step') return 0;
     if (track.easing === 'linear') return rate;
@@ -229,12 +243,18 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
   // A GLB timeline exports the rest mesh and the scalar channels.
   // A live scene also offers exact geometry on demand, for software
   // rendering, reflections, collision queries and frozen frames.
+  const baked = new WeakMap();
+  const geometry = { get() {
+    let result = baked.get(this);
+    if (!result) {
+      result = shapedMesh(this.rest, this.amounts);
+      baked.set(this, result);
+    }
+    return result;
+  } };
   function shapeFrame(rest, amounts, keyed, animated) {
     const frame = { rest, amounts, ...(keyed && { keyed }) };
-    if (!animated) {
-      let mesh;
-      Object.defineProperty(frame, 'mesh', { get: () => mesh ??= shapedMesh(rest, amounts) });
-    }
+    if (!animated) Object.defineProperty(frame, 'mesh', geometry);
     return frame;
   }
 
@@ -295,6 +315,6 @@ export function createShapeMotion({ asNumber, compare, fault, clipLimit = 16, ac
     }));
   }
 
-  return { shapeClip, loopClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
+  return { shapeClip, loopClip, allShapes, sampleShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets };
 }

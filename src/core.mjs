@@ -39,12 +39,20 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const fieldTools = tools.createFields?.();
   let coordinateTools;
 
+  function gcd(a, b) {
+    if (a < 0n) a = -a;
+    while (b !== 0n) {
+      const r = a % b;
+      a = b;
+      b = r;
+    }
+    return a;
+  }
+
   function fraction(n, d = 1n) {
     if (d === 0n) fault('RG301', 'Division by zero.');
     if (d < 0n) [n, d] = [-n, -d];
-    let a = n < 0n ? -n : n;
-    let b = d;
-    while (b !== 0n) [a, b] = [b, a % b];
+    const a = gcd(n, d);
     return { n: n / a, d: d / a };
   }
 
@@ -517,7 +525,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return true;
   }
   const played = new WeakMap();
-  const { shapeClip, loopClip, allShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
+  const { shapeClip, loopClip, allShapes, sampleShapes, shapeAmount, shapeSlope, shapeTrack, shapeBase, morphPart, shapeFrame, morphNormals,
     checkShapeCount, mergeShapes, transformShapes, shapeOffsets } = tools.createShapeMotion?.({
     asNumber, compare, fault, clipLimit, actorAt, weights, partPolygons, solid, triangleCount, createGraphics: tools.createGraphics,
   }) ?? { shapeClip: () => undefined, allShapes: () => undefined, mergeShapes: parts => parts };
@@ -529,12 +537,27 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const phase = seconds % duration;
     return Math.min(phase, duration - phase) <= Number.EPSILON * seconds * 2 ? 0 : phase;
   }
+  // t and from are reduced fractions. After cancelling the common
+  // denominator in the cross products, any remaining common factor
+  // divides that same small gcd. Preserve exactly the binary64 result
+  // of asNumber(sub(t, from)), even for long decimal start offsets.
+  function secondsSince(t, from) {
+    if (!from?.n) return asNumber(t);
+    const g = gcd(from.d, t.d);
+    let n = t.n * from.d - from.n * t.d, d = from.d * t.d;
+    if (g > 1n) {
+      const divisor = g * gcd(n / g, g);
+      n /= divisor;
+      d /= divisor;
+    }
+    return Number(n) / Number(d);
+  }
   function playClock(mesh, { clip: name, from }, time) {
     const curves = shapeClip(mesh, name);
     const clip = curves?.joint ?? mesh[0].skin.clips.find(entry => entry.name === name);
-    const seconds = clipPhase(asNumber(sub(time, from)), clip.duration, clip.loop);
+    const seconds = clipPhase(secondsSince(time, from), clip.duration, clip.loop);
     if (!curves) return { clip, seconds };
-    return { clip, seconds, amounts: curves.tracks.map(track => [track.shape, shapeAmount(track, seconds)]) };
+    return { clip, seconds, amounts: sampleShapes(curves.tracks, seconds) };
   }
   function playbackPose(mesh, action, time) {
     const current = playClock(mesh, action, time);
@@ -706,6 +729,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // WebGL draws a rigid mesh in its original coordinates, including normals. Software,
   // inspection and the replay digest can still request the fully posed geometry.
+  const morphMesh = { enumerable: true, configurable: true, get() { return this.morph.mesh; } };
   const actorMesh = { enumerable: true, get() { return playedMesh(this.actor.rest, this.actor); } };
   function posedObject(object, turns, seconds, actor) {
     // Keep the live channels off the serialized picture. The software renderer
@@ -725,7 +749,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (actor) {
         Object.defineProperty(object, 'mesh', actorMesh);
       } else if (morph) {
-        Object.defineProperty(object, 'mesh', { enumerable: true, get: () => morph.mesh });
+        Object.defineProperty(object, 'mesh', morphMesh);
       } else if (object.waved) {
         let result;
         Object.defineProperty(object, 'mesh', { enumerable: true, get: () => result ??= wavedMesh(object.waved, object.wave) });
@@ -807,6 +831,18 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   const visibleObject = (selection, id) => !selection ||
     (!selection.only || selection.only.has(id)) && !selection.hidden?.has(id);
   // `world` receives every node's world pose, including groups. Choose levels of detail against `view`.
+  // Add the accessor directly. Replacing a mesh data property with
+  // an accessor on every instance moves live objects off the fast path.
+  function shapeObject(id, shaped, position, yaw, scale) {
+    const object = { id };
+    Object.defineProperty(object, 'mesh', morphMesh);
+    object.shaped = shaped;
+    object.position = position;
+    object.yaw = yaw;
+    object.scale = scale;
+    Object.defineProperty(object, 'morph', { value: shaped });
+    return object;
+  }
   function sampleScene(scene, time, world = new Map(), view = scene.view, posesOnly = false, animated = false, legacy = false, selection) {
     const objects = [];
     for (const node of scene.nodes) {
@@ -856,9 +892,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // moves its children, the camera, the lens and any lagged aim.
       if (posesOnly || !visibleObject(selection, node.id)) continue;
       const playback = node.play && playbackPose(node.mesh, node.play, time);
-      const elapsed = node.shaping && asNumber(sub(time, node.shapingFrom ?? zero));
+      const elapsed = node.shaping && secondsSince(time, node.shapingFrom);
       const phase = node.shapePeriod ? clipPhase(elapsed, node.shapePeriod, true) : elapsed;
-      const keyed = node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, phase)]);
+      const keyed = node.shaping && sampleShapes(node.shaping, phase);
       const amounts = allShapes(playback, keyed);
       const shaped = amounts && shapeFrame(node.mesh, amounts, playback && keyed, animated);
       let mesh = node.mesh;
@@ -875,6 +911,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       const { tilt, position, yaw, scale } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
+      if (shaped && !animated && !actor && !turns && !node.rig && !mesh.some(part => part.mirror?.drift)) {
+        objects.push(shapeObject(node.id, shaped, position, yaw, scale));
+        continue;
+      }
       // Store the full-resolution source before applying rotations.
       if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.mesh;
