@@ -49,6 +49,8 @@ Use `scoreAt` on one 3D shot, a stage take or an edit. On a composite, the sourc
 
 The mixer samples world transforms at 120 Hz on the edited clock and interpolates gain and balance for each PCM sample. At a cut the old level holds until the cut, then glides to the new one within 1/120 s. Fades, automation, trims and stem routing work as for `score`. The 131,072-key tracking budget covers all moving cues, including endpoints and cut boundaries.
 
+Hear this in [Counterlight](examples/counterlight/). The bird has its own `flight` stem, while harp, strings and echo keep separate faders.
+
 ## Export and verify
 
 ```sh

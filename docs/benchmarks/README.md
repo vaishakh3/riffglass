@@ -836,3 +836,9 @@ The reference is stock Three.js r187 WebGLRenderer and GLTFLoader reading the ex
 Values are rounded up. The largest browser-to-software mean error was 0.228/255. Every coated picture differed from its own bare control by at least 1.15/255, so the agreement includes a visible change in the material. These results measure color fidelity for a uniform film in direct light. They do not establish speed or performance on physical GPUs.
 
 The raster approximation evaluates the film at the viewing angle, then recovers a normal-incidence color for sky and panel lookups. The path tracer evaluates the angle between the eye ray and the actual microfacet normal and accounts for the incoming and outgoing diffuse light. Separate tests check [reciprocity and partial coverage](../../test/iridescence.test.mjs) and [sampled power against solid-angle integration](../../test/path-sampling.test.mjs).
+
+## Counterlight motion
+
+Run `npm run benchmark:counterlight` with Playwright Chromium installed or set `RIFFGLASS_CHROME`. The [source](../../benchmarks/counterlight.mjs) validates both [Counterlight](../examples/counterlight/) models with Khronos and opens the textured GLBs with Three.js r187 `GLTFLoader`. It checks triangle indices, joints and vertex counts, then compares `AnimationMixer` against the model-space skin matrices sampled from the film. The camera and the bird's placement in the shot are excluded.
+
+The [linear export](counterlight-linear.json) checks the 300 ms loop at 160 Hz, including its closing pose. These 49 times include all 13 authored keys and three intermediate samples per interval. The largest Euclidean position difference across 2,195,004 samples was 0.8692 mm. The largest difference at the authored keys alone was below 0.00109 mm. The discrepancy comes from interpolating several angles linearly in the source and quaternions along short arcs in glTF. The static 9,091-vertex hibiscus stayed within 0.01155 mm after position quantization.
