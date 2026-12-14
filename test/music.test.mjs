@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mixWav } from '../src/artifacts.mjs';
 import { compile } from '../src/compiler.mjs';
+import { bakeGameSounds, capturedGameAudio, decodeGameAudio } from '../src/game-audio.mjs';
 import { core, loadProject } from '../src/project.mjs';
 
 const cli = fileURLToPath(new URL('../bin/riffglass.mjs', import.meta.url));
@@ -251,4 +252,29 @@ test('loops each layer in the browser at the phase its start tick gives, and res
   } finally {
     await browser.close();
   }
+});
+
+test('a four-part 16-second score fits alongside effects without raising the imported PCM limit', () => {
+  const score = { samples: 16 * 48_000, made: { kind: 'test' } };
+  const effect = { samples: 5 * 48_000 };
+  function bake(...sounds) {
+    const recipes = new Map();
+    const declarations = sounds.map((_, id) => [String(id), { kind: 'sound' }]);
+    const evaluator = { evaluate: id => sounds[id] };
+    const packed = bakeGameSounds(declarations, evaluator, { soundRecipe: value => value }, recipes);
+    return { packed, recipes };
+  }
+  const layers = Array(4).fill(score);
+  const imported = Array(4).fill(effect);
+  const { packed, recipes } = bake(...layers, ...imported);
+  assert.equal(recipes.size, 4);
+  assert.equal(packed.length, 8);
+  assert.throws(() => bake(...imported, effect), { code: 'RG425', message: /4 MiB/ });
+  assert.throws(() => bake(...layers, score, score), { code: 'RG425', message: /16 MiB/ });
+  const sound = { samples: score.samples, pcm: Buffer.alloc(score.samples * 4).toString('base64') };
+  const audio = capturedGameAudio(layers.map((_, id) => [String(id), sound]), [], []);
+  const invalid = message => { throw new Error(message); };
+  assert.equal(decodeGameAudio(audio, 1, invalid).sounds.size, 4);
+  audio.sounds.push(['4', sound], ['5', sound]);
+  assert.throws(() => decodeGameAudio(audio, 1, invalid), /sound size/);
 });

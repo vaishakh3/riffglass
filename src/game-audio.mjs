@@ -3,20 +3,24 @@ import { Diagnostic } from './diagnostic.mjs';
 import { synthesizeSound } from './web-audio.mjs';
 
 const profile = 'riffglass.game-audio/1';
-const soundBytes = 4 * 1024 * 1024;
+const importedBytes = 4 * 1024 * 1024;
+const soundBytes = 16 * 1024 * 1024;
 const maxSounds = 64;
 export const maxRecordedCues = 4096;
 
 // `recipes`, when given, collects what a page needs to synthesize each sound itself.
 export function bakeGameSounds(declarations, evaluator, core, recipes) {
   const sounds = [];
-  let bytes = 0;
+  let bytes = 0, imported = 0;
   for (const [id, declaration] of declarations) {
     if (declaration.kind !== 'sound') continue;
     const sound = evaluator.evaluate(id);
     const { samples, made } = core.soundRecipe(sound);
     if (sounds.length >= maxSounds || (bytes += samples * 4) > soundBytes) {
-      throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 4 MiB of stereo PCM.', declaration.loc);
+      throw new Diagnostic('RG425', 'A game can package up to 64 sounds and 16 MiB of decoded stereo PCM.', declaration.loc);
+    }
+    if (!made && (imported += samples * 4) > importedBytes) {
+      throw new Diagnostic('RG425', 'Imported sounds can use up to 4 MiB of stereo PCM. Use shorter files or synthesize layers in the game.', declaration.loc);
     }
     if (made) recipes?.set(id, { samples, made });
     // Pages embed the recipe. A take or an imported sound actually needs PCM.
