@@ -107,7 +107,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
         const { id, shaped, waved, position, yaw, scale, rig, turns } = object;
         // Store the rest mesh once. Each tick holds its active channels.
         const actor = bakeActors ? undefined : object.actor;
-        const mesh = actor?.rest ?? shaped?.rest ?? waved ?? object.full ?? object.mesh;
+        const mesh = actor?.full ?? actor?.rest ?? shaped?.rest ?? waved ?? object.full ?? object.mesh;
         if (!objectRigs.has(id)) {
           objectRigs.set(id, rig);
           if (rig) {

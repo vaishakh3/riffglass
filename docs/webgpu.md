@@ -53,6 +53,8 @@ Both WebGPU and WebGL2 skin meshes from [`object3d(...).playing(...)`](examples/
 
 The packed buffer uses 48 bytes per joint, at most 3 MiB for 256 different poses with 256 joints each. The renderer uploads the range from the first changed joint through the last. The frame counters `actors`, `jointPoses`, `joints`, `jointBytes` and `geometryBytes` distinguish a moving pose from a mesh upload. Software, path tracing and mesh exports can request the actual bent triangles. A character that is itself a reflecting surface also uses CPU deformation to find the shape of the surface.
 
+A skinned mesh with a single paint can keep the tint and material settings once per mesh. Its compact position, normal, UV, joint and weight attributes use 52 bytes per vertex with 8-bit joint indices, four float32 weights and no explicit tangents. A distant [detail level](scenes.md) can reuse the main character's motion on fewer vertices. See the [72-character comparison](benchmarks/README.md#animating-72-mantas-on-the-gpu) for frame times, first draws and picture errors.
+
 In the [animated stage test](../test/skin-stage.test.mjs), three sleeves with two clip times took one color draw together. The floor took one more. The first six joints used 288 bytes. The next frame uploaded 240 joint bytes and zero geometry bytes. Repeating that frame required neither upload and reused the sun and spot maps. At 194 × 146 on Chromium 159 with SwiftShader, single-sample frames differed from software by at most 0.332/255 in mean RGB across interactive and offline captures. A four-weight fixture crosses WebGL's 256-joint row boundary and repeats the comparison after a buffer resize.
 
 ### Simulating water

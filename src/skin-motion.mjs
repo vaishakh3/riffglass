@@ -3,7 +3,8 @@
 // Do none of this work when recording a tick or inspecting a camera.
 export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sampleMotion, jointTransforms, rigTransforms, triangleCount }) {
   let graphics;
-  const surfaces = new WeakMap(), poses = new WeakMap();
+  const surfaces = new WeakMap(), poses = new WeakMap(), clips = new WeakMap();
+  let nextClip = 0;
   function prepare(mesh) {
     if (surfaces.has(mesh)) return surfaces.get(mesh);
     graphics ??= createGraphics();
@@ -69,7 +70,10 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
   function sample(rest, clip, seconds) {
     if (!poses.has(rest)) poses.set(rest, new Map());
     const cache = poses.get(rest);
-    const key = `${clip.name}:${seconds}`;
+    // Characters may reuse the same distant surface while playing
+    // different source motions that happen to share a clip name.
+    if (!clips.has(clip)) clips.set(clip, ++nextClip);
+    const key = `${clips.get(clip)}:${seconds}`;
     if (cache.has(key)) return cache.get(key);
     // Poses retain at most 65,536 posed triangles per character (or one
     // larger pose). The shared rest mesh persists for the life of the asset.
@@ -89,10 +93,10 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, sa
     return value;
   }
 
-  return (rest, { clip, seconds }, from) => {
+  return (rest, { clip, seconds }, from, full) => {
     let result;
     // A reflecting surface needs its moved positions to build the lens grid.
-    return { rest, clip, seconds, from, mirror: rest.some(part => part.mirror), get pose() { return result ??= sample(rest, clip, seconds); } };
+    return { rest, full, clip, seconds, from, mirror: rest.some(part => part.mirror), get pose() { return result ??= sample(rest, clip, seconds); } };
   };
 }
 

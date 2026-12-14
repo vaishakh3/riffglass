@@ -412,6 +412,24 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
   // A playing object shows its skinned mesh bent at the scene time; equal times share one mesh so renderers can reuse it.
   const actorAt = tools.createSkinMotion?.({ createGraphics: tools.createGraphics, weights, skinPoint, solid,
     sampleMotion, jointTransforms, rigTransforms, triangleCount });
+  // A lower-detail skin reuses the full character's clip. Require the
+  // same ordered joint hierarchy and rest transforms, but allow different
+  // topology and vertex weights. Validate each immutable pair only once.
+  const compatibleSkins = new WeakMap();
+  function matchesSkin(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.joints.length !== b.joints.length || Boolean(a.rig) !== Boolean(b.rig)) return false;
+    if (compatibleSkins.get(a)?.has(b)) return true;
+    const same = (x, y) => x === y || (x && y && x.length === y.length && x.every((v, i) => v === y[i]));
+    for (let i = 0; i < a.joints.length; i++) {
+      const left = a.joints[i], right = b.joints[i];
+      if (left.name !== right.name || left.parent !== right.parent || !same(left.at, right.at)) return false;
+      if (a.rig) for (const key of ['rest', 'before', 'inverse']) if (!same(a.rig[key][i], b.rig[key][i])) return false;
+    }
+    if (!compatibleSkins.has(a)) compatibleSkins.set(a, new WeakSet());
+    compatibleSkins.get(a).add(b);
+    return true;
+  }
   const played = new WeakMap();
   function playbackPose(mesh, { clip: name, from }, time) {
     const clip = mesh[0].skin.clips.find(entry => entry.name === name);
@@ -638,6 +656,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     // Keep the live channels off the serialized picture. The software renderer
     // (or an older replay digest) can still request the exact triangle mesh.
     if (actor) Object.defineProperty(object, 'actor', { value: actor });
+    if (actor?.full) {
+      let high;
+      Object.defineProperty(object, 'full', { enumerable: true, get() {
+        return high ??= actorAt(actor.full, actor, actor.from).pose.mesh;
+      } });
+    }
     if (!turns) {
       // Offline WebGL steps this mesh in its own page from the shared rest pose.
       // A recording or a camera query also needs only the rest pose and time.
@@ -653,7 +677,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     let baked;
     const original = object.mesh;
     const source = actor ? () => baked ??= playedMesh(original, actor) : () => original;
-    if (actor && object.full) Object.defineProperty(object, 'full', { enumerable: true, get: source });
+    if (actor && !actor.full && object.full) Object.defineProperty(object, 'full', { enumerable: true, get: source });
     if (!original.some(part => part.mirror)) {
       const { tumble, lean, tilt } = turns;
       let spin = tumble && localTurn(tumble[0] * seconds, tumble[1] * seconds);
@@ -771,14 +795,17 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (posesOnly) continue;
       const amounts = !node.play && node.shaping && node.shaping.map(track => [track.shape, shapeAmount(track, asNumber(sub(time, node.shapingFrom ?? zero)))]);
       const playback = node.play && playbackPose(node.mesh, node.play, time);
-      const actor = playback && !animated && (legacy ? { rest: node.mesh, ...playback } : actorAt(node.mesh, playback, node.play.from));
       let mesh = !animated && amounts ? shapedMesh(node.mesh, amounts) : node.mesh;
       const waved = mesh === node.mesh && !node.detail && mesh.some(part => part.waves);
-      if (node.detail && view.mode === 'perspective') {
+      // Keep animated GLB topology stable over camera moves. A single
+      // frame can still freeze the mesh chosen by its own camera.
+      if (node.detail && !(animated && playback) && view.mode === 'perspective') {
         // An object twice the size reads as one at half the distance.
         const distance = Math.hypot(...pose.position.map((value, axis) => value - view.eye[axis])) / pose.scale;
         for (const level of node.detail) if (distance >= level.beyond) mesh = level.mesh;
       }
+      const actor = playback && !animated && (legacy && mesh === node.mesh ? { rest: mesh, ...playback }
+        : actorAt(mesh, playback, node.play.from, mesh === node.mesh ? undefined : node.mesh));
       const { tilt, ...placement } = pose;
       const turns = (tilt || node.tumble || lean) && { ...(tilt && { tilt }),
         ...(node.tumble && { tumble: [node.tumble.pitch, node.tumble.roll] }), ...(lean && { lean }) };
@@ -2904,14 +2931,21 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           }
           const clips = target.mesh?.[0]?.skin?.clips;
           if (!clips) fault('RG308', 'playing() needs an object whose mesh was made by skinned() or has a clip from withShapeClip().', node.loc);
-          if (target.detail) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
           if (!clips.some(clip => clip.name === a)) fault('RG430', `This mesh has no clip named ${a}. ${clips.length ? `It has ${clips.map(clip => clip.name).join(', ')}.` : 'It has no clips.'}`, node.loc);
-          if (target.mesh.some(part => triangleCount([part]) > 4096)) fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
+          if (target.mesh.some(part => triangleCount([part]) > 4096) ||
+              target.detail?.some(level => level.mesh.some(part => triangleCount([part]) > 4096))) {
+            fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
+          }
           return { ...target, play: { clip: a, from: b || zero } };
         }
         case 'withDetail': {
           if (!target.mesh) fault('RG308', 'withDetail() needs an object with a mesh, made by object3d().', node.loc);
-          if (target.mesh[0]?.skin || b[0]?.skin) fault('RG308', 'A skinned mesh cannot have levels of detail.', node.loc);
+          if (!matchesSkin(target.mesh[0]?.skin, b[0]?.skin)) {
+            fault('RG308', 'Skinned detail levels need the same ordered joints, parents and rest transforms as the main mesh.', node.loc);
+          }
+          if (target.play && b.some(part => triangleCount([part]) > 4096)) {
+            fault('RG302', 'A posed part can have up to 4,096 triangles.', node.loc);
+          }
           if (target.shaping) fault('RG308', 'An object with keyed shapes cannot have levels of detail.', node.loc);
           if (!Number.isFinite(a) || a <= 0 || a > 50_000) fault('RG308', 'A level of detail starts at a distance above 0m and at most 50,000m.', node.loc);
           const detail = [...target.detail ?? [], { beyond: a, mesh: b }];
@@ -3800,7 +3834,10 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const view = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
         const world = new Map();
         const tracked = clip.aim || clip.travel || clip.lens?.subject;
-        const sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly, animated);
+        // A travelling camera uses an eye offset. Resolve the world-space
+        // eye before picking the detail level, even for a stationary model.
+        const travelDetail = !cameraOnly && clip.travel && clip.scene.nodes.some(node => node.detail);
+        let sampled = (!cameraOnly || tracked) && sampleScene(clip.scene, sceneTime, world, view, cameraOnly || travelDetail, animated);
         const place = (name, back) => {
           if (!back.n) return world.get(name)?.position;
           const earlier = new Map();
@@ -3810,6 +3847,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         };
         const camera = aimed(view, clip, place, sceneTime);
         if (cameraOnly) return camera;
+        if (travelDetail) sampled = sampleScene(clip.scene, sceneTime, new Map(), camera, false, animated);
         return { ...sampled, view: camera, caption: clip.caption, ...(clip.tracing && { tracing: clip.tracing }) };
       }
       if (['footage', 'imageSequence', 'still'].includes(clip.kind)) {
