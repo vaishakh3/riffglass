@@ -136,7 +136,24 @@ export Sleeve to "sleeve.glb"
 
 Each `influence(joint, weight)` uses a scalar program of up to 96 instructions. Read `x`, `y` and `z` in metres at rest, relative to the mesh origin, or `u` and `v` in the primary layout before map repeats or transforms. Two face corners at the same position can have different weights across a UV seam. Match the values across a seam to avoid pulling a surface apart. A constant like `fieldValue(1)` attaches a piece to one joint.
 
-Specify each joint at most once. The compiler clamps each result to [0, 1]. Every corner must have a positive contribution. The four strongest survive, with ties resolved in skeleton order. Their weights are divided by their sum. This replaces the previous automatic or imported weights. The stored numbers travel with the mesh into a game take, a movie or an animated GLB. No weight program runs during a draw.
+Two parts can occupy the same position at a hinge and still move independently. Name them before merging, bind the body, then replace just the selected weights. `part` matches one complete key, including any namespace. An empty key selects the entire mesh. A missing nonempty key gives RG430.
+
+```riffglass
+const origin = point3(0m, 0m, 0m)
+const hinge = skeleton([joint("case", origin), joint("lid", origin, "case")])
+const lower = box(1m, 0.4m, 0.6m).at(0m, -0.2m, 0.3m).namedPart("base")
+const upper = box(1m, 0.1m, 0.6m).at(0m, 0.05m, 0.3m).namedPart("top")
+const opening = jointMotion(2s, [
+    jointKey(0s, "lid"), jointKey(1s, "lid", pitch = -95deg), jointKey(2s, "lid")
+])
+const Box = merge([lower, upper]).skinned(hinge)
+    .withWeights([influence("case", fieldValue(1))])
+    .withWeights([influence("lid", fieldValue(1))], part = "top")
+    .withClip("open", opening)
+export Box to "box.glb"
+```
+
+Specify each joint at most once. The compiler clamps each result to [0, 1]. Every selected corner must have a positive contribution. The four strongest survive, with ties resolved in skeleton order. Their weights are divided by their sum. Other parts keep their previous weights, including automatic and imported bindings. The stored numbers travel with the mesh into a game take, a movie or an animated GLB. No weight program runs during a draw.
 
 ## Shape an asset with fields
 

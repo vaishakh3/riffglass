@@ -2787,7 +2787,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         }
         case 'withWeights':
           coordinateTools ??= tools.createGraphics();
-          return tools.bindInfluences(target, a, fieldTools, coordinateTools, charge, fault, node.loc);
+          return tools.bindInfluences(target, a, fieldTools, coordinateTools, charge, fault, node.loc, b, weights);
         case 'withClip': {
           const skin = target[0].skin;
           if (!skin || target.some(part => part.skin !== skin)) fault('RG302', 'withClip() needs a mesh made by skinned().', node.loc);

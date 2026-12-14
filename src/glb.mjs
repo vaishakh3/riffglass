@@ -393,10 +393,14 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     let skins;
     let animations;
     if (skin) {
-      attributes.JOINTS_0 = accessor(joints, 'VEC4', 4, 5121, 34962);
+      // A small influence can disappear when packed. glTF requires
+      // the corresponding joint index to be zero in an unused slot.
+      const shares = quantization ? packedWeights(weighting) : weighting;
+      const indices = joints.map((joint, i) => shares[i] ? joint : 0);
+      attributes.JOINTS_0 = accessor(indices, 'VEC4', 4, 5121, 34962);
       attributes.WEIGHTS_0 = quantization ?
-        accessor(packedWeights(weighting), 'VEC4', 4, 5123, 34962, { normalized: true }) :
-        accessor(weighting, 'VEC4', 4, 5126, 34962);
+        accessor(shares, 'VEC4', 4, 5123, 34962, { normalized: true }) :
+        accessor(shares, 'VEC4', 4, 5126, 34962);
       // Nodes: the mesh, a holder for the root joints, then one node per joint in declared order.
       const at = new Map(skin.joints.map((joint, index) => [joint.name, index]));
       const children = parent => skin.joints.flatMap((joint, index) => joint.parent === parent ? [index + 2] : []);

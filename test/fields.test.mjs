@@ -244,6 +244,29 @@ export Demo to "demo.html"`;
   await checkMotion(await offline(t, text));
 });
 
+test('a standalone player can change just one part of a prepared skin', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 60000,
+}, async t => {
+  const text = `const origin = point3(0m, 0m, 0m)
+const arms = skeleton([joint("hold", origin), joint("bend", origin, "hold")])
+const turn = jointMotion(2s, [jointKey(0s, "bend"), jointKey(2s, "bend", roll = 90deg)])
+const x = fieldInput("x").smoothstep(-0.5, 0.5)
+input folded: Mesh = merge([
+    box(1m, 1m, 0.1m).uvRegion(0, 0, 0.5, 1).namedPart("leaf"),
+    box(0.1m, 1.1m, 0.12m).at(-0.5m, 0m, 0m).namedPart("post")
+]).skinned(arms).withClip("turn", turn)
+const panel = folded.withWeights([influence("hold", x.oneMinus()), influence("bend", x)], part = "leaf")
+record State(count: Int)
+system step(s: State, input: WorldInput) -> State { return State(s.count + 1) }
+fn draw(s: State) -> Scene3D {
+    return scene3d([object3d("panel", panel, origin).playing("turn")],
+        perspective(point3(0m, 0m, 3m), origin, 44deg)).lit(point3(1m, 2m, 3m))
+}
+game Demo { initial = State(0) step = step draw = draw tickRate = 12 }
+export Demo to "demo.html"`;
+  await checkMotion(await offline(t, text));
+});
+
 test('field code uses only checked instructions and keeps material values out of the shader key', () => {
   const copper = program('look', head), silver = program('look', head.replace('#c28046', '#73a6d4'));
   const solid = program('surface(colorField("#223344"))');

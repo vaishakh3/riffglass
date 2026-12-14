@@ -148,10 +148,13 @@ export function createSkinMotion({ createGraphics, weights, skinPoint, solid, cr
 
 // Evaluate painted weights only at bind time. A seam may assign different
 // weights on each side, so UV-dependent rules cache by corner as well.
-export function bindInfluences(mesh, influences, fields, graphics, charge, fault, loc) {
+export function bindInfluences(mesh, influences, fields, graphics, charge, fault, loc, partKey, distanceWeights) {
   const original = mesh[0]?.skin;
   if (!original || mesh.some(part => part.skin !== original)) {
     fault('RG302', 'withWeights() needs one skinned mesh.', loc);
+  }
+  if (partKey && !mesh.some(part => part.key === partKey)) {
+    fault('RG430', 'No mesh part named "' + partKey + '" in withWeights().', loc);
   }
   if (!influences.length || influences.length > original.joints.length) {
     fault('RG302', 'Specify at least one influence and at most one per joint.', loc);
@@ -187,7 +190,23 @@ export function bindInfluences(mesh, influences, fields, graphics, charge, fault
     byPoint.set(key, active);
     return active;
   };
+  // A take stores explicit weights for every corner once a skin is
+  // painted. Keep existing binds unchanged. On first use only, resolve
+  // the implicit distance weights of the pieces outside this selection.
+  const automatic = new Map();
+  const distance = point => {
+    const key = point.join();
+    if (!automatic.has(key)) {
+      charge(Math.ceil(original.joints.length ** 2 / 64), loc);
+      automatic.set(key, distanceWeights(original.joints, point, original.blend));
+    }
+    return automatic.get(key);
+  };
   return mesh.map(part => {
+    if (partKey && part.key !== partKey) {
+      const bind = part.bind ?? graphics.faces(part).map(face => face.points.map(distance));
+      return { ...part, skin, bind };
+    }
     const bind = graphics.faces(part, uv).map(face => face.points.map((p, i) =>
       weights(p, uv ? (face.primary ?? face.uvs)[i] : undefined)));
     return { ...part, skin, bind };

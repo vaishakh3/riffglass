@@ -243,7 +243,7 @@ const operations = {
   'ground-walk.mjs': ['walkOn'],
   'waves.mjs': ['waving', 'stepped', 'floating'],
   'skin-motion.mjs': ['playing', 'withWeights'],
-  'skeleton.mjs': ['skeleton', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
+  'skeleton.mjs': ['skeleton', 'withWeights', 'jointMotion', 'skinned', 'posed', 'withClip', 'withShapeClip', 'playing', 'motion', 'meshFile'],
   'bake.mjs': ['raised', 'occlusion', 'checker', 'stripes', 'bricks', 'noise', 'relief', 'ripples', 'sunlit'],
 };
 const physics = ['colliders', 'boxCollider', 'body', 'walker', 'rampColliders', 'meshColliders', 'collisionWorld'];

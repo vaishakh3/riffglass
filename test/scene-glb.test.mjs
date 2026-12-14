@@ -222,19 +222,24 @@ async function playback(root, bytes, first, last, tolerance = 0.00001) {
     scene.updateMatrixWorld(true);
     const expected = track.sample(core.fraction(BigInt(tick), 24n));
     for (const object of expected.objects) {
-      const node = scene.getObjectByName(object.id + '-skin') ??
+      const rootNode = scene.getObjectByName(object.id + '-skin') ??
         scene.getObjectByName(object.id + '-geometry') ?? scene.getObjectByName(object.id);
-      const { positions, groups: [{ indices }] } = meshBuffers(object.mesh);
-      assert.equal(node.geometry.index.count, indices.length, object.id);
+      const nodes = rootNode.isMesh ? [rootNode] : rootNode.children.filter(child => child.isMesh);
+      const { positions, groups } = meshBuffers(object.mesh);
+      assert.equal(nodes.length, groups.length, object.id);
       const yaw = object.yaw * Math.PI / 180;
       const offset = new Vector3(...object.position), up = new Vector3(0, 1, 0);
       const point = new Vector3(), actual = new Vector3();
-      for (let i = 0; i < indices.length; i++) {
-        point.fromArray(positions, indices[i] * 3).applyAxisAngle(up, yaw).multiplyScalar(object.scale).add(offset);
-        node.getVertexPosition(node.geometry.index.getX(i), actual).applyMatrix4(node.matrixWorld);
-        const distance = point.distanceTo(actual);
-        largest = Math.max(largest, distance);
-        if (!(distance < tolerance)) assert.fail(`${object.id} tick ${tick} corner ${i} differs by ${distance}m`);
+      for (const [group, { indices }] of groups.entries()) {
+        const node = nodes[group];
+        assert.equal(node.geometry.index.count, indices.length, object.id);
+        for (let i = 0; i < indices.length; i++) {
+          point.fromArray(positions, indices[i] * 3).applyAxisAngle(up, yaw).multiplyScalar(object.scale).add(offset);
+          node.getVertexPosition(node.geometry.index.getX(i), actual).applyMatrix4(node.matrixWorld);
+          const distance = point.distanceTo(actual);
+          largest = Math.max(largest, distance);
+          if (!(distance < tolerance)) assert.fail(`${object.id} group ${group} tick ${tick} corner ${i} differs by ${distance}m`);
+        }
       }
     }
   }
@@ -476,6 +481,34 @@ test('painted joints use the four strongest weights at rest and keep them in GLB
   }
 });
 
+test('named weight edits separate coincident panels and preserve automatic and painted neighbors', async t => {
+  const body = `merge([panel.namedPart("body"), panel.namedPart("wing/l"), panel.namedPart("wing/r")])
+    .skinned(pins).withClip("turn", turn)
+    .withWeights([influence("a", fieldValue(1))], part = "wing/l")
+    .withWeights([influence("d", fieldValue(1))], "wing/r")`;
+  const study = weightStudy.replace('panel.skinned(pins).withClip("turn", turn).withWeights(custom)', body);
+  const root = fixture(t, study);
+  const project = loadProject(root);
+  const mesh = project.plan(project.target('Weighted')).value;
+  const auto = core.prepareSkin(mesh.map(({ bind, ...part }) => part));
+  assert.deepEqual(mesh[0].bind, auto[0].bind);
+  for (const [index, joint] of [[1, 1], [2, 4]]) {
+    assert.equal(mesh[index].skin, mesh[0].skin);
+    for (const face of mesh[index].bind) for (const corner of face) assert.deepEqual(corner, [[joint, 1]]);
+  }
+  const movie = openProject(root).film('Test').animationGlb();
+  await valid(movie);
+  assert.ok(await playback(root, movie, 0, 24) < 1e-6);
+  writeFileSync(join(root, 'trial.json'), '{"commands":[{"ticks":24,"keys":[]}]}');
+  const result = capture(project, 'Demo', 'takes/wing.take', undefined, 'trial.json');
+  validateTake(JSON.parse(readFileSync(join(root, result.output))), result.output);
+  const review = openProject(root).film('Review').animationGlb();
+  assert.ok(await playback(root, review, 0, 24) < 1e-6);
+  writeFileSync(join(root, 'main.rg'), study.replace('part = "wing/l"', 'part = "wing"'));
+  const invalid = loadProject(root);
+  assert.throws(() => invalid.plan(invalid.target('Weighted')), { code: 'RG430', message: /No mesh part/ });
+});
+
 test('painted joints use primary UVs at texture seams and reject uncovered points and changing inputs', t => {
   const root = fixture(t, weightStudy);
   const evaluate = expression => {
@@ -534,4 +567,19 @@ test('quantization keeps rest coordinates and animated shape deltas in their ori
     }
   }
   assert.ok(await playback(root, bytes, 0, 24, 0.0001) < 0.0001);
+});
+
+test('quantizing a faint influence to zero clears its joint slot', async t => {
+  const source = weightStudy.replace('.withWeights(custom)',
+    '.withWeights([influence("a", fieldValue(1)), influence("d", fieldValue(0.000003))]).quantized()');
+  const root = fixture(t, source);
+  const project = loadProject(root);
+  const [part] = project.plan(project.target('Weighted')).value;
+  assert.equal(part.bind[0][0][1][0], 4);
+  assert.ok(part.bind[0][0][1][1] > 0);
+  const bytes = openProject(root).film('Test').animationGlb();
+  const doc = await valid(bytes);
+  const { WEIGHTS_0 } = doc.meshes[0].primitives[0].attributes;
+  assert.equal(doc.accessors[WEIGHTS_0].componentType, 5123);
+  assert.ok(await playback(root, bytes, 0, 24, 0.00001) < 0.00001);
 });
