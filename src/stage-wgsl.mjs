@@ -1,6 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
-export function stageWGSL({ textured, tangentData, channelData, skinned, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
+export function stageWGSL({ textured, tangentData, channelData, skinned, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
+  coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, veil = false, filtered = false, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   const prepare = skinned ? 'let v = deform(corner);' : 'let v = corner;';
   const common = `
@@ -22,16 +23,16 @@ struct Frame {
 struct Corner {
   @location(0) position: vec3f,
   @location(1) normal: vec3f,
-  @location(2) tint: vec3f,
+  ${compact ? '' : `@location(2) tint: vec3f,
   @location(3) surface: vec3f,
-  @location(4) glow: vec3f,
+  @location(4) glow: vec3f,`}
   ${textured ? '@location(5) uv: vec2f,' : ''}
   ${tangentData ? '@location(6) tangent: vec4f,' : ''}
   ${channelData ? '@location(7) normalSurface: vec4f, @location(8) glowShade: vec4f,' : ''}
   @location(9) origin: vec3f,
   @location(10) yawScale: vec3f,
   @location(11) spin: vec4f,
-  ${skinned ? '@location(12) joints: vec4f, @location(13) weights: vec4f, @location(14) base: f32,' : ''}
+  ${skinned ? `@location(12) joints: ${compact ? 'vec4u' : 'vec4f'}, @location(13) weights: vec4f, @location(14) base: f32,` : ''}
 }
 ${skinned ? `
 // Each mat3x4 holds three affine rows. A row vector on the left
@@ -44,9 +45,9 @@ fn direction(m: mat3x4f, source: vec3f) -> vec3f {
 fn deform(c: Corner) -> Corner {
   let j = vec4u(c.joints) + vec4u(u32(c.base) - 1u);
   var w = palette[j.x] * c.weights.x;
-  if (c.weights.y > 0.0) { w += palette[j.y] * c.weights.y; }
-  if (c.weights.z > 0.0) { w += palette[j.z] * c.weights.z; }
-  if (c.weights.w > 0.0) { w += palette[j.w] * c.weights.w; }
+  w += palette[j.y] * c.weights.y;
+  w += palette[j.z] * c.weights.z;
+  w += palette[j.w] * c.weights.w;
   var v = c;
   v.position = vec4f(c.position, 1.0) * w;
   v.normal = direction(w, c.normal);
@@ -136,13 +137,14 @@ ${veil ? `@fragment fn fs() -> @location(0) f32 { return surface.finish.z; }` : 
 @group(1) @binding(${1 + 2 * i}) var image${i}: texture_2d<f32>;
 @group(1) @binding(${2 + 2 * i}) var read${i}: sampler;` : '').join('');
   const sample = (i, uv) => isotropic
-    ? `textureSampleGrad(image${i}, read${i}, ${uv}, dpdx(${uv}), dpdy(${uv})).rgb`
+    ? `textureSample(image${i}, read${i}, ${uv}).rgb`
     : `texel(image${i}, read${i}, ${uv}, material.finish.x)`;
   const colorSample = (i, uv) => linearFilter ? sample(i, uv) : 'linear(' + sample(i, uv) + ')';
   const bindings = `
 struct Material {
   controls: vec4f, layoutUv: vec4f, finish: vec4f, extra: vec4f,
   values: array<vec4f, 24>, extinction: vec4f, pool: vec4f, glitter: vec4f,
+  ${compact ? 'paint: vec4f, glow: vec4f, tint: vec4f,' : ''}
 }
 @group(0) @binding(1) var brdf: texture_2d<f32>;
 @group(0) @binding(2) var smoothRead: sampler;
@@ -154,20 +156,22 @@ struct Material {
 ${mapped}
 ${field}
 `;
+  const casts = shadowed || localShadows;
+  const baseColor = compact ? (lit ? 'material.paint.xyz' : 'material.tint.xyz') : 'v.base.xyz';
+  const coords = slot => channelData ? `select(v.uv, v.${slot}, separate)` : 'v.uv';
   const varyings = `
 struct Varying {
   @builtin(position) projected: vec4f,
   @location(0) point: vec3f,
-  @location(1) @interpolate(perspective, centroid) covered: vec3f,
+  ${casts ? `@location(1) @interpolate(perspective, centroid) covered: vec3f,
+  @location(3) @interpolate(flat) axis: vec3f,` : ''}
   @location(2) normal: vec3f,
-  @location(3) @interpolate(flat) axis: vec3f,
-  @location(4) @interpolate(flat) base: vec4f,
+  ${compact ? '' : `@location(4) @interpolate(flat) base: vec4f,
   @location(5) @interpolate(flat) surface: vec3f,
-  @location(6) @interpolate(flat) glow: vec3f,
-  @location(7) uv: vec2f,
-  @location(8) tangent: vec4f,
-  @location(9) normalSurface: vec4f,
-  @location(10) glowShade: vec4f,
+  @location(6) @interpolate(flat) glow: vec3f,`}
+  ${textured ? '@location(7) uv: vec2f,' : ''}
+  ${tangentData ? '@location(8) tangent: vec4f,' : ''}
+  ${channelData ? '@location(9) normalSurface: vec4f, @location(10) glowShade: vec4f,' : ''}
   @location(11) depth: f32,
   ${glass ? '@location(12) @interpolate(flat) scale: f32,' : ''}
 }
@@ -368,7 +372,7 @@ fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f 
   let f = frame.fogRange;
   var amount = 0.0;
   var result = c;
-  if (frame.fog.w > 0.0) {
+  if (${fogged ? 'frame.fog.w > 0.0' : 'false'}) {
     let through = f.x * depth;
     amount = 1.0 - exp(-through * through);
     if (f.y > 0.0) { amount = saturate((depth - f.x) / (f.y - f.x)); }
@@ -377,8 +381,8 @@ fn outputColor(c: vec3f, depth: f32${mirror ? ', beyond: vec3f' : ''}) -> vec4f 
     if (frame.fog.w == 2.0) { result = linear(mix(srgb(c), frame.fog.xyz, amount)); }
   }
   let exposed = result * frame.sky.w${mirror ? ' + beyond' : ''};
-  var code = ${raw ? 'exposed' : 'srgb(toneMap(exposed))'};
-  if (frame.fog.w == 3.0) { code = mix(code, ${raw ? 'linear(frame.fog.xyz)' : 'frame.fog.xyz'}, amount); }
+  var code = ${raw ? 'exposed' : toned ? 'srgb(toneMap(exposed))' : 'srgb(exposed)'};
+  if (${fogged ? 'frame.fog.w == 3.0' : 'false'}) { code = mix(code, ${raw ? 'linear(frame.fog.xyz)' : 'frame.fog.xyz'}, amount); }
   return vec4f(code, ${capture ? '1.0 - material.finish.z' : 'material.finish.y'});
 }
 `;
@@ -631,15 +635,14 @@ fn shadow(point: vec3f, n: vec3f) -> f32 {
   ${prepare}
   var o: Varying;
   o.point = placed(v);
-  o.covered = o.point;
   let n = rotate(v.spin, v.yawScale, v.normal);
   o.normal = n;
-  o.axis = n;
-  o.surface = v.surface;
+  ${casts ? 'o.covered = o.point; o.axis = n;' : ''}
+  ${compact ? '' : `o.surface = v.surface;
   o.glow = v.glow;
-  ${glass ? 'o.scale = v.yawScale.z;' : ''}
   o.base = vec4f(${lit ? 'select(linear(v.tint), v.glow, v.surface.x < 0.0)' : 'v.tint'},
-    0.48 + 0.48 * max(0.0, dot(n, vec3f(-0.34, 0.78, 0.49))));
+    0.48 + 0.48 * max(0.0, dot(n, vec3f(-0.34, 0.78, 0.49))));`}
+  ${glass ? 'o.scale = v.yawScale.z;' : ''}
   ${textured ? 'o.uv = v.uv * material.layoutUv.xy;' : ''}
   ${tangentData ? 'o.tangent = vec4f(rotate(v.spin, v.yawScale, v.tangent.xyz), v.tangent.w);' : ''}
   ${channelData ? 'o.normalSurface = v.normalSurface; o.glowShade = v.glowShade;' : ''}
@@ -677,10 +680,10 @@ fn mappedNormal(v: Varying, n: vec3f, uv: vec2f, relief: vec3f) -> vec3f {
   let dv = dpdy(uv);
   var tangent = cross(dy, n) * du.x + cross(n, dx) * dv.x;
   var other = -cross(dy, n) * du.y - cross(n, dx) * dv.y;
-  if (dot(v.tangent.xyz, v.tangent.xyz) > 0.0) {
+  ${tangentData ? `if (dot(v.tangent.xyz, v.tangent.xyz) > 0.0) {
     tangent = v.tangent.xyz - n * dot(n, v.tangent.xyz);
     other = cross(n, tangent) * sign(v.tangent.w);
-  }
+  }` : ''}
   let size = max(dot(tangent, tangent), dot(other, other));
   if (size < 1e-16) { return n; }
   let bump = relief * 2.0 - 1.0;
@@ -723,27 +726,27 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
 @fragment fn fs(v: Varying) -> @location(0) vec4f {
   let tex = ${paint ? colorSample(0, 'v.uv') : 'vec3f(1.0)'};
   if (!${lit}) {
-    let color = ${paint ? 'srgb(linear(v.base.xyz) * tex)' : 'v.base.xyz'};
-    ${faceted ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
+    let color = ${paint ? 'srgb(linear(' + baseColor + ') * tex)' : baseColor};
+    ${faceted && !compact ? 'let flatLight = v.base.w;' : `let face = normalize(cross(dpdy(v.point), dpdx(v.point)));
     let flatLight = 0.48 + 0.48 * max(0.0, dot(face, vec3f(-0.34, 0.78, 0.49)));`}
     return vec4f(color * flatLight, material.finish.y);
   }
   let axis = normalize(v.normal);
   let toEye = select(-frame.forward.xyz, normalize(frame.eye.xyz - v.point), frame.eye.w > 0.0);
-  var albedo = v.base.xyz * tex;
-  var factors = v.surface.xy;
-  var emission = v.glow;
+  var albedo = ${baseColor} * tex;
+  var factors = ${compact ? 'vec2f(material.paint.w, material.glow.w)' : 'v.surface.xy'};
+  var emission = ${compact ? 'material.glow.rgb' : 'v.glow'};
   ${field ? `let shading = fieldAt(u32(material.controls.z), v.uv, v.point, axis, dot(axis, toEye), frame.up.w, factors, emission, material.values);
   albedo *= shading.color;
   factors = shading.factors;
   emission = shading.emission;` : ''}
   let separate = material.layoutUv.w > 0.0;
-  ${normals && !drift ? `let normalUv = select(v.uv, v.normalSurface.xy, separate);
+  ${normals && !drift ? `let normalUv = ${coords('normalSurface.xy')};
   let relief = ${sample(1, 'normalUv * material.layoutUv.z')};
   let n = mappedNormal(v, axis, normalUv, relief);` : 'let n = axis;'}
-  ${surface ? 'factors *= ' + sample(2, 'select(v.uv, v.normalSurface.zw, separate)') + '.bg;' : ''}
-  ${glow ? 'emission *= ' + colorSample(3, 'select(v.uv, v.glowShade.xy, separate)') + ';' : ''}
-  let seen = ${shade ? sample(4, 'select(v.uv, v.glowShade.zw, separate)') + '.r' : '1.0'};
+  ${surface ? 'factors *= ' + sample(2, coords('normalSurface.zw')) + '.bg;' : ''}
+  ${glow ? 'emission *= ' + colorSample(3, coords('glowShade.xy')) + ';' : ''}
+  let seen = ${shade ? sample(4, coords('glowShade.zw')) + '.r' : '1.0'};
   ${mirror ? `let beyond = throughWater(v, n, toEye);
   albedo *= 1.0 - beyond.a;` : ''}
   ${drift ? 'let moving = drifted(v, axis, toEye, albedo);' : ''}
@@ -751,7 +754,7 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   let toSun = frame.toSun.xyz;
   let facing = dot(n, toSun);
   let outer = dot(axis, toSun);
-  let coat = material.controls.x;
+  let coat = ${coated ? 'material.controls.x' : '0.0'};
   var sunlit = 1.0;
   let toView = transpose(mat3x3f(frame.right.xyz, frame.up.xyz, frame.forward.xyz));
   let d = max(abs(toView * dpdx(axis)), abs(toView * dpdy(axis)));
@@ -765,19 +768,19 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
   }` : ''}
   ${clip}
   ${capture === 'below' ? 'sunlit *= lensLight(v.point, toSun);' : ''}
-  let isMatte = ${matte ? 'true' : 'v.surface.x < 0.0'};
+  let isMatte = ${compact ? 'false' : matte ? 'true' : 'v.surface.x < 0.0'};
   let view = max(1e-4, dot(n, toEye));
   let coatView = max(1e-4, dot(axis, toEye));
   let rough = min(1.0, max(factors.y, 0.045) + curve);
   let coatRough = min(1.0, max(material.controls.y, 0.045) + curve);
-  let metal = factors.x;
+  let metal = ${dielectricOnly ? '0.0' : 'factors.x'};
   ${glass ? `let ior = material.extra.y;
   let ratio = (ior - 1.0) / (ior + 1.0);
   let dielectric = ratio * ratio;
   let optical = material.extra.x;
   let transmitted = transmit(v, n, toEye, factors.y) * albedo * optical * (1.0 - metal) *
     (1.0 - coat * (0.04 + 0.96 * pow(max(0.0, 1.0 - coatView), 5.0)));` : 'let dielectric = 0.04; let optical = 0.0;'}
-  let base = mix(vec3f(dielectric), albedo, metal);
+  let base = ${dielectricOnly ? 'vec3f(dielectric)' : 'mix(vec3f(dielectric), albedo, metal)'};
   let dull = albedo * (1.0 - metal) * (1.0 - optical);
   var regain = vec3f(1.0);
   var result = vec3f(0.0);
@@ -788,14 +791,15 @@ fn attending(lamp: Lamp, toward: vec3f, distance: f32) -> f32 {
     let fit = reflectance(rough, view);
     regain = 1.0 + base * (1.0 / (fit.x + fit.y) - 1.0);
     let lost = 1.0 - fit.x - fit.y;
-    let start = vec4f(albedo, dielectric);
+    let start = ${dielectricOnly ? 'dielectric' : 'vec4f(albedo, dielectric)'};
     let once = start * fit.x + fit.y;
     let mean = start + (1.0 - start) / 21.0;
     let bounced = once + once * mean / (1.0 - lost * mean) * lost;
     var shine = environment(reflect(-toEye, n), n, rough) * seen;
     ${mirror && !drift ? `let held = reflected(v, n);
     shine = mix(shine, held.rgb * (seen / frame.sky.w), held.a);` : ''}
-    result = dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine + emission;
+    result = ${dielectricOnly ? 'dull * (1.0 - bounced) * diffuse + bounced * shine' :
+      'dull * (1.0 - bounced.a) * diffuse + mix(bounced.aaa, bounced.rgb, metal) * shine'} + emission;
     if (facing > 0.0) { result += direct(n, toEye, toSun, facing, view, rough, dull, base, regain) * frame.sun.rgb * (facing * sunlit); }
     if (coat > 0.0) {
       let fitted = reflectance(coatRough, coatView);

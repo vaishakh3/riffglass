@@ -224,3 +224,31 @@ test('indexed motion tracks preserve interleaved keys, exact hits, seeks and joi
     }
   }
 });
+
+test('single material vertices retain float weights, independent UVs and joints at both byte boundaries', () => {
+  for (const extras of [0, 2, 6, 10, 14]) {
+    const stride = 23 + extras;
+    const vertices = Float32Array.from({ length: stride * 3 }, (_, i) => (i + 1) / (stride * 3));
+    for (let i = 0; i < 3; i++) {
+      const end = (i + 1) * stride;
+      vertices.copyWithin(i * stride + 6, 6, 15);
+      vertices.set([0, 255, 64, 128, 0.37, 0.31, 0.19, 0.13], end - 8);
+    }
+    const data = { vertices, stride, skinned: true };
+    const compact = graphics.compactSkin(data);
+    assert.deepEqual(compact.paint.tint, vertices.slice(6, 9));
+    assert.deepEqual(compact.paint.surface, vertices.slice(9, 12));
+    assert.deepEqual(compact.paint.glow, vertices.slice(12, 15));
+    const { vertices: packed, stride: width } = compact;
+    assert.equal(width, stride - 12);
+    for (let i = 0; i < 3; i++) {
+      const at = i * width, src = i * stride;
+      assert.deepEqual(packed.slice(at, at + 6), vertices.slice(src, src + 6));
+      assert.deepEqual(packed.slice(at + 6, at + 6 + extras), vertices.slice(src + 15, src + 15 + extras));
+      assert.deepEqual([...new Uint8Array(packed.buffer, (at + width - 5) * 4, 4)], [0, 255, 64, 128]);
+      assert.deepEqual(packed.slice(at + width - 4, at + width), vertices.slice(src + stride - 4, src + stride));
+    }
+    vertices[stride + 10] = 1;
+    assert.equal(graphics.compactSkin(data), data);
+  }
+});

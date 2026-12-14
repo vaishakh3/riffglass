@@ -48,16 +48,18 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const skinPoseLayout = { arrayStride: 44, stepMode: 'instance',
     attributes: [...poseLayout.attributes, { shaderLocation: 14, offset: 40, format: 'float32' }] };
   function vertexLayout(data) {
-    const attributes = Array.from({ length: 5 }, (_, i) => ({ shaderLocation: i, offset: i * 12, format: 'float32x3' }));
-    if (data.textured) attributes.push({ shaderLocation: 5, offset: 60, format: 'float32x2' });
-    if (data.tangentData) attributes.push({ shaderLocation: 6, offset: 68, format: 'float32x4' });
+    const start = data.paint ? 24 : 60;
+    const attributes = Array.from({ length: start / 12 }, (_, i) => ({ shaderLocation: i, offset: i * 12, format: 'float32x3' }));
+    if (data.textured) attributes.push({ shaderLocation: 5, offset: start, format: 'float32x2' });
+    if (data.tangentData) attributes.push({ shaderLocation: 6, offset: start + 8, format: 'float32x4' });
     if (data.channelData) {
-      const offset = data.tangentData ? 84 : 68;
+      const offset = start + (data.tangentData ? 24 : 8);
       attributes.push({ shaderLocation: 7, offset, format: 'float32x4' }, { shaderLocation: 8, offset: offset + 16, format: 'float32x4' });
     }
     if (data.skinned) {
-      const offset = data.stride * 4 - 32;
-      attributes.push({ shaderLocation: 12, offset, format: 'float32x4' }, { shaderLocation: 13, offset: offset + 16, format: 'float32x4' });
+      const weights = data.stride * 4 - 16;
+      attributes.push({ shaderLocation: 12, offset: weights - (data.paint ? 4 : 16), format: data.paint ? 'uint8x4' : 'float32x4' },
+        { shaderLocation: 13, offset: weights, format: 'float32x4' });
     }
     return { arrayStride: data.stride * 4, attributes };
   }
@@ -439,13 +441,16 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     stored.references++;
     return stored;
   }
-  function material(range) {
+  function material(range, paint) {
     const { mirror } = range;
     const drift = mirror?.drift;
     const maps = slots.map(slot => Boolean(range[slot] && (slot !== 'normalMap' || range.normalScale > 0 || drift)));
     const mask = maps.reduce((bits, yes, i) => bits | (+yes << i), 0);
     const { layout, pipeline, veilPipeline } = materialLayout(mask, maps);
-    const data = new Float32Array(124);
+    const data = new Float32Array(paint ? 136 : 124);
+    if (paint) {
+      data.set([...paint.albedo, paint.surface[0], ...paint.glow, paint.surface[1], ...paint.tint], 124);
+    }
     const { fields, placements, repeat } = range;
     const field = fields && graphics.fields.shader([fields], 'wgsl');
     const bindingInfo = field?.bindings.get(fields);
@@ -475,6 +480,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
     const group = device.createBindGroup({ layout, entries });
     return { group, maps, mask, pipeline, veilPipeline, parameters, images, field, linearFilter, isotropic, glass: Boolean(glass),
+      coated: Boolean(range.clearcoat),
       mirror: Boolean(mirror), drift: Boolean(drift), pane: Boolean(range.opacity), offset: range.offset, count: range.count };
   }
 
@@ -485,15 +491,19 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       meshes.set(mesh, entry);
       return entry;
     }
-    const data = graphics.stageGeometry(mesh, dynamic || skinned, skinned);
-    const ranges = data.ranges.map(material);
+    const raw = graphics.stageGeometry(mesh, dynamic || skinned, skinned);
+    const data = skinned ? graphics.compactSkin(raw) : raw;
+    const compact = Boolean(data.paint);
+    const ranges = data.ranges.map(range => material(range, data.paint));
     const vertices = buffer(data.vertices, GPUBufferUsage.VERTEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const indices = buffer(data.indices, GPUBufferUsage.INDEX | (dynamic ? GPUBufferUsage.STORAGE : 0));
     const motion = dynamic ? waves.prepare(mesh, data, vertices, indices) : undefined;
-    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * 496 + (motion?.bytes ?? 0);
+    const bytes = data.vertices.byteLength + data.indices.byteLength + ranges.length * (compact ? 544 : 496) + (motion?.bytes ?? 0);
     const { textured, tangentData, channelData } = data;
     const result = { id: ++serial, bytes, ranges, solid: data.solid, panes: ranges.filter(range => range.pane),
-      shape: { textured, tangentData, channelData, skinned, matte: !mesh.some(part => part.material),
+      shape: { textured, tangentData, channelData, skinned, compact,
+        dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
+        matte: !mesh.some(part => part.material),
         faceted: !motion && !mesh.some(part => part.normals || part.smooth) },
       vertices, motion, revision: 0,
       indices,
@@ -556,18 +566,19 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const pane = Boolean(!shadow && range?.pane);
     const filtered = Boolean((sunMaps.veiled || lampMaps.veiled) && !pane && !shadow);
     const localShadows = lampMaps.size > 1;
+    const fogged = Boolean(light?.fog), toned = Boolean(light?.tone && light.tone !== 'none');
     const lamps = light?.lamps?.length ?? 0;
     const shadowed = light?.shadows > 0;
     const { layout, shape, spinning } = entry;
     const vertexLight = Boolean(light && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field);
-    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
-      Boolean(light), lamps, shadowed, localShadows, shadow, range?.mask, range?.linearFilter, range?.isotropic, range?.field?.key].join();
+    const key = [mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
+      Boolean(light), lamps, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
-      const code = shader({ ...shape, capture, mirror, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const code = shader({ ...shape, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',

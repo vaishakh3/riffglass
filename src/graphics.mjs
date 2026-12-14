@@ -1435,6 +1435,33 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
       ...(tangentData && { tangentData }), ...(channelData && { channelData }), ...(skinned && { skinned }), solid };
   }
 
+  // A single material often covers an entire character. Store constant
+  // paint, surface factors and emission once, and each of the four joint
+  // indices as one byte. Keep positions, normals, UVs and weights at
+  // float32 precision. This copy is only made once per rest mesh.
+  function compactSkin(data) {
+    const { vertices: v, stride } = data;
+    if (!data.skinned || !v.length || v[9] < 0) return data;
+    for (let i = stride; i < v.length; i += stride) {
+      for (let j = 6; j < 15; j++) if (v[i + j] !== v[j]) return data;
+    }
+    const tint = v.slice(6, 9), surface = v.slice(9, 12), glow = v.slice(12, 15);
+    const paint = { tint, surface, glow, albedo: tint.map(value => linear[Math.round(value * 255)]) };
+    const width = stride - 12;
+    const vertices = new Float32Array(v.length / stride * width);
+    const bytes = new Uint8Array(vertices.buffer);
+    for (let src = 0, dst = 0; src < v.length; src += stride, dst += width) {
+      const joint = src + stride - 8;
+      for (let j = 0; j < 6; j++) vertices[dst + j] = v[src + j];
+      for (let j = src + 15; j < joint; j++) vertices[dst + j - src - 9] = v[j];
+      for (let j = 0; j < 4; j++) {
+        bytes[(dst + width - 5) * 4 + j] = v[joint + j];
+        vertices[dst + width - 4 + j] = v[joint + 4 + j];
+      }
+    }
+    return { ...data, vertices, stride: width, paint };
+  }
+
   function stageInstances(objects, buffer, spinning = false, skinned = false) {
     let changed = false;
     for (let index = 0; index < objects.length; index++) {
@@ -3060,6 +3087,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields) {
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, emitted, sampleMap, toLinear, faces, bounds, frustum, raster, atlas, chaseCamera, ghostOutline, cameraBasis, apertureViews, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, stageGeometry, compactSkin, stageInstances, stageSkins, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

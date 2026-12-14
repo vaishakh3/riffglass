@@ -17,10 +17,12 @@ export function createStageRenderer(canvas, graphics, { preserveDrawingBuffer = 
     }
     mat3x4 skinMatrix() {
       ivec4 j = ivec4(joints) + int(jointBase) - 1;
+      // Empty slots use joint zero with zero weight. Unconditional fetches
+      // keep adjacent vertices on the same control path.
       mat3x4 w = rows(j.x) * weights.x;
-      if (weights.y > 0.0) w += rows(j.y) * weights.y;
-      if (weights.z > 0.0) w += rows(j.z) * weights.z;
-      if (weights.w > 0.0) w += rows(j.w) * weights.w;
+      w += rows(j.y) * weights.y;
+      w += rows(j.z) * weights.z;
+      w += rows(j.w) * weights.w;
       return w;
     }
     vec3 skinAxis(mat3x4 m, vec3 source) {
@@ -1082,7 +1084,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
   `;
   const frameNames = ['toSun', 'shadowCenter', 'shadowRight', 'shadowUp', 'shadowRadius', 'shadowDeep'];
   const spotNames = ['spotAt', 'spotToward', 'spotRight', 'spotUp', 'spotShape'];
-  const names = ['optical', 'extinction', 'glassBackdrop', 'glassSky', 'opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'anisotropy', 'linearMaps', 'independentMaps', 'tiling', 'normalTiling', 'lit',
+  const names = ['skinColor', 'skinFinish', 'skinGlow', 'optical', 'extinction', 'glassBackdrop', 'glassSky', 'opacity', 'eye', 'forward', 'right', 'up', 'projection', 'lensShift', 'perspective', 'textured', 'anisotropy', 'linearMaps', 'independentMaps', 'tiling', 'normalTiling', 'lit',
     'sunLight', 'skyLight', 'groundLight', 'grounded', 'skyImage', 'skyMatte', 'skyRough', 'shadows', 'shadowDepths', 'sunVeil', 'spotVeil', 'veiled', 'shadowSize', 'focusDepths', 'focusCenter', 'focusShape', 'aroundDepths', 'aroundCenter', 'aroundShape', 'fog', 'fogRange', 'exposure', 'tone', 'raw', 'coat', 'materialMap', 'normalMap', 'normalScale', 'surfaceMap', 'glowMap', 'shadeMap', 'mapped', 'skyShine', 'lampCount', 'lampAt', 'lampLight', 'lampToward', 'lampShape', 'spotDepths', 'spotCells', 'mirrorLevel', 'sight', 'seeInto', 'lensTop', 'lensBox', 'lensSize', 'lens', 'mirrorRipple', 'mirrorPicture', 'drift', ...spotNames, ...frameNames];
   // The switches that hold for a whole frame are written into the shader as constants, one linked program per
   // combination met, so the compiler drops the branches a scene does not take instead of testing them per pixel.
@@ -1126,16 +1128,21 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
         .replace('uniform int veiled;', used.veils ? '$&' : 'const int veiled = 0;')
         .replace('uniform vec4 optical;', used.transmission ? '$&' : 'const vec4 optical = vec4(0.0, 1.5, 0.0, 0.0);')
         .replace('uniform float opacity;', used.transparent ? '$&' : 'const float opacity = 1.0;')
+        .replace('if (jointBase > 0.0) {', used.compact ? '{' : '$&')
         .replace('uniform bool spinning;', `const bool spinning = ${used.spinning};`)
         .replace('uniform bool vertexLight;', `const bool vertexLight = ${vertexLight};`)
         .replace('uniform bool varyingNormals;', `const bool varyingNormals = ${used.normals};`)
         .replace('surface.x < 0.0 ? glow', used.material ? '$&' : 'true ? glow')
-        .replace('bool matte = surfaceValues.x < 0.0;', used.material ? '$&' : 'const bool matte = true;')
+        .replace('bool matte = surfaceValues.x < 0.0;', used.compact ? 'const bool matte = false;' : used.material ? '$&' : 'const bool matte = true;')
+        .replace('flat in vec3 baseTint;', used.compact ? 'uniform vec3 skinColor;\n#define baseTint skinColor\n' : '$&')
+        .replace('flat in vec3 surfaceValues;', used.compact ? 'uniform vec3 skinFinish;\n#define surfaceValues skinFinish\n' : '$&')
+        .replace('flat in vec3 glowLight;', used.compact ? 'uniform vec3 skinGlow;\n#define glowLight skinGlow\n' : '$&')
         .replace('uniform bool textured;', used.texture ? '$&' : 'const bool textured = false;')
         .replace('uniform bool independentMaps;', used.independent ? '$&' : 'const bool independentMaps = false;')
         .replace('uniform float anisotropy;', used.anisotropic ? '$&' : 'const float anisotropy = 1.0;')
         .replace('uniform bool linearMaps;', used.linear && used.encoded ? '$&' : `const bool linearMaps = ${used.linear};`)
         .replace('uniform float normalScale;', used.normalMap ? '$&' : 'const float normalScale = 0.0;')
+        .replace('float metallic = factors.x * scaled.x;', used.dielectricOnly ? 'const float metallic = 0.0;' : '$&')
         .replace('uniform vec2 coat;', used.coat ? '$&' : 'const vec2 coat = vec2(0.0);')
         .replace('uniform ivec3 mapped;', used.maps ? '$&' : 'const ivec3 mapped = ivec3(0);');
       const shade = fieldShader ? fragment
@@ -1443,7 +1450,10 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
       cache.set(mesh, value);
       return value;
     }
-    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid } = graphics.stageGeometry(mesh, skinned, skinned);
+    const raw = graphics.stageGeometry(mesh, skinned, skinned);
+    const { vertices: packed, indices, ranges, stride, textured, tangentData, channelData, solid, paint } =
+      skinned ? graphics.compactSkin(raw) : raw;
+    if (paint) for (const range of ranges) range.paint = paint;
     geometryBytes += packed.byteLength + indices.byteLength;
     const vao = gl.createVertexArray();
     const vertices = gl.createBuffer();
@@ -1452,39 +1462,40 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
     gl.bufferData(gl.ARRAY_BUFFER, packed, gl.STATIC_DRAW);
-    for (let attribute = 0; attribute < 3; attribute++) {
+    for (let attribute = 0; attribute < (paint ? 2 : 3); attribute++) {
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, stride * 4, attribute * 12);
     }
-    for (const [attribute, offset] of [[7, 36], [8, 48]]) {
+    if (!paint) for (const [attribute, offset] of [[7, 36], [8, 48]]) {
       gl.enableVertexAttribArray(attribute);
       gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, stride * 4, offset);
     }
     if (textured) {
       gl.enableVertexAttribArray(6);
-      gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, 60);
+      gl.vertexAttribPointer(6, 2, gl.FLOAT, false, stride * 4, paint ? 24 : 60);
     }
     if (tangentData) {
       gl.enableVertexAttribArray(10);
-      gl.vertexAttribPointer(10, 4, gl.FLOAT, false, stride * 4, 68);
+      gl.vertexAttribPointer(10, 4, gl.FLOAT, false, stride * 4, paint ? 32 : 68);
     }
     if (channelData) {
       gl.enableVertexAttribArray(11);
       gl.enableVertexAttribArray(12);
-      const offset = stride - (skinned ? 16 : 8);
+      const offset = stride - (paint ? 13 : skinned ? 16 : 8);
       gl.vertexAttribPointer(11, 4, gl.FLOAT, false, stride * 4, offset * 4);
       gl.vertexAttribPointer(12, 4, gl.FLOAT, false, stride * 4, (offset + 4) * 4);
     }
     if (skinned) {
       gl.enableVertexAttribArray(13);
       gl.enableVertexAttribArray(14);
-      gl.vertexAttribPointer(13, 4, gl.FLOAT, false, stride * 4, (stride - 8) * 4);
+      gl.vertexAttribPointer(13, 4, paint ? gl.UNSIGNED_BYTE : gl.FLOAT, false, stride * 4, (stride - (paint ? 5 : 8)) * 4);
       gl.vertexAttribPointer(14, 4, gl.FLOAT, false, stride * 4, (stride - 4) * 4);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
     pointInstances({ instances, skinned }, 0, true);
-    const result = { vao, vertices, index, instances, ranges, solid, skinned, spinning: false, transforms: new Float32Array(0),
+    const result = { vao, vertices, index, instances, ranges, solid, skinned, paint, spinning: false, transforms: new Float32Array(0),
+      dielectricOnly: mesh.every(part => !part.fields && part.material?.metallic === 0),
       material: mesh.some(part => part.material), normals: mesh.some(part => part.normals || part.smooth) };
     cache.set(mesh, result);
     return result;
@@ -1644,7 +1655,8 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
+    const used = { dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
+      compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), spinning: visible.some(object => Boolean(object.spin)), texture: false, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, transparent: false, transmission: false, veils };
     for (const [{ ranges, material, normals }] of batches) {
       used.material ||= material;
@@ -1885,6 +1897,20 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const opacityOf = range => capture && range.glass ? range.shadowOpacity : range.opacity ?? 1;
     // Sets up one range's maps; the caller draws it.
     const prepare = range => {
+      if (range.paint) {
+        const { tint, albedo, surface, glow } = range.paint;
+        if (used.compact) {
+          gl.uniform3fv(uniforms.skinColor, light ? albedo : tint);
+          gl.uniform3fv(uniforms.skinFinish, surface);
+          gl.uniform3fv(uniforms.skinGlow, glow);
+        } else {
+          // For a mix of compact and ordinary meshes, leave a single shader
+          // bound and supply constant values on the disabled attributes.
+          gl.vertexAttrib3fv(2, tint);
+          gl.vertexAttrib3fv(7, surface);
+          gl.vertexAttrib3fv(8, glow);
+        }
+      }
       if (fieldShader) {
         const params = fieldShader.bindings.get(range.fields);
         gl.uniform1i(uniforms.fieldIndex, params?.slot ?? 0);
