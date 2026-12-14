@@ -159,6 +159,72 @@ export Polish to "polish.mp4" at 24fps
 
 `.withPanelTrack(keys, space = "world")` adds one panel to the shot. Its clock starts at zero when you attach it. Trimming or retiming later cuts or scales its motion with the rest of the shot. Trimming first starts the track at the new beginning. Use `"target"` to follow the camera aim or `"camera"` to move with the eye.
 
+## Picking an object
+
+Click the sphere to mark the contact point. The same scene supplies the
+geometry for the hit test and the picture. The camera is free to roll.
+
+```riffglass
+const origin = point3(0m, 0m, 0m)
+const eye = perspective(point3(0m, 0m, 4m), origin, 42deg).rolled(12deg)
+const orb = object3d("orb", sphere(1m, 32).smooth().paint("#265991"), origin)
+const stage = scene3d([orb], eye)
+record Mark(at: Point3)
+system touch(state: Mark, input: WorldInput) -> Mark {
+    if input.pointerPressed {
+        match stage.pick(input.pointerX, input.pointerY) {
+            Some(hit) { return Mark(hit.at) }
+            None { return state }
+        }
+    }
+    return state
+}
+const dot = sphere(0.06m, 12).paint("#ffd47a")
+fn picture(state: Mark) -> Scene3D {
+    return scene3d([orb, object3d("dot", dot, state.at)], eye)
+        .lit(point3(-2m, 3m, 4m), sunStrength = 2.5)
+}
+game Pin { initial = Mark(origin) step = touch draw = picture tickRate = 30 }
+export Pin to "pin.html"
+```
+
+- `view.project(at, aspect = 16 / 9)` returns a `ScreenPoint`. Its `x` and `y` are
+  fractions of the picture from the top left. `depth` is signed distance
+  along the camera's forward axis. `inside` checks the picture edges and
+  the 0.05–50,000 m clip interval. Another object can still obscure the point.
+  Coordinates can leave the picture. Exactly on the perspective eye plane
+  the result is centered and outside.
+- `view.unproject(x, y, depth, aspect = 16 / 9)` returns a `Point3` at that
+  axial depth. To drag on a plane parallel to the picture, keep the
+  original `view.project(hit.at).depth`. A square picture takes `aspect = 1`.
+- `scene.pick(x, y, time = 0s, aspect = 16 / 9)` returns `Option<SurfaceHit>`
+  for the nearest triangle inside the camera's clip interval. A point outside
+  the picture misses. Pass `input.time` to query the pose for the current
+  step, or `input.time - input.dt` to query the previous tick. See
+  [pointer input](language.md#pointer-input) for taps, held drags and hover.
+- `scene.raycast(from, to, time = 0s)` takes two world points. It searches
+  the closed segment independently of camera clipping. A zero-length
+  segment misses. The scene's camera still determines the mesh detail level.
+
+Both queries follow parent motion, waves, shapes and joints. They intersect
+both sides of the actual triangles, including clear materials. They ignore
+the ground supplied by lighting, alpha, reflection images and the HUD.
+Use a scene containing only selectable objects to pass through other geometry.
+The [collision world](collision.md) remains useful for simpler gameplay bounds.
+
+| `SurfaceHit` fields | Meaning |
+|---|---|
+| `id`, `part`, `triangle` | Object ID, named part key or empty string, and zero-based triangle in the sampled mesh. |
+| `at`, `distance` | World position and distance from the ray origin. An orthographic pick starts on the eye plane. |
+| `front`, `normalX`, `normalY`, `normalZ` | Whether the ray met the front face and the unit geometric normal in world space, following triangle winding. |
+| `u`, `v` | Primary UV before per-map placements. Animated skins and shapes keep the rest layout. |
+| `weightA`, `weightB`, `weightC` | Barycentric weights for the three triangle corners in order. |
+
+Reuse an immutable scene and query several points at the same time to share
+the spatial index. Each distinct mesh has one triangle tree. Animation
+updates the bounds, and a second tree locates instances. Saved games,
+traces and recordings use the same coordinates as offline play.
+
 ## Importing a camera and lights
 
 A set from a DCC tool can supply its own lens and lighting in both a game and a film. Export binary glTF with cameras and `KHR_lights_punctual` enabled. Use the same file for three inputs.

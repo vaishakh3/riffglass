@@ -229,8 +229,12 @@ export async function openGameAssets({ named, images: encoded, data }, maps) {
 // Include an optional geometry module when any reachable declaration can call it.
 // The plan contains all branches, including input-dependent code that may only run
 // late in a game. Leave unlisted modules in the package by default.
+const pickingOps = ['Scene3D.pick', 'Scene3D.raycast'];
+const screenOps = [...pickingOps, 'View3D.project', 'View3D.unproject'];
 const operations = {
-  'scene-lighting.mjs': [...Object.keys(methods.Scene3D), 'withPanelTrack'],
+  'ray-index.mjs': pickingOps,
+  'picking.mjs': screenOps,
+  'scene-lighting.mjs': [...Object.keys(methods.Scene3D).filter(key => key !== 'pick' && key !== 'raycast'), 'withPanelTrack'],
   'fields.mjs': ['fieldValue', 'fieldInput', 'colorField', 'rgbField', 'noiseField', 'surface', 'bakeSurface', 'withSurface', 'vertexColors', 'displaced', 'warped'],
   'csg.mjs': ['union', 'subtract', 'intersect'],
   'unwrap.mjs': ['unwrap', 'unwrapShade'],
@@ -291,7 +295,7 @@ export function createWebPackage(read, core, deflate) {
 })();`;
     const uses = list => !list || !usedNames || list.some(name => usedNames.has(name));
     const tools = ['synthesizeSound', ...modules.filter(([file]) => uses(operations[file])).map(([, code]) => code)];
-    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses(['uvRegion', 'withWeights', 'morphNormals', 'reflecting', 'vertexColors', 'displaced', 'warped']));
+    const needsGraphics = value.kind === 'stage' || (value.kind === 'grid' && uses([...screenOps, 'uvRegion', 'withWeights', 'morphNormals', 'reflecting', 'vertexColors', 'displaced', 'warped']));
     if (needsGraphics) tools.push('createGraphics');
     const runtime = `(${createCore})(${uses(physics) ? createCollision3d : '() => ({})'}, { ${tools.join(', ')} })`;
     if (value.kind === 'grid' || value.kind === 'stage') {
@@ -308,7 +312,7 @@ export function createWebPackage(read, core, deflate) {
       const solver = value.kind === 'stage' && uses(operations['waves.mjs']) ?
         `, waveSolver: device => (${createGPUWaves})(device, ${waterGrid}, ${waterPulses})` : '';
       const gpu = value.kind === 'stage' ? `, (canvas, graphics, onFailure) => (${createGPUStage})(canvas, graphics, ${stageWGSL}, { onFailure${solver} })` : '';
-      const watch = uses(['pointing', 'pointerX', 'pointerY', 'pointerDown', 'pointerPressed']) ? watchViewport : 'undefined';
+      const watch = uses(['input.pointing', 'input.pointerX', 'input.pointerY', 'input.pointerDown', 'input.pointerPressed']) ? watchViewport : 'undefined';
       const themed = value.presentation || value.result;
       const shell = themed ? authoredShell.replace('<html ', '<html class="opening" ')
         .replace('<!-- RIFFGLASS_PRESENTATION_STYLE -->', () => `<style>${read('./game-title.css')}</style>`)

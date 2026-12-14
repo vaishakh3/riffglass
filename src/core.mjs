@@ -14,6 +14,8 @@ import { createShapeMotion } from './shape-motion.mjs';
 import { createSkinMotion, bindInfluences } from './skin-motion.mjs';
 import * as baking from './bake.mjs';
 import * as terrain from './terrain.mjs';
+import { poseIndex, areaVector } from './ray-index.mjs';
+import { createScreenTools } from './picking.mjs';
 import * as objects from './object-grid.mjs';
 import { walkGround } from './ground-walk.mjs';
 import * as waving from './waves.mjs';
@@ -21,6 +23,7 @@ import { synthesizeSound } from './web-audio.mjs';
 
 // The names createCore() takes from each mesh module. The browser package passes the same ones, built from the module sources.
 export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs': ['createFields'], 'csg.mjs': ['boolean'], 'unwrap.mjs': ['unwrap'], 'simplify.mjs': ['simplify'],
+  'ray-index.mjs': ['poseIndex', 'areaVector'], 'picking.mjs': ['createScreenTools'],
   'object-grid.mjs': ['makeObjectGrid', 'gridObjects'],
   'deform.mjs': ['fieldGeometry'], 'ground-walk.mjs': ['walkGround'],
   'curves.mjs': ['createCurves'], 'loft.mjs': ['loftGeometry'], 'rounded-box.mjs': ['roundedBoxGeometry'], 'terrain.mjs': ['fieldGrid', 'heightAt', 'terrainMesh', 'terrainRay', 'terrainSurface', 'terrainSpans', 'terrainTrail'],
@@ -29,7 +32,7 @@ export const coreTools = { 'scene-lighting.mjs': ['createLighting'], 'fields.mjs
   'skeleton.mjs': ['clipLimit', 'jointKeyLimit', 'jointTransforms', 'createMotionSampler', 'rowTransforms', 'rigTransforms', 'sampleMotion', 'slerp', 'skeletonProblem', 'skinPoint', 'weights'], 'bake.mjs': ['bakeFaceLimit', 'bakeOcclusion', 'bakePattern', 'bakeRelief', 'bakeSunlit', 'bakeRipples', 'noiseShare'], 'waves.mjs': ['waveMesh'] };
 
 // This factory also runs verbatim in the standalone browser package.
-export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, walkGround, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createTimeline }) {
+export function createCore(collisionFactory = createCollision3d, tools = { ...fields, ...deform, ...curves, ...loft, ...rounding, ...csg, ...unwrapping, ...simplifying, ...skeleton, ...baking, ...terrain, ...objects, poseIndex, areaVector, createScreenTools, walkGround, ...waving, synthesizeSound, createShapeMotion, createSkinMotion, bindInfluences, createGraphics, createLighting, createTimeline }) {
   const { loftGeometry, roundedBoxGeometry, boolean, unwrap, simplify, clipLimit, jointKeyLimit, jointTransforms, createMotionSampler, rowTransforms, rigTransforms, sampleMotion, slerp, skeletonProblem, skinPoint, weights, bakeFaceLimit, bakeOcclusion, bakePattern, bakeRelief, bakeSunlit, bakeRipples, noiseShare, heightAt, terrainMesh, terrainRay, terrainSurface, terrainSpans, waveMesh } = tools;
   function fault(code, message, location, notes = []) {
     throw Object.assign(new Error(message), { code, location, notes });
@@ -1174,7 +1177,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0, meshUnits = 0;
+    let screenTools;
     function begin(limit) {
+      screenTools?.begin();
       budget = limit;
       meshUnits = 0;
     }
@@ -2451,6 +2456,14 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     function method(node, target, values) {
       const [a, b, c, d, e, f, g, h, i] = values;
       if (node.name !== 'withSkyImage' && values.some(value => value?.rgbe !== undefined)) fault('RG435', 'A sky file holds light for withSkyImage(); it cannot be painted on a mesh.', node.loc);
+      if ((node.target.type === 'View3D' && (node.name === 'project' || node.name === 'unproject')) ||
+          (node.target.type === 'Scene3D' && (node.name === 'pick' || node.name === 'raycast'))) {
+        screenTools ??= tools.createScreenTools({
+          graphics: coordinateTools ??= tools.createGraphics(), sampleScene, triangleCount,
+          poseIndex: tools.poseIndex, areaVector: tools.areaVector, skinPoint, zero, compare, charge, fault,
+        });
+        return screenTools[node.name](target, ...values, node.loc);
+      }
       if (node.target.type === 'Field' && node.name === 'heightField') {
         const time = asNumber(f || zero);
         const program = fieldTools.compile({ color: [target, target, target] }, node.loc);

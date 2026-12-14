@@ -530,7 +530,9 @@ picture. Both `WorldInput` and `GridInput` expose the same values.
 | `pointerPressed` | Bool | The start of a press, including a tap between ticks. |
 | `pointerDown` | Bool | A press or a held pointer. |
 
-Use `pointerPressed` for a single selection and `pointerDown` to drag. Check
+Use `pointerPressed` for a single selection and `pointerDown` to drag.
+[Pick a 3D surface](scenes.md#picking-an-object) to get its object ID,
+contact point, normal and texture coordinates. Check
 `pointing` before reading a hover. The margins around a fitted picture ignore
 presses. A drag stays on the nearest edge when it leaves the picture. The
 first contact owns the drag. The on-screen buttons still work independently.

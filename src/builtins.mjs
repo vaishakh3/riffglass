@@ -468,6 +468,12 @@ export const methods = {
     movedTo: { params: [parameter('at', 'Point3')], result: 'Body' },
   },
   Scene3D: {
+    pick: { params: [
+      parameter('x', 'Float'), parameter('y', 'Float'), parameter('time', 'Time', 0), parameter('aspect', 'Float', 16 / 9),
+    ], result: 'Option<SurfaceHit>' },
+    raycast: { params: [
+      parameter('from', 'Point3'), parameter('to', 'Point3'), parameter('time', 'Time', 0),
+    ], result: 'Option<SurfaceHit>' },
     lit: { params: [
       parameter('sunFrom', 'Point3'), parameter('sun', 'String', '#ffffff'), parameter('sunStrength', 'Float', 1),
       parameter('sky', 'String', '#ffffff'), parameter('skyStrength', 'Float', 0.3),
@@ -503,6 +509,10 @@ export const methods = {
     graded: { params: [parameter('exposure', 'Float', 1), parameter('tone', 'String', 'aces')], result: 'Scene3D' },
   },
   View3D: {
+    project: { params: [parameter('at', 'Point3'), parameter('aspect', 'Float', 16 / 9)], result: 'ScreenPoint' },
+    unproject: { params: [
+      parameter('x', 'Float'), parameter('y', 'Float'), parameter('depth', 'Length'), parameter('aspect', 'Float', 16 / 9),
+    ], result: 'Point3' },
     rolled: { params: [parameter('angle', 'Angle')], result: 'View3D' },
   },
   ObjectGrid: {
@@ -618,6 +628,12 @@ export const collisionFields = {
   HeightField: { width: 'Length', depth: 'Length', height: 'Length', columns: 'Int', rows: 'Int' },
   Tilemap: { width: 'Int', height: 'Int' },
   Cell: { x: 'Int', y: 'Int' },
+  ScreenPoint: { x: 'Float', y: 'Float', depth: 'Length', inside: 'Bool' },
+  SurfaceHit: {
+    id: 'String', part: 'String', triangle: 'Int', at: 'Point3', distance: 'Length', front: 'Bool',
+    normalX: 'Float', normalY: 'Float', normalZ: 'Float', u: 'Float', v: 'Float',
+    weightA: 'Float', weightB: 'Float', weightC: 'Float',
+  },
   TerrainHit: { at: 'Point3', distance: 'Length', normalX: 'Float', normalY: 'Float', normalZ: 'Float', slope: 'Angle' },
   RayHit: { id: 'String', at: 'Point3', distance: 'Length', normalX: 'Int', normalY: 'Int', normalZ: 'Int' },
 };

@@ -51,6 +51,14 @@ function serializeProgram(declarations) {
   const language = JSON.stringify(declarations, (key, entry) => {
     if (compilerMetadata.has(key)) return undefined;
     if (key === 'name' && typeof entry === 'string') usedNames.add(entry);
+    // A terrain raycast doesn't need the scene BVH. A user record field
+    // named pointerX shouldn't change touch behavior in an offline player.
+    if (entry?.kind === 'method' && (entry.target?.type === 'Scene3D' || entry.target?.type === 'View3D')) {
+      usedNames.add(entry.target.type + '.' + entry.name);
+    }
+    if (entry?.kind === 'field' && (entry.target?.type === 'WorldInput' || entry.target?.type === 'GridInput')) {
+      usedNames.add('input.' + entry.name);
+    }
     return entry;
   });
   return { language, usedNames };
@@ -64,7 +72,7 @@ const types = new Set([
   ...scalars, ...quantities, 'Fps', 'String', 'Bool', 'EntityId', 'Entity', 'Mesh',
   'Track', 'Game', 'Take', 'Media', 'Clip', 'Camera', 'Video', 'GridInput', 'Tile', 'Font', 'Typography', 'SubtitleCue', 'SubtitleTrack',
   'AudioBus', 'AudioKey', 'Mask', 'MaskPoint',
-  'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'ObjectGrid', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'PanelKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit',
+  'Field', 'ColorField', 'Surface', 'Point2', 'Point3', 'Section', 'Curve3D', 'ObjectGrid', 'Node3D', 'PoseKey', 'ShapeKey', 'Wave', 'ViewKey', 'FocusKey', 'PanelKey', 'CameraKey', 'View3D', 'LightRig', 'Scene3D', 'WorldInput', 'Sound', 'BoxCollider', 'CollisionWorld', 'BoxMotion', 'RayHit', 'ScreenPoint', 'SurfaceHit',
   'Socket3D', 'RigidRig', 'Texture', 'Joint', 'Skeleton', 'JointKey', 'JointMotion', 'Influence', 'HudItem', 'TitleScreen', 'GameResult', 'Body', 'Walker', 'HeightField', 'TerrainHit', 'Tilemap', 'TileKind', 'Cell', 'Note', 'Overtone', 'MusicLayer', 'Text', 'Entities', 'Entity', 'Component',
 ]);
 const canAssign = (actual, expected) => actual === expected || (actual === 'Int' && expected === 'Float') || (actual === 'String' && expected === 'Text');
