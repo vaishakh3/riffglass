@@ -90,6 +90,8 @@ let next = walls.walkOn(ground, state.hiker, input.axisX, -input.axisY, input.ac
 - A walker can step onto low boxes and slide along walls on a slope. `step` controls ledges and boxes. A walkable continuous slope needs no step allowance. Movement is resolved in millimetres.
 - The field has a unique contact ID. `mask` filters the world's boxes. The selected terrain and any supplied bodies always participate. Saves can carry the walker and `TerrainHit` values. `world.simulate` continues to handle box bodies only.
 
+[Matched terrain queries](benchmarks/README.md#terrain-rays-in-chromium) cover vertical probes, third-person cameras and long crossings. A game can use [object grids](scenes.md#selecting-nearby-scenery) to select scenery and [trails](fields.md#trails-across-a-slope) to draw the route.
+
 ## Docking Bay
 
 Docking Bay derives its barricade and gate collision boxes from the visible meshes. Board edges use authored boxes. Switch and dock sensors use layer 4. The authored system opens the gate by choosing the open collision world and emits the same typed docking events used by the film.

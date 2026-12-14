@@ -721,3 +721,19 @@ Run `npm run benchmark:terrain-detail -- --output switchback.json` with `RIFFGLA
 On Chromium 159, WebGL2, SwiftShader, 4× MSAA, 320 × 180, the camera selected **22,667 terrain triangles on average**, down 30.8% from 32,768 at full detail. The count includes off-camera tiles before culling and excludes the river plane. Mean absolute RGB error against an otherwise identical full-detail render was **0.186/255** across the five seconds. The largest single-frame mean was 0.486 at frame 93. The 95th percentile of each pixel's worst channel stayed at or below 3 in every frame.
 
 To isolate the instant a tile changes, the test also draws the previous frame's meshes from the new camera with the same lights and shadows. Twelve frames had changes. The largest mean difference from a switch was 0.381 at frame 94. At most 1.08% of pixels changed by more than 8 in any channel. Abrupt changes can still show on ridgelines and at higher resolutions. These figures measure this scene's detail choices and image cost. They leave frame time, memory and streaming unmeasured.
+
+## Terrain rays in Chromium
+
+`RIFFGLASS_CHROME=/path/to/chrome npm run benchmark:terrain-rays -- --output terrain-rays.json` · [Driver](../../benchmarks/terrain-rays.mjs) · [Workloads](../../benchmarks/terrain-rays-page.mjs) · [Raw samples, hashes and intervals](terrain-rays.json)
+
+Both implementations query the same 257 × 193 height map, scaled to 256 × 192 × 30 metres. The Three.js r187 mesh has 98,304 triangles with double-precision positions and the same diagonal split. Its accelerator is `three-mesh-bvh` 0.10.1, built with the surface-area heuristic. We use `raycastFirst` with both sides enabled and a finite far distance. Riffglass has the more specialized representation. It walks the grid and skips 4 × 4 regions outside their elevation range. Each side returns the nearest distance or a miss. Endpoints, normalized rays and raycasters are prepared in advance.
+
+| 2,048 queries per batch | Hits | Riffglass median / p95 (ms) | Three.js + BVH median / p95 (ms) | Median ratio [95% interval] | p95 ratio [95% interval] |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vertical, 3 m | 2,048 | 0.566 / 0.823 | 5.718 / 6.996 | 0.099 [0.087, 0.112] | 0.118 [0.104, 0.139] |
+| Camera, 3–15 m horizontal reach | 1,146 | 3.235 / 4.913 | 8.287 / 11.011 | 0.390 [0.352, 0.442] | 0.446 [0.326, 0.661] |
+| Across the map from either side | 1,627 | 5.485 / 7.680 | 10.490 / 12.540 | 0.523 [0.479, 0.565] | 0.612 [0.457, 0.955] |
+
+All 6,144 hit or miss decisions agreed. Maximum distance difference was under 2 × 10⁻¹³ m. Stock `Mesh.raycast` also checked the first 12 probes in each row. Both paths warmed up with 12 batches per workload. Each of five fresh Chromium 159 browsers ran four groups of 24 batches in ABBA order with seed 73919. Reported times are geometric means of per-group percentiles. Intervals resample the five paired browsers 10,000 times. All six intervals lie below 1. The crossing p95 interval extends above 0.90.
+
+This CPU test ran on Linux x64, AMD EPYC 7763, with the benchmark assigned three logical CPUs and concurrent film renders assigned a separate CPU. It excludes setup, network, authored game steps, input and rendering. The first Riffglass crossing including the initial cache construction took 5.34–14.68 ms. Building the BVH took 214–299 ms after mesh creation. Static height fields cannot model overhangs, arbitrary geometry or multiple surfaces at one XZ position. Use the general mesh accelerator for those problems.
