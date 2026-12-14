@@ -4,8 +4,9 @@ import { openGameAssets } from '/models.mjs';
 import { createStageRenderer } from '/src/stage-gl.mjs';
 import { threePlayer } from './shoal-three.mjs';
 
-const [layout, asset, bytes] = await Promise.all([
-  fetch('/layout.json').then(r => r.json()), fetch('/rig.json').then(r => r.text()), fetch('/manta.glb').then(r => r.arrayBuffer()),
+const layout = await fetch('/layout.json').then(r => r.json());
+const [asset, bytes] = await Promise.all([
+  fetch('/rig.json').then(r => r.text()), fetch(layout.morph ? '/moth.glb' : '/manta.glb').then(r => r.arrayBuffer()),
 ]);
 const { width, height, gpu } = layout;
 const surface = () => Object.assign(document.createElement('canvas'), { width, height });
@@ -27,8 +28,13 @@ async function riffglassPlayer(canvas) {
   const evaluator = core.createEvaluator(program, { bakeTexture: key => bank.get(key), readMesh: key => models.get(key) });
   const mesh = evaluator.evaluate(id);
   const decoded = performance.now();
+  const flight = layout.morph && mesh[0].shapeClips.find(clip => clip.name === 'flight');
+  const period = flight && Math.max(...flight.tracks.map(track => track.keys.at(-1).time));
+  if (flight && (!flight.loop || period !== 0.25)) throw new Error('Expected a quarter-second wingbeat.');
   const nodes = layout.instances.map(({ phase, ...pose }, i) => ({
-    id: 'manta-' + i, mesh, pose, play: { clip: 'cruise', from: core.decimal(-phase) },
+    id: 'copy-' + i, mesh, pose, ...(flight ? {
+      shaping: flight.tracks, shapingFrom: core.decimal(-phase), shapePeriod: period,
+    } : { play: { clip: 'cruise', from: core.decimal(-phase) } }),
   }));
   const { view, background, light } = layout;
   const world = { kind: 'scene3d', nodes, view, background, light };
@@ -42,9 +48,14 @@ async function riffglassPlayer(canvas) {
       return frame;
     },
     stats() {
-      const { draws, calls, resolvePasses = 0, triangles, culled, jointPoses, joints, jointBytes, geometryBytes } = gpu ? renderer.stats : renderer.stats();
+      const { draws, calls, resolvePasses = 0, triangles, culled, jointPoses, joints, jointBytes, geometryBytes,
+        morphActors, morphPoses, morphTargets, morphMeshes, morphBytes } = gpu ? renderer.stats : renderer.stats();
       if (culled || jointPoses !== nodes.length) throw new Error('Culled an actor or shared a phase.');
-      return { draws: (draws ?? calls) + resolvePasses, extra: resolvePasses, triangles, jointPoses, joints, jointBytes, geometryBytes };
+      if (flight && (joints || morphActors !== nodes.length || morphPoses !== nodes.length || morphTargets !== 4 || morphMeshes !== 1)) {
+        throw new Error('The shared morph draw is missing an instance, a phase or a target.');
+      }
+      return { draws: (draws ?? calls) + resolvePasses, extra: resolvePasses, triangles, jointPoses, joints, jointBytes, geometryBytes,
+        ...(flight && { morphActors, morphPoses, morphTargets, morphMeshes, morphBytes }) };
     },
   };
 }
@@ -105,6 +116,7 @@ window.shoal = {
     const results = [];
     for (const tick of indices) {
       const { submit, complete, stats } = await completed(player, tick);
+      if (stats.morphBytes) throw new Error('Repeated upload of the target table.');
       results.push([submit, complete, stats.triangles, stats.draws, stats.jointBytes ?? null, stats.geometryBytes ?? null]);
     }
     return results;

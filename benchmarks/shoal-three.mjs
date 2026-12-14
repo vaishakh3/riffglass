@@ -56,6 +56,49 @@ function storageMaterial(source, data, bones, count, tsl) {
   return { material, upload() { atlas.needsUpdate = true; } };
 }
 
+// A weights-only animation needs no scene traversal or skeleton. Use
+// GLTFLoader's cubic interpolant directly for each playback phase and
+// the standard Three.js instanced morph texture for one batched draw.
+function flock(gltf, { instances, instanced }, world) {
+  const source = gltf.scene.getObjectByProperty('isMesh', true);
+  const clip = THREE.AnimationClip.findByName(gltf.animations, 'flight');
+  if (clip.duration !== 0.25 || clip.tracks.length !== 1 || source.morphTargetInfluences.length !== 4) {
+    throw new Error('Expected one four-target weight channel lasting a quarter second.');
+  }
+  const track = clip.tracks[0];
+  const batch = instanced && new THREE.InstancedMesh(source.geometry, source.material, instances.length);
+  if (batch) {
+    batch.frustumCulled = false;
+    world.add(batch);
+  }
+  const players = instances.map(({ position, yaw, scale, phase }, i) => {
+    const actor = source.clone();
+    const pose = new THREE.Matrix4().makeRotationY(yaw * Math.PI / 180)
+      .scale(new THREE.Vector3().setScalar(scale)).setPosition(...position);
+    if (batch) batch.setMatrixAt(i, pose);
+    else {
+      actor.frustumCulled = false;
+      actor.matrixAutoUpdate = false;
+      actor.matrix.copy(pose);
+      world.add(actor);
+    }
+    const sampler = track.createInterpolant(new Float32Array(4));
+    return { actor, pose, phase, sampler };
+  });
+  return {
+    players,
+    triangles: players.length * source.geometry.index.count / 3,
+    pose(seconds) {
+      for (let i = 0; i < players.length; i++) {
+        const { actor, phase, sampler } = players[i];
+        actor.morphTargetInfluences = sampler.evaluate((seconds + phase) % clip.duration);
+        if (batch) batch.setMorphAt(i, actor);
+      }
+      if (batch) batch.morphTexture.needsUpdate = true;
+    },
+  };
+}
+
 function crowd(gltf, layout, world, tsl) {
   const { gpu, instances, instanced } = layout;
   const clip = THREE.AnimationClip.findByName(gltf.animations, 'cruise');
@@ -136,7 +179,7 @@ export async function threePlayer(canvas, options, bytes, layout) {
   const begin = performance.now();
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const decoded = performance.now();
-  const group = crowd(gltf, layout, world, tsl);
+  const group = layout.morph ? flock(gltf, layout, world) : crowd(gltf, layout, world, tsl);
   const end = performance.now();
   return {
     canvas, gl, ready, profile, revision: THREE.REVISION, setup: { modelMs: decoded - begin, copiesMs: end - decoded },

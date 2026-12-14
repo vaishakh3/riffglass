@@ -1,4 +1,4 @@
-// Every manta is in frame with its own playback phase. Riffglass evaluates
+// Every actor is in frame with its own playback phase. Riffglass evaluates
 // the native asset. Three.js reads its GLB. No precomputed frame animation.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -24,7 +24,7 @@ const { values } = parseArgs({ options: {
   instances: { type: 'string', default: '72' }, frames: { type: 'string', default: '30' },
   out: { type: 'string', default: 'build/shoal' }, chrome: { type: 'string' },
   webgpu: { type: 'boolean' }, gpu: { type: 'boolean' }, smoke: { type: 'boolean' },
-  pictures: { type: 'boolean' }, instanced: { type: 'boolean' },
+  pictures: { type: 'boolean' }, morph: { type: 'boolean' }, instanced: { type: 'boolean' },
   startup: { type: 'boolean' }, packed: { type: 'boolean' }, prepared: { type: 'boolean' },
 } });
 const out = resolve(values.out), root = resolve(import.meta.dirname, '..');
@@ -40,16 +40,21 @@ assert.ok(Number.isInteger(length) && (values.smoke || length >= 24) && length <
 assert.ok(/^\d+x\d+$/.test(values.size) && width / height === 16 / 9 && width >= 320 && width <= 3840);
 mkdirSync(out, { recursive: true });
 const hash = value => createHash('sha256').update(value).digest('hex');
-const source = readFileSync(join(root, 'docs/examples/pelagic/manta.rg'), 'utf8');
+const morph = Boolean(values.morph);
+const model = morph ? 'Luna' : 'Manta';
+const asset = morph ? 'moth' : 'manta';
+const source = readFileSync(join(root, morph ? 'docs/examples/vesper/moth.rg' : 'docs/examples/pelagic/manta.rg'), 'utf8');
 function fixture() {
   const path = mkdtempSync(join(tmpdir(), 'riffglass-shoal-'));
   try {
     initializeProject(path, 'stage');
-    writeFileSync(join(path, 'manta.rg'), source);
-    const declaration = packed ? 'input Manta: Mesh' : 'const Manta';
-    writeFileSync(join(path, 'main.rg'), 'use "manta.rg"\n' + declaration + ' = ReefManta(6, 1)\nexport Manta to "manta.glb"\n');
+    writeFileSync(join(path, asset + '.rg'), source);
+    const declaration = packed ? 'input ' + model + ': Mesh' : 'const ' + model;
+    const recipe = morph ? 'MoonMoth(5.6m, 8, 1)' : 'ReefManta(6, 1)';
+    writeFileSync(join(path, 'main.rg'),
+      `use "${asset}.rg"\n${declaration} = ${recipe}\nexport ${model} to "${asset}.glb"\n`);
     const project = loadProject(path);
-    const { value, item, textures, language, evaluator } = project.plan(project.target('Manta'));
+    const { value, item, textures, language, evaluator } = project.plan(project.target(model));
     const prepared = values.prepared && encodeProgram([...reachable(project.program, item.id)], evaluator).player;
     const program = JSON.parse(prepared ? prepared.language : language);
     const assets = packed ? { assets: packGameAssets(core, textures, prepared ? prepared.meshes : [], deflateSync) } : { textures: [...textures] };
@@ -57,13 +62,14 @@ function fixture() {
     const data = meshBuffers(value);
     assert.equal(data.groups.length, 1);
     assert.equal(textures.size, 1);
-    const glb = encodeGlb(data, 'Manta');
-    return { rig, glb, triangles: data.groups[0].indices.length / 3, bones: data.skin.joints.length };
+    const glb = encodeGlb(data, model);
+    return { rig, glb, triangles: data.groups[0].indices.length / 3, bones: data.skin?.joints.length ?? 0, targets: data.shapes?.length };
   } finally {
     rmSync(path, { recursive: true, force: true });
   }
 }
-const { rig, glb, triangles, bones } = fixture();
+const { rig, glb, triangles, bones, targets } = fixture();
+if (morph) assert.deepEqual([bones, targets], [0, 4]);
 const { issues } = await validator.validateBytes(glb);
 assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
 const columns = Math.min(total, Math.ceil(Math.sqrt(total * width / height)));
@@ -76,15 +82,15 @@ const instances = Array.from({ length: total }, (_, i) => {
   const x = (col - (Math.min(columns, total - row * columns) - 1) / 2) * 6.23;
   const y = (row - (rows - 1) / 2) * 5.7;
   return { position: [x, y * 0.6, y * 0.8], scale: 0.92 + 0.072 * Math.sin(i * 0.7),
-    yaw: Math.sin(i * 3.74) * 18, phase: 2.4 * ((i * 257) % total) / total };
+    yaw: Math.sin(i * 3.74) * 18, phase: (morph ? 0.25 : 2.4) * ((i * 257) % total) / total };
 });
-const layout = { width, height, view, light, background: '#0c455b', instances, gpu, instanced };
+const layout = { width, height, view, light, background: '#0c455b', instances, gpu, instanced, ...(morph && { morph }) };
 const origin = 'http://127.0.0.1:8129';
 const main = gpu ? 'three.webgpu.js' : 'three.module.js';
 const imports = { three: '/' + main, 'three/webgpu': '/three.webgpu.js', 'three/tsl': '/three.tsl.js', 'three/addons/': '/three/' };
 const routes = new Map([
   ['/', ['text/html', '<!doctype html><script type="importmap">' + JSON.stringify({ imports }) + '</script>']],
-  ['/rig.json', ['application/json', rig]], ['/manta.glb', ['model/gltf-binary', glb]],
+  ['/rig.json', ['application/json', rig]], ['/' + asset + '.glb', ['model/gltf-binary', glb]],
 ]);
 function script(url, source = url) {
   routes.set('/' + url, ['text/javascript', readFileSync(join(root, source))]);
@@ -98,19 +104,19 @@ for (const file of ['loaders/GLTFLoader.js', 'utils/SkeletonUtils.js', 'utils/Bu
   script('three/' + file, 'node_modules/three/examples/jsm/' + file);
 }
 const blocks = [], pictures = [], failures = [], firstDraw = [];
-const indices = Array.from({ length }, (_, i) => Math.floor(i * 144 / length));
+const indices = Array.from({ length }, (_, i) => morph ? i : Math.floor(i * 144 / length));
 const report = {
-  command: 'node benchmarks/shoal.mjs' + (gpu ? ' --webgpu' : '') + (values.gpu ? ' --gpu' : '') +
+  command: 'node benchmarks/shoal.mjs' + (morph ? ' --morph' : '') + (gpu ? ' --webgpu' : '') + (values.gpu ? ' --gpu' : '') +
     (instanced ? ' --instanced' : '') + (values.prepared ? ' --prepared' : packed ? ' --packed' : '') +
     (values.startup ? ' --startup' : '') + ' --instances ' + total + ' --size ' + values.size +
     (values.smoke ? ' --smoke' : values.pictures ? ' --pictures' : ' --frames ' + length + ' --blocks ' + runs),
-  model: values.prepared ? 'prepared mesh + skin buffers + packed atlas' : packed ? 'recipe + packed atlas' : 'recipe + raw atlas',
-  baseline: instanced ? 'AnimationMixer + InstancedMesh + ' + (gpu ? 'TSL storage' : 'joint texture') : 'AnimationMixer + SkinnedMesh',
+  model: values.prepared && morph ? 'prepared mesh + morph targets + packed atlas' : values.prepared ? 'prepared mesh + skin buffers + packed atlas' : packed ? 'recipe + packed atlas' : 'recipe + raw atlas',
+  baseline: morph ? 'GLTFLoader interpolant + ' + (instanced ? 'InstancedMesh.setMorphAt' : 'Mesh') : instanced ? 'AnimationMixer + InstancedMesh + ' + (gpu ? 'TSL storage' : 'joint texture') : 'AnimationMixer + SkinnedMesh',
   completion: gpu ? 'device.queue.onSubmittedWorkDone' : 'gl.readPixels RGBA8',
-  width, height, instances: total, distinctPoses: total, bones, triangles, layoutSHA256: hash(JSON.stringify(layout)),
+  width, height, instances: total, distinctPoses: total, bones, targets, triangles, layoutSHA256: hash(JSON.stringify(layout)),
   version: process.version, host: platform(), cpu: cpus()[0].model, smoke: Boolean(values.smoke),
   sourceSHA256: hash(source), validator: validator.version(), errors: issues.numErrors, warnings: issues.numWarnings,
-  assets: Object.fromEntries([['rig.json', rig], ['manta.glb', glb]].map(([key, bytes]) =>
+  assets: Object.fromEntries([['rig.json', rig], [asset + '.glb', glb]].map(([key, bytes]) =>
     [key, { bytes: Buffer.byteLength(bytes), gzip: gzipSync(bytes).length, sha256: hash(bytes) }])),
   moduleSHA256: Object.fromEntries([...routes].filter(([, [type]]) => type === 'text/javascript').map(([file, [, bytes]]) => [file, hash(bytes)])),
   indices, order, columns: ['submitMs', 'completeMs', 'triangles', 'draws', 'riffglassJointBytes', 'riffglassGeometryBytes'],
@@ -156,7 +162,7 @@ function foreground(a, b) {
 
 async function compare(page) {
   const initial = {};
-  for (const tick of [0, 31, 63, 93, 120]) {
+  for (const tick of morph ? [0, 32, 65, 99, 133] : [0, 31, 63, 93, 120]) {
     const { worst, corners, riffglass, three } = await page.evaluate(t => window.shoal.compare(t), tick);
     const stats = {}, picturesAt = [];
     for (const [key, { stats: metrics, png }] of Object.entries({ riffglass, three })) {
@@ -235,7 +241,7 @@ async function run(block) {
       for (const [, , rendered, calls, jointBytes, geometryBytes] of rows) {
         assert.equal(rendered, total * triangles);
         if (name === 'riffglass') {
-          assert.ok(jointBytes > 0 && jointBytes <= bones * total * 48);
+          assert.ok(jointBytes > 0 && jointBytes <= (morph ? 1 : bones) * total * 48);
           assert.equal(geometryBytes, 0);
           assert.equal(calls, 1 + Number(gpu), 'one geometry draw and, on WebGPU, one display pass');
         } else assert.ok([instanced ? 1 : total, (instanced ? 1 : total) + +gpu].includes(calls));
