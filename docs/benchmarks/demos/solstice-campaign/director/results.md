@@ -4,6 +4,8 @@
 
 [All 24 decisions and hashes](comparison.json) · [Raw journals and editable projects](journals.zip) · [Six original requests](requests.json) · [Protocol at the frozen revision](https://github.com/vaishakh3/riffglass/blob/9838b458d0a77a36a5031c37383f32d30235ff77/docs/benchmarks/demos/solstice-campaign/director/README.md)
 
+[A separate review of the rendered frames](review/README.md) found one difference on a visible edit. Both AI reviewers gave Qwen 7B partial credit for the new finish because the bottle remained green. The original control score below is unchanged.
+
 ## Outcomes
 
 | Arm | First three | New three | Correct edits out of five | Correct abstention | Correct requests | Correct prefix | Wrong writes |
