@@ -343,8 +343,19 @@ export function compile(entry, read, semantic, resolvePackage) {
       const unit = own({ Length: 'm', Time: 's', Angle: 'deg', Pixels: 'px', Fps: 'fps' }, wanted);
       if (unit && node.kind === 'number' && !node.unit) {
         details.suggestion = `If the number is in ${unit}, write ${node.value}${unit}.`;
-        notes.push(details.suggestion);
+      } else if ((wanted === 'Node3D' && found === 'Mesh') ||
+                 (wanted === 'List<Node3D>' && (found === 'Mesh' || found === 'List<Mesh>'))) {
+        details.suggestion = 'Place each Mesh with object3d(id, mesh, at). Choose a unique String id and a Point3 position. See riffglass reference video.';
+      } else if (wanted === 'Point3' && (found === 'Mesh' || found === 'Node3D')) {
+        details.suggestion = 'Give a position in metres. For example, point3(0m, 0m, 0m) is the origin.';
+      } else if (wanted === 'Mesh' && found === 'List<Mesh>') {
+        details.suggestion = 'If the parts form one mesh, combine them with merge(parts).';
+      } else if (wanted === 'Clip' && found === 'Scene3D') {
+        details.suggestion = 'Give the scene a duration to make a Clip, for example sceneShot(scene, 2s).';
+      } else if (wanted === 'Clip' && found === 'Mesh') {
+        details.suggestion = 'For a rotating view of one mesh, use mesh.turntable(2s). See riffglass reference video for a custom camera.';
       }
+      if (details.suggestion) notes.push(details.suggestion);
       fail('RG204', `Expected ${wanted}, found ${found}.`, node, notes, details);
     }
   }

@@ -51,12 +51,32 @@ export function compactReference(query = '', offset = 0) {
   const key = query.trim().toLowerCase();
   const guide = recipeGuide(key);
   if (guide) return { guide };
+  if (['argument', 'arguments', 'named arguments', 'parameters'].includes(key)) return { guide: [
+    '// Declare parameters with name: Type. In calls use name = value and put any positional arguments first.',
+    'fn plate(span: Length) -> Mesh {',
+    '    let depth = 0.2m',
+    '    return box(span, height = 0.1m, depth = depth)',
+    '}',
+    'const Panel = plate(span = 1.5m)',
+    'export Panel to "panel.glb"',
+    '// Use let for local values and const at module scope. Query a call name for parameter order, units and defaults.',
+  ].join('\n') };
   if (key === 'brief') return { guide: [
     'Draft a whole entry module offline. MCP patch mode "brief" takes a short English parts list as text.',
     'A wide box base (#ab3467) and two pale spheres (#f5efda) above it. Overall height 75 cm.',
     'Name 1–24 pieces using box, cylinder, cone, sphere or torus. Give explicit counts and #RRGGBB colors. Optional overall height in m, cm or mm.',
     'Preview target Film with frame 0 or inspect Model with draft. For patch_apply keep the target, text and expectedSha256. Set previewFingerprint to the reviewed fingerprint.',
     'Limit 8192 UTF-8 bytes and 1024 tokens. For precise control or RG448, use "plan". Review assumptions with riffglass draft brief.txt --json.',
+  ].join('\n') };
+  if (key === 'video' || key === 'clips') return { guide: [
+    '// The sequence takes Clips. Place a Mesh as a Node3D with a unique id.',
+    'const panel = box(1.5m, 1m, 0.2m).paint("#ecbe79")',
+    'const hub = point3(0m, 0m, 0m)',
+    'const node = object3d("panel", panel, hub)',
+    'const view = perspective(point3(0m, 0.8m, 3m), hub, 32deg)',
+    'const set = scene3d([node], view)',
+    'video Film { sequence [sceneShot(set, 2s), panel.turntable(2s)] }',
+    'export Film to "film.mp4" at 24fps',
   ].join('\n') };
   if (key === 'plan') return { guide: [
     'Convert JSON to editable .rg with riffglass compose or MCP patch mode "plan" (JSON text replaces a whole module).',

@@ -104,6 +104,12 @@ export function parse(file, source, onDeclaration) {
 
   function args() {
     return commaList(')', () => {
+      if (is('name') && is(':', 1)) {
+        const parameter = current().value.slice(0, 120);
+        const suggestion = 'Pass name = value, as in box(width = 1m, height = 2m, depth = 0.5m). Only declarations use name: Type.';
+        throw new Diagnostic('RG101', 'Expected ), found ":".', tokens[index + 1].loc, [suggestion],
+          { kind: 'argument-label', parameter, actual: ':', expected: '=', suggestion });
+      }
       const label = is('name') && is('=', 1) ? expect('name') : undefined;
       if (label) expect('=');
       return { name: label?.value, nameLoc: label?.loc, value: expression() };
@@ -243,6 +249,11 @@ export function parse(file, source, onDeclaration) {
           break;
         }
         default:
+          if (word === 'const' && is('name') && (is('=', 1) || is(':', 1))) {
+            const suggestion = 'Use let for a local binding, for example let radius = 1m. Module-level declarations use const.';
+            throw new Diagnostic('RG101', 'Unknown statement const.', loc, [suggestion],
+              { kind: 'local-binding', actual: word, expected: 'let', suggestion });
+          }
           if (!take('=')) throw new Diagnostic('RG101', `Unknown statement ${word}.`, loc);
           body.push({ kind: 'assign', name: word, value: expression(), loc });
       }

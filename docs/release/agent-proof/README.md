@@ -186,6 +186,21 @@ A [15-case regression corpus](../../../benchmarks/authoring/repairs.mjs) based o
 
 Run `node benchmarks/authoring/repairs.mjs` for current results or pass the path of a 0895f56 checkout with dependencies installed to reproduce the control. [Recheck edits](../../../test/diagnostic-context.test.mjs) against the exact source, including CRLF and unchanged comments.
 
+### Explaining the first error
+
+The [argument and scene check](../../../benchmarks/authoring/argument-guidance.mjs) replays nine first replies from the original [direct pilot](pilot-1.json). Every retry repeated the same bytes. The truncated reply still counts. We removed only complete Markdown fences. These failures were known during development.
+
+| Compiler outcome | [Before](guidance-before.json) | [After](guidance-after.json) |
+| --- | ---: | ---: |
+| Archived first errors with a structured suggestion | 0/9 | 5/9 |
+| Archived scripts that compile initially or after one offered repair | 0/9 | 0/9 |
+| Isolated defects repaired to the exact original program | 0/5 | 5/5 |
+| Invalid or ambiguous calls offered a repair | 0/5 | 0/5 |
+
+Three explanations cover `let` inside functions and `=` for named arguments. Two explain why a list cannot replace a mesh or a mesh cannot stand in for a scene node. Try `riffglass reference "named arguments"` and `riffglass reference video`. Repairing the first issue alone did not rescue any archived script. No new model ran in this check.
+
+The separate five one-error cases start with a valid panel and a two-second spin. The check applies each proposed edit, compares every source byte and verifies the exported mesh and four quarter turns at 24 fps. It withholds edits for annotations, an unknown label, a wrong unit and a duplicate. The earlier 15-case regression stays at 12. Run `node benchmarks/authoring/argument-guidance.mjs` and pass an optional path to a [c4c329a checkout](https://github.com/vaishakh3/riffglass/tree/c4c329a2b553da3393a2e0b83eaa14cda16f33ad) with dependencies to reproduce the baseline.
+
 ### Running the pilot locally
 
 Run [the opt-in host](../../../benchmarks/authoring/pilot.mjs) from a clean checkout with `npm ci --ignore-scripts` and FFmpeg plus FFprobe on PATH. The [test fixtures](../../../test/authoring-pilot.test.mjs) never enter model prompts. `RIFFGLASS_MEDIA_TEST=1 node --test test/authoring-pilot.test.mjs` exercises both verification stages without a model. For inference obtain [the GGUF from Qwen](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf) separately under its Apache 2.0 terms. The host verifies SHA-256 `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046` before loading weights. On Linux x86-64 with a supported CPU, use a separate folder for the optional prebuilt binding.

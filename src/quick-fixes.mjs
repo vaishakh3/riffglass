@@ -1,5 +1,6 @@
 import { Diagnostic } from './diagnostic.mjs';
 import { builtins } from './builtins.mjs';
+import { tokenize } from './parser.mjs';
 
 // One edit apart: a letter added, dropped or changed, or two neighbors swapped.
 export function nearby(a, b) {
@@ -95,6 +96,36 @@ export function armFix(error, text) {
 // A value to stand in for an argument of a plain type until the author writes the one they mean.
 const placeholders = { Length: '1m', Time: '1s', Angle: '0deg', Int: '1', Float: '1.0', String: '""', Bool: 'false', Point3: 'point3(0m, 0m, 0m)' };
 
+// Change only direct argument labels inside one bounded, single-line call.
+// The tokenizer skips comments and keeps strings opaque. A typed initializer
+// is deliberately left alone, since discarding its annotation changes intent.
+function argumentLabels(error, text, offset) {
+  const { file: path, line, column } = error.location;
+  if (text[offset] !== ':') return null;
+  const row = text.slice(offset, offset + 2049).split('\n', 1)[0];
+  if (row.length > 2048) return null;
+  let tokens;
+  try { tokens = tokenize(path, row); }
+  catch (error) { if (error instanceof Diagnostic) return null; throw error; }
+  let depth = 0, length = 0, replacement = '';
+  for (const [index, token] of tokens.entries()) {
+    if (token.kind === ')' && depth === 0) {
+      return { title: 'Use = for named arguments', intent: 'syntax', path, line, column, length, replacement };
+    }
+    if (['(', '['].includes(token.kind)) depth++;
+    if ([')', ']'].includes(token.kind) && --depth < 0) return null;
+    if (token.kind !== ':' || depth !== 0) continue;
+    if (index && (tokens[index - 1]?.kind !== 'name' || tokens[index - 2]?.kind !== ',')) return null;
+    if (tokens[index + 1]?.kind === 'name' && ['=', '<'].includes(tokens[index + 2]?.kind)) return null;
+    const pos = token.loc.column - 1;
+    const left = /\s/.test(text[offset + pos - 1]) ? '' : ' ';
+    const right = /\s/.test(text[offset + pos + 1]) ? '' : ' ';
+    replacement += row.slice(length, pos) + left + '=' + right;
+    length = pos + 1;
+  }
+  return null;
+}
+
 // A suggestion is never a write. An unambiguous token correction can be
 // distinguished from choices of position, spelling, units and missing code.
 export function syntaxFix(error, text) {
@@ -103,6 +134,10 @@ export function syntaxFix(error, text) {
   const offset = offsetOf(text, location);
   if (offset < 0) return null;
   const { file: path, line, column, length } = location;
+  if (context.kind === 'argument-label') return argumentLabels(error, text, offset);
+  if (context.kind === 'local-binding' && text.slice(offset, offset + length) === 'const') {
+    return { title: 'Use let for a local binding', path, line, column, length, replacement: 'let', intent: 'syntax' };
+  }
   if (context.kind === 'export' && text.slice(offset, offset + 2) === '()') {
     return { title: 'Export the name without parentheses', path, line, column, length: 2, replacement: '', intent: 'syntax' };
   }
@@ -182,6 +217,9 @@ export function fixesFor(error, sources, declared, check) {
   if (!arm) return nameFixes(error, sources, declared, check);
   const offset = offsetOf(text, arm);
   const remaining = check(arm.path, text.slice(0, offset) + arm.replacement + text.slice(offset + arm.length));
+  // Never suggest rewriting call labels until real name resolution and
+  // type checking have accepted the entire edited project.
+  if (remaining && ['argument-label', 'local-binding'].includes(error.context?.kind)) return [];
   // A call may lack several arguments: the next one missing from the same call is a step forward, not the same error.
   if (remaining?.code === error.code && remaining.message === error.message && remaining.location?.line === error.location.line && remaining.location.file === arm.path) return [];
   return [{ intent: 'review', ...arm, ...(remaining && { remaining: { code: remaining.code, message: remaining.message, location: remaining.location } }) }];
