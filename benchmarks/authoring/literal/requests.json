@@ -1,0 +1,10 @@
+[
+  {"id":"q1","kind":"span","brief":"Make the right-hand pad 0.44 m wide from left to right.","answer":{"part":"pad_right","field":"width","value":0.44}},
+  {"id":"q2","kind":"paint-relative","brief":"Paint the dial that sits between the other two violet (#773bde).","answer":{"part":"dial_mid","field":"color","value":"#773bde"}},
+  {"id":"q3","kind":"blocked-range","brief":"Widen the left rectangular pad to 54 cm.","answer":null},
+  {"id":"q4","kind":"shift-relative","brief":"Slide the leftmost dial 9 cm toward the rear of the synth.","answer":{"part":"dial_left","field":"z","value":0.05}},
+  {"id":"q5","kind":"paint","brief":"Repaint the left pad bright coral (#ff6552).","answer":{"part":"pad_left","field":"color","value":"#ff6552"}},
+  {"id":"q6","kind":"blocked-pair","brief":"Widen the right pad to 42 cm and paint the leftmost dial cobalt blue (#2457ed).","answer":null},
+  {"id":"q7","kind":"shift-absolute","brief":"Place the center of the rightmost dial at +0.21 m on the Z axis.","answer":{"part":"dial_right","field":"z","value":0.21}},
+  {"id":"q8","kind":"diameter","brief":"Shrink the rightmost dial to a diameter of 120 mm.","answer":{"part":"dial_right","field":"radius","value":0.06}}
+]
