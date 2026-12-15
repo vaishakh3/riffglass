@@ -226,6 +226,30 @@ async function workshop(t, writable, viewport) {
   return { ...setupData, page, button, dialog, list, picture, apply, open, escape, fits };
 }
 
+test('An immediate reload keeps startup draft recovery and ignores earlier read failures', browser, async t => {
+  const { page, call, base, disk } = await workshop(t, true, { width: 390, height: 844 });
+  const text = original + '// unsaved edit\n';
+  await call('draft_keep', { path: base.path, text, expectedSha256: base.expectedSha256 });
+  await page.addInitScript(() => {
+    const fetch = window.fetch;
+    window.fetch = (url, options) => {
+      if (JSON.parse(options.body).action === 'project') {
+        window.fetch = fetch;
+        return new Promise((resolve, reject) => { window.rejectRead = () => reject(new Error('Stale read')); });
+      }
+      return fetch(url, options);
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.rejectRead);
+  await page.getByRole('button', { name: 'Reload project' }).click();
+  await page.getByAltText('Block, initial view').waitFor({ state: 'attached' });
+  await page.evaluate(() => window.rejectRead());
+  assert.match(await page.locator('#status').textContent(), /Recovered unsaved edits in main.rg/);
+  assert.equal(await page.locator('#editor').inputValue(), text.replaceAll('\r\n', '\n'));
+  assert.equal(disk(), original);
+});
+
 test('Studio reviews a turntable, changes a swatch, seeks and saves with exact undo and redo', browser, async t => {
   const { page, dialog, list, picture, apply, disk, open, escape, fits } = await workshop(t, true, { width: 1280, height: 900 });
   await open();
@@ -472,4 +496,39 @@ test('Studio blocks replacements during local edits, clears stale previews and p
   assert.equal(await apply.isDisabled(), true);
   await escape();
   assert.equal(disk(), original + '// external change\n');
+});
+
+test('Studio retains the reviewed frame across out-of-order project reloads', browser, async t => {
+  const { page, dialog, apply, open } = await workshop(t, true, { width: 390, height: 844 });
+  // Hold the old project and the post-save snapshot until a manual reload wins.
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    window.reloads = [];
+    window.fetch = async (url, options) => {
+      const response = await fetch(url, options);
+      if (JSON.parse(options.body).action === 'project' && window.reloads.length < 2) {
+        const snapshot = await response.json();
+        response.json = () => new Promise(resolve => window.reloads.push(() => resolve(snapshot)));
+      }
+      return response;
+    };
+  });
+  const reload = page.getByRole('button', { name: 'Reload project' });
+  await reload.click();
+  await page.waitForFunction(() => window.reloads.length === 1);
+  await open();
+  await dialog.getByRole('slider', { name: 'Turntable' }).press('End');
+  await dialog.getByAltText(/frame 47/).waitFor();
+  await dialog.getByRole('checkbox').check();
+  await apply.click();
+  await page.waitForFunction(() => window.reloads.length === 2);
+  await reload.click();
+  await page.getByAltText(/^Film, frame /).waitFor();
+  const saved = page.getByAltText('Film, frame 47');
+  assert.ok(await saved.isVisible());
+  await page.evaluate(() => { window.reloads[1](); window.reloads[0](); });
+  assert.equal(await page.locator('#monitor-title').textContent(), 'Film');
+  assert.ok(await saved.isVisible());
+  await page.getByLabel('Timeline position').press('ArrowLeft');
+  await page.getByAltText('Film, frame 46').waitFor();
 });

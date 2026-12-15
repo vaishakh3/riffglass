@@ -65,6 +65,7 @@ let reachedPlaybackEnd = false;
 let audioContext;
 let playingAudio;
 let jobsTimer;
+let projectRequest;
 let lastSourceRequest = 0;
 let lastTargetRequest = 0;
 let actionPending = false;
@@ -2311,10 +2312,16 @@ async function showTrace(first = 1, shown) {
   }
 }
 
-async function refresh(first = false, modelFrame) {
+async function refresh(first = false, modelFrame = projectRequest?.modelFrame) {
+  // A reload during a save inherits the reviewed frame until a snapshot claims it.
+  const request = projectRequest = { modelFrame };
   if (directionRead) resetDirection();
   try {
-    project = await api('project');
+    const snapshot = await api('project');
+    if (request !== projectRequest) return;
+    first ||= !project;
+    project = snapshot;
+    request.modelFrame = undefined;
     get('open-switcher').disabled = false;
     get('open-library').disabled = false;
     clearLibraryPictures();
@@ -2365,10 +2372,15 @@ async function refresh(first = false, modelFrame) {
       showControls();
       timeline();
     }
+    if (request !== projectRequest) return;
     if (project.diagnostic) error(project.diagnostic);
     else if (!target && !recovering) announce('Project checked');
     void refreshJobs();
-  } catch (problem) { error(problem); }
+  } catch (problem) {
+    if (request === projectRequest) error(problem);
+  } finally {
+    if (request === projectRequest) projectRequest = undefined;
+  }
 }
 
 function connectTabs(prefix, names, select) {
