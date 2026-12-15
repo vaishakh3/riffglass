@@ -3,6 +3,13 @@
 import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { Diagnostic } from '../diagnostic.mjs';
 import { projectService } from '../mcp/project-service.mjs';
+import { draftModel } from '../brief.mjs';
+import { composeModel } from '../model-plan.mjs';
+
+export function briefSource(text) {
+  const { inventory, plan, height } = draftModel(text);
+  return { source: composeModel(plan), inventory, height: plan.height, defaultHeight: !height };
+}
 
 if (workerData?.kind === 'riffglass.monitor') {
   const project = projectService(workerData.root);
@@ -10,6 +17,14 @@ if (workerData?.kind === 'riffglass.monitor') {
     ['inspect', project.inspect], ['frame', project.frame], ['hierarchy', project.hierarchy],
     ['motion', project.motion], ['camera', project.camera], ['renderEstimate', project.renderEstimate],
     ['waveform', project.waveform], ['audioPreview', project.audioPreview],
+    ['briefPreview', options => {
+      const { details, bytes } = project.patch({ ...options, mode: 'brief', target: 'Film' });
+      const draft = briefSource(options.text);
+      if (project.source(options.path).sha256 !== options.expectedSha256) {
+        throw new Diagnostic('RG411', 'The entry changed while drawing this draft. Reload the project.');
+      }
+      return { ...details, ...draft, png: bytes.toString('base64') };
+    }],
     ['controlPreview', options => {
       const { details, bytes } = project.editControl({ ...options, apply: false });
       return { ...details, ...(bytes ? { png: bytes.toString('base64') } : {}) };

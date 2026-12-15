@@ -1,0 +1,318 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { draftModel } from '../src/brief.mjs';
+import { composeModel } from '../src/model-plan.mjs';
+import { hash } from '../src/project.mjs';
+import { serveStudio } from '../src/studio/server.mjs';
+import { initializeProject } from '../src/templates.mjs';
+
+const original = [
+  'use "paint.rg"',
+  'const size: Length = control(1m, min = 0.5m, max = 4m, step = 0.1m, label = "Size")',
+  'const Block = box(size, 1m, 1m).paint(paintColor)',
+  'export Block to "block.glb"', '',
+].join('\r\n');
+const parts = 'A flat box base (#2da398). Two small spheres (#f1b649) above it. Overall height 40 cm.';
+const generated = text => composeModel(draftModel(text).plan);
+const studio = { skip: process.env.RIFFGLASS_STUDIO_TEST !== '1' };
+const browser = { skip: studio.skip || !process.env.RIFFGLASS_CHROME, timeout: 90_000 * (process.env.CI ? 3 : 1) };
+
+async function setup(t, allowWrite = false) {
+  const root = mkdtempSync(join(tmpdir(), 'riffglass-brief-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  initializeProject(root, 'asset');
+  const file = join(root, 'main.rg');
+  writeFileSync(file, original);
+  writeFileSync(join(root, 'paint.rg'), 'pub const paintColor = "#123abc"\n');
+  const server = await serveStudio(root, { allowWrite });
+  t.after(() => server.close());
+  const url = new URL(server.url);
+  async function call(action, input, failure) {
+    const response = await fetch(url.origin + '/api', {
+      method: 'POST', body: JSON.stringify({ action, input }),
+      headers: { Origin: url.origin, 'Content-Type': 'application/json', Authorization: 'Bearer ' + url.hash.slice(1) },
+    });
+    const result = await response.json();
+    assert.equal(result.diagnostic?.code, failure, JSON.stringify(result.diagnostic));
+    assert.equal(response.status, failure ? 400 : 200);
+    return result.diagnostic ?? result.data;
+  }
+  const base = { path: 'main.rg', text: parts, expectedSha256: hash(original) };
+  return { file, root, url, call, base, disk: () => readFileSync(file, 'utf8') };
+}
+
+test('Studio previews a parts list with real source and frames in read-only mode, with no writes', studio, async t => {
+  const { call, root, disk, base, url } = await setup(t);
+  const asset = await fetch(url.origin + '/model-draft.mjs');
+  assert.equal(asset.status, 200);
+  const project = await call('project', {});
+  assert.equal(project.diagnostic, undefined, JSON.stringify(project.diagnostic));
+  const first = await call('brief_preview', { ...base, frame: 0 });
+  assert.equal(first.applied, false);
+  assert.equal(first.source, generated(parts));
+  assert.equal(first.sha256, hash(first.source));
+  assert.equal(first.height, 0.4);
+  assert.equal(first.defaultHeight, false);
+  assert.equal(first.frames, 48);
+  assert.equal(first.fps, '24');
+  assert.deepEqual(first.inventory, draftModel(parts).inventory);
+  assert.equal(first.picture.sha256, hash(Buffer.from(first.png, 'base64')));
+  const last = await call('brief_preview', { ...base, frame: 47 });
+  assert.notEqual(first.png, last.png);
+  assert.equal(first.fingerprint, last.fingerprint);
+  assert.equal(last.picture.frame, 47);
+  await call('brief_apply', { ...base, previewFingerprint: first.fingerprint, draftSha256: first.sha256 }, 'RG414');
+  await call('brief_history', { ...base, historyToken: hash(parts) }, 'RG414');
+  assert.equal(disk(), original);
+  assert.equal(existsSync(join(root, 'build')), false);
+});
+
+test('Studio blocks malformed, stale, unreviewed and non-entry drafts, then saves the exact reviewed Film', studio, async t => {
+  const { file, call, base, disk } = await setup(t, true);
+  const bad = await call('brief_preview', { ...base, frame: 0, text: 'A box #123' }, 'RG448');
+  assert.deepEqual(bad.span, [6, 10]);
+  await call('brief_preview', { ...base, frame: 0, text: 'é'.repeat(4097) }, 'RG448');
+  for (const options of [{ frame: -1 }, { frame: 0.5 }, { apply: true }, { mode: 'file' }, { path: '../outside.rg' }]) {
+    await call('brief_preview', { ...base, frame: 0, ...options }, options.path ? 'RG401' : 'RG420');
+  }
+  await call('brief_preview', { ...base, frame: 48 }, 'RG420');
+  const draft = await call('brief_preview', { ...base, frame: 0 });
+  const input = { ...base, previewFingerprint: draft.fingerprint, draftSha256: draft.sha256 };
+  for (const key of ['previewFingerprint', 'draftSha256', 'expectedSha256']) {
+    await call('brief_apply', { ...input, [key]: undefined }, 'RG420');
+  }
+  await call('brief_apply', { ...input, target: 'Model' }, 'RG420');
+  await call('brief_apply', { ...input, text: base.text.replace('40 cm', '60 cm') }, 'RG426');
+  await call('brief_apply', { ...input, previewFingerprint: '0'.repeat(64) }, 'RG426');
+  await call('brief_apply', { ...input, draftSha256: '0'.repeat(64) }, 'RG426');
+  const other = await call('source', { path: 'paint.rg' });
+  await call('brief_apply', { ...input, path: other.path, expectedSha256: other.sha256 }, 'RG447');
+  await call('draft_keep', { path: other.path, text: other.text + '\n', expectedSha256: other.sha256 });
+  await call('brief_apply', input, 'RG411');
+  await call('draft_drop', { path: other.path });
+  const control = { target: 'Block', id: 'main.rg#size' };
+  await call('control_draft_keep', { ...control, value: 3, from: 1 });
+  await call('brief_apply', input, 'RG411');
+  await call('control_draft_keep', control);
+  assert.equal(disk(), original);
+  writeFileSync(file, original + '// another editor\n');
+  await call('brief_apply', input, 'RG411');
+  assert.equal(disk(), original + '// another editor\n');
+  writeFileSync(file, original);
+  const result = await call('brief_apply', input);
+  assert.equal(result.applied, true);
+  assert.equal(result.sha256, draft.sha256);
+  assert.equal(result.previousSha256, base.expectedSha256);
+  assert.equal(disk(), generated(parts));
+  const film = await call('inspect', { target: 'Film' });
+  assert.equal(film.fingerprint, draft.fingerprint);
+  assert.ok(film.controls.some(control => control.id === 'main.rg#duration'));
+  const revert = { path: base.path, text: original, expectedSha256: result.sha256, historyToken: result.historyToken };
+  await call('brief_history', { ...revert, historyToken: '0'.repeat(64) }, 'RG411');
+  await call('brief_history', { ...revert, text: original + '\n' }, 'RG411');
+  await call('draft_keep', { path: base.path, text: 'pending', expectedSha256: result.sha256 });
+  await call('brief_history', revert, 'RG411');
+  await call('draft_drop', { path: base.path });
+  assert.equal(disk(), generated(parts));
+  await call('brief_history', revert);
+  assert.equal(disk(), original);
+});
+
+async function workshop(t, writable, viewport) {
+  const { chromium } = await import('playwright');
+  const setupData = await setup(t, writable);
+  const chromiumSession = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => chromiumSession.close());
+  const page = await chromiumSession.newPage({ viewport });
+  const errors = [];
+  page.on('pageerror', problem => errors.push(problem.message));
+  t.after(() => assert.deepEqual(errors, []));
+  page.setDefaultTimeout(process.env.CI ? 60_000 : 15_000);
+  await page.goto(setupData.url.href);
+  await page.getByAltText('Block, initial view').waitFor();
+  const button = page.getByRole('button', { name: 'Draft model' });
+  const dialog = page.getByRole('dialog', { name: 'Draft a model' });
+  const list = dialog.getByLabel('Parts list', { exact: true });
+  const picture = dialog.locator('#brief-picture');
+  const apply = dialog.getByRole('button', { name: 'Replace file' });
+  async function open() {
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await picture.waitFor();
+    assert.ok(await list.evaluate(element => element === document.activeElement));
+  }
+  async function escape() {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.locator('#open-model-draft:focus').waitFor();
+  }
+  async function fits() {
+    const result = await dialog.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return [element.scrollWidth <= element.clientWidth, box.left >= 0, box.right <= innerWidth,
+        box.top >= 0, box.bottom <= innerHeight, document.documentElement.scrollWidth <= innerWidth];
+    });
+    assert.ok(result.every(Boolean), JSON.stringify(result));
+  }
+  return { ...setupData, page, button, dialog, list, picture, apply, open, escape, fits };
+}
+
+test('Studio reviews a turntable, changes a swatch, seeks and saves with exact undo and redo', browser, async t => {
+  const { page, dialog, list, picture, apply, disk, open, escape, fits } = await workshop(t, true, { width: 1280, height: 900 });
+  await open();
+  await fits();
+  const text = await list.inputValue();
+  const [seat, legs, ball] = draftModel(text).plan.parts;
+  assert.equal(seat.id, 'bench');
+  assert.deepEqual(legs.place, { part: 'bench', side: 'below' });
+  assert.equal(legs.row.count, 2);
+  assert.equal(ball.place.side, 'above');
+  assert.equal(ball.place.part, 'bench');
+  assert.ok(ball.place.offset[0] < 0);
+  const check = dialog.getByRole('checkbox', { name: /Replace all of main.rg/ });
+  assert.equal(await apply.isDisabled(), true);
+  assert.equal(await check.isChecked(), false);
+  assert.equal(await dialog.locator('#brief-palette input').count(), 3);
+  await check.check();
+  const first = await picture.getAttribute('src');
+  await dialog.locator('#brief-palette input').first().fill('#1044a1');
+  await page.waitForFunction(before => document.querySelector('#brief-picture').src !== before &&
+    !document.querySelector('#brief-picture').hidden, first);
+  assert.equal(await check.isChecked(), false);
+  const recolored = text.replace(/#[a-f0-9]{6}/i, '#1044a1');
+  assert.equal(await list.inputValue(), recolored);
+  await dialog.getByText('Generated source').click();
+  const reviewed = generated(recolored);
+  assert.equal(await dialog.getByLabel('Generated source').inputValue(), reviewed);
+  const slider = dialog.getByRole('slider', { name: 'Turntable' });
+  await check.check();
+  await slider.press('End');
+  await dialog.getByAltText(/frame 47/).waitFor();
+  assert.equal(await check.isChecked(), false);
+  assert.equal(disk(), original);
+  await check.check();
+  await apply.click();
+  await page.getByAltText('Film, frame 47').waitFor();
+  assert.equal(disk(), reviewed);
+  assert.equal(await page.locator('#editor').inputValue(), reviewed);
+  assert.ok(await page.locator('#editor').isEditable());
+  assert.ok(await page.getByRole('tab', { name: 'Split', selected: true }).isVisible());
+  assert.ok(await page.getByRole('tab', { name: 'Controls', selected: true }).isVisible());
+  const bench = page.getByRole('textbox', { name: 'color_bench', exact: true });
+  const picker = page.getByLabel('Pick a color for color_bench');
+  assert.equal(await picker.inputValue(), '#1044a1');
+  await bench.fill('#123');
+  assert.ok(await picker.isHidden());
+  assert.equal(await bench.inputValue(), '#123');
+  await bench.fill('#ABCDEF');
+  assert.equal(await picker.inputValue(), '#abcdef');
+  assert.equal(await bench.inputValue(), '#ABCDEF');
+  await picker.fill('#43ae23');
+  assert.equal(await bench.inputValue(), '#43ae23');
+  await page.getByRole('button', { name: /Reset color_bench/ }).click();
+  assert.equal(await picker.inputValue(), '#1044a1');
+  assert.equal(await bench.inputValue(), '#1044a1');
+  const duration = page.getByRole('spinbutton', { name: /duration/i });
+  await duration.fill('3');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.locator('#status').getByText(/no pending edits/).waitFor();
+  assert.equal(disk(), reviewed);
+  const cleared = page.waitForResponse(response => response.request().postDataJSON()?.action === 'control_draft_keep' &&
+    response.request().postDataJSON().input.id === 'main.rg#duration' && response.request().postDataJSON().input.value === undefined);
+  await page.getByRole('button', { name: /Reset duration/i }).click();
+  await cleared;
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByAltText('Block, initial view').waitFor();
+  assert.equal(disk(), original);
+  assert.equal(await page.locator('#editor').inputValue(), original.replaceAll('\r\n', '\n'));
+  assert.ok(await page.locator('#discard').isHidden());
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await page.getByAltText('Film, frame 0').waitFor();
+  assert.equal(disk(), reviewed);
+  await open();
+  await dialog.getByText('This source is already saved.').waitFor();
+  assert.ok(await apply.isHidden());
+  await escape();
+});
+
+test('Studio keeps a mobile read-only draft local with keyboard review, diagnostics and download', browser, async t => {
+  const { page, dialog, list, picture, apply, disk, open, escape, fits } = await workshop(t, false, { width: 375, height: 700 });
+  const editor = page.locator('#editor');
+  const savedView = await page.locator('#picture').getAttribute('src');
+  await open();
+  await fits();
+  assert.equal(await apply.isHidden(), true);
+  await dialog.getByText(/Read-only preview/).waitFor();
+  await page.keyboard.press('Control+k');
+  assert.ok(await page.locator('#switcher').isHidden());
+  await list.fill('A small torus #123.');
+  await dialog.getByRole('alert').filter({ hasText: /RG448/ }).waitFor();
+  await dialog.getByRole('button', { name: 'Show in parts list' }).click();
+  assert.equal(await list.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), '#123');
+  assert.equal(await picture.isHidden(), true);
+  assert.equal(await dialog.locator('#brief-source').inputValue(), '');
+  await list.fill(parts);
+  await picture.waitFor();
+  await dialog.getByText('Generated source').click();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await fits();
+  const file = page.waitForEvent('download');
+  await dialog.getByRole('link', { name: 'Download .rg' }).click();
+  assert.equal(readFileSync(await (await file).path(), 'utf8'), generated(parts));
+  await escape();
+  assert.equal(await page.locator('#picture').getAttribute('src'), savedView);
+  assert.equal(await editor.inputValue(), original.replaceAll('\r\n', '\n'));
+  assert.equal(disk(), original);
+});
+
+test('Studio blocks replacements during local edits, clears stale previews and preserves a newer entry', browser, async t => {
+  const { page, dialog, list, picture, apply, disk, file, open, escape } = await workshop(t, true, { width: 1000, height: 700 });
+  await page.getByRole('tab', { name: 'Source' }).click();
+  const editor = page.locator('#editor');
+  const clean = await editor.inputValue();
+  await editor.fill(clean + '// unfinished');
+  await open();
+  await dialog.getByText(/pending source and control/).waitFor();
+  assert.ok(await apply.isHidden());
+  await escape();
+  assert.equal(await editor.inputValue(), clean + '// unfinished');
+  const cleared = page.waitForResponse(response => response.request().postDataJSON()?.action === 'draft_drop');
+  await editor.fill(clean);
+  await cleared;
+  await open();
+  // A completed HTTP response can outlive cancellation while the client
+  // decodes it. Release the old answer after a different preview is visible.
+  await page.evaluate(brief => {
+    const fetch = window.fetch;
+    window.fetch = async (url, options) => {
+      const { action, input } = JSON.parse(options.body);
+      const response = await fetch(url, options);
+      if (action === 'brief_preview' && input.text === brief) {
+        const payload = await response.json();
+        window.fetch = fetch;
+        await new Promise(resolve => { window.releaseDraft = resolve; });
+        return Response.json(payload);
+      }
+      return response;
+    };
+  }, parts);
+  await list.fill(parts);
+  await page.waitForFunction(() => window.releaseDraft);
+  await escape();
+  assert.equal(disk(), original);
+  await open();
+  await dialog.getByRole('button', { name: 'Reset example' }).click();
+  await picture.waitFor();
+  await page.evaluate(() => window.releaseDraft());
+  assert.equal(await dialog.locator('#brief-source').inputValue(), generated(await list.inputValue()));
+  writeFileSync(file, original + '// external change\n');
+  await dialog.getByRole('checkbox').check();
+  await apply.click();
+  await dialog.getByRole('alert').filter({ hasText: /RG411/ }).waitFor();
+  assert.equal(await apply.isDisabled(), true);
+  await escape();
+  assert.equal(disk(), original + '// external change\n');
+});

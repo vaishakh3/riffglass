@@ -1,4 +1,5 @@
 import { make, motionPlot, cameraPanel } from './curves.mjs';
+import { modelDraft } from './model-draft.mjs';
 import { contactSheet } from './contact-sheet.mjs';
 import { previewAudio } from './preview-audio.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from './timing.mjs';
@@ -528,8 +529,12 @@ function writeDraft(path, draft) {
   if (had !== Boolean(draft) && project) nav();
 }
 
+// HTML textareas normalize newlines. Keep the exact source bytes for
+// history and revision checks and compare like with like in the editor.
+const editorMatchesSource = () => editor.value === currentFile.text.replace(/\r\n?/g, '\n');
+
 function sourceControls() {
-  const active = currentFile && editor.value !== currentFile.text;
+  const active = currentFile && !editorMatchesSource();
   // A slow project load can otherwise expose a blank, editable buffer
   // before its saved revision and any recovered draft have arrived.
   get('tab-source').disabled = get('tab-split').disabled = !currentFile;
@@ -1093,6 +1098,30 @@ function showControls() {
       input.maxLength = 4096;
       input.value = control.value;
     }
+    // Keep the string authoritative. A native picker coerces incomplete
+    // strings to black, so never pass it a partial or unrelated value.
+    const color = /^#[a-f0-9]{6}$/i;
+    const picker = control.kind === 'string' && color.test(control.value) ? make('input') : undefined;
+    function syncPicker() {
+      if (!picker) return;
+      picker.hidden = !color.test(input.value);
+      if (!picker.hidden) picker.value = input.value;
+    }
+    if (picker) {
+      input.rows = 1;
+      row.classList.add('color-control');
+      picker.type = 'color';
+      picker.disabled = control.readOnly;
+      picker.setAttribute('aria-label', 'Pick a color for ' + control.label);
+      picker.addEventListener('input', () => { if (color.test(input.value)) input.value = picker.value; });
+      input.addEventListener('input', syncPicker);
+      row.append(picker);
+    }
+    const setValue = value => {
+      if (control.kind === 'boolean') input.checked = value;
+      else for (const field of form.querySelectorAll('input:not([type="color"]), textarea')) field.value = value;
+      syncPicker();
+    };
     input.disabled = control.readOnly;
     const note = make('p', undefined, 'control-description control-unapplied');
     note.setAttribute('role', 'status');
@@ -1111,18 +1140,17 @@ function showControls() {
     };
     const kept = selected && !control.readOnly ? controlDrafts.get(controlKey(selected.name, control.id)) : undefined;
     if (kept && kept.from === control.value && typeof kept.value === typeof control.value) {
-      if (control.kind === 'boolean') input.checked = kept.value;
-      else for (const field of form.querySelectorAll('input, textarea')) field.value = kept.value;
+      setValue(kept.value);
       mark(true);
     } else {
       if (kept) keepControlDraft(selected.name, control);
+      syncPicker();
       mark(false);
     }
     form.addEventListener('input', () => mark(keepControlDraft(selected.name, control, read())));
     form.append(unapplied);
     reset.addEventListener('click', () => {
-      if (control.kind === 'boolean') input.checked = control.value;
-      else for (const field of form.querySelectorAll('input, textarea')) field.value = control.value;
+      setValue(control.value);
       mark(keepControlDraft(selected.name, control));
       input.focus();
     });
@@ -1147,6 +1175,44 @@ function showControls() {
   syncControlHistory();
 }
 
+function pendingDraft() {
+  return controlDrafts.size > 0 || project.files.some(({ path }) => readDraft(path));
+}
+
+const openModelDraft = modelDraft({
+  api,
+  blocked({ path, expectedSha256 }) {
+    if (!project.capabilities.applySource) return 'Read-only preview. Start Studio with --allow-write to replace the entry file.';
+    if (project.diagnostic) return 'Resolve the project error before replacing the entry file.';
+    if (pendingDraft()) return 'Apply or discard pending source and control edits before replacing the entry.';
+    if (controlWriting) return 'Finish the pending edit before replacing the entry.';
+    if (project.entry !== path || (currentFile?.path === path && currentFile.sha256 !== expectedSha256)) {
+      return 'Reload the project and reopen the entry file before replacing it.';
+    }
+  },
+  async saved(change, index) {
+    undoControls.push({ ...change, model: true });
+    redoControls.length = 0;
+    ++lastSourceRequest;
+    currentFile = { path: change.path, text: change.patch.after, sha256: change.sha256, base: change.sha256 };
+    editor.value = currentFile.text;
+    editor.scrollTop = 0;
+    sourceControls();
+    useTab('split', true);
+    useInspector('controls');
+    get('open-model-draft').disabled = true;
+    await refresh(false, index);
+    announce('Model saved. Review the source or make another edit in Controls.');
+  },
+});
+
+get('open-model-draft').addEventListener('click', () => {
+  stop();
+  const path = project.entry;
+  const expectedSha256 = project.files.find(file => file.path === path)?.sha256 ?? (currentFile?.path === path && currentFile.sha256);
+  if (expectedSha256) openModelDraft({ path, expectedSha256 });
+});
+
 const openSheet = contactSheet({
   api,
   seek: index => {
@@ -1163,7 +1229,7 @@ const openSheet = contactSheet({
 function sheetButtons() {
   const supported = targetInfo?.type === 'Video' || targetInfo?.type === 'Mesh';
   get('open-sheet').hidden = !supported;
-  get('draft-sheet').hidden = !supported || !currentFile || editor.readOnly || editor.value === currentFile.text;
+  get('draft-sheet').hidden = !supported || !currentFile || editor.readOnly || editorMatchesSource();
   get('control-sheet').hidden = !supported;
 }
 
@@ -1216,7 +1282,7 @@ async function previewControl(control, value, button) {
   button.disabled = true;
   try {
     const { png, ...details } = await api('control_preview', { ...input, ...sampleOptions(), frame: targetInfo.frames ? Number(frame.value) : 0 });
-    if (request !== controlRequest || selected?.name !== input.target || targetInfo?.fingerprint !== input.fingerprint) return;
+    if (get('model-draft').open || request !== controlRequest || selected?.name !== input.target || targetInfo?.fingerprint !== input.fingerprint) return;
     controlProposal = { input, details };
     get('control-review-title').textContent = control.label;
     get('control-review-location').textContent = `${details.path}:${details.location.line}`;
@@ -1313,15 +1379,20 @@ async function controlHistory(reverse) {
   controlWriting = true;
   syncControlHistory();
   try {
+    if (change.model && (pendingDraft() || change.path !== project.entry)) {
+      throw { code: 'RG411', message: 'Undo or redo a model in its original project with no pending edits.' };
+    }
     if (readDraft(change.path)) throw { code: 'RG411', message: 'Apply or discard the open source draft for this file first.' };
     const { text, sha256 } = await api('source', { path: change.path });
-    if (sha256 !== (reverse ? change.sha256 : change.previousSha256)) throw { code: 'RG411', message: 'The source changed since this control edit.' };
-    await api('edit_apply', { path: change.path, text: patchedText(text, change.patch, reverse), expectedSha256: sha256 });
+    if (sha256 !== (reverse ? change.sha256 : change.previousSha256)) throw { code: 'RG411', message: 'The source changed since this edit.' };
+    const input = { path: change.path, text: patchedText(text, change.patch, reverse), expectedSha256: sha256 };
+    if (change.model) await api('brief_history', { ...input, historyToken: change.historyToken });
+    else await api('edit_apply', input);
     history.pop();
     (reverse ? redoControls : undoControls).push(change);
     updateSourceAfterControl(change, reverse);
     await refresh(false);
-    announce(reverse ? 'Control edit undone' : 'Control edit redone');
+    announce((change.model ? 'Model edit' : 'Control edit') + (reverse ? ' undone' : ' redone'));
   } catch (problem) {
     error(problem);
   } finally {
@@ -2023,7 +2094,7 @@ async function showTrace(first = 1, shown) {
   }
 }
 
-async function refresh(first = false) {
+async function refresh(first = false, modelFrame) {
   try {
     project = await api('project');
     get('open-switcher').disabled = false;
@@ -2034,6 +2105,11 @@ async function refresh(first = false) {
     access.textContent = project.capabilities.applySource ? 'Edit access' : 'Read-only source';
     access.dataset.readonly = String(!project.capabilities.applySource);
     get('webgl-option').hidden = get('webgpu-option').hidden = !project.capabilities.webglJobs;
+    if (modelFrame !== undefined) {
+      selected = project.targets.find(target => target.name === 'Film');
+      frame.value = modelFrame;
+      previewQuality.value = 'layout';
+    }
     const target = (selected && project.targets.find(target => target.name === selected.name)) ??
       project.targets.find(target => target.type === 'Video') ?? project.targets[0];
     const recovered = first ? await recoverDrafts() : [];
@@ -2045,6 +2121,8 @@ async function refresh(first = false) {
       await openSource(drafted ?? project.entry);
       if (first && !project.diagnostic) useTab(drafted ? 'source' : 'view');
     }
+    get('open-model-draft').disabled = !project.files.some(file => file.path === project.entry &&
+      (file.sha256 || (currentFile?.path === file.path && currentFile.sha256)));
     nav();
     // Report the drafts as soon as the editor holds them. Waiting for the
     // monitor could report a draft that the user has already discarded.
@@ -2125,7 +2203,7 @@ controlReview.addEventListener('close', () => {
 editor.addEventListener('input', () => {
   if (!currentFile) return;
   const value = editor.value;
-  writeDraft(currentFile.path, value === currentFile.text && !currentFile.stale ? null : { text: value, base: currentFile.base });
+  writeDraft(currentFile.path, editorMatchesSource() && !currentFile.stale ? null : { text: value, base: currentFile.base });
   sourceControls();
 });
 editor.addEventListener('scroll', syncEditorScroll);
@@ -2161,7 +2239,7 @@ switcherInput.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || !project) return;
   event.preventDefault();
-  if (!event.repeat && !controlReview.open && !get('sheet').open) {
+  if (!event.repeat && !controlReview.open && !get('sheet').open && !get('model-draft').open) {
     if (switcher.open) switcher.close();
     else openSwitcher();
   }

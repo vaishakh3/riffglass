@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -9,7 +9,7 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { inspectionWorker } from '../mcp/inspection-worker.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
-import { studioMonitor } from './monitor.mjs';
+import { briefSource, studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { controlInput, controlPreviewInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
@@ -26,6 +26,7 @@ const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
+  ['/model-draft.mjs', ['model-draft.mjs', 'text/javascript; charset=utf-8']],
   ['/contact-sheet.mjs', ['contact-sheet.mjs', 'text/javascript; charset=utf-8']],
   ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
   ['/curves.mjs', ['curves.mjs', 'text/javascript; charset=utf-8']],
@@ -43,6 +44,7 @@ const sheetInput = inspectionInput.extend({
 const reviewedEdit = editInput.extend({
   expectedSha256: revision, target: targetInput.shape.target, previewFingerprint: revision,
 });
+const briefInput = sourceInput.extend({ text: z.string().max(8192), expectedSha256: revision });
 const audioInput = targetInput.extend({
   fingerprint: revision, start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - audioRate * 2),
   count: z.number().int().min(1).max(audioRate * 2),
@@ -50,7 +52,8 @@ const audioInput = targetInput.extend({
 
 function diagnostic(error) {
   if (typeof error?.code === 'string' && /^RG\d+$/.test(error.code)) {
-    return { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [] };
+    return { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [],
+      ...(error.code === 'RG448' && error.context?.start && { span: [Number(error.context.start), Number(error.context.end)] }) };
   }
   return { code: 'RG499', message: 'The local Studio operation failed.', notes: [] };
 }
@@ -135,6 +138,21 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     const edit = () => method({ ...options, apply });
     return apply ? jobs.write(edit) : edit();
   };
+  // No server-side source snapshots. Authorize a history replay only for the
+  // two revisions of an actual model replacement in this server session.
+  const historyKey = randomBytes(32);
+  const modelToken = (path, before, after) => createHmac('sha256', historyKey)
+    .update(JSON.stringify([path, ...[before, after].sort()])).digest('hex');
+  // Replacing the entry can make other modules and their controls disappear.
+  // Check for drafts from other tabs under the job lease, including on Undo.
+  const modelEdit = (input, save) => {
+    const original = project.describe();
+    if (original.entry !== input.path) throw new Diagnostic('RG447', 'Draft a model in the project entry module.');
+    if (drafts.controls().length || drafts.list().some(draft => original.files.some(file => file.path === draft.path))) {
+      throw new Diagnostic('RG411', 'Apply or discard pending source and control edits before replacing the entry.');
+    }
+    return save();
+  };
   const actions = new Map([
     ['project', [z.strictObject({}), () => {
       try {
@@ -173,6 +191,23 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
     ['sheet_apply', [reviewedEdit, editing(({ apply, ...input }) => project.patch({ ...input, mode: 'file' }, apply).details, true)]],
+    ['brief_preview', [briefInput.extend({ frame: previewInput.shape.frame.max(47) }), monitor.read('briefPreview')]],
+    ['brief_apply', [briefInput.extend({ previewFingerprint: revision, draftSha256: revision }),
+      editing(({ apply, draftSha256, ...input }) => modelEdit(input, () => {
+        if (hash(briefSource(input.text).source) !== draftSha256) {
+          throw new Diagnostic('RG426', 'The generated source changed. Preview this draft again.');
+        }
+        const { details } = project.patch({ ...input, mode: 'brief', target: 'Film' }, apply);
+        return { ...details, historyToken: modelToken(input.path, details.previousSha256, details.sha256) };
+      }), true)]],
+    ['brief_history', [editInput.extend({ expectedSha256: revision, historyToken: revision }),
+      editing(({ historyToken, ...input }) => modelEdit(input, () => {
+        const token = modelToken(input.path, input.expectedSha256, hash(input.text));
+        if (!timingSafeEqual(Buffer.from(token), Buffer.from(historyToken))) {
+          throw new Diagnostic('RG411', 'The restored source differs from this model edit.');
+        }
+        return project.edit(input);
+      }), true)]],
     ['control_preview', [controlPreviewInput, monitor.read('controlPreview')]],
     ['control_apply', [controlInput, options => editing(project.editControl, true)(options).details]],
     ['preview', [filmPreviewInput,

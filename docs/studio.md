@@ -21,6 +21,19 @@ Open the link printed by the CLI. It includes an access token for this session. 
    **Trace** plays the same script without starting a job and lists each tick: the keys held, every state field that changed with its value before and after, and the events emitted. It shows 256 ticks at a time, and a step that fails ends the list with its error and a button to its place in the source. It works without `--allow-jobs`. Above the list is the game's picture: it opens on the game as the first listed tick finds it, and choosing a tick's name, such as **Tick 135**, draws the game after that tick, with its HUD over it. **Previous tick** and **Next tick**, or the left and right arrow keys, step the picture one tick; with Shift, ten. The entry that tells the shown tick is marked, and stepping past the listed ticks turns the list to the page that tells it. A rally game needs no script: its trace drives straight at full throttle and tells each run of steady driving as one entry. Under its picture are the clock, the gates cleared and the speed at that tick.
 4. The **Jobs** panel shows output paths, cancellations, and diagnostic failures. Studio and MCP share the project's queue and job history. After reopening Studio, choose **Resume** for an interrupted job or **Retry** for a failed or cancelled attempt. [Checkpoint recovery](mcp.md#resume-a-job)
 
+### Draft a model
+
+Choose **Draft model** in the project navigator. Studio starts with a small bench. Try this parts list or edit the example in place.
+
+> A wide box bench (#ef825d). Two narrow cylinders (#42b8b2) below it. A medium sphere (#ffd065) above the bench, shifted left. Overall height 45 cm.
+
+![Studio’s parts list for a coral bench with two teal legs and a gold ball, alongside the rendered turntable, frame slider, color swatches and entry replacement checkbox](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/media/studio-draft.png)
+
+- Click a swatch to change the corresponding hex value. Drag **Turntable** or use the arrow keys to see another frame. Open **Generated source** to review the complete program. **Download .rg** saves a copy without changing the project. **Esc** closes the draft. The parts list stays in this tab until you reload.
+- Start with a short English list of 1–24 boxes, cylinders, cones, spheres or tori, including repeats. Give each group a count and a `#RRGGBB` color. Name earlier parts for placement. Specify an overall height in m, cm or mm. Studio uses the local `riffglass draft` parser. It suggests proportions and placement, defaults to 1 m tall and makes a two-second turntable. Check the picture before saving. [Brief syntax and limits](mcp.md#draft-a-model-from-a-parts-list)
+- **Replace file** replaces the **entire entry module** with the generated `Model` and `Film`. For a separate project, run `riffglass init bench --template asset` and open Studio there. Saving requires `--allow-write`, a project that compiles, no pending source or control edits, and the confirmation checkbox. Studio rechecks the original revision, generated source and reviewed Film before writing. Other files stay on disk even when the new entry no longer imports them.
+- Studio opens **Split** at the reviewed frame. Edit the program or use **Controls** to adjust the colors, camera elevation, framing and duration. **Undo** and **Redo** in Controls can restore the full entry in the same tab while the saved revision matches. Use **Delivery** with jobs enabled to export.
+
 ### Review a contact sheet
 
 Open **Contact sheet** beside the monitor for a mesh or film. Select a picture to inspect it. Use **←**, **→**, **Home** or **End** on a picture to move through the set. **Save PNG** downloads the complete labelled sheet. Review works with read-only source and jobs off.
@@ -40,6 +53,8 @@ To try this comparison, [compose the radio example](inspection.md#six-angles-in-
 Studio checks the saved fingerprint or the draft’s source revision before inspection, and pins the proposed fingerprint for updates. In write-enabled sessions, **Apply reviewed draft** rechecks both the file and the reviewed output before saving. This catches edits to imported dependencies that would change the output. Close the sheet to cancel. If the file changed on disk, keep a copy of the draft before reopening the source. The [inspection guide](inspection.md) explains the base-scene geometry measurements, layout preview, part-list limits and worker budgets.
 
 ### Edit a control
+
+String controls whose saved value is a six-digit hex color include a swatch beside the editable text. Incomplete colors hide the picker and preserve what you typed.
 
 Select **Signal Broadcast** and seek to frame 120. Open **Controls**, change **Orthographic height**, and choose **Preview change**. Studio renders the proposed shot and highlights the changed source token. **Apply edit** writes the checked change and refreshes the monitor at the current frame. **Undo** and **Redo** restore the exact source for control edits made in this Studio session. Studio checks the file revision before each write. [Declaring typed controls](language.md#author-inspector-controls)
 
