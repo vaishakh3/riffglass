@@ -77,6 +77,10 @@ The center reaches x = 1.8 m after 0.8 m of travel. The contact point on the rai
 
 The solver applies gravity once, then searches for the earliest contact along the relative motion. It tests box faces, rounded edges and corners separately using closest-point distance. Spheres retain submillimeter positions. Simultaneous constraints use stable ID order. The larger bounce controls restitution. Tangential friction couples translation to spin using solid-sphere inertia. For a pair it uses the geometric mean of the two friction values. On a flat floor, `rolling` slows a rolling sphere by up to `rolling × gravity × dt` per step. Set it to zero to coast.
 
+**Slow motion.** Draw each ball with `ball.node(markedMesh)`. Step the same bodies once per tick with `world.simulateSpheres(balls, input.dt)`. Capture the game, then try `run.window(0s, 1s).interpolated().retime(1, 8)`. The film follows every rebound and direction of spin, even when the ball comes back to its starting point or turns several times in one tick. A camera on the ball follows that motion too.
+
+Only a continuous rigid pose with the same ID and mesh carries this path. Teleports, replaced meshes, separate substeps and additional motion tracks use the [ordinary take rules](scenes.md#scene-and-camera-contract). The endpoints still determine `maxDistance`. Keep the default held frames to see exactly what the player saw. [Recording format and limits](formats.md#stage-take-transforms)
+
 **Limits.** Keep radii at least 1 mm and fit the spheres inside ±10,000 m. Use a positive step up to 250 ms, speeds up to 1,000 m/s per axis, masses from 0.001 to 1,000,000 and coefficients from 0 to 1. Initial penetrations, duplicate IDs or excessive repeated impacts raise `RG428`. Use smaller ticks in crowded scenes. The game evaluation budget also applies. A moving `Body` box and a `SphereBody` belong to separate simulations. The solver approximates simultaneous contacts, settles small bounces under gravity and combines rapidly repeating contacts across microscopic gaps. A versioned game can save spheres, hits and impacts, including accumulated orientation.
 
 ## Walkers

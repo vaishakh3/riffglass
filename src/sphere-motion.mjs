@@ -171,15 +171,30 @@ export function createSphereMotion({ fault, collision, product }) {
     return [qx, qy, qz, qw];
   }
 
-  // World-space angular velocity. A sphere has the same inertia around
-  // every axis, so its angular velocity stays constant between contacts.
-  function rotate(a, seconds) {
-    const rate = length(a.w);
-    if (!rate || !seconds) return;
-    const h = rate * seconds / 2;
-    const q = product([...mul(a.w, Math.sin(h) / rate), Math.cos(h)], a.q);
+  // The angular displacement vector keeps whole turns and their sign.
+  // Two unit quaternions alone cannot distinguish a full turn from rest.
+  function spin(tilt, angular, amount) {
+    const rate = length(angular);
+    if (!rate || !amount) return tilt;
+    const h = rate * amount / 2;
+    const q = product([...mul(angular, Math.sin(h) / rate), Math.cos(h)], tilt);
     const magnitude = Math.hypot(...q);
-    a.q = q.map(v => v / magnitude);
+    return q.map(v => v / magnitude);
+  }
+
+  // A captured interval ends on the later tick. Each row stores the
+  // end fraction, the center there and the rotation over that segment.
+  function sample(path, position, tilt, phase) {
+    let start = 0;
+    for (const [end, x, y, z, ax, ay, az] of path) {
+      const next = [x, y, z];
+      const amount = phase < end ? (phase - start) / (end - start) : 1;
+      tilt = spin(tilt, [ax, ay, az], amount);
+      if (phase <= end) return { position: add(position, mul(sub(next, position), amount)), tilt };
+      position = next;
+      start = end;
+    }
+    return { position, tilt };
   }
 
   // A normal points from b (or the wall) toward a. Both contact
@@ -285,7 +300,8 @@ export function createSphereMotion({ fault, collision, product }) {
     const change = rolling * fall / a.radius;
     a.w[1] = Math.sign(a.w[1]) * Math.max(0, Math.abs(a.w[1]) - change);
   }
-  function simulate(world, bodies, seconds, gravity, mask, loc, charge = () => {}) {
+
+  function simulate(world, bodies, seconds, gravity, mask, loc, charge = () => {}, paths) {
     if (bodies.length > 32) fail('A simulation step moves up to 32 spheres.', loc);
     if (!(seconds > 0 && seconds <= 0.25)) fail('A simulation step lasts more than 0s and at most 250ms.', loc);
     if (!(Math.abs(gravity) <= 1000)) fail('Gravity is between −1000 and 1000 m/s².', loc);
@@ -299,7 +315,7 @@ export function createSphereMotion({ fault, collision, product }) {
       const v = vector(velocity);
       v[1] -= fall;
       return { id, item, p: vector(at), v, radius, inverse: 1 / mass,
-        w: mul([spinX, spinY, spinZ], radians), q: orientation(item, loc),
+        w: mul([spinX, spinY, spinZ], radians), q: [item.qx, item.qy, item.qz, item.qw], path: paths && [],
         grounded: false, resisted: false, contacts: new Set(), triggers: new Set(), impacts: [] };
     });
     const ordered = input.slice().sort((a, b) => a.id < b.id ? -1 : 1);
@@ -312,6 +328,25 @@ export function createSphereMotion({ fault, collision, product }) {
     const repeats = new Map();
     const key = (a, id) => a.id + '/' + id;
 
+    function trace(a, duration) {
+      const end = Math.min(1, (elapsed + duration) / seconds);
+      const last = a.path.at(-1);
+      if (end <= (last?.[0] ?? 0)) return;
+      // All bodies advance at each impact. Split only the paths of
+      // bodies whose motion actually changed, including a change of spin.
+      if (last && a.v.every((v, i) => v === a.lastV[i] && a.w[i] === a.lastW[i])) {
+        last[0] = end;
+        for (let i = 0; i < 3; i++) {
+          last[1 + i] = a.p[i];
+          last[4 + i] += a.w[i] * duration;
+        }
+      } else {
+        a.path.push([end, ...a.p, ...mul(a.w, duration)]);
+        a.lastV = a.v.slice();
+        a.lastW = a.w.slice();
+      }
+    }
+
     function advance(duration) {
       if (hasSensors) charge(ordered.length * world.colliders.length);
       for (const a of ordered) {
@@ -319,8 +354,11 @@ export function createSphereMotion({ fault, collision, product }) {
         if (hasSensors) candidates(world, a.p, d, a.radius, mask, true, box => {
           if (boxTime(a.p, d, a.radius, box) !== Infinity) a.triggers.add(box.id);
         });
-        a.p = add(a.p, d);
-        rotate(a, duration);
+        if (duration > 0) {
+          a.p = add(a.p, d);
+          a.q = spin(a.q, a.w, duration);
+          if (a.path) trace(a, duration);
+        }
       }
       elapsed += duration;
     }
@@ -439,10 +477,15 @@ export function createSphereMotion({ fault, collision, product }) {
     return input.map(a => {
       const [spinX, spinY, spinZ] = mul(a.w, 1 / radians);
       const [qx, qy, qz, qw] = a.q;
-      return validate({ ...a.item, at: point(a.p), velocity: point(a.v), spinX, spinY, spinZ, qx, qy, qz, qw,
+      const result = validate({ ...a.item, at: point(a.p), velocity: point(a.v), spinX, spinY, spinZ, qx, qy, qz, qw,
         grounded: a.grounded, contacts: [...a.contacts].sort(), triggers: [...a.triggers].sort(), impacts: a.impacts }, loc);
+      if (a.path?.length && (a.path.length > 1 || length(a.path[0].slice(4)) >= Math.PI - 1e-9)) {
+        a.path.at(-1)[0] = 1;
+        paths.set(result, { from: vector(a.item.at), tilt: orientation(a.item, loc), segments: a.path });
+      }
+      return result;
     });
   }
 
-  return { cast, overlap, body, change, orientation, simulate };
+  return { cast, overlap, body, change, orientation, simulate, sample };
 }

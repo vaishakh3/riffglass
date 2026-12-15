@@ -961,6 +961,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (waved && turns && !animated) mesh = wavedMesh(mesh, asNumber(time));
       const full = node.mesh;
       objects.push(posedObject({ id: node.id, mesh, ...((turns || waved || mesh !== full) && !amounts && { full }),
+        ...(pose.sweep && !node.keys && !node.float && !node.tumble && !actor && !shaped && { sweep: pose.sweep }),
         ...(shaped && { shaped }), ...(turns && { turns }),
         ...(animated && playback && { playback }),
         ...(waved && !turns && { waved: node.mesh, wave: asNumber(time) }),
@@ -1208,7 +1209,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     const plans = new Map(declarations);
     const cache = new Map();
     let budget = 0, meshUnits = 0;
-    let screenTools, editClip;
+    let screenTools, editClip, spherePaths;
     function begin(limit) {
       screenTools?.begin();
       budget = limit;
@@ -2535,7 +2536,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         if (node.name === 'castSphere') return spheres.cast(target, a, b, c, d, e, node.loc);
         if (node.name === 'overlapSphere') return spheres.overlap(target, a, b, c, d, node.loc);
         if (node.name === 'simulateSpheres') {
-          return spheres.simulate(target, a, asNumber(b), c, d, node.loc, cost => charge(cost, node.loc));
+          return spheres.simulate(target, a, asNumber(b), c, d, node.loc, cost => charge(cost, node.loc),
+            spherePaths && compare(spherePaths.dt, b) === 0 ? spherePaths : undefined);
         }
         if (node.name === 'simulate') {
           charge(a.length * (target.colliders.length + a.length) * 8, node.loc);
@@ -2616,9 +2618,16 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       if (node.target.type === 'Entities') return entitiesMethod(node, target, values);
       if (node.target.type === 'Walker') return collision.walker(a, target.half, target.speed, target.jump, target.step, node.loc);
       if (type === 'SphereBody') {
-        if (node.name !== 'node') return spheres.change(target, node.name, a, b, c, node.loc);
+        const sweep = spherePaths?.get(target);
+        if (node.name !== 'node') {
+          const result = spheres.change(target, node.name, a, b, c, node.loc);
+          if (sweep && node.name !== 'movedTo') spherePaths.set(result, sweep);
+          return result;
+        }
         const object = transformNode(target.id, a, target.at, '', 0, b, 0, 0, node.loc);
         object.pose.tilt = spheres.orientation(target, node.loc);
+        // A retained Node3D may outlive the tick. Never serialize its path as game state.
+        if (sweep) Object.defineProperty(object.pose, 'sweep', { get: () => spherePaths?.get(target) });
         return object;
       }
       if (node.target.type === 'Body') {
@@ -3386,7 +3395,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return {
       evaluate(id) { begin(500_000); return value(id); },
       stepRule(id, values, emit) { begin(20_000); invoke(id, values, emit); },
-      stepSystem(id, state, input, emit) { begin(20_000); return invoke(id, [state, input], emit); },
+      stepSystem(id, state, input, emit, record) {
+        begin(20_000);
+        // Motion belongs to one recorded step, never to a save or a live game.
+        spherePaths = record && spheres ? Object.assign(new WeakMap(), { dt: input.dt }) : undefined;
+        return invoke(id, [state, input], emit);
+      },
       migrateState(id, state) { begin(20_000); return invoke(id, [state]); },
       layout(id, state) { begin(120_000); return invoke(id, [state]); },
       wording,
@@ -3434,7 +3448,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     return { gain, pan: Math.max(-1, Math.min(1, pan)) };
   }
 
-  function makeAuthoredGame(game, evaluator, saved, legacy = false) {
+  function makeAuthoredGame(game, evaluator, saved, legacy = false, record = false) {
     const stage = game.kind === 'stage';
     if (!Number.isSafeInteger(game.tickRate) || game.tickRate < 1 || game.tickRate > 120) fault('RG302', 'A game needs a tick rate of 1–120 Hz.');
     if (!stage && (game.width < 2 || game.width > 64 || game.height < 2 || game.height > 64)) {
@@ -3499,7 +3513,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         const schema = evaluator.schemas.find(entry => entry.id === id);
         const fields = Object.fromEntries(schema.fields.map(({ name, type }, index) => [name, payload(values[index], type, true)]));
         nextEvents.push({ id, tick: controls.tick, sequence: nextEvents.length, fields });
-      });
+      }, record && stage);
       // Commit the tick only after the authored layout also succeeds.
       const nextLayout = { ...draw(next, nextTime), ...score(next, controls.tick) };
       const nextCues = requestedCues.map(({ id, values, sound, loc }) => {
@@ -3655,9 +3669,9 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
     allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
     cameraBasis: view => (coordinateTools ??= tools.createGraphics()).cameraBasis(view),
-    curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound,
+    curveTools, easings, soundAt, synthesizeSound: tools.synthesizeSound, sampleSphere: spheres?.sample,
   });
-  return { createEvaluator, soundRecipe, fieldTools, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
+  return { createEvaluator, soundRecipe, fieldTools, sampleSphere: spheres?.sample, rotation, rotated, basisTurn, makeRace, makeAuthoredGame, gameControls, timeline, sampleScene, samplePose, validRigidRig, sameRigidRig, rigChannels, validPartKey,
     packTextureMeshes, hydrateTextureMeshes, validSceneMeshes, reflectionProblem, triangleCount, prepareSkin: actorAt?.prepare, mapNames, shapeAmount, shapeSlope, maxSubtitleCues, subtitleCue, subtitleTrack,
     fraction, decimal, zero, one, add, sub, mul, div, asNumber, show, compare, ceil, frameTime, tickTime, random };
 }
@@ -3666,7 +3680,7 @@ function createTimeline({
   fraction, zero, one, add, sub, mul, div, ceil, compare, asNumber, show, tickTime, firstAfter, fault,
   actorAt, blendCamera, blendView, fieldClock, meshFields, mixTilt, normalizedYaw, playbackPose, posedObject, rotated, rotation, rolledView, visualSpin,
   allShapes, recordedAction, sampleKeys, samplePanel, sampleScene, sampleViews, visibleObject, shapeFrame, wavedMesh, maxSubtitleCues, subtitleTrack, soundRecipe,
-  curveTools, easings, cameraBasis, soundAt, synthesizeSound,
+  curveTools, easings, cameraBasis, soundAt, synthesizeSound, sampleSphere,
 }) {
   return function timeline(clips, { spend } = {}) {
     const raceScenes = new WeakMap();
@@ -4019,6 +4033,13 @@ function createTimeline({
         if (!other || other[1] !== mesh || !close(row, other, 2)) return row;
         const turn = (other[5] - yaw + 540) % 360 - 180;
         const pose = [id, mesh, mix(x, other[2]), mix(y, other[3]), mix(z, other[4]), normalizedYaw(yaw + turn * phase), mix(scale, other[6])];
+        const sweep = other[8]?.sweep;
+        if (sweep) {
+          const ball = sampleSphere(sweep, [x, y, z], turns.tilt, phase);
+          [pose[2], pose[3], pose[4]] = ball.position;
+          pose.push(null, { tilt: ball.tilt });
+          return pose;
+        }
         const mixWeights = (weights, next) => {
           const values = new Map(next ?? []);
           return weights.map(([name, value]) => [name, mix(value, values.get(name) ?? value)]);

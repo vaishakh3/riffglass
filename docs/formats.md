@@ -170,6 +170,9 @@ The [game recording test](../test/scene.test.mjs) captured over 500 distinct pos
 | `tumble` | Pitch and roll rates in degrees per second, each between −3600 and 3600 |
 | `lean` | Pitch and roll in degrees from the sampled water slope |
 | `tilt` | Unit quaternion `[x, y, z, w]` for the remaining world orientation before yaw |
+| `sweep` | A [rolling sphere](collision.md#rolling-spheres) path ending on this tick, with one to 64 segments |
+
+Each segment stores `[endFraction, x, y, z, rx, ry, rz]`. Fractions increase strictly from above zero through exactly one. Start at the preceding tick's center and `tilt`. Interpolate each center in meters and rotate about the world axis of the final three numbers by their vector length in radians. Multiply this rotation on the left. The final center and orientation must agree with this tick's pose. Both ticks need the same ID, mesh, zero yaw and `tilt`, with no other motion channels. The recorder omits a single straight segment with less than half a turn. A take may contain up to 85,000 segments, counting repeats. [Tests](../test/sphere-take.test.mjs) cover both storage modes, camera lag and playback at one eighth speed.
 
 For a character, apply shape weights before joint transforms. Then apply spin, lean, tilt, yaw, scale and translation. The extended reader accepts old seven- and eight-field rows. Old readers may reject the extended rows. Existing takes which omitted a spin or lean need a fresh capture to show it.
 

@@ -423,6 +423,26 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
     scene = { ...scene, assets };
     const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
     const actors = new Map(), expressions = new Map();
+    let previousObjects, spans = 0;
+    // A sweep ends at this tick. Its starting center and orientation
+    // come from the previous frame, never from the file a second time.
+    function validSweep(path, prior, row) {
+      if (!Array.isArray(path) || !path.length || path.length > 64 ||
+          (spans += path.length) > maximumPoseChanges || !prior || prior[1] !== row[1]) return false;
+      for (const pose of [prior, row]) {
+        if (pose[5] !== 0 || pose[7] !== null || !Array.isArray(pose[8]?.tilt) || pose[8].tumble || pose[8].lean) return false;
+      }
+      let start = 0;
+      for (const step of path) {
+        if (!Array.isArray(step) || step.length !== 7 || !step.every(Number.isFinite) ||
+            step[0] <= start || step[0] > 1 || !point(step.slice(1, 4)) ||
+            step.slice(4).some(value => Math.abs(value) > 5e6)) return false;
+        start = step[0];
+      }
+      if (start !== 1 || !path.at(-1).slice(1, 4).every((v, i) => v === row[i + 2])) return false;
+      const end = core.sampleSphere(path, prior.slice(2, 5), prior[8].tilt, 1);
+      return end.tilt.every((v, i) => Math.abs(v - row[8].tilt[i]) <= 1e-8);
+    }
     const checkShapes = (mesh, amounts) => {
       if (!expressions.has(mesh)) expressions.set(mesh, new Set(mesh.flatMap(part => part.shapes?.map(shape => shape.name) ?? [])));
       const names = expressions.get(mesh);
@@ -499,6 +519,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       }
       const ids = new Set();
       const meshes = [];
+      let previousById;
       for (const row of objects) {
         if (!Array.isArray(row) || row.length < 7 || row.length > 9 || typeof row[0] !== 'string' ||
             !/^[A-Za-z_][\w-]{0,63}$/.test(row[0]) || ids.has(row[0]) ||
@@ -510,6 +531,11 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
           const turns = row[8];
           if (!turns || typeof turns !== 'object' || Array.isArray(turns) || !Object.keys(turns).length ||
               !Object.entries(turns).every(([kind, values]) => {
+                if (kind === 'sweep') {
+                  if (!previousObjects) return false;
+                  previousById ??= new Map(previousObjects.map(pose => [pose[0], pose]));
+                  return validSweep(values, previousById.get(row[0]), row);
+                }
                 if (!Array.isArray(values) || !values.every(Number.isFinite)) return false;
                 if (kind === 'tilt') return values.length === 4 && Math.abs(Math.hypot(...values) - 1) < 1e-9;
                 if (kind === 'lean' || kind === 'tumble') return values.length === 2 &&
@@ -547,6 +573,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
       }
+      previousObjects = objects;
       const mirrorError = core.reflectionProblem(meshes);
       if (mirrorError) invalid(mirrorError);
       if (!core.validSceneMeshes(meshes)) invalid('the captured frame exceeds the mesh budget.');

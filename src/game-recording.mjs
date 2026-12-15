@@ -67,11 +67,12 @@ export function validateCommands(commands) {
 
 const trajectory = 'trajectory/1';
 const animatedTrajectory = 'trajectory/2';
+const sweptTrajectory = 'trajectory/3';
 const tickJson = (_, value) => typeof value === 'bigint' ? value.toString() : value;
 
-export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false, bakeActors = legacy) {
+export function recordAuthoredGame(game, evaluator, commands, sounds = [], legacy = false, bakeActors = legacy, sweeps = !legacy) {
   const endTick = validateCommands(commands);
-  const world = core.makeAuthoredGame(game, evaluator, undefined, bakeActors);
+  const world = core.makeAuthoredGame(game, evaluator, undefined, bakeActors, sweeps);
   const stage = game.kind === 'stage';
   // Record each immutable mesh once, then every tick's compact draw inputs. The IDs of
   // textures and sky images are already SHA-256 digests of their dimensions and bytes.
@@ -89,7 +90,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
   const objectRigs = new Map();
   const rigs = [];
   let assetParts = 0, assetBytes = 2, hasActors = false;
-  let eventBytes = 0;
+  let eventBytes = 0, spans = 0;
   let count = 0;
 
   function meshIndex(mesh, actor) {
@@ -169,6 +170,17 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
           previousByName ??= new Map(previous.map(row => [row[0], row]));
           prior = previousByName.get(id);
         }
+        const sweep = object.sweep;
+        // Skip a spawn, teleport, mesh swap or edited transform. The
+        // world pose must continue from the exact recorded predecessor.
+        if (sweep && prior?.[1] === pose[1] && prior[5] === 0 && !yaw && prior[7] === null && pose[7] === null &&
+            !prior[8]?.tumble && !prior[8]?.lean && sweep.from.every((v, i) => v === prior[i + 2]) &&
+            sweep.tilt.every((v, i) => v === prior[8]?.tilt?.[i])) {
+          if ((spans += sweep.segments.length) > maximumPoseChanges) {
+            throw new Diagnostic('RG405', 'The take exceeds 85,000 captured sphere motion segments.');
+          }
+          pose[8] = { ...turns, sweep: sweep.segments };
+        }
         if (samePose(prior, pose)) return prior;
         if (++count > maximumPoseChanges) throw new Diagnostic('RG405', 'The take exceeds 85,000 changed object poses.');
         return pose;
@@ -225,7 +237,7 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
     },
     replay: {
       format: `riffglass.${game.kind}-replay/1`, game: game.id, version: game.version, tickRate: game.tickRate,
-      commands, ...(history && { checkpointHash: hasActors ? animatedTrajectory : trajectory }), checkpoints,
+      commands, ...(history && { checkpointHash: spans ? sweptTrajectory : hasActors ? animatedTrajectory : trajectory }), checkpoints,
     },
   };
 }
@@ -233,11 +245,12 @@ export function recordAuthoredGame(game, evaluator, commands, sounds = [], legac
 export function verifyAuthoredReplay(game, evaluator, data) {
   if (data?.format !== `riffglass.${game.kind}-replay/1` || data.game !== game.id || data.version !== game.version ||
       data.tickRate !== game.tickRate || !Array.isArray(data.checkpoints) ||
-      (data.checkpointHash !== undefined && (game.kind !== 'stage' || ![trajectory, animatedTrajectory].includes(data.checkpointHash)))) {
+      (data.checkpointHash !== undefined && (game.kind !== 'stage' || ![trajectory, animatedTrajectory, sweptTrajectory].includes(data.checkpointHash)))) {
     throw new Diagnostic('RG405', 'Replay is incompatible with this game version.');
   }
   const { take, replay } = recordAuthoredGame(game, evaluator, data.commands, [],
-    data.checkpointHash === undefined, data.checkpointHash !== animatedTrajectory);
+    data.checkpointHash === undefined, !data.checkpointHash || data.checkpointHash === trajectory,
+    data.checkpointHash === sweptTrajectory);
   if (data.checkpointHash !== replay.checkpointHash) throw new Diagnostic('RG405', 'Replay checkpoint algorithm does not match the captured motion.');
   if (data.checkpoints.length !== replay.checkpoints.length) throw new Diagnostic('RG405', 'Replay checkpoint count is invalid.');
   for (const [index, [tick, actual]] of replay.checkpoints.entries()) {
