@@ -48,6 +48,18 @@ async function eventually(read, description) {
   assert.fail(description);
 }
 
+// job_wait may legally return an active job. Keep each request bounded and
+// require the caller's exact terminal state and artifacts after the loop.
+async function terminalJob(success, id) {
+  const deadline = Date.now() + 35_000;
+  let job;
+  do {
+    job = await success('job_wait', { id, waitMs: 2500 });
+    if (!['queued', 'running', 'cancelling'].includes(job.status)) return job;
+  } while (Date.now() < deadline);
+  assert.fail(`job ${id} still ${job.status} at the polling deadline`);
+}
+
 function terminate(pid) {
   assert.ok(Number.isInteger(pid) && pid > 1 && pid !== process.pid);
   try { process.kill(pid, 'SIGKILL'); }
@@ -337,7 +349,7 @@ test('resumes a killed delivery with the same source and verified PNGs, and refu
     const attempt = await after.success('job_resume', { id: active.id });
     assert.notEqual(attempt.id, active.id);
     assert.equal(attempt.retryOf, active.id);
-    const recovered = await after.success('job_wait', { id: attempt.id, waitMs: 10_000 });
+    const recovered = await terminalJob(after.success, attempt.id);
     assert.equal(recovered.status, 'succeeded');
     assert.ok(recovered.result.reusedFrames >= 1);
     assert.deepEqual(readFileSync(checkpoint), firstBytes);
@@ -352,7 +364,7 @@ test('resumes a killed delivery with the same source and verified PNGs, and refu
 
     writeFileSync(join(directory, 'main.rg'), recoverySource.replace('RECOVERY', 'REVISED'));
     const stale = await after.success('job_resume', { id: active.id });
-    const obsolete = await after.success('job_wait', { id: stale.id, waitMs: 5000 });
+    const obsolete = await terminalJob(after.success, stale.id);
     assert.equal(obsolete.status, 'failed');
     assert.equal(obsolete.diagnostic.code, 'RG411');
     assert.deepEqual(readFileSync(video), artifact);
@@ -453,7 +465,7 @@ test('meters and delivers a named effects stem for a recorded game through MCP',
   const { client, call, success, close } = await connect(modern, directory, '--allow-jobs');
   try {
     const recording = await success('job_start', { operation: { kind: 'capture', target: 'DockingBay', input: 'solve.json', compact: true } });
-    assert.equal((await success('job_wait', { id: recording.id })).status, 'succeeded');
+    assert.equal((await terminalJob(success, recording.id)).status, 'succeeded');
     assert.equal(JSON.parse(readFileSync(join(directory, 'takes/final.take'))).format, 'riffglass.stage-take/3');
     const target = 'DockReview';
     const { fingerprint, audioBuses } = await success('check', { target });
@@ -470,7 +482,7 @@ test('meters and delivers a named effects stem for a recorded game through MCP',
     const delivery = await success('job_start', { operation: {
       kind: 'render', target, audioOnly: true, stems: true, range: [12, 18],
     } });
-    const result = await success('job_wait', { id: delivery.id });
+    const result = await terminalJob(success, delivery.id);
     assert.equal(result.status, 'succeeded');
     assert.deepEqual(result.result.mix.sampleRange, active.sampleRange);
     assert.deepEqual(result.result.meters.stems.effects.samplePeak, active.samplePeak);
@@ -478,9 +490,9 @@ test('meters and delivers a named effects stem for a recorded game through MCP',
     assert.equal(stem.mimeType, 'audio/wav');
     const bytes = await client.readResource({ uri: stem.uri });
     assert.deepEqual(Buffer.from(bytes.contents[0].blob, 'base64'), readFileSync(join(directory, result.result.audio)));
-    const levelled = await success('job_wait', { id: (await success('job_start', { operation: {
+    const levelled = await terminalJob(success, (await success('job_start', { operation: {
       kind: 'render', target, audioOnly: true, loudness: -30,
-    } })).id });
+    } })).id);
     assert.equal(levelled.status, 'succeeded');
     assert.equal(levelled.result.meters.loudness.targetLufs, -30);
     assert.equal(typeof levelled.result.meters.loudness.gainDb, 'number');
