@@ -1,0 +1,251 @@
+{
+  "format": "riffglass.directionsRecheck/1",
+  "postHoc": true,
+  "revision": "6553f112424cfbe1bce8af73eae4fb2c30859420",
+  "sdk": "ce49bb66e4f3976f59000ed0fa5911a1afd1afa3150ea6b0acc2f4d987c8d9d9",
+  "previous": "c4c329a2b553da3393a2e0b83eaa14cda16f33ad",
+  "evaluator": "aa0b8bc9101f8edbeae389ff3d28222c3fe452f4bee13bd135031c0ac4254a66",
+  "implementation": {
+    "package-lock.json": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a",
+    "benchmarks/authoring/directions.mjs": "2b7d29941ef352fa32a8fc8f39d33d38801be2e49d7ddebbbca555b8790333e5",
+    "benchmarks/authoring/transfer.mjs": "dc2332e4c3d7e7530f0760f03dc57d6634763e1e29bbf6856e09868d35cd164e",
+    "docs/examples/breeze/create.mjs": "1528a27f1e8795da79300cb02bb3f008df54b49cedd7281bd94b09715a0a8a7f",
+    "docs/examples/solstice-campaign/create.mjs": "62f7b6bfc340385002290cf96de047cb4cdf10bdca86d16e45abd28f5a25e047"
+  },
+  "suites": {
+    "breeze": {
+      "requestsSha256": "4249136a901197ee3db9ad139ce357b0b85ad3bb56a106155b1188def13ef7ef",
+      "referenceSha256": "547fc75839e2f6c1f154a6d77f3249163a7ae8828c241bb3111e9bb93fcd1b15",
+      "arms": {
+        "authored": {
+          "attempts": 60,
+          "byTarget": {
+            "Breeze": {
+              "edits": 40,
+              "earlier": 36,
+              "strict": 36,
+              "blocked": 20,
+              "earlierRefusals": 20,
+              "refused": 20
+            }
+          },
+          "gains": [],
+          "losses": [],
+          "missedEdits": [
+            "D02",
+            "D13",
+            "D20",
+            "D46"
+          ],
+          "declineReasons": {
+            "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.": 2,
+            "Name one reachable control by label, alias or source name.": 1,
+            "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.": 1
+          },
+          "wrongProposals": [],
+          "failedRefusals": [],
+          "rowsSha256": "6be6aca625817ca6eea3e24a51836e4673f13cd965af0530ab1a4611342db9c2"
+        },
+        "stripped": {
+          "attempts": 60,
+          "byTarget": {
+            "Breeze": {
+              "edits": 40,
+              "earlier": 10,
+              "strict": 10,
+              "blocked": 20,
+              "earlierRefusals": 20,
+              "refused": 20
+            }
+          },
+          "gains": [],
+          "losses": [],
+          "missedEdits": [
+            "D01",
+            "D02",
+            "D04",
+            "D05",
+            "D10",
+            "D12",
+            "D13",
+            "D18",
+            "D19",
+            "D20",
+            "D24",
+            "D26",
+            "D28",
+            "D29",
+            "D33",
+            "D35",
+            "D36",
+            "D38",
+            "D41",
+            "D44",
+            "D45",
+            "D46",
+            "D47",
+            "D53",
+            "D54",
+            "D55",
+            "D57",
+            "D58",
+            "D59",
+            "D60"
+          ],
+          "declineReasons": {
+            "Name one reachable control by label, alias or source name.": 21,
+            "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.": 3,
+            "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.": 6
+          },
+          "wrongProposals": [],
+          "failedRefusals": [],
+          "rowsSha256": "55ab1535889e2c5f9d62fc1aa29e0a9e6691ca63175aaa12c1254cb723b2257d"
+        }
+      }
+    },
+    "transfer": {
+      "requestsSha256": "425ce75a27438d8fa22571cb1c89d343e33bb0fbd256c681516f02000840fa72",
+      "referenceSha256": "a21cfc2046bf7a267dcf771602838267a71f944a590c7fffd56bac2d145bc4d6",
+      "arms": {
+        "candidate": {
+          "attempts": 64,
+          "byTarget": {
+            "Campaign": {
+              "edits": 27,
+              "earlier": 19,
+              "strict": 20,
+              "blocked": 9,
+              "earlierRefusals": 9,
+              "refused": 9
+            },
+            "Workshop": {
+              "edits": 21,
+              "earlier": 13,
+              "strict": 13,
+              "blocked": 7,
+              "earlierRefusals": 7,
+              "refused": 7
+            }
+          },
+          "gains": [
+            "D23"
+          ],
+          "losses": [],
+          "missedEdits": [
+            "D06",
+            "D07",
+            "D18",
+            "D27",
+            "D29",
+            "D42",
+            "D57",
+            "D12",
+            "D31",
+            "D33",
+            "D39",
+            "D40",
+            "D47",
+            "D48",
+            "D55"
+          ],
+          "declineReasons": {
+            "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.": 4,
+            "Give one direct change, with one subject and one value.": 1,
+            "Name one reachable control by label, alias or source name.": 9,
+            "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.": 1
+          },
+          "wrongProposals": [],
+          "failedRefusals": [],
+          "rowsSha256": "25979f30c0095c6a4f1615ec29ed6e9ea1ae51fec2e7a66865a8190b37ff742b"
+        }
+      }
+    },
+    "templates": {
+      "requestsSha256": "425730c5e433d642175f8dbd9cdca8eb6f801298a38746b03b6fbc83f34a976e",
+      "referenceSha256": "874ec555d5d9b8de2b943915428c0bb3ab4a30b68116c83445d0e5090337f7e5",
+      "arms": {
+        "candidate": {
+          "attempts": 64,
+          "byTarget": {
+            "CreekCrossing": {
+              "edits": 12,
+              "earlier": 1,
+              "strict": 5,
+              "blocked": 4,
+              "earlierRefusals": 4,
+              "refused": 4
+            },
+            "OrbitStudy": {
+              "edits": 18,
+              "earlier": 4,
+              "strict": 8,
+              "blocked": 6,
+              "earlierRefusals": 6,
+              "refused": 6
+            },
+            "SignalScope": {
+              "edits": 18,
+              "earlier": 4,
+              "strict": 9,
+              "blocked": 6,
+              "earlierRefusals": 6,
+              "refused": 6
+            }
+          },
+          "gains": [
+            "D08",
+            "D20",
+            "D35",
+            "D36",
+            "D23",
+            "D24",
+            "D51",
+            "D56",
+            "D22",
+            "D29",
+            "D37",
+            "D38",
+            "D53"
+          ],
+          "losses": [],
+          "missedEdits": [
+            "D03",
+            "D04",
+            "D09",
+            "D13",
+            "D25",
+            "D41",
+            "D58",
+            "D14",
+            "D28",
+            "D33",
+            "D42",
+            "D43",
+            "D45",
+            "D48",
+            "D55",
+            "D60",
+            "D63",
+            "D10",
+            "D12",
+            "D18",
+            "D21",
+            "D27",
+            "D30",
+            "D34",
+            "D46",
+            "D62"
+          ],
+          "declineReasons": {
+            "Name one reachable control by label, alias or source name.": 17,
+            "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.": 4,
+            "Give one direct change, with one subject and one value.": 5
+          },
+          "wrongProposals": [],
+          "failedRefusals": [],
+          "rowsSha256": "0d2208782efc2cf3db33f131e78482b24202bcf791307039c09c5c68ebe7a1e0"
+        }
+      }
+    }
+  }
+}

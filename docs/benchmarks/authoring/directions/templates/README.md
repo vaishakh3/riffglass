@@ -2,6 +2,8 @@
 
 The first two studies exposed missed edits on [a turntable](../) and [a campaign and workshop](../transfer/). The strongest signal so far is a gap between success on familiar phrasing (32/40 changes after development) and different projects (16/48). This third study tests whether a more flexible editor still respects the exact literal, scope and preservation requirements on new requests.
 
+[Separate post hoc replay](RECHECK.md) covers later parser changes on these known requests.
+
 ## First result
 
 **Nine of 48 requested changes passed, up from eight.** The new editor kept all eight earlier successes but missed the goal of twelve additional edits. Both versions declined all 16 requests that required refusal. Every proposal changed the correct source literal and recompiled with the complete expected set of exports. Neither version made a wrong proposal.
