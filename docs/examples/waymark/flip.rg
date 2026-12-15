@@ -188,7 +188,7 @@ pub fn marquee(title: Mesh) -> Mesh {
     let stem = cylinder(0.0028m, 0.19m, 20).smooth().row(2, 0.156m).at(0m, 0.114m, 0m)
     return merge([
         gold(merge([trim, bolt, stem])), lacquer(board, "#092226"),
-        porcelain(title.at(0m, 0m, 0.0062m)).namedPart("type")
+        porcelain(title.fitWithin(0.185m, 0.021m).place(board, "front")).namedPart("type")
     ])
 }
 
@@ -201,7 +201,8 @@ pub fn brackets() -> Mesh {
 pub fn ticket(title: Mesh) -> Mesh {
     let edge = press(0.185m, 0.03m, 0.009m, 0.005m)
     let face = press(0.179m, 0.024m, 0.009m, 0.004m).at(0m, 0m, 0.0013m)
-    return merge([gold(edge), graphite(face), amber(title.fitSize(0.136m, "width").at(0m, 0m, 0.006m)).namedPart("type")])
+    let typeface = title.fitWithin(0.15m, 0.015m).place(face, "front")
+    return merge([gold(edge), graphite(face), amber(typeface).namedPart("type")])
 }
 
 // Physical sounds follow the stop rather than the start of a card.

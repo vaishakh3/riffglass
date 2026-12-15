@@ -140,7 +140,7 @@ fn daylight() -> Clip {
     }
     let angle = group3d("opening", origin).motion(track)
     let reading = point3(0m, center + 0.128m, -0.657m)
-    let title = object3d("title", porcelain(sign).namedPart("type"), reading, "opening").motion([
+    let title = object3d("title", porcelain(sign.fitWithin(0.737m, 0.038m)).namedPart("type"), reading, "opening").motion([
         poseKey(duration * 0.23, reading),
         poseKey(duration * 0.375, point3(0m, center + 0.58m, -0.657m), scale = 0.2)
     ], "smooth")
@@ -160,7 +160,7 @@ fn daylight() -> Clip {
 input placeName: Mesh = textMesh(station, 0.0162m, 0.0015m, tracking = 0.0041m, steps = 4)
 input notice: Mesh = textMesh(lastLine, 0.0106m, 0.0013m, tracking = 0.0024m, steps = 4)
 fn departure() -> Clip {
-    let name = object3d("station", marquee(placeName.fitSize(0.172m, "width")), point3(0m, center + 0.12m, -0.088m))
+    let name = object3d("station", marquee(placeName), point3(0m, center + 0.12m, -0.088m))
     let wall = object3d("tiles", stationTiles(backdrop), point3(0m, 0.149m, -0.251m))
     let axle = point3(0m, -0.027m, caseWidth / 2 + 0.071m)
     let rails = object3d("brackets", brackets(), axle)

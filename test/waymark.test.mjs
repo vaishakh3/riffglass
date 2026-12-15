@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { graphics } from '../src/artifacts.mjs';
 import { applyControlPatch, controlPatch } from '../src/control-value.mjs';
 import { targetControls } from '../src/project-controls.mjs';
 import { core, loadProject } from '../src/project.mjs';
@@ -137,3 +138,20 @@ for (const [before, after, seconds] of [['0816', '0817', 4], ['0759', '0800', 2]
     assert.equal(clockwork.length, 7 * nodes.filter(n => n.id.endsWith('Leaf')).length);
   });
 }
+
+test('Waymark signs hold both one letter and long names inside the trim', () => {
+  for (const [station, lastLine, short] of [['I', 'I', true], ['ST. JOHN’S NORTH', 'A TRAIN TO THE COAST', false]]) {
+    const { nodes } = film(edit({ station, lastLine }), 'LastTrain', 4);
+    for (const [id, width, height, depth] of [['station', 0.185, 0.0162, 0.0015], ['notice', 0.15, 0.0106, 0.0013]]) {
+      const { mesh } = byId(nodes, id);
+      const bounds = graphics.bounds(mesh.filter(p => p.key === 'type'));
+      const [w, h, d] = bounds.map(([lo, hi]) => hi - lo);
+      assert.ok(w <= width + 1e-9 && h <= height + 1e-9);
+      assert.ok(Math.abs(h / height - d / depth) < 1e-7);
+      assert.ok(short ? Math.abs(h - height) < 1e-9 : Math.abs(w - width) < 1e-9);
+      // Even after the lettering shrinks, its back meets the sign face.
+      const surface = graphics.bounds(mesh.filter(p => p.key !== 'type'))[2][1];
+      assert.ok(bounds[2][0] <= surface + 1e-9 && surface - bounds[2][0] < 0.0021, id);
+    }
+  }
+});
