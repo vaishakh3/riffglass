@@ -70,6 +70,33 @@ for (const engine of ['riffglass', 'three', 'blender']) {
     await assert.rejects(inspect(changeDocument(turn, doc => {
       doc.nodes.find(n => n.name === 'product').name = 'other';
     }), sample, true), /one product/);
+    // The same triangle list, visited in the opposite order.
+    const reordered = Buffer.from(rest);
+    const base = 20 + reordered.readUInt32LE(12) + 8;
+    const restDoc = JSON.parse(reordered.subarray(20, base - 8));
+    for (const mesh of restDoc.meshes) for (const primitive of mesh.primitives) {
+      const accessor = restDoc.accessors[primitive.indices];
+      const source = restDoc.bufferViews[accessor.bufferView];
+      const offset = base + (source.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+      const width = 3 * ({ 5121: 1, 5123: 2, 5125: 4 }[accessor.componentType]);
+      for (let i = 0; i < accessor.count / 3; i++) {
+        const other = offset + (accessor.count / 3 - i - 1) * width;
+        rest.copy(reordered, offset + i * width, other, other + width);
+      }
+    }
+    const shuffled = await inspect(reordered, sample, false);
+    assert.notEqual(shuffled.sha256, asset.sha256);
+    assert.equal(shuffled.geometry, asset.geometry);
+    assert.equal(shuffled.surface, asset.surface);
+    // A genuine 0.05 mm shift still fits the 0.1 mm import tolerance,
+    // but exact geometry identity during a color-only edit must fail.
+    const moved = await inspect(changeDocument(rest, draft => {
+      const scene = draft.scenes[0];
+      const parent = { children: scene.nodes, translation: [0.00005, 0, 0] };
+      scene.nodes = [draft.nodes.push(parent) - 1];
+    }), sample, false);
+    assert.equal(moved.surface, asset.surface);
+    assert.notEqual(moved.geometry, asset.geometry);
     const reversed = Buffer.from(turn);
     const binary = 20 + reversed.readUInt32LE(12) + 8;
     const doc = JSON.parse(reversed.subarray(20, binary - 8));
@@ -90,7 +117,9 @@ for (const engine of ['riffglass', 'three', 'blender']) {
     await assert.rejects(inspect(inverted, sample, true), /transform/);
     const reference = { rest: asset, turn: clip, mp4: { decoded: 'first' } };
     assert.throws(() => checkRevision(reference, reference), /Invisible/);
-    assert.throws(() => checkRevision(reference, { ...reference, rest: { ...asset, geometry: 'changed' } }), /changed/);
+    const edited = { ...reference, mp4: { decoded: 'different' } };
+    checkRevision(reference, { ...edited, rest: shuffled });
+    assert.throws(() => checkRevision(reference, { ...edited, rest: moved }), /changed/);
   });
 }
 

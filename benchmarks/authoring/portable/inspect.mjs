@@ -48,7 +48,7 @@ function checkMesh(node, part) {
   const positions = geometry.getAttribute('position'), indices = geometry.index;
   const count = indices?.count ?? positions.count;
   assert(count > 0 && count <= 60_000 && count % 3 === 0 && positions.count <= 60_000, id + ' triangle budget');
-  const edges = new Map(), faces = [], vertices = new Map(), byIndex = new Map();
+  const edges = new Map(), faces = [], coordinates = [], vertices = new Map(), byIndex = new Map();
   const bounds = new Box3();
   function corner(i) {
     const index = indices ? indices.getX(i) : i;
@@ -79,6 +79,9 @@ function checkMesh(node, part) {
       edges.set(key, v + '/' + u);
     }
     faces.push(face.sort((x, y) => x - y).join('/'));
+    // Blender can permute the same triangles between fresh processes. Use
+    // the exact world coordinates of each face, independent of index order.
+    coordinates.push(triangle.sort((x, y) => x.match - y.match).flatMap(v => v.world.toArray()).join(','));
   }
   for (const reverse of edges.values()) assert(edges.has(reverse), id + ' open seam');
   for (let i = 0; i < required; i++) assert(vertices.has(i), id + ' missing corner');
@@ -87,7 +90,7 @@ function checkMesh(node, part) {
       Math.abs(bounds.max.getComponent(i) - high) <= tolerance, id + ' bounds');
   });
   return { id, node, samples: Array.from(byIndex.values()), triangles: count / 3,
-    surface: digest(faces.sort()), geometry: digest([faces, Array.from(byIndex.values(), v => v.world.toArray())]) };
+    surface: digest(faces.sort()), geometry: digest(coordinates.sort()) };
 }
 
 // Only the trusted adapters' tiny self-contained GLBs are processed here.
