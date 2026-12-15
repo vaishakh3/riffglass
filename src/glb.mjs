@@ -674,7 +674,11 @@ export function createGlb({ Buffer, deflate, graphics, core, weights, rotationTr
     const templates = models.map(({ name, mesh, shapes, rigged }) => {
       const data = meshBuffers(mesh, { posed: true, keepShapes: shapes.length > 0, keepSkin: rigged });
       if (rigged) data.skin = { ...data.skin, clips: [] };
-      return writeModel(file, data, name);
+      const entry = writeModel(file, data, name);
+      // Scene instances carry their own starting pose, even when a
+      // range begins between keys. The mesh defaults are never read.
+      if (data.shapes) delete entry.meshes[0].weights;
+      return entry;
     });
     const meshes = templates.map(entry => entry.meshes[0]);
     const nodes = sourceNodes.map(node => ({ ...node }));

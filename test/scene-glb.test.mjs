@@ -30,6 +30,7 @@ const read = bytes => JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12))
 const valid = async bytes => {
   const { issues } = await validator.validateBytes(bytes);
   assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages));
+  assert.ok(!issues.messages.some(issue => issue.code === 'UNUSED_MESH_WEIGHTS'), JSON.stringify(issues.messages));
   return read(bytes);
 };
 const load = bytes => new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
@@ -285,6 +286,10 @@ test('a GLB animation plays two independent skins sharing one mesh, plus a morph
   assert.ok(doc.animations[0].channels.some(channel => channel.target.path === 'weights'));
   assert.ok(await playback(root, bytes, 0, 24) < 0.00001);
   assert.ok(await playback(root, api.animationGlb(7, 18), 7, 18) < 0.00001);
+  const held = await valid(api.animationGlb(12, 13));
+  const ball = held.nodes.find(node => node.name === 'ball');
+  assert.deepEqual(ball.weights, [0.5]);
+  assert.equal(held.meshes[ball.mesh].weights, undefined);
 });
 
 test('camera motion and zoom use node channels and the glTF animation pointer, with no blend across cuts', async t => {
@@ -606,6 +611,7 @@ export Test to "call.mp4" at 24fps`);
     const weights = doc.animations[0].channels.filter(c => c.target.path === 'weights');
     assert.equal(weights.length, 2);
     assert.equal(doc.meshes.length, 1);
+    assert.equal(doc.meshes[0].weights, undefined);
     assert.equal(doc.skins.length, 2);
     for (const { target } of weights) {
       const node = doc.nodes[target.node];
