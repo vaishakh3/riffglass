@@ -16,6 +16,7 @@ const help = `Riffglass ${version}
 
 Usage: riffglass <command> [target] [options]
 
+  reference [query]      Show a complete scene or look up function signatures
   init [directory]       Create a project from a template
   check                 Compile the project
   check <target>         Compile and resolve inputs for one target
@@ -88,6 +89,7 @@ Options:
   --allow-write          Enable checked source writes through MCP or Studio
   --allow-jobs           Enable local build, capture and render jobs through MCP or Studio
   --allow-gpu            Enable WebGL and WebGPU jobs with --allow-jobs
+  --offset <number>      Continue a reference query at a result index
   --transport <type>     Use stdio (default) or http for MCP
   --port <number>        Bind Studio or HTTP MCP to this loopback port (random by default)
   --version              Print the toolchain version
@@ -137,7 +139,7 @@ try {
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
       first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
-      template: { type: 'string' }, 'dry-run': { type: 'boolean' },
+      template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
       check: { type: 'boolean' }, compare: { type: 'boolean' },
       input: { type: 'string' },
@@ -147,7 +149,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -160,6 +162,9 @@ try {
     const localHost = ['mcp', 'studio'].includes(command);
     const mcpHttp = command === 'mcp' && values.transport === 'http';
     if (positionals.length - 1 < min || positionals.length - 1 > max) throw new Diagnostic('RG000', `Wrong number of arguments for ${command}. Run riffglass --help.`);
+    if (values.offset !== undefined && (command !== 'reference' || !name?.trim() || !/^\d{1,4}$/.test(values.offset) || Number(values.offset) > 1000)) {
+      throw new Diagnostic('RG000', '--offset takes a result index from 0 to 1000 after a reference query.');
+    }
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
@@ -221,7 +226,11 @@ try {
       throw new Diagnostic('RG000', 'Use --chrome with --renderer webgl or --renderer webgpu.');
     }
     if (values.compare && command !== 'verify-film') throw new Diagnostic('RG000', '--compare is only available for verify-film.');
-    if (command === 'verify-film') {
+    if (command === 'reference') {
+      const { compactReference, referenceText } = await import('../src/reference.mjs');
+      const result = compactReference(name, Number(values.offset ?? 0));
+      report(result, referenceText(result));
+    } else if (command === 'verify-film') {
       const { verifyFilm, verificationText } = await import('../src/verify-film.mjs');
       const result = await verifyFilm(values.project ?? '.', name, { compare: values.compare });
       report(result, verificationText(result));

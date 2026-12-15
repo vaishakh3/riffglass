@@ -1,3 +1,4 @@
+import { compactReference, quickGuide } from '../reference.mjs';
 import { warnings } from '../lint.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -133,13 +134,16 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const reference = new URL('../../docs/language.md', import.meta.url);
   function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
-      instructions: 'Before writing Riffglass source, call riffglass_reference: with no arguments for the list of topics, or with a query such as "object3d" for the sections that mention it. '
+      instructions: 'Start with riffglass_reference({compact:true}) for a complete program. Add query for short signatures or omit compact for manual sections. '
         + 'Use riffglass_project or riffglass_source_read to inspect the configured project. '
         + 'Use riffglass_check and riffglass_edit_preview for preflight. Only registered write and job tools are enabled. '
         + 'Frame previews sample absolute time and return a PNG without writing an artifact.',
       logger: { warn: message => console.error(message) },
     });
 
+    server.registerResource('author-guide', 'riffglass://language/start', {
+      description: 'One editable model and film with syntax, units and export rules.', mimeType: 'text/markdown',
+    }, async uri => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: quickGuide() }] }));
     server.registerResource('language-reference', 'riffglass://language/reference', {
       description: 'Language syntax, standard functions, and delivery contracts.', mimeType: 'text/markdown',
     }, async uri => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: readFileSync(reference, 'utf8') }] }));
@@ -153,9 +157,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
 
     tool(server, 'riffglass_project', 'List project targets, sources and enabled agent capabilities.', z.strictObject({}), readOnly,
       () => result({ ...project.describe(), capabilities }));
-    tool(server, 'riffglass_reference', 'Read the language and toolchain reference. With no query, list the topics. With a query (a function name, a keyword or a topic), return the sections that mention it. With example, return one complete example source the reference links to.',
-      z.strictObject({ query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
-      args => result(lookUp(args.query, args.offset, args.example)));
+    tool(server, 'riffglass_reference', 'Set compact for a complete scene, or add query for signatures by name or topic. Otherwise list or search manual sections. Use example for bundled .rg code.',
+      z.strictObject({ compact: z.boolean().optional(), query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
+      args => result(args.compact && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
     tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
       ({ path }) => result(project.source(path)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',

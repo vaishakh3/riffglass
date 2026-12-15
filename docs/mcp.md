@@ -58,7 +58,17 @@ A host controls these launch options. Source operations are confined to the sele
 
 ## Author with a tool client
 
-- Call `riffglass_reference` before writing source. With no arguments it lists the reference topics; with a `query` such as `object3d` or `tilemap` it returns the sections that mention it, best match first, about 12,000 characters at a time (`nextOffset` continues). Pass `example`, such as `lamp-post`, for the complete source of an example the reference links to; the topic list names them. The reference text is also the `riffglass://language/reference` resource; the tool exists for hosts whose model can call tools but not read resources.
+Start with `riffglass_reference({"compact":true})` or the [one-scene guide](author.md). Add `"query":"Mesh"` for the methods of a type, `"query":"motion"` for animation signatures or `"query":"object3d poseKey Node3D.motion"` for specific calls. This reads the checker’s function and method tables, including parameter types, order and defaults. A `?` means optional with no source literal as a default. The names before the dot denote receiver types. Call `mesh.paint("#caff69")` on a value of type `Mesh`. Follow `nextOffset` with the same query and `offset` to page through matches. Special syntax such as `control`, generic list methods and the meaning of values still require the manual.
+
+The same guide and lookup work in a terminal, even outside a project.
+
+```sh
+riffglass reference
+riffglass reference geometry
+riffglass reference "object3d poseKey Node3D.motion" --json
+```
+
+- For a detailed explanation, omit `compact`. With no arguments `riffglass_reference` lists the reference topics. A `query` such as `object3d` or `tilemap` returns the sections that mention it, best match first, about 12,000 characters at a time (`nextOffset` continues). Pass `example`, such as `lamp-post`, for the complete source of an example the reference links to; the topic list names them. The reference text is also the `riffglass://language/reference` resource; the tool exists for hosts whose model can call tools but not read resources.
 - In an empty selected directory, call `riffglass_initialize` with `rover-rally`, `asset`, `motion`, `game`, or `stage` when writes are enabled. Existing project files stay protected.
 - Call `riffglass_project` to list exported targets, source digests, and enabled capabilities.
 - Call `riffglass_check` with a target to resolve its inputs and inspect its reachable typed declarations. Video preflight also returns the rational duration, frame rate, frame count, and clip windows. Calling it without a target checks project source.
@@ -145,6 +155,7 @@ Desktop package jobs run with the verified local runtime on macOS arm64, Windows
 
 | Resource or prompt | Use |
 | --- | --- |
+| `riffglass://language/start` | Complete minimal project source and authoring rules |
 | `riffglass://language/reference` | Language and delivery reference |
 | `riffglass://project/manifest` | Active project manifest |
 | `riffglass://project/source/{path}` | A .rg source file. Encode a nested path as one URI component. |

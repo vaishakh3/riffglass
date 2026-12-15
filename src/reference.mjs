@@ -1,0 +1,94 @@
+// Source of truth for names, parameter order, types and literal defaults.
+// The full prose search remains available to explain meaning and constraints.
+import { readFileSync } from 'node:fs';
+import { builtins, methods } from './builtins.mjs';
+import { nearby } from './quick-fixes.mjs';
+import { Diagnostic } from './diagnostic.mjs';
+
+const topics = {
+  geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
+  materials: 'Mesh.paint Mesh.material Mesh.brushed Mesh.clearcoat Mesh.glass Mesh.iridescence Mesh.withTexture Mesh.paintPart Mesh.withSurface Mesh.smooth',
+  motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping viewKey Clip.withViews',
+  camera: 'perspective orthographic viewKey Clip.withView Clip.withViews Clip.onRail Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',
+  lights: 'scene3d Scene3D.lit Scene3D.withShadows Scene3D.withGround Scene3D.withLamp Scene3D.withPanel Scene3D.withSpot Scene3D.graded',
+  film: 'sceneShot showcase card compose dissolve Clip.trim Clip.fitDuration Clip.shot Clip.retime Clip.withCaption Clip.withShutter Clip.overlay',
+  audio: 'tone note rest tune musicLayer soundFile audioBus audioKey Clip.score Clip.scoreAt Clip.audioGain Clip.withAudioBus',
+  games: 'cell tile tilemap entities collisionWorld boxCollider sphereBody walker hudText hudBar takeFile Take.window Clip.interpolated',
+};
+const units = { Time: 's', Length: 'm', Angle: 'deg', Pixels: 'px', Fps: 'fps' };
+function parameter({ name, annotation, fallback }) {
+  const prefix = name + ':' + annotation;
+  if (!fallback) return prefix;
+  // Nulls are host sentinels for omission. Riffglass has no null literal.
+  if (fallback.value === null) return prefix + '?';
+  return prefix + '=' + JSON.stringify(fallback.value) + (units[annotation] ?? '');
+}
+
+export function shortSignature(name, fn) {
+  return name + '(' + fn.params.map(parameter).join(',') + ')->' + fn.result;
+}
+
+const functions = new Map(Object.entries(builtins));
+for (const [type, group] of Object.entries(methods)) {
+  for (const [name, fn] of Object.entries(group)) functions.set(type + '.' + name, fn);
+}
+const symbols = [...functions.keys()];
+const tail = name => name.split('.').at(-1);
+const lower = value => value.toLowerCase();
+
+export function quickGuide() {
+  return readFileSync(new URL('../docs/author.md', import.meta.url), 'utf8').trim();
+}
+
+export function compactReference(query = '', offset = 0) {
+  if (typeof query !== 'string' || query.length > 200 || !Number.isInteger(offset) || offset < 0 || offset > 1000) {
+    throw new Diagnostic('RG401', 'Use a reference query of up to 200 characters and an offset from 0 to 1000.');
+  }
+  const words = query.match(/[a-z_]\w*(?:\.[a-z_]\w*)?/gi) ?? [];
+  if (!query.trim()) return { guide: quickGuide() };
+  const exact = words.flatMap(token => {
+    // Exact case disambiguates Scene3D (receiver) from scene3d (constructor).
+    const word = lower(token);
+    const group = symbols.filter(name => lower(name).startsWith(word + '.'));
+    if (Object.hasOwn(methods, token)) return group;
+    const full = symbols.filter(name => lower(name) === word);
+    if (full.length) return full;
+    if (Object.hasOwn(topics, word)) return topics[word].split(' ');
+    if (group.length) return group;
+    return symbols.filter(name => lower(tail(name)) === word);
+  });
+  const matches = [...new Set(exact.length ? exact : symbols.filter(name =>
+    words.some(word => lower(name).includes(lower(word)))))];
+  if (!matches.length) {
+    const suggestions = symbols.filter(name => words.some(word => nearby(lower(tail(name)), lower(tail(word))))).slice(0, 6);
+    return { matches: 0, suggestions, topics: Object.keys(topics) };
+  }
+  const signatures = [];
+  let bytes = 0;
+  for (const name of matches.slice(offset, offset + 16)) {
+    const line = shortSignature(name, functions.get(name));
+    bytes += Buffer.byteLength(line);
+    if (bytes > 2400 && signatures.length) break;
+    signatures.push(line);
+  }
+  const next = offset + signatures.length;
+  const effects = matches.slice(offset, next).flatMap(name => {
+    const { effect } = functions.get(name);
+    if (!effect) return [];
+    const where = { clock: 'prohibited in deliverables', 'audio-levels': 'video', 'sound-input': 'sound' }[effect] ?? 'input';
+    return [effect === 'clock' ? name + ' is ' + where : name + ' requires ' + where];
+  });
+  return { matches: matches.length, signatures, ...(effects.length && { effects }),
+    ...(signatures.some(line => line.includes('?')) && { optional: 'Omit parameters marked ? to use the built-in default.' }),
+    ...(next < matches.length && { nextOffset: next }) };
+}
+
+export function referenceText(result) {
+  if (result.guide) return result.guide;
+  if (!result.matches) return [
+    'No matching signatures.',
+    result.suggestions.length ? 'Try ' + result.suggestions.join(', ') + '.' : '',
+    'Topics include ' + result.topics.join(', ') + '.',
+  ].filter(Boolean).join('\n');
+  return [...result.signatures, ...(result.effects ?? []), result.optional, result.nextOffset && 'Continue with --offset ' + result.nextOffset].filter(Boolean).join('\n');
+}

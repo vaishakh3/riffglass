@@ -1,0 +1,56 @@
+{
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "functions": 385,
+  "records": {
+    "tokens": 16301,
+    "bytes": 60483,
+    "sha256": "2b7079e2ab61bb74afee189fe2b9a3bbe56a7def23d933e03f070480dbec1b0f"
+  },
+  "tuples": {
+    "tokens": 9942,
+    "bytes": 31716,
+    "sha256": "6bac02c12c94a3d1609d6755cb71944617e0ebae4def8a1dd0599f4102e1173b"
+  },
+  "signatures": {
+    "tokens": 7327,
+    "bytes": 23337,
+    "sha256": "7f5f3375418587ed40710007f21c4126f98a496e54c228405042977c714e38d4"
+  },
+  "guide": {
+    "tokens": 606,
+    "bytes": 1897,
+    "sha256": "b749c2579ffed077918ef2579dc89285735e68271e881be77d566c643a076d2e"
+  },
+  "probe": {
+    "start": {
+      "tokens": 660,
+      "bytes": 1992,
+      "sha256": "bc7c0271504b5b17950fec6ab741953be4e5241fa59f0b518c3c8820ff69f057"
+    },
+    "object3d": {
+      "tokens": 68,
+      "bytes": 195,
+      "sha256": "b37a783438417253afe2fef8a07d1b4df188a5ccc45a1252804d64f5f9721924"
+    },
+    "poseKey": {
+      "tokens": 60,
+      "bytes": 166,
+      "sha256": "8c85daef148c99bd93b6c0dff3c41a610ba7f366585dedd419d14d3c29a0db6c"
+    },
+    "sceneShot": {
+      "tokens": 33,
+      "bytes": 111,
+      "sha256": "890bdf4ff6e3acdd4e16d63b86936ffdcd5cd6e3c7549bb3bc73cda5dc07a468"
+    },
+    "geometry": {
+      "tokens": 254,
+      "bytes": 859,
+      "sha256": "f35d2992631c4043b52d84ec35ac8b1d5a3f240df8d7ee16a281113f0fe7a9c7"
+    },
+    "motion": {
+      "tokens": 282,
+      "bytes": 829,
+      "sha256": "a7f5df1a880210fffe7ced21bc6fe68ad7e669deb7fc3291d24e214fe7c8e8fb"
+    }
+  }
+}

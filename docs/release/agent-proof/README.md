@@ -79,3 +79,18 @@ node benchmarks/agent-session.mjs --chrome "$RIFFGLASS_CHROME" --tokens "$tools"
 ```
 
 Omit `--chrome` to skip the shader trial. Use `--keep` to inspect the generated project. Generated job IDs affect a few tokens. The baseline comparison will require identical source, target checks, film poses and output digests. Compare schemas and references separately from changes in calls or message retention.
+
+## Compact reference
+
+[Three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
+
+The [starter](../../author.md) costs 606 tokens as Markdown and 660 in a tool text block. For the four Finch lookups, switching from full topic list and manual results to compact mode changes 15,662 tokens to 821 (94.8% less). This is **only the text of four replies**. The compact replies give less detail. Their effect on a model’s work needs independent measurement.
+
+| Query | Full | Compact |
+| --- | ---: | ---: |
+| First request | 1,384 | 660 |
+| `object3d` | 5,925 | 68 |
+| `poseKey` | 2,296 | 60 |
+| `sceneShot` | 6,057 | 33 |
+
+Run `node benchmarks/authoring/signatures.mjs "$tools"` with the tokenizer directory above. Use `riffglass reference`, `riffglass reference "poseKey Node3D.motion"` or the [MCP tool](../../mcp.md#author-with-a-tool-client). [Tests](../../../test/reference.test.mjs) exercise every signature, a real turn and paging. The full manual remains available for deeper questions.

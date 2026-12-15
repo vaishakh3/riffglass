@@ -31,6 +31,8 @@ test('the packed archive installs into an empty directory and builds a new proje
   const command = join(site, 'node_modules', '.bin', process.platform === 'win32' ? 'riffglass.cmd' : 'riffglass');
   assert.match(run(command, ['--help'], site), /^Riffglass \d+\.\d+\.\d+/);
 
+  assert.match(run(command, ['reference'], site), /rotation = "unwrapped"/);
+  assert.match(run(command, ['reference', 'object3d'], site), /at:Point3/);
   const project = join(site, 'yard');
   run(command, ['init', project, '--template', 'game'], site);
   run(command, ['check'], project);

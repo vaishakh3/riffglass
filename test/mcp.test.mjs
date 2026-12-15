@@ -70,6 +70,13 @@ test('serves both MCP protocol eras with read-only discovery, resources and prom
       assert.deepEqual(project.capabilities, { applySource: false, runJobs: false, webglJobs: false });
       assert.ok(project.targets.some(target => target.name === 'TimeTrial3D'));
       assert.ok(project.files.some(file => file.path === 'kit.rg' && /^[a-f0-9]{64}$/.test(file.sha256)));
+      const quick = await client.readResource({ uri: 'riffglass://language/start' });
+      const compact = await success('reference', { compact: true });
+      assert.equal(quick.contents[0].text, compact.guide);
+      assert.match(compact.guide, /rotation = "unwrapped"/);
+      const { signatures } = await success('reference', { compact: true, query: 'poseKey' });
+      assert.equal(signatures.length, 1);
+      assert.match(signatures[0], /at:Point3,yaw:Angle=0deg/);
       const reference = await client.readResource({ uri: 'riffglass://language/reference' });
       assert.match(reference.contents[0].text, /Riffglass/);
       const manifest = await client.readResource({ uri: 'riffglass://project/manifest' });
