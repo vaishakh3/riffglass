@@ -5,6 +5,7 @@ import { builtins, methods } from './builtins.mjs';
 import { nearby } from './quick-fixes.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 import { recipeGuide } from './recipes.mjs';
+import { proportions } from './brief.mjs';
 
 const topics = {
   arrays: 'Mesh.row Mesh.radial Mesh.place Mesh.fitSize Mesh.fitWithin Mesh.namespaceParts Mesh.namedPart Mesh.paintPart merge',
@@ -78,6 +79,15 @@ export function compactReference(query = '', offset = 0) {
     'video Film { sequence [sceneShot(set, 2s), panel.turntable(2s)] }',
     'export Film to "film.mp4" at 24fps',
   ].join('\n') };
+  if (key === 'layoutmodel') return { guide: [
+    'Run riffglass layout parts.json | riffglass compose - or use MCP patch mode "layout" with JSON text for the entire entry.',
+    '{"parts":[{"id":"foot","shape":"box","color":"#ecbe79","proportion":"narrow","count":2,"axis":"x","on":"deck","side":"below"},{"id":"deck","shape":"box","color":"#1366bb","proportion":"flat"}]}',
+    'Give each part a unique lowercase id, shape (box, cylinder, cone, sphere, torus), #RRGGBB color and proportion.',
+    'Choose a proportion from ' + proportions.join(', ') + '. Optional overall height in metres (0.001–100, default 1).',
+    'Omit on and side for one root piece. Each other part needs on (a single support id, even one listed later) and side (above, below, left, right, front +Z, back).',
+    'For a row give count and axis x, y or z along a box face. Omit axis for single pieces. Limit 24 pieces including copies and 32768 UTF-8 bytes.',
+    'Inspect Model with draft and contacts true. To apply, keep target Model or Film, expectedSha256 and text. Use the reviewed fingerprint as previewFingerprint.',
+  ].join('\n') };
   if (key === 'plan') return { guide: [
     'Convert JSON to editable .rg with riffglass compose or MCP patch mode "plan" (JSON text replaces a whole module).',
     '{"parts":[{"id":"cap","shape":"cylinder","size":[0.3,0.1],"at":[0,0,0],"color":"#bc7232"}]}',
@@ -90,6 +100,7 @@ export function compactReference(query = '', offset = 0) {
     'For 1–8 named camera orbits instead of a turntable add "shots":[{"id":"wide"},{"id":"detail","part":"cap","start":-20,"yaw":40}]. Duration, yaw, elevation and padding now go inside shots. Total ≤60s. Use exact part keys. Omit part for the whole prop.',
   ].join('\n') };
   if (['placement', 'relative placement', 'layout', 'pair', 'supports'].includes(key)) return { guide: [
+    '// Query layoutModel for JSON with named supports and proportions.',
     '// Y up, X right, front +Z. place() matches bounding boxes. Run riffglass inspect Model --contacts to check.',
     'const deck = box(1.2m, 0.12m, 0.5m).paint("#1366bb").namedPart("deck")',
     '// Repeat first. One row sits below the deck. The 0.7m gap runs along X between feet.',

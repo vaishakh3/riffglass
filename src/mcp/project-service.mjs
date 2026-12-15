@@ -535,6 +535,8 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
+  const isEntryDraft = mode => mode === 'brief' || mode === 'layout';
+
   function withPatch(input, apply, verify) {
     const { path, declaration, expectedSha256 } = input;
     sourcePath(path);
@@ -543,8 +545,8 @@ export function projectService(directory) {
     return edit({ path, text, expectedSha256, apply, declaration }, (project, sources) => {
       // A generated module exports Model and Film only when it is the entry.
       // A different file could import this one but keep its own unrelated targets.
-      if (input.mode === 'brief' && path !== project.manifest.entry) {
-        throw new Diagnostic('RG447', 'Use brief only on the project entry module.');
+      if (isEntryDraft(input.mode) && path !== project.manifest.entry) {
+        throw new Diagnostic('RG447', `Use ${input.mode} only on the project entry module.`);
       }
       verify(project, sources);
     });
@@ -554,8 +556,8 @@ export function projectService(directory) {
 
   function patch(input, apply = false) {
     const { path, target, frame, previewFingerprint } = input;
-    if (input.mode === 'brief' && apply && (!['Model', 'Film'].includes(target) || !previewFingerprint)) {
-      throw new Diagnostic('RG447', 'Preview Model or Film, then supply that target and its previewFingerprint to save a brief.');
+    if (isEntryDraft(input.mode) && apply && (!['Model', 'Film'].includes(target) || !previewFingerprint)) {
+      throw new Diagnostic('RG447', `Preview Model or Film, then supply that target and its previewFingerprint to save a ${input.mode}.`);
     }
     if (!target && frame !== undefined) throw new Diagnostic('RG447', 'Supply a video target to see a frame.');
     if (!target && previewFingerprint !== undefined) throw new Diagnostic('RG447', 'Supply the target of the inspected draft.');

@@ -18,6 +18,7 @@ const help = `Riffglass ${version}
 Usage: riffglass <command> [target] [options]
 
   draft <brief>          Print a model plan from a local .txt parts list or -
+  layout <file>          Print a model plan from named parts in local JSON or -
   repaint <plan>         Print a recolored plan from local JSON and --input edit.txt (one may be -)
   propose <target>       Print a read-only control proposal from --input direction.txt or -
   compose <plan>         Print editable model and turntable source from local JSON or -
@@ -157,12 +158,12 @@ async function readControlRequest(path, root) {
   return bytes.toString('utf8');
 }
 
-async function readModelPlan(path, project) {
+async function readModelJson(path, project, kind = 'plan') {
   const limit = 32 * 1024;
-  if (path !== '-' && !path.endsWith('.json')) throw new Diagnostic('RG446', 'Use a local .json plan or - for standard input.');
-  const bytes = path === '-' ? await standardInput(limit, 'RG446', 'A model plan') :
+  if (path !== '-' && !path.endsWith('.json')) throw new Diagnostic('RG446', `Use a local .json ${kind} or - for standard input.`);
+  const bytes = path === '-' ? await standardInput(limit, 'RG446', `A model ${kind}`) :
     readProjectFile(realpathSync(project ?? '.'), path, limit);
-  if (!isUtf8(bytes)) throw new Diagnostic('RG403', 'Use valid UTF-8 for a JSON plan.');
+  if (!isUtf8(bytes)) throw new Diagnostic('RG403', `Use valid UTF-8 for a JSON ${kind}.`);
   return parseJson(bytes, path);
 }
 
@@ -197,7 +198,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { draft: [1, 1], repaint: [1, 1], propose: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { draft: [1, 1], layout: [1, 1], repaint: [1, 1], propose: [1, 1], compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], 'pack-take': [1, 1], 'unpack-take': [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -325,6 +326,10 @@ try {
       const { draftModel } = await import('../src/brief.mjs');
       const draft = draftModel(await readModelBrief(name, values.project));
       report(draft, JSON.stringify(draft.plan, null, 2));
+    } else if (command === 'layout') {
+      const { layoutModel } = await import('../src/model-plan.mjs');
+      const plan = layoutModel(await readModelJson(name, values.project, 'layout'));
+      report({ plan }, JSON.stringify(plan, null, 2));
     } else if (command === 'repaint') {
       if (!values.input || tokens.filter(t => t.kind === 'option' && t.name === 'input').length !== 1) {
         throw new Diagnostic('RG000', 'Give one --input edit.txt or --input - for repaint.');
@@ -333,7 +338,7 @@ try {
       const { repaintModel } = await import('../src/repaint.mjs');
       // Fail a bad local path before waiting on the other input from a pipe.
       const request = name === '-' ? await readModelBrief(values.input, values.project) : undefined;
-      const plan = await readModelPlan(name, values.project);
+      const plan = await readModelJson(name, values.project);
       const edit = repaintModel(plan, request ?? await readModelBrief(values.input, values.project));
       report(edit, JSON.stringify(edit.plan, null, 2));
     } else if (command === 'propose') {
@@ -347,7 +352,7 @@ try {
       report(proposal, JSON.stringify(proposal, null, 2));
     } else if (command === 'compose') {
       const { composeModel } = await import('../src/model-plan.mjs');
-      const source = composeModel(await readModelPlan(name, values.project));
+      const source = composeModel(await readModelJson(name, values.project));
       if (structured) report({ source });
       else process.stdout.write(source);
     } else if (command === 'reference') {

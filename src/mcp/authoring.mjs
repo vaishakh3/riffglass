@@ -6,11 +6,11 @@ import { controlKey } from '../control-value.mjs';
 // not a substitute for permissions or for project isolation.
 export const authoringTools = new Map(Object.entries({
   project: 'List targets, source revisions and permissions. detail returns full data.',
-  reference: 'Starter program or query signatures, brief, plan, recipes. Set compact false for manuals.',
+  reference: 'Guide, signatures, brief, layoutModel, plan, recipes. compact=false for docs.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
   check: 'Check project or target. detail for full data. With target search controls by ID, label, alias or preset substring (empty for all). Use nextOffset as offset.',
-  patch_preview: 'Try append, unique replace (+also), file, plan (JSON) or brief (parts list). target and frame for PNG.',
-  patch_apply: 'Save on exact revision. brief requires target Model/Film and previewFingerprint. Optional pin otherwise.',
+  patch_preview: 'append, unique replace (+also), file, plan/layout JSON, brief parts list. target+frame for PNG.',
+  patch_apply: 'Exact revision. target Model/Film + previewFingerprint required for brief/layout only.',
   fixes: 'Find compiler-checked fixes for source or a draft.',
   control_preview: 'Try one English request or id/value/expectedSha256. Optional frame PNG. Review affectedTargets.',
   control_apply: 'Set one checked value or pass the preview’s apply object.',

@@ -24,7 +24,7 @@ export const sectionInput = sourceInput.extend({
   fromLine: z.number().int().min(1).max(256_001).optional(), lines: z.number().int().min(1).max(256).optional(),
 });
 export const patchInput = editInput.extend({
-  mode: z.enum(['append', 'replace', 'file', 'plan', 'brief']), find: z.string().min(1).max(256_000).optional(),
+  mode: z.enum(['append', 'replace', 'file', 'plan', 'brief', 'layout']), find: z.string().min(1).max(256_000).optional(),
   declaration: targetName.optional(), target: targetName.optional(), frame: frameIndex.optional(),
   also: z.array(z.strictObject({
     declaration: targetName.optional(), find: z.string().min(1).max(256_000), text: z.string().max(256_000),

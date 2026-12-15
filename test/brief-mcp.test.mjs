@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { draftModel } from '../src/brief.mjs';
-import { composeModel } from '../src/model-plan.mjs';
+import { composeModel, layoutModel } from '../src/model-plan.mjs';
 import { projectService } from '../src/mcp/project-service.mjs';
 import { initializeProject } from '../src/templates.mjs';
 
@@ -123,6 +123,48 @@ test('a read-only brief preview, contact sheet and revision-locked save agree ac
     assert.equal(current(), expected);
     assert.deepEqual(readdirSync(join(root, 'build')), ['_mcp-jobs']);
   } finally { await writer.client.close(); }
+});
+
+test('a named layout produces one editable module through the CLI, MCP inspection and a reviewed save', async t => {
+  const root = workspace(t);
+  const current = () => readFileSync(join(root, path), 'utf8');
+  const original = current();
+  const run = (args, input) => execFileSync(process.execPath, [cli, ...args], { cwd: root, input, encoding: 'utf8' });
+  const reference = JSON.parse(run(['reference', 'layoutModel', '--json']));
+  assert.ok(Buffer.byteLength(reference.guide) < 1200);
+  const text = reference.guide.split('\n').find(line => line.startsWith('{'));
+  const plan = layoutModel(JSON.parse(text)), expected = composeModel(plan);
+  writeFileSync(join(root, 'parts.json'), text);
+  const output = run(['layout', 'parts.json']);
+  assert.deepEqual(JSON.parse(output), plan);
+  assert.deepEqual(JSON.parse(run(['layout', '-', '--json'], text.padEnd(32768))), { plan });
+  assert.equal(run(['compose', '-'], output), expected);
+  assert.equal(current(), original);
+
+  const { client, success, error } = await session(root, '2026-07-28', '--authoring', '--allow-write');
+  try {
+    assert.deepEqual(await success('reference', { query: 'layoutModel' }), reference);
+    const draft = { path, mode: 'layout', text, expectedSha256: hash(original) };
+    const target = 'Model';
+    const preview = await success('patch_preview', { ...draft, target });
+    assert.equal(preview.sha256, hash(expected));
+    const model = await success('inspect', { draft, target, contacts: true, views: ['quarter'], size: '96x96' });
+    assert.deepEqual(model.parts, ['deck', 'copy1/foot', 'copy2/foot']);
+    assert.deepEqual(model.contacts.counts, { touch: 2, gap: 1 });
+    assert.equal(model.fingerprint, preview.fingerprint);
+    const save = { ...draft, target, previewFingerprint: model.fingerprint };
+    await error('patch_apply', { ...draft, target }, 'RG447');
+    await error('patch_apply', { ...save, path: 'other.rg', expectedSha256: null }, 'RG447');
+    await error('patch_apply', { ...save, text: text.replace('#1366bb', '#224488') }, 'RG426');
+    await error('patch_apply', { ...save, text: JSON.stringify(plan) }, 'RG446');
+    await error('patch_apply', { ...save, text: 'é'.repeat(16385) }, 'RG446');
+    assert.equal(current(), original);
+    assert.equal((await success('patch_apply', save)).sha256, model.draft.sha256);
+    assert.equal(current(), expected);
+    const checked = await success('check', { target });
+    assert.ok(checked.controls.some(control => control.id === 'main.rg#color_foot'));
+    await error('patch_apply', save, 'RG411');
+  } finally { await client.close(); }
 });
 
 test('brief bounds, unsupported requests and malformed Unicode fail before source replacement', t => {

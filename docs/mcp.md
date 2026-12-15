@@ -65,7 +65,7 @@ riffglass mcp --project ./fresh --authoring --allow-write --allow-jobs
 ```
 
 1. Call `riffglass_project` for an existing project, or `riffglass_initialize({"template":"asset"})` in an empty directory. The latter returns `entry` and its `sha256`.
-2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"brief"` explains the parts list, `"plan"` explains the JSON route, `"recipes"` lists editable props and `compact: false` opens manual search.
+2. `riffglass_reference({})` gives a complete example. A `query` like `"roundedBox"` gives short signatures, `"brief"` explains the parts list, `"layoutModel"` uses named supports and proportions, `"plan"` takes precise dimensions, `"recipes"` lists editable props and `compact: false` opens manual search.
 3. To start from a model plan, send a JSON string as `text` to `riffglass_patch_preview`. Use the actual entry revision. This replaces a whole module. Use a starter file you intend to replace. Add [`shots`](javascript-api.md#cut-between-views-of-the-same-model) to compose several named orbits, then change individual camera controls with a typed preview.
 
 ```json
@@ -102,6 +102,23 @@ Use `brief` for an offline first draft of a model and its turntable. It **replac
 Review the PNG. For several angles, pass `mode`, `path`, `expectedSha256` and `text` inside `draft` to `riffglass_inspect`, with `target: "Model"` outside. Neither operation saves a file. To save, send the same patch to `riffglass_patch_apply` with the reviewed target and **`previewFingerprint`** set to its returned `fingerprint`. Keep the original `expectedSha256`. The `Model` and `Film` fingerprints are different. A changed file (`RG411`) or changed target (`RG426`) requires a new review. Use `null` for the revision only if the entry is missing.
 
 Describe 1–24 pieces using box, cylinder, cone, sphere or torus, explicit counts and `#RRGGBB` swatches. The parser accepts up to 8,192 UTF-8 bytes and 1,024 tokens. Run `riffglass draft brief.txt --json` to review the inferred inventory and placement. For unsupported requests (`RG448`) or precise dimensions, supply a JSON `plan`. Query `riffglass_reference({"compact":true,"query":"brief"})` or run `riffglass reference brief` for a short example.
+
+### Place named parts
+
+Use `layout` when you know which parts attach but want the tool to choose dimensions and spacing. Save this example as `parts.json`. The feet can name their support before it appears.
+
+```json
+{
+  "parts": [
+    {"id":"foot","shape":"box","color":"#ecbe79","proportion":"narrow","count":2,"axis":"x","on":"deck","side":"below"},
+    {"id":"deck","shape":"box","color":"#1366bb","proportion":"flat"}
+  ]
+}
+```
+
+Run `riffglass layout parts.json` to print an editable model plan. Use `-` for standard input or add `--json` to get the result under `plan`. For source, run `riffglass layout parts.json | riffglass compose -`. Use `riffglass reference layoutModel` or `riffglass_reference({"compact":true,"query":"layoutModel"})` for the proportions and row rules.
+
+In MCP, follow the [brief preview and save steps](#draft-a-model-from-a-parts-list) with `mode: "layout"` and the JSON above as a string in `text`. This **replaces the entire entry module**. Before saving, inspect the draft with `target: "Model"` and `contacts: true`. Both feet should touch the deck and have a gap between them. They have separate keys `copy1/foot` and `copy2/foot` and share the `color_foot` control. To save, keep the target and set `previewFingerprint` to the inspected `fingerprint`.
 
 ### Preview a direction
 
@@ -245,9 +262,10 @@ For example, read `{"path":"main.rg","declaration":"deckFinish"}` in the asset t
 - `replace` matches a literal fragment exactly once within the declaration, or the file if no declaration is given. Multiple matches, including overlapping ones, fail with `RG447`. All surrounding bytes survive.
 - To change several places at once, add `"also":[{"declaration":"trim","find":"0.1m","text":"0.2m"}]` to a `replace` patch. Each of up to 15 extra replacements is resolved against the same original file. They must be unambiguous and disjoint. Order does not matter. One failed match, overlap, stale revision or compile error rejects the entire patch. The [float repair](release/agent-proof/README.md#an-inspected-repair) checks two sets of pictures before saving three changes together.
 - [`brief`](#draft-a-model-from-a-parts-list) accepts a short English parts list for the entry file. To apply, supply `target` (`Model` or `Film`) and its reviewed `previewFingerprint`. Omit `find`, `declaration` and `also`.
+- [`layout`](#place-named-parts) takes up to 32 KiB of JSON in `text` and requires the same entry file and review as `brief`.
 - `plan` takes up to 32 KiB of [model JSON](javascript-api.md#start-from-a-model-plan) as `text` and writes generated source with the same revision guard as `file`. Use neither `find` nor `declaration`. Only the resulting `.rg` file is needed afterwards. For [bundled props](javascript-api.md#start-from-an-editable-prop), try `riffglass_reference({"compact":true,"query":"ArcLamp"})`. Each argument becomes a control. For example, change `main.rg#cfg_lamp_tilt` with `riffglass_control_preview` on a lamp whose plan ID is `lamp`. Use `riffglass_check` with `detail: true` when the list exceeds 32 controls.
 - `append` adds the supplied `text` exactly. Include a leading newline where needed. `file` replaces the file or creates one with `expectedSha256: null`. These two modes take neither `find` nor `declaration`.
-- A `target` triggers evaluation. It is optional except when applying a `brief`. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.
+- A `target` triggers evaluation. It is optional except when applying a `brief` or `layout`. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.
 - With `--allow-write`, `riffglass_patch_apply` takes the same arguments. It repeats validation under the project writer lock and checks the revision again before saving. On `RG411`, `context.currentSha256` and, when available, a short current declaration excerpt help locate changes. Read the current source, reconcile the edit and make a new proposal. External editors do not take this lock.
 
 ### Build, import, capture, and render
