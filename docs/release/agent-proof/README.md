@@ -48,3 +48,34 @@ node scripts/agent-proof.mjs --model gpt-5.5 --out report.json
 ```
 
 The original live harness requires `OPENAI_API_KEY` in the environment and incurs provider charges. It exits 0 when every check passes. `--keep` leaves the project directory in place.
+
+## Scripted creation, edit and export
+
+[Finch](../../../benchmarks/authoring/finch.rg) is an original toy fish, written by hand. The [session](../../../benchmarks/agent-session.mjs) uses a fresh directory and the stdio MCP server. It preserves the `stage` template, appends a 1,282-byte program, checks the mesh and video, decodes five previews, changes the body color, checks the preview changed, reverts it, builds the model and renders the entire movie. The verification checks all 60 yaw angles, the GLB with Khronos, and the decoded H.264 and AAC against the PNGs and WAV. There is no model call or paid service.
+
+[Raw measurements](finch.json) for 73867ab on Linux x64, four CPU quota, Node 24.22.3 and Chromium 159. The other film renders were paused for this run. In an earlier development run under load the same film took 21.19 s through the render job. Its wrapper returned a nonzero exit after writing the report. The isolated run completed with exit 0 and identical GLB, MP4 and frame digests.
+
+| Work | Measurement |
+| --- | --- |
+| Loaded CPU, median / p95 | Compile 5.92 / 12.26 ms, mesh evaluation 8.60 / 20.00 ms, vertex buffer construction 25.05 / 153.88 ms, video evaluation 7.20 / 32.03 ms, sampling a 3D scene 0.019 / 0.106 ms |
+| Software at 320 × 180 | PNG 33.05 / 100.89 ms, full file change through decoded preview 46.69 / 101.03 ms |
+| Separate WebGL2 trial, SwiftShader 4× | First shader pair creation through link status 27.8 ms, first draw including readback 308 ms. GPU utilization unavailable. |
+| From stdio launch | Discovery 0.918 s, valid targets 1.598 s, first decoded preview 1.912 s, artifacts 7.621 s, verification 8.159 s |
+| Delivery | Build job 1.373 s, render job 3.999 s including FFmpeg 0.399 s. Render worker 5.597 CPU seconds and 235.6 MiB peak RSS. 142,044-byte GLB, 61,091-byte MP4, 0.997503 mean SSIM, silent 96,000 stereo samples |
+| Distribution | npm 11.19.1 dry pack 4,564,933 bytes, extracted 7,501,403 bytes, of which 2,255,631 bytes of source modules. Dependencies excluded. |
+| Tool context | 25 chat function descriptions and schemas cost 5,359 tokens per turn. Reading the entry file cost 4,333. Topic list plus three searches cost 15,662. Each full-file submission cost 4,956–4,964. |
+
+The CPU probes run in process after delivery, each with a separate first sample followed by 30–59 measurements. Evaluating the video includes constructing its mesh. The film job includes starting a worker and encoder. These times overlap. RSS is per Node process, excluding child processes. CPU time includes parallel threads. Warm service timings omit stdio. This single baseline cannot establish a speedup or sustained performance.
+
+The context probe counts `o200k_base` tokens in JSON arguments, tool text and chat function schemas plus server instructions. Its 23 calls use one scripted decision per tool and a final answer turn. Intermediate job polls run on the host. With full text history, the replay costs 769,778 tokens. This excludes the user prompt, images, chat delimiters, reasoning, final answer, resource list and any cache discount. It measures a specific replay policy. **It is not a model bill or an estimate of historical usage.** The raw file includes each tool, returned bytes, PNG hashes and token counts so other policies can be compared.
+
+To reproduce the original run with the benchmark from this checkout, run it against the 73867ab engine, templates, package and docs. The tokenizer is optional and installed outside the project. Use Node 24, npm 11, FFmpeg and ffprobe 7.1.5 and Playwright Chromium 159 on Linux.
+
+```sh
+npm ci --ignore-scripts
+tools=$(mktemp -d)
+npm install --prefix "$tools" --ignore-scripts js-tiktoken@1.0.21
+node benchmarks/agent-session.mjs --chrome "$RIFFGLASS_CHROME" --tokens "$tools" --output session.json
+```
+
+Omit `--chrome` to skip the shader trial. Use `--keep` to inspect the generated project. Generated job IDs affect a few tokens. The baseline comparison will require identical source, target checks, film poses and output digests. Compare schemas and references separately from changes in calls or message retention.
