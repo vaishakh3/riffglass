@@ -1,0 +1,846 @@
+{
+  "checkout": null,
+  "sourceChanges": null,
+  "sourceSha256": "1df6a0c8fbaada80f902e17a5171dd60c6d7e09f546c103b2783d21f33ec0808",
+  "dependenciesSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a",
+  "sources": {
+    "gallery.rg": "aedf9ac29ea02b51a8828ecd2dc6d9b2a8a01615a27e90a36e4d420cebe74f41",
+    "lib/book.rg": "a4c2c6714586f89811391b1849e0d068f8a651445f21df22ad9a71105a0b5d9a",
+    "lib/file.rg": "0ac09e6a3bbe16b7a6b13ce17fecc9111441ad5f743e1a6a1f3caaf4a93ad392",
+    "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+    "lib/lamp.rg": "9af1d2811607f617ea933844eccfdd1c3e54a87e14047c4cce97eb304427e9ff",
+    "lib/pencils.rg": "356fa5d7e745760e84e85af8177893e3e159de6f9a42280d83a7f08abfda24c3",
+    "lib/set.rg": "ec8ce3721cac0be7e83acd3050ef652f85b1af40d9b177406aefa2f7a4032083",
+    "main.rg": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+    "night.rg": "3bbecfadc271eb1b88035cf681e98190efb3384cfb48d51c836c457687cb3494",
+    "organizer.json": "b96e87e7b6e3ff38f2e47d1d4c10f8d3ffffbc8a67072e5bd7aa94977cf752f4",
+    "riffglass.json": "eaab7bce25cd1db58283f64e5e32227d9b2d0cc0edd9e8c404057004a79a15e9",
+    "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b",
+    "tour.json": "f9d98000b94fcf7b3640b2c6835c3181e9596d0492db795dbdbf4bbd41d82dc8"
+  },
+  "toolchain": "0.1.0",
+  "engineSha256": "5d4c7d42c45f367cf185b6e06d973b8d3d0257d94fc1c5ef45308d3ab76d0b16",
+  "benchmarkSha256": "34266e03ecbcdd9a5959791d17501f6e8295816d3e8105b2c1c712682b311f33",
+  "host": {
+    "node": "v24.22.3",
+    "os": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "availableParallelism": 4
+  },
+  "operation": "Project load and five GLBs with collision files and sprite atlases, then cache check. Gallery builds and replays separately.",
+  "settings": {
+    "compact": {
+      "fine": false,
+      "grouped": true
+    },
+    "default": {
+      "fine": true,
+      "grouped": false
+    }
+  },
+  "three": "187",
+  "validator": "2.0.0-dev.3.10",
+  "runs": 3,
+  "profiles": [
+    {
+      "title": "default",
+      "models": [
+        {
+          "target": "Cup",
+          "triangles": 4192,
+          "primitives": 41,
+          "namedParts": 41,
+          "pieces": 41,
+          "bytes": 153620,
+          "sha256": "c8ba03d43d57ffd6fec0d712f5ec4cdbe1049547cfb4b9271e7fa242de1a1c5e",
+          "bounds": [
+            [
+              -0.04477035898182226,
+              0.04862995609464862
+            ],
+            [
+              0,
+              0.19406329694296506
+            ],
+            [
+              -0.048641462723707195,
+              0.04442899290952585
+            ]
+          ],
+          "threeErrorMeters": 5.989328893951651e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Pencil",
+          "triangles": 108,
+          "primitives": 5,
+          "namedParts": 5,
+          "pieces": 5,
+          "bytes": 7364,
+          "sha256": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+          "bounds": [
+            [
+              -0.0045,
+              0.0045
+            ],
+            [
+              0,
+              0.177
+            ],
+            [
+              -0.0038971143170299736,
+              0.0038971143170299736
+            ]
+          ],
+          "threeErrorMeters": 1.0728836152829047e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Cabinet",
+          "triangles": 5188,
+          "primitives": 25,
+          "namedParts": 25,
+          "pieces": 48,
+          "bytes": 237544,
+          "sha256": "8a4adc4cf61a9b861678832c280e0b44d1917985c515a46f1e9c1c4f7764a3da",
+          "bounds": [
+            [
+              -0.174,
+              0.174
+            ],
+            [
+              0,
+              0.16
+            ],
+            [
+              -0.124,
+              0.1478319653849121
+            ]
+          ],
+          "threeErrorMeters": 5.006790149142404e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Lamp",
+          "triangles": 10500,
+          "primitives": 10,
+          "namedParts": 10,
+          "pieces": 12,
+          "bytes": 229448,
+          "sha256": "d7c21edba76c7fc9b02d89f04ea4efc95c4037c1d627861b02e29c4b9c41042b",
+          "bounds": [
+            [
+              -0.34518473934184324,
+              0.079
+            ],
+            [
+              0,
+              0.5025
+            ],
+            [
+              -0.108,
+              0.108
+            ]
+          ],
+          "threeErrorMeters": 4.062545189142952e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Book",
+          "triangles": 2740,
+          "primitives": 5,
+          "namedParts": 5,
+          "pieces": 10,
+          "bytes": 97224,
+          "sha256": "1268423b3920af0d4604efed8e9873f653ef0ed3e583febacca4443a3c099e75",
+          "bounds": [
+            [
+              -0.078,
+              0.078
+            ],
+            [
+              0,
+              0.019115
+            ],
+            [
+              -0.107,
+              0.127
+            ]
+          ],
+          "threeErrorMeters": 4.053115842950206e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        }
+      ],
+      "totals": {
+        "triangles": 22728,
+        "primitives": 86,
+        "bytes": 725200
+      },
+      "elapsed": [
+        {
+          "build": {
+            "wallMs": 6954.6,
+            "cpuMs": 3000.3
+          },
+          "cached": {
+            "wallMs": 1176.5,
+            "cpuMs": 431
+          }
+        },
+        {
+          "build": {
+            "wallMs": 4423.8,
+            "cpuMs": 1739.9
+          },
+          "cached": {
+            "wallMs": 593,
+            "cpuMs": 292.7
+          }
+        },
+        {
+          "build": {
+            "wallMs": 3798.8,
+            "cpuMs": 1551.5
+          },
+          "cached": {
+            "wallMs": 706.1,
+            "cpuMs": 322.2
+          }
+        }
+      ],
+      "blender": {
+        "version": "4.3.2",
+        "models": [
+          {
+            "target": "Book",
+            "triangles": 2740,
+            "namedParts": 5,
+            "blenderErrorMeters": 4.053115842950206e-9
+          },
+          {
+            "target": "Cabinet",
+            "triangles": 5188,
+            "namedParts": 25,
+            "slide": [
+              0,
+              0.1562499701976776,
+              0.4999999403953552,
+              0.84375,
+              1
+            ],
+            "blenderErrorMeters": 5.006790149142404e-9
+          },
+          {
+            "target": "Cup",
+            "triangles": 4192,
+            "namedParts": 41,
+            "colors": [
+              "BYTE_COLOR",
+              "CORNER"
+            ],
+            "blenderErrorMeters": 5.989328893951651e-9
+          },
+          {
+            "target": "Lamp",
+            "triangles": 10500,
+            "namedParts": 10,
+            "blenderErrorMeters": 4.062545189142952e-9
+          },
+          {
+            "target": "Pencil",
+            "triangles": 108,
+            "namedParts": 5,
+            "blenderErrorMeters": 1.0728836152829047e-9
+          }
+        ]
+      }
+    },
+    {
+      "title": "compact",
+      "models": [
+        {
+          "target": "Cup",
+          "triangles": 2528,
+          "primitives": 5,
+          "namedParts": 2,
+          "pieces": 41,
+          "bytes": 96388,
+          "sha256": "6ca869241f4f67553fc67d208225a37befece6cf18c474352c7ad5acf2777d83",
+          "bounds": [
+            [
+              -0.04477035898182226,
+              0.04862995609464862
+            ],
+            [
+              0,
+              0.19406329694296506
+            ],
+            [
+              -0.048641462723707195,
+              0.04442899290952585
+            ]
+          ],
+          "threeErrorMeters": 5.989328893951651e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Pencil",
+          "triangles": 108,
+          "primitives": 5,
+          "namedParts": 5,
+          "pieces": 5,
+          "bytes": 7364,
+          "sha256": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+          "bounds": [
+            [
+              -0.0045,
+              0.0045
+            ],
+            [
+              0,
+              0.177
+            ],
+            [
+              -0.0038971143170299736,
+              0.0038971143170299736
+            ]
+          ],
+          "threeErrorMeters": 1.0728836152829047e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Cabinet",
+          "triangles": 1908,
+          "primitives": 25,
+          "namedParts": 25,
+          "pieces": 48,
+          "bytes": 123960,
+          "sha256": "7882b9bb87e40eb279012dfcdaf61a8a970be02d8fbb8216c6b2acfbc8d99377",
+          "bounds": [
+            [
+              -0.174,
+              0.174
+            ],
+            [
+              0,
+              0.16
+            ],
+            [
+              -0.124,
+              0.146763844881385
+            ]
+          ],
+          "threeErrorMeters": 5.006790149142404e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Lamp",
+          "triangles": 3100,
+          "primitives": 10,
+          "namedParts": 10,
+          "pieces": 12,
+          "bytes": 73956,
+          "sha256": "7ef5334ac8a76320ffa0638f171a1898a92f3fb9585470672e25d5238c937447",
+          "bounds": [
+            [
+              -0.34518473934184324,
+              0.079
+            ],
+            [
+              0,
+              0.5025
+            ],
+            [
+              -0.108,
+              0.108
+            ]
+          ],
+          "threeErrorMeters": 4.062545189142952e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        },
+        {
+          "target": "Book",
+          "triangles": 1012,
+          "primitives": 5,
+          "namedParts": 5,
+          "pieces": 10,
+          "bytes": 38664,
+          "sha256": "ff3ddc432236d5d89a9264080c6ebe536fb9ed2b3092b851c3e1368b56392ae7",
+          "bounds": [
+            [
+              -0.078,
+              0.078
+            ],
+            [
+              0,
+              0.019115
+            ],
+            [
+              -0.107,
+              0.127
+            ]
+          ],
+          "threeErrorMeters": 4.053115842950206e-9,
+          "validator": {
+            "errors": 0,
+            "warnings": 0,
+            "infos": 0
+          }
+        }
+      ],
+      "totals": {
+        "triangles": 8656,
+        "primitives": 50,
+        "bytes": 340332
+      },
+      "elapsed": [
+        {
+          "build": {
+            "wallMs": 2496.3,
+            "cpuMs": 1196.2
+          },
+          "cached": {
+            "wallMs": 491.3,
+            "cpuMs": 192
+          }
+        },
+        {
+          "build": {
+            "wallMs": 1982.3,
+            "cpuMs": 862.2
+          },
+          "cached": {
+            "wallMs": 308.9,
+            "cpuMs": 156.8
+          }
+        },
+        {
+          "build": {
+            "wallMs": 2339.5,
+            "cpuMs": 691.8
+          },
+          "cached": {
+            "wallMs": 496.2,
+            "cpuMs": 144.7
+          }
+        }
+      ],
+      "blender": {
+        "version": "4.3.2",
+        "models": [
+          {
+            "target": "Book",
+            "triangles": 1012,
+            "namedParts": 5,
+            "blenderErrorMeters": 4.053115842950206e-9
+          },
+          {
+            "target": "Cabinet",
+            "triangles": 1908,
+            "namedParts": 25,
+            "slide": [
+              0,
+              0.1562499701976776,
+              0.4999999403953552,
+              0.84375,
+              1
+            ],
+            "blenderErrorMeters": 5.006790149142404e-9
+          },
+          {
+            "target": "Cup",
+            "triangles": 2528,
+            "namedParts": 2,
+            "colors": [
+              "BYTE_COLOR",
+              "CORNER"
+            ],
+            "palette": [
+              "13756b",
+              "243450",
+              "27222c",
+              "d53b29",
+              "e2ad62",
+              "e6be87",
+              "f6a30c",
+              "f7d79e"
+            ],
+            "blenderErrorMeters": 5.989328893951651e-9
+          },
+          {
+            "target": "Lamp",
+            "triangles": 3100,
+            "namedParts": 10,
+            "blenderErrorMeters": 4.062545189142952e-9
+          },
+          {
+            "target": "Pencil",
+            "triangles": 108,
+            "namedParts": 5,
+            "blenderErrorMeters": 1.0728836152829047e-9
+          }
+        ]
+      }
+    }
+  ],
+  "gallery": {
+    "htmlBytes": 1278031,
+    "htmlSha256": "b83c72cb49d5f42b7fc9ae6c6d6241f8a42923490566cbcc8c2cd5b2b951c906",
+    "ticks": 150,
+    "digest": "6a0f920b97826fcbf302ad0cc6f5ca2b090b4b78164db1217c7de7d98925e024",
+    "takeBytes": 420441,
+    "takeSha256": "f20c26e4d29948199202c1d771cdb63b66de3b768c400e2f1a5381c989d2cc2f",
+    "elapsed": [
+      {
+        "package": {
+          "wallMs": 2367.4,
+          "cpuMs": 604.8
+        },
+        "capture": {
+          "wallMs": 3130.1,
+          "cpuMs": 982.5
+        },
+        "replay": {
+          "wallMs": 2222.9,
+          "cpuMs": 825.1
+        }
+      },
+      {
+        "package": {
+          "wallMs": 755,
+          "cpuMs": 345.1
+        },
+        "capture": {
+          "wallMs": 2865.3,
+          "cpuMs": 775.5
+        },
+        "replay": {
+          "wallMs": 3851.7,
+          "cpuMs": 894.5
+        }
+      },
+      {
+        "package": {
+          "wallMs": 3496.4,
+          "cpuMs": 1033.1
+        },
+        "capture": {
+          "wallMs": 2594.7,
+          "cpuMs": 709.3
+        },
+        "replay": {
+          "wallMs": 1702,
+          "cpuMs": 505.8
+        }
+      }
+    ]
+  },
+  "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+  "organizer": {
+    "plan": {
+      "bytes": 568,
+      "tokens": 226
+    },
+    "source": {
+      "bytes": 11875,
+      "tokens": 4517
+    },
+    "sha256": "d543143647df6a7b9d34cdc187112a988d82a46e23317cb23a2c9a6c5b8267e6"
+  },
+  "edits": {
+    "renderer": "software",
+    "previews": {
+      "Workshop": {
+        "size": "128x96",
+        "frame": 0
+      },
+      "AfterHours": {
+        "size": "160x90",
+        "frame": 42
+      }
+    },
+    "initial": {
+      "rebuilt": [
+        "AfterHours",
+        "Book",
+        "Cabinet",
+        "Cup",
+        "Gallery",
+        "Lamp",
+        "Pencil",
+        "Workshop"
+      ],
+      "hashes": {
+        "Cup": "c8ba03d43d57ffd6fec0d712f5ec4cdbe1049547cfb4b9271e7fa242de1a1c5e",
+        "Pencil": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+        "Cabinet": "8a4adc4cf61a9b861678832c280e0b44d1917985c515a46f1e9c1c4f7764a3da",
+        "Lamp": "d7c21edba76c7fc9b02d89f04ea4efc95c4037c1d627861b02e29c4b9c41042b",
+        "Book": "1268423b3920af0d4604efed8e9873f653ef0ed3e583febacca4443a3c099e75",
+        "Gallery": "b83c72cb49d5f42b7fc9ae6c6d6241f8a42923490566cbcc8c2cd5b2b951c906",
+        "Workshop": "93caa75da5ea4fb017afc38e11847e5a9f3aefbb400a20c2a9f3edac48a9a93a",
+        "AfterHours": "9c564f2196cff47da72a8a71d529c2b88fc4f19bd874e81068ebc69758346919"
+      },
+      "elapsed": {
+        "load": {
+          "wallMs": 212.7,
+          "cpuMs": 97.1
+        },
+        "build": {
+          "wallMs": 7200.1,
+          "cpuMs": 2465.2
+        },
+        "pictures": {
+          "wallMs": 43690,
+          "cpuMs": 16304.5
+        }
+      }
+    },
+    "history": [
+      {
+        "request": "Change the lamp enamel to cobalt.",
+        "args": {
+          "target": "Workshop",
+          "id": "main.rg#lacquer",
+          "value": "#204db2",
+          "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+          "fingerprint": "87bc12523920e808ec1fd14e1e126cda6aa68ae5a215aa809aa069277158c279"
+        },
+        "mainSha256": "9e3105650c6a9c992fbe8d53837f09d1414989ef5de8d8f50ee6b325e729e8db",
+        "control": {
+          "bytes": 227,
+          "tokens": 98
+        },
+        "replacement": {
+          "bytes": 3216,
+          "tokens": 1218
+        },
+        "inspectAndApply": {
+          "wallMs": 1894,
+          "cpuMs": 1387.2
+        },
+        "incrementalFirst": true,
+        "rebuilt": [
+          "Lamp",
+          "Workshop"
+        ],
+        "hashes": {
+          "Cup": "c8ba03d43d57ffd6fec0d712f5ec4cdbe1049547cfb4b9271e7fa242de1a1c5e",
+          "Pencil": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+          "Cabinet": "8a4adc4cf61a9b861678832c280e0b44d1917985c515a46f1e9c1c4f7764a3da",
+          "Lamp": "3d5ccb7bbe9f0d2e457a6198bcc9f168ef270a62fa84b4d00e631cfa3687556d",
+          "Book": "1268423b3920af0d4604efed8e9873f653ef0ed3e583febacca4443a3c099e75",
+          "Gallery": "b83c72cb49d5f42b7fc9ae6c6d6241f8a42923490566cbcc8c2cd5b2b951c906",
+          "Workshop": "529e1a771718ef7350116ac104ee15d919eaac90693bf6234a2c182c7d2f03bb",
+          "AfterHours": "9c564f2196cff47da72a8a71d529c2b88fc4f19bd874e81068ebc69758346919"
+        },
+        "elapsed": {
+          "load": {
+            "wallMs": 48.9,
+            "cpuMs": 27.5
+          },
+          "build": {
+            "wallMs": 2189.7,
+            "cpuMs": 1233.4
+          },
+          "pictures": {
+            "wallMs": 27528.7,
+            "cpuMs": 12961.8
+          }
+        },
+        "fresh": {
+          "load": {
+            "wallMs": 66.1,
+            "cpuMs": 34.2
+          },
+          "build": {
+            "wallMs": 3408.7,
+            "cpuMs": 1663
+          },
+          "pictures": {
+            "wallMs": 34906.8,
+            "cpuMs": 13907.6
+          }
+        }
+      },
+      {
+        "request": "Shuffle the pencils with seed 792.",
+        "args": {
+          "target": "Workshop",
+          "id": "main.rg#seed",
+          "value": 792,
+          "expectedSha256": "9e3105650c6a9c992fbe8d53837f09d1414989ef5de8d8f50ee6b325e729e8db",
+          "fingerprint": "9fcb9635a78576f6ad0d1e0df30e6297a009e80251b399e7c27f38243229476d"
+        },
+        "mainSha256": "ee5298e852118c9202b2bd15147349845d62b6b21bf0bbca352767b99df20bac",
+        "control": {
+          "bytes": 218,
+          "tokens": 104
+        },
+        "replacement": {
+          "bytes": 3217,
+          "tokens": 1222
+        },
+        "inspectAndApply": {
+          "wallMs": 2423.6,
+          "cpuMs": 1149.5
+        },
+        "incrementalFirst": false,
+        "rebuilt": [
+          "Cup",
+          "Workshop"
+        ],
+        "hashes": {
+          "Cup": "1d66a05ed74d594b0ecf5e0f484e9f252807e8a09f531b99f03c9a9c890dce70",
+          "Pencil": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+          "Cabinet": "8a4adc4cf61a9b861678832c280e0b44d1917985c515a46f1e9c1c4f7764a3da",
+          "Lamp": "3d5ccb7bbe9f0d2e457a6198bcc9f168ef270a62fa84b4d00e631cfa3687556d",
+          "Book": "1268423b3920af0d4604efed8e9873f653ef0ed3e583febacca4443a3c099e75",
+          "Gallery": "b83c72cb49d5f42b7fc9ae6c6d6241f8a42923490566cbcc8c2cd5b2b951c906",
+          "Workshop": "8df5d43659f71a5b245d11d6893de6b736d9beaffd1d375a2a7a07db2dfc4625",
+          "AfterHours": "9c564f2196cff47da72a8a71d529c2b88fc4f19bd874e81068ebc69758346919"
+        },
+        "elapsed": {
+          "load": {
+            "wallMs": 124.9,
+            "cpuMs": 41.7
+          },
+          "build": {
+            "wallMs": 1981.9,
+            "cpuMs": 1360
+          },
+          "pictures": {
+            "wallMs": 33471.3,
+            "cpuMs": 13280.2
+          }
+        },
+        "fresh": {
+          "load": {
+            "wallMs": 101.5,
+            "cpuMs": 48.4
+          },
+          "build": {
+            "wallMs": 3811.1,
+            "cpuMs": 1615.7
+          },
+          "pictures": {
+            "wallMs": 29463.7,
+            "cpuMs": 12173
+          }
+        }
+      },
+      {
+        "request": "Leave the top drawer 84% open.",
+        "args": {
+          "target": "Workshop",
+          "id": "main.rg#opening",
+          "value": 0.84,
+          "expectedSha256": "ee5298e852118c9202b2bd15147349845d62b6b21bf0bbca352767b99df20bac",
+          "fingerprint": "361568fd0abe8a9e1f5b42931b20bd4089a34135b1c6d9477736e891f655fbc4"
+        },
+        "mainSha256": "41d80d424c0c7ef94a9aba1b51ca5b7f40433eb3e1f7020e26b4aefedb135a18",
+        "control": {
+          "bytes": 222,
+          "tokens": 99
+        },
+        "replacement": {
+          "bytes": 3217,
+          "tokens": 1215
+        },
+        "inspectAndApply": {
+          "wallMs": 2952.9,
+          "cpuMs": 1060.6
+        },
+        "incrementalFirst": true,
+        "rebuilt": [
+          "Workshop"
+        ],
+        "hashes": {
+          "Cup": "1d66a05ed74d594b0ecf5e0f484e9f252807e8a09f531b99f03c9a9c890dce70",
+          "Pencil": "d37f2f4f566be846c7c653942ce89a109a96cbd1d1e47d3272c3e6be80462c68",
+          "Cabinet": "8a4adc4cf61a9b861678832c280e0b44d1917985c515a46f1e9c1c4f7764a3da",
+          "Lamp": "3d5ccb7bbe9f0d2e457a6198bcc9f168ef270a62fa84b4d00e631cfa3687556d",
+          "Book": "1268423b3920af0d4604efed8e9873f653ef0ed3e583febacca4443a3c099e75",
+          "Gallery": "b83c72cb49d5f42b7fc9ae6c6d6241f8a42923490566cbcc8c2cd5b2b951c906",
+          "Workshop": "a071bddcb62f64b6dfb73035469347461ef683cf9e6745cc1c6d50f2b5c424da",
+          "AfterHours": "9c564f2196cff47da72a8a71d529c2b88fc4f19bd874e81068ebc69758346919"
+        },
+        "elapsed": {
+          "load": {
+            "wallMs": 54,
+            "cpuMs": 29.2
+          },
+          "build": {
+            "wallMs": 1159,
+            "cpuMs": 435
+          },
+          "pictures": {
+            "wallMs": 31106.7,
+            "cpuMs": 14003.2
+          }
+        },
+        "fresh": {
+          "load": {
+            "wallMs": 33.4,
+            "cpuMs": 33.4
+          },
+          "build": {
+            "wallMs": 2889.4,
+            "cpuMs": 2288.3
+          },
+          "pictures": {
+            "wallMs": 16389.2,
+            "cpuMs": 11895.1
+          }
+        }
+      }
+    ]
+  },
+  "engineUnchanged": true,
+  "nodePeakRssKiB": 937396,
+  "snapshot": {
+    "base": "aa7e24b33e034ee250889d960894d06ada6543a8",
+    "baseTree": "f023e38e407b166a604ae773c266bc2906719158",
+    "matchingCommit": "aef96674890c621cd72e9051a4d95e5443f2924f",
+    "matchingTree": "2aa92181b5e8d539866098263d190bda79fa235e",
+    "note": "Timing in a standalone copy without .git. Every tracked file under src, bin and templates and both package files matched this commit. A separate unused take-storage.mjs was also present.",
+    "extraSha256": "64752db9f30faf3b0ebdad358363c5539517ad1d7412a3d8193c93b4c0bb1214"
+  }
+}

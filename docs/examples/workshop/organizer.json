@@ -1,0 +1,20 @@
+{
+  "parts": [
+    {
+      "id": "drawers",
+      "recipe": "FlatFile",
+      "args": { "width": 0.31, "depth": 0.23, "drawers": 2, "open": 0.18, "color": "#1e5274", "fine": false },
+      "at": [0, 0, 0]
+    },
+    {
+      "id": "tools",
+      "recipe": "PencilCup",
+      "args": { "radius": 0.04, "height": 0.089, "count": 6, "seed": 253, "color": "#efb04e", "grouped": true, "fine": false },
+      "row": { "count": 2, "gap": 0.024 },
+      "place": { "part": "drawers", "side": "above" }
+    }
+  ],
+  "background": "#142335",
+  "elevation": 20,
+  "duration": 4
+}

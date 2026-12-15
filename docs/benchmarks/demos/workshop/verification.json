@@ -1,0 +1,203 @@
+{
+  "host": {
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "os": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "node": "v24.22.3",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "toolchain": "0.1.0",
+    "workers": 1
+  },
+  "daylight": {
+    "width": 1104,
+    "height": 828,
+    "samples": 32,
+    "bounces": 2,
+    "seed": 50,
+    "clamp": 8,
+    "sunAngleDegrees": 2.7,
+    "denoise": true,
+    "sha256SourcesAtRender": {
+      "lib/book.rg": "a4c2c6714586f89811391b1849e0d068f8a651445f21df22ad9a71105a0b5d9a",
+      "lib/file.rg": "0ac09e6a3bbe16b7a6b13ce17fecc9111441ad5f743e1a6a1f3caaf4a93ad392",
+      "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+      "lib/lamp.rg": "0387c856ab1dafd2ffdc1e9e64e2996af7221eaf0046e85c46cdf6f3041e8095",
+      "lib/pencils.rg": "7661878fcbdd6e3b54e0f5376ee3c793f39f734cd74da8ae6eb10bf322a40f13",
+      "lib/set.rg": "ec8ce3721cac0be7e83acd3050ef652f85b1af40d9b177406aefa2f7a4032083",
+      "main.rg": "9cd49b42831518e56e1d7203282183cf1f1be2bade4a145a419f271530ded175",
+      "riffglass.json": "eaab7bce25cd1db58283f64e5e32227d9b2d0cc0edd9e8c404057004a79a15e9",
+      "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+    },
+    "wallSeconds": 1732.157,
+    "userCpuSeconds": 593.844,
+    "renderer": "software",
+    "frame": 0,
+    "original": {
+      "bytes": 807878,
+      "sha256": "e91cd6b13ef64760ac1056a5be4aeb632c2ceda2a505e3c7617d75353acfc278"
+    },
+    "jpg": {
+      "bytes": 127566,
+      "sha256": "1b483d456cebbdcf1c085e8537cc7e0b71075cfffa42bb7059643217e658160e"
+    }
+  },
+  "night": {
+    "target": "AfterHours",
+    "fingerprint": "b702cc73fb33a34bad5b1e5a637ba265d6b0c093e9264279e5e79828589e20b6",
+    "sha256SourcesAtRender": {
+      "lib/book.rg": "a4c2c6714586f89811391b1849e0d068f8a651445f21df22ad9a71105a0b5d9a",
+      "lib/file.rg": "0ac09e6a3bbe16b7a6b13ce17fecc9111441ad5f743e1a6a1f3caaf4a93ad392",
+      "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+      "lib/lamp.rg": "9af1d2811607f617ea933844eccfdd1c3e54a87e14047c4cce97eb304427e9ff",
+      "lib/pencils.rg": "356fa5d7e745760e84e85af8177893e3e159de6f9a42280d83a7f08abfda24c3",
+      "lib/set.rg": "ec8ce3721cac0be7e83acd3050ef652f85b1af40d9b177406aefa2f7a4032083",
+      "night.rg": "3bbecfadc271eb1b88035cf681e98190efb3384cfb48d51c836c457687cb3494",
+      "main.rg": "92a9522f65af1644b9bedd4c9acd4fecc73e853dde194970c008c6efee20a5db",
+      "riffglass.json": "eaab7bce25cd1db58283f64e5e32227d9b2d0cc0edd9e8c404057004a79a15e9",
+      "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+    },
+    "wallSeconds": 2229.828,
+    "reusedFrames": 1,
+    "renderer": {
+      "backend": "webgl2",
+      "chrome": "159.0.8154.6",
+      "canvas": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "samples": 4
+    },
+    "quality": {
+      "spatial": 2,
+      "temporal": 2,
+      "shutterDegrees": 144,
+      "rasterSize": [
+        1536,
+        864
+      ]
+    },
+    "master": {
+      "size": 768044,
+      "sha256": "e1e5d03c13c6c613cd081cdc6f8c46f76ca705470ff8ec550fdfb6dc8d787315"
+    },
+    "bytes": 894603,
+    "sha256": "4b6f5bfa4199e2206249c0cd65d19a14f36aaa13572465d106b079e19bf7c0a9",
+    "verification": {
+      "target": "AfterHours",
+      "manifest": "build/after-hours.768x432.aa2.t2-s144.webgl.video.manifest.json",
+      "output": "build/after-hours.768x432.aa2.t2-s144.webgl.mp4",
+      "sha256": "4b6f5bfa4199e2206249c0cd65d19a14f36aaa13572465d106b079e19bf7c0a9",
+      "files": 2,
+      "video": {
+        "frames": 96,
+        "range": [
+          0,
+          96
+        ],
+        "width": 768,
+        "height": 432,
+        "rate": "24",
+        "codec": "h264",
+        "pixelFormat": "yuv420p",
+        "color": "bt709",
+        "rangeMode": "limited"
+      },
+      "comparison": {
+        "frameDigest": "b064a7bc97eb719bfb3ccec9b5430523786c55ed906454acc1a6dc992a363b9c",
+        "digestInManifest": true,
+        "meanSSIM": 0.992412,
+        "minSSIM": 0.989783,
+        "worstSSIM": 95,
+        "psnrDb": 46.315015,
+        "minPsnrDb": 43.512758,
+        "worstPSNR": 95
+      },
+      "audio": {
+        "rate": 48000,
+        "channels": 2,
+        "samples": 192000,
+        "containerSamples": 192000,
+        "decodedSamples": 192512,
+        "comparedSamples": 192000,
+        "master": {
+          "samplePeak": [
+            0.450592041,
+            0.382354736
+          ],
+          "peakDbfs": [
+            -6.92433,
+            -8.350671
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.451236481,
+            0.382895219
+          ],
+          "truePeakDbtp": [
+            -6.91,
+            -8.34
+          ],
+          "loudnessLufs": -21.87
+        },
+        "decoded": {
+          "samplePeak": [
+            0.448091418,
+            0.380941153
+          ],
+          "peakDbfs": [
+            -6.972667,
+            -8.382842
+          ],
+          "clippedSamples": [
+            0,
+            0
+          ],
+          "truePeak": [
+            0.448581716,
+            0.381796598
+          ],
+          "truePeakDbtp": [
+            -6.96,
+            -8.36
+          ],
+          "loudnessLufs": -21.88
+        },
+        "snrDb": 27.163202
+      },
+      "warnings": []
+    }
+  },
+  "previews": {
+    "after-hours.webp": {
+      "frames": 48,
+      "width": 512,
+      "height": 288,
+      "nominalFps": 12,
+      "bytes": 608740,
+      "sha256": "e855da1822307ba1415822ab9f538f35c8f208b0e3be7aa5cd4a6f4cf0cb9a30"
+    },
+    "after-hours.jpg": {
+      "frame": 61,
+      "width": 768,
+      "height": 432,
+      "bytes": 81541,
+      "sha256": "0fb0b7264f14cb36b436b55c0e9d02876085d2f427804d694a80ab87c69caaaf"
+    },
+    "gallery.jpg": {
+      "width": 1152,
+      "height": 756,
+      "bytes": 84209,
+      "sha256": "71db156ca4466934bf4a81081884d51454b1d5fa5c0aa876607821b00c2ebb7e"
+    },
+    "organizer.jpg": {
+      "frame": 8,
+      "width": 480,
+      "height": 480,
+      "spatial": 2,
+      "bytes": 31236,
+      "sha256": "f7034efcd75c96181b94b76fefada7481e41bc9db0dc408ef9eb5fa657209349"
+    }
+  }
+}

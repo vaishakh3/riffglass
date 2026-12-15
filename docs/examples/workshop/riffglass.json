@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "name": "Workshop",
+  "entry": "main.rg",
+  "budgets": { "triangles": 24000, "parts": 96, "textures": 1 }
+}

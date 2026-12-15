@@ -1,0 +1,150 @@
+# Workshop
+
+![A vermilion desk lamp casts a long shadow above a blue pencil cup, a teal flat file and a clothbound sketchbook.](examples/workshop/workshop.jpg)
+
+[Watch After Hours with sound](benchmarks/demos/workshop/AfterHours.mp4) · [Explore the source](examples/workshop/main.rg) · [Browse the recipes](examples/workshop/lib/) · [See the numbers](#measurements)
+
+A lamp, a flat file, a sketchbook, a pencil cup and a cedar pencil. The same five recipes make this path-traced still, a four-second film and an interactive gallery. Each object also exports as its own GLB. Riffglass builds the geometry, finishes, lighting and sound from source.
+
+## Start with the gallery
+
+<img src="benchmarks/demos/workshop/gallery.jpg" alt="An orange lamp on a white turntable. Six buttons select the objects and start or pause the spin." width="648">
+
+From the repository root, use Node.js 22 or newer with dependencies installed.
+
+```sh
+project=docs/examples/workshop
+node bin/riffglass.mjs check --project "$project"
+node bin/riffglass.mjs build --project "$project"
+```
+
+Open `docs/examples/workshop/build/play/gallery.html` offline. Choose one of the five objects with the buttons, keys **1–5** or **↑ ↓**. Drag left or right, use **← →** or move a controller stick to turn the object. Press **6** or **Space** with the view focused to toggle **Spin**. Choose the same object again to reset it. Small objects are enlarged on the pedestal. The captions give their original measurements.
+
+[Gallery source](examples/workshop/gallery.rg) · [Five-second tour](examples/workshop/tour.json) · [Input and framing tests](../test/workshop-gallery.test.mjs)
+
+Capture a tour and check all 150 ticks. The recording stores the 3D view without the caption.
+
+```sh
+take=$(node bin/riffglass.mjs capture Gallery --project "$project" \
+  --input tour.json --out takes/tour.take --compact --json)
+replay=$(node -e 'console.log(JSON.parse(process.argv[1]).replay)' "$take")
+node bin/riffglass.mjs replay Gallery "$replay" --project "$project"
+```
+
+## Make an organizer from JSON
+
+The [organizer plan](examples/workshop/organizer.json) places two ochre cups on a flat file. `compose` checks recipe arguments and writes a self-contained module with editable controls. Change the drawer count from two to four and compose again. The cups rise 92 mm and keep their 24 mm gap. Use a separate asset project as shown here. The assembly grows from 95 to 126 pieces, above Workshop’s per-prop limit of 96.
+
+```sh
+node bin/riffglass.mjs reference recipes
+node bin/riffglass.mjs init organizer --template asset
+node bin/riffglass.mjs compose "$project/organizer.json" > organizer/main.rg
+node bin/riffglass.mjs build Model --project organizer
+node bin/riffglass.mjs render Film --project organizer --size 480x480 --spatial 2 --frame 8
+```
+
+<img src="benchmarks/demos/workshop/organizer.jpg" alt="Two ochre cups on a flat file, composed from the JSON plan" width="320">
+
+## Reuse an object
+
+Copy [`lib/`](examples/workshop/lib/) into any Riffglass project, keeping its relative paths. For example, put these lines in `main.rg` to make a lamp with adjustable lacquer and curve detail.
+
+```riffglass excerpt=examples/workshop/main.rg
+use "lib/lamp.rg"
+const fine: Bool = control(true, label = "Fine curves")
+const lacquer: String = control("#df4923", label = "Lamp enamel")
+input Lamp: Mesh = ArcLamp(height = 0.366m, reach = 0.208m, tilt = -25deg, color = lacquer, fine = fine)
+export Lamp to "lamp.glb"
+```
+
+Each object recipe returns a `Mesh` with its base at Y = 0. Lengths use metres, angles use degrees and paint uses six-digit sRGB hex. Direct calls clamp dimensions and counts to these ranges. `compose` checks them before writing source. Open the modules for the exact signatures and part names.
+
+| Recipe | Defaults and limits | Placement and edits |
+| --- | --- | --- |
+| [ArcLamp](examples/workshop/lib/lamp.rg) | Hinge height 306 mm (190–600), reach 214 mm (160–360), tilt −15° (±30°), glow 3 | Place by the foot. The arm reaches toward −X. The shade pivots around the axle. The daylight version above has a taller hinge. |
+| [FlatFile](examples/workshop/lib/file.rg) | Width 348 mm (250–600), depth 248 mm (150–450), three drawers (1–5), open 0 (0–1) | Front faces +Z. Height is 22 mm plus 46 mm per drawer. Count drawers from the bottom. Change the labels with `ink`. |
+| [PencilCup](examples/workshop/lib/pencils.rg) | Radius 44 mm (37–56), height 96 mm (78–120), eight pencils (0–10), seed 21 | Set `count = 0` for a hollow pot. The seed varies each pencil’s lean, length and position. Change `accent` for the first and sixth pencils. |
+| [CedarPencil](examples/workshop/lib/pencils.rg) | Length 177 mm (48–220), 9 mm corner to corner | The flat end is at the origin and the tip points up. Choose separate `color`, `core` and `tail` paints. |
+| [Sketchbook](examples/workshop/lib/book.rg) | Width 156 mm (98–280), depth 214 mm (140–360), thickness 19 mm (12–40) | Spine on −X. The ribbon extends another 20 mm along +Z. Choose the stamp’s `print` and the `ribbon` color. |
+
+For an individual repaint use `Cup.paintPart("pencil1/body", "#503489")`. Before merging two copies, give each a distinct prefix with `.namespaceParts("west")` or use `.row(2, 0.04m)` to space and name the copies automatically.
+
+[Finishes](examples/workshop/lib/finishes.rg) wrap an existing mesh. Try `brass(cylinder(0.04m, 0.03m))`, `enamel(box(0.2m, 0.01m, 0.1m))`, `stoneware(sphere(0.04m))` or `ash(box(1m, 0.05m, 0.6m))`. The ash grain uses a baked 512 × 512 texture and the mesh’s UV layout. The cup has carved flutes and a vertex tint under a clear coat.
+
+## Render the desk
+
+```sh
+node bin/riffglass.mjs render Workshop --project "$project" --size 1104x828 --frame 0
+node bin/riffglass.mjs render Workshop --project "$project" --size 1104x828 --frame 0 --glb
+node bin/riffglass.mjs render AfterHours --project "$project" --size 768x432 --glb
+```
+
+The first command prints the PNG path for the daylight still. It uses 32 samples per pixel, two bounces, a fixed seed and denoising. On the shared test machine that took 28 min 52 s with one CPU worker. Try `--size 256x192` for a faster draft. [`catalogueView` and `workshopLight`](examples/workshop/lib/set.rg) set a perspective camera around a target and add the warm sun, sky and softboxes.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="examples/workshop/after-hours.jpg">
+  <img src="benchmarks/demos/workshop/after-hours.webp" width="512" alt="At dusk a drawer slides open under the lamp. The camera arcs over a blue celestial chart.">
+</picture>
+
+[Watch the film with sound](benchmarks/demos/workshop/AfterHours.mp4) · [Scene, camera and score](examples/workshop/night.rg) · [Verification](benchmarks/demos/workshop/verification.json)
+
+A print on `drawer2/sheets` moves into the beam of the desk lamp. Synthesized clicks mark frames 30 and 54 as the drawer starts and stops. The 12 fps preview above is silent. To render the 24 fps film, install FFmpeg and set `RIFFGLASS_CHROME` to the path to Chromium.
+
+```sh
+node bin/riffglass.mjs render AfterHours --project "$project" --size 768x432 \
+  --renderer webgl --chrome "$RIFFGLASS_CHROME" --spatial 2 --temporal 2 --shutter 144
+node bin/riffglass.mjs verify-film build/after-hours.768x432.aa2.t2-s144.webgl.video.manifest.json \
+  --project "$project" --compare --json
+```
+
+Match the visible lamp’s foot position, yaw and dimensions to `withArcLight` on a lit scene. For a unit-scale lamp it places a shadow-casting spotlight 4 mm below the diffuser. In raster views the glowing material alone lights only its own surface.
+
+## Choose a GLB profile
+
+The build writes the five GLBs, collision boxes, sprite atlases and manifests under `build/`. Set `fine = false` on the four curved recipes for fewer segments. Set `grouped = true` on the cup to share the four pencil finishes using vertex colors. This replaces individual pencil keys with one `pencils` key. The table compares the shipped settings with both changes applied. Compact curves can show facets in close-ups. Primitive counts describe the GLB structure. Actual draw calls depend on the viewer and render passes.
+
+| File | Triangles | glTF primitives | GLB bytes |
+| --- | ---: | ---: | ---: |
+| `lamp.glb` | 10,500 → 3,100 | 10 → 10 | 229,448 → 73,956 |
+| `cabinet.glb` | 5,188 → 1,908 | 25 → 25 | 237,544 → 123,960 |
+| `cup.glb` | 4,192 → 2,528 | 41 → 5 | 153,620 → 96,388 |
+| `book.glb` | 2,740 → 1,012 | 5 → 5 | 97,224 → 38,664 |
+| `pencil.glb` | 108 → 108 | 5 → 5 | 7,364 → 7,364 |
+| **Total** | **22,728 → 8,656** | **86 → 50** | **725,200 → 340,332** |
+
+For separate editable groups run `node bin/riffglass.mjs build Cabinet --editable --project "$project"`. This replaces `cabinet.glb`. Play its 600 ms `open` action once or set the `slide` shape weight. Weight 0 starts at the authored opening. Weight 1 extends the top drawer by two thirds of its tray depth from closed. Merged cabinets share the same shape weight. Use separate scene objects for independent control. The seven `drawer3/*` parts travel together. A regular rebuild restores the single-mesh version.
+
+Components have closed edges and outward winding in the tested builds. Assemblies contain touching or overlapping pieces. Collision files approximate each piece with a box and keep the initial pose. GLB retains the geometry and finishes but loses recipe controls. Scene GLBs include the camera and punctual lights. Recreate audio, rectangle lights, environment, shadows and display effects in the receiving application. [Format limits](formats.md)
+
+## Measurements
+
+On a shared AMD EPYC 7763 running Linux x64 and Node.js 24.22.3, [three trials](benchmarks/demos/workshop/metrics.json) gave median wall times of **4.42 s** to build all five full models with atlases and collision data and **2.34 s** for compact models. Rechecking cached outputs took 0.71 s and 0.49 s respectively. The 1,278,031-byte offline gallery took 2.37 s to package. Browser frame rates were outside this test.
+
+Three.js r187 and Blender 4.3.2 matched the part and triangle counts of all ten models. Imported bounds agreed within 1 µm. Blender stored the cup colors as 8-bit face-corner data. The grouped pencil palette survived that conversion. Khronos glTF Validator reported zero errors, warnings or informational messages.
+
+**Film delivery** took 37 min 10 s on Chromium 159 using Mesa llvmpipe with one thread. One of 96 frames was already cached. Comparing the decoded H.264 to all source PNGs yielded mean SSIM 0.9924 and minimum 0.9898. The stereo AAC mix measured −21.88 LUFS and peaked at −6.96 dBTP. These figures describe encoding fidelity to the rendered frames.
+
+### What changed after an edit?
+
+The script applied three successive control edits. It rebuilt five models and the offline gallery as needed, then requested a 128 × 96 daylight still and frame 42 at 160 × 90 from the night film. All eight outputs matched fresh builds byte for byte.
+
+| Edit | Rebuilt | Build time with reuse / fresh | Both preview requests with reuse / fresh |
+| --- | --- | ---: | ---: |
+| Cobalt lamp | Lamp and daylight still | 2.19 / 3.41 s | 27.53 / 34.91 s |
+| Pencil seed 792 | Cup and daylight still | 1.98 / 3.81 s | 33.47 / 29.46 s |
+| Drawer 84% open | Daylight still | 1.16 / 2.89 s | 31.11 / 16.39 s |
+
+The JSON records one trial per edit with separate times for project loading and control changes. The gallery and film use their own recipe settings. Both stayed cached. Reusing model files saved time in each case. Preview timing varied considerably under load and two runs were slower. The expensive daylight frame had to be traced each time.
+
+The 568-byte organizer plan took 226 tokens against 4,517 for its 11,875-byte generated source. Revision-checked control arguments took 98–104 tokens against 1,215–1,222 for equivalent whole-module replacement arguments. These counts use `o200k_base` on the files or JSON arguments alone. The script uses no model and excludes discovery, responses, retries and chat history.
+
+### Repeat the checks
+
+```sh
+node --test test/workshop*.test.mjs
+node benchmarks/workshop.mjs --runs 3 --blender blender --edits
+```
+
+Set `RIFFGLASS_MEDIA_TEST=1` for the FFprobe decode check and `RIFFGLASS_CHROME` for the offline browser test. Omit `--blender blender` to skip that importer. Pass `--tokens DIR` with a directory containing `node_modules/js-tiktoken` version 1.0.21 to include token counts.
+
+[Benchmark source](../benchmarks/workshop.mjs) · [Geometry and import tests](../test/workshop.test.mjs) · [Media checks](../test/workshop-media.test.mjs)
