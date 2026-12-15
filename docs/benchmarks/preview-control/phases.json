@@ -1,0 +1,944 @@
+{
+  "baseline": "a58475ae79a7b26e72fed00e16c3053b5a4c5e29",
+  "runner": "288a6c5e0594bebf06323686118eb92e96f61484384325410728dd25304fc8af",
+  "reference": "d40810fe1f5f94684a9dc6702c09706073378f6742348b2f1acbe66fc3fb2ad7",
+  "sources": {
+    "base": {
+      "shared": "fc46640cebe8b2077dc369c75c22dda496dcf950f449bb0cb46dee1503257b77",
+      "bvh": "9b2d034aa50c47522a2552a83715bba0dc8a0207ad82dc647d30a5846a449562",
+      "normals": "597154c9926145693d2ded7ed94ea52b0581c61b47cee0b863d3f64818354b5a"
+    },
+    "bvh": {
+      "shared": "fc46640cebe8b2077dc369c75c22dda496dcf950f449bb0cb46dee1503257b77",
+      "bvh": "475f8d8a6690dc0040593f851e04f9c58d2b6fffa33030b9722348ba9de68a33",
+      "normals": "597154c9926145693d2ded7ed94ea52b0581c61b47cee0b863d3f64818354b5a"
+    },
+    "normals": {
+      "shared": "fc46640cebe8b2077dc369c75c22dda496dcf950f449bb0cb46dee1503257b77",
+      "bvh": "9b2d034aa50c47522a2552a83715bba0dc8a0207ad82dc647d30a5846a449562",
+      "normals": "a753de284a2d276c1dc8ac86da388d01af8e860328af60b15c015922b9459a92"
+    },
+    "both": {
+      "shared": "fc46640cebe8b2077dc369c75c22dda496dcf950f449bb0cb46dee1503257b77",
+      "bvh": "475f8d8a6690dc0040593f851e04f9c58d2b6fffa33030b9722348ba9de68a33",
+      "normals": "a753de284a2d276c1dc8ac86da388d01af8e860328af60b15c015922b9459a92"
+    }
+  },
+  "host": {
+    "node": "v24.22.3",
+    "v8": "13.6.233.17-node.63",
+    "arch": "x64",
+    "release": "6.18.64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "affinity": "4",
+    "flags": [
+      "--max-old-space-size=100",
+      "--max-semi-space-size=4",
+      "--v8-pool-size=1",
+      "--expose-gc",
+      "--permission",
+      "--allow-fs-read=*"
+    ],
+    "env": {
+      "NODE_OPTIONS": "",
+      "NODE_DISABLE_COMPILE_CACHE": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "LP_NUM_THREADS": "1"
+    }
+  },
+  "reports": {
+    "glaze": "2ac8d3fe5aa1440fe6851e452a21967e01aa85bf61b9eba0e47a85c29c98cf27",
+    "posts": "d743865043e527d86bd51165d43b9c91eeee070caf6b8134ef5b72f53626ad35",
+    "motion": "9734ad5fb61a9dd1209d7d5cd54d36f67612a2332ed336547c8a6b26602c5572",
+    "automatic": "1e12d1973079c3bb2ec08abf7012ae206367fc2bb5ed2afb2d41a7ff65174877",
+    "hidden": "92b19ace7be98169338bc2b91f419511fc946cdedcfb3a14067958ee802a0a2b"
+  },
+  "fullReports": {
+    "base": {
+      "glaze": "3011b75237ece6cff7b4cda16078c4e0aa9268f58e2edf679bcd9cc60743a760",
+      "posts": "5bcd914027284a36e253b54ce38b7adf54d0342a8cc6f460e7f9662cf47bff76",
+      "motion": "20d7951e46a293ae2f7b79db4a13f34df5019f00b34582271e87467346d1f32e",
+      "automatic": "26fc4e4dc262042b16aec7f4af7fd0e8569ed90869843d007583c4d7104c80d1",
+      "hidden": "0cd9996bef5ce50f3c76004305fa05d9d0e7fb96b27c91972797c91583f5b59f"
+    },
+    "bvh": {
+      "glaze": "10ca375786f339e26d820863b92c620473074c75e9036cf4620d5333b937b97f",
+      "posts": "49ab36cd1d158f0af3eaf08102b20f03e9602c06b84466415464029d6cf3ddf9",
+      "motion": "4ab67795c39ad4ef5a40b9d5a0bae95d22e88597bb68d1cbd98885497840b735",
+      "automatic": "7c75157c5a37e9751fd01a0cff058e27bce2033c2a3fc5cb70a8e0b8316ff392",
+      "hidden": "d520fb5aec3f467bfcbc1944b5e283e165644d191e0916c9fd0789d4aabf95a0"
+    },
+    "both": {
+      "glaze": "cd7e4b811fed6d80dad9f722ec93f6fd31ef3e870a3c570679d668f9b22c010d",
+      "posts": "2c44e594b17537dcd85efe7fe9f3b82c529b7c0417ee2ab54fecc9f97754691b",
+      "motion": "df635605edf0e8e8c114deda783d631c87109aa19b1da7133e85637c9f40fdab",
+      "automatic": "2fb2c3f65ae7a7dd5cf320086ae04bdfd963dbcef91d52383f141fdfdabd6cb7",
+      "hidden": "1b55b33b092732727c0d3c8167f9f42ef1c22beb7d4a440466b67ac11c91a32d"
+    },
+    "normals": {
+      "glaze": "7e3e28787a7645188bd739860291acc87a3bc2aa9ad7fdc681a3bfa19d005210",
+      "posts": "7c59b4a467a7ee71405d1f5b6ffc6fdf0920aabc1cebebf929bea93b65e79cff",
+      "motion": "3c482c06a6a218e662f1abd3c4674ec251971890aefa088bce06e8460c18bc43",
+      "automatic": "697867c36ed7cd3d33b086e0d3825797afab3f7f530535987456f9e1a21070ce",
+      "hidden": "90cb5139ba2a0542131b6ac691ccfb7c337c57816876fb89657d1d81211ede27"
+    }
+  },
+  "blocks": [
+    {
+      "order": [
+        "base",
+        "bvh",
+        "both",
+        "normals"
+      ],
+      "targets": [
+        "glaze",
+        "posts"
+      ],
+      "samples": {
+        "base": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1748.8125379999992,
+              "cpuMs": 1682.795
+            },
+            "posts": {
+              "elapsedMs": 169.92043699999977,
+              "cpuMs": 169.767
+            }
+          },
+          "timedPeakKiB": 115400,
+          "maxRssKiB": 134728
+        },
+        "bvh": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 3618.6337700000004,
+              "cpuMs": 1908.1
+            },
+            "posts": {
+              "elapsedMs": 626.9212880000005,
+              "cpuMs": 352.875
+            }
+          },
+          "timedPeakKiB": 115288,
+          "maxRssKiB": 134744
+        },
+        "both": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1852.3026559999998,
+              "cpuMs": 1852.999
+            },
+            "posts": {
+              "elapsedMs": 487.8014890000004,
+              "cpuMs": 303.595
+            }
+          },
+          "timedPeakKiB": 112436,
+          "maxRssKiB": 132200
+        },
+        "normals": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2778.463092,
+              "cpuMs": 1872.845
+            },
+            "posts": {
+              "elapsedMs": 195.1078290000005,
+              "cpuMs": 195.16
+            }
+          },
+          "timedPeakKiB": 112340,
+          "maxRssKiB": 132104
+        }
+      }
+    },
+    {
+      "order": [
+        "bvh",
+        "normals",
+        "base",
+        "both"
+      ],
+      "targets": [
+        "posts",
+        "glaze"
+      ],
+      "samples": {
+        "bvh": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 267.1569199999999,
+              "cpuMs": 274.78
+            },
+            "glaze": {
+              "elapsedMs": 1984.5218449999993,
+              "cpuMs": 1984.386
+            }
+          },
+          "timedPeakKiB": 114072,
+          "maxRssKiB": 130664
+        },
+        "normals": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 687.202139,
+              "cpuMs": 680.458
+            },
+            "glaze": {
+              "elapsedMs": 2031.7898669999995,
+              "cpuMs": 2033.046
+            }
+          },
+          "timedPeakKiB": 107300,
+          "maxRssKiB": 126832
+        },
+        "base": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 206.69621899999993,
+              "cpuMs": 210.373
+            },
+            "glaze": {
+              "elapsedMs": 2160.5014059999994,
+              "cpuMs": 1746.146
+            }
+          },
+          "timedPeakKiB": 108156,
+          "maxRssKiB": 131524
+        },
+        "both": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 745.995741,
+              "cpuMs": 749.044
+            },
+            "glaze": {
+              "elapsedMs": 1511.0911169999995,
+              "cpuMs": 1510.784
+            }
+          },
+          "timedPeakKiB": 118148,
+          "maxRssKiB": 134992
+        }
+      }
+    },
+    {
+      "order": [
+        "normals",
+        "both",
+        "bvh",
+        "base"
+      ],
+      "targets": [
+        "glaze",
+        "posts"
+      ],
+      "samples": {
+        "normals": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2327.26897,
+              "cpuMs": 2329.328
+            },
+            "posts": {
+              "elapsedMs": 180.38132200000018,
+              "cpuMs": 180.516
+            }
+          },
+          "timedPeakKiB": 109888,
+          "maxRssKiB": 124608
+        },
+        "both": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1613.2369170000002,
+              "cpuMs": 1621.733
+            },
+            "posts": {
+              "elapsedMs": 237.56526499999927,
+              "cpuMs": 237.603
+            }
+          },
+          "timedPeakKiB": 110512,
+          "maxRssKiB": 126056
+        },
+        "bvh": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2176.2899650000004,
+              "cpuMs": 2184.282
+            },
+            "posts": {
+              "elapsedMs": 328.8030860000008,
+              "cpuMs": 328.841
+            }
+          },
+          "timedPeakKiB": 110644,
+          "maxRssKiB": 125208
+        },
+        "base": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1702.355212,
+              "cpuMs": 1723.948
+            },
+            "posts": {
+              "elapsedMs": 197.96307700000034,
+              "cpuMs": 200.454
+            }
+          },
+          "timedPeakKiB": 111152,
+          "maxRssKiB": 127552
+        }
+      }
+    },
+    {
+      "order": [
+        "both",
+        "base",
+        "normals",
+        "bvh"
+      ],
+      "targets": [
+        "posts",
+        "glaze"
+      ],
+      "samples": {
+        "both": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 218.31914500000005,
+              "cpuMs": 222.1
+            },
+            "glaze": {
+              "elapsedMs": 1781.0554830000005,
+              "cpuMs": 1760.103
+            }
+          },
+          "timedPeakKiB": 114280,
+          "maxRssKiB": 133048
+        },
+        "base": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 197.68310799999995,
+              "cpuMs": 201.92
+            },
+            "glaze": {
+              "elapsedMs": 2972.275705,
+              "cpuMs": 2936.197
+            }
+          },
+          "timedPeakKiB": 113528,
+          "maxRssKiB": 136084
+        },
+        "normals": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 302.2783239999999,
+              "cpuMs": 310.328
+            },
+            "glaze": {
+              "elapsedMs": 4661.24615,
+              "cpuMs": 2520.486
+            }
+          },
+          "timedPeakKiB": 112668,
+          "maxRssKiB": 131180
+        },
+        "bvh": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 229.23810600000002,
+              "cpuMs": 230.182
+            },
+            "glaze": {
+              "elapsedMs": 2636.754322999999,
+              "cpuMs": 2592.445
+            }
+          },
+          "timedPeakKiB": 110348,
+          "maxRssKiB": 129980
+        }
+      }
+    },
+    {
+      "order": [
+        "base",
+        "bvh",
+        "both",
+        "normals"
+      ],
+      "targets": [
+        "posts",
+        "glaze"
+      ],
+      "samples": {
+        "base": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 636.025466,
+              "cpuMs": 638.182
+            },
+            "glaze": {
+              "elapsedMs": 1569.1209599999993,
+              "cpuMs": 1569.012
+            }
+          },
+          "timedPeakKiB": 121260,
+          "maxRssKiB": 138596
+        },
+        "bvh": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 269.59363299999995,
+              "cpuMs": 278.72
+            },
+            "glaze": {
+              "elapsedMs": 2114.3353399999996,
+              "cpuMs": 2079.285
+            }
+          },
+          "timedPeakKiB": 113648,
+          "maxRssKiB": 130748
+        },
+        "both": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 195.1120759999999,
+              "cpuMs": 215.516
+            },
+            "glaze": {
+              "elapsedMs": 2076.2545469999995,
+              "cpuMs": 2051.814
+            }
+          },
+          "timedPeakKiB": 115892,
+          "maxRssKiB": 132796
+        },
+        "normals": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 196.68076100000008,
+              "cpuMs": 200.714
+            },
+            "glaze": {
+              "elapsedMs": 3684.7533320000002,
+              "cpuMs": 1779.978
+            }
+          },
+          "timedPeakKiB": 109524,
+          "maxRssKiB": 128852
+        }
+      }
+    },
+    {
+      "order": [
+        "bvh",
+        "normals",
+        "base",
+        "both"
+      ],
+      "targets": [
+        "glaze",
+        "posts"
+      ],
+      "samples": {
+        "bvh": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1974.905401,
+              "cpuMs": 1955.502
+            },
+            "posts": {
+              "elapsedMs": 258.76731199999995,
+              "cpuMs": 258.617
+            }
+          },
+          "timedPeakKiB": 114324,
+          "maxRssKiB": 132092
+        },
+        "normals": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2479.8744659999993,
+              "cpuMs": 2264.437
+            },
+            "posts": {
+              "elapsedMs": 359.1352700000007,
+              "cpuMs": 314.671
+            }
+          },
+          "timedPeakKiB": 118304,
+          "maxRssKiB": 138144
+        },
+        "base": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2048.0777720000006,
+              "cpuMs": 1813.531
+            },
+            "posts": {
+              "elapsedMs": 250.7531339999996,
+              "cpuMs": 223.738
+            }
+          },
+          "timedPeakKiB": 114564,
+          "maxRssKiB": 129156
+        },
+        "both": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2404.403798,
+              "cpuMs": 2108.276
+            },
+            "posts": {
+              "elapsedMs": 244.08619,
+              "cpuMs": 230.071
+            }
+          },
+          "timedPeakKiB": 117256,
+          "maxRssKiB": 131604
+        }
+      }
+    },
+    {
+      "order": [
+        "normals",
+        "both",
+        "bvh",
+        "base"
+      ],
+      "targets": [
+        "posts",
+        "glaze"
+      ],
+      "samples": {
+        "normals": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 424.58036400000003,
+              "cpuMs": 461.815
+            },
+            "glaze": {
+              "elapsedMs": 1891.3093330000002,
+              "cpuMs": 1742.887
+            }
+          },
+          "timedPeakKiB": 111632,
+          "maxRssKiB": 129436
+        },
+        "both": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 172.424174,
+              "cpuMs": 171.61
+            },
+            "glaze": {
+              "elapsedMs": 1537.6306799999998,
+              "cpuMs": 1530.044
+            }
+          },
+          "timedPeakKiB": 110748,
+          "maxRssKiB": 129836
+        },
+        "bvh": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 237.98986999999988,
+              "cpuMs": 283.186
+            },
+            "glaze": {
+              "elapsedMs": 1780.083986,
+              "cpuMs": 1783.736
+            }
+          },
+          "timedPeakKiB": 109020,
+          "maxRssKiB": 126940
+        },
+        "base": {
+          "rows": {
+            "posts": {
+              "elapsedMs": 257.55878099999995,
+              "cpuMs": 233.325
+            },
+            "glaze": {
+              "elapsedMs": 1880.5560230000006,
+              "cpuMs": 1862.615
+            }
+          },
+          "timedPeakKiB": 113480,
+          "maxRssKiB": 128200
+        }
+      }
+    },
+    {
+      "order": [
+        "both",
+        "base",
+        "normals",
+        "bvh"
+      ],
+      "targets": [
+        "glaze",
+        "posts"
+      ],
+      "samples": {
+        "both": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1699.1548539999994,
+              "cpuMs": 1667.249
+            },
+            "posts": {
+              "elapsedMs": 251.65520300000026,
+              "cpuMs": 240.402
+            }
+          },
+          "timedPeakKiB": 112588,
+          "maxRssKiB": 128972
+        },
+        "base": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1538.3233699999996,
+              "cpuMs": 1536.521
+            },
+            "posts": {
+              "elapsedMs": 249.40525200000047,
+              "cpuMs": 249.446
+            }
+          },
+          "timedPeakKiB": 111924,
+          "maxRssKiB": 130800
+        },
+        "normals": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 1661.9272570000003,
+              "cpuMs": 1641.856
+            },
+            "posts": {
+              "elapsedMs": 170.1055639999995,
+              "cpuMs": 174.429
+            }
+          },
+          "timedPeakKiB": 107360,
+          "maxRssKiB": 123260
+        },
+        "bvh": {
+          "rows": {
+            "glaze": {
+              "elapsedMs": 2808.2812399999993,
+              "cpuMs": 2793.236
+            },
+            "posts": {
+              "elapsedMs": 206.4314489999997,
+              "cpuMs": 206.464
+            }
+          },
+          "timedPeakKiB": 109532,
+          "maxRssKiB": 128092
+        }
+      }
+    }
+  ],
+  "ratios": {
+    "glaze": {
+      "cpuMs": {
+        "bvh/base": {
+          "pairs": 8,
+          "wins": 2,
+          "ties": 0,
+          "median": 1.135162494687549,
+          "range": [
+            0.8829261115654025,
+            1.817896403628717
+          ],
+          "leaveOneOutRange": [
+            1.1338873719021032,
+            1.1364376174729949
+          ]
+        },
+        "normals/base": {
+          "pairs": 8,
+          "wins": 2,
+          "ties": 0,
+          "median": 1.1236974851323156,
+          "range": [
+            0.8584185597900957,
+            1.3511590836846585
+          ],
+          "leaveOneOutRange": [
+            1.1129371076096612,
+            1.1344578626549702
+          ]
+        },
+        "both/base": {
+          "pairs": 8,
+          "wins": 4,
+          "ties": 0,
+          "median": 1.0128946423935912,
+          "range": [
+            0.5994499006708337,
+            1.3077108396876505
+          ],
+          "leaveOneOutRange": [
+            0.9407087684779355,
+            1.0850805163092467
+          ]
+        },
+        "both/bvh": {
+          "pairs": 8,
+          "wins": 7,
+          "ties": 0,
+          "median": 0.8095553327752709,
+          "range": [
+            0.5968879822542743,
+            1.0781252077471666
+          ],
+          "leaveOneOutRange": [
+            0.7613357481860888,
+            0.857774917364453
+          ]
+        },
+        "both/normals": {
+          "pairs": 8,
+          "wins": 6,
+          "ties": 0,
+          "median": 0.9044583318878103,
+          "range": [
+            0.6962235460184225,
+            1.152718741467591
+          ],
+          "leaveOneOutRange": [
+            0.8778790592849681,
+            0.9310376044906526
+          ]
+        }
+      },
+      "elapsedMs": {
+        "bvh/base": {
+          "pairs": 8,
+          "wins": 4,
+          "ties": 0,
+          "median": 1.121336054470441,
+          "range": [
+            0.8871163326350976,
+            2.069194777239184
+          ],
+          "leaveOneOutRange": [
+            0.9642726599544382,
+            1.2783994489864436
+          ]
+        },
+        "normals/base": {
+          "pairs": 8,
+          "wins": 1,
+          "ties": 0,
+          "median": 1.288958990621181,
+          "range": [
+            0.9404251537895089,
+            2.3482914484808117
+          ],
+          "leaveOneOutRange": [
+            1.2108302232968127,
+            1.3670877579455492
+          ]
+        },
+        "both/base": {
+          "pairs": 8,
+          "wins": 4,
+          "ties": 0,
+          "median": 1.0034136826372078,
+          "range": [
+            0.5992228379096483,
+            1.3231959803787214
+          ],
+          "leaveOneOutRange": [
+            0.9476500002045403,
+            1.059177365069875
+          ]
+        },
+        "both/bvh": {
+          "pairs": 8,
+          "wins": 7,
+          "ties": 0,
+          "median": 0.7513584345351181,
+          "range": [
+            0.5118790056502456,
+            1.2174779595936707
+          ],
+          "leaveOneOutRange": [
+            0.7412784798646994,
+            0.7614383892055369
+          ]
+        },
+        "both/normals": {
+          "pairs": 8,
+          "wins": 7,
+          "ties": 0,
+          "median": 0.718456485036516,
+          "range": [
+            0.3820985688558843,
+            1.0224002565955865
+          ],
+          "leaveOneOutRange": [
+            0.6931888568943538,
+            0.7437241131786784
+          ]
+        }
+      }
+    },
+    "posts": {
+      "cpuMs": {
+        "bvh/base": {
+          "pairs": 8,
+          "wins": 2,
+          "ties": 0,
+          "median": 1.1847948958188979,
+          "range": [
+            0.43674061631321476,
+            2.0785841771368996
+          ],
+          "leaveOneOutRange": [
+            1.1558921595795082,
+            1.2136976320582877
+          ]
+        },
+        "normals/base": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.2780009306112152,
+          "range": [
+            0.31450902720540536,
+            3.234531047235149
+          ],
+          "leaveOneOutRange": [
+            1.1495755947857946,
+            1.4064262664366356
+          ]
+        },
+        "both/base": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.0641229995970072,
+          "range": [
+            0.3377030376914422,
+            3.56055197197359
+          ],
+          "leaveOneOutRange": [
+            1.028305428671035,
+            1.0999405705229794
+          ]
+        },
+        "both/bvh": {
+          "pairs": 8,
+          "wins": 6,
+          "ties": 0,
+          "median": 0.8749838535051493,
+          "range": [
+            0.6059974716264223,
+            2.725977145352646
+          ],
+          "leaveOneOutRange": [
+            0.8603471484236629,
+            0.8896205585866358
+          ]
+        },
+        "both/normals": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.0872703006298892,
+          "range": [
+            0.3715990169223607,
+            1.5556210288993648
+          ],
+          "leaveOneOutRange": [
+            1.0737467241946252,
+            1.1007938770651533
+          ]
+        }
+      },
+      "elapsedMs": {
+        "bvh/base": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.095792289814842,
+          "range": [
+            0.4238723878392629,
+            3.689499033009204
+          ],
+          "leaveOneOutRange": [
+            1.0319604300538887,
+            1.1596241495757953
+          ]
+        },
+        "normals/base": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.2902284750869457,
+          "range": [
+            0.30923409755420084,
+            3.324696224849668
+          ],
+          "leaveOneOutRange": [
+            1.1482305039034284,
+            1.4322264462704632
+          ]
+        },
+        "both/base": {
+          "pairs": 8,
+          "wins": 3,
+          "ties": 0,
+          "median": 1.0567053731414167,
+          "range": [
+            0.3067677104614548,
+            3.6091407216307148
+          ],
+          "leaveOneOutRange": [
+            1.0090212655184976,
+            1.1043894807643357
+          ]
+        },
+        "both/bvh": {
+          "pairs": 8,
+          "wins": 6,
+          "ties": 0,
+          "median": 0.8606778225548436,
+          "range": [
+            0.7225153142267001,
+            2.79235043209811
+          ],
+          "leaveOneOutRange": [
+            0.7780904849413888,
+            0.9432651601682984
+          ]
+        },
+        "both/normals": {
+          "pairs": 8,
+          "wins": 4,
+          "ties": 0,
+          "median": 1.0387896203265614,
+          "range": [
+            0.40610491821991085,
+            2.5001635839021055
+          ],
+          "leaveOneOutRange": [
+            0.9920242071871982,
+            1.0855550334659245
+          ]
+        }
+      }
+    }
+  }
+}

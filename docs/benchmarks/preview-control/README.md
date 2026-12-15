@@ -12,6 +12,8 @@ Can a tool show exactly what a proposed edit would change without writing a draf
 
 Slide shows why frame selection matters. Independently inspecting the saved film picks frames 0, 6, 12 and 23. The SDK chose the draft's frames first and used them for both sheets. It excluded 140 changed label pixels when the moving subject triggered a warning. A separate front-only view of Badge showed no visible difference even though the source fingerprint changed.
 
+A [later comparison of visibility trees and smooth normals](PHASES.md#testing-two-lower-level-changes) preserved all 224 previews. No candidate passed its CPU target.
+
 ## Time for both sheets
 
 The SDK took less elapsed time in **10 of 30 pairs** and had a lower median only for Badge. Use it for write-free review. This run gives no evidence of a general speed improvement.
