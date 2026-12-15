@@ -370,6 +370,8 @@ For a model plan in JSON use the same `shots` field with [`riffglass compose`](#
 - `duration` is 0.1–60 seconds per shot (default 2). The plan accepts at most 60 seconds total and requires at least one frame start inside every cut. At 8 fps the three cuts above begin at frames 0, 8 and 16. Check durations again after editing the generated source.
 - Use `duration`, `yaw`, `elevation` and `padding` inside the shots only. `fps`, `aspect` and `background` stay on the plan. Each shot has five numeric controls. The exported model depends on none of them.
 
+After a camera edit, render the full film again in the same project. On the software renderer, `reusedFromRevision` counts [verified pictures from earlier edits](render-quality.md#reuse-frames-after-a-cut-changes). This optional count is part of `reusedFrames`.
+
 ## Archive a stage capture
 
 ```js

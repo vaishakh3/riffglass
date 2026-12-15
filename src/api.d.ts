@@ -223,7 +223,7 @@ export interface EstimateOptions extends DeliverOptions, PictureOptions {
   frame?: number; range?: readonly [number, number];
 }
 /** Paths are relative to the project. */
-export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; [detail: string]: unknown }
+export interface Delivery { target: string; frames: number; output: string; audio?: string; manifest: string; reusedDelivery: boolean; reusedFrames?: number; reusedFromRevision?: number; [detail: string]: unknown }
 export interface BuildResult { target: string; output: string; manifest: string; fingerprint: string; cached: boolean }
 export interface FrameRequest {
   /** Absolute, zero-based index in the full film, including for named shots. */
@@ -252,6 +252,8 @@ export interface CustomRenderOptions extends Omit<DeliverOptions, 'audioOnly'> {
 export interface CustomDelivery {
   target: string; frames: number; output?: string; sequence: string; audio: string; manifest: string;
   frameDigest: string; reusedFrames: number; reusedDelivery: boolean;
+  /** Frames copied from unchanged shots in a previous revision, included in reusedFrames. Omitted when zero. */
+  reusedFromRevision?: number;
   [detail: string]: unknown;
 }
 export interface FramingOptions extends Pick<DeliverOptions, 'size' | 'portrait' | 'shot'> {

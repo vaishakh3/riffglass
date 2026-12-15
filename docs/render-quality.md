@@ -153,6 +153,14 @@ riffglass render KineticSignal --preset proxy --frame 44 --json
 riffglass render KineticSignal --preset proxy --frame 44 --spatial 2 --temporal 8 --shutter 360 --json
 ```
 
+## Reuse frames after a cut changes
+
+Render a full film on the software renderer. Change one camera in a [shot plan](javascript-api.md#cut-between-views-of-the-same-model), then render to the same project at the same size and sampling settings. `reusedFrames` counts all pictures that skipped drawing. When present, `reusedFromRevision` tells how many of those came from unchanged shots in an earlier render. A new sequence still gets its own PNGs and checksums. Audio, encoding and manifest checks run against the requested edit.
+
+A shot can move by a whole number of frames and keep its pictures. A fractional shift changes its local sample times. Changing a shared dependency such as the model can invalidate every shot. A new frame rate, engine or runtime also makes the previous index ineligible.
+
+This applies to full software PNG or movie renders of 2–32 separate named 3D clip constants in a literal sequence, up to 7,200 frames and 1 MiB of encoded source. Layers, captions, imported data, shaped lettering, baked textures, traced shots and partial deliveries skip this optimization. A successful full pass that started with no saved frames for that revision can publish one small index per export and profile under `build/_frames`. Missing or damaged data causes a redraw. Keep the cache local and trusted. Clear it when receiving a project from someone else.
+
 ## Shutter angle by shot
 
 A long exposure draws the arc of a spinning record. A short one brings the lettering back into focus. To keep both in the same edit, call `.withShutter(36deg)` on a 3D shot or an interpolated game window. To change the angle during a shot, use `.withShutterTrack([shutterKey(0s, 0deg), shutterKey(1s, 270deg, "linear")])`. Half a second in, that exposes 135° of a frame, or 1/64 second at 24 fps.

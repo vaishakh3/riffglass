@@ -9,6 +9,7 @@ import { Diagnostic } from './diagnostic.mjs';
 import { assetFiles, createAudioMeter, describeAudioMeter, framePng, graphics, provenance, sampleBoundary, wavBlocks } from './artifacts.mjs';
 import { audioRate } from './media-format.mjs';
 import { frameInput, frameOrder } from './frame-input.mjs';
+import { reuseShots } from './shot-cache.mjs';
 import { fileMetadata } from './file-metadata.mjs';
 import { webPackage } from './web.mjs';
 import { copyrightLine } from './credits.mjs';
@@ -488,7 +489,7 @@ function renderJob(project, prepared, options, renderer) {
   }
 
   const exposure = frameExposure(timeline, fps, details.quality);
-  return { cached: index => Boolean(verifiedFrame(index)), verifiedFrame, write, finish, exposure };
+  return { key, digests, cached: index => Boolean(verifiedFrame(index)), verifiedFrame, write, finish, exposure };
 }
 
 function savedRecord(project, path) {
@@ -879,8 +880,10 @@ export function renderPrepared(project, prepared, options = {}) {
   if (options.audioOnly) return deliverAudioRange(project, prepared, options);
   const { first, last } = prepared;
   const job = renderJob(project, prepared, options, { backend: 'software' });
-  const missing = [];
+  let missing = [];
   for (let index = first; index < last; index++) if (!job.cached(index)) missing.push(index);
+  const prior = reuseShots(project, prepared, job, missing);
+  if (prior?.reused) missing = missing.filter(index => !job.digests[index]);
   // The first frame is drawn here and timed: a render that will take seconds is shared among processor cores.
   let drawn = new Set();
   if (missing.length) {
@@ -894,7 +897,10 @@ export function renderPrepared(project, prepared, options = {}) {
   for (const index of missing) {
     if (!drawn.has(index)) job.write(index, softwareFrame(prepared, job.exposure, index));
   }
-  return { ...job.finish(), reusedFrames: last - first - missing.length };
+  const delivery = job.finish();
+  prior?.publish();
+  return { ...delivery, reusedFrames: last - first - missing.length,
+    ...(prior?.reused && { reusedFromRevision: prior.reused }) };
 }
 
 // One frame of the software renderer as PNG or OpenEXR bytes.

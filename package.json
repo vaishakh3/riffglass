@@ -109,7 +109,7 @@
     "src/{parser,part-contact,path-caustics,path-filter,path-glass,path-lights,path-materials,path-panels}.mjs",
     "src/{path-sampling,path-tracer,path-workers,picking,player,png-input,project-controls,project-format,project,quick-fixes}.mjs",
     "src/{ray-index,ray-kernel,ray-poses,ray-scene,ray-wasm,recipes,reference,render-quality,render-worker,repaint}.mjs",
-    "src/{rounded-box,save-migration,scene-glb,scene-lighting,shape-motion,simplify,skeleton,skin-motion}.mjs",
+    "src/{rounded-box,save-migration,scene-glb,scene-lighting,shape-motion,shot-cache,simplify,skeleton,skin-motion}.mjs",
     "src/{source-spans,sphere-motion,sphere-shadows,stage-gl,stage-gpu,stage-take,stage-wgsl,subtitle-import}.mjs",
     "src/{subtitles,take-storage,templates,terrain,texture-assets,thin-film,top,trace,turntable,typography}.mjs",
     "src/{underwater,unwrap,verify-film,wave-gpu,waves,web-audio,web-package,web,webgl-batch,workspace-input}.mjs",
