@@ -1,0 +1,5871 @@
+{
+  "study": "face-trials/development-recheck",
+  "original": "6fbe4e81c4e0dedd6c7ca16c868566163db44baeaf219343d7daaed675c21b70",
+  "suite": "413653a9498e69eb62eeb9f692299319c05c891f98ba48db6b567cbbddf7993c",
+  "engine": "32347ffc192f34bc6d64ad13c13eae38146d5307df3d4d2b5ef06778eb7364df",
+  "reader": "f0242a7c3a7c0ed966dba76462ae43213190bc96e545ae1678c8abf5c130ba30",
+  "method": "5e302f32ffb30b524d04719aabe494a89bcbee777672c447ba68405f87fc0696",
+  "script": "4ff6294add55810c387a2610cc866b54161f51830b07d0537cd1ebaf57e6b276",
+  "node": "v24.22.3",
+  "controlsReproduced": 44,
+  "complete": true,
+  "positive": {
+    "both": [
+      "R01",
+      "R04",
+      "R12",
+      "R13",
+      "R17",
+      "R20",
+      "R23",
+      "R29",
+      "R30",
+      "R31",
+      "R33",
+      "R36",
+      "R38",
+      "R39",
+      "R44"
+    ],
+    "gained": [
+      "R02",
+      "R05",
+      "R06",
+      "R08",
+      "R09",
+      "R10",
+      "R14",
+      "R16",
+      "R19",
+      "R21",
+      "R24",
+      "R26",
+      "R27",
+      "R34",
+      "R37",
+      "R40",
+      "R42"
+    ],
+    "lost": [],
+    "neither": [],
+    "before": {
+      "scheduled": 32,
+      "completed": 32,
+      "passed": 15,
+      "refused": 10,
+      "stages": {
+        "draft": 22,
+        "compose": 22,
+        "compile": 22,
+        "evaluate": 22,
+        "identify": 21,
+        "inspect": 21
+      },
+      "errors": {
+        "refused-positive": 10,
+        "plan-face": 5,
+        "measured-face": 5,
+        "plan-axis": 2,
+        "measured-axis": 2,
+        "measured-bias": 2,
+        "sibling-crossing": 1,
+        "group-count": 1,
+        "support-gap": 1
+      }
+    },
+    "after": {
+      "scheduled": 32,
+      "completed": 32,
+      "passed": 32,
+      "refused": 0,
+      "stages": {
+        "draft": 32,
+        "compose": 32,
+        "compile": 32,
+        "evaluate": 32,
+        "identify": 32,
+        "inspect": 32
+      },
+      "errors": {}
+    },
+    "net": 17
+  },
+  "negative": {
+    "both": [
+      "R07",
+      "R11",
+      "R15",
+      "R18",
+      "R22",
+      "R32",
+      "R35",
+      "R41"
+    ],
+    "gained": [
+      "R03",
+      "R25",
+      "R28",
+      "R43"
+    ],
+    "lost": [],
+    "neither": [],
+    "before": {
+      "scheduled": 12,
+      "completed": 12,
+      "passed": 8,
+      "refused": 8,
+      "stages": {
+        "draft": 4,
+        "compose": 4,
+        "compile": 4,
+        "evaluate": 4
+      },
+      "errors": {
+        "accepted-negative": 4
+      }
+    },
+    "after": {
+      "scheduled": 12,
+      "completed": 12,
+      "passed": 12,
+      "refused": 12,
+      "stages": {},
+      "errors": {}
+    },
+    "net": 4
+  },
+  "rows": [
+    {
+      "id": "R01",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "tower",
+              "shape": "box",
+              "color": "#384152",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "pin",
+              "shape": "cylinder",
+              "color": "#eb754a",
+              "size": [
+                1,
+                1.92
+              ],
+              "row": {
+                "count": 4,
+                "gap": 0.96,
+                "axis": "y"
+              },
+              "place": {
+                "part": "tower",
+                "side": "left"
+              }
+            }
+          ]
+        },
+        "source": "c7ab8dcaa617162b21078dc93fd12f072ac360127eb7c3df05105f87f088a7e5",
+        "groups": [
+          "tower",
+          "pin"
+        ],
+        "inspection": {
+          "keys": [
+            "tower",
+            "copy1/pin",
+            "copy2/pin",
+            "copy3/pin",
+            "copy4/pin"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                -0.44,
+                -0.28
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                -0.19999999999999998,
+                -0.039999999999999994
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                0.039999999999999994,
+                0.19999999999999998
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                0.28,
+                0.44
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "tower",
+                "copy1/pin"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.8487814159e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "tower",
+                "copy2/pin"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.8487814159e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "tower",
+                "copy3/pin"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.8487814159e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "tower",
+                "copy4/pin"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.8487814159e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R02",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "case",
+              "shape": "box",
+              "color": "#406959",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "pearl",
+              "shape": "sphere",
+              "color": "#f9bd84",
+              "size": [
+                1
+              ],
+              "place": {
+                "part": "case",
+                "side": "front",
+                "align": [
+                  0.856,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "latch",
+              "shape": "box",
+              "color": "#c9ddfa",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "place": {
+                "part": "case",
+                "side": "front",
+                "align": [
+                  -0.856,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "3031d4d24ec4f48f514a94c2616522f6a5bbe02a86cf8ec07ca6d8bc5b831086",
+        "groups": [
+          "case",
+          "pearl",
+          "latch"
+        ],
+        "inspection": {
+          "keys": [
+            "case",
+            "pearl",
+            "latch"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                1.093333333333333,
+                1.7599999999999998
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ],
+            [
+              [
+                -1.7599999999999998,
+                -1.093333333333333
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ]
+          ],
+          "margin": 4e-7,
+          "contacts": [
+            {
+              "pair": [
+                "case",
+                "pearl"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "case",
+                "latch"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R03",
+      "negative": true,
+      "previous": false,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Specify one consistent count for this group.",
+          "context": {
+            "kind": "model-brief",
+            "start": "135",
+            "end": "139"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R04",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "cradle",
+              "shape": "box",
+              "color": "#364757",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "foot",
+              "shape": "cylinder",
+              "color": "#ddaa33",
+              "size": [
+                6,
+                3
+              ],
+              "place": {
+                "part": "cradle",
+                "side": "below"
+              }
+            }
+          ]
+        },
+        "source": "b9344291e53826e7fdfe5c4380af73747ff1cc7b6335e320f0d21d5257908ae0",
+        "groups": [
+          "cradle",
+          "foot"
+        ],
+        "inspection": {
+          "keys": [
+            "cradle",
+            "foot"
+          ],
+          "bounds": [
+            [
+              [
+                -0.42857142857142855,
+                0.42857142857142855
+              ],
+              [
+                -0.2857142857142857,
+                0.2857142857142857
+              ],
+              [
+                -0.2857142857142857,
+                0.2857142857142857
+              ]
+            ],
+            [
+              [
+                -0.8571428571428571,
+                0.8571428571428571
+              ],
+              [
+                -0.7142857142857142,
+                -0.2857142857142857
+              ],
+              [
+                -0.8571428571428571,
+                0.8571428571428571
+              ]
+            ]
+          ],
+          "margin": 1.714285714285714e-7,
+          "contacts": [
+            {
+              "pair": [
+                "cradle",
+                "foot"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.17803017875e-7,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 0
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R05",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "bench",
+              "shape": "box",
+              "color": "#214a63",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "bead",
+              "shape": "sphere",
+              "color": "#de7972",
+              "size": [
+                0.754286
+              ],
+              "row": {
+                "count": 5,
+                "gap": 0.754286,
+                "axis": "x"
+              },
+              "place": {
+                "part": "bench",
+                "side": "back"
+              }
+            }
+          ]
+        },
+        "source": "e894b85b674462de958e4ebd9fa32b1359bfb4d2fee191c28148ffcad2fbc82e",
+        "groups": [
+          "bench",
+          "bead"
+        ],
+        "inspection": {
+          "keys": [
+            "bench",
+            "copy1/bead",
+            "copy2/bead",
+            "copy3/bead",
+            "copy4/bead",
+            "copy5/bead"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -1.7600006666666665,
+                -1.2571433333333333
+              ],
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -1.3361906666666665,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -1.0057146666666665,
+                -0.5028573333333333
+              ],
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -1.3361906666666665,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -1.3361906666666665,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                0.5028573333333333,
+                1.0057146666666665
+              ],
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -1.3361906666666665,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                1.2571433333333333,
+                1.7600006666666665
+              ],
+              [
+                -0.25142866666666663,
+                0.25142866666666663
+              ],
+              [
+                -1.3361906666666665,
+                -0.8333333333333333
+              ]
+            ]
+          ],
+          "margin": 4e-7,
+          "contacts": [
+            {
+              "pair": [
+                "bench",
+                "copy1/bead"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.70974450292e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "bench",
+                "copy2/bead"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.70974450292e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "bench",
+                "copy3/bead"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.70974450292e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "bench",
+                "copy4/bead"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.70974450292e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "bench",
+                "copy5/bead"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.70974450292e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 10
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R06",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "rail",
+              "shape": "box",
+              "color": "#803247",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "stop",
+              "shape": "box",
+              "color": "#a2eee3",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 3.04,
+                "axis": "z"
+              },
+              "place": {
+                "part": "rail",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "99043258fa6f7d1d075bb5d31f5dabef2c545fd30a29a4299188487465b8ef9e",
+        "groups": [
+          "rail",
+          "stop"
+        ],
+        "inspection": {
+          "keys": [
+            "rail",
+            "copy1/stop",
+            "copy2/stop"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                1,
+                1.4000000000000001
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.7040000000000001,
+                -0.30400000000000005
+              ]
+            ],
+            [
+              [
+                1,
+                1.4000000000000001
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.30400000000000005,
+                0.7040000000000001
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "rail",
+                "copy1/stop"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "rail",
+                "copy2/stop"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R07",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "List only the requested pieces. Alternatives and exclusions need a choice.",
+          "context": {
+            "kind": "model-brief",
+            "start": "91",
+            "end": "97"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R08",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "shell",
+              "shape": "box",
+              "color": "#262f54",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "ring",
+              "shape": "torus",
+              "color": "#f67752",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "row": {
+                "count": 3,
+                "gap": 1.6,
+                "axis": "y"
+              },
+              "place": {
+                "part": "shell",
+                "side": "front"
+              }
+            },
+            {
+              "id": "tail",
+              "shape": "cone",
+              "color": "#7deec4",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "shell",
+                "side": "back"
+              }
+            }
+          ]
+        },
+        "source": "f961d883558da8353aaa0a8d105b8defb9f4b8310215ec036e133a38e6164c8a",
+        "groups": [
+          "shell",
+          "ring",
+          "tail"
+        ],
+        "inspection": {
+          "keys": [
+            "shell",
+            "copy1/ring",
+            "copy2/ring",
+            "copy3/ring",
+            "tail"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.44000000000000006,
+                -0.36000000000000004
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.04000000000000001,
+                0.04000000000000001
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.36000000000000004,
+                0.44000000000000006
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -1.2000000000000002,
+                -0.8
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "shell",
+                "copy1/ring"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.71314274283e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "shell",
+                "copy2/ring"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.71314274283e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "shell",
+                "copy3/ring"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.71314274283e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "shell",
+                "tail"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R09",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "shelf",
+              "shape": "box",
+              "color": "#695844",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "bud",
+              "shape": "cone",
+              "color": "#b2db73",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "shelf",
+                "side": "above",
+                "align": [
+                  -0.856,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "seed",
+              "shape": "sphere",
+              "color": "#ca6188",
+              "size": [
+                1
+              ],
+              "place": {
+                "part": "shelf",
+                "side": "above",
+                "align": [
+                  0.856,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "ba12f762b897689c0726da6b98ae6382503231a13f9a97afd17b41ada1568734",
+        "groups": [
+          "shelf",
+          "bud",
+          "seed"
+        ],
+        "inspection": {
+          "keys": [
+            "shelf",
+            "bud",
+            "seed"
+          ],
+          "bounds": [
+            [
+              [
+                -1.2000000000000002,
+                1.2000000000000002
+              ],
+              [
+                -0.30000000000000004,
+                0.30000000000000004
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -1.0559999999999998,
+                -0.6559999999999999
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ],
+            [
+              [
+                0.6559999999999999,
+                1.0559999999999998
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "shelf",
+                "bud"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "shelf",
+                "seed"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R10",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "post",
+              "shape": "box",
+              "color": "#a89772",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "knob",
+              "shape": "sphere",
+              "color": "#407cbf",
+              "size": [
+                1
+              ],
+              "place": {
+                "part": "post",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "016c728cf4cc079c24798baa8894bf13b15bc89c86d226dc6674a88ffa4c3401",
+        "groups": [
+          "post",
+          "knob"
+        ],
+        "inspection": {
+          "keys": [
+            "post",
+            "knob"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "post",
+                "knob"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 0
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R11",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Choose one orientation for this row.",
+          "context": {
+            "kind": "model-brief",
+            "start": "74",
+            "end": "81"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R12",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "deck",
+              "shape": "box",
+              "color": "#386045",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "roller",
+              "shape": "cylinder",
+              "color": "#9fd3f0",
+              "size": [
+                1,
+                2
+              ],
+              "row": {
+                "count": 3,
+                "gap": 2.28
+              },
+              "place": {
+                "part": "deck",
+                "side": "below"
+              }
+            }
+          ]
+        },
+        "source": "c8fee8b7afb9e4c0d4ac16ac9ae571d68c7e9375d8d0d69da53110fba1a8f8a1",
+        "groups": [
+          "deck",
+          "roller"
+        ],
+        "inspection": {
+          "keys": [
+            "deck",
+            "copy1/roller",
+            "copy2/roller",
+            "copy3/roller"
+          ],
+          "bounds": [
+            [
+              [
+                -1.2000000000000002,
+                1.2000000000000002
+              ],
+              [
+                -0.30000000000000004,
+                0.30000000000000004
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -1.0559999999999998,
+                -0.6559999999999999
+              ],
+              [
+                -0.7000000000000001,
+                -0.30000000000000004
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.7000000000000001,
+                -0.30000000000000004
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ],
+            [
+              [
+                0.6559999999999999,
+                1.0559999999999998
+              ],
+              [
+                -0.7000000000000001,
+                -0.30000000000000004
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "deck",
+                "copy1/roller"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "deck",
+                "copy2/roller"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "deck",
+                "copy3/roller"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 3
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R13",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "block",
+              "shape": "box",
+              "color": "#c97142",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "tooth",
+              "shape": "cone",
+              "color": "#ffe0b4",
+              "size": [
+                0.64,
+                2
+              ],
+              "row": {
+                "count": 4,
+                "gap": 0.64,
+                "axis": "z"
+              },
+              "place": {
+                "part": "block",
+                "side": "left"
+              }
+            }
+          ]
+        },
+        "source": "1b377905ba993762f5498f5cf9ff5671d20753f7daf9c95375e3b42f65f39035",
+        "groups": [
+          "block",
+          "tooth"
+        ],
+        "inspection": {
+          "keys": [
+            "block",
+            "copy1/tooth",
+            "copy2/tooth",
+            "copy3/tooth",
+            "copy4/tooth"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                -1.256,
+                -1
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.7040000000000001,
+                -0.44799999999999995
+              ]
+            ],
+            [
+              [
+                -1.256,
+                -1
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.32000000000000006,
+                -0.06399999999999997
+              ]
+            ],
+            [
+              [
+                -1.256,
+                -1
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.06399999999999997,
+                0.32000000000000006
+              ]
+            ],
+            [
+              [
+                -1.256,
+                -1
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.44799999999999995,
+                0.7040000000000001
+              ]
+            ]
+          ],
+          "margin": 2.256e-7,
+          "contacts": [
+            {
+              "pair": [
+                "block",
+                "copy1/tooth"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.39510889603e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "block",
+                "copy2/tooth"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.39510889603e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "block",
+                "copy3/tooth"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.39510889603e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "block",
+                "copy4/tooth"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.39510889603e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R14",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "cabin",
+              "shape": "box",
+              "color": "#36394d",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "port",
+              "shape": "cylinder",
+              "color": "#a4d6f3",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "cabin",
+                "side": "back",
+                "align": [
+                  -0.82,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "rim",
+              "shape": "torus",
+              "color": "#e09365",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "place": {
+                "part": "cabin",
+                "side": "back",
+                "align": [
+                  0.82,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "585fd1fdb03f2165daba4f63ab6a51026eacd5465af6248e0ca7836c7491d727",
+        "groups": [
+          "cabin",
+          "port",
+          "rim"
+        ],
+        "inspection": {
+          "keys": [
+            "cabin",
+            "port",
+            "rim"
+          ],
+          "bounds": [
+            [
+              [
+                -0.75,
+                0.75
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -0.6599999999999999,
+                -0.15999999999999992
+              ],
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                -1,
+                -0.5
+              ]
+            ],
+            [
+              [
+                0.15999999999999992,
+                0.6599999999999999
+              ],
+              [
+                -0.05,
+                0.05
+              ],
+              [
+                -1,
+                -0.5
+              ]
+            ]
+          ],
+          "margin": 1.5e-7,
+          "contacts": [
+            {
+              "pair": [
+                "cabin",
+                "port"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.66025403784e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "cabin",
+                "rim"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 7.14142842854e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R15",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Give one unambiguous count for the repeated pieces.",
+          "context": {
+            "kind": "model-brief",
+            "start": "68",
+            "end": "73"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R16",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "gate",
+              "shape": "box",
+              "color": "#425d73",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "lug",
+              "shape": "box",
+              "color": "#f5c55a",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 6.56,
+                "axis": "y"
+              },
+              "place": {
+                "part": "gate",
+                "side": "back"
+              }
+            },
+            {
+              "id": "cap",
+              "shape": "sphere",
+              "color": "#eb7954",
+              "size": [
+                1
+              ],
+              "row": {
+                "count": 3,
+                "gap": 2.28,
+                "axis": "y"
+              },
+              "place": {
+                "part": "gate",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "d95fa17c141336c379f5143fa5844b0d44be9a7b5d1b0e0d5fa4477aa61bf1d7",
+        "groups": [
+          "gate",
+          "lug",
+          "cap"
+        ],
+        "inspection": {
+          "keys": [
+            "gate",
+            "copy1/lug",
+            "copy2/lug",
+            "copy1/cap",
+            "copy2/cap",
+            "copy3/cap"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.43999999999999995,
+                -0.27333333333333326
+              ],
+              [
+                -0.25,
+                -0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                0.27333333333333326,
+                0.43999999999999995
+              ],
+              [
+                -0.25,
+                -0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.43999999999999995,
+                -0.27333333333333326
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                0.27333333333333326,
+                0.43999999999999995
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "gate",
+                "copy1/lug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "gate",
+                "copy2/lug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "gate",
+                "copy1/cap"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "gate",
+                "copy2/cap"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "gate",
+                "copy3/cap"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "copy1/lug",
+                "copy1/cap"
+              ],
+              "kind": "gap",
+              "distance": 0.0345177968644,
+              "tolerance": 2.88675134595e-8
+            },
+            {
+              "pair": [
+                "copy2/lug",
+                "copy3/cap"
+              ],
+              "kind": "gap",
+              "distance": 0.0345177968644,
+              "tolerance": 2.88675134595e-8
+            }
+          ],
+          "skippedByBounds": 8
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R17",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "beam",
+              "shape": "box",
+              "color": "#6f5037",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "hook",
+              "shape": "torus",
+              "color": "#4a99b8",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "place": {
+                "part": "beam",
+                "side": "left"
+              }
+            }
+          ]
+        },
+        "source": "0caacfc61203a98414f84b53b22980fd37550e03b96ba087d135eb262902caa0",
+        "groups": [
+          "beam",
+          "hook"
+        ],
+        "inspection": {
+          "keys": [
+            "beam",
+            "hook"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -2.6666666666666665,
+                -2
+              ],
+              [
+                -0.06666666666666667,
+                0.06666666666666667
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ]
+            ]
+          ],
+          "margin": 4.666666666666666e-7,
+          "contacts": [
+            {
+              "pair": [
+                "beam",
+                "hook"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 9.52190457139e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 0
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R18",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Specify a pair for opposite faces.",
+          "context": {
+            "kind": "model-brief",
+            "start": "52",
+            "end": "56"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R19",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "plinth",
+              "shape": "box",
+              "color": "#53423b",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "peak",
+              "shape": "cone",
+              "color": "#adce82",
+              "size": [
+                0.4,
+                2
+              ],
+              "row": {
+                "count": 4,
+                "gap": 0.4,
+                "axis": "z"
+              },
+              "place": {
+                "part": "plinth",
+                "side": "above"
+              }
+            }
+          ]
+        },
+        "source": "574e766af452ed22a538447a5cd5e5d1ad564448b42bf68164a8b579da190046",
+        "groups": [
+          "plinth",
+          "peak"
+        ],
+        "inspection": {
+          "keys": [
+            "plinth",
+            "copy1/peak",
+            "copy2/peak",
+            "copy3/peak",
+            "copy4/peak"
+          ],
+          "bounds": [
+            [
+              [
+                -1.2000000000000002,
+                1.2000000000000002
+              ],
+              [
+                -0.30000000000000004,
+                0.30000000000000004
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -0.08000000000000002,
+                0.08000000000000002
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                -0.44000000000000006,
+                -0.2800000000000001
+              ]
+            ],
+            [
+              [
+                -0.08000000000000002,
+                0.08000000000000002
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                -0.2,
+                -0.04000000000000002
+              ]
+            ],
+            [
+              [
+                -0.08000000000000002,
+                0.08000000000000002
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                0.04000000000000002,
+                0.2
+              ]
+            ],
+            [
+              [
+                -0.08000000000000002,
+                0.08000000000000002
+              ],
+              [
+                0.30000000000000004,
+                0.7000000000000001
+              ],
+              [
+                0.2800000000000001,
+                0.44000000000000006
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "plinth",
+                "copy1/peak"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.59565011723e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "plinth",
+                "copy2/peak"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.59565011723e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "plinth",
+                "copy3/peak"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.59565011723e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "plinth",
+                "copy4/peak"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.59565011723e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R20",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "mast",
+              "shape": "box",
+              "color": "#74506b",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "step",
+              "shape": "box",
+              "color": "#f4b559",
+              "size": [
+                2,
+                1.508571,
+                2
+              ],
+              "row": {
+                "count": 5,
+                "gap": 0.754286,
+                "axis": "y"
+              },
+              "place": {
+                "part": "mast",
+                "side": "front"
+              }
+            }
+          ]
+        },
+        "source": "7551d60a4101518a7318b4d866e4f3c8dc77c5bdf1bf4a4d068ae3c00452d2cc",
+        "groups": [
+          "mast",
+          "step"
+        ],
+        "inspection": {
+          "keys": [
+            "mast",
+            "copy1/step",
+            "copy2/step",
+            "copy3/step",
+            "copy4/step",
+            "copy5/step"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.4399999583333334,
+                -0.31428570833333336
+              ],
+              [
+                0.08333333333333333,
+                0.25
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.25142854166666667,
+                -0.1257142916666667
+              ],
+              [
+                0.08333333333333333,
+                0.25
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.062857125,
+                0.062857125
+              ],
+              [
+                0.08333333333333333,
+                0.25
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                0.1257142916666667,
+                0.25142854166666667
+              ],
+              [
+                0.08333333333333333,
+                0.25
+              ]
+            ],
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                0.31428570833333336,
+                0.4399999583333334
+              ],
+              [
+                0.08333333333333333,
+                0.25
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "mast",
+                "copy1/step"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.6713222982e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "mast",
+                "copy2/step"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.6713222982e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "mast",
+                "copy3/step"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.6713222982e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "mast",
+                "copy4/step"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.6713222982e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "mast",
+                "copy5/step"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.6713222982e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 10
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R21",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "cabinet",
+              "shape": "box",
+              "color": "#274e65",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "dial",
+              "shape": "cylinder",
+              "color": "#f2a272",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "cabinet",
+                "side": "front",
+                "align": [
+                  -0.82,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "key",
+              "shape": "box",
+              "color": "#91dbaf",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "place": {
+                "part": "cabinet",
+                "side": "front",
+                "align": [
+                  0.82,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "7d2aec77f4c912328193c8e31b26b9d9a1fc7ed222ebbda9c84b005b9101e5a3",
+        "groups": [
+          "cabinet",
+          "dial",
+          "key"
+        ],
+        "inspection": {
+          "keys": [
+            "cabinet",
+            "dial",
+            "key"
+          ],
+          "bounds": [
+            [
+              [
+                -0.75,
+                0.75
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -0.6599999999999999,
+                -0.15999999999999992
+              ],
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                0.5,
+                1
+              ]
+            ],
+            [
+              [
+                0.15999999999999992,
+                0.6599999999999999
+              ],
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                0.5,
+                1
+              ]
+            ]
+          ],
+          "margin": 1.5e-7,
+          "contacts": [
+            {
+              "pair": [
+                "cabinet",
+                "dial"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.66025403784e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "cabinet",
+                "key"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.66025403784e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R22",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Choose one axis for the row. Use a plan for individual copy positions.",
+          "context": {
+            "kind": "model-brief",
+            "start": "143",
+            "end": "146"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R23",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "pod",
+              "shape": "box",
+              "color": "#334957",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "pack",
+              "shape": "box",
+              "color": "#c37cbe",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "place": {
+                "part": "pod",
+                "side": "back"
+              }
+            }
+          ]
+        },
+        "source": "23ae355b3bfd2d80d18a18d67aeca7a11ab5970a8aa8da044e1da1fc632a3277",
+        "groups": [
+          "pod",
+          "pack"
+        ],
+        "inspection": {
+          "keys": [
+            "pod",
+            "pack"
+          ],
+          "bounds": [
+            [
+              [
+                -0.75,
+                0.75
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                -1,
+                -0.5
+              ]
+            ]
+          ],
+          "margin": 1.5e-7,
+          "contacts": [
+            {
+              "pair": [
+                "pod",
+                "pack"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.66025403784e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 0
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R24",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "sill",
+              "shape": "box",
+              "color": "#8c6841",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "ball",
+              "shape": "sphere",
+              "color": "#5dafbb",
+              "size": [
+                1
+              ],
+              "place": {
+                "part": "sill",
+                "side": "below",
+                "align": [
+                  0.856,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "tip",
+              "shape": "cone",
+              "color": "#e895a4",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "sill",
+                "side": "below",
+                "align": [
+                  -0.856,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "3573ad901534c3df23601ba38ee00516de0a7fb9c7ca486758fee7848449ce82",
+        "groups": [
+          "sill",
+          "ball",
+          "tip"
+        ],
+        "inspection": {
+          "keys": [
+            "sill",
+            "ball",
+            "tip"
+          ],
+          "bounds": [
+            [
+              [
+                -1.2000000000000002,
+                1.2000000000000002
+              ],
+              [
+                -0.30000000000000004,
+                0.30000000000000004
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                0.6559999999999999,
+                1.0559999999999998
+              ],
+              [
+                -0.7000000000000001,
+                -0.30000000000000004
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ],
+            [
+              [
+                -1.0559999999999998,
+                -0.6559999999999999
+              ],
+              [
+                -0.7000000000000001,
+                -0.30000000000000004
+              ],
+              [
+                -0.2,
+                0.2
+              ]
+            ]
+          ],
+          "margin": 2.4000000000000003e-7,
+          "contacts": [
+            {
+              "pair": [
+                "sill",
+                "ball"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "sill",
+                "tip"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R25",
+      "negative": true,
+      "previous": false,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Specify the row orientation here, using horizontal, vertical or a named axis.",
+          "context": {
+            "kind": "model-brief",
+            "start": "127",
+            "end": "138"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R26",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "base",
+              "shape": "box",
+              "color": "#4a6577",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "seal",
+              "shape": "torus",
+              "color": "#feb767",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 6.56,
+                "axis": "x"
+              },
+              "place": {
+                "part": "base",
+                "side": "front"
+              }
+            },
+            {
+              "id": "plug",
+              "shape": "cylinder",
+              "color": "#95d5a1",
+              "size": [
+                0.96,
+                2
+              ],
+              "row": {
+                "count": 4,
+                "gap": 0.96,
+                "axis": "x"
+              },
+              "place": {
+                "part": "base",
+                "side": "back"
+              }
+            }
+          ]
+        },
+        "source": "08e26b3734f6dd3ec731c131a6677b95208600739c054b7d60f3ed0633317c9a",
+        "groups": [
+          "base",
+          "seal",
+          "plug"
+        ],
+        "inspection": {
+          "keys": [
+            "base",
+            "copy1/seal",
+            "copy2/seal",
+            "copy1/plug",
+            "copy2/plug",
+            "copy3/plug",
+            "copy4/plug"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -1.7599999999999998,
+                -1.093333333333333
+              ],
+              [
+                -0.06666666666666667,
+                0.06666666666666667
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ],
+            [
+              [
+                1.093333333333333,
+                1.7599999999999998
+              ],
+              [
+                -0.06666666666666667,
+                0.06666666666666667
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ],
+            [
+              [
+                -1.76,
+                -1.12
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.4733333333333332,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -0.7999999999999999,
+                -0.15999999999999998
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.4733333333333332,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                0.15999999999999998,
+                0.7999999999999999
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.4733333333333332,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                1.12,
+                1.76
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.4733333333333332,
+                -0.8333333333333333
+              ]
+            ]
+          ],
+          "margin": 4e-7,
+          "contacts": [
+            {
+              "pair": [
+                "base",
+                "copy1/seal"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 9.52190457139e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "base",
+                "copy2/seal"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 9.52190457139e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "base",
+                "copy1/plug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.12411940845e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "base",
+                "copy2/plug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.12411940845e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "base",
+                "copy3/plug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.12411940845e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "base",
+                "copy4/plug"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.12411940845e-7,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 15
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R27",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "chest",
+              "shape": "box",
+              "color": "#73543f",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "bolt",
+              "shape": "sphere",
+              "color": "#9db9df",
+              "size": [
+                0.88
+              ],
+              "row": {
+                "count": 3,
+                "gap": 0.88,
+                "axis": "z"
+              },
+              "place": {
+                "part": "chest",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "13d277f7fd920f35db53d057366f9102964b9154307fea3cee9095aad1c1b4ed",
+        "groups": [
+          "chest",
+          "bolt"
+        ],
+        "inspection": {
+          "keys": [
+            "chest",
+            "copy1/bolt",
+            "copy2/bolt",
+            "copy3/bolt"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.17600000000000002,
+                0.17600000000000002
+              ],
+              [
+                -0.7040000000000001,
+                -0.3520000000000001
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.17600000000000002,
+                0.17600000000000002
+              ],
+              [
+                -0.17600000000000002,
+                0.17600000000000002
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.17600000000000002,
+                0.17600000000000002
+              ],
+              [
+                0.3520000000000001,
+                0.7040000000000001
+              ]
+            ]
+          ],
+          "margin": 2.3520000000000001e-7,
+          "contacts": [
+            {
+              "pair": [
+                "chest",
+                "copy1/bolt"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.09681884264e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "chest",
+                "copy2/bolt"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.09681884264e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "chest",
+                "copy3/bolt"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.09681884264e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 3
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R28",
+      "negative": true,
+      "previous": false,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "The left and right placement rules conflict.",
+          "context": {
+            "kind": "model-brief",
+            "start": "97",
+            "end": "100"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R29",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "wall",
+              "shape": "box",
+              "color": "#356449",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "peg",
+              "shape": "cone",
+              "color": "#fe926a",
+              "size": [
+                1,
+                2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 6.56,
+                "axis": "y"
+              },
+              "place": {
+                "part": "wall",
+                "side": "left"
+              }
+            }
+          ]
+        },
+        "source": "858243890d36486949e85bb3a2f84f788732c6224a565bc6b8e80f8a27d0e0df",
+        "groups": [
+          "wall",
+          "peg"
+        ],
+        "inspection": {
+          "keys": [
+            "wall",
+            "copy1/peg",
+            "copy2/peg"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                -0.43999999999999995,
+                -0.27333333333333326
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.25,
+                -0.08333333333333333
+              ],
+              [
+                0.27333333333333326,
+                0.43999999999999995
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "wall",
+                "copy1/peg"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "wall",
+                "copy2/peg"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.88675134595e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R30",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "stage",
+              "shape": "box",
+              "color": "#493885",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "light",
+              "shape": "sphere",
+              "color": "#fed78b",
+              "size": [
+                0.754286
+              ],
+              "row": {
+                "count": 5,
+                "gap": 0.754286
+              },
+              "place": {
+                "part": "stage",
+                "side": "above"
+              }
+            }
+          ]
+        },
+        "source": "5d33825e22995f0f551dcb699e2ed89f82be2009d70b9ea45e86e2e771598afb",
+        "groups": [
+          "stage",
+          "light"
+        ],
+        "inspection": {
+          "keys": [
+            "stage",
+            "copy1/light",
+            "copy2/light",
+            "copy3/light",
+            "copy4/light",
+            "copy5/light"
+          ],
+          "bounds": [
+            [
+              [
+                -1.330798310418465,
+                1.330798310418465
+              ],
+              [
+                -0.33269957760461627,
+                0.33269957760461627
+              ],
+              [
+                -0.5544992960076938,
+                0.5544992960076938
+              ]
+            ],
+            [
+              [
+                -1.171102956767686,
+                -0.8365021119769187
+              ],
+              [
+                0.33269957760461627,
+                0.6673004223953838
+              ],
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ]
+            ],
+            [
+              [
+                -0.6692016895815349,
+                -0.33460084479076746
+              ],
+              [
+                0.33269957760461627,
+                0.6673004223953838
+              ],
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ]
+            ],
+            [
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ],
+              [
+                0.33269957760461627,
+                0.6673004223953838
+              ],
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ]
+            ],
+            [
+              [
+                0.33460084479076746,
+                0.6692016895815349
+              ],
+              [
+                0.33269957760461627,
+                0.6673004223953838
+              ],
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ]
+            ],
+            [
+              [
+                0.8365021119769187,
+                1.171102956767686
+              ],
+              [
+                0.33269957760461627,
+                0.6673004223953838
+              ],
+              [
+                -0.16730042239538373,
+                0.16730042239538373
+              ]
+            ]
+          ],
+          "margin": 2.66159662083693e-7,
+          "contacts": [
+            {
+              "pair": [
+                "stage",
+                "copy1/light"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.79545663433e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "stage",
+                "copy2/light"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.79545663433e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "stage",
+                "copy3/light"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.79545663433e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "stage",
+                "copy4/light"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.79545663433e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "stage",
+                "copy5/light"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.79545663433e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 10
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R31",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "module",
+              "shape": "box",
+              "color": "#894557",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "handle",
+              "shape": "cylinder",
+              "color": "#c3e7b1",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "module",
+                "side": "left"
+              }
+            },
+            {
+              "id": "wheel",
+              "shape": "torus",
+              "color": "#91bbdf",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "place": {
+                "part": "module",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "e2bad25a469d7852786f6f2e0ee32f1964387d4aeab0df6d580534d0f2de194e",
+        "groups": [
+          "module",
+          "handle",
+          "wheel"
+        ],
+        "inspection": {
+          "keys": [
+            "module",
+            "handle",
+            "wheel"
+          ],
+          "bounds": [
+            [
+              [
+                -0.75,
+                0.75
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.5,
+                0.5
+              ]
+            ],
+            [
+              [
+                -1.25,
+                -0.75
+              ],
+              [
+                -0.25,
+                0.25
+              ],
+              [
+                -0.25,
+                0.25
+              ]
+            ],
+            [
+              [
+                0.75,
+                1.25
+              ],
+              [
+                -0.05,
+                0.05
+              ],
+              [
+                -0.25,
+                0.25
+              ]
+            ]
+          ],
+          "margin": 2.5e-7,
+          "contacts": [
+            {
+              "pair": [
+                "module",
+                "handle"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 8.66025403784e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "module",
+                "wheel"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 7.14142842854e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R32",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Specify the occupied faces only. An exclusion needs an explicit plan.",
+          "context": {
+            "kind": "model-brief",
+            "start": "116",
+            "end": "121"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R33",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "spine",
+              "shape": "box",
+              "color": "#3c466a",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "node",
+              "shape": "sphere",
+              "color": "#ef9569",
+              "size": [
+                0.96
+              ],
+              "row": {
+                "count": 4,
+                "gap": 0.96,
+                "axis": "y"
+              },
+              "place": {
+                "part": "spine",
+                "side": "back"
+              }
+            }
+          ]
+        },
+        "source": "e5835d781e230761c6ba0b1b00a9efef97db706bd1cbe28fee66741a4141acce",
+        "groups": [
+          "spine",
+          "node"
+        ],
+        "inspection": {
+          "keys": [
+            "spine",
+            "copy1/node",
+            "copy2/node",
+            "copy3/node",
+            "copy4/node"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.07999999999999999,
+                0.07999999999999999
+              ],
+              [
+                -0.44,
+                -0.28
+              ],
+              [
+                -0.24333333333333332,
+                -0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.07999999999999999,
+                0.07999999999999999
+              ],
+              [
+                -0.19999999999999998,
+                -0.039999999999999994
+              ],
+              [
+                -0.24333333333333332,
+                -0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.07999999999999999,
+                0.07999999999999999
+              ],
+              [
+                0.039999999999999994,
+                0.19999999999999998
+              ],
+              [
+                -0.24333333333333332,
+                -0.08333333333333333
+              ]
+            ],
+            [
+              [
+                -0.07999999999999999,
+                0.07999999999999999
+              ],
+              [
+                0.28,
+                0.44
+              ],
+              [
+                -0.24333333333333332,
+                -0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "spine",
+                "copy1/node"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.77128129211e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "spine",
+                "copy2/node"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.77128129211e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "spine",
+                "copy3/node"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.77128129211e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "spine",
+                "copy4/node"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.77128129211e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R34",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "cart",
+              "shape": "box",
+              "color": "#475e4e",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "skid",
+              "shape": "box",
+              "color": "#df835c",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 3.04,
+                "axis": "z"
+              },
+              "place": {
+                "part": "cart",
+                "side": "below"
+              }
+            }
+          ]
+        },
+        "source": "abcfbb464e5a649bba237cf2424628183a150ca4368a86db21c15cd54356865d",
+        "groups": [
+          "cart",
+          "skid"
+        ],
+        "inspection": {
+          "keys": [
+            "cart",
+            "copy1/skid",
+            "copy2/skid"
+          ],
+          "bounds": [
+            [
+              [
+                -0.7142857142857142,
+                0.7142857142857142
+              ],
+              [
+                -0.3571428571428571,
+                0.3571428571428571
+              ],
+              [
+                -0.5714285714285714,
+                0.5714285714285714
+              ]
+            ],
+            [
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                -0.6428571428571428,
+                -0.3571428571428571
+              ],
+              [
+                -0.5028571428571428,
+                -0.21714285714285714
+              ]
+            ],
+            [
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                -0.6428571428571428,
+                -0.3571428571428571
+              ],
+              [
+                0.21714285714285714,
+                0.5028571428571428
+              ]
+            ]
+          ],
+          "margin": 1.4285714285714282e-7,
+          "contacts": [
+            {
+              "pair": [
+                "cart",
+                "copy1/skid"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.94871659305e-8,
+              "touchAxes": [
+                "y"
+              ]
+            },
+            {
+              "pair": [
+                "cart",
+                "copy2/skid"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.94871659305e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R35",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "List only the requested pieces. Alternatives and exclusions need a choice.",
+          "context": {
+            "kind": "model-brief",
+            "start": "106",
+            "end": "112"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R36",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "desk",
+              "shape": "box",
+              "color": "#305d79",
+              "size": [
+                6,
+                4,
+                4
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "marker",
+              "shape": "cone",
+              "color": "#f6bb5c",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "desk",
+                "side": "above"
+              }
+            }
+          ]
+        },
+        "source": "4ede49eb6de8b3035b35a34d8121165bae2aadd7d0975943c81bc07ca05a1c74",
+        "groups": [
+          "desk",
+          "marker"
+        ],
+        "inspection": {
+          "keys": [
+            "desk",
+            "marker"
+          ],
+          "bounds": [
+            [
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ]
+            ],
+            [
+              [
+                -0.16666666666666666,
+                0.16666666666666666
+              ],
+              [
+                0.3333333333333333,
+                0.6666666666666666
+              ],
+              [
+                -0.16666666666666666,
+                0.16666666666666666
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "desk",
+                "marker"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 5.7735026919e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 0
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R37",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "body",
+              "shape": "box",
+              "color": "#715e8d",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "clip",
+              "shape": "box",
+              "color": "#9ccfd1",
+              "size": [
+                2,
+                2,
+                2
+              ],
+              "place": {
+                "part": "body",
+                "side": "back",
+                "align": [
+                  0.856,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "id": "fin",
+              "shape": "cone",
+              "color": "#e99067",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "body",
+                "side": "back",
+                "align": [
+                  -0.856,
+                  0,
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        "source": "994766391e5f5f033e6aef848cc09d98bd0768aeb3b69d009113bf76fdead6f1",
+        "groups": [
+          "body",
+          "clip",
+          "fin"
+        ],
+        "inspection": {
+          "keys": [
+            "body",
+            "clip",
+            "fin"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                1.093333333333333,
+                1.7599999999999998
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.5,
+                -0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -1.7599999999999998,
+                -1.093333333333333
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                -1.5,
+                -0.8333333333333333
+              ]
+            ]
+          ],
+          "margin": 4e-7,
+          "contacts": [
+            {
+              "pair": [
+                "body",
+                "clip"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "body",
+                "fin"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R38",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "stand",
+              "shape": "box",
+              "color": "#6a563d",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "switch",
+              "shape": "box",
+              "color": "#e78063",
+              "size": [
+                2,
+                1.1,
+                2
+              ],
+              "row": {
+                "count": 3,
+                "gap": 0.55,
+                "axis": "y"
+              },
+              "place": {
+                "part": "stand",
+                "side": "front"
+              }
+            }
+          ]
+        },
+        "source": "e2de55f78406dca1196608ab577dfecd0a4295f8fa9952231682cb33f21f7d2a",
+        "groups": [
+          "stand",
+          "switch"
+        ],
+        "inspection": {
+          "keys": [
+            "stand",
+            "copy1/switch",
+            "copy2/switch",
+            "copy3/switch"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.44000000000000006,
+                -0.22000000000000003
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.11000000000000001,
+                0.11000000000000001
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.22000000000000003,
+                0.44000000000000006
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ]
+          ],
+          "margin": 2e-7,
+          "contacts": [
+            {
+              "pair": [
+                "stand",
+                "copy1/switch"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.0695963622e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "stand",
+                "copy2/switch"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.0695963622e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "stand",
+                "copy3/switch"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.0695963622e-8,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 3
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R39",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "pillar",
+              "shape": "box",
+              "color": "#345668",
+              "size": [
+                2,
+                12,
+                2
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "band",
+              "shape": "torus",
+              "color": "#dda649",
+              "size": [
+                0.8,
+                0.2
+              ],
+              "row": {
+                "count": 5,
+                "gap": 2.14,
+                "axis": "y"
+              },
+              "place": {
+                "part": "pillar",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "289208af1b44be20f4657d394697bd5778ffd2e1a4431339f248edc6b2db83ef",
+        "groups": [
+          "pillar",
+          "band"
+        ],
+        "inspection": {
+          "keys": [
+            "pillar",
+            "copy1/band",
+            "copy2/band",
+            "copy3/band",
+            "copy4/band",
+            "copy5/band"
+          ],
+          "bounds": [
+            [
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.44,
+                -0.4066666666666666
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.22833333333333333,
+                -0.19499999999999998
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                -0.016666666666666666,
+                0.016666666666666666
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                0.19499999999999998,
+                0.22833333333333333
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ],
+            [
+              [
+                0.08333333333333333,
+                0.25
+              ],
+              [
+                0.4066666666666666,
+                0.44
+              ],
+              [
+                -0.08333333333333333,
+                0.08333333333333333
+              ]
+            ]
+          ],
+          "margin": 1e-7,
+          "contacts": [
+            {
+              "pair": [
+                "pillar",
+                "copy1/band"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.38047614285e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "pillar",
+                "copy2/band"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.38047614285e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "pillar",
+                "copy3/band"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.38047614285e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "pillar",
+                "copy4/band"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.38047614285e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "pillar",
+                "copy5/band"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 2.38047614285e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 10
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R40",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "dock",
+              "shape": "box",
+              "color": "#6a577c",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "slot",
+              "shape": "box",
+              "color": "#f28c65",
+              "size": [
+                2,
+                2,
+                1.76
+              ],
+              "row": {
+                "count": 3,
+                "gap": 0.88,
+                "axis": "z"
+              },
+              "place": {
+                "part": "dock",
+                "side": "left"
+              }
+            },
+            {
+              "id": "lamp",
+              "shape": "cylinder",
+              "color": "#b2d493",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "dock",
+                "side": "above"
+              }
+            }
+          ]
+        },
+        "source": "19eff062f1424d2cb61944222d331586b2265bb2232a3c508424b80c67e8bd16",
+        "groups": [
+          "dock",
+          "slot",
+          "lamp"
+        ],
+        "inspection": {
+          "keys": [
+            "dock",
+            "copy1/slot",
+            "copy2/slot",
+            "copy3/slot",
+            "lamp"
+          ],
+          "bounds": [
+            [
+              [
+                -0.7142857142857142,
+                0.7142857142857142
+              ],
+              [
+                -0.3571428571428571,
+                0.3571428571428571
+              ],
+              [
+                -0.5714285714285714,
+                0.5714285714285714
+              ]
+            ],
+            [
+              [
+                -1,
+                -0.7142857142857142
+              ],
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                -0.5028571428571428,
+                -0.25142857142857145
+              ]
+            ],
+            [
+              [
+                -1,
+                -0.7142857142857142
+              ],
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                -0.1257142857142857,
+                0.1257142857142857
+              ]
+            ],
+            [
+              [
+                -1,
+                -0.7142857142857142
+              ],
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                0.25142857142857145,
+                0.5028571428571428
+              ]
+            ],
+            [
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ],
+              [
+                0.3571428571428571,
+                0.6428571428571428
+              ],
+              [
+                -0.14285714285714285,
+                0.14285714285714285
+              ]
+            ]
+          ],
+          "margin": 1.714285714285714e-7,
+          "contacts": [
+            {
+              "pair": [
+                "dock",
+                "copy1/slot"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.75900864312e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "dock",
+                "copy2/slot"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.75900864312e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "dock",
+                "copy3/slot"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.75900864312e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "dock",
+                "lamp"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 4.94871659305e-8,
+              "touchAxes": [
+                "y"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R41",
+      "negative": true,
+      "previous": true,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Specify one consistent count for this group.",
+          "context": {
+            "kind": "model-brief",
+            "start": "128",
+            "end": "133"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R42",
+      "negative": false,
+      "previous": false,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "tank",
+              "shape": "box",
+              "color": "#3e4974",
+              "size": [
+                10,
+                5,
+                8
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "valve",
+              "shape": "cylinder",
+              "color": "#e7c05b",
+              "size": [
+                1,
+                2
+              ],
+              "place": {
+                "part": "tank",
+                "side": "front"
+              }
+            },
+            {
+              "id": "vent",
+              "shape": "cone",
+              "color": "#e58570",
+              "size": [
+                0.88,
+                2
+              ],
+              "row": {
+                "count": 3,
+                "gap": 0.88,
+                "axis": "z"
+              },
+              "place": {
+                "part": "tank",
+                "side": "right"
+              }
+            }
+          ]
+        },
+        "source": "e4be1e8f0b8d64298ace01371ee422b6a998ae24f299f04b2c519d975c45dddd",
+        "groups": [
+          "tank",
+          "valve",
+          "vent"
+        ],
+        "inspection": {
+          "keys": [
+            "tank",
+            "valve",
+            "copy1/vent",
+            "copy2/vent",
+            "copy3/vent"
+          ],
+          "bounds": [
+            [
+              [
+                -1,
+                1
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8,
+                0.8
+              ]
+            ],
+            [
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.8,
+                1.2000000000000002
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.7040000000000001,
+                -0.3520000000000001
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                -0.17600000000000002,
+                0.17600000000000002
+              ]
+            ],
+            [
+              [
+                1,
+                1.352
+              ],
+              [
+                -0.2,
+                0.2
+              ],
+              [
+                0.3520000000000001,
+                0.7040000000000001
+              ]
+            ]
+          ],
+          "margin": 2.3520000000000001e-7,
+          "contacts": [
+            {
+              "pair": [
+                "tank",
+                "valve"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.92820323028e-8,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "tank",
+                "copy1/vent"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.38598465391e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "tank",
+                "copy2/vent"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.38598465391e-8,
+              "touchAxes": [
+                "x"
+              ]
+            },
+            {
+              "pair": [
+                "tank",
+                "copy3/vent"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 6.38598465391e-8,
+              "touchAxes": [
+                "x"
+              ]
+            }
+          ],
+          "skippedByBounds": 6
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "R43",
+      "negative": true,
+      "previous": false,
+      "revised": {
+        "stages": [],
+        "errors": [],
+        "diagnostic": {
+          "stage": "draft",
+          "code": "RG448",
+          "message": "Give a single contact rule. Use an explicit plan for a measured gap.",
+          "context": {
+            "kind": "model-brief",
+            "start": "126",
+            "end": "129"
+          }
+        },
+        "pass": true,
+        "refused": true
+      }
+    },
+    {
+      "id": "R44",
+      "negative": false,
+      "previous": true,
+      "revised": {
+        "stages": [
+          "draft",
+          "compose",
+          "compile",
+          "evaluate",
+          "identify",
+          "inspect"
+        ],
+        "errors": [],
+        "plan": {
+          "height": 1,
+          "parts": [
+            {
+              "id": "plate",
+              "shape": "box",
+              "color": "#354c51",
+              "size": [
+                12,
+                3,
+                5
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "button",
+              "shape": "cylinder",
+              "color": "#fb995f",
+              "size": [
+                1,
+                2
+              ],
+              "row": {
+                "count": 2,
+                "gap": 6.56,
+                "axis": "x"
+              },
+              "place": {
+                "part": "plate",
+                "side": "front"
+              }
+            }
+          ]
+        },
+        "source": "47ca67fe1c2ba51917ef81d6b7fc4ac2f259e794373cc492f8c96cb05a61228e",
+        "groups": [
+          "plate",
+          "button"
+        ],
+        "inspection": {
+          "keys": [
+            "plate",
+            "copy1/button",
+            "copy2/button"
+          ],
+          "bounds": [
+            [
+              [
+                -2,
+                2
+              ],
+              [
+                -0.5,
+                0.5
+              ],
+              [
+                -0.8333333333333333,
+                0.8333333333333333
+              ]
+            ],
+            [
+              [
+                -1.7599999999999998,
+                -1.093333333333333
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ],
+            [
+              [
+                1.093333333333333,
+                1.7599999999999998
+              ],
+              [
+                -0.3333333333333333,
+                0.3333333333333333
+              ],
+              [
+                0.8333333333333333,
+                1.5
+              ]
+            ]
+          ],
+          "margin": 4e-7,
+          "contacts": [
+            {
+              "pair": [
+                "plate",
+                "copy1/button"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            },
+            {
+              "pair": [
+                "plate",
+                "copy2/button"
+              ],
+              "kind": "touch",
+              "distance": 0,
+              "tolerance": 1.15470053838e-7,
+              "touchAxes": [
+                "z"
+              ]
+            }
+          ],
+          "skippedByBounds": 1
+        },
+        "pass": true
+      }
+    }
+  ]
+}

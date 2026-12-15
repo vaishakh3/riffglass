@@ -1,6 +1,6 @@
 # Do the parts touch the requested face?
 
-**Correct placements rose from 8/32 to 15/32.** The seven gains exceeded the target of six. The new reader kept every previous success, including eight of twelve required refusals. Both versions accepted four requests that needed clarification. Across both groups the frozen rule gives 16/44 and 23/44.
+**Correct placements rose from 8/32 to 15/32.** The seven gains exceeded the target of six. The new reader kept every previous success, including eight of twelve required refusals. Both versions accepted four requests that needed clarification. Across both groups the frozen rule gives 16/44 and 23/44. After seeing these cases, the [development replay](recheck.md) reached 44/44.
 
 [Protocol](../../../../benchmarks/authoring/face-trials/PROTOCOL.md) · [Independent prompts and expected layouts](rows.json) · [Original author notes](METHOD.md) · [Every plan, decision and contact](initial.json)
 

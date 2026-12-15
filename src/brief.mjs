@@ -105,6 +105,21 @@ function partsTokens(brief) {
     // "support" or "supports" is still a valid part name.
     const next = tokens[i + 1]?.word;
     const prev = tokens[i - 1]?.word;
+    if (w === 'leave' || w === 'keep') {
+      const rule = tokens.slice(i + 1, i + 10).map(t => t.word);
+      if (rule.some((v, j) => v === 'face' && ['bare', 'empty', 'unoccupied'].includes(rule[j + 1]))) {
+        refuse('Specify the occupied faces only. An exclusion needs an explicit plan.', token);
+      }
+    }
+    if (w === 'one' && shapes.has(next)) {
+      const clause = result.slice(result.findLastIndex(t => sentence(t.word)) + 1);
+      const rule = tokens.slice(i + 2, i + 11).map(t => t.word);
+      if (clause.some(t => ['row', 'line'].includes(t.word)) &&
+          clause.some(t => plurals.has(t.word) && shapes.get(t.word) === shapes.get(next)) &&
+          rule.includes('other') && rule.some(isDirection)) {
+        refuse('Choose one axis for the row. Use a plan for individual copy positions.', token);
+      }
+    }
     if (w === 'supported' && next === 'by') {
       result.push({ ...token, word: 'above', support: true, end: tokens[++i].end });
     } else if (['support', 'supports', 'supporting'].includes(w) && !['named', 'called', 'the'].includes(prev) &&
@@ -353,12 +368,143 @@ function anchor(words, rows, self, token) {
   return options[0];
 }
 
+// A later quantity can refer back to an already declared row. Check only
+// named groups or unambiguous shapes, without treating the mention as a
+// new declaration. Explicit distances need plan units and exact sizing.
+function checkDetails(rows, tokens) {
+  const words = tokens.map(t => t.word);
+  const separation = w => ['gap', 'spacing', 'clearance', 'separation'].includes(w);
+  const plural = w => /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' :
+    /[sxz]$|ch$|sh$/.test(w) ? w + 'es' : w + 's';
+  const length = w => /^(?:m|cm|mm|(?:centi|milli)?met(?:re|er)s?|inch|inches|feet|foot|ft)$/.test(w);
+  for (const [i, w] of words.entries()) {
+    const n = quantity(w);
+    if (n !== undefined) {
+      const unit = length(words[i + 1]);
+      const next = words[i + (unit ? 2 : 1)];
+      const before = words.slice(Math.max(0, i - 4), i);
+      const previous = before.findLastIndex(separation);
+      if (n && (separation(next) || (unit && ['apart', 'between'].includes(next)) ||
+          (previous >= 0 && before.slice(previous + 1).every(t => ['of', 'is', 'at', 'exactly', '='].includes(t))))) {
+        refuse('Give a single contact rule. Use an explicit plan for a measured gap.', tokens[i]);
+      }
+    }
+    if (rows.some(r => i >= r.start && i <= r.end)) continue;
+    if (w === 'orientation' && !has(words.slice(Math.max(i - 1, 0), i + 5), ['horizontal', 'vertical', 'x', 'y', 'z'])) {
+      refuse('Specify the row orientation here, using horizontal, vertical or a named axis.', tokens[i]);
+    }
+    const order = ordinal.indexOf(w) + 1;
+    const exact = n !== undefined && (['exactly', 'only', 'precisely'].includes(words[i - 1]) ||
+      (words[i + 2] === 'in' && has(words.slice(i + 3, i + 6), ['row', 'line'])));
+    if (!exact && !(order && ['identical', 'matching'].includes(words[i + 1]))) continue;
+    const label = words[i + (order ? 2 : 1)];
+    const groups = rows.filter(r => r.end < i && (r.shape === shapes.get(label) || (r.label && label &&
+      (r.label === label || plural(r.label) === label || plural(label) === r.label))));
+    if (groups.length !== 1) continue;
+    if (exact ? groups[0].count !== n : order > groups[0].count) {
+      refuse('Specify one consistent count for this group.', tokens[i]);
+    }
+  }
+}
+
+const faceAxis = { left: 'x', right: 'x', above: 'y', below: 'y', front: 'z', back: 'z' };
+const faceAction = w => connectors.has(w) || ['carries', 'holds', 'needs', 'has', 'bears', 'receives', 'install', 'fit'].includes(w);
+
+// Remove only the words that specify a row axis or edge. Retain positions
+// for diagnostics, and keep the attachment itself on either side of them.
+// In "front to back on the right", Z is the row axis and +X the normal.
+function modifiers(row, phrases, token) {
+  const result = {};
+  function set(key, value) {
+    if (result[key] && result[key] !== value) {
+      refuse(key === 'edge' ? 'Choose one edge for this piece.' : 'Choose one orientation for this row.', token);
+    }
+    result[key] = value;
+  }
+  for (const words of phrases) {
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], next = words[i + 1];
+      if (row.count === 1 && ['left', 'right'].includes(w) && ['edge', 'end'].includes(next)) {
+        set('edge', w);
+        words[i] = words[i + 1] = '';
+      }
+      if (row.count < 2) continue;
+      if (['x', 'y', 'z'].includes(w) && (['along', 'axis', 'orientation'].includes(words[i - 1]) ||
+          next === 'axis' || (next === '-' && words[i + 2] === 'axis'))) {
+        set('axis', w);
+        if (words[i - 1] === 'orientation') words[i - 1] = '';
+      }
+      if (['vertical', 'horizontal'].includes(w) && (['row', 'line', 'orientation', 'arrangement'].includes(next) ||
+          words[i - 1] === 'orientation' ||
+          (next === 'and' && ['row', 'line'].includes(words[i + 3])) ||
+          (has(words.slice(0, i), ['row', 'line']) && has(words.slice(Math.max(0, i - 3), i), ['is', 'strictly', 'both'])))) {
+        set('orientation', w);
+      }
+      if (!['left', 'right', 'top', 'bottom', 'front', 'back', 'rear'].includes(w)) continue;
+      const to = i + (next === '-' ? 2 : 1);
+      const end = to + (words[to + 1] === '-' ? 2 : 1);
+      if (words[to] !== 'to' || !isDirection(words[end]) || opposite[directions[w]] !== directions[words[end]]) continue;
+      set('axis', faceAxis[directions[w]]);
+      words.fill('', i, end + 1);
+      i = end;
+    }
+    // A trailing "in a line running ..." describes the row, not
+    // another possible group name.
+    if (result.axis || result.orientation) {
+      for (const [j, term] of words.entries()) {
+        if ((term === 'line' && ['a', 'one', 'single', 'vertical', 'horizontal'].includes(words[j - 1])) ||
+            (term === 'running' && ['row', 'line'].includes(words[j - 1]))) words[j] = 'row';
+      }
+    }
+  }
+  if (result.axis && result.orientation && (result.axis === 'y') !== (result.orientation === 'vertical')) {
+    refuse('The requested axis and row orientation disagree.', token);
+  }
+  return result;
+}
+
+// "A and B on the same face, with B to the left of A" is one
+// placement. Bind the two named pieces before resolving their order.
+// Either name can appear first. Inverse statements must agree.
+function orderedPair(rows, i, words, token) {
+  const a = rows[i - 1], b = rows[i];
+  if (a.count !== 1 || b.count !== 1 || !a.label || !b.label || a.label === b.label ||
+      !words.includes(a.label) || !words.includes(b.label)) return;
+  const names = [a.label, b.label];
+  const head = words.slice(0, words.findIndex(w => names.includes(w) || [',', 'keeping', 'with', 'so', 'where'].includes(w)));
+  const side = direction(head) ?? a.relation.side;
+  if (!['front', 'back', 'above', 'below'].includes(side)) return;
+  let first;
+  for (const [start, w] of words.entries()) {
+    if (!names.includes(w)) continue;
+    let j = start + 1;
+    while (['is', 'stays', 'sits', 'must', 'be', 'strictly', 'directly', 'on', 'at', 'to', 'the'].includes(words[j])) j++;
+    const bias = words[j];
+    if (bias !== 'left' && bias !== 'right') continue;
+    if (words[j + 1] === 'of') {
+      const subject = words[j + (words[j + 2] === 'the' ? 3 : 2)];
+      if (subject === w || !names.includes(subject)) refuse('Order two distinct named pieces.', token);
+    }
+    const proposed = w === a.label ? bias : opposite[bias];
+    if (first && proposed !== first) refuse('The left and right placement rules conflict.', token);
+    first = proposed;
+  }
+  if (!first) return;
+  const supports = rows.slice(0, i - 1);
+  const target = anchor(head, supports, b, token) ?? a.relation.target ?? (supports.length === 1 ? supports[0] : undefined);
+  if (!target || (a.relation.side && side !== a.relation.side)) refuse('Name one shared support and face for the pair.', token);
+  Object.assign(a.relation, { target, side, bias: first });
+  return { target, side, bias: opposite[first], size: b.proportion };
+}
+
 function relation(row, i, rows, tokens) {
   const words = tokens.map(t => t.word);
   const previous = rows[i - 1], next = rows[i + 1];
   const before = words.slice(previous ? previous.end + 1 : 0, row.start);
   const after = words.slice(row.end + 1, next?.start);
-  const prefix = before.slice(before.findLastIndex(sentence) + 1);
+  const boundary = before.findLastIndex(sentence);
+  const joined = i > 1 && boundary < 0 && before.includes('and');
+  const prefix = before.slice((joined ? before.lastIndexOf('and') : boundary) + 1);
   const last = after.findIndex(sentence);
   let suffix = last < 0 ? after : after.slice(0, last);
   // A part can be declared first and attached in a following sentence.
@@ -372,28 +518,32 @@ function relation(row, i, rows, tokens) {
   const spansNext = next && last >= 0 && again && !isDirection(tail[0]) && direction(tail) &&
     !has(tail, [',', 'then', 'and']);
   if (spansNext) suffix = tail;
-  if (has(suffix, ['order', 'along', 'row', 'from']) &&
-      ((suffix.includes('bottom') && suffix.includes('top')) ||
-       (suffix.includes('left') && suffix.includes('right')))) {
-    const first = suffix.findIndex(w => ['from', 'along', 'left', 'right', 'bottom', 'top'].includes(w));
-    suffix = suffix.slice(0, first);
-  }
+  // A coordinated command has its own face and possibly a different
+  // row direction. Do not let its leading clause modify the first group.
+  const join = suffix.lastIndexOf('and');
+  if (next && join >= 0 && suffix.slice(join + 1).some(faceAction)) suffix = suffix.slice(0, join + 1);
   // A prefix applies to this group only when it starts a new command or
   // sentence, e.g. "Below the shelf, put a ...". A previous part's suffix
   // must never carry over into a new comma-separated group.
-  const split = prefix.findLastIndex(w => connectors.has(w));
+  const split = prefix.findLastIndex(faceAction);
   const command = split >= 0 && !['and', 'with', 'then', 'plus'].includes(prefix[split]);
   const beforeCommand = command && direction(prefix.slice(0, split));
   const fresh = (!previous || before.some(sentence)) && isDirection(prefix[0]) && prefix.includes(',');
   const leading = split < 0 ? (fresh ? prefix : []) :
     beforeCommand ? prefix.slice(0, split) : prefix.slice(split + 1);
+  const pos = tokens[row.pos];
+  if (joined && before.every(w => [')', ',', 'and'].includes(w))) {
+    const pair = orderedPair(rows, i, after, pos);
+    if (pair) return pair;
+  }
+  const noun = [...row.before];
+  const { axis, orientation, edge } = modifiers(row, [noun, leading, suffix], pos);
   const comma = suffix.indexOf(',');
   const attachment = comma < 0 ? suffix : suffix.slice(0, comma);
   if (comma >= 0 && ['above', 'below'].includes(direction(attachment)) && has(attachment, ['it', 'them'])) {
     suffix = attachment;
   }
-  const local = direction(suffix) ? suffix : direction(leading) ? leading : row.before;
-  const pos = tokens[row.pos];
+  const local = direction(suffix) ? suffix : direction(leading) ? leading : noun;
   const cue = direction(local);
   const explicit = local === suffix || local === leading;
   let target;
@@ -451,7 +601,10 @@ function relation(row, i, rows, tokens) {
     target = previous.relation.target;
     if (!target && previous.relation.side) target = rows[i - 2];
   }
-  const side = sides?.[0] ?? cue;
+  const side = sides?.[0] ?? cue ?? (joined && edge ? previous.relation.side : undefined);
+  if (edge && !['above', 'below', 'front', 'back'].includes(side)) {
+    refuse('Name the face before specifying its left or right edge.', pos);
+  }
   // Relative height and offset are hints. An explicit scale in the plan
   // always remains available when the words do not specify a dimension.
   const match = has(row.before, ['equally', 'matching', 'identical', 'same']) &&
@@ -460,17 +613,15 @@ function relation(row, i, rows, tokens) {
     row.proportion ?? (has(suffix, ['wider', 'broader']) ? 'wide' :
     has(suffix, ['taller', 'higher']) ? 'tall' : undefined);
   const hint = { target, side, sides, size };
-  // A row mounted on a wall runs across it. A row merely described
-  // as "to the right of" another part can still extend along X.
-  if (row.count > 1 && !sides && ['left', 'right', 'front', 'back'].includes(side)) {
-    const words = [...row.before, ...leading, ...suffix];
-    const describesRow = word => words.some((w, i) => w === word &&
-      (words[i + 1] === 'row' || (words[i + 1] === 'and' && words[i + 3] === 'row')));
-    const vertical = describesRow('vertical'), horizontal = describesRow('horizontal');
-    if (vertical || horizontal) {
-      if (vertical && horizontal) refuse('Choose one orientation for this row.', pos);
-      hint.axis = vertical ? 'y' : ['left', 'right'].includes(side) ? 'z' : 'x';
-    } else if (has(local, ['face', 'against', 'on'])) hint.axis = 'face';
+  if (joined && !target && previous.relation.side && (edge || (['left', 'right', 'front', 'back'].includes(side) &&
+      !has(local, ['it', 'them'])))) hint.parallel = true;
+  if (edge) Object.assign(hint, { edge, bias: edge });
+  if (row.count > 1 && !sides && side) {
+    const normal = faceAxis[side];
+    const along = axis ?? (orientation === 'vertical' ? 'y' : orientation ? (normal === 'x' ? 'z' : 'x') : undefined);
+    if (along && normal === along) refuse('The row must run across the support face.', pos);
+    if (along && !(normal === 'y' && along === 'x')) hint.axis = along;
+    else if (normal !== 'y' && has(local, ['face', 'against', 'on'])) hint.axis = 'face';
   }
   if (['above', 'below', 'front', 'back'].includes(side)) {
     const relative = after.slice(0, 22);
@@ -480,7 +631,7 @@ function relation(row, i, rows, tokens) {
       const tail = relative.slice(offset + 1, end < 0 ? offset + 7 : Math.min(end, offset + 7));
       const bias = tail.find(w => w === 'left' || w === 'right');
       if (bias && !prefixOfAnchor(tail, rows, row)) {
-        if (tail.includes(opposite[bias])) refuse('Choose one direction for the shift.', pos);
+        if (tail.includes(opposite[bias]) || (edge && edge !== bias)) refuse('Choose one direction for the shift.', pos);
         hint.bias = bias;
       }
     }
@@ -512,7 +663,7 @@ function attachments(rows, tokens) {
     const hint = row.relation;
     if (i && !hint.target && !rows.slice(0, i).some(r => r.relation.target === row)) {
       const prior = rows[i - 1];
-      hint.target = prior.relation.sides ? prior.relation.target : prior;
+      hint.target = prior.relation.sides || hint.parallel ? prior.relation.target : prior;
     }
   }
   // Size a free row against a box above or below it. For example a top
@@ -598,7 +749,7 @@ function faceRow(anchor, side, axis, freeWidth) {
   if (!anchor) refuse('Name a support for a mounted row.');
   // The side wall of a cylinder has just one straight contact line.
   if (anchor.row || !['box', 'cylinder'].includes(anchor.shape) ||
-      (anchor.shape === 'cylinder' && !['face', 'y'].includes(axis))) {
+      (anchor.shape === 'cylinder' && faceAxis[side] !== 'y' && !['face', 'y'].includes(axis))) {
     if (axis !== 'face') refuse('Mount this row on one box or use a vertical row on one cylinder.');
     return;
   }
@@ -648,8 +799,8 @@ function arrange(rows, hints, height, original = []) {
     const old = anchor && original[i]?.place?.part === anchor.id && original[i].place.side === side ? original[i] : undefined;
     const freeWidth = extents[hints[i].proportion][0] * (2 * count - 1);
     const axis = faceRow(anchor, side, row.relation?.axis ?? old?.row?.axis, freeWidth);
-    const targetSize = axis ? anchor.size['xyz'.indexOf(axis)] :
-      side === 'above' || side === 'below' ? widths[target] : undefined;
+    const targetSize = axis === 'z' && anchor.shape === 'cylinder' ? 2 * anchor.size[0] :
+      axis ? anchor.size['xyz'.indexOf(axis)] : side === 'above' || side === 'below' ? widths[target] : undefined;
     const { dims: size, width, span, gap } = sizeOf(shape, hints[i].proportion, count, targetSize, axis);
     widths.push(span);
     const part = { id, shape, color, size: size.map(rounded) };
@@ -661,6 +812,12 @@ function arrange(rows, hints, height, original = []) {
       const align = old?.place.align?.[0];
       shifts[i] = ['front', 'back'].includes(side) ?
         row.relation?.bias ?? (align && (align < 0 ? 'left' : 'right')) : bias;
+      if (shifts[i] && (row.relation?.edge || Math.abs(align) === 1)) {
+        if (anchor.shape !== 'box' || anchor.row || width >= anchor.size[0]) {
+          refuse('Use one wider box as the support for an edge placement.');
+        }
+        part.place = { part: anchor.id, side, align: [shifts[i] === 'left' ? -1 : 1, 0, 0] };
+      }
     }
     parts.push(part);
   }
@@ -698,6 +855,7 @@ export function draftModel(brief) {
 export function readBrief(brief) {
   const tokens = partsTokens(brief);
   const input = inventoryOf(tokens);
+  checkDetails(input, tokens);
   const height = heightRange(tokens);
   const goal = height ? rounded((height[0] + height[1]) / 2) : 1;
   const { ordered: rows, hints } = attachments(input, tokens);
