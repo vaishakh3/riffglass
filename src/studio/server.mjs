@@ -9,7 +9,7 @@ import { projectService, sourcePath } from '../mcp/project-service.mjs';
 import { inspectionWorker } from '../mcp/inspection-worker.mjs';
 import { projectJobs } from '../mcp/jobs.mjs';
 import { hash, json, version } from '../project.mjs';
-import { briefSource, studioMonitor } from './monitor.mjs';
+import { briefSource, previewOrSaveBrief, studioMonitor } from './monitor.mjs';
 import { studioDrafts } from './drafts.mjs';
 import { audioRate } from '../media-format.mjs';
 import { controlInput, controlPreviewInput, editInput, estimateInput, inspectionInput, jobInput, jobId, listInput, cameraInput, filmPreviewInput, previewInput, sourceInput, targetInput, waveformInput } from '../workspace-input.mjs';
@@ -44,7 +44,10 @@ const sheetInput = inspectionInput.extend({
 const reviewedEdit = editInput.extend({
   expectedSha256: revision, target: targetInput.shape.target, previewFingerprint: revision,
 });
-const briefInput = sourceInput.extend({ text: z.string().max(8192), expectedSha256: revision });
+const briefInput = sourceInput.extend({
+  text: z.string().max(8192), expectedSha256: revision,
+  repaints: z.array(z.string().min(1).max(8192)).min(1).max(12).optional(),
+});
 const audioInput = targetInput.extend({
   fingerprint: revision, start: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER - audioRate * 2),
   count: z.number().int().min(1).max(audioRate * 2),
@@ -53,6 +56,7 @@ const audioInput = targetInput.extend({
 function diagnostic(error) {
   if (typeof error?.code === 'string' && /^RG\d+$/.test(error.code)) {
     return { code: error.code, message: error.message, location: error.location, notes: error.notes ?? [],
+      ...(Number.isInteger(error.context?.repaint) && { repaint: error.context.repaint }),
       ...(error.code === 'RG448' && error.context?.start && { span: [Number(error.context.start), Number(error.context.end)] }) };
   }
   return { code: 'RG499', message: 'The local Studio operation failed.', notes: [] };
@@ -143,6 +147,9 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
   const historyKey = randomBytes(32);
   const modelToken = (path, before, after) => createHmac('sha256', historyKey)
     .update(JSON.stringify([path, ...[before, after].sort()])).digest('hex');
+  const readBrief = monitor.read('briefPreview');
+  const repaintToken = ({ path, expectedSha256, text, repaints }, sha256, fingerprint) => createHmac('sha256', historyKey)
+    .update(JSON.stringify(['repaint', path, expectedSha256, text, repaints, sha256, fingerprint])).digest('hex');
   // Replacing the entry can make other modules and their controls disappear.
   // Check for drafts from other tabs under the job lease, including on Undo.
   const modelEdit = (input, save) => {
@@ -191,13 +198,22 @@ export async function serveStudio(directory, { port = 0, allowWrite = false, all
     ['edit_preview', [editInput, editing(project.edit, false)]],
     ['edit_apply', [editInput, editing(project.edit, true)]],
     ['sheet_apply', [reviewedEdit, editing(({ apply, ...input }) => project.patch({ ...input, mode: 'file' }, apply).details, true)]],
-    ['brief_preview', [briefInput.extend({ frame: previewInput.shape.frame.max(47) }), monitor.read('briefPreview')]],
-    ['brief_apply', [briefInput.extend({ previewFingerprint: revision, draftSha256: revision }),
-      editing(({ apply, draftSha256, ...input }) => modelEdit(input, () => {
-        if (hash(briefSource(input.text).source) !== draftSha256) {
+    ['brief_preview', [briefInput.extend({ frame: previewInput.shape.frame.max(47) }), async (input, response) => {
+      const draft = await readBrief(input, response);
+      if (input.repaints) draft.repaintToken = repaintToken(input, draft.sha256, draft.fingerprint);
+      return draft;
+    }]],
+    ['brief_apply', [briefInput.extend({ previewFingerprint: revision, draftSha256: revision, repaintToken: revision.optional() }),
+      editing(({ apply, draftSha256, repaintToken: reviewed, ...input }) => modelEdit(input, () => {
+        if (input.repaints ? !reviewed || !timingSafeEqual(Buffer.from(reviewed),
+          Buffer.from(repaintToken(input, draftSha256, input.previewFingerprint))) : reviewed) {
+          throw new Diagnostic('RG426', 'Review the current color changes before replacing the entry.');
+        }
+        const draft = briefSource(input.text, input.repaints);
+        if (hash(draft.source) !== draftSha256) {
           throw new Diagnostic('RG426', 'The generated source changed. Preview this draft again.');
         }
-        const { details } = project.patch({ ...input, mode: 'brief', target: 'Film' }, apply);
+        const { details } = previewOrSaveBrief(project, input, draft, apply);
         return { ...details, historyToken: modelToken(input.path, details.previousSha256, details.sha256) };
       }), true)]],
     ['brief_history', [editInput.extend({ expectedSha256: revision, historyToken: revision }),

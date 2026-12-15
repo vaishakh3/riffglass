@@ -9,6 +9,8 @@ export function modelDraft({ api, blocked, saved }) {
   const palette = get('palette');
   const source = get('source');
   const download = get('download');
+  const planLink = get('plan');
+  const paint = get('paint');
   const confirm = get('confirm');
   const apply = get('apply');
   let entry, request, timer, preview, span, saving = false;
@@ -16,9 +18,11 @@ export function modelDraft({ api, blocked, saved }) {
   function clearMedia() {
     if (image.src) URL.revokeObjectURL(image.src);
     if (download.href) URL.revokeObjectURL(download.href);
+    if (planLink.href) URL.revokeObjectURL(planLink.href);
     image.removeAttribute('src');
     download.removeAttribute('href');
-    download.hidden = image.hidden = true;
+    planLink.removeAttribute('href');
+    planLink.hidden = download.hidden = image.hidden = true;
     source.value = '';
   }
 
@@ -32,39 +36,79 @@ export function modelDraft({ api, blocked, saved }) {
   }
 
   function issue(problem) {
-    span = problem?.span;
+    const repaint = Number.isInteger(problem?.repaint);
+    span = problem?.span && (!repaint || problem.repaint === kept.length) ? [repaint ? paint : text, ...problem.span] : undefined;
     get('find').hidden = !span;
-    text.setAttribute('aria-invalid', String(problem?.code === 'RG448'));
+    get('find').textContent = repaint ? 'Show in color request' : 'Show in parts list';
+    text.setAttribute('aria-invalid', String(!repaint && problem?.code === 'RG448'));
+    paint.setAttribute('aria-invalid', String(repaint));
     get('error').textContent = problem ? [problem.code, problem.message].filter(Boolean).join(' · ') : '';
   }
 
-  function swatches(inventory) {
-    if (palette.childElementCount) return;
-    const groups = new Map();
-    for (const { id, color, count, swatch } of inventory) {
-      if (!groups.has(swatch)) groups.set(swatch, { color, labels: [] });
-      groups.get(swatch).labels.push((count > 1 ? count + ' × ' : '') + id.replaceAll('_', ' '));
+  const kept = [];
+  const commands = () => paint.value.trim() ? [...kept, paint.value] : [...kept];
+  let swatchId;
+  const colors = new Map();
+
+  get('keep').title = 'Keep this color in the draft and repaint another group';
+
+  function repaintControls(changes = []) {
+    const pending = Boolean(paint.value.trim());
+    const active = pending || kept.length > 0;
+    get('undo').hidden = !active;
+    get('keep').hidden = !pending;
+    get('keep').disabled = saving || !preview || kept.length >= 11;
+    get('guidance').textContent = !active ? '' : kept.length >= 11 && pending ?
+      '12 changes reached. Undo a color before adding another.' :
+      'These colors override the parts list. Editing the list clears them.' + (pending ? ' Keep the change to edit another group.' : '');
+    get('changes').replaceChildren(...changes.map(({ id, before, after }) => {
+      const row = document.createElement('li');
+      row.textContent = id + ' · ' + before + ' → ' + after;
+      return row;
+    }));
+    // While typing, never let a swatch overwrite a pending instruction.
+    // Its own picker can continue dragging without losing focus.
+    for (const [id, field] of colors) field.disabled = saving || (pending && id !== swatchId);
+  }
+
+  function swatches({ inventory, plan, changes }) {
+    const shared = new Set();
+    const seen = new Set();
+    for (const { swatch } of inventory) {
+      if (seen.has(swatch)) shared.add(swatch);
+      seen.add(swatch);
     }
-    for (const [offset, { color, labels }] of groups) {
-      const label = document.createElement('label');
-      const input = document.createElement('input');
-      input.type = 'color';
-      input.value = color;
-      label.append(input, labels.join(' + '));
-      palette.append(label);
-      input.addEventListener('input', () => {
-        text.setRangeText(input.value, offset, offset + 7, 'preserve');
-        schedule(150, true);
-      });
+    for (const { id, count, swatch } of inventory) {
+      if (!colors.has(id)) {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'color';
+        label.append(input, (count > 1 ? count + ' × ' : '') + id);
+        palette.append(label);
+        colors.set(id, input);
+        input.addEventListener('input', () => {
+          if (shared.has(swatch) || kept.length || paint.value.trim()) {
+            swatchId = id;
+            paint.value = 'Repaint id ' + id + ' ' + input.value;
+          } else text.setRangeText(input.value, swatch, swatch + 7, 'preserve');
+          schedule(150, true);
+        });
+      }
+      colors.get(id).value = plan.parts.find(part => part.id === id).color;
     }
+    repaintControls(changes);
   }
 
   async function draw() {
     const controller = request = new AbortController();
     const { signal } = controller;
-    const input = { ...entry, text: text.value };
+    const repaints = commands();
+    const input = { ...entry, text: text.value, ...(repaints.length && { repaints }) };
     const frame = Number(angle.value);
     try {
+      if (new TextEncoder().encode(repaints.join('')).length > 8192) {
+        throw { code: 'RG448', repaint: kept.length, message: 'Keep all color requests within 8,192 UTF-8 bytes.' };
+      }
       const draft = await api('brief_preview', { ...input, frame }, signal);
       if (signal.aborted || !dialog.open) return;
       const bytes = Uint8Array.from(atob(draft.png), c => c.charCodeAt(0));
@@ -83,17 +127,21 @@ export function modelDraft({ api, blocked, saved }) {
         (placements ? ' · Placed above by default for ' + placements + (placements === 1 ? ' group' : ' groups') : '');
       angle.disabled = false;
       angle.max = draft.frames - 1;
-      swatches(draft.inventory);
       source.value = draft.source;
       download.href = URL.createObjectURL(new Blob([draft.source], { type: 'text/plain;charset=utf-8' }));
-      download.hidden = false;
-      preview = { ...input, previewFingerprint: draft.fingerprint, draftSha256: draft.sha256 };
+      planLink.href = URL.createObjectURL(new Blob([JSON.stringify(draft.plan, null, 2) + '\n'], { type: 'application/json' }));
+      planLink.hidden = download.hidden = false;
+      preview = { ...input, previewFingerprint: draft.fingerprint, draftSha256: draft.sha256,
+        ...(draft.repaintToken && { repaintToken: draft.repaintToken }) };
+      swatches(draft);
+      palette.hidden = false;
       review();
     } catch (problem) {
       if (signal.aborted || !dialog.open) return;
       clearMedia();
       get('loading').textContent = 'No preview';
       angle.disabled = true;
+      palette.hidden = true;
       issue(problem);
     }
   }
@@ -108,9 +156,13 @@ export function modelDraft({ api, blocked, saved }) {
     if (!seeking) {
       clearMedia();
       angle.disabled = true;
-      if (!keepColors) palette.replaceChildren();
+      if (!keepColors) {
+        colors.clear();
+        palette.replaceChildren();
+      }
       get('summary').textContent = '';
-    }
+      repaintControls();
+    } else get('keep').disabled = true;
     get('frame').textContent = 'Frame ' + angle.value;
     angle.setAttribute('aria-valuetext', 'Frame ' + angle.value);
     get('loading').hidden = false;
@@ -120,9 +172,12 @@ export function modelDraft({ api, blocked, saved }) {
 
   async function replace() {
     review();
-    if (apply.disabled || preview.text !== text.value) return;
+    if (apply.disabled || preview.text !== text.value ||
+        JSON.stringify(preview.repaints ?? []) !== JSON.stringify(commands())) return;
     saving = true;
-    for (const field of [text, angle, get('reset'), get('close'), ...palette.querySelectorAll('input')]) field.disabled = true;
+    const fields = [text, paint, angle, get('reset'), get('close'), get('keep'), get('undo'), ...colors.values()];
+    const enabled = fields.filter(field => !field.disabled);
+    for (const field of enabled) field.disabled = true;
     review();
     try {
       const file = await api('source', { path: entry.path });
@@ -140,22 +195,52 @@ export function modelDraft({ api, blocked, saved }) {
       issue(problem);
     } finally {
       saving = false;
-      for (const field of [text, angle, get('reset'), get('close'), ...palette.querySelectorAll('input')]) field.disabled = false;
+      for (const field of enabled) field.disabled = false;
       review();
     }
   }
 
-  text.addEventListener('input', () => schedule(320));
+  function resetColors() {
+    kept.length = 0;
+    paint.value = '';
+    swatchId = undefined;
+  }
+
+  text.addEventListener('input', () => {
+    resetColors();
+    schedule(320);
+  });
+  paint.addEventListener('input', () => {
+    swatchId = undefined;
+    schedule(320, true);
+  });
+  get('keep').addEventListener('click', () => {
+    if (!preview || !paint.value.trim() || kept.length >= 11) return;
+    kept.push(paint.value);
+    paint.value = '';
+    swatchId = undefined;
+    paint.focus();
+    schedule(0, true);
+  });
+  get('undo').addEventListener('click', () => {
+    if (!paint.value.trim()) kept.pop();
+    paint.value = '';
+    swatchId = undefined;
+    paint.focus();
+    schedule();
+  });
   angle.addEventListener('input', () => schedule(70, true, true));
   get('reset').addEventListener('click', () => {
+    resetColors();
     text.value = text.defaultValue;
     angle.value = angle.defaultValue;
     text.focus();
     schedule();
   });
   get('find').addEventListener('click', () => {
-    text.focus();
-    text.setSelectionRange(...span);
+    const [field, start, end] = span;
+    field.focus();
+    field.setSelectionRange(start, end);
   });
   confirm.addEventListener('change', review);
   apply.addEventListener('click', replace);
@@ -166,6 +251,7 @@ export function modelDraft({ api, blocked, saved }) {
     clearTimeout(timer);
     request?.abort();
     clearMedia();
+    colors.clear();
     palette.replaceChildren();
     if (!saving) document.getElementById('open-model-draft').focus({ preventScroll: true });
   });

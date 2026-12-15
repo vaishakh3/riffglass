@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { draftModel } from '../src/brief.mjs';
 import { composeModel } from '../src/model-plan.mjs';
+import { repaintModel } from '../src/repaint.mjs';
 import { hash } from '../src/project.mjs';
 import { serveStudio } from '../src/studio/server.mjs';
 import { initializeProject } from '../src/templates.mjs';
@@ -120,6 +121,71 @@ test('Studio blocks malformed, stale, unreviewed and non-entry drafts, then save
   await call('brief_history', revert);
   assert.equal(disk(), original);
 });
+
+const panel = 'A #314562 box panel. Two #ff9836 spheres lamps on the front and back of the panel.';
+const front = 'Repaint the front lamp (+Z) #55bbff. Keep the rear lamp #ff9836.';
+const rear = 'Paint id lamps_back #cf8857.';
+
+test('Studio rebuilds split-pair colors, rejects stale chains and saves only an exact reviewed plan', studio, async t => {
+  const { call, base, disk } = await setup(t, true);
+  const input = { ...base, text: panel };
+  const preview = options => call('brief_preview', { ...input, frame: 0, ...options });
+  const originalDraft = await preview({});
+  const one = await preview({ repaints: [front] });
+  const two = await preview({ repaints: [front, rear], frame: 19 });
+  const after = repaintModel(draftModel(panel).plan, front);
+  assert.deepEqual(one.plan, after.plan);
+  assert.deepEqual(one.changes, [{ id: 'lamps_front', before: '#ff9836', after: '#55bbff' }]);
+  assert.equal(one.inventory[1].swatch, one.inventory[2].swatch);
+  assert.equal(one.source, composeModel(after.plan));
+  assert.notEqual(one.png, originalDraft.png);
+  assert.deepEqual(two.plan, repaintModel(after.plan, rear).plan);
+  assert.equal(two.source, composeModel(two.plan));
+  assert.equal(two.picture.frame, 19);
+  const save = { ...input, repaints: [front], repaintToken: one.repaintToken, previewFingerprint: one.fingerprint, draftSha256: one.sha256 };
+  for (const changes of [{ repaintToken: undefined }, { repaintToken: '0'.repeat(64) }, { text: panel + ' ' },
+    { repaints: [front + ' '] }, { repaints: [front, rear] }, { previewFingerprint: two.fingerprint },
+    { draftSha256: two.sha256 }, { repaints: undefined }]) {
+    await call('brief_apply', { ...save, ...changes }, 'RG426');
+  }
+  const bad = await call('brief_preview', { ...input, frame: 0, repaints: [front, 'Paint id lamps_back #abc'] }, 'RG448');
+  assert.equal(bad.repaint, 1);
+  assert.deepEqual(bad.span, [20, 24]);
+  await call('brief_preview', { ...input, frame: 0, repaints: ['Repaint the lamps #deadbe.'] }, 'RG448');
+  await call('brief_preview', { ...input, frame: 0, repaints: [front, rear.padEnd(8192)] }, 'RG448');
+  await call('brief_preview', { ...input, frame: 0, repaints: Array(13).fill('x') }, 'RG420');
+  await call('brief_preview', { ...input, frame: 0, plan: after.plan }, 'RG420');
+  await call('brief_apply', { ...save, plan: originalDraft.plan }, 'RG420');
+  const other = await call('source', { path: 'paint.rg' });
+  await call('brief_preview', { ...input, path: other.path, expectedSha256: other.sha256, frame: 0, repaints: [front] }, 'RG447');
+  assert.equal(disk(), original);
+  const saved = await call('brief_apply', save);
+  assert.equal(saved.sha256, one.sha256);
+  assert.equal(disk(), one.source);
+  assert.equal((await call('inspect', { target: 'Film' })).fingerprint, one.fingerprint);
+  await call('brief_apply', save, 'RG411');
+  await call('brief_history', { path: base.path, text: original, expectedSha256: saved.sha256, historyToken: saved.historyToken });
+  assert.equal(disk(), original);
+});
+
+// Simulate completed network traffic whose decoding outlives cancellation.
+async function holdPreview(page, match) {
+  await page.evaluate(match => {
+    const fetch = window.fetch;
+    window.fetch = async (url, options) => {
+      const { action, input } = JSON.parse(options.body);
+      const response = await fetch(url, options);
+      if (action === 'brief_preview' && (!match.text || input.text === match.text) &&
+          (!match.repaint || input.repaints?.at(-1) === match.repaint)) {
+        const payload = await response.json();
+        window.fetch = fetch;
+        await new Promise(resolve => { window.releaseDraft = resolve; });
+        return Response.json(payload);
+      }
+      return response;
+    };
+  }, match);
+}
 
 async function workshop(t, writable, viewport) {
   const { chromium } = await import('playwright');
@@ -268,6 +334,112 @@ test('Studio keeps a mobile read-only draft local with keyboard review, diagnost
   assert.equal(disk(), original);
 });
 
+test('Studio edits opposite faces independently, reviews, scrubs and restores the original entry', browser, async t => {
+  const { page, dialog, list, picture, apply, disk, open, fits } = await workshop(t, true, { width: 1280, height: 900 });
+  await open();
+  await list.fill(panel);
+  await picture.waitFor();
+  const request = dialog.getByLabel('Repaint one group');
+  const diff = dialog.getByRole('list', { name: 'Color changes' });
+  const check = dialog.getByRole('checkbox');
+  const source = dialog.locator('#brief-source');
+  const a = dialog.getByLabel('lamps_front', { exact: true }), b = dialog.getByLabel('lamps_back', { exact: true });
+  assert.equal(await a.inputValue(), '#ff9836');
+  assert.equal(await b.inputValue(), '#ff9836');
+  await check.check();
+  await holdPreview(page, { repaint: rear });
+  await request.fill(rear);
+  await page.waitForFunction(() => window.releaseDraft);
+  assert.ok(await apply.isDisabled());
+  await request.fill(front);
+  await picture.waitFor();
+  await diff.getByText('lamps_front · #ff9836 → #55bbff').waitFor();
+  await page.evaluate(() => window.releaseDraft());
+  assert.equal(await source.inputValue(), composeModel(repaintModel(draftModel(panel).plan, front).plan));
+  assert.equal(await list.inputValue(), panel);
+  assert.equal(await check.isChecked(), false);
+  assert.equal(await a.inputValue(), '#55bbff');
+  assert.equal(await b.inputValue(), '#ff9836');
+  await fits();
+  const keep = dialog.getByRole('button', { name: 'Keep change' });
+  await keep.click();
+  await picture.waitFor();
+  assert.equal(await request.inputValue(), '');
+  await b.fill('#cf8857');
+  await picture.waitFor();
+  assert.match(await request.inputValue(), /id lamps_back/);
+  assert.equal(await list.inputValue(), panel);
+  await diff.getByText('lamps_back · #ff9836 → #cf8857').waitFor();
+  const plan = repaintModel(repaintModel(draftModel(panel).plan, front).plan, rear).plan;
+  const final = composeModel(plan);
+  assert.equal(await source.inputValue(), final);
+  await check.check();
+  const slider = dialog.getByRole('slider', { name: 'Turntable' });
+  await slider.press('End');
+  await dialog.getByAltText(/frame 47/).waitFor();
+  assert.equal(await check.isChecked(), false);
+  assert.equal(await source.inputValue(), final);
+  assert.equal(await a.inputValue(), '#55bbff');
+  assert.equal(await b.inputValue(), '#cf8857');
+  for (const [name, expected] of [['Plan JSON', plan], ['Download .rg', final]]) {
+    const pending = page.waitForEvent('download');
+    await dialog.getByRole('link', { name }).click();
+    const file = readFileSync(await (await pending).path(), 'utf8');
+    assert.deepEqual(name === 'Plan JSON' ? JSON.parse(file) : file, expected);
+  }
+  assert.equal(disk(), original);
+  await check.check();
+  await apply.click();
+  await page.getByAltText('Film, frame 47').waitFor();
+  assert.equal(disk(), final);
+  assert.equal(await page.locator('#editor').inputValue(), final);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByAltText('Block, initial view').waitFor();
+  assert.equal(disk(), original);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await page.getByAltText('Film, frame 0').waitFor();
+  assert.equal(disk(), final);
+});
+
+test('Studio keeps read-only color errors with their request and repairs the model without editing base text', browser, async t => {
+  const { page, dialog, list, picture, apply, disk, open, escape, fits } = await workshop(t, false, { width: 375, height: 754 });
+  await open();
+  await list.fill(panel);
+  await picture.waitFor();
+  const request = dialog.getByLabel('Repaint one group');
+  await request.fill('é'.repeat(4097));
+  await dialog.getByRole('alert').filter({ hasText: /8,192 UTF-8/ }).waitFor();
+  assert.ok(await picture.isHidden());
+  await request.fill('Paint id lamps_back #abc');
+  await dialog.getByRole('alert').filter({ hasText: /RG448/ }).waitFor();
+  assert.equal(await picture.isVisible(), false);
+  assert.equal(await dialog.locator('#brief-plan').isVisible(), false);
+  assert.equal(await list.getAttribute('aria-invalid'), 'false');
+  await dialog.getByRole('button', { name: 'Show in color request' }).click();
+  assert.equal(await request.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd)), '#abc');
+  await request.fill(front);
+  await picture.waitFor();
+  assert.ok(await apply.isHidden());
+  assert.ok(await dialog.getByLabel('lamps_front', { exact: true }).isDisabled());
+  await fits();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await fits();
+  await dialog.getByRole('button', { name: 'Undo color' }).click();
+  await picture.waitFor();
+  assert.equal(await list.inputValue(), panel);
+  assert.equal(await request.inputValue(), '');
+  assert.equal(await dialog.locator('#brief-source').inputValue(), generated(panel));
+  await dialog.getByLabel('lamps_front', { exact: true }).fill('#998877');
+  await picture.waitFor();
+  await list.fill(parts);
+  await picture.waitFor();
+  assert.equal(await request.inputValue(), '');
+  assert.equal(await dialog.getByRole('list', { name: 'Color changes' }).textContent(), '');
+  assert.equal(await dialog.locator('#brief-source').inputValue(), generated(parts));
+  await escape();
+  assert.equal(disk(), original);
+});
+
 test('Studio blocks replacements during local edits, clears stale previews and preserves a newer entry', browser, async t => {
   const { page, dialog, list, picture, apply, disk, file, open, escape } = await workshop(t, true, { width: 1000, height: 700 });
   await page.getByRole('tab', { name: 'Source' }).click();
@@ -283,22 +455,7 @@ test('Studio blocks replacements during local edits, clears stale previews and p
   await editor.fill(clean);
   await cleared;
   await open();
-  // A completed HTTP response can outlive cancellation while the client
-  // decodes it. Release the old answer after a different preview is visible.
-  await page.evaluate(brief => {
-    const fetch = window.fetch;
-    window.fetch = async (url, options) => {
-      const { action, input } = JSON.parse(options.body);
-      const response = await fetch(url, options);
-      if (action === 'brief_preview' && input.text === brief) {
-        const payload = await response.json();
-        window.fetch = fetch;
-        await new Promise(resolve => { window.releaseDraft = resolve; });
-        return Response.json(payload);
-      }
-      return response;
-    };
-  }, parts);
+  await holdPreview(page, { text: parts });
   await list.fill(parts);
   await page.waitForFunction(() => window.releaseDraft);
   await escape();

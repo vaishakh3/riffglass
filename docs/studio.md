@@ -29,10 +29,16 @@ Choose **Draft model** in the project navigator. Studio starts with a small benc
 
 ![Studio’s parts list for a coral bench with two teal legs and a gold ball, alongside the rendered turntable, frame slider, color swatches and entry replacement checkbox](https://raw.githubusercontent.com/vaishakh3/riffglass/main/docs/media/studio-draft.png)
 
-- Click a swatch to change the corresponding hex value. Drag **Turntable** or use the arrow keys to see another frame. Open **Generated source** to review the complete program. **Download .rg** saves a copy without changing the project. **Esc** closes the draft. The parts list stays in this tab until you reload.
+- Click a swatch to change a color. Drag **Turntable** or use the arrow keys to see another frame. Open **Generated source** to review the complete program. **Plan JSON** and **Download .rg** save the current plan and source without changing the project. **Esc** closes the draft. The parts list and its colors stay in this tab until you reload.
 - Start with a short English list of 1–24 boxes, cylinders, cones, spheres or tori, including repeats. Give each group a count and a `#RRGGBB` color. Name earlier parts for placement. Specify an overall height in m, cm or mm. Studio uses the local `riffglass draft` parser. It suggests proportions and placement, defaults to 1 m tall and makes a two-second turntable. Check the picture before saving. [Brief syntax and limits](mcp.md#draft-a-model-from-a-parts-list)
 - **Replace file** replaces the **entire entry module** with the generated `Model` and `Film`. For a separate project, run `riffglass init bench --template asset` and open Studio there. Saving requires `--allow-write`, a project that compiles, no pending source or control edits, and the confirmation checkbox. Studio rechecks the original revision, generated source and reviewed Film before writing. Other files stay on disk even when the new entry no longer imports them.
 - Studio opens **Split** at the reviewed frame. Edit the program or use **Controls** to adjust the colors, camera elevation, framing and duration. **Undo** and **Redo** in Controls can restore the full entry in the same tab while the saved revision matches. Use **Delivery** with jobs enabled to export.
+
+#### Repaint one group
+
+In **Parts list**, try `A #314562 box panel. Two #ff9836 spheres lamps on the front and back of the panel.` Then enter `Repaint the front lamp (+Z) #55bbff. Keep the rear lamp #ff9836.` in **Repaint one group**. The preview identifies `lamps_front` and shows the old and new colors. Scrub half a turn to see the orange rear lamp. Use **Keep change** before editing another group, or **Undo color** to remove the last request. Both downloads include the current preview.
+
+A swatch with its own hex value edits the list directly. Opposite faces and reused colors have separate controls even when they share a word in the list. Their swatches fill in an exact-ID request. Each request overrides one group while the original text stays visible. Editing the parts list clears the overrides. All copies in a row still share a control. Try `Repaint id lamps_back #34b677` when a name is ambiguous. The [offline repaint parser](javascript-api.md#repaint-one-group) accepts one change at a time. Studio allows 12 changes totaling up to 8,192 UTF-8 bytes. **Keep change** only keeps the color in the draft. Saving the entry still requires confirmation.
 
 ### Review a contact sheet
 

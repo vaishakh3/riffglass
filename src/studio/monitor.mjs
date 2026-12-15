@@ -5,10 +5,38 @@ import { Diagnostic } from '../diagnostic.mjs';
 import { projectService } from '../mcp/project-service.mjs';
 import { draftModel } from '../brief.mjs';
 import { composeModel } from '../model-plan.mjs';
+import { repaintModel } from '../repaint.mjs';
+import { parseJson } from '../project.mjs';
 
-export function briefSource(text) {
-  const { inventory, plan, height } = draftModel(text);
-  return { source: composeModel(plan), inventory, height: plan.height, defaultHeight: !height };
+// Always reconstruct the draft from its original description. A color
+// change is addressed by group, even when two groups share a text span.
+export function briefSource(text, repaints = []) {
+  const { inventory, plan: base, height } = draftModel(text);
+  const changes = [];
+  let plan = base, bytes = 0;
+  for (const [index, request] of repaints.entries()) {
+    try {
+      bytes += Buffer.byteLength(request);
+      if (bytes > 8192) throw new Diagnostic('RG448', 'Keep all color requests within 8,192 UTF-8 bytes.');
+      const { plan: next, ...change } = repaintModel(plan, request);
+      changes.push(change);
+      plan = next;
+    } catch (error) {
+      if (error instanceof Diagnostic) error.context = { ...error.context, repaint: index };
+      throw error;
+    }
+  }
+  return { source: composeModel(plan), inventory, plan, changes, height: plan.height, defaultHeight: !height };
+}
+
+export function previewOrSaveBrief(project, { text, repaints, ...options }, draft, apply = false) {
+  if (!repaints) return project.patch({ ...options, text, mode: 'brief', target: 'Film' }, apply);
+  // The generic plan API also supports imported modules. Studio only
+  // replaces the entry, so enforce the same constraint for this overlay.
+  if (parseJson(project.readManifest(), 'riffglass.json').entry !== options.path) {
+    throw new Diagnostic('RG447', 'Draft a model in the project entry module.');
+  }
+  return project.patch({ ...options, text: JSON.stringify(draft.plan), mode: 'plan', target: 'Film' }, apply);
 }
 
 if (workerData?.kind === 'riffglass.monitor') {
@@ -18,8 +46,8 @@ if (workerData?.kind === 'riffglass.monitor') {
     ['motion', project.motion], ['camera', project.camera], ['renderEstimate', project.renderEstimate],
     ['waveform', project.waveform], ['audioPreview', project.audioPreview],
     ['briefPreview', options => {
-      const { details, bytes } = project.patch({ ...options, mode: 'brief', target: 'Film' });
-      const draft = briefSource(options.text);
+      const draft = briefSource(options.text, options.repaints);
+      const { details, bytes } = previewOrSaveBrief(project, options, draft);
       if (project.source(options.path).sha256 !== options.expectedSha256) {
         throw new Diagnostic('RG411', 'The entry changed while drawing this draft. Reload the project.');
       }

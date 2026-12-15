@@ -339,9 +339,19 @@
       </div>
       <textarea id="brief-text" aria-describedby="brief-hint brief-error" rows="5" maxlength="8192" spellcheck="false" autofocus>A wide box bench (#ef825d). Two narrow cylinders (#42b8b2) below it. A medium sphere (#ffd065) above the bench, shifted left. Overall height 45 cm.</textarea>
       <p id="brief-hint">Give each box, cylinder, cone, sphere or torus a #RRGGBB color. Count repeated pieces. Use up to 24 pieces in all.</p>
+      <div id="brief-palette" role="group" aria-label="Part colors"></div>
+      <div class="brief-row">
+        <label for="brief-paint">Repaint one group</label>
+        <button type="button" id="brief-undo" class="plain-button" hidden>Undo color</button>
+      </div>
+      <div class="brief-request">
+        <textarea id="brief-paint" rows="2" placeholder="Paint the sphere #55bbff" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="brief-guidance brief-error"></textarea>
+        <button type="button" id="brief-keep" hidden>Keep change</button>
+      </div>
+      <p id="brief-guidance"></p>
+      <ul id="brief-changes" aria-label="Color changes" aria-live="polite"></ul>
       <p id="brief-error" role="alert"></p>
       <button type="button" id="brief-find" hidden>Show in parts list</button>
-      <div id="brief-palette" role="group" aria-label="Part colors"></div>
     </div>
     <div>
       <div class="brief-row">
@@ -360,7 +370,10 @@
       <summary>Generated source</summary>
       <textarea id="brief-source" aria-label="Generated source" readonly rows="10" wrap="off" spellcheck="false"></textarea>
     </details>
-    <a id="brief-download" download="model.rg" hidden>Download .rg</a>
+    <div class="brief-downloads">
+      <a id="brief-plan" download="model.json" hidden>Plan JSON</a>
+      <a id="brief-download" download="model.rg" hidden>Download .rg</a>
+    </div>
   </div>
   <div class="review-actions">
     <div>

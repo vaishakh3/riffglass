@@ -326,26 +326,38 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 #brief-reset {min-height:28px; padding:4px 7px}
 #model-draft textarea {width:100%; display:block; padding:9px 11px; background:var(--code); resize:vertical; border:1px solid var(--edge); border-radius:4px}
 #brief-text {line-height:1.5; min-height:94px}
-#brief-text[aria-invalid="true"] {border-color:var(--warn)}
-#brief-hint,#brief-summary {font-size:12px; color:var(--muted)}
+#model-draft [aria-invalid="true"] {border-color:var(--warn)}
+#brief-guidance,#brief-hint,#brief-summary {font-size:12px; color:var(--muted)}
 #brief-hint {margin:9px 0 5px}
 #brief-summary {text-align:center}
+#brief-guidance:not(:empty),#brief-changes:not(:empty) {margin-top:6px}
+#brief-changes {font:11px/1.65 var(--mono); color:var(--audio); overflow-wrap:anywhere}
+#brief-changes li::before {content:"• "; color:var(--faint)}
+#brief-undo {padding:3px 6px; min-height:28px}
+.brief-request {display:flex; gap:8px; align-items:center}
+#model-draft #brief-paint {min-width:0; padding:7px 9px; min-height:37px; max-height:132px; font-size:13px; field-sizing:content}
+#brief-paint::placeholder {color:var(--faint)}
+#brief-keep {flex:none; padding:5px 9px}
 #brief-error {overflow-wrap:anywhere; color:var(--warn); font-size:12px}
 #brief-error:not(:empty) {margin-top:12px}
 #brief-find {margin-top:6px}
 #brief-palette {display:flex; flex-wrap:wrap; gap:6px; margin-top:12px}
 #brief-palette label {display:flex; align-items:center; gap:6px; padding:3px 8px 3px 3px; font-size:12px; overflow-wrap:anywhere; background:var(--raised); border-radius:4px; cursor:pointer}
+#brief-palette label:has(:disabled) {cursor:default; color:var(--faint); background:var(--base)}
+#brief-palette input:disabled {opacity:1; cursor:default}
 #brief-palette input {margin:0; background:transparent; border:none; width:28px; height:28px; padding:0; flex:none; cursor:pointer}
 .color-control input::-webkit-color-swatch-wrapper,#brief-palette input::-webkit-color-swatch-wrapper {padding:2px}
 .color-control input::-webkit-color-swatch,#brief-palette input::-webkit-color-swatch {border-radius:3px; border:1px solid #fff4}
+#brief-palette:not(:empty) {margin-bottom:6px}
 #brief-stage {position:relative; display:grid; place-items:center; aspect-ratio:16/9; background:var(--stage); border-radius:4px; overflow:hidden}
 #brief-picture {position:absolute; width:100%; height:100%; object-fit:contain}
 #brief-loading {position:relative; color:var(--muted); background:var(--stage); padding:4px 8px; border-radius:4px; font-size:12px}
 #brief-angle {width:100%; height:25px; margin:6px 0 2px; accent-color:var(--signal)}
 .brief-code {position:relative; margin:0 18px 12px; border-top:1px solid var(--edge)}
-#brief-details summary {padding:12px 110px 12px 0; cursor:pointer; width:fit-content}
-#brief-download {position:absolute; top:9px; right:0; padding-block:3px; color:var(--signal); font-size:12px; text-underline-offset:3px}
-#brief-details summary:focus-visible,#brief-download:focus-visible {outline:2px solid var(--signal); outline-offset:2px}
+#brief-details summary {padding:12px 0; cursor:pointer; width:fit-content}
+.brief-downloads {position:absolute; top:7px; right:0; display:flex; gap:16px}
+.brief-downloads a {padding:5px 0; color:var(--signal); font-weight:650; font-size:12px; text-underline-offset:3px}
+#brief-details summary:focus-visible,.brief-downloads a:focus-visible {outline:2px solid var(--signal); outline-offset:2px}
 #brief-source {font:12px/1.55 var(--mono); color:#cae8ce; min-height:100px}
 #model-draft .review-actions {border-top:1px solid var(--edge); background:var(--base); flex-wrap:wrap; padding:14px 18px}
 #model-draft .review-actions>div {flex:1 1 250px; overflow-wrap:anywhere}
@@ -361,6 +373,13 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
   #model-draft .review-actions {padding:12px}
   #brief-stage {max-height:33dvh; margin:auto}
   #brief-text {font-size:16px; height:118px}
+  #model-draft #brief-paint {font-size:16px; min-height:40px; max-height:min(124px,24dvh)}
+  #brief-keep {min-height:36px}
+}
+@media (max-width:390px) {
+  .brief-downloads {position:static; padding-bottom:8px}
+  .brief-request {flex-wrap:wrap}
+  #brief-keep {margin-left:auto}
 }
 .jobs ul {padding:6px 16px 14px}
 .jobs li {border-bottom:1px solid var(--edge); padding:9px 0; overflow-wrap:anywhere}
