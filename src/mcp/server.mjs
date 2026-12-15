@@ -16,7 +16,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  authoringJobInput, audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
+  authoringJobInput, audioMeterInput, batchInput, batchSource, controlApplyInput, controlInput, controlPreviewInput, directionInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
   inspectionInput, waveformInput,
 } from '../workspace-input.mjs';
 
@@ -150,6 +150,12 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
   const describe = full => authoring && !full ? briefProject(project.describe()) : project.describe();
   const jobData = job => authoring ? briefJob(job) : job;
   const controlData = details => authoring ? briefControl(details) : details;
+  // MCP tools need a single object schema. Only the read-only tool accepts
+  // a request, and it cannot override the ID, value or SHA of a typed edit.
+  const controlPreview = controlPreviewInput.partial({ id: true, value: true, expectedSha256: true })
+    .extend({ request: directionInput.shape.request.optional() })
+    .refine(args => (args.request === undefined ? controlPreviewInput : directionInput).safeParse(args).success,
+      'Give target and either request or id, value and expectedSha256.');
   function factory() {
     const server = new McpServer({ name: 'riffglass', version }, {
       instructions: authoring ? authoringInstructions : 'Start with riffglass_reference({compact:true}) for a complete program. Add query for short signatures or omit compact for manual sections. '
@@ -213,9 +219,9 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_trace', 'Play a game through a project JSON input script and return, for up to 256 ticks, the keys held, each state field that changed with its value before and after, the events emitted and the step time. A step that fails ends the trace with its error and the state it was given. A rally game may leave out the script and is then driven straight at full throttle. Nothing is written.',
       targetInput.extend({ input: z.string().min(1).max(1024).optional(), first: z.number().int().min(1).max(10_000_000).optional(), last: z.number().int().min(1).max(10_000_000).optional() }),
       readOnly, ({ target, input, first, last }) => result(project.traceGame(target, input, first, last)));
-    tool(server, 'riffglass_control_preview', 'Propose a typed control value using its inspected revision. Pass a frame to include the draft picture.',
-      controlPreviewInput, readOnly, args => {
-        const { details, bytes } = project.editControl(args);
+    tool(server, 'riffglass_control_preview', 'Review one control. Supply request (one explicit change in English) or id, value and expectedSha256. Optional frame PNG. Check status and affectedTargets before passing apply to control_apply.',
+      controlPreview, readOnly, args => {
+        const { details, bytes } = args.request === undefined ? project.editControl(args) : project.previewDirection(args);
         return result(controlData(details), bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
       });
     tool(server, 'riffglass_inspect', 'PNG contact sheet. For mesh views, contacts true or [partA, partB] measures surface gaps and crossings in metres. For video (auto-select by default) give a subject ID for poses, occlusion and margin. Optional draft previews an unsaved patch. Tile size 64–320 even pixels.',
@@ -251,8 +257,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
         patchInput.extend({ previewFingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional() }), mutable, args => jobs.write(() => patch(args, true)));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));
-      tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',
-        controlInput, mutable, args => jobs.write(() => result(controlData(project.editControl({ ...args, apply: true }).details))));
+      tool(server, 'riffglass_control_apply', 'Save a typed control value on the inspected revision. For a direction pass the complete apply object returned by control_preview.',
+        controlApplyInput, mutable, args => jobs.write(() => result(controlData(project.editControl({ ...args, apply: true }).details))));
     }
 
     if (allowJobs) {

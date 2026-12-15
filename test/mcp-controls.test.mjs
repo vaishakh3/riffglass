@@ -135,6 +135,13 @@ export unused to "unused.glb"
     assert.ok(page.controls.every(c => c.label === 'Enamel'));
     assert.doesNotMatch(JSON.stringify(page), /private|220066|Hidden note|declarations|asset|sha256/);
     const locked = page.controls[2];
+    const request = { target, request: 'Set ' + locked.id + ' to #771122' };
+    const direction = (await call(request, 'control_preview')).structuredContent.data;
+    assert.equal(direction.status, 'declined');
+    assert.match(direction.reason, /locked/u);
+    const readOnly = (await call({ target, request: 'Set one/palette.rg#tint to #771122' }, 'control_preview')).structuredContent.data;
+    assert.equal(readOnly.status, 'proposed');
+    assert.equal(read('one/palette.rg'), swatch('left', '#003344'));
     assert.equal(locked.readOnly, true);
     diagnostic(await call({ target, id: locked.id, expectedSha256: page.revisions[locked.path], value: '#ffaabb' }, 'control_preview'), 'RG429');
     const single = await check({ target, controls: 'two/palette.rg#ti' });
@@ -195,4 +202,101 @@ test('page budget includes escaped values, source hashes and continuation even a
     assert.equal(page.nextOffset, ids.length === controls.length ? undefined : ids.length);
   } while (ids.length < controls.length);
   assert.deepEqual(ids, controls.map(c => c.id));
+});
+
+for (const protocol of [legacy, modern]) {
+  test(protocol + ' a reviewed request binds all sources, consumers and the exact preview to the proposed value', async t => {
+    const { root, put, read } = fixture(t);
+    const layer = `pub const finish: String = control("#551122", label = "Coat", aliases = ["Shell", "Base Tone"],
+    choices = [choice("Lagoon", "#178cbb")], description = "Hidden note", format = "hex6")
+`;
+    const room = `use "shared.rg"
+use "other.rg"
+const Plate = box(1m, 0.1m, 1m).paint(finish)
+const Rack = merge([Plate, trim])
+export Plate to "plate.glb"
+export Rack to "rack.glb"
+`;
+    const other = `const depth: Length = control(1m, min = 0.1m, max = 2m, step = 0.1m, aliases = ["Thickness"])
+pub const trim = box(1m, 1m, depth)
+`;
+    put('main.rg', room);
+    put('shared.rg', layer);
+    put('other.rg', other);
+    const authors = protocol === modern;
+    const { client, call, check } = await connect(root, protocol, ...(authors ? ['--authoring'] : []), '--allow-write');
+    try {
+      const target = 'Plate';
+      const { fingerprint } = await check({ target });
+      if (authors) {
+        for (const controls of ['shell', 'ｂａｓｅ    tone', 'LAGOO', 'coat', '#fi']) {
+          const page = await check({ target, controls });
+          assert.equal(page.controlsTotal, 1);
+          assert.deepEqual(page.controls[0].aliases, ['Shell', 'Base Tone']);
+          assert.deepEqual(page.controls[0].choices, [{ label: 'Lagoon', value: '#178cbb' }]);
+          assert.equal(page.controls[0].format, 'hex6');
+          assert.ok(!JSON.stringify(page).includes('Hidden note'));
+        }
+        for (const controls of ['Hidden note', '#178cbb', 'Thickness']) assert.equal((await check({ target, controls })).controlsTotal, 0);
+      }
+      const direction = { target, request: 'Paint the shell Lagoon', fingerprint };
+      const preview = args => call(args, 'control_preview');
+      const apply = args => call(args, 'control_apply');
+      const reply = await preview({ ...direction, frame: 0 });
+      assert.ok(!reply.isError, JSON.stringify(reply.structuredContent));
+      const draft = reply.structuredContent.data;
+      assert.equal(draft.status, 'proposed');
+      assert.deepEqual(draft.affectedTargets, ['Plate', 'Rack']);
+      assert.equal(draft.patch.before, '"#551122"');
+      assert.equal(draft.patch.after, '"#178cbb"');
+      assert.equal(reply.content[1].mimeType, 'image/png');
+      const change = draft.apply;
+      assert.equal(change.id, 'shared.rg#finish');
+      assert.equal(change.value, '#178cbb');
+      assert.equal(change.expectedSha256, hash(layer));
+      assert.match(change.revision, /^[0-9a-f]{64}$/u);
+      assert.equal(change.fingerprint, fingerprint);
+      assert.notEqual(change.previewFingerprint, fingerprint);
+      assert.equal(read('shared.rg'), layer);
+      assert.equal((await preview({ ...direction, request: 'Change shell to red' })).structuredContent.data.status, 'declined');
+      for (const args of [{ ...direction, value: true }, { ...direction, id: change.id }, { ...direction, expectedSha256: hash(layer) },
+        { target, request: 'x'.repeat(513) }, { target, request: '' }, { target }, { target, value: 1, id: change.id }]) {
+        assert.ok((await preview(args)).isError);
+      }
+      for (const args of [direction, { ...change, request: direction.request }, { ...change, previewFingerprint: undefined },
+        { ...change, revision: undefined }, { ...change, fingerprint: undefined }]) assert.ok((await apply(args)).isError);
+      diagnostic(await apply({ ...change, value: '#cc8822' }), 'RG411');
+      diagnostic(await apply({ ...change, previewFingerprint: fingerprint }), 'RG426');
+      // A vocabulary change elsewhere leaves the target, path and render digest unchanged.
+      put('other.rg', other.replace('Thickness', 'Gauge'));
+      assert.equal((await check({ target })).fingerprint, fingerprint);
+      diagnostic(await apply(change), 'RG411');
+      put('other.rg', other);
+      put('main.rg', room + 'const Wall = Plate\nexport Wall to "wall.glb"\n');
+      assert.equal((await check({ target })).fingerprint, fingerprint);
+      diagnostic(await apply(change), 'RG411');
+      assert.equal(read('shared.rg'), layer);
+      const updated = (await preview(direction)).structuredContent.data;
+      assert.deepEqual(updated.affectedTargets, ['Plate', 'Rack', 'Wall']);
+      const saved = (await apply(updated.apply)).structuredContent.data;
+      assert.ok(saved.applied);
+      assert.equal(saved.fingerprint, updated.apply.previewFingerprint);
+      assert.equal(read('shared.rg'), layer.replace('#551122', '#178cbb'));
+      diagnostic(await apply(updated.apply), 'RG426');
+    } finally { await client.close(); }
+  });
+}
+
+test('focused control discovery fits long UTF-8 presets and aliases into the existing 8 KiB page', () => {
+  const path = 'main.rg';
+  const aliases = Array.from({ length: 12 }, (_, i) => String(i) + '猫'.repeat(60));
+  const choices = aliases.map(label => ({ label, value: '\u0001'.repeat(128) }));
+  const row = { id: path + '#pin', path, type: 'String', label: 'Pin', value: 'jade', aliases, choices, sha256: hash(path) };
+  const page = controlPage({ target: 'A', fingerprint: hash('A'), controls: [row, row] }, { controls: '猫' });
+  assert.equal(page.controlsTotal, 2);
+  assert.equal(page.controls[0].metadataOmitted, true);
+  assert.equal(page.controls[0].value, 'jade');
+  assert.equal(page.revisions[path], row.sha256);
+  assert.ok(Buffer.byteLength(JSON.stringify({ ok: true, data: page, diagnostics: [] })) <= 8192);
+  assert.equal(row.choices.length, 12);
 });

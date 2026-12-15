@@ -103,12 +103,26 @@ Review the PNG. For several angles, pass `mode`, `path`, `expectedSha256` and `t
 
 Describe 1–24 pieces using box, cylinder, cone, sphere or torus, explicit counts and `#RRGGBB` swatches. The parser accepts up to 8,192 UTF-8 bytes and 1,024 tokens. Run `riffglass draft brief.txt --json` to review the inferred inventory and placement. For unsupported requests (`RG448`) or precise dimensions, supply a JSON `plan`. Query `riffglass_reference({"compact":true,"query":"brief"})` or run `riffglass reference brief` for a short example.
 
+### Preview a direction
+
+The existing control preview tool also accepts a short [English direction](javascript-api.md#propose-one-control-change). No new permission or model key is required. On a project made with `riffglass init bridges --template asset`, call `riffglass_control_preview` with these arguments.
+
+```json
+{ "target": "CreekCrossing", "request": "Set deck finish to #233748", "frame": 0 }
+```
+
+1. Check `status`. A `declined` result includes a reason and up to eight candidate IDs. Refine the request or switch to typed controls. A decline never changes source.
+2. For `proposed`, check the literal in `patch`, the optional PNG and **all** `affectedTargets`. Both bridges use the deck finish. The tool recompiles the proposed file in memory and checks the requested target. A plan or rendering error returns a diagnostic.
+3. When the change is wanted and `--allow-write` is enabled, pass the returned `apply` object **as the arguments** of `riffglass_control_apply`. It includes the value, source hash, a revision covering the source graph and both target fingerprints. On `RG411` or `RG426`, review a fresh preview. Recheck other affected exports before delivery.
+
+The preview accepts either `request` (up to 512 UTF-16 code units) or the three typed fields `id`, `value` and `expectedSha256`. Both forms accept `fingerprint` and a zero-based `frame`. Asking for a time after a shortened film clamps to its new final frame. A write always takes typed fields. Keep all three revision pins from an English preview together.
+
 ### Find a control without reading the entire target
 
 In `--authoring`, try `riffglass_check({"target":"Film","controls":"duration"})` on the [Desk plan](examples/desk.json). The ordinary summary stops at 32 controls. Desk’s duration is number 34 of 37. Pass the returned `id` and `fingerprint` to the preview and use `revisions[control.path]` for `expectedSha256`. Apply with the same pins. For example, set `main.rg#duration` to the number `5` in the displayed unit `s`.
 
-- `controls` is a case-insensitive literal substring of a reachable control’s ID or label, up to 512 characters. Try `"#cfg_lamp"` for a name prefix or `"row7.rg#ink31"` to disambiguate modules. An empty string matches all. Only matching rows on the page contribute source hashes. Locked package controls retain `readOnly: true`.
-- Set `limit` to 1–32 (default 16). Send `nextOffset` as the next zero-based `offset` (0–256000) with the same query and target fingerprint. `controlsTotal` counts all matches. Stop when `nextOffset` is absent. The structured reply fits 8 KiB including hashes. An individual value too large for a page has `valueOmitted: true`. Request `detail: true` alone with the target to see it.
+- `controls` is a case-insensitive literal substring of a reachable control’s ID, label, alias or preset name, up to 512 characters. Try `"#cfg_lamp"` for a name prefix or `"row7.rg#ink31"` to disambiguate modules. An empty string matches all. Only matching rows on the page contribute source hashes. Locked package controls retain `readOnly: true`.
+- Set `limit` to 1–32 (default 16). Send `nextOffset` as the next zero-based `offset` (0–256000) with the same query and target fingerprint. `controlsTotal` counts all matches. Stop when `nextOffset` is absent. The structured reply fits 8 KiB including hashes. An oversized list of aliases or presets has `metadataOmitted: true`. An individual value too large for a page has `valueOmitted: true`. Request `detail: true` alone with the target to see it.
 - Adding `controls`, `offset`, `limit` or `fingerprint` selects this view. Search and paging need a target and reject `detail: true` with `RG429`. A stale target fingerprint gives `RG426`. A changed source can give `RG411` at edit time even if the target still matches. In either case repeat the search and review the change against the new pins.
 
 #### Cost of a checked edit

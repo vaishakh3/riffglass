@@ -1,4 +1,5 @@
 import { Diagnostic } from '../diagnostic.mjs';
+import { controlKey } from '../control-value.mjs';
 
 // Keep the focused surface explicit. The caller's ordinary write/job gates
 // still decide whether a tool is registered at all. This is a context budget,
@@ -7,12 +8,12 @@ export const authoringTools = new Map(Object.entries({
   project: 'List targets, source revisions and permissions. detail returns full data.',
   reference: 'Starter program or query signatures, brief, plan, recipes. Set compact false for manuals.',
   source_read: 'Read a module, declaration, paged outline or lines with SHA-256.',
-  check: 'Check project or target. detail for full data. With target search controls by ID/label substring (empty for all). Use nextOffset as offset.',
+  check: 'Check project or target. detail for full data. With target search controls by ID, label, alias or preset substring (empty for all). Use nextOffset as offset.',
   patch_preview: 'Try append, unique replace (+also), file, plan (JSON) or brief (parts list). target and frame for PNG.',
   patch_apply: 'Save on exact revision. brief requires target Model/Film and previewFingerprint. Optional pin otherwise.',
   fixes: 'Find compiler-checked fixes for source or a draft.',
-  control_preview: 'Try a control value from check. Optional frame PNG.',
-  control_apply: 'Set one control on the checked revision.',
+  control_preview: 'Try one English request or id/value/expectedSha256. Optional frame PNG. Review affectedTargets.',
+  control_apply: 'Set one checked value or pass the preview’s apply object.',
   inspect: 'PNG. Mesh contacts true or [partA, partB] measures gaps and crossings. Video frames or highlights with subject visibility. size 64–320 even. draft tries a patch.',
   preview_frame: 'PNG at zero-based frame. Default authored, layout is fastest.',
   initialize: 'Create project in selected directory. Never overwrites.',
@@ -57,14 +58,15 @@ export function controlPage(check, { controls = '', offset = 0, limit = 16, fing
   if (fingerprint !== undefined && check.fingerprint !== fingerprint) {
     throw new Diagnostic('RG426', 'The target changed. Restart the control search.');
   }
-  const needle = controls.toLowerCase();
-  const matches = (check.controls ?? []).filter(c => c.id.toLowerCase().includes(needle) ||
-    c.label.toLowerCase().includes(needle));
+  const needle = controlKey(controls);
+  const includes = text => controlKey(text).includes(needle);
+  const matches = (check.controls ?? []).filter(c => includes(c.id) || includes(c.label) ||
+    c.aliases?.some(includes) || c.choices?.some(choice => includes(choice.label)));
   const page = { target: check.target, fingerprint: check.fingerprint, controls: [],
     controlsTotal: matches.length, revisions: {} };
   const fits = () => Buffer.byteLength(JSON.stringify(page)) <= pageBytes;
   for (const c of matches.slice(offset, offset + limit)) {
-    const row = controlRow(c);
+    const row = { ...controlRow(c), ...pick(c, ['aliases', 'choices', 'format']) };
     if (c.label !== c.id.split('#')[1]) row.label = c.label;
     const known = Object.hasOwn(page.revisions, c.path);
     page.revisions[c.path] = c.sha256;
@@ -78,6 +80,13 @@ export function controlPage(check, { controls = '', offset = 0, limit = 16, fing
       if (!known) delete page.revisions[c.path];
       page.nextOffset = next - 1;
       break;
+    }
+    // Keep the current value and pin even for unusually long vocabularies.
+    if (row.choices || row.aliases) {
+      delete row.choices;
+      delete row.aliases;
+      row.metadataOmitted = true;
+      if (fits()) continue;
     }
     // Multibyte or escaped strings can exceed the budget on their own.
     delete row.value;
@@ -106,6 +115,11 @@ export function briefCheck(check) {
 }
 
 export function briefControl(details) {
+  if (details.status === 'declined') return details;
+  if (details.status === 'proposed') {
+    return { ...pick(details, ['status', 'path', 'affectedTargets', 'picture', 'apply']),
+      patch: pick(details.patch, ['offset', 'before', 'after']) };
+  }
   return pick(details, ['applied', 'path', 'sha256', 'target', 'id', 'value', 'fingerprint', 'picture']);
 }
 

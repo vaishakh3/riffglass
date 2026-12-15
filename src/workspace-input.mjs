@@ -44,6 +44,14 @@ export const controlInput = targetInput.extend({
 });
 const quality = z.enum(['layout', 'draft', 'authored']).optional();
 export const controlPreviewInput = controlInput.extend({ frame: frameIndex.optional(), quality });
+export const directionInput = controlPreviewInput.pick({ target: true, fingerprint: true, frame: true, quality: true })
+  .extend({ request: z.string().min(1).max(512) });
+// A normal typed edit retains its original contract. A reviewed direction
+// pins both sides of the preview as well as all the source it depended on.
+export const controlApplyInput = controlInput.extend({ revision: digest.optional(), previewFingerprint: digest.optional() })
+  .refine(input => input.revision === undefined ? input.previewFingerprint === undefined :
+    input.fingerprint !== undefined && input.previewFingerprint !== undefined,
+  'Pass the complete apply object from the control preview.');
 export const previewInput = targetInput.extend({
   frame: frameIndex,
   width: z.number().int().min(64).max(960).default(320),

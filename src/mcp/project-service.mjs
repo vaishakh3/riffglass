@@ -13,6 +13,7 @@ import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, fram
 import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
+import { controlRevision, proposeControl } from '../project-controls.mjs';
 import { cameraCurve } from './camera.mjs';
 import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
@@ -585,9 +586,36 @@ export function projectService(directory) {
     return { details: { ...details, ...checkedTarget, ...(picture && { picture: picture.meta }) }, bytes: picture?.bytes };
   }
 
-  function editControl({ target, id, value, expectedSha256, fingerprint, frame, quality, apply }) {
+  function previewDirection({ target, request, fingerprint, frame, quality }) {
     const sources = new Map();
-    const { project, item } = findTarget(target, fingerprint, load(sources));
+    const project = load(sources);
+    const proposal = proposeControl(project, sources, target, request);
+    if (proposal.status === 'declined') return { details: proposal };
+    const { id, value, expectedSha256, revision, affectedTargets } = proposal;
+    const base = findTarget(target, fingerprint, project);
+    const change = { target, id, value, expectedSha256, revision, fingerprint: base.plan.fingerprint };
+    const { details, bytes } = checkedControl({ ...change, frame, quality }, sources, base);
+    return { details: { ...details, status: 'proposed', revision, affectedTargets,
+      apply: { ...change, previewFingerprint: details.fingerprint } }, bytes };
+  }
+
+  function editControl(input) {
+    const sources = new Map();
+    const base = findTarget(input.target, input.fingerprint, load(sources));
+    return checkedControl(input, sources, base);
+  }
+
+  function checkedControl({ target, id, value, expectedSha256, revision, previewFingerprint, frame, quality, apply },
+    sources, { project, item }) {
+    const checkRevision = (base, modules) => {
+      if (revision !== undefined && controlRevision(base, modules, target, id, value) !== revision) {
+        throw new Diagnostic('RG411', 'The proposed value or its project changed. Preview the direction again.');
+      }
+    };
+    if (apply && revision !== undefined && previewFingerprint === undefined) {
+      throw new Diagnostic('RG426', 'Use the preview fingerprint returned with the proposal.');
+    }
+    checkRevision(project, sources);
     const decl = reachable(project.program, item.id, item.settings).get(id);
     if (!decl?.control) throw new Diagnostic('RG429', 'Choose a control reachable from this target.');
     const { location } = decl.control;
@@ -605,8 +633,11 @@ export function projectService(directory) {
     const text = applyControlPatch(previous, patch);
     let picture;
     let nextFingerprint;
-    const details = edit({ path, text, expectedSha256, apply: apply && before !== after }, checked => {
-      const result = findTarget(target, undefined, checked);
+    const details = edit({ path, text, expectedSha256, apply: apply && before !== after }, (checked, snapshot) => {
+      // A literal replacement cannot change imports. Reconstruct the base
+      // from this fresh load to catch changes outside the edited module.
+      if (revision !== undefined) checkRevision(checked, new Map(snapshot).set(path, previous));
+      const result = findTarget(target, previewFingerprint, checked);
       nextFingerprint = result.plan.fingerprint;
       const timeline = item.type === 'Video' ? core.timeline(result.plan.value) : undefined;
       if (frame === undefined) return;
@@ -621,7 +652,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl, previewDirection,
     patch, readSection: args => readSection(source(args.path), args),
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
