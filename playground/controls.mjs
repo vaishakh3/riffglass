@@ -1,5 +1,6 @@
 // Edits always target the exact literal ranges from the last successful
 // compiler response. No source parsing, eval or markup from a shared link.
+import { controlPresets } from '../src/studio/control-presets.mjs';
 import { applyControlPatch, controlPatch } from '../src/control-value.mjs';
 
 export function literalEdits(read, write) {
@@ -133,7 +134,8 @@ export function liveControls({ read, write, reveal }) {
   function field({ id, control }, i) {
     const { label, description, kind, unit, location } = control;
     const number = kind === 'number', toggle = kind === 'boolean';
-    const paint = kind === 'string' && color(control.value);
+    // Open text presets may mix color-looking and ordinary string values.
+    const paint = control.format === 'hex6' || (!control.choices && kind === 'string' && color(control.value));
     const row = element('div', { className: 'setting' });
     const head = element('div', { className: 'setting-head' });
     const name = 'setting-' + i;
@@ -180,6 +182,7 @@ export function liveControls({ read, write, reveal }) {
       quick.addEventListener('blur', () => edits.finish());
       editor.append(quick);
     }
+    const read = () => number ? input.valueAsNumber : toggle ? input.checked : input.value;
     input.addEventListener('change', () => {
       // Removing a focused field can dispatch a final native change.
       if (edits.controls[i]?.id !== id) return;
@@ -187,7 +190,7 @@ export function liveControls({ read, write, reveal }) {
         restore();
         return mark('Use six hexadecimal digits after # for ' + label + '.');
       }
-      apply(number ? input.valueAsNumber : toggle ? input.checked : input.value);
+      apply(read());
     });
     input.addEventListener('keydown', event => {
       if (event.key === 'Escape') { restore(); mark(); }
@@ -199,6 +202,10 @@ export function liveControls({ read, write, reveal }) {
     editor.append(input);
     if (unit) editor.append(element('span', { className: 'unit', textContent: unit }));
     row.append(head, editor);
+    const syncPreset = controlPresets(row, control, value => {
+      if (edits.controls[i]?.id === id) apply(value);
+    });
+    if (syncPreset) input.addEventListener('input', () => syncPreset(read()));
     if (description) {
       const help = element('span', { id: name + '-help', className: 'setting-help',
         textContent: description + (input.tagName === 'TEXTAREA' ? ' Esc cancels.' : '') });
@@ -212,7 +219,9 @@ export function liveControls({ read, write, reveal }) {
         if (quick.value !== String(value)) quick.value = value;
         if (number) quick.setAttribute('aria-valuetext', value + unit);
       }
-      if (keepFocus && input === document.activeElement) return;
+      const typing = keepFocus && input === document.activeElement;
+      syncPreset?.(typing ? read() : value);
+      if (typing) return;
       if (toggle) input.checked = value;
       else if (input.value !== String(value)) input.value = value;
     }
@@ -224,7 +233,7 @@ export function liveControls({ read, write, reveal }) {
       // Entering #112233 in a caption keeps that field editable as text.
       // Re-detect pickers after a direct source or target change.
       const signature = JSON.stringify(controls.map(({ id, type, control: c }) => [id, type, c.location.file,
-        c.location.line, c.label, c.description, c.unit, c.min, c.max, c.step]));
+        c.location.line, c.label, c.description, c.unit, c.min, c.max, c.step, c.format, c.aliases, c.choices]));
       if (layout !== signature) {
         reset();
         layout = signature;

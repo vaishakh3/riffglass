@@ -286,7 +286,14 @@ kbd {padding:2px 5px; border:1px solid var(--edge); border-radius:3px; color:var
 .control-form:last-child {margin-bottom:0}
 .control-label,.control-value,.control-actions {display:flex; gap:8px; align-items:center; justify-content:space-between}
 .control-label label {font-weight:650; overflow-wrap:anywhere}
-.control-description {color:var(--muted)}
+.control-description {color:var(--muted); overflow-wrap:anywhere}
+#control-review-title {overflow-wrap:anywhere}
+.control-preset,.control-aliases {min-width:0; color:var(--muted); font-size:12px}
+.control-preset {display:flex; align-items:center; gap:8px}
+.control-preset select {flex:1; min-width:0; min-height:34px; padding:4px 7px; color:var(--ink); text-overflow:ellipsis}
+.control-aliases summary {cursor:pointer; width:fit-content; padding-block:4px; color:var(--accent)}
+.control-aliases summary:focus-visible {outline:2px solid var(--signal); outline-offset:2px}
+.control-aliases bdi {display:block; overflow-wrap:anywhere}
 .control-unapplied-row:not([hidden]) {display:flex; gap:8px; align-items:center; justify-content:space-between}
 .control-unapplied-row p {margin:0; overflow-wrap:anywhere}
 .control-unapplied-row button {flex:none; min-height:29px}

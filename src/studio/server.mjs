@@ -27,6 +27,7 @@ const files = new Map([
   ['/studio.css', ['studio.css', 'text/css; charset=utf-8']],
   ['/studio.mjs', ['studio.mjs', 'text/javascript; charset=utf-8']],
   ['/model-draft.mjs', ['model-draft.mjs', 'text/javascript; charset=utf-8']],
+  ['/control-presets.mjs', ['control-presets.mjs', 'text/javascript; charset=utf-8']],
   ['/contact-sheet.mjs', ['contact-sheet.mjs', 'text/javascript; charset=utf-8']],
   ['/preview-audio.mjs', ['preview-audio.mjs', 'text/javascript; charset=utf-8']],
   ['/curves.mjs', ['curves.mjs', 'text/javascript; charset=utf-8']],

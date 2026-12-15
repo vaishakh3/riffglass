@@ -9,14 +9,14 @@ import { pathFiles } from '../src/path-tracer.mjs';
 import { coreTools } from '../src/core.mjs';
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), '..');
-const engine = ['compiler', 'control-value', 'parser', 'messages', 'diagnostic', 'builtins', 'core', 'collision3d',
+const engine = ['compiler', 'control-value', 'studio/control-presets', 'parser', 'messages', 'diagnostic', 'builtins', 'core', 'collision3d',
   ...[...Object.keys(coreTools), ...pathFiles, ...stageFiles].map(name => name.slice(0, -4)), 'graphics', 'morph-stream', 'glb', 'freeze-surface', 'gltf-import',
   'web-package', 'chase', 'top', 'webgl-batch', 'player', 'authored-player', 'game-saves', 'web-audio', 'game-input', 'game-controls', 'game-title', 'audio-mix', 'game-audio', 'media-format'];
 const pages = webPages;
 
 export function buildPlayground(out) {
   rmSync(out, { recursive: true, force: true });
-  mkdirSync(join(out, 'engine'), { recursive: true });
+  mkdirSync(join(out, 'engine', 'studio'), { recursive: true });
   // The compiler's one Node import becomes the small stand-in beside the page.
   for (const name of engine) {
     writeFileSync(join(out, 'engine', `${name}.mjs`), readFileSync(join(repository, 'src', `${name}.mjs`), 'utf8').replace("from 'node:path'", "from '../node-path.mjs'"));

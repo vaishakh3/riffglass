@@ -1,5 +1,6 @@
 import { make, motionPlot, cameraPanel } from './curves.mjs';
 import { modelDraft } from './model-draft.mjs';
+import { controlPresets } from './control-presets.mjs';
 import { contactSheet } from './contact-sheet.mjs';
 import { previewAudio } from './preview-audio.mjs';
 import { firstFrameAt, formatTimecode, frameAtSample, frameTimecode, samplesAtFrame } from './timing.mjs';
@@ -1117,10 +1118,18 @@ function showControls() {
       input.addEventListener('input', syncPicker);
       row.append(picker);
     }
+    // A textarea converts CRLF to LF. Keep the exact preset until the next manual edit.
+    let literal = control.value;
+    const syncPreset = controlPresets(form, control, value => {
+      setValue(value);
+      mark(keepControlDraft(selected.name, control, value));
+    });
     const setValue = value => {
+      literal = value;
       if (control.kind === 'boolean') input.checked = value;
       else for (const field of form.querySelectorAll('input:not([type="color"]), textarea')) field.value = value;
       syncPicker();
+      syncPreset?.(value);
     };
     input.disabled = control.readOnly;
     const note = make('p', undefined, 'control-description control-unapplied');
@@ -1145,9 +1154,15 @@ function showControls() {
     } else {
       if (kept) keepControlDraft(selected.name, control);
       syncPicker();
+      syncPreset?.(control.value);
       mark(false);
     }
-    form.addEventListener('input', () => mark(keepControlDraft(selected.name, control, read())));
+    form.addEventListener('input', event => {
+      if (event.target.tagName === 'SELECT') return;
+      literal = read();
+      syncPreset?.(literal);
+      mark(keepControlDraft(selected.name, control, literal));
+    });
     form.append(unapplied);
     reset.addEventListener('click', () => {
       setValue(control.value);
@@ -1166,8 +1181,7 @@ function showControls() {
     form.append(actions);
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const value = control.kind === 'number' ? input.valueAsNumber : control.kind === 'boolean' ? input.checked : input.value;
-      void previewControl(control, value, preview);
+      void previewControl(control, syncPreset ? literal : read(), preview);
     });
     return form;
   });
