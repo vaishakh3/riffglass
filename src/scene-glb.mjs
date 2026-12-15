@@ -107,7 +107,7 @@ function graphForGlb(scene, width, height, animated = false) {
   if (light?.water) omitted.add('underwater lighting');
   if (light?.mist) omitted.add('volumetric mist');
   if (light?.panels) omitted.add('rectangular lights');
-  if (light?.shadows || light?.lamps?.some(lamp => lamp.shadows)) omitted.add('shadow settings');
+  if (light?.shadows || light?.spheres || light?.lamps?.some(lamp => lamp.shadows)) omitted.add('shadow settings');
   if (light?.bloom || light?.tone || light?.exposure) omitted.add('display effects');
   if (view.lens) omitted.add('depth of field');
   if (scene.tracing) omitted.add('path tracing settings');

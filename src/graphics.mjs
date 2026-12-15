@@ -4,12 +4,12 @@ import { createMorphTargets } from './morph-stream.mjs';
 // on these rendering modules, including shader factories.
 export const stageFiles = [
   'stage-gl.mjs', 'stage-gpu.mjs', 'stage-wgsl.mjs', 'underwater.mjs', 'mist.mjs', 'panels.mjs',
-  'panel-fit.mjs', 'thin-film.mjs', 'anisotropy.mjs', 'wave-gpu.mjs',
+  'panel-fit.mjs', 'thin-film.mjs', 'anisotropy.mjs', 'sphere-shadows.mjs', 'wave-gpu.mjs',
 ];
 
 // Geometry, scene projection and raster output shared by the CLI and web player.
 // `skyTable`, when given, is the result of skyReflectance() worked out ahead of time.
-export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist, brushing) {
+export function createGraphics(shapeFilmText, skyTable, traceScene, fields, underwater, panels, thinFilm, mist, brushing, sphereShadows) {
   const tau = Math.PI * 2;
   const black = '#101020';
   const ink = '#191630';
@@ -2373,7 +2373,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       }
     }
     const shadow = lighting.shadow;
-    const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)), false, scene.fieldTime);
+    const shader = lighting.shader ??= surfaceShader(lit, lit.lamps?.map(lamp => lamp.shadows > 0 && lampShadowMap(scene, lamp)), false, scene.fieldTime, scene.objects);
     const air = lit.mist && !capture;
     if (lit.mist) {
       shader.shadow = shadow;
@@ -3330,10 +3330,12 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   // Returns linear display color for a surface point under a scene's sun, sky, fog, exposure and tone curve.
-  function surfaceShader(light, covers = [], tracing = false, clock) {
+  function surfaceShader(light, covers = [], tracing = false, clock, objects) {
     const sun = rgba(light.sun).slice(0, 3).map(code => linear[code] * light.sunStrength);
     const water = light.water && underwater.prepare(light, clock, linear, sun);
-    const panel = !tracing && light.panels?.length && panels.prepare(light.panels, linear);
+    const spheres = !tracing && light.spheres && sphereShadows.uniforms(light.spheres, objects);
+    const panel = !tracing && light.panels?.length && panels.prepare(light.panels, linear,
+      spheres && ((...args) => sphereShadows.panel(spheres, ...args)));
     const sky = rgba(light.sky).slice(0, 3).map(code => linear[code] * light.skyStrength);
     // With a ground color, sky light from below takes it: the share of sky is 1 straight up and 0 straight down.
     const ground = light.ground && rgba(light.ground).slice(0, 3).map(code => linear[code] * light.skyStrength);
@@ -3465,6 +3467,7 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
       facet = flat;
       const directSun = water ? water.sunlight(sun, point, pixel, coatNormal, toEye, right, up) : sun;
       const facing = Math.max(0, dot(normal, light.toSun)) * sunlit;
+      if (spheres) open *= sphereShadows.sky(spheres, point, normal);
       let color;
       if (!surface) {
         const above = 0.5 + 0.5 * normal[1];
@@ -3715,6 +3718,6 @@ export function createGraphics(shapeFilmText, skyTable, traceScene, fields, unde
   }
 
   const requiresSoftwareRace = game => game.view !== 'top' && [game.mesh, game.arch].some(mesh => mesh.some(part => part.texture));
-  return { fields, underwater, panels, thinFilm, mist, brushing, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
+  return { fields, underwater, panels, thinFilm, mist, brushing, sphereShadows, emitted, sampleMap, toLinear, faces, primaryUVs, bounds, frustum, shadowFrustum, shadowRange, raster, atlas, chaseCamera, ghostOutline, cameraBasis, mirrorPlane, reflectedView, mirrorKernel, apertureViews, depthProbe, shadowFrame, waterLens, lensCells, spotFrame, lampFrames, paneSpans, stageGeometry, compactSkin, skinBuffers, unlitMesh, drawBuffers, skinBoxes, stageInstances, stageSkins, targets, topMetrics, texturePixels, mipLevels, skyLevels,
     requiresSoftwareRace, skyReflectance, skyGlow, drawCaption, shapedCaption, draw, rayTools, layerBounds, measureSceneText, exposure, linear, srgb };
 }

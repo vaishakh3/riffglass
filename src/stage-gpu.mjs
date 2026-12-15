@@ -78,7 +78,8 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
   const panelOffset = seaOffset + 12;
   const mirrorOffset = panelOffset + 4 * 16;
   const mistOffset = mirrorOffset + 4;
-  const globals = new Float32Array(mistOffset + 12);
+  const sphereOffset = mistOffset + 12;
+  const globals = new Float32Array(sphereOffset + 64);
   let panelTable;
   const camera = device.createBuffer({ size: globals.byteLength, usage: uniform | GPUBufferUsage.COPY_DST });
   const binding = (binding, resource) => ({ binding, resource });
@@ -420,7 +421,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     }
   }
 
-  function frameUniforms({ view, light, fieldTime, background }, axes, projection, areas, water, views) {
+  function frameUniforms({ view, light, fieldTime, background, sphereData }, axes, projection, areas, water, views) {
     const f = globals;
     const { forward, right, up } = axes;
     const perspective = view.mode === 'perspective';
@@ -471,6 +472,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
       if (lens?.size) f.set([lens.x, lens.z, lens.width, lens.depth], 232);
     }
     if (light?.panels?.length) f.set(graphics.panels.uniforms(light.panels, graphics.linear), panelOffset);
+    if (sphereData) f.set(sphereData, sphereOffset);
     if (light?.mist) f.set(graphics.mist.uniforms(light, graphics.linear, view.mistSample), mistOffset);
     if (light?.water) f.set(graphics.underwater.uniforms(light, fieldTime, graphics.linear), seaOffset);
     queue.writeBuffer(camera, 0, f);
@@ -655,25 +657,27 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     const localShadows = lampMaps.size > 1;
     const fogged = Boolean(light?.fog), toned = Boolean(light?.tone && light.tone !== 'none');
     const lamps = light?.lamps?.length ?? 0;
+    const spheres = shadow ? 0 : (light?.spheres?.length ?? 0);
     const panels = shadow ? 0 : (light?.panels?.length ?? 0);
     const shadowed = light?.shadows > 0;
     const { layout, shape, spinning } = entry;
     const submerged = Boolean(light?.water && !shadow);
     const mist = Boolean(light?.mist && !shadow && !capture);
-    const vertexLight = Boolean(light && !mist && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
+    const vertexLight = Boolean(light && !spheres && !mist && !submerged && !capture && !mirror && !filtered && !shadow && !light.image && !lamps && !panels && sunMaps.layers === 1 &&
       shape.faceted && shape.matte && !shape.textured && !range.field && !doubleSided);
     const key = [film, brushed, doubleSided, mirror, range?.drift, capture, glass, pane, cover, veil, filtered, raw, linearDisplay, compactColor, Boolean(light?.image), vertexLight, spinning, layout.arrayStride, shape.skinned, shape.compact, shape.morphed, shape.morphAxes, shape.morphGroups, shape.rigid, shape.vertexColors, shape.dielectricOnly, shape.tangentData, shape.channelData, shape.faceted, shape.matte,
-      Boolean(light), submerged, mist, lamps, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
+      Boolean(light), submerged, mist, lamps, spheres, panels, shadowed, localShadows, shadow, range?.mask, range?.coated, toned, fogged, range?.linearFilter, range?.isotropic, range?.field?.key].join();
     let result = programs.get(key);
     if (result) {
       programs.delete(key);
     } else {
       const air = mist ? graphics.mist.shader('wgsl', shadowed, filtered, lamps, localShadows) : '';
       const medium = submerged ? graphics.underwater.shader('wgsl') : '';
-      const panelProgram = panels ? graphics.panels.shader('wgsl', panels) : '';
+      const sphereProgram = spheres ? graphics.sphereShadows.shader('wgsl', spheres, panels) : '';
+      const panelProgram = panels ? graphics.panels.shader('wgsl', panels, spheres) : '';
       const filmProgram = film ? graphics.thinFilm.shader('wgsl') : '';
       const grainProgram = brushed ? graphics.brushing.shader('wgsl') : '';
-      const code = shader({ ...shape, medium, air, panelProgram, filmProgram, grainProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
+      const code = shader({ ...shape, medium, air, sphereProgram, panelProgram, filmProgram, grainProgram, doubleSided, capture, mirror, coated: range?.coated, toned, fogged, drift: mirror && range.drift, glass, veil, filtered, raw, linearDisplay, compactColor, imaged: Boolean(light?.image), vertexLight, spinning, lit: Boolean(light), lamps, shadow, shadowed, localShadows, maps: range?.maps, linearFilter: range?.linearFilter, isotropic: range?.isotropic, field: range?.field?.source() });
       const module = device.createShaderModule({ code, label: shadow ? 'stage depth' : 'stage color' });
       result = device.createRenderPipeline({
         label: shadow ? 'stage shadow' : 'stage',
@@ -825,6 +829,7 @@ export async function createGPUStage(canvas, graphics, shader, { antialias = tru
     if (reason) throw new Error(`The WebGPU stage does not yet support ${reason}.`);
     const { light } = scene;
     const times = new Map();
+    if (light?.spheres) scene = { ...scene, sphereData: graphics.sphereShadows.uniforms(light.spheres, scene.objects) };
     const skin = skins(scene.objects);
     const objects = skin.objects.map(o => {
       const { position, scale, yaw, drift, waved, wave } = o;

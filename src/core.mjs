@@ -1203,7 +1203,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
     }).join('');
   }
 
-  const lighting = tools.createLighting?.({ asNumber, fault, makePanel, cameraKeys, colorPattern });
+  const lighting = tools.createLighting?.({ asNumber, fault, makePanel, cameraKeys, colorPattern, validId });
 
   function createEvaluator(declarations, host = {}) {
     function pitchHz(name) {
@@ -3247,6 +3247,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'withLights':
         case 'withShadowMaps':
         case 'withShadows':
+        case 'withShadowSphere':
         case 'withGround':
         case 'withSkyImage':
         case 'underwater':
@@ -4108,6 +4109,11 @@ function createTimeline({
         source.at = rotate(source.at).map((value, i) => value + origin[i]);
         for (const field of ['toward', 'right', 'up']) if (source[field]) source[field] = rotate(source[field]);
         return source;
+      }
+      if (clip.lighting?.spheres) {
+        const revised = clip.lighting.spheres;
+        light.spheres = [...(original.spheres ?? []).filter(s => !revised.some(r => r.subject === s.subject)), ...revised];
+        if (light.spheres.length > 8) fault('RG308', 'A shot and its scene together can use eight shadow spheres.', clip.lightingLoc);
       }
       if (clip.lighting?.panels) {
         light.panels = [...(original.panels ?? []), ...clip.lighting.panels.map(placement)];

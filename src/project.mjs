@@ -459,6 +459,12 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
       const [view, background, objects, light] = frame;
       const strength = value => Number.isFinite(value) && value >= 0 && value <= 16;
       const optional = { shadows: value => value >= 0 && value <= 1, ground: value => color(value),
+        spheres: value => Array.isArray(value) && value.length >= 1 && value.length <= 8 && value.every(s =>
+          s && typeof s === 'object' && Object.keys(s).sort().join() === 'radius,strength,subject' &&
+          typeof s.subject === 'string' && /^[A-Za-z_][\w-]{0,63}$/.test(s.subject) &&
+          Number.isFinite(s.radius) && s.radius >= 0.001 && s.radius <= 1000 &&
+          Number.isFinite(s.strength) && s.strength >= 0 && s.strength <= 1) &&
+          new Set(value.map(s => s.subject)).size === value.length,
         shadowMaps: value => value && Object.keys(value).sort().join() === 'levels,size' &&
           [256, 512, 1024, 2048].includes(value.size) && [1, 2, 3].includes(value.levels),
         image: value => value && typeof value === 'object' && ['strength,texture', 'shown,strength,texture', 'blur,shown,strength,texture', 'shown,shownAt,strength,texture', 'blur,shown,shownAt,strength,texture'].includes(Object.keys(value).sort().join()) && (value.shown === undefined || value.shown === true) &&
@@ -573,6 +579,7 @@ export function validateTake(take, path, location, { hydrate = false } = {}) {
         ids.add(row[0]);
         unseenRigs.delete(row[0]);
       }
+      if (light?.spheres?.some(s => !ids.has(s.subject))) invalid('invalid stage light shadow subject.');
       previousObjects = objects;
       const mirrorError = core.reflectionProblem(meshes);
       if (mirrorError) invalid(mirrorError);

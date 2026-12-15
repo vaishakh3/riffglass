@@ -1,7 +1,7 @@
 // WGSL for the instanced stage. This factory is serialized with the
 // renderer. Keep color, shadow and BRDF equations paired with stage-gl.
 export function stageWGSL({ textured, tangentData, channelData, skinned, morphed = false, morphAxes = 0, morphGroups = 0, rigid = false, compact = false, maps = [], linearFilter = false, isotropic = false, field = '', shadow = false,
-  medium = '', air = '', horizon = '', panelProgram = '', filmProgram = '', grainProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
+  medium = '', air = '', horizon = '', sphereProgram = '', panelProgram = '', filmProgram = '', grainProgram = '', doubleSided = false, vertexColors = false, coated = true, fogged = true, toned = true, dielectricOnly = false,
   capture = '', mirror = false, drift = false, glass = false, raw = false, linearDisplay = false, compactColor = false, veil = false, filtered = false, mirrorBlur, bloomStep, composite = false, vertexLight = false, spinning = true, imaged = false, backdrop = false, lit = true, shadowed = false, localShadows = false, faceted = false, matte = false, lamps = 0 } = {}) {
   if (mirrorBlur) return `
 @group(0) @binding(0) var<uniform> taps: array<vec4f, 25>;
@@ -43,6 +43,7 @@ struct Frame {
   panels: array<vec4f, 16>,
   mirrorPlane: vec4f,
   mistColor: vec4f, mistLayer: vec4f, mistSky: vec4f,
+  shadowBalls: array<vec4f, 16>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 struct Corner {
@@ -676,7 +677,7 @@ fn lampOpen(lamp: Lamp, point: vec3f, normal: vec3f, volume: bool) -> f32 {
   return 1.0 - lamp.toward.w * (1.0 - open);
 }
 ` : '';
-  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + panelProgram + filmProgram + grainProgram + `
+  return common + bindings + varyings + transfer + panorama + finish + filter + optics + water + under + glints + localLight + medium + sphereProgram + panelProgram + filmProgram + grainProgram + `
 // Visible opaque surfaces can also lie behind the nearest translucent
 // caster. Keep its transmission separately so it cannot shade itself.
 fn shadeThrough(z: texture_depth_2d_array, passMap: texture_2d_array<f32>, cell: vec2i, size: i32, reference: f32, i: i32) -> f32 {
@@ -845,7 +846,7 @@ ${horizon ? screen.replace('fn vs(', 'fn skyVS(') + horizon : ''}
   let n = mappedNormal(v, original, normalUv, relief) * side;` : 'let n = axis;'}
   ${surface ? 'factors *= ' + sample(2, coords('normalSurface.zw')) + '.bg;' : ''}
   ${glow ? 'emission *= ' + colorSample(3, coords('glowShade.xy')) + ';' : ''}
-  let seen = ${shade ? sample(4, coords('glowShade.zw')) + '.r' : '1.0'};
+  let seen = ${shade ? sample(4, coords('glowShade.zw')) + '.r' : '1.0'}${sphereProgram ? ' * sphereSky(v.point, n)' : ''};
   ${mirror ? `let beyond = throughWater(v, n, toEye);
   albedo *= 1.0 - beyond.a;` : ''}
   ${drift ? 'let moving = drifted(v, axis, toEye, albedo);' : ''}

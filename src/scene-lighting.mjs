@@ -1,6 +1,6 @@
 // Shared by the evaluator and the offline player. An unlit game can
 // leave all of the lighting and shot override logic out of its page.
-export function createLighting({ asNumber, fault, makePanel, cameraKeys, colorPattern }) {
+export function createLighting({ asNumber, fault, makePanel, cameraKeys, colorPattern, validId }) {
   return function lighting(node, target, values, clock) {
     const [a, b, c, d, e, f, g, h, i] = values;
     switch (node.name) {
@@ -56,6 +56,7 @@ export function createLighting({ asNumber, fault, makePanel, cameraKeys, colorPa
         if (target.kind !== 'scene3d' && !stage) fault('RG305', 'Sun shadow maps need a scene shot or a captured 3D game clip.', node.loc);
         return { ...target, shadowMaps };
       }
+      case 'withShadowSphere':
       case 'withShadows':
       case 'withGround':
       case 'withSkyImage':
@@ -81,6 +82,20 @@ export function createLighting({ asNumber, fault, makePanel, cameraKeys, colorPa
           if (!clip) return { ...target, light: { ...light, ...patch } };
           return { ...target, lighting: { ...light, ...patch }, lightingLoc: node.loc };
         };
+        if (node.name === 'withShadowSphere') {
+          const radius = typeof b === 'number' ? b : asNumber(b);
+          if (!validId(a)) fault('RG308', 'A shadow sphere needs an object ID.', node.loc);
+          const scene = clip ? target.scene : target;
+          if (scene && !scene.nodes.some(n => n.id === a && n.mesh)) {
+            fault('RG308', `There is no mesh object named ${a} in this scene.`, node.loc);
+          }
+          if (!(radius >= 0.001 && radius <= 1000)) fault('RG308', 'Shadow sphere radius must be between 0.001m and 1000m.', node.loc);
+          if (!(c >= 0 && c <= 1)) fault('RG308', 'Shadow sphere strength must be between 0 and 1.', node.loc);
+          const spheres = (light.spheres ?? []).filter(s => s.subject !== a);
+          if (spheres.length >= 8) fault('RG308', 'A scene holds at most eight shadow spheres.', node.loc);
+          spheres.push({ subject: a, radius, strength: c });
+          return change({ spheres });
+        }
         if (node.name === 'withBloom') {
           if (!(a >= 0 && a <= 4)) fault('RG308', 'Bloom strength must be between 0 and 4.', node.loc);
           if (!(b >= 0 && b <= 64)) fault('RG308', 'Bloom threshold must be between 0 and 64.', node.loc);

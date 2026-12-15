@@ -190,6 +190,7 @@ export Ridge to "ridge.glb"
 
 ### Noise and water
 
+- [`.withShadowSphere("pearl", 0.15m)`](scenes.md#soft-contact-shadows) attaches a soft contact shadow to an object under the sky and rectangular lights. Set the radius and strength on a lit scene or a shot.
 - [`.withPanel(...)` and `.withPanelTrack(keys, space = "world")`](scenes.md#moving-a-light-during-a-shot) light a surface with a rectangle. Animate up to four softboxes on the shot clock using `panelKey(...)`.
 - [`scene.withMist(distance, tint = "#ffffff", anisotropy = 0.35, steps = 16, level = 0m, fade = 0m)`](mist.md) adds light shafts and depth attenuation to a lit scene or shot. Both `level` and `fade` are lengths. A positive `fade` makes a low bank that clears with height.
 - [`scene.underwater(surface, visibility = 18m, scatter = "#08677d", caustics = 1, shafts = 1, scale = 5m, speed = 1)`](underwater.md) adds absorption, moving shafts and focused sunlight to a lit scene. The surface, visibility and pattern scale are lengths.

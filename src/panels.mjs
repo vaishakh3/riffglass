@@ -105,7 +105,7 @@ export function createPanels(encoded) {
     return { rows, energy, edge: energy * fresnel[5] / fresnel[4] };
   }
 
-  function prepare(panels, linear) {
+  function prepare(panels, linear, visibility) {
     const values = uniforms(panels, linear);
     const sources = panels.map(({ at, right, up }, i) => {
       const corner = (u, v) => at.map((a, k) => a + u * right[k] + v * up[k]);
@@ -144,14 +144,15 @@ export function createPanels(encoded) {
           return [dot(dir, xAxis), dot(dir, yAxis), dot(dir, normal)];
         });
         if (local.every(v => v[2] <= 0)) continue;
-        const matte = diffuse ? integral(local) : 0;
+        const matte = diffuse || visibility ? integral(local) : 0;
+        const open = visibility ? visibility(point, xAxis, yAxis, normal, local, matte) : 1;
         const spec = base ? integral(local.map(dir => {
           if (rows) return rows.map(row => dot(row, dir));
           const [x, y, z] = dir;
           const across = sx * (c * x + s * z);
           return [across, y, sz * (-s * x + c * z) + skew * across];
         })) : 0;
-        for (let i = 0; i < 3; i++) color[i] += radiance[i] * ((diffuse ? diffuse[i] * matte : 0) + (base ? shine[i] * spec : 0));
+        for (let i = 0; i < 3; i++) color[i] += open * radiance[i] * ((diffuse ? diffuse[i] * matte : 0) + (base ? shine[i] * spec : 0));
       }
     };
   }
@@ -159,7 +160,7 @@ export function createPanels(encoded) {
   // The same clipped spherical integral serves the GLSL and WGSL stages.
   // The block is distinct from material textures. A scene can keep all
   // sixteen WebGL2 texture units in use while lighting those textures.
-  function shader(language, count) {
+  function shader(language, count, spheres) {
     const gpu = language === 'wgsl';
     const types = gpu ? { f: 'f32', i: 'i32', v: 'vec3f', pair: 'vec2f', flag: 'bool' } :
       { f: 'float', i: 'int', v: 'vec3', pair: 'vec2', flag: 'bool' };
@@ -294,9 +295,10 @@ ${fn('v', 'panelLight', { pos: 'v', n: 'v', eyeRay: 'v', diffuse: 'v', f0: 'v', 
     ${V} u = orient * north;
     if (c.z + abs(r.z) + abs(u.z) <= 0.0) { continue; }
     ${vector} color = ${v}(0.0);
-    if (dot(diffuse, diffuse) > 0.0) { color = diffuse * panelIntegral(c, r, u); }
+    ${spheres ? F + ' matte = panelIntegral(c, r, u); color = diffuse * matte;' :
+      'if (dot(diffuse, diffuse) > 0.0) { color = diffuse * panelIntegral(c, r, u); }'}
     if (glossy) { color += shine * panelIntegral(fit * c, fit * r, fit * u); }
-    sum += color * ${source}[k + 3].rgb;
+    sum += color * ${source}[k + 3].rgb${spheres ? ' * spherePanel(pos, orient, c, r, u, matte)' : ''};
   }
   return sum;
 }

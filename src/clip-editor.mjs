@@ -9,7 +9,7 @@ export function createClipEditor({
   const shotMethods = new Set([
     'withView', 'withViews', 'onRail', 'aimOnRail', 'aimedAt', 'travelingWith', 'mountedOn',
     'withCamera', 'withCameras', 'withLens', 'withFocus', 'withShutter', 'withShutterTrack', 'focusedOn', 'pathTraced',
-    'interpolated', 'onlyObjects', 'withoutObjects', 'withShadowMaps', 'withShadows', 'withGround',
+    'interpolated', 'onlyObjects', 'withoutObjects', 'withShadowMaps', 'withShadows', 'withShadowSphere', 'withGround',
     'underwater', 'withFog', 'withHaze', 'withMist', 'withLamp', 'withSpot',
     'withPanel', 'withPanelTrack', 'withBloom', 'graded',
   ]);
@@ -441,6 +441,11 @@ export function createClipEditor({
           fault('RG307', 'Combined clip speed must be between 1/20× and 20×.', node.loc);
         }
         return { ...target, speed, duration: div(target.duration, ratio) };
+      }
+      case 'withShadowSphere': {
+        const clip = lighting(node, target, values, clock);
+        if (target.take && !namesIn(target).has(a)) fault('RG305', `This clip has no object named ${a}.`, node.loc);
+        return clip;
       }
       default: return lighting(node, target, values, clock);
     }

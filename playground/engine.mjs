@@ -2,6 +2,7 @@ import { compile, encodeProgram, reachable } from '../src/compiler.mjs';
 import { createCore } from '../src/core.mjs';
 import { createGraphics } from '../src/graphics.mjs';
 import { createAnisotropy } from '../src/anisotropy.mjs';
+import { createSphereShadows } from '../src/sphere-shadows.mjs';
 import { thinFilm } from '../src/thin-film.mjs';
 import { panelTools } from '../src/panels.mjs';
 import { createUnderwater } from '../src/underwater.mjs';
@@ -72,7 +73,7 @@ function stored(bytes) {
 }
 
 const core = createCore();
-const graphics = createGraphics(undefined, undefined, traceScene, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist(), createAnisotropy());
+const graphics = createGraphics(undefined, undefined, traceScene, core.fieldTools, createUnderwater(), panelTools, thinFilm, createMist(), createAnisotropy(), createSphereShadows());
 const glb = createGlb({ Buffer: Bytes, deflate: stored, graphics, core, weights, rotationTracks, version: 'playground' });
 // The page hands over its WebGL canvas once; software pictures go back to it as pixels.
 let stage;

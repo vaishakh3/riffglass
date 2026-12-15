@@ -1247,7 +1247,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
     const key = [lit, perspective, raw, tone, lamps, panels, shadowed, fogMode, spot, ...Object.values(used), focused, surrounded, grounded, imaged, glassy, fieldShader?.key].join();
     let variant = variants.get(key);
     if (!variant) {
-      const vertexLight = lit && !used.water && !used.mist && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
+      const vertexLight = lit && !used.spheres && !used.water && !used.mist && !lamps && !panels && !imaged && !glassy && !focused && !surrounded &&
         !used.doubleSided && !used.material && !used.normals && !used.normalMap && !used.maps && !used.transparent && !used.veils;
       const fixed = source => source.replace('uniform bool lit;', `const bool lit = ${lit};`)
         .replace('uniform bool perspective;', `const bool perspective = ${perspective};`)
@@ -1315,7 +1315,7 @@ ${toneCurve}    // Mirrors lampLight() in graphics.mjs. lampShape is reach, cone
           albedo *= field.color;
           factors = field.factors;
           emission = field.emission;`) : fragment;
-      if (lit && used.dielectricOnly && !used.normalMap && !used.maps && !used.coat && !used.brushed && !used.iridescence &&
+      if (lit && !used.spheres && used.dielectricOnly && !used.normalMap && !used.maps && !used.coat && !used.brushed && !used.iridescence &&
           !used.transparent && !used.transmission && !lamps && !panels && !shadowed && !imaged && !glassy && !used.water &&
           !used.mist && !fieldShader) {
         shade = daylight;
@@ -1333,9 +1333,14 @@ ${graphics.brushing.shader('glsl')}`);
     uniform vec3 filmLayer;
 ${graphics.thinFilm.shader('glsl')}`);
       }
+      if (used.spheres) {
+        slots = [...slots, 'shadowBalls'];
+        shade = shade.replace('// PANEL_PROGRAM', graphics.sphereShadows.shader('glsl', used.spheres, panels) + '\n// PANEL_PROGRAM')
+          .replace('vec3 openSky =', 'seen *= sphereSky(worldPoint, n);\n      vec3 openSky =');
+      }
       if (panels) {
         slots = [...slots, 'panelSource'];
-        shade = shade.replace('// PANEL_PROGRAM', graphics.panels.shader('glsl', panels))
+        shade = shade.replace('// PANEL_PROGRAM', graphics.panels.shader('glsl', panels, used.spheres))
           .replace('// PANEL_LIGHT', `result += panelLight(worldPoint, n, toEye, dull, panelBase, roughness, !matte, grain);
             if (coat.x > 0.0) coatLight += panelLight(worldPoint, plain, toEye, vec3(0.0), vec3(0.04), coatRough, true, vec3(0.0));`);
       }
@@ -1828,6 +1833,7 @@ ${graphics.thinFilm.shader('glsl')}`);
   let lensTexture;
   function render(scene) {
     geometryBytes = 0;
+    if (scene.light?.spheres) scene = { ...scene, sphereData: graphics.sphereShadows.uniforms(scene.light.spheres, scene.objects) };
     skin = skins(scene.objects);
     if (skin.actors) {
       uploadSkins(skin);
@@ -1946,7 +1952,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     }
     const veils = needsShadows ? shadowBatches.some(([{ ranges }]) => ranges.some(range => range.opacity && !range.noShadow)) : Boolean(state?.veils);
     const fieldPrograms = new Set();
-    const used = { water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
+    const used = { spheres: light?.spheres?.length ?? 0, water: Boolean(light?.water), mist: Boolean(light?.mist && !capture), vertexColors: batches.some(([batch]) => batch.vertexColors), dielectricOnly: batches.every(([batch]) => batch.dielectricOnly),
       compact: batches.length > 0 && batches.every(([batch]) => batch.paint), skinned: visible.some(o => o.jointBase), morphed: visible.some(o => o.jointBase < 0), spinning: visible.some(object => Boolean(object.spin)), texture: false, allTextured: true, anisotropic: false, linear: false, encoded: false, independent: false, normalMap: false, maps: false, coat: false,
       material: false, normals: false, doubleSided: false, transparent: false, transmission: false, veils };
     if (used.morphed) {
@@ -1980,6 +1986,7 @@ ${graphics.thinFilm.shader('glsl')}`);
     const fieldShader = fieldPrograms.size ? graphics.fields.shader(fieldPrograms, 'glsl') : undefined;
     choose(Boolean(light), perspective, Boolean(glow) || capture, light ? ['none', 'aces', 'neutral'].indexOf(light.tone ?? 'none') : 0, light?.lamps?.length ?? 0, light?.panels?.length ?? 0,
       Boolean(sunFrame), !light?.fog ? 0 : light.fog.space === 'display' ? 3 : light.fog.space === 'srgb' ? 2 : 1, casters.map(index => light.lamps[index].toward ? index : `${index}a`).join('/'), used, Boolean(sunFrame?.focus), Boolean(sunFrame?.around), Boolean(light?.ground), Boolean(light?.image), below ? 3 : capture ? 1 : mirrored ? clear ? 4 : 2 : 0, fieldShader);
+    if (used.spheres) gl.uniform4fv(uniforms.shadowBalls, scene.sphereData);
     if (light?.panels?.length) gl.uniform4fv(uniforms.panelSource, graphics.panels.uniforms(light.panels, graphics.linear));
     if (fieldShader) gl.uniform1f(uniforms.fieldClock, scene.fieldTime ?? 0);
     if (used.mist) graphics.mist.bind(gl, uniforms, light, rgb(background).map(toLinear), graphics.linear, view.mistSample);

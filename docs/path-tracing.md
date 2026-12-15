@@ -149,7 +149,7 @@ Use [`.withPanel`](scenes.md#scene-and-camera-contract) to light a product witho
 
 A panel emits from one side. It stays out of direct camera views and does not block the background or other lights. Reflected and refracted paths can see it. At each surface the tracer samples one direction within each panel's solid angle. For very small angles it samples by area and converts the density. A second estimate follows the material's scattered direction. The two use the same solid-angle density and the power heuristic, so a mirror does not receive the same energy twice. This also works with a zero indirect bounce budget.
 
-The live renderers use a clipped polygon integral for diffuse light and a linearly transformed cosine approximation for GGX reflections. Live panels do not cast shadows. See the [light transport tests](../test/panels.test.mjs) and [independent image comparison](benchmarks/README.md#rectangular-studio-lights).
+The live renderers use a clipped polygon integral for diffuse light and a linearly transformed cosine approximation for GGX reflections. [Shadow spheres](scenes.md#soft-contact-shadows) can block live panels. The tracer uses scene geometry and ignores those spheres. See the [light transport tests](../test/panels.test.mjs) and [independent image comparison](benchmarks/README.md#rectangular-studio-lights).
 
 ## Soft sunlight
 

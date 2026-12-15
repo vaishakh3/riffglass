@@ -521,6 +521,9 @@ export const methods = {
     ], result: 'Scene3D' },
     withShadowMaps: { params: shadowMaps, result: 'Scene3D' },
     withShadows: { params: [parameter('strength', 'Float', 1)], result: 'Scene3D' },
+    withShadowSphere: { params: [
+      parameter('subject', 'String'), parameter('radius', 'Length'), parameter('strength', 'Float', 1),
+    ], result: 'Scene3D' },
     withGround: { params: [parameter('color', 'String')], result: 'Scene3D' },
     withSkyImage: { params: [parameter('image', 'Texture'), parameter('strength', 'Float', 1), parameter('shown', 'Bool', false), parameter('blur', 'Float', 0), parameter('shownAt', 'Float', 0)], result: 'Scene3D' },
     underwater: { params: [
@@ -661,7 +664,7 @@ export const methods = {
 
 // Shots share scene lighting values. A film light can additionally follow
 // the final camera or the point at which it looks.
-for (const name of ['withShadows', 'withGround', 'withFog', 'withHaze', 'withMist', 'underwater', 'withBloom', 'graded', 'withLamp', 'withSpot', 'withPanel']) {
+for (const name of ['withShadows', 'withShadowSphere', 'withGround', 'withFog', 'withHaze', 'withMist', 'underwater', 'withBloom', 'graded', 'withLamp', 'withSpot', 'withPanel']) {
   const { params } = methods.Scene3D[name];
   const lamp = ['withLamp', 'withSpot', 'withPanel'].includes(name);
   methods.Clip[name] = { params: lamp ? [...params, parameter('space', 'String', 'world')] : params, result: 'Clip' };
