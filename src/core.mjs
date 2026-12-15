@@ -2560,7 +2560,12 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         });
         return screenTools[node.name](target, ...values, node.loc);
       }
-      if (node.target.type === 'TitleScreen' && node.name === 'withTapButtons') {
+      if (type === 'TitleScreen') {
+        const actionOnly = node.name === 'withActionOnly';
+        if (actionOnly ? target.taps : target.actionOnly) {
+          fault('RG302', 'Choose either withActionOnly() or withTapButtons() for the touch controls.', node.loc);
+        }
+        if (actionOnly) return { ...target, actionOnly: true };
         if (a.length < 1 || a.length > 8) fault('RG302', 'Use 1–8 tap buttons.', node.loc);
         return { ...target, taps: a };
       }

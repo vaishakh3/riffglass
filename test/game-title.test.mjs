@@ -185,3 +185,105 @@ test('offline menus support play, pause, resolution, local best, rematch and rec
   assert.doesNotMatch(await text('game-best'), /^New /, 'a restored save does not set records');
   assert.deepEqual(errors, []);
 });
+
+const only = scene.replace('"Begin", "Light")', '"Begin", "Light").withActionOnly()');
+
+test('the action-only layout leaves simulation inputs intact and excludes tap rows in either order', () => {
+  assert.equal(plan(scene).game.presentation.actionOnly, undefined);
+  assert.equal(plan(only).game.presentation.actionOnly, true);
+  const regular = plan(scene).world, single = plan(only).world;
+  for (const input of [{ up: true }, { action: true }, {}]) assert.deepEqual(single.step(input), regular.step(input));
+  const taps = '.withTapButtons([tapButton("Bell", 0.5, 0.5)])';
+  for (const call of ['.withActionOnly()' + taps, taps + '.withActionOnly()']) {
+    assert.throws(() => plan(only.replace('.withActionOnly()', call)), { code: 'RG302', message: /withActionOnly.*withTapButtons/ });
+  }
+});
+
+test('the action button records taps and holds, honors remapping, and releases on pause', {
+  skip: !process.env.RIFFGLASS_CHROME, timeout: 120_000,
+}, async t => {
+  const source = only.replace('s.moves < 1', 's.moves < 30').replace('text(s.n)', 'text(s.moves)');
+  const file = buildGame(t, source);
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.RIFFGLASS_CHROME, headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.context().setOffline(true);
+  const epoch = new Date('2026-01-01T12:00:00Z');
+  await page.clock.install({ time: epoch });
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForSelector('#view[data-mode=title]');
+  await page.clock.pauseAt(new Date(+epoch + 180_000));
+  const click = selector => page.locator(selector).evaluate(button => button.click());
+  const hints = page.locator('#game-hints');
+  assert.equal(await hints.textContent(), 'SpaceLightEscPause');
+  await click('#game-keys');
+  await click('button[aria-label^="Action key 1"]');
+  await page.keyboard.press('KeyI');
+  await page.evaluate(() => new Promise(resolve => {
+    document.querySelector('#input-dialog').addEventListener('close', resolve, { once: true });
+    document.querySelector('.input-apply').click();
+  }));
+  assert.equal(await hints.textContent(), 'ILightEscPause');
+  await click('#menu-play');
+  const button = page.getByRole('button', { name: 'Light', exact: true });
+  const advance = async () => page.clock.fastForward(101);
+  await page.keyboard.down('KeyI');
+  await advance();
+  await page.keyboard.up('KeyI');
+  await advance();
+  assert.equal(await page.locator('.controls button:visible').count(), 1);
+  for (const [width, height] of [[844, 390], [320, 570], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const b = await button.boundingBox();
+    assert.ok(b.width >= 44 && b.height >= 44 && b.x >= 0 && b.x + b.width <= width && b.y + b.height <= height);
+  }
+  const readout = page.locator('#game-readout');
+  assert.equal(await readout.textContent(), '1');
+  const box = await button.boundingBox();
+  const words = await readout.boundingBox();
+  assert.ok(words.height > 44 && words.y + words.height <= box.y);
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.touchscreen.tap(x, y);
+  await advance();
+  await advance();
+  assert.equal(await readout.textContent(), '2');
+  const client = await page.context().newCDPSession(page);
+  const touch = down => client.send('Input.dispatchTouchEvent', {
+    type: down ? 'touchStart' : 'touchEnd', touchPoints: down ? [{ x, y }] : [],
+  });
+  await touch(true);
+  for (let n = 0; n < 3; n++) await advance();
+  await touch(false);
+  await advance();
+  assert.equal(await readout.textContent(), '5');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await advance();
+  await advance();
+  assert.equal(await readout.textContent(), '6');
+  await touch(true);
+  await advance();
+  await page.keyboard.press('Escape');
+  await touch(false);
+  await click('#game-session');
+  await click('#saves summary');
+  await click('#save-browser');
+  assert.match(await page.locator('#save-status').textContent(), /Saved progress at tick 11/);
+  await page.keyboard.press('Escape');
+  await click('#menu-play');
+  await advance();
+  assert.equal(await readout.textContent(), '7');
+  await click('#game-pause');
+  await click('#game-session');
+  const pending = page.waitForEvent('download');
+  await click('#download-inputs');
+  const { commands } = JSON.parse(readFileSync(await (await pending).path(), 'utf8'));
+  assert.deepEqual(commands.flatMap(c => Array(c.ticks).fill(c.keys.join(''))),
+    ['action', '', 'action', '', 'action', 'action', 'action', '', 'action', '', 'action', '']);
+  await click('#load-browser');
+  assert.equal(await page.locator('#ticks').textContent(), 'Tick 11');
+  assert.deepEqual(errors, []);
+});

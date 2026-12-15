@@ -49,28 +49,33 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, tap,
   });
   get('game-pause').addEventListener('click', () => get('toggle').click());
   get('game-keys').addEventListener('click', () => get('input-settings').click());
+  if (options.actionOnly) view.dataset.actionOnly = '';
   const arrows = { up: '↑', down: '↓', left: '←', right: '→' };
   for (const button of controls.querySelectorAll('button')) {
     const direction = button.dataset.input;
     if (arrows[direction]) {
+      if (options.actionOnly) button.hidden = true;
       button.setAttribute('aria-label', button.textContent);
       button.textContent = arrows[direction];
     }
   }
   let row, readout, caption;
-  if (options.taps) {
-    view.dataset.taps = '';
+  if (options.taps || options.actionOnly) {
     caption = document.createElement('strong');
     caption.id = 'game-caption';
     caption.setAttribute('aria-hidden', 'true');
     view.querySelector('.game-head').prepend(caption);
-    row = document.createElement('div');
-    row.id = 'game-taps';
-    row.setAttribute('role', 'group');
     readout = document.createElement('div');
     readout.id = 'game-readout';
     readout.setAttribute('role', 'status');
     readout.setAttribute('aria-atomic', 'true');
+    view.append(readout);
+  }
+  if (options.taps) {
+    view.dataset.taps = '';
+    row = document.createElement('div');
+    row.id = 'game-taps';
+    row.setAttribute('role', 'group');
     for (const item of options.taps) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -80,7 +85,7 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, tap,
       button.addEventListener('click', () => tap(item));
       row.append(button);
     }
-    view.append(readout, row);
+    view.append(row);
   }
 
   function hints() {
@@ -100,7 +105,7 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, tap,
     const container = get('game-hints');
     container.replaceChildren();
     for (const [actions, meaning] of [
-      [['left', 'up', 'down', 'right'], 'Move'], [['action'], label(options.action) || 'Action'], [['pause'], 'Pause'],
+      [options.actionOnly ? [] : ['left', 'up', 'down', 'right'], 'Move'], [['action'], label(options.action) || 'Action'], [['pause'], 'Pause'],
     ]) {
       const group = document.createElement('span');
       for (const action of actions) {
@@ -176,6 +181,7 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, tap,
     play.textContent = result ? ui('restart', 'Restart') : started ? ui('continue', 'Continue') : label(options.play) || ui('play', 'Play');
     get('menu-restart').hidden = !started || Boolean(result);
     get('game-keys').querySelector('span').textContent = ui('controls', 'Controls');
+    if (options.actionOnly) controls.setAttribute('aria-label', ui('controls', 'Controls'));
     controls.querySelector('[data-input=action]').textContent = action;
     expand.setAttribute('aria-label', ui('fullScreen', 'Full screen'));
     get('game-pause').setAttribute('aria-label', 'Pause');

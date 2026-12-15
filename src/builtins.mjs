@@ -377,6 +377,7 @@ export const meshMethods = {
 
 export const methods = {
   TitleScreen: {
+    withActionOnly: { params: [], result: 'TitleScreen' },
     withTapButtons: { params: [parameter('buttons', 'List<TapButton>')], result: 'TitleScreen' },
   },
   Mesh: meshMethods,

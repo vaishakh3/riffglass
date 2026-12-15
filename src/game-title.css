@@ -179,6 +179,8 @@ main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
   #view .controls [data-input=action] { grid-column:5; grid-row:1/3; align-self:center; width:calc(var(--target) * 1.7);
     height:calc(var(--target) * 1.7); color:var(--ink); background:var(--accent); border-radius:50%; font-size:14px; overflow-wrap:anywhere }
   #view[data-mode=playing] .controls { grid-template-columns:repeat(3,var(--target)) 1fr auto }
+  #view[data-action-only][data-mode=playing] .controls { display:flex; justify-content:flex-end }
+  #view[data-action-only] .controls [data-input=action]:hover { background:var(--accent) }
   #view .controls button:active { background:#ffffffe6; color:#0a1622 }
 }
 @media (any-pointer:coarse) and (orientation:landscape) {
@@ -224,16 +226,26 @@ main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
   #game-taps kbd { display:none }
 }
 @media (max-aspect-ratio:1/1) and (min-height:490px) {
-  #view[data-taps][data-mode=playing] {
+  #view:is([data-taps],[data-action-only])[data-mode=playing] {
     --ceiling:max(66px,env(safe-area-inset-top)); --floor:calc(var(--tray) + var(--safe) + 20dvh);
     --tray:clamp(76px,14dvh,142px); --safe:max(6dvh,env(safe-area-inset-bottom))
   }
-  #view[data-taps][data-mode=playing] #game-caption {
+  #view[data-action-only][data-mode=playing] canvas {
+    position:absolute; top:var(--ceiling); height:calc(100% - var(--floor) - var(--ceiling)); object-position:center
+  }
+  #view[data-action-only][data-mode=playing] .controls {
+    position:absolute; inset-inline:0; bottom:var(--safe); margin:0 auto; width:min(87%,480px); display:block
+  }
+  #view[data-action-only] .controls [data-input=action] {
+    width:100%; height:var(--tray); border-radius:16px; font-size:clamp(18px,5vw,26px); color:var(--ink);
+    background:var(--accent); touch-action:none; user-select:none; overflow-wrap:anywhere
+  }
+  #view:is([data-taps],[data-action-only])[data-mode=playing] #game-caption {
     display:block; max-width:72%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
     font:900 italic clamp(22px,6.4vw,34px)/1.2 var(--type); letter-spacing:-.025em;
     border-inline-start:4px solid var(--accent); padding-inline:.45em; text-transform:uppercase
   }
-  #view[data-taps][data-mode=playing] #game-readout {
+  #view:is([data-taps],[data-action-only])[data-mode=playing] #game-readout {
     clip-path:none; width:min(87%,480px); height:16dvh; inset-inline:0; margin-inline:auto;
     bottom:calc(var(--tray) + var(--safe) + 2dvh); color:#fff7de; text-align:center; text-wrap:balance;
     font-size:clamp(16px,4.5vw,22px); font-weight:700; line-height:1.65; overflow:auto; align-content:safe center
