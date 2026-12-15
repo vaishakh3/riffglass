@@ -84,6 +84,33 @@ riffglass mcp --project ./fresh --authoring --allow-write --allow-jobs
 
 Pass `detail: true` to `project`, `check` or `job_wait` for the full result, including when a list has a `Total` field showing more entries. Use the default server for other workflows such as importing media, tracing gameplay, reading job history or resuming interrupted work. This mode shares the project's resources, compiler, locks and job store.
 
+### Find a control without reading the entire target
+
+In `--authoring`, try `riffglass_check({"target":"Film","controls":"duration"})` on the [Desk plan](examples/desk.json). The ordinary summary stops at 32 controls. Desk’s duration is number 34 of 37. Pass the returned `id` and `fingerprint` to the preview and use `revisions[control.path]` for `expectedSha256`. Apply with the same pins. For example, set `main.rg#duration` to the number `5` in the displayed unit `s`.
+
+- `controls` is a case-insensitive literal substring of a reachable control’s ID or label, up to 512 characters. Try `"#cfg_lamp"` for a name prefix or `"row7.rg#ink31"` to disambiguate modules. An empty string matches all. Only matching rows on the page contribute source hashes. Locked package controls retain `readOnly: true`.
+- Set `limit` to 1–32 (default 16). Send `nextOffset` as the next zero-based `offset` (0–256000) with the same query and target fingerprint. `controlsTotal` counts all matches. Stop when `nextOffset` is absent. The structured reply fits 8 KiB including hashes. An individual value too large for a page has `valueOmitted: true`. Request `detail: true` alone with the target to see it.
+- Adding `controls`, `offset`, `limit` or `fingerprint` selects this view. Search and paging need a target and reject `detail: true` with `RG429`. A stale target fingerprint gives `RG426`. A changed source can give `RG411` at edit time even if the target still matches. In either case repeat the search and review the change against the new pins.
+
+#### Cost of a checked edit
+
+The [stdio benchmark](../benchmarks/mcp-controls.mjs) checks, previews and applies one edit per fresh project. Both clients know the target and setting. The baseline uses the first summary where possible and goes straight to full detail otherwise. Each pair must produce identical control IDs, source hashes and target fingerprints. Counts below use `js-tiktoken@1.0.21` with `o200k_base` on compact JSON for each `{name, arguments}` and `structuredContent`. The results were identical over 2025-11-25 and 2026-07-28.
+
+| Setting | Original request + reply | Filtered request + reply |
+| --- | ---: | ---: |
+| Desk lamp color | 235 + 1,579 = 1,814 | 240 + 386 = 626 |
+| Desk duration | 227 + 8,824 = 9,051 | 227 + 387 = 614 |
+| Last of 256 tiles, eight modules | 241 + 40,943 = 41,184 | 242 + 927 = 1,169 |
+
+The `check` function schema (name, description and input parameters) grew from 98 to 173 tokens. The full focused catalog with writes enabled and jobs disabled grew from 2,512 to 2,587 tokens on 2025-11-25 and 2,519 to 2,594 on 2026-07-28. A host resending all tool definitions at each of the three steps spends 225 extra schema tokens. These are scripted message sizes. Protocol envelopes, duplicated text blocks, handshakes, previews with images and model usage are outside the count.
+
+To reproduce both schema and message counts, install dependencies with `npm ci --ignore-scripts` in separate copies of `a07fda939` and `eb90b6145`. In the latter checkout run the following, substituting the path to the earlier checkout. Omit `--before` to compare both request patterns on a single server version.
+
+```sh
+npm install --prefix /tmp/rg-tokenizer --ignore-scripts js-tiktoken@1.0.21
+node benchmarks/mcp-controls.mjs --before /path/to/a07fda939 --tokens /tmp/rg-tokenizer
+```
+
 ## Author with a tool client
 
 Start with `riffglass_reference({"compact":true})` or the [one-scene guide](author.md). Add `"query":"Mesh"` for the methods of a type, `"query":"motion"` for animation signatures or `"query":"object3d poseKey Node3D.motion"` for specific calls. This reads the checker’s function and method tables, including parameter types, order and defaults. A `?` means optional with no source literal as a default. The names before the dot denote receiver types. Call `mesh.paint("#caff69")` on a value of type `Mesh`. Follow `nextOffset` with the same query and `offset` to page through matches. Special syntax such as `control`, generic list methods and the meaning of values still require the manual.
