@@ -88,6 +88,23 @@ export function compactReference(query = '', offset = 0) {
     'For assembled props, query "recipes" and use recipe and args instead of shape, size and surface fields.',
     'Optional per part rotate [x,y,z] degrees, metallic and roughness 0–1. Optional top-level height (scale everything uniformly to metres), duration seconds (2), fps (24), yaw degrees (360), elevation (12), padding (0.1), aspect and background (#RRGGBB).',
   ].join('\n') };
+  if (['placement', 'relative placement', 'layout', 'pair', 'supports'].includes(key)) return { guide: [
+    '// Y up, X right, front +Z. place() matches bounding boxes. Run riffglass inspect Model --contacts to check.',
+    'const deck = box(1.2m, 0.12m, 0.5m).paint("#1366bb").namedPart("deck")',
+    '// Repeat first. One row sits below the deck. The 0.7m gap runs along X between feet.',
+    'const feet = box(0.1m, 0.42m, 0.4m).paint("#ecbe79").namedPart("foot")',
+    '    .row(2, 0.7m).place(deck, "below")',
+    '// For opposite faces, place each part separately. Give each its own color control.',
+    'const leftColor: String = control("#f59472")',
+    'const rightColor: String = control("#97d5bd")',
+    'const badge = box(0.04m, 0.08m, 0.1m)',
+    'const left = badge.paint(leftColor).namedPart("left").place(deck, "left")',
+    'const right = badge.paint(rightColor).namedPart("right").place(deck, "right")',
+    'const Model = merge([deck, feet, left, right])',
+    'export Model to "model.glb"',
+    'video Film { sequence [Model.turntable(2s)] }',
+    'export Film to "film.mp4" at 24fps',
+  ].join('\n') };
   const exact = words.flatMap(token => {
     // Exact case disambiguates Scene3D (receiver) from scene3d (constructor).
     const word = lower(token);
