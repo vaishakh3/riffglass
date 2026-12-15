@@ -1,4 +1,5 @@
 import { examples } from './examples.mjs';
+import { liveControls } from './controls.mjs';
 
 const $ = id => document.getElementById(id);
 const [source, problem, target, example, firstCanvas, flatCanvas, play, time, clock, note, gameFrame, transport] =
@@ -7,7 +8,7 @@ const flat = flatCanvas.getContext('2d');
 
 // The compiler, evaluator and renderers run in a worker, so a heavy recipe never stops typing.
 // The worker takes one request at a time; while it works, only the newest request waits.
-// A new compile does not wait behind a running one: the worker is replaced, which is the only way to stop it.
+// Direct code edits replace a running compiler worker, the only way to stop it.
 let engine;
 let stageCanvas = firstCanvas;
 let handed = false;
@@ -16,7 +17,9 @@ let busy = true;
 let queued;
 let began = 0;
 const ask = message => {
-  if (busy && compiling && message.text !== undefined) {
+  // Short, consecutive slider changes can share a worker. Only restart
+  // a slow compile or one superseded by a direct code edit.
+  if (busy && compiling && message.text !== undefined && (!message.controlEdit || performance.now() - began > 1000)) {
     engine.terminate();
     clearTimeout(working);
     queued = message;
@@ -38,6 +41,8 @@ const ask = message => {
   began = performance.now();
   if (message.text !== undefined) working = setTimeout(() => {
     problem.className = '';
+    problem.removeAttribute('tabindex');
+    problem.dataset.line = '';
     problem.textContent = 'Working…';
   }, 300);
   engine.postMessage(message);
@@ -52,10 +57,13 @@ let started = 0;
 let orbit = { turn: 0.6, lift: 0.35 };
 
 function fail(error) {
+  $('download').disabled = true;
   problem.className = 'bad';
   const elsewhere = error.file && error.file !== 'main.rg' && files.has(error.file) ? error.file : '';
   problem.textContent = `${error.code ? error.code + ' ' : ''}${error.line ? `${elsewhere && elsewhere + ' '}line ${error.line}: ` : ''}${error.message}${error.notes.map(line => '\n' + line).join('')}`;
   problem.dataset.line = error.line ?? '';
+  if (error.line) problem.tabIndex = 0;
+  else problem.removeAttribute('tabindex');
   problem.dataset.file = elsewhere;
   problem.dataset.column = error.column ?? '';
   // With no picture yet there is nothing to play or download, and the dark box needs a word.
@@ -68,14 +76,19 @@ function fail(error) {
 const frame = () => { if (shown?.kind === 'mesh' || shown?.kind === 'film') ask({ time: Number(time.value), orbit }); };
 // The page says when the newest code has been answered, for anything that waits on it.
 let latest = 0;
-const stale = () => { document.body.dataset.compiling = ++latest; };
-const run = () => {
+const stale = (change) => {
+  document.body.dataset.compiling = ++latest;
+  $('download').disabled = true;
+  if (change === 'source') controls.suspend();
+  else if (change !== 'control') controls.reset();
+};
+const run = (controlEdit = false) => {
   // A compile started any other way takes the place of one still waiting on typing.
   clearTimeout(waiting);
   if (!latest) stale();
   keep('text', mainSource());
   if (editing !== 'main.rg') keep(`file:${editing}`, files.get(editing));
-  ask({ id: latest, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
+  ask({ id: latest, controlEdit, text: mainSource(), wanted: target.value, files, time: Number(time.value), orbit });
 };
 
 function tick(now) {
@@ -93,26 +106,64 @@ function setPlaying(next) {
   play.setAttribute('aria-pressed', String(playing));
 }
 
+function inspect(geometry, entering) {
+  const details = $('inspector');
+  details.hidden = !geometry;
+  if (entering) details.open = false;
+  if (!geometry) return;
+  const { parts, count } = geometry;
+  $('parts').replaceChildren(...parts.map((part, i) => {
+    const row = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = part.key ?? 'Part ' + (i + 1);
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.backgroundColor = part.color;
+    swatch.setAttribute('aria-hidden', 'true');
+    name.prepend(swatch);
+    const base = part.texture ? 'Texture' : part.color;
+    const info = document.createElement('span');
+    info.textContent = [base, 'Metallic ' + part.metallic, 'Roughness ' + part.roughness,
+      part.triangles.toLocaleString() + ' triangles'].join(' · ');
+    row.append(name, info);
+    return row;
+  }));
+  $('part-note').textContent = count > parts.length ? `Showing the first ${parts.length} of ${count} parts.` : '';
+}
+
 function show(result) {
-  target.replaceChildren(...result.names.map(name => Object.assign(document.createElement('option'), { textContent: name, selected: name === result.name })));
+  const kinds = { Mesh: 'Model', Video: 'Film', Game: 'Game' };
+  target.replaceChildren(...result.names.map((name, i) => Object.assign(document.createElement('option'), {
+    value: name, textContent: name + ' · ' + kinds[result.types[i]], selected: name === result.name,
+  })));
+  const entering = shown?.kind !== result.kind || shown.name !== result.name;
   shown = result;
+  controls.show(result);
+  inspect(result.geometry, entering);
+  $('download').disabled = false;
   transport.hidden = result.kind !== 'film';
   // A game is the page the installed command would package, run in a frame that cannot reach this page.
   gameFrame.hidden = result.kind !== 'game';
   $('download').hidden = !['mesh', 'film'].includes(result.kind);
   $('download').textContent = result.kind === 'film' ? 'Download picture' : 'Download GLB';
+  if (result.kind === 'note') stageCanvas.hidden = flatCanvas.hidden = true;
   if (result.page) {
     stageCanvas.hidden = flatCanvas.hidden = true;
     gameFrame.srcdoc = result.page;
   } else if (gameFrame.srcdoc) gameFrame.removeAttribute('srcdoc');
-  stageCanvas.classList.toggle('orbit', result.kind === 'mesh');
-  note.textContent = fileNote ?? result.note ?? (result.kind === 'mesh' ? 'Drag the picture to look around the model.' :
-    result.kind === 'game' ? 'Select the game, then play with the keys it names. Editing the code starts it again.' :
+  for (const canvas of [stageCanvas, flatCanvas]) canvas.classList.toggle('orbit', result.kind === 'mesh');
+  const dimensions = result.geometry?.bounds.map(([lo, hi]) => Number((hi - lo).toPrecision(3))).join(' × ');
+  const model = result.geometry && `${dimensions} m · ${result.geometry.count} part${result.geometry.count === 1 ? '' : 's'} · ${result.geometry.triangles.toLocaleString()} triangles. Drag or use arrow keys to orbit.`;
+  note.textContent = fileNote ?? result.note ?? (result.kind === 'mesh' ? model :
+    result.kind === 'game' ? 'Start the game and use the keys it names. Changing the controls or source restarts it.' :
     webgl ? '' : 'WebGL2 is not available here, so pictures are drawn in software and are slower.');
   problem.className = '';
+  problem.removeAttribute('tabindex');
   problem.dataset.line = '';
   problem.textContent = `No problems. Compiled and drawn in ${Math.round(performance.now() - began)} ms.`;
-  if (result.kind === 'film' && !playing && time.value === '0') setPlaying(true);
+  if (result.kind !== 'film') setPlaying(false);
+  else if (entering && time.value === '0') setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  else if (playing) setPlaying(true);
 }
 
 const answered = ({ data }) => {
@@ -132,13 +183,14 @@ const answered = ({ data }) => {
   clearTimeout(working);
   if (data.file) save(new Blob([data.file], { type: 'model/gltf-binary' }), data.name);
   if (data.ready) webgl = data.webgl;
-  if (data.error) {
-    playing = false;
+  const current = data.id === undefined || data.id === latest;
+  if (data.error && current) {
+    setPlaying(false);
     fail(data.error);
   }
   // The picture is on screen before the status says so.
   const { drawn } = data;
-  if (drawn?.lit !== undefined && (data.result ?? shown)?.kind !== 'game') {
+  if (current && drawn?.lit !== undefined && (data.result ?? shown)?.kind !== 'game') {
     stageCanvas.hidden = !drawn.lit;
     flatCanvas.hidden = drawn.lit;
     if (drawn.pixels) {
@@ -147,8 +199,8 @@ const answered = ({ data }) => {
       flat.drawImage(small, 0, 0, flatCanvas.width, flatCanvas.height);
     }
   }
-  if (data.result) show(data.result);
-  if (drawn?.at !== undefined && shown?.duration) clock.textContent = `${drawn.at.toFixed(2)} / ${shown.duration.toFixed(2)} s`;
+  if (data.result && current) show(data.result);
+  if (current && drawn?.at !== undefined && shown?.duration) clock.textContent = `${drawn.at.toFixed(2)} / ${shown.duration.toFixed(2)} s`;
   // A game counts as answered once its frame holds the new page, not the one from the compile before.
   const answered = () => { if (data.id === latest) delete document.body.dataset.compiling; };
   if (data.result?.page) gameFrame.addEventListener('load', answered, { once: true });
@@ -167,14 +219,22 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 // A model downloads as the GLB the engine writes; a film downloads the picture on screen.
-$('download').addEventListener('click', function wanted() {
-  if (busy) return setTimeout(wanted, 50);
-  if (shown?.kind === 'mesh') return ask({ download: true });
-  if (shown?.kind !== 'film') return;
-  const seen = stageCanvas.hidden ? flatCanvas : stageCanvas;
-  const copy = Object.assign(document.createElement('canvas'), { width: seen.width, height: seen.height });
-  copy.getContext('2d').drawImage(seen, 0, 0);
-  copy.toBlob(blob => save(blob, `${shown.name}.png`), 'image/png');
+$('download').addEventListener('click', () => {
+  const requested = latest;
+  // Freeze the film while the most recently requested frame finishes.
+  if (shown?.kind === 'film') setPlaying(false);
+  wanted();
+  function wanted() {
+    if ($('download').disabled || requested !== latest) return;
+    if (busy) return setTimeout(wanted, 50);
+    if (shown?.kind === 'mesh') return ask({ download: true });
+    if (shown?.kind !== 'film') return;
+    const seen = stageCanvas.hidden ? flatCanvas : stageCanvas;
+    const copy = Object.assign(document.createElement('canvas'), { width: seen.width, height: seen.height });
+    copy.getContext('2d').drawImage(seen, 0, 0);
+    const name = shown.name;
+    copy.toBlob(blob => save(blob, `${name}.png`), 'image/png');
+  }
 });
 function start() {
   busy = true;
@@ -194,6 +254,7 @@ function openFile(name) {
   if (editing === 'main.rg') mainText = source.value;
   source.value = name === 'main.rg' ? mainText : files.get(name).text;
   editing = name;
+  showLines();
   source.setAttribute('aria-label', `Riffglass source, ${name}`);
   listFiles();
 }
@@ -302,7 +363,10 @@ async function addFiles(list) {
       else if (file.size > sourceLimit) refused.push(`${name}: a source file is up to ${sourceLimit / 1000} kB here.`);
       else {
         files.set(name, { text: await file.text() });
-        if (name === editing) source.value = files.get(name).text;
+        if (name === editing) {
+          source.value = files.get(name).text;
+          showLines();
+        }
       }
     } else if (/\.glb$/i.test(name)) {
       if (file.size > modelLimit) refused.push(`${name}: a model file is up to ${modelLimit / 1_000_000} MB here.`);
@@ -360,6 +424,57 @@ codePane.addEventListener('drop', event => {
 });
 
 let waiting;
+// Keep the gutter bounded even for long pasted programs.
+let lineCount = 1;
+function positionLines() {
+  const height = parseFloat(getComputedStyle(source).lineHeight);
+  const first = Math.floor(source.scrollTop / height);
+  const count = Math.max(0, Math.min(lineCount - first, Math.ceil(source.clientHeight / height) + 2));
+  $('lines').textContent = Array.from({ length: count }, (_, i) => first + i + 1).join('\n');
+  $('lines').style.transform = 'translateY(' + (first * height - source.scrollTop) + 'px)';
+}
+function showLines() {
+  $('source-name').textContent = editing;
+  lineCount = 1;
+  for (const _ of source.value.matchAll(/\n/g)) lineCount++;
+  positionLines();
+}
+source.addEventListener('scroll', positionLines);
+new ResizeObserver(positionLines).observe(source);
+$('source-download').addEventListener('click', () => {
+  const text = editing === 'main.rg' ? mainSource() : files.get(editing).text;
+  save(new Blob([text], { type: 'text/plain;charset=utf-8' }), editing);
+});
+
+function reveal(file, offset, length) {
+  openFile(file);
+  source.focus();
+  // Browser textareas normalize CRLF, added source files can retain it.
+  if (length && file !== 'main.rg') offset = files.get(file).text.slice(0, offset).replace(/\r\n/g, '\n').length;
+  source.setSelectionRange(offset, offset + length);
+  const line = source.value.slice(0, offset).split('\n').length - 1;
+  source.scrollTop = Math.max(0, (line - 2) * parseFloat(getComputedStyle(source).lineHeight));
+}
+const controls = liveControls({
+  read: file => file === 'main.rg' ? mainSource() : files.get(file)?.text,
+  write(file, text) {
+    if (file === editing) {
+      const { scrollTop, scrollLeft } = source;
+      source.value = text;
+      source.scrollTop = scrollTop;
+      source.scrollLeft = scrollLeft;
+      showLines();
+    } else if (file === 'main.rg') mainText = text;
+    if (file !== 'main.rg') files.get(file).text = text;
+    unlink();
+    if (file !== 'main.rg') keep('file:' + file, files.get(file));
+    stale('control');
+    clearTimeout(waiting);
+    waiting = setTimeout(() => run(true), 90);
+  },
+  reveal,
+});
+
 // Edited code no longer matches a link in the address. Safari refuses more than 100 address changes in 10 seconds.
 const unlink = () => {
   if (location.hash) history.replaceState(null, '', location.pathname);
@@ -375,9 +490,10 @@ const unlink = () => {
   });
 };
 source.addEventListener('input', () => {
+  showLines();
   if (editing !== 'main.rg') files.get(editing).text = source.value;
   clearTimeout(waiting);
-  stale();
+  stale('source');
   waiting = setTimeout(run, 250);
   unlink();
 });
@@ -391,14 +507,19 @@ source.addEventListener('keydown', event => {
     source.dispatchEvent(new Event('input'));
   } else leaving = false;
 });
+problem.addEventListener('keydown', event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    problem.click();
+  }
+});
 problem.addEventListener('click', () => {
   const line = Number(problem.dataset.line);
   if (!line) return;
   openFile(problem.dataset.file || 'main.rg');
   const lines = source.value.split('\n');
   const start = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0) + Math.max(0, Number(problem.dataset.column) - 1);
-  source.focus();
-  source.setSelectionRange(start, start);
+  reveal(editing, start, 0);
 });
 target.addEventListener('change', () => { time.value = 0; stale(); run(); });
 play.addEventListener('click', () => setPlaying(!playing));
@@ -416,7 +537,7 @@ function wire(canvas) {
       frame();
     };
     canvas.addEventListener('pointermove', move);
-    canvas.addEventListener('pointerup', () => canvas.removeEventListener('pointermove', move), { once: true });
+    canvas.addEventListener('lostpointercapture', () => canvas.removeEventListener('pointermove', move), { once: true });
   });
   canvas.tabIndex = 0;
   canvas.addEventListener('keydown', event => {
@@ -459,6 +580,7 @@ example.replaceChildren(...examples.map(([name], index) => Object.assign(documen
 example.addEventListener('change', () => {
   openFile('main.rg');
   source.value = examples[example.value][1];
+  showLines();
   unlink();
   time.value = 0;
   target.replaceChildren();
@@ -492,6 +614,7 @@ if (typeof first === 'string') {
   source.value = first;
   example.selectedIndex = examples.findIndex(([, text]) => text === first);
 }
+showLines();
 run();
 requestAnimationFrame(tick);
 window.riffglassPlayground = { ready: true };

@@ -112,6 +112,17 @@ function evaluate(text, wanted, files = new Map()) {
   if (!names.length) return { names, note: 'Add a line such as  export Thing to "thing.glb"  to see something.' };
   const item = program.exports.get(names.includes(wanted) ? wanted : names[0]);
   const declarations = [...reachable(program, item.id, item.settings)];
+  // Use the compiler's type information and exact literal spans. Only
+  // declarations referenced by the selected target can affect its preview.
+  const active = declarations.filter(([, d]) => d.control).map(([id, d]) =>
+    ({ id, type: d.type, control: d.control }));
+  active.sort((a, b) => {
+    const p = a.control.location, q = b.control.location;
+    if (p.file !== q.file) return p.file === 'main.rg' ? -1 : q.file === 'main.rg' ? 1 : p.file.localeCompare(q.file);
+    return p.line - q.line || p.column - q.column;
+  });
+  const preview = { names, name: item.name, controls: active.slice(0, 24), controlCount: active.length,
+    types: names.map(name => program.exports.get(name).type) };
   const baked = new Map();
   const models = new Map();
   const evaluator = core.createEvaluator(declarations, {
@@ -180,7 +191,7 @@ function evaluate(text, wanted, files = new Map()) {
       value: { ...value, id: item.id, version: 'playground' }, ...encodeProgram(declarations, evaluator),
       sounds: authored ? bakeGameSounds(declarations, evaluator, core, soundRecipes) : undefined, soundRecipes, textures: baked, meshes: models,
     });
-    return { names, name: item.name, page };
+    return { ...preview, page };
   }
   if (item.type === 'Mesh') {
     const frozen = freezeSurfaces([{ mesh: value }], core, (width, height, pixels) => {
@@ -188,13 +199,22 @@ function evaluate(text, wanted, files = new Map()) {
       for (let at = 0; at < pixels.length; at += 0x8000) rgba += String.fromCharCode(...pixels.subarray(at, at + 0x8000));
       return { id: imageId('field', { width, height, pixels }), width, height, rgba: btoa(rgba) };
     });
-    return { names, name: item.name, mesh: frozen.models[0].mesh };
+    const mesh = frozen.models[0].mesh;
+    // Keep the main thread's inspector bounded. Only metadata crosses
+    // the worker boundary, even for a model with hundreds of parts.
+    const parts = mesh.slice(0, 24).map(part => ({
+      key: part.key, color: part.color, texture: Boolean(part.texture),
+      triangles: core.triangleCount([part]), metallic: part.material?.metallic ?? 0,
+      roughness: part.material?.roughness ?? 0.8,
+    }));
+    const geometry = { parts, count: mesh.length, triangles: core.triangleCount(mesh), bounds: graphics.bounds(mesh) };
+    return { ...preview, mesh, geometry };
   }
   if (item.type === 'Video') {
     const edit = core.timeline(value);
-    return { names, name: item.name, edit, duration: Number(edit.duration.n) / Number(edit.duration.d) };
+    return { ...preview, edit, duration: Number(edit.duration.n) / Number(edit.duration.d) };
   }
-  return { names, name: item.name, note: `${item.name} is a ${item.type.toLowerCase()}. The playground shows models, films and games; build this one with the installed riffglass command.` };
+  return { ...preview, note: `${item.name} is a ${item.type.toLowerCase()}. The playground shows models, films and games; build this one with the installed riffglass command.` };
 }
 
 // A mesh is shown from a camera that circles its middle at a distance that fits it.
@@ -232,8 +252,10 @@ const told = error => {
 function frame(time) {
   if (shown?.mesh) return paint(meshScene(shown.mesh));
   if (!shown?.edit) return {};
-  const at = Math.min(time * shown.duration, shown.duration - 1e-6);
-  return { ...paint(shown.edit.sample(core.decimal(Math.max(0, Math.round(at * 1000) / 1000)))), at };
+  // The timeline is half-open. Rounding a scrub at 100% to milliseconds
+  // would sample the exclusive end, including on very short clips.
+  const at = core.mul(shown.edit.duration, core.decimal(Math.min(time, 0.999999999)));
+  return { ...paint(shown.edit.sample(at)), at: core.asNumber(at) };
 }
 
 self.onmessage = ({ data }) => {

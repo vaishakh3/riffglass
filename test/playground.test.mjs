@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { launchPlayground } from './playground-browser.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import validator from 'gltf-validator';
@@ -17,6 +17,8 @@ test('the static playground includes every module needed to build a game, even w
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const engine = join(buildPlayground(join(root, 'site')), 'engine');
   const { webFiles } = await import(pathToFileURL(join(engine, 'web-package.mjs')));
+  const controls = await import(pathToFileURL(join(engine, '..', 'controls.mjs')));
+  assert.equal(typeof controls.literalEdits, 'function');
   for (const path of webFiles) assert.ok(readFileSync(join(engine, path)).length > 0, path);
 });
 
@@ -29,31 +31,12 @@ test('every playground example compiles and exports something to show', () => {
 });
 
 test('the built playground compiles, draws, reports problems and shares links in a browser', { skip: !process.env.RIFFGLASS_CHROME, timeout: process.env.CI ? 360_000 : 120_000 }, async t => {
-  const out = buildPlayground(join(mkdtempSync(join(tmpdir(), 'riffglass-playground-')), 'site'));
-  t.after(() => rmSync(join(out, '..'), { recursive: true, force: true }));
-  const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css' };
-  const server = createServer((request, response) => {
-    const path = new URL(request.url, 'http://localhost').pathname;
-    try {
-      const body = readFileSync(join(out, path === '/' ? 'index.html' : path));
-      response.writeHead(200, { 'content-type': types[extname(path)] ?? 'text/html' });
-      response.end(body);
-    } catch {
-      response.writeHead(404);
-      response.end();
-    }
-  }).listen(0, '127.0.0.1');
-  t.after(() => server.close());
-  // RIFFGLASS_PLAYGROUND_BROWSER=firefox or webkit runs the same steps in Playwright's own build of that browser.
-  const engine = process.env.RIFFGLASS_PLAYGROUND_BROWSER ?? 'chromium';
-  const browser = await (await import('playwright'))[engine].launch(engine === 'chromium' ? { executablePath: process.env.RIFFGLASS_CHROME, headless: true } : { headless: true });
-  t.after(() => browser.close());
+  const { browser, home } = await launchPlayground(t);
   const context = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await context.newPage();
   page.setDefaultTimeout(process.env.CI ? 60_000 : 20_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const home = `http://127.0.0.1:${server.address().port}/`;
   await page.goto(home);
   await page.waitForFunction(() => window.riffglassPlayground?.ready);
   const settled = (timeout = 20_000) => page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent), null, { timeout });
@@ -116,7 +99,8 @@ export Bronze to "bronze.mp4" at 24fps`);
     await page.waitForFunction(() => !document.body.dataset.compiling && /^No problems/.test(document.querySelector('#problem').textContent) && !document.querySelector('#game').hidden);
     await game.locator('canvas:visible').first().waitFor();
     const still = (await game.locator('canvas:visible').first().screenshot()).toString('base64');
-    await page.locator('#game').click();
+    // Different frame widths put Play at different heights.
+    await game.locator('#menu-play').click();
     await page.keyboard.down(key);
     await game.getByText(/^Tick [1-9]\d/).waitFor().catch(async error => { throw new Error(`${name}: ${await game.getByText(/^Tick/).textContent()}; ${errors.join(' | ')}`, { cause: error }); });
     await page.keyboard.up(key);
