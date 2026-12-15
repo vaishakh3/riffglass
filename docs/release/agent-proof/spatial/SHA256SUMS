@@ -92,5 +92,5 @@ ac197b96c9dc2c5a1d5cfb7f24a453e53ebe4b29f44cad7aaedceedd77a558ea  docs/release/a
 26edf74e6025fec8adadb161df34e535b1d07632fedbeac011c81da69dfd90af  docs/release/agent-proof/spatial/transfer-v1/results.json
 cd073497ad050a7a77b60fb4fe53ea5267b73b96cb4b4cdf1df82c2078c767ac  docs/release/agent-proof/spatial/transfer-v2/manifest.json
 c49db5c9b157d17882ba9f7d7c3f793de6f85e8ccc6a7aa06ebfede4ac0daf60  docs/release/agent-proof/spatial/transfer-v2/results.json
-7804d7e39817b0ec46a032ed1daf95e14a97241761f174dff7950480f58c227a  docs/release/agent-proof/spatial/verify.mjs
+80b465f3fc7fb7636b8586b194594e6dcafbfdc64e22244f5a7133442ec68d7d  docs/release/agent-proof/spatial/verify.mjs
 8ff5e9313d255bbe56bbc4f96706c70fde4e3e94c1d8a3b91f01b7e148fccdf1  test/spatial-reference.test.mjs

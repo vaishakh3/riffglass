@@ -97,7 +97,7 @@ function inspectGlb(buffer, check) {
   assert.equal(triangles, check.geometry.triangles);
 }
 
-function decode(path) {
+function decode(path, video) {
   const file = join(folder, path);
   const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
     'stream=codec_type,codec_name,width,height,avg_frame_rate,duration,sample_rate,channels', '-of', 'json', file]));
@@ -108,9 +108,18 @@ function decode(path) {
   assert.deepEqual([a.codec_type, a.codec_name, Number(a.sample_rate), a.channels, Number(a.duration)],
     ['audio', 'aac', 48000, 2, 2]);
   const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-threads', '1',
-    '-filter_threads', '1', '-i', file, ...args, 'pipe:1'], { maxBuffer: 9 * 1024 * 1024 });
-  const pixels = ffmpeg(['-map', '0:v', '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24',
+    '-filter_threads', '1', '-i', file, ...args, 'pipe:1'], { stdio: 'pipe', maxBuffer: 9 * 1024 * 1024 });
+  const frames = sync => ffmpeg(['-map', '0:v', sync, 'passthrough', '-pix_fmt', 'rgb24',
     '-c:v', 'rawvideo', '-threads', '1', '-f', 'rawvideo']);
+  let pixels;
+  try {
+    pixels = frames(video.sync);
+  } catch (error) {
+    // FFmpeg 4.4 predates the per-stream flag. Keep every decoded frame.
+    if (!error.stderr?.toString().includes("Unrecognized option 'fps_mode'")) throw error;
+    video.sync = '-vsync';
+    pixels = frames(video.sync);
+  }
   const size = 320 * 180 * 3;
   assert.equal(pixels.length, 48 * size);
   const hashes = Array.from({ length: 48 }, (_, i) => digest(pixels.subarray(i * size, (i + 1) * size)));
@@ -154,6 +163,7 @@ function verifyJournal(c, report, journals) {
 export function verify({ media = false, history = false } = {}) {
   const { journals, frameHashes } = JSON.parse(gunzipSync(bytes('journals.json.gz'), { maxOutputLength: 1024 * 1024 }));
   const deliveries = read('deliveries.json');
+  const video = { sync: '-fps_mode' };
   const seen = new Set(), frames = new Set(), videos = new Map(), studies = {};
   const temp = mkdtempSync(join(tmpdir(), 'riffglass-proof-'));
   try {
@@ -203,7 +213,7 @@ export function verify({ media = false, history = false } = {}) {
           assert.equal(digest(value), check[type].sha256);
           writeFileSync(join(dir, destination), value);
           if (type === 'glb') inspectGlb(value, check);
-          if (type === 'mp4' && !videos.has(source)) videos.set(source, media ? decode(source) : null);
+          if (type === 'mp4' && !videos.has(source)) videos.set(source, media ? decode(source, video) : null);
         }
         const ordered = frameHashes[check.mp4.frameDigest];
         assert.deepEqual(check.samples.map(s => s.frame), [0, 12, 24, 36, 46]);
