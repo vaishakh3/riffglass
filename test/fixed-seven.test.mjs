@@ -214,6 +214,7 @@ test('each anonymous review covers every distinct delivered open film within its
 });
 test('decode the complete two-second video and nominal PCM interval for every distinct MP4',
   { skip: process.env.RIFFGLASS_MEDIA_TEST !== '1' }, () => {
+    let sync = '-fps_mode';
     for (const name of unique('mp4')) {
       const path = fileURLToPath(new URL(name, dir));
       const { streams } = JSON.parse(execFileSync('ffprobe',
@@ -222,11 +223,19 @@ test('decode the complete two-second video and nominal PCM interval for every di
       assert.deepEqual([v.codec_name, v.width, v.height, v.r_frame_rate, v.nb_read_frames], ['h264',320,180,'24/1','48']);
       assert.deepEqual([a.codec_name, a.channels, a.sample_rate, a.duration_ts], ['aac',2,'48000',96000]);
       const decode = args => execFileSync('ffmpeg', ['-nostdin','-v','error','-xerror','-threads','1','-filter_threads','1',
-        '-i',path,...args,'-threads','1','pipe:1'], { maxBuffer: 12 * 1024 * 1024 });
+        '-i',path,...args,'-threads','1','pipe:1'], { stdio: 'pipe', maxBuffer: 12 * 1024 * 1024 });
       const samples = decode(['-map','0:a:0','-af','atrim=end_sample=96000','-f','s16le']);
-      // FFmpeg 4.4 uses the global spelling. There is just one output stream.
-      const film = decode(['-map','0:v:0','-vsync','passthrough','-pix_fmt','rgb24','-c:v','rawvideo',
-        '-f','framehash','-hash','sha256']).toString('utf8').trim().split('\n').filter(s => s && !s.startsWith('#'));
+      const video = () => decode(['-map','0:v:0',sync,'passthrough','-pix_fmt','rgb24','-c:v','rawvideo',
+        '-f','framehash','-hash','sha256']);
+      let hashes;
+      try { hashes = video(); }
+      catch (error) {
+        // FFmpeg 4.4 requires the old global spelling, removed in 9.
+        if (sync !== '-fps_mode' || !error.stderr?.toString().includes("Unrecognized option 'fps_mode'")) throw error;
+        sync = '-vsync';
+        hashes = video();
+      }
+      const film = hashes.toString('utf8').trim().split('\n').filter(s => s && !s.startsWith('#'));
       assert.equal(film.length, 48);
       const angles = [];
       for (const [i,line] of film.entries()) {

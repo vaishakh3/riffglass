@@ -66,10 +66,19 @@ export function validate(name, r, root) {
 }
 
 // Optional offline decoding. SHA-256 always covers exact MP4 delivery bytes.
-function decode(path) {
+function decode(path, video) {
   const ff = args => execFileSync('ffmpeg', ['-v','error','-xerror','-nostdin','-threads','1','-filter_threads','1',
-    '-i',path,...args,'-threads','1','pipe:1'], { maxBuffer: 2 * 1024 * 1024 });
-  const frames = ff(['-map','0:v','-vsync','passthrough','-f','framemd5']).toString().split('\n')
+    '-i',path,...args,'-threads','1','pipe:1'], { stdio: 'pipe', maxBuffer: 2 * 1024 * 1024 });
+  const md5 = () => ff(['-map','0:v',video.sync,'passthrough','-f','framemd5']);
+  let hashes;
+  try { hashes = md5(); }
+  catch (error) {
+    // Only fall back for FFmpeg versions that predate -fps_mode.
+    if (video.sync !== '-fps_mode' || !error.stderr?.toString().includes("Unrecognized option 'fps_mode'")) throw error;
+    video.sync = '-vsync';
+    hashes = md5();
+  }
+  const frames = hashes.toString().split('\n')
     .filter(s => s.startsWith('0,'));
   assert.equal(frames.length, 48);
   assert.ok(new Set(frames.map(s => s.split(',').at(-1))).size > 1);
@@ -82,6 +91,7 @@ export async function verify({ directory = here, engine, media = false } = {}) {
   const summary = JSON.parse(read('summary.json'));
   const archive = JSON.parse(gunzipSync(read('journals.json.gz'), { maxOutputLength: 8 * 1024 * 1024 }));
   const { journals, frameHashes, samples } = archive;
+  const video = { sync: '-fps_mode' };
   const used = new Set(), sampled = new Set(), movies = new Set(), frames = new Set();
   const reports = {}, deliveries = {};
   const temp = mkdtempSync(join(tmpdir(), 'riffglass-spatial-'));
@@ -124,7 +134,7 @@ export async function verify({ directory = here, engine, media = false } = {}) {
             assert.equal(digest(bytes), check[kind].sha256);
             writeFileSync(join(dir, file), bytes);
             if (kind === 'mp4' && !movies.has(path)) {
-              if (media) decode(join(directory,path));
+              if (media) decode(join(directory,path), video);
               movies.add(path);
             }
           }

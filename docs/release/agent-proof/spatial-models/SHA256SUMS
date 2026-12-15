@@ -32,5 +32,5 @@ f8134123974468f7d383159c585af4d5cf9a50720bfcf49cc472e1e405be651f  docs/release/a
 146325e967f435e55b4a9f111bf2e0a5eaa923d708cd93fe0788eb1667751d15  docs/release/agent-proof/spatial-models/sheets.mjs
 1319dcc28534c53d3a70a6f0666faa9d4234cbd008475e0ca5c894a94b21c0bf  docs/release/agent-proof/spatial-models/summary.json
 6565eb337d3a1244600df3e748be1c8f18182dd2ec601b5d0f0eede5a282043c  docs/release/agent-proof/spatial-models/summary.mjs
-64e30fecef756d415ea3fbbaf3f5980b51e37f6f6c432970425cdb898a1f7cc7  docs/release/agent-proof/spatial-models/verify.mjs
+f66693e9cc37e9af74d6008a05462a50824edbb6239cf96daf8c426549d8973c  docs/release/agent-proof/spatial-models/verify.mjs
 b5742f2052b3a52050e62189375fd38cb2d9bc3a65fec06af821f9dfc97b9429  test/spatial-models.test.mjs
