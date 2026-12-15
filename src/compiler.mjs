@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 import { parse } from './parser.mjs';
 import { parseMessage } from './messages.mjs';
 import { Diagnostic } from './diagnostic.mjs';
+import { controlKey, isHex6 } from './control-value.mjs';
 import { builtins, collisionFields, methods, soundStatements } from './builtins.mjs';
 
 // Serialize the executable declarations once. Both the CLI and the playground
@@ -1047,7 +1048,10 @@ export function compile(entry, read, semantic, resolvePackage) {
     const [first, ...options] = call.args;
     if (!first || first.name) fail('RG429', 'Pass the control value as its first positional argument.', call);
     const entries = new Map();
-    const supported = numeric ? ['label', 'description', 'min', 'max', 'step'] : ['label', 'description'];
+    const supported = ['label', 'description', 'aliases'];
+    if (numeric) supported.push('min', 'max', 'step');
+    if (decl.annotation === 'String') supported.push('format');
+    if (['Bool', 'Int', 'String'].includes(decl.annotation)) supported.push('choices');
     for (const option of options) {
       if (!supported.includes(option.name)) fail('RG429', 'Use a named control option: ' + supported.join(', ') + '.', option.value);
       if (entries.has(option.name)) fail('RG429', `Repeated control option ${option.name}.`, option.value);
@@ -1093,6 +1097,55 @@ export function compile(entry, read, semantic, resolvePackage) {
       Object.assign(control, { min, max, step });
     } else if (typeof value === 'string' && value.length > 4096) {
       fail('RG429', 'Control text is limited to 4096 characters.', first.value);
+    }
+    if (entries.has('format')) {
+      const node = entries.get('format');
+      if (literal(node, 'String').value !== 'hex6') fail('RG429', 'Use format = "hex6" for a six-digit color.', node);
+      if (!isHex6(value)) fail('RG429', 'Use a #RRGGBB color for a hex6 control.', first.value);
+      control.format = 'hex6';
+    }
+
+    // Metadata is static. A choice is syntax inside this option only, never a call to a user function.
+    function list(key) {
+      const node = entries.get(key);
+      if (node.kind !== 'list' || !node.items.length || node.items.length > 12) {
+        fail('RG429', `Supply a list of 1 to 12 control ${key}.`, node);
+      }
+      return node.items;
+    }
+    function distinctNames() {
+      const used = new Set();
+      return node => {
+        const raw = literal(node, 'String').value;
+        if (raw.length > 64) fail('RG429', 'Use at most 64 characters for a control alias or preset name.', node);
+        const name = raw.trim().replace(/\s+/gu, ' ');
+        const key = controlKey(name);
+        if (!/[^\s\p{Default_Ignorable_Code_Point}]/u.test(key) || /[\p{Cc}\p{Cs}\p{Bidi_Control}]/u.test(name)) {
+          fail('RG429', 'Use a visible control alias or preset name without control characters.', node);
+        }
+        if (used.has(key)) fail('RG429', 'Repeated control alias or preset name.', node);
+        used.add(key);
+        return name;
+      };
+    }
+    if (entries.has('aliases')) control.aliases = list('aliases').map(distinctNames());
+    if (entries.has('choices')) {
+      const choiceName = distinctNames();
+      control.choices = list('choices').map(node => {
+        if (node.kind !== 'call' || node.callee.kind !== 'name' || node.callee.name !== 'choice' ||
+            node.args.length !== 2 || node.args.some(arg => arg.name)) {
+          fail('RG429', 'Use choice("label", literal) for a control preset.', node);
+        }
+        const label = choiceName(node.args[0].value);
+        const preset = node.args[1].value;
+        const choice = literal(preset, decl.annotation).value;
+        if (typeof choice === 'number' && (choice < control.min || choice > control.max)) {
+          fail('RG429', 'A preset must be within the control bounds.', preset);
+        }
+        if (typeof choice === 'string' && choice.length > 128) fail('RG429', 'A preset can contain up to 128 characters.', preset);
+        if (control.format === 'hex6' && !isHex6(choice)) fail('RG429', 'Use a #RRGGBB color for a hex6 preset.', preset);
+        return { label, value: choice };
+      });
     }
     decl.control = control;
     decl.value = first.value;

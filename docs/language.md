@@ -130,6 +130,22 @@ const wheelRadius: Length = control(0.29m, min = 0.20m, max = 0.45m, step = 0.01
 
 Numeric controls accept `Int`, `Float`, `Length`, `Time`, `Angle`, and `Pixels`. Supply literal `min`, `max`, and `step` using the value's unit, including the same `s` or `ms` suffix for time. A value may fall anywhere inside its inclusive range. The step sets the slider and keyboard increment. `Bool` and `String` controls use a checkbox or text field. `label` and `description` are optional for every type.
 
+Keep the value on one line, including the closing parentheses in `-(12deg)`. An editor replaces the whole signed literal. Move a closing parenthesis onto the same line if an older control now reports RG429.
+
+Give collaborators the vocabulary you use on set. Aliases give a control additional names. Presets give it named values.
+
+```riffglass
+const shell: String = control("#218575", label = "Housing color", format = "hex6",
+    aliases = ["motor shell", "fan paint"],
+    choices = [choice("Persimmon", "#d94422"), choice("Lagoon", "#027f95")])
+const speed: Int = control(45, min = 0, max = 90, step = 1, label = "Rotor speed",
+    choices = [choice("Slow", 20), choice("Brisk", 65)])
+```
+
+- Any control may have `aliases`. The `choices` option accepts `Bool`, `Int` and `String` controls. A choice takes a label and a literal of the control's type, with up to 128 characters for a string value. An integer must be in range. You can still set other valid values.
+- Either list takes 1–12 entries. Give each name 1–64 characters. Names in a list must be distinct after Unicode normalization (NFKC), lowercase and whitespace folding. Names and choices are static metadata. Changing them alone leaves executable code unchanged.
+- A `String` with `format = "hex6"` accepts a `#` followed by six hexadecimal digits. This applies to the current value, presets and editor changes.
+
 Studio and MCP discover controls reachable from the selected export. Each checked edit replaces the value literal in its source file and preserves surrounding comments and formatting. Locked package declarations appear read-only. [Rover Rally source](../templates/rover-rally/main.rg) · [Studio workflow](studio.md)
 
 ## Standard functions at a glance

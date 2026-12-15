@@ -1,8 +1,13 @@
 import { Diagnostic } from './diagnostic.mjs';
 
+// Normalize lookup keys only. A control's actual string value is always preserved.
+export const controlKey = text => text.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+export const isHex6 = value => typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+
 function controlLiteral(control, value) {
   const fail = message => { throw new Diagnostic('RG429', message, control.location); };
   if (typeof value !== control.kind) fail(`Set ${control.label} with a ${control.kind} value.`);
+  if (control.format === 'hex6' && !isHex6(value)) fail(`${control.label} needs a #RRGGBB color.`);
   if (typeof value !== 'number') return JSON.stringify(value);
   if (control.type === 'Int' && !Number.isSafeInteger(value)) fail(`${control.label} needs a whole number.`);
   if (!Number.isFinite(value) || value < control.min || value > control.max) {
