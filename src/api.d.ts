@@ -11,6 +11,11 @@ export interface DiagnosticContext {
   signature?: string;
   reference?: string;
   suggestion?: string;
+  path?: string;
+  currentSha256?: string;
+  declaration?: string;
+  line?: string;
+  excerpt?: string;
 }
 export interface DiagnosticJSON { code: string; message: string; location?: Location; notes: string[]; context?: DiagnosticContext }
 export declare class Diagnostic extends Error {

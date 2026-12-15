@@ -91,6 +91,29 @@ riffglass reference "object3d poseKey Node3D.motion" --json
 
 Successful calls return a structured object with `ok`, `data`, and `diagnostics`. Riffglass tool failures return a diagnostic code, message, source location when known, and notes. The SDK independently reports schema violations.
 
+### Local source edits
+
+`riffglass_source_read` accepts a `path` and optional `outline: true` (48 declarations at a time with `nextOffset`), `declaration` (a top-level name), or a one-based `fromLine` and `lines` (default 40, maximum 256). The SHA-256 always covers the full file. Declaration text includes `pub`, an optional semicolon and internal comments. Line ranges work even before a module parses. Package source stays read-only.
+
+For example, read `{"path":"main.rg","declaration":"deckFinish"}` in the asset template. Pass its revision in this shape to `riffglass_patch_preview`.
+
+```json
+{
+  "path": "main.rg",
+  "expectedSha256": "<sha256 from the read>",
+  "mode": "replace",
+  "declaration": "deckFinish",
+  "find": "#4da98d",
+  "text": "#30617b",
+  "target": "CreekCrossing"
+}
+```
+
+- `replace` matches a literal fragment exactly once within the declaration, or the file if no declaration is given. Multiple matches, including overlapping ones, fail with `RG447`. All surrounding bytes survive.
+- `append` adds the supplied `text` exactly. Include a leading newline where needed. `file` replaces the file or creates one with `expectedSha256: null`. These two modes take neither `find` nor `declaration`.
+- An optional `target` triggers evaluation. Add `frame` for a 320 × 180 layout PNG from a video. A bad target, failed evaluation or failed frame stops the write. Without a target, the project compiles, and a new module outside the entry graph is parsed only. Check `reachable`.
+- With `--allow-write`, `riffglass_patch_apply` takes the same arguments. It repeats validation under the project writer lock and checks the revision again before saving. On `RG411`, `context.currentSha256` and, when available, a short current declaration excerpt help locate changes. Read the current source, reconcile the edit and make a new proposal. External editors do not take this lock.
+
 ### Build, import, capture, and render
 
 Inspect `shots` in the target check for named frame ranges. Set `shot` to one of those names to deliver it without renumbering the source frames. A traced segment also exposes `tracing`. Use `exr: true` for a linear plate and `passes: true` to include surface guides and Cryptomatte. The estimate reports `work.primaryRays`, optional `work.causticPhotons` and, for EXR, `work.channelBytes` before compression. [Plate semantics](path-tracing.md#linear-openexr-plates)

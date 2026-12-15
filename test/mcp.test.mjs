@@ -814,3 +814,42 @@ export Plates to "plates.mp4" at 4fps
     assert.equal(readFileSync(join(root, job.result.sequence, 'frame-000000.exr')).readUInt32LE(0), 20000630);
   } finally { await session.close(); }
 });
+
+test('MCP source sections and preflight preserve exact revisions across independent clients', async t => {
+  const directory = workspace(t, 'asset'), path = 'main.rg';
+  const reader = await connect('legacy', directory);
+  const editor = await connect(modern, directory, '--allow-write');
+  try {
+    const names = (await reader.client.listTools()).tools.map(t => t.name);
+    assert.ok(names.includes('riffglass_patch_preview'));
+    assert.ok(!names.includes('riffglass_patch_apply'));
+    const index = await reader.success('source_read', { path, outline: true });
+    assert.ok(index.declarations.some(d => d.name === 'CreekCrossing'));
+    const read = await reader.success('source_read', { path, declaration: 'deckFinish' });
+    assert.equal(read.sha256, index.sha256);
+    assert.equal(read.text, readFileSync(join(directory, path), 'utf8').split(/\r?\n/)[read.line - 1]);
+    const incoming = { path, mode: 'replace', declaration: 'deckFinish', expectedSha256: read.sha256,
+      find: '#4da98d', text: '#30617b', target: 'CreekCrossing' };
+    const draft = await reader.success('patch_preview', incoming);
+    assert.ok(!draft.applied && draft.triangles > 0);
+    const saved = await editor.success('patch_apply', incoming);
+    assert.ok(saved.applied);
+    assert.equal(saved.sha256, draft.sha256);
+    assert.equal(saved.fingerprint, draft.fingerprint);
+    const stale = await reader.call('patch_preview', incoming);
+    assert.equal(stale.isError, true);
+    const { code, context } = stale.structuredContent.diagnostics[0];
+    assert.equal(code, 'RG411');
+    assert.equal(context.currentSha256, saved.sha256);
+    assert.match(context.excerpt, /#30617b/);
+    const frame = { path, mode: 'append', text: '\nvideo View { sequence [CreekCrossing.turntable(2s)] }\nexport View to "view.mp4" at 24fps\n',
+      target: 'View', expectedSha256: saved.sha256, frame: 0 };
+    const result = await editor.call('patch_apply', frame);
+    assert.equal(result.structuredContent.data?.frames, 48);
+    const bytes = Buffer.from(result.content[1].data, 'base64');
+    assert.equal(bytes.readUInt32BE(16), 320);
+    const last = await reader.success('source_read', { path, declaration: 'View' });
+    assert.match(last.text, /^video View/);
+    assert.equal(last.sha256, result.structuredContent.data.sha256);
+  } finally { await reader.close(); await editor.close(); }
+});

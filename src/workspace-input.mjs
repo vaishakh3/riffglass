@@ -18,6 +18,15 @@ export const pictureOptions = {
 };
 export const editInput = z.strictObject({ path: pathName, text: z.string().max(256_000), expectedSha256: digest.nullable() });
 export const sourceInput = z.strictObject({ path: pathName });
+export const sectionInput = sourceInput.extend({
+  declaration: targetName.optional(), outline: z.boolean().optional(),
+  offset: z.number().int().min(0).max(256_000).optional(),
+  fromLine: z.number().int().min(1).max(256_001).optional(), lines: z.number().int().min(1).max(256).optional(),
+});
+export const patchInput = editInput.extend({
+  mode: z.enum(['append', 'replace', 'file']), find: z.string().min(1).max(256_000).optional(),
+  declaration: targetName.optional(), target: targetName.optional(), frame: frameIndex.optional(),
+});
 export const batchInput = z.strictObject({
   path: pathName.regex(/^(?!-).+\.json$/).optional(),
   spec: z.record(z.string(), z.json()).optional(),

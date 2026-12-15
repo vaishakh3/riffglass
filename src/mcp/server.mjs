@@ -14,7 +14,7 @@ import { initializeProject, templateNames } from '../templates.mjs';
 import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
-  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, sourceInput, targetInput, targetName,
+  audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
   waveformInput,
 } from '../workspace-input.mjs';
 
@@ -162,8 +162,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     tool(server, 'riffglass_reference', 'Set compact for a complete scene, or add query for signatures by name or topic. Otherwise list or search manual sections. Use example for bundled .rg code.',
       z.strictObject({ compact: z.boolean().optional(), query: z.string().min(1).max(200).optional(), example: z.string().regex(/^[a-z0-9-]{1,40}(\.rg)?$/).optional(), offset: z.number().int().min(0).max(1000).optional() }), readOnly,
       args => result(args.compact && !args.example ? compactReference(args.query, args.offset) : lookUp(args.query, args.offset, args.example)));
-    tool(server, 'riffglass_source_read', 'Read a project-relative source or an imported @package module with its SHA-256 revision.', sourceInput, readOnly,
-      ({ path }) => result(project.source(path)));
+    tool(server, 'riffglass_source_read', 'Read a source with SHA-256. Choose the whole file, one declaration, outline with offset or 1-based fromLine and lines.', sectionInput, readOnly,
+      args => result(project.readSection(args)));
     tool(server, 'riffglass_check', 'Check project source or preflight one target. With no target, also lists locals, constants and functions that are never used and use lines that bring in nothing used. Video inspection includes nested overlays and mask definitions.',
       z.strictObject({ target: targetName.optional() }), readOnly,
       ({ target }) => {
@@ -176,6 +176,12 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       readOnly, ({ target, offset, limit }) => result(project.subtitles(target, offset, limit)));
     tool(server, 'riffglass_batch_preflight', 'Check a film variant spec and return timing, captions, mask kinds, and per-variant diagnostics without writing files.',
       batchInput, readOnly, args => result(preflightBatch(project.root, batchSource(args), args)));
+    const patch = (args, apply) => {
+      const { details, bytes } = project.patch(args, apply);
+      return result(details, bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+    };
+    tool(server, 'riffglass_patch_preview', 'Try append, replace a unique find fragment (optionally within declaration) or set file. Check target and return a layout PNG for frame.',
+      patchInput, readOnly, args => patch(args, false));
     tool(server, 'riffglass_edit_preview', 'Compile a proposed full-file replacement in memory. Pass the SHA-256 you read, or null to create a file.',
       editInput, readOnly, args => result(project.edit({ ...args, apply: false })));
     tool(server, 'riffglass_fixes', 'List checked edits for the project’s current error: a misspelled name or member, a match missing arms, a call missing a plain argument, or a bare number that needs a unit. For a project that compiles, lists unused names with an edit that removes each. Pass a draft to check unsaved text. Nothing is written.',
@@ -212,6 +218,8 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
           const initialized = initializeProject(project.root, template);
           return result({ template: initialized.template, entry: 'main.rg' });
         }));
+      tool(server, 'riffglass_patch_apply', 'Apply one revision-checked patch. Same modes and optional target and frame as patch_preview. Any check failure prevents the write.',
+        patchInput, mutable, args => jobs.write(() => patch(args, true)));
       tool(server, 'riffglass_edit_apply', 'Apply one checked source-file replacement if its SHA-256 revision still matches.',
         editInput, mutable, args => jobs.write(() => result(project.edit({ ...args, apply: true }))));
       tool(server, 'riffglass_control_apply', 'Apply a checked typed control value if the inspected source revision still matches.',

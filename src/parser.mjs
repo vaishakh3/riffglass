@@ -42,7 +42,7 @@ export function tokenize(file, source, includeComments = false) {
   return result;
 }
 
-export function parse(file, source) {
+export function parse(file, source, onDeclaration) {
   const tokens = tokenize(file, source);
   let index = 0;
   const current = () => tokens[index];
@@ -245,6 +245,7 @@ export function parse(file, source) {
 
   const declarations = [];
   while (!is('eof')) {
+    const start = current().loc;
     const pub = Boolean(take('pub'));
     const { value: kind, loc } = expect('name');
     if ((kind === 'import' || kind === 'include') && is('string')) {
@@ -310,6 +311,9 @@ export function parse(file, source) {
       declarations.push(decl);
     }
     take(';');
+    // Tooling needs exact spans (including pub and any terminator). Keep
+    // this trivia out of the AST, executable program and fingerprints.
+    onDeclaration?.(declarations.at(-1), start, tokens[index - 1].loc);
   }
   return declarations;
 }

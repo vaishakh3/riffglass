@@ -6,6 +6,7 @@ import { trace, foldDriving, sceneAt } from '../trace.mjs';
 import { removalFix, unusedNames } from '../lint.mjs';
 import { Diagnostic } from '../diagnostic.mjs';
 import { parse } from '../parser.mjs';
+import { readSection, revisionError, spliceSource } from './source-edit.mjs';
 import { core, version, hash, loadProject, readProjectFile, fileInside, atomic } from '../project.mjs';
 import { reachable } from '../compiler.mjs';
 import { createAudioMeter, describeAsset, describeAudioMeter, describeMask, framePng, mixWav, sampleBoundary, wavBlocks, waveformPeaks } from '../artifacts.mjs';
@@ -485,35 +486,32 @@ export function projectService(directory) {
     return { start, end, bytes: mixWav(timeline, audioRate, core.tickTime(start, audioRate), core.tickTime(end, audioRate)) };
   }
 
-  function ensureRevision(path, expected) {
+  function ensureRevision(path, expected, declaration) {
     let previous = null;
     try {
       previous = source(path);
     } catch (error) {
       if (error.code !== 'RG402') throw error;
     }
-    if ((previous?.sha256 ?? null) !== expected) {
-      throw new Diagnostic('RG411', 'The source revision changed. Read the source again before proposing an edit.', undefined,
-        [`Current SHA-256: ${previous?.sha256 ?? 'file missing'}.`,
-          'expectedSha256 is the revision of the file as it is now, not of the replacement text. Pass the current value above, or null for a file that does not exist yet.']);
-    }
+    if ((previous?.sha256 ?? null) !== expected) throw revisionError(path, previous, declaration);
+    return previous;
   }
 
-  function edit({ path, text, expectedSha256, apply }, verify) {
+  function edit({ path, text, expectedSha256, apply, declaration }, verify) {
     sourcePath(path);
     if (Buffer.byteLength(text) > maxSource) throw new Diagnostic('RG401', 'Source exceeds the per-file byte limit.');
-    ensureRevision(path, expectedSha256);
+    ensureRevision(path, expectedSha256, declaration);
     const snapshot = new Map();
     parse(path, text);
     const checked = load(snapshot, new Map([[path, text]]));
-    verify?.(checked);
+    verify?.(checked, snapshot);
     const details = { path, previousSha256: expectedSha256, sha256: hash(text), reachable: snapshot.has(path), applied: false };
     if (!apply) return details;
     const filename = fileInside(root, path, { write: true });
     if (expectedSha256 !== null && !lstatSync(filename).isFile()) {
       throw new Diagnostic('RG401', 'Only an ordinary source file can be replaced.');
     }
-    ensureRevision(path, expectedSha256);
+    ensureRevision(path, expectedSha256, declaration);
     if (expectedSha256 === null) {
       try {
         atomic(filename, text, undefined, { exclusive: true });
@@ -525,6 +523,30 @@ export function projectService(directory) {
     return { ...details, applied: true };
   }
 
+  function patch(input, apply = false) {
+    const { path, declaration, expectedSha256, target, frame } = input;
+    sourcePath(path);
+    const current = ensureRevision(path, expectedSha256, declaration);
+    const text = spliceSource(current, input);
+    if (!target && frame !== undefined) throw new Diagnostic('RG447', 'Supply a video target to see a frame.');
+    let picture, checkedTarget;
+    const details = edit({ path, text, expectedSha256, apply, declaration }, (project, sources) => {
+      if (!target) return;
+      if (!sources.has(path)) throw new Diagnostic('RG447', 'This module is outside the entry graph. Import it before checking a target.');
+      const result = findTarget(target, undefined, project);
+      const { item, plan } = result;
+      checkedTarget = { target, type: item.type, fingerprint: plan.fingerprint };
+      if (item.type === 'Video') {
+        const { timeline, last } = prepareRender(project, item, { size: '320x180' }, plan);
+        checkedTarget.frames = last;
+        checkedTarget.fps = core.show(plan.fps);
+        if (frame !== undefined) picture = renderFrame(result, frame, 320, 180, 'layout', timeline);
+      } else if (frame !== undefined) throw new Diagnostic('RG404', 'Frame preview requires a video target.');
+      if (item.type === 'Mesh') checkedTarget.triangles = core.triangleCount(plan.value);
+    });
+    return { details: { ...details, ...checkedTarget, ...(picture && { picture: picture.meta }) }, bytes: picture?.bytes };
+  }
+
   function editControl({ target, id, value, expectedSha256, fingerprint, frame, quality, apply }) {
     const sources = new Map();
     const { project, item } = findTarget(target, fingerprint, load(sources));
@@ -534,7 +556,12 @@ export function projectService(directory) {
     const { file: path, column, length } = location;
     if (path.startsWith('@')) throw new Diagnostic('RG429', 'Controls defined inside locked packages are read-only.', location);
     const previous = sources.get(path);
-    if (hash(previous) !== expectedSha256) throw new Diagnostic('RG411', 'The source revision changed. Reload the control before editing.', location);
+    const sha256 = hash(previous);
+    if (sha256 !== expectedSha256) {
+      const conflict = revisionError(path, { path, text: previous, sha256 }, decl.name);
+      conflict.location = location;
+      throw conflict;
+    }
     const patch = controlPatch(previous, decl, value);
     const { before, after, previousLine } = patch;
     const text = applyControlPatch(previous, patch);
@@ -557,6 +584,7 @@ export function projectService(directory) {
   }
 
   return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+    patch, readSection: args => readSection(source(args.path), args),
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };
 }
