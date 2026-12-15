@@ -191,9 +191,65 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
   const [textures, images] = ['textures', 'images'].map(name => list(document[name]));
   if (buffers.length > 1 || buffers[0]?.uri !== undefined) fail('Geometry must be embedded in the GLB; external buffers are not read.');
 
-  function read(accessorIndex, type, allowed, what, direction = false) {
+  // Blender can write even a single unchanged normal target as sparse
+  // deltas. Charge the full decoded size, including implicit zero rows,
+  // before allocating. The budget is shared by all primitives and shapes.
+  let sparseBytes = 0;
+  function sparseMorph(accessor, count) {
+    const { sparse } = accessor;
+    if (accessor.type !== 'VEC3' || accessor.componentType !== 5126 ||
+        (accessor.normalized !== undefined && accessor.normalized !== false) ||
+        accessor.count !== count || count < 1 || count > 3 * glbTriangleLimit ||
+        !Number.isInteger(sparse?.count) || sparse.count < 1 || sparse.count > count) {
+      fail('A sparse GLB morph target needs one float VEC3 per vertex and a valid replacement count.');
+    }
+    if ((sparseBytes += count * 12) > glbLimit) fail('Expanded sparse GLB morph targets exceed 16 MiB.');
+    const kind = sparse.indices?.componentType;
+    if (![5121, 5123, 5125].includes(kind)) fail('Sparse GLB morph indices must be unsigned integers.');
+    const size = componentSize[kind];
+    function range(source, rows, width, alignment, packed) {
+      const view = index(source?.bufferView, views, 'buffer view');
+      const start = view?.byteOffset === undefined ? 0 : view.byteOffset;
+      const offset = source.byteOffset === undefined ? 0 : source.byteOffset;
+      const stride = view?.byteStride === undefined ? width : view.byteStride;
+      if (view?.buffer !== 0 || !Number.isSafeInteger(start) || start < 0 || start % alignment ||
+          !Number.isSafeInteger(offset) || offset < 0 || offset % alignment ||
+          !Number.isSafeInteger(stride) || stride < width || stride > 252 || stride % alignment ||
+          (packed && (view.byteStride !== undefined || view.target !== undefined)) ||
+          !Number.isSafeInteger(view.byteLength) || offset + (rows - 1) * stride + width > view.byteLength ||
+          !Number.isSafeInteger(buffers[0]?.byteLength) || start + view.byteLength > Math.min(binary.length, buffers[0].byteLength)) {
+        fail('Sparse GLB morph data need aligned offsets and complete buffer views.');
+      }
+      return { start: start + offset, stride };
+    }
+    if (accessor.bufferView === undefined && accessor.byteOffset !== undefined) fail('A sparse GLB morph offset needs a base view.');
+    const base = accessor.bufferView === undefined ? null : range(accessor, count, 12, 4, false);
+    const indices = range(sparse.indices, sparse.count, size, size, true);
+    const values = range(sparse.values, sparse.count, 12, 4, true);
+    const data = new DataView(binary.buffer, binary.byteOffset, binary.length);
+    const result = new Float32Array(count * 3);
+    function copy(row, at) {
+      for (let c = 0; c < 3; c++) result[row * 3 + c] = data.getFloat32(at + c * 4, true);
+    }
+    if (base) for (let i = 0; i < count; i++) copy(i, base.start + i * base.stride);
+    let previous = -1;
+    for (let i = 0; i < sparse.count; i++) {
+      const at = indices.start + i * size;
+      const row = size === 1 ? data.getUint8(at) : size === 2 ? data.getUint16(at, true) : data.getUint32(at, true);
+      if (row <= previous || row >= count) fail('Sparse GLB morph indices must increase strictly and stay within the vertex table.');
+      copy(row, values.start + i * 12);
+      previous = row;
+    }
+    return result;
+  }
+
+  function read(accessorIndex, type, allowed, what, direction = false, morphCount) {
     const accessor = index(accessorIndex, accessors, 'accessor');
-    if (!accessor || accessor.sparse !== undefined) fail('Sparse accessors are not supported.');
+    if (!accessor) fail('The GLB has an invalid accessor.');
+    if (accessor.sparse !== undefined) {
+      if (morphCount === undefined) fail('Sparse accessors are supported only for float morph targets.');
+      return sparseMorph(accessor, morphCount);
+    }
     const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[type];
     const size = componentSize[accessor.componentType];
     if (accessor.type !== type || !allowed.includes(accessor.componentType)) fail(`The GLB stores ${what} in an unsupported layout.`);
@@ -705,7 +761,7 @@ export function importGlb(bytes, location, decodeImage, toTexture, unpack) {
             if (target?.[key] === undefined) return;
             if (!base) fail(`A GLB morph target needs a base ${key} attribute.`);
             const values = read(target[key], 'VEC3', quantized ? [5120, 5122, 5126] : [5126],
-              'morph target ' + what, key !== 'POSITION');
+              'morph target ' + what, key !== 'POSITION', count);
             if (values.length !== count * 3 || !values.every(value => Number.isFinite(value) && Math.abs(value) <= 500)) {
               fail(`The GLB morph target ${what} do not match its vertices.`);
             }

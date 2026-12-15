@@ -133,7 +133,7 @@ Import normalizes the source and the film then reads only the normalized copy.
 | Cameras via `viewFile` and directional, point and spot lights via `lightsFile` in the active scene ([lighting guide](scenes.md#importing-a-camera-and-lights)). | `meshFile` reads only the model. Camera and light inputs use the authored pose before animation. Lens shift, area lights and custom light profiles have no mapping. |
 | | Zero-area triangles are removed. |
 | Draco-compressed triangle primitives (`KHR_draco_mesh_compression`), unpacked by Google's decoder, the `draco3d` package installed with Riffglass: positions, normals, UVs, joints and weights, each as its accessor declares it. | A packed primitive that is not a triangle list, or holds more than an imported mesh can, is refused. Not available where the importer runs without that package. |
-| | Files that require any other extension (for example meshopt compression), sparse accessors, external buffers and `.gltf` text files are refused. |
+| Sparse float32 `VEC3` morph offsets for position, normal and tangent. A sparse table replaces selected rows in a dense or all-zero base. Entries need strictly increasing unsigned indices. | The total expanded sparse data per import is limited to 16 MiB. Re-export writes dense offsets. Other sparse accessors, required extensions outside this table, external buffers and `.gltf` text files are refused. |
 
 The regular writer rounds coordinates to float32. Compact export and vertex colors use the precision described above. Supported images, layouts and stored normals survive a round trip. The importer restores the resulting normals. It cannot reconstruct the original crease-angle operation.
 
