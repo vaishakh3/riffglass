@@ -80,3 +80,51 @@ blender --factory-startup --background --threads 1 --python-exit-code 1 \
 ```
 
 The last two numbers set image width and maximum samples per pixel. For a quick layout check use `640 3`.
+
+## Play zoom and light cues in Three.js
+
+![Daybreak at frame 83. The stock loader crops the upper and lower petals at left. All petals fit at right.](benchmarks/demos/crown/zoom.jpg)
+
+Both views use the same [Daybreak scene](language.md#film-the-flower-at-daybreak) in Three.js r187. The stock GLTFLoader plays camera movement but keeps the opening 26.7° field of view. The right side also plays the exported zoom, ending at 34.7°. Both views have the same fill and rim lights to replace the sky and panels.
+
+Copy [three-scene.mjs](examples/three-scene.mjs) beside your viewer. Use the camera and light nodes from the original load. Pass the same local time in seconds to the mixer and to `seek` before rendering. This example loops the shot with your existing Three.js renderer.
+
+```js
+import { AnimationMixer, Scene } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { scenePointers } from './three-scene.mjs';
+
+const gltf = await new GLTFLoader().loadAsync('/assets/daybreak.glb');
+const { seek, duration } = await scenePointers(gltf);
+const scene = new Scene();
+scene.add(gltf.scene);
+const mixer = new AnimationMixer(gltf.scene);
+const [clip] = gltf.animations;
+if (clip?.tracks.length) mixer.clipAction(clip).play();
+const start = performance.now();
+renderer.setAnimationLoop(() => {
+  const t = duration ? ((performance.now() - start) / 1000) % duration : 0;
+  mixer.setTime(t);
+  seek(t);
+  renderer.render(scene, gltf.cameras[0]);
+});
+```
+
+Keep the export aspect ratio. For a zoom without moving nodes the stock clip can have zero duration, so take the clock from the helper. `seek` supports scrubbing, interpolates the stored linear keys and holds the first and last poses outside the clip. The caller controls looping.
+
+This example reads the [animation pointers](formats.md#animated-scenes) that Riffglass writes for perspective and orthographic cameras, directional lights, point lights and spotlights. It updates the camera projection and the lights’ linear colors, intensities, ranges and cones. It looks up root nodes by glTF index, so renaming a lamp is safe. Use stock GLTFLoader r187 with a trusted, unmodified Riffglass scene GLB. Run the helper before reparenting or cloning nodes. Skip it if your loader already plays these channels.
+
+The helper expects one clip with a shared clock and embedded, tightly packed float32 data. It accepts up to 44 pointer tracks, 1,048,576 keys per track and 64 MiB of samples including the clock. Other targets and layouts raise an error. GLTFLoader reads the file first, so these checks cannot protect the loader from untrusted assets.
+
+### Measure the framing
+
+Over all 84 frames, the largest vertical field-of-view error against the authored camera was 8° with the stock loader and 0.000002° or less with the helper. At 540 pixels high, a point on the authored top edge missed that edge by up to 85.46 pixels and 0.000019 pixels respectively. This calculation tests the projection matrix. It does not measure pixel similarity between renderers. Blender 4.3.2 played the same GLB directly, within 0.00000006 radians of its stored lens values. [Measurements](benchmarks/demos/crown/zoom.json)
+
+Start with the [two Daybreak sources in a project named sunrise](language.md#film-the-flower-at-daybreak). The GLB step works without encoding the film. Add `--capture zoom.jpg` to render the comparison in Chromium through Playwright, using a fresh output path.
+
+```sh
+node bin/riffglass.mjs render Daybreak --project sunrise --glb --size 960x540
+node benchmarks/sweep-daybreak.mjs sunrise --pointers
+blender --factory-startup --background --threads 1 --python-exit-code 1 \
+  --python benchmarks/sweep-zoom.py -- sunrise/build/daybreak.scene/960x540/clip-000000-000084.glb
+```

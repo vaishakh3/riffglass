@@ -314,7 +314,7 @@ The [WebGL render](render-quality.md#choose-a-linux-webgl-driver) used Mesa llvm
 
 To take the scene into another renderer, run `node bin/riffglass.mjs render Daybreak --project sunrise --glb --size 960x540`. `node benchmarks/sweep-daybreak.mjs sunrise` compares 84 camera poses, 5,124 pollen transforms and 2,268 petal weights with playback in Three.js. The maximum position error was below 0.000001 m.
 
-The stock Three.js r187 loader holds the initial field of view. The glTF validator reports incomplete support for [animated zoom](formats.md#animated-scenes), so the benchmark also checks all 84 fields of view directly in the file. Recreate the focus pull, panel lights, sky, shadows, display effects and sound in the destination.
+The stock Three.js r187 loader holds the initial field of view. [Play the zoom in Three.js](interchange.md#play-zoom-and-light-cues-in-threejs) with the optional helper. The glTF validator reports incomplete support for [animated zoom](formats.md#animated-scenes), so the benchmark also checks all 84 fields of view directly in the file. Recreate the focus pull, panel lights, sky, shadows, display effects and sound in the destination.
 
 ## Name mesh parts and override materials
 

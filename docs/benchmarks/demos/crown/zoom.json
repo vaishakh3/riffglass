@@ -1,0 +1,51 @@
+{
+  "project": "Concatenate docs/examples/crown.rg and docs/examples/crown/daybreak.rg in an asset project called sunrise.",
+  "mainSha256": "397d18d3bd90612d64d7df749e51fad55a85d505cc67174ade99b3178613e719",
+  "glbSha256": "16cb374df8c38d536288a770c0fbf8990e94672d8d06d86f1fbb09ec43301588",
+  "files": {
+    "docs/examples/three-scene.mjs": "7685a1b7af21fb59cf6bfc506d24859e0620adb628acc705126d9d978c29c425",
+    "benchmarks/sweep-daybreak.mjs": "a41cbe19d0a409b3b35ff8850f1b55eeb0a2fa47a3e8946f97ba56db997fbe9f",
+    "benchmarks/sweep-zoom.mjs": "539f0f40bd6cb8e9bcb187f26874dcaf6c2c8fd686ccd960ccbc71deda2d1b28",
+    "benchmarks/sweep-zoom.py": "822336e824c6754f2026306be127e2292e7e38e3f7f41098641ed22759a03c16"
+  },
+  "node": "v24.22.3",
+  "three": "187",
+  "command": "RIFFGLASS_GPU=mesa LP_NUM_THREADS=1 node benchmarks/sweep-daybreak.mjs sunrise --pointers --capture zoom.jpg",
+  "reference": "Authored camera ray at the top edge of a 540-pixel frame projected with the imported camera. Max absolute differences before and after setting the lens.",
+  "zoomCheck": {
+    "duration": 3.5,
+    "samples": 84,
+    "peak": {
+      "stockRadians": 0.1396263401595465,
+      "helperRadians": 3.373619050783816e-8,
+      "stockPixels": 85.4574733870791,
+      "helperPixels": 0.000018002873012346043
+    }
+  },
+  "capture": {
+    "chrome": "159.0.8154.6",
+    "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+    "views": [
+      {
+        "fov": 26.7,
+        "calls": 51,
+        "triangles": 31260
+      },
+      {
+        "fov": 34.70000085177899,
+        "calls": 62,
+        "triangles": 31524
+      }
+    ],
+    "frame": 83,
+    "sha256": "8d96f1db107e2f23f89c41e72809e669419f564fb2ca90865ea93e2d27f21a1b",
+    "bytes": 88663
+  },
+  "blenderCommand": "blender --factory-startup --background --threads 1 --python-exit-code 1 --python benchmarks/sweep-zoom.py -- sunrise/build/daybreak.scene/960x540/clip-000000-000084.glb",
+  "blender": {
+    "blender": "4.3.2",
+    "sha256": "16cb374df8c38d536288a770c0fbf8990e94672d8d06d86f1fbb09ec43301588",
+    "samples": 84,
+    "peakRadiansVsStored": 5.960464477539063e-8
+  }
+}
