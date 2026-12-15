@@ -1036,6 +1036,27 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
 
   // `turns` says the move is a turn or stretch about the origin, which the moves of a shape then follow.
   // `lean` turns a stored normal the way `move` moves a point; without it stored normals are dropped.
+  function turnMesh(mesh, angles) {
+    const [sx, sy, sz] = angles.map(angle => Math.sin(angle * Math.PI / 180));
+    const [cx, cy, cz] = angles.map(angle => Math.cos(angle * Math.PI / 180));
+    // Applied about the mesh origin in X, then Y, then Z order.
+    const turn = ([x, y, z]) => {
+      [y, z] = [y * cx - z * sx, y * sx + z * cx];
+      [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+      return [x * cz - y * sz, x * sz + y * cz, z];
+    };
+    return transformed(mesh, turn, true, turn);
+  }
+
+  function prefixParts(mesh, prefix, loc) {
+    return mesh.map(part => {
+      if (!part.key) return part;
+      const key = `${prefix}/${part.key}`;
+      if (!validPartKey(key)) fault('RG430', 'The prefixed part key exceeds 128 characters.', loc);
+      return { ...part, key };
+    });
+  }
+
   function transformed(mesh, move, turns = false, lean) {
     return mesh.map(({ sides, polygons, normals, tangents, ...kept }) => {
       const part = !normals || !lean ? kept : { ...kept, normals: normals.map(face => face.map(normal => {
@@ -1388,8 +1409,8 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       }
     }
 
-    function meshCharge(mesh, loc) {
-      const count = faces(mesh);
+    function meshCharge(mesh, loc, copies = 1) {
+      const count = copies * faces(mesh);
       meshUnits += count >> 3;
       if ((budget -= count >> 3) < 0) {
         fault('RG303', 'Evaluation budget exhausted.', loc, [
@@ -2667,7 +2688,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
             return { variant: 'Ok', values: [target.with(a, b)] };
         }
       }
-      if (['at', 'place', 'rotate', 'scale', 'fitSize', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
+      if (['at', 'place', 'row', 'radial', 'rotate', 'scale', 'fitSize', 'subtract', 'intersect', 'union', 'posed', 'skinned', 'simplify'].includes(node.name) &&
         Array.isArray(target) && target.some(part => part.skin)) {
         fault('RG302', `${node.name}() would move a skinned mesh away from its joints; apply it before skinned().`, node.loc);
       }
@@ -2896,6 +2917,48 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           const next = { ...skin, clips: [...skin.clips, { name: a, ...b, ...(c === 'compact' && { gltf: c }) }] };
           return target.map(part => ({ ...part, skin: next }));
         }
+        case 'row':
+        case 'radial': {
+          const radial = node.name === 'radial', count = a, axis = ['x', 'y', 'z'].indexOf(c);
+          if (!Number.isInteger(count) || count < 1 || count > 512 || count * target.length > 512) {
+            fault('RG302', `${node.name}() needs a positive count and at most 512 resulting parts.`, node.loc);
+          }
+          if (axis < 0) fault('RG302', `Use axis "x", "y" or "z" in ${node.name}().`, node.loc);
+          if (radial && !(b >= 0 && b <= 10000)) fault('RG302', 'Use a radius from 0m to 10000m in radial().', node.loc);
+          // Bound expansion before generating vertices or measuring a large input.
+          const triangles = triangleCount(target) * count;
+          if (triangles > 131072) fault('RG302', `${node.name}() allows up to 131,072 resulting triangles.`, node.loc);
+          if (count > 1) meshCharge(target, node.loc, count - 1);
+          // Turning also rebuilds each shape's per-corner offsets.
+          if (radial) charge(triangles * (1 + Math.max(...target.map(p => p.shapes?.length ?? 0))), node.loc);
+          let pitch;
+          if (!radial) {
+            const [low, high] = (coordinateTools ??= tools.createGraphics()).bounds(target)[axis];
+            pitch = high - low + b;
+            if (!(Math.abs(b) <= 10000 && (count === 1 || pitch > 0))) {
+              fault('RG302', 'Use a gap within ±10000m and positive center spacing in row().', node.loc);
+            }
+          }
+          const parts = [];
+          // For a Y orbit the first offset is +Z, for Z it is +X and for X it is +Y.
+          const along = radial ? (axis + 1) % 3 : axis;
+          for (let index = 0; index < count; index++) {
+            const offset = radial ? b : (index - (count - 1) / 2) * pitch;
+            const shifted = target.map(part => {
+              const center = [...part.center];
+              center[along] += offset;
+              return { ...part, center };
+            });
+            const angles = [0, 0, 0];
+            angles[axis] = index * 360 / count;
+            const copy = radial ? turnMesh(shifted, angles) : shifted;
+            if (Math.abs(offset) > 10000 || copy.some(part => part.center.some(v => !(Math.abs(v) <= 10000)))) {
+              fault('RG302', 'Mesh placement exceeds 10,000m.', node.loc);
+            }
+            parts.push(...prefixParts(copy, `copy${index + 1}`, node.loc));
+          }
+          return mergeShapes(parts, node.loc);
+        }
         case 'place': {
           // Measure real vertices, including rotations, composite shapes and
           // odd-sided wheels. The reference mesh is never moved or copied.
@@ -2930,17 +2993,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
         case 'at':
           if ([a, b, c].some(coordinate => Math.abs(coordinate) > 10000)) fault('RG302', 'Mesh translation exceeds 10,000m.');
           return target.map(part => ({ ...part, center: part.center.map((coordinate, index) => coordinate + [a, b, c][index]) }));
-        case 'rotate': {
-          const [sx, sy, sz] = [a, b, c].map(angle => Math.sin(angle * Math.PI / 180));
-          const [cx, cy, cz] = [a, b, c].map(angle => Math.cos(angle * Math.PI / 180));
-          // Applied about the mesh origin in X, then Y, then Z order.
-          const turn = ([x, y, z]) => {
-            [y, z] = [y * cx - z * sx, y * sx + z * cx];
-            [x, z] = [x * cy + z * sy, -x * sy + z * cy];
-            return [x * cz - y * sz, x * sz + y * cz, z];
-          };
-          return transformed(target, turn, true, turn);
-        }
+        case 'rotate': return turnMesh(target, [a, b, c]);
         case 'subtract':
         case 'intersect':
         case 'union': {
@@ -3211,12 +3264,7 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
           return target.map(part => ({ ...part, key: a }));
         case 'namespaceParts':
           if (!validPartKey(a)) fault('RG430', 'Use a stable prefix with slash-separated identifiers.', node.loc);
-          return target.map(part => {
-            if (!part.key) return part;
-            const key = `${a}/${part.key}`;
-            if (!validPartKey(key)) fault('RG430', 'The prefixed part key exceeds 128 characters.', node.loc);
-            return { ...part, key };
-          });
+          return prefixParts(target, a, node.loc);
         case 'withTexture': return target.map(part => ({ ...part, color: '#ffffff', texture: a }));
         case 'smoothTextures': {
           const taps = a ?? 8, space = b ?? 'srgb';

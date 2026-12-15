@@ -283,6 +283,8 @@ export const soundStatements = {
 };
 
 export const meshMethods = {
+  row: { params: [parameter('count', 'Int'), parameter('gap', 'Length', 0), parameter('axis', 'String', 'x')], result: 'Mesh' },
+  radial: { params: [parameter('count', 'Int'), parameter('radius', 'Length'), parameter('axis', 'String', 'y')], result: 'Mesh' },
   fitSize: { params: [parameter('size', 'Length'), parameter('axis', 'String', 'height')], result: 'Mesh' },
   place: { params: [
     parameter('anchor', 'Mesh'), parameter('side', 'String', 'above'), parameter('gap', 'Length', 0),

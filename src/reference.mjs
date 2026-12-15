@@ -6,6 +6,7 @@ import { nearby } from './quick-fixes.mjs';
 import { Diagnostic } from './diagnostic.mjs';
 
 const topics = {
+  arrays: 'Mesh.row Mesh.radial Mesh.place Mesh.fitSize Mesh.namespaceParts Mesh.namedPart Mesh.paintPart merge',
   geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.place Mesh.fitSize Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
   materials: 'Mesh.paint Mesh.material Mesh.brushed Mesh.clearcoat Mesh.glass Mesh.iridescence Mesh.withTexture Mesh.paintPart Mesh.withSurface Mesh.smooth',
   motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping viewKey Clip.withViews',

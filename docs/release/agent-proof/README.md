@@ -112,7 +112,18 @@ Run `node benchmarks/authoring/signatures.mjs "$tools"` with the tokenizer direc
 
 ### Fitted turntable
 
-The [one-scene guide](../../author.md) keeps the manual setup and now also shows a shortcut. On the same tokenizer this brings it to 668 tokens. For an author who wants the standard lit scene, the seven lines from `const hub` through `video Spin` (343 bytes, 134 tokens) become `video Spin { sequence [Rotor.turntable(3s, id = "blade")] }` (59 bytes, 18 tokens). Both turn the same actor through 360° in three seconds. The [shortcut](../../scenes.md#fit-a-rotating-model) chooses different lighting and a fitted lens. Tests check motion, identity and every frame of five edge cases.
+The [one-scene guide](../../author.md) keeps the manual setup and now also shows a shortcut. With the arrays topic the guide is now 671 tokens on the same tokenizer. For an author who wants the standard lit scene, the seven lines from `const hub` through `video Spin` (343 bytes, 134 tokens) become `video Spin { sequence [Rotor.turntable(3s, id = "blade")] }` (59 bytes, 18 tokens). Both turn the same actor through 360° in three seconds. The [shortcut](../../scenes.md#fit-a-rotating-model) chooses different lighting and a fitted lens. Tests check motion, identity and every frame of five edge cases.
+
+### Repeated parts
+
+Eight tabs in a line or a ring. Each definition includes the name `Model` and every part carries a distinct stable key. [Three versions of each](../../../benchmarks/authoring/repetition.mjs) produce deeply equal meshes including the winding, coordinates, paint and part order. The common tab and export are excluded.
+
+| Eight tabs | Explicit merge | Loop | Single method |
+| --- | ---: | ---: | ---: |
+| `Tab.row(8, 0.125m)` | 190 | 80 | 14 |
+| `Tab.radial(8, 1m)` | 278 | 84 | 13 |
+
+These are source token counts with `js-tiktoken@1.0.21` and `o200k_base`. Recompute the `repetition` field with the [signature script](../../../benchmarks/authoring/signatures.mjs). A loop can also vary the size and paint per copy. Neither source length nor geometry equality establishes better model performance. See [the placement trials](#placement-results) for the failures that motivated this work.
 
 ## Small-model pilot protocol
 

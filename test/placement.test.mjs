@@ -126,3 +126,88 @@ export Model to "model.glb"`), e => e.code === 'RG302' && !!e.location?.line);
   }
   assert.throws(() => composeModel({ parts, height: -1 }), e => e.context.parameter === 'height');
 });
+
+function arrayModel(expression) {
+  return evaluate(setup + `const Model = ${expression}
+export Model to "model.glb"`);
+}
+
+test('row spaces measured groups around their current midpoint, preserving local origins, keys and paint', () => {
+  for (const [axis, name] of ['x', 'y', 'z'].entries()) {
+    for (const [count, gap] of [[1, 0], [3, -0.05], [4, 0.117]]) {
+      const panel = evaluate(setup, 'Panel');
+      const mesh = arrayModel(`Panel.row(${count}, ${gap}m, "${name}")`);
+      const [lo, hi] = graphics.bounds(panel)[axis];
+      assert.equal(mesh.length, count * 2);
+      for (const [i, part] of mesh.entries()) {
+        const copy = i >> 1;
+        const original = panel[i % 2];
+        const center = original.center.slice();
+        center[axis] += (copy - (count - 1) / 2) * (hi - lo + gap);
+        assert.deepEqual(part, { ...original, center, key: `copy${copy + 1}/${original.key}` });
+      }
+      const [start, end] = graphics.bounds(mesh)[axis];
+      close(start + end, lo + hi);
+      close(end - start, count * (hi - lo) + (count - 1) * gap);
+    }
+  }
+  const spaced = arrayModel('Knob.row(3, 0.12m).place(Panel, "front").paintPart("copy2/rim", "#e74441")');
+  close(graphics.bounds(spaced)[2][0], graphics.bounds(evaluate(setup, 'Panel'))[2][1]);
+  assert.deepEqual(spaced.map(p => p.color), ['#6a4dcc', '#6a4dcc', '#e74441', '#6a4dcc', '#6a4dcc', '#6a4dcc']);
+  assert.deepEqual(arrayModel('Knob.row(2)'), arrayModel('Knob.row(count = 2, gap = 0m, axis = "x")'));
+  assert.deepEqual(arrayModel('box(1m, 2m, 3m).row(2).namedPart("pair")').map(p => p.key), ['pair', 'pair']);
+});
+
+test('radial matches individual rotations about each axis, including an off-center pivot and shape deltas', () => {
+  const shape = 'box(0.15m, 0.04m, 0.4m)';
+  const blade = `${shape}.withShape("bend", ${shape}.at(0m, 0.1m, 0m)).namedPart("blade").at(0.2m, 0m, 0m)`;
+  for (const [axis, name] of ['x', 'y', 'z'].entries()) {
+    const steps = 5;
+    const offset = ['0m', '0m', '0m'];
+    offset[(axis + 1) % 3] = '1.5m';
+    const repeated = arrayModel(`${blade}.radial(${steps}, 1.5m, "${name}")`);
+    for (let i = 0; i < steps; i++) {
+      const angles = ['0deg', '0deg', '0deg'];
+      angles[axis] = i * 72 + 'deg';
+      const manual = arrayModel(`${blade}.at(${offset}).rotate(${angles}).namespaceParts("copy${i + 1}")`);
+      assert.deepEqual(repeated[i], manual[0]);
+    }
+  }
+  const axes = arrayModel('box(0.1m, 0.2m, 0.3m).radial(4, 1m)');
+  for (const [i, expected] of [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]].entries()) {
+    expected.forEach((x, j) => close(x, axes[i].center[j]));
+  }
+  const keys = arrayModel('Panel.radial(2, 0m).row(2)').map(p => p.key);
+  assert.equal(new Set(keys).size, 8);
+  assert.equal(keys[6], 'copy2/copy2/shell');
+});
+
+test('arrays bound geometry before expansion, validate parameters and preserve the skin and key guards', () => {
+  for (const expr of ['Panel.row(0)', 'Knob.radial(-1, 1m)', 'Panel.row(257)', 'Panel.row(32).radial(9, 0.1m)',
+    'Knob.radial(2, -0.1m)', 'Knob.radial(2, 0.1m, "X")', 'Knob.row(2, axis = "constructor")',
+    'box(1m, 1m, 1m).row(2, -1m)', 'Knob.row(4, 9999m)', 'Panel.radial(1, 12000m)',
+    'sphere(1m, 64).radial(34, 5m)', 'torus(1m, 0.1m, 64).row(33)']) {
+    assert.throws(() => arrayModel(expr), e => e.code === 'RG302' && !!e.location?.line, expr);
+  }
+  assert.equal(arrayModel('box(1m, 1m, 1m).row(512)').length, 512);
+  assert.equal(core.triangleCount(arrayModel('torus(1m, 0.1m, 64).row(32)')), 131072);
+  assert.throws(() => arrayModel('Knob.row(2, 0.1)'), /Length/);
+  assert.throws(() => arrayModel('Knob.radial(2.5, 1m)'), /Int/);
+  const long = 'x'.repeat(62);
+  assert.throws(() => arrayModel(`box(1m, 1m, 1m).namedPart("${long}/${long}").row(2)`), e => e.code === 'RG430');
+  assert.throws(() => arrayModel('merge([Knob.row(2), Knob.radial(2, 2m)])'), /Repeated mesh part key/);
+  const arm = readFileSync(new URL('../docs/examples/arm.rg', import.meta.url), 'utf8').replace(/^export .*$/gm, '');
+  for (const method of ['row(2)', 'radial(2, 1m)']) {
+    assert.throws(() => evaluate(arm + `
+const Model = sleeve.skinned(armBones, 0.6m).${method}
+export Model to "model.glb"`), /skinned mesh/);
+  }
+});
+
+test('repetition cost examples agree with ordinary loops and hand-expanded geometry', async () => {
+  const { compareDefinitions } = await import('../benchmarks/authoring/repetition.mjs');
+  for (const { loop, merge, copies, triangles } of Object.values(compareDefinitions(t => t.length))) {
+    assert.equal(triangles, 96);
+    assert.ok(copies < loop && copies < merge);
+  }
+});
