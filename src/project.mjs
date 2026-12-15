@@ -686,11 +686,13 @@ export function loadProject(directory, sources = new Map(), {
   overlay, sourceBudget = Infinity, fileBudget = Infinity, semantic, packagePaths, observeRead,
 } = {}) {
   const root = realpathSync(directory);
-  const get = (path, limit, location) => {
+  const reader = observeInput => (path, limit, location) => {
     const bytes = readProjectFile(root, path, limit, location);
     observeRead?.(path, bytes);
+    observeInput?.(path, bytes);
     return bytes;
   };
+  const get = reader();
   const manifest = parseJson(get('riffglass.json', 64_000), 'riffglass.json');
   const lock = parseJson(get('riffglass.lock.json', 64_000), 'riffglass.lock.json');
   if (manifest?.format !== 1 || !relativePath(manifest?.entry) || !manifest.entry.endsWith('.rg')) {
@@ -735,7 +737,10 @@ export function loadProject(directory, sources = new Map(), {
     return item;
   };
 
-  function plan(item) {
+  function plan(item, observeInput) {
+    // A fresh observer follows this evaluator, including deferred input
+    // reads. Nested inspections must never replace another plan's observer.
+    const get = reader(observeInput);
     const declarations = [...reachable(program, item.id, item.settings)];
     const requirements = packages.used(declarations.map(([, declaration]) => declaration.loc.file));
     const inputs = new Map(requirements.map(packageItem => [packageItem.archive, packageItem.sha256]));
@@ -962,7 +967,7 @@ export function loadProject(directory, sources = new Map(), {
   }
 
   return {
-    root, manifest, program, target, plan, game, packages: packages.list,
+    root, manifest, program, sourceBytes, target, plan, game, packages: packages.list,
     read: get,
     write(path, bytes) { const file = fileInside(root, path, { write: true }); atomic(file, bytes); return file; },
   };

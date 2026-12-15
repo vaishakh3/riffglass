@@ -111,7 +111,7 @@ if (draft.status === 'proposed' && draft.comparison) {
 
 `changedPixels` counts each picture pixel whose RGBA differs, once per pixel. Labels, warnings and unused tiles are excluded. Check the reports too. A fitted view can hide a change of scale, a rear detail can be invisible from the front, and two different programs can render the same images. An affected export needs its own review.
 
-The preview checks loaded modules, the manifest, lock and loaded package archives against the project you opened. It also checks the assets read during preview before returning. Reopen and repeat after RG411. Each new compilation allows up to 512 modules and 4 MiB of source. The SDK does no saving and takes no write lock. For a checked write, use the [MCP edit workflow](mcp.md#local-source-edits).
+The SDK reuses the checked program for the saved sheet and evaluates its assets afresh. Both programs must fit 512 modules and 4 MiB of source when comparing. Preview checks the loaded modules, manifest, lock and loaded package archives against the project you opened. It also checks the assets read for either sheet before returning. Reopen and repeat after RG411. The SDK does no saving and takes no write lock. For a checked write, use the [MCP edit workflow](mcp.md#local-source-edits).
 
 ### Give an agent the available controls
 

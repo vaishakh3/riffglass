@@ -61,9 +61,16 @@ export function openForPreview(directory, sources) {
         delete inspectionOptions.count;
         inspectionOptions.frames = inspection.report.tiles.map(tile => tile.frame);
       }
-      const original = loadProject(root, new Map(), settings);
+      // Reuse only the checked program. A fresh plan evaluates the saved
+      // assets, even if the draft hid them. An edit can shorten an over-limit
+      // module, so retain the loader's original budget diagnostics in that case.
+      if (!inputsMatch(root, initial)) throw stale();
+      const withinBudget = sources.size <= settings.fileBudget && project.sourceBytes <= settings.sourceBudget;
+      const original = withinBudget ? project : loadProject(root, new Map(), settings);
+      const target = original.target(name);
+      const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
       const changedPixels = [];
-      const saved = inspectTarget(original, original.target(name), inspectionOptions, undefined,
+      const saved = inspectTarget(original, target, inspectionOptions, plan,
         (pixels, i) => changedPixels.push(differences(tiles[i], pixels)));
       result.comparison = { saved, changedPixels };
     }
