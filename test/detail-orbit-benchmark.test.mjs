@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { inspectFrame, score } from '../benchmarks/detail-orbit/run.mjs';
 
 function fixture() {
@@ -57,4 +59,35 @@ test('a large outlier, changed GLB, missing frame or flat visible count cannot r
   assert.equal(score({ ...pair, detail: rows([0.3, 0.3, 0.3, 0.3], 2) }).pass, false);
   pair.detail[1].bounds.area = 0.1;
   assert.equal(score(pair).pass, false);
+});
+
+test('the first registered detail comparison keeps all three cases and four pairs each', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url));
+  const digest = path => createHash('sha256').update(read(path)).digest('hex');
+  const dir = 'docs/release/agent-proof/detail-orbit/';
+  const path = dir + 'results.json';
+  assert.equal(digest(path), '2e98de974ec782bdbf9be49b50bbd8c41689d3787ac5138deb6855dbb41d09a9');
+  const report = JSON.parse(read(path));
+  assert.equal(report.pass, true);
+  assert.equal(report.candidate, 'a78405059bce15fc4b90c670e127357a7a43ad85');
+  assert.deepEqual(report.cases.map(row => row.id), ['waymark', 'radio', 'shield']);
+  for (const row of report.cases) {
+    assert.deepEqual(score(row), row.summary);
+    assert.equal(row.summary.pass, true);
+    assert.equal(Buffer.byteLength(row.calls.detail) - Buffer.byteLength(row.calls.whole), row.calls.extraBytes);
+    for (const sample of [...row.whole, ...row.detail]) {
+      assert.ok(sample.bounds.border >= report.margin - 1e-12);
+      assert.ok(sample.boxDistance >= report.clearance);
+      assert.equal(sample.close, 0);
+      if (row.id === 'shield') {
+        assert.equal(sample.subject.visible, 0);
+        assert.deepEqual(sample.subject.blockers, [{ object: 'product', part: 'shield', count: sample.subject.potential }]);
+      }
+    }
+    if (row.id !== 'shield') {
+      const image = read(dir + row.id + '.png');
+      assert.equal(image.readUInt32BE(16), row.width * 4 + 9);
+      assert.equal(image.readUInt32BE(20), row.height * 2 + 3);
+    }
+  }
 });

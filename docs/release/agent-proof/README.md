@@ -145,6 +145,26 @@ A negative margin means the view clipped a corner. The radius was calculated sep
 
 All ten looped GLBs passed Khronos validation without warnings and contained just two camera tracks. This check covers projection and camera motion in one viewer. Other assets, interpolation rules or projection sizes need their own tests. Run [the benchmark](../../../benchmarks/authoring/orbit.mjs) with `node benchmarks/authoring/orbit.mjs`. [Per-file results](orbit.json) include GLB hashes, metres of error and margins as fractions.
 
+### Put one part in frame
+
+In a [registered comparison](../../../benchmarks/detail-orbit/PROTOCOL.md), we added `, part = "crown"` to [an orbit](../../scenes.md#frame-one-part-of-a-model). The camera now centers 35 pieces of the winding key together. All 141 pieces of the clock stay in the scene. The ivory dial on a second, portrait shot still has a separate pointer in front of it.
+
+| Detail | Added bytes | Frame area, whole fit → detail fit | Visible samples, whole → detail |
+| --- | ---: | ---: | ---: |
+| Clock crown | 16 | 1.17% → 16.58% (14.1×) | 22 → 312 |
+| Radio dial | 15 | 0.93% → 29.67% (31.9×) | 17 → 534.5 |
+| Two studs behind a shield | 20 | 4.04% → 28.61% | 0 → 0 |
+
+Each value is a median over the same four bearings per model. Area uses the entire projected rectangle of the selected part, including gaps. Visibility counts rays reaching the part on a 2,405-point grid. The hidden studs illustrate why both measures matter. The shield intercepted every sample even with the tighter fit. All 24 frames cleared the 12% inset. Three editable GLBs retained their original bytes.
+
+The top row shows the whole-model fit and the bottom row the detail fit. Each column samples one instant at 4 fps. These software previews use 2× spatial sampling. The geometric test does not grade lighting or appearance.
+
+![A side view of the teal clock followed by close-ups of its brass crown](detail-orbit/waymark.png)
+
+![Four views of the red pocket radio above four close-ups of its pointer and dial](detail-orbit/radio.png)
+
+The [first report](detail-orbit/results.json) passed each recorded check. The shell wrapper returned a nonzero status. A direct replay on [the same revision](https://github.com/vaishakh3/riffglass/tree/a78405059bce15fc4b90c670e127357a7a43ad85) exited successfully and reproduced the exact report bytes. Use the [protocol commands](../../../benchmarks/detail-orbit/PROTOCOL.md#reproduce) at that revision. `node --test test/detail-orbit-benchmark.test.mjs` also checks the saved rows without rendering again.
+
 ### Repeated parts
 
 Eight tabs in a line or a ring. Each definition includes the name `Model` and every part carries a distinct stable key. [Three versions of each](../../../benchmarks/authoring/repetition.mjs) produce deeply equal meshes including the winding, coordinates, paint and part order. The common tab and export are excluded.
