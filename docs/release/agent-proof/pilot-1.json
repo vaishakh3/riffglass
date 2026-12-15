@@ -1,0 +1,4138 @@
+{
+  "schema": "riffglass.pilot/1",
+  "revision": "ea5f967fb1dfcf0eb261be084fe2d04b2e0eea6e",
+  "files": {
+    "briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+    "judge.mjs": "1e16c34500d96b5d7ac2fa3f6d99a6ac1db9b491d551c0f974f95066dda28197",
+    "prompts.mjs": "8307ae7720de90a62a73aaff4d423995699a0b5bc174dd14ff39a5f6f7a69e9f",
+    "pilot.mjs": "a6ec9b95fcdf5fe628dc26d05b4e5e6b3ef8ec031796503a2964beca427c123b",
+    "measure-process.mjs": "c3b946144cf6a8860357c31eec020fe1fc81866a79103b3faea1683e97985c82"
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "availableCPUs": 2,
+    "ram": 18882637824,
+    "load": "Two CPUs for inference and checker. Other offline films on two separate CPUs. Shared host with four-CPU quota."
+  },
+  "versions": {
+    "node": "v24.22.3",
+    "riffglass": "0.1.0",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "three": "0.187.0",
+    "validator": "2.0.0-dev.3.10",
+    "lockSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+  },
+  "model": {
+    "name": "Qwen2.5-Coder-1.5B-Instruct",
+    "quantization": "Q4_K_M",
+    "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+    "engine": "node-llama-cpp",
+    "binding": "3.22.4",
+    "threads": 2,
+    "gpuLayers": 0,
+    "freshContext": true,
+    "parallelRequests": 1,
+    "billedCost": null,
+    "cachedTokens": null,
+    "buildType": "prebuilt",
+    "runtime": {
+      "repo": "ggml-org/llama.cpp",
+      "release": "v1.0.0"
+    },
+    "loadMs": 8764
+  },
+  "limits": {
+    "pilot": [
+      "buoy",
+      "stool",
+      "signal"
+    ],
+    "seeds": [
+      17,
+      43,
+      83
+    ],
+    "temperature": 0.25,
+    "topK": 40,
+    "topP": 0.95,
+    "attempts": 2,
+    "inputTokensPerAttempt": 6000,
+    "outputTokensPerAttempt": 1200,
+    "context": 8192,
+    "secondsPerAttempt": 900,
+    "checkSeconds": 90,
+    "checkerHeapMiB": 512,
+    "sourceBytes": 16384,
+    "maxParts": 24,
+    "triangles": 20000,
+    "size": "320x180",
+    "shots": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      0.975
+    ]
+  },
+  "renderer": {
+    "name": "software",
+    "spatial": 1,
+    "temporal": 1,
+    "workers": 1,
+    "size": "320x180"
+  },
+  "prompts": {
+    "direct": "Create one original prop for the given specification. Output only the requested file contents, with no explanations or Markdown. Use the exact sizes, shapes and colors in the request.\nWrite only complete Riffglass source for main.rg. Use the guide's standard fitted turntable shortcut for this shot. Use primitive dimensions in metres. Box sizes are width, height, depth. For cylinder use radius, height along Y. For sphere use radius. The at method translates a part's center. Left negative x, right positive x, higher positive y. A part spans from y minus half height to y plus half height.\n# Riffglass 0.1 in one scene\n\nWrite UTF-8 `.rg`. Use double quotes, `//` comments, `const` at module scope, `let` or mutable `var` inside blocks. Values have units even at zero. `2` is Int, `0.5` Float, `1m` Length, `90deg` Angle, `2s` or `50ms` Time, `30fps` Fps, `12px` Pixels. Coordinates are right-handed with Y up. Put positional arguments before `name = value`.\n\n```riffglass\nfn enamel(part: Mesh) -> Mesh {\n    return part.paint(\"#12afbf\").material(0.3, 0.28)\n}\nasset Paddle(span: Length = 1.5m) -> Mesh {\n    return merge([\n        enamel(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Rotor = Paddle()\nexport Rotor to \"models/rotor.glb\"\n\nconst hub = point3(0m, 0m, 0m)\nconst blade = object3d(\"blade\", Rotor, hub).motion([\n    poseKey(0s, hub), poseKey(3s, hub, yaw = 360deg)\n], rotation = \"unwrapped\")\nconst lens = perspective(point3(0m, 0.8m, 3m), hub, 32deg)\nconst studio = scene3d([blade], lens, \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(studio, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```\n\n- Shortcut for one lit model with a fitted camera and a full yaw turn around Y. Replace everything from `const hub` through the `video` line with `video Spin { sequence [Rotor.turntable(3s)] }`. Default object ID is `\"product\"`, frame is 16:9.\n- Use `use \"parts.rg\"` to bring in `pub` declarations. Use `input` for imported media. Give every object a unique ID. `object3d` and `poseKey` require a Point3 position. The default shortest turn from 0° to 360° stands still. Use `rotation = \"unwrapped\"` for full turns.\n- A video sequences Clips. Append more `sceneShot` calls for cuts. Export the name, without parentheses. `riffglass check Spin` evaluates the target. `riffglass build Rotor` and `riffglass render Spin --size 320x180` write under `build/`.\n- Ask `riffglass reference geometry`, `materials`, `motion`, `camera`, `lights`, `film`, `audio`, `games` or an exact name such as `Mesh.paint`. MCP accepts `riffglass_reference` with `compact: true` and optional `query`. See [language](language.md) and [scenes](scenes.md) for detail.\nbox(width:Length,height:Length,depth:Length)->Mesh\nroundedBox(width:Length,height:Length,depth:Length,radius:Length,steps:Int=3)->Mesh\nsphere(radius:Length,sides:Int=24,bands:Int=0)->Mesh\ncylinder(radius:Length,height:Length,sides:Int=24)->Mesh\ncone(radius:Length,height:Length,sides:Int=24)->Mesh\ntorus(radius:Length,tube:Length,sides:Int=24,bands:Int=0)->Mesh\nwheel(radius:Length,width:Length,sides:Int=16)->Mesh\nmerge(meshes:List<Mesh>)->Mesh\nMesh.at(x:Length,y:Length,z:Length)->Mesh\nMesh.rotate(x:Angle,y:Angle,z:Angle)->Mesh\nMesh.scale(x:Float,y:Float,z:Float)->Mesh\nMesh.namedPart(key:String)->Mesh\nrevolve(profile:List<Point2>,sides:Int=24)->Mesh\nextrude(profile:List<Point2>,depth:Length)->Mesh\nloft(sections:List<Section>,sides:Int=24,steps:Int=1)->Mesh",
+    "plan": "Create one original prop for the given specification. Output only the requested file contents, with no explanations or Markdown. Use the exact sizes, shapes and colors in the request.\nWrite only a JSON object. Its \"parts\" array has 3 to 24 entries. Each part has these fields, in order:\n\"id\" unique short name starting with a lowercase letter, then lowercase letters, digits or underscores\n\"shape\" one of \"box\", \"cylinder\", \"sphere\"\n\"size\" array in metres. For a box use [width,height,depth]. For a cylinder use [radius,height]. For a sphere use [radius]. Positive numbers 0.001 to 100.\n\"at\" array of three numbers [x,y,z] locating the center in metres, left negative x, right positive x, higher positive y. A part spans from y minus half height to y plus half height. Cylinder axis along Y.\n\"color\" string containing the exact #RRGGBB color.\nAll distances are decimal numbers, up to six decimal places. The host turns your parts into individually named, editable Riffglass meshes with color controls, a fitted camera, studio lighting, one full turn and all required exports. Omit film settings."
+  },
+  "grammar": "root ::= \"{\" ws \"\\\"parts\\\"\" colon \"[\" ws part sep part sep part (sep part){0,21} ws \"]\" ws \"}\"\nws ::= [ \\t\\r\\n]{0,8}\ncolon ::= ws \":\" ws\nsep ::= ws \",\" ws\npart ::= \"{\" ws \"\\\"id\\\"\" colon \"\\\"\" [a-z] [a-z0-9_]{0,39} \"\\\"\" sep \"\\\"shape\\\"\" colon shape sep \"\\\"at\\\"\" colon xyz sep \"\\\"color\\\"\" colon \"\\\"#\" [0-9A-Fa-f]{6} \"\\\"\" ws \"}\"\nshape ::= \"\\\"box\\\"\" size num sep num sep num end | \"\\\"cylinder\\\"\" size num sep num end | \"\\\"sphere\\\"\" size num end\nsize ::= sep \"\\\"size\\\"\" colon \"[\" ws\nend ::= ws \"]\"\nxyz ::= \"[\" ws signed sep signed sep signed ws \"]\"\nsigned ::= \"-\"? num\nnum ::= (\"0\" | [1-9] [0-9]{0,2}) (\".\" [0-9]{1,6})?",
+  "cases": [
+    {
+      "task": "buoy",
+      "mode": "direct",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    return merge([\n        cylinder(1m, 1m, 0.2m, sides = 24).at(0m, 0m, 0m).paint(\"#138a88\"),\n        cylinder(0.8m, 0.8m, 0.1m, sides = 24).at(0m, 0m, 0.2m).paint(\"#f7e7bc\"),\n        sphere(0.2m, sides = 24).at(0m, 0m, 0.3m).paint(\"#d84336\"),\n        box(0.5m, 0.5m, 0.1m).at(0m, 0.4m, 0.3m).paint(\"#f7e7bc\")\n    ])\n}\nasset Model to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat() ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sceneShot(film, 3s) }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 17,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 1562,
+          "input": 1297,
+          "output": 309,
+          "promptTokens": 1297,
+          "firstTextMs": 38345,
+          "stop": "eogToken",
+          "inferenceMs": 67098,
+          "inferenceCpuMs": 130964,
+          "runtime": {
+            "usedInputTokens": 1296,
+            "usedOutputTokens": 309
+          },
+          "responseTokens": 308,
+          "maxRssKiB": 2371000,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected (, found \"to\"."
+            ],
+            "ms": {
+              "total": 4
+            },
+            "source": {
+              "bytes": 608,
+              "sha256": "9ff69fcb522d86c15a0f58ef3da403995e3897fa7a4144ab44c121712fc15559"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected (, found \"to\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 9,
+                "column": 13,
+                "length": 2
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": "(",
+                "actual": "to"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 842652,
+            "checkMs": 523,
+            "nodeCpuMs": 562
+          },
+          "elapsedMs": 69205
+        },
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    return merge([\n        cylinder(1m, 1m, 0.2m, sides = 24).at(0m, 0m, 0m).paint(\"#138a88\"),\n        cylinder(0.8m, 0.8m, 0.1m, sides = 24).at(0m, 0m, 0.2m).paint(\"#f7e7bc\"),\n        sphere(0.2m, sides = 24).at(0m, 0m, 0.3m).paint(\"#d84336\"),\n        box(0.5m, 0.5m, 0.1m).at(0m, 0.4m, 0.3m).paint(\"#f7e7bc\")\n    ])\n}\nasset Model to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat() ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sceneShot(film, 3s) }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 17,
+          "promptSha256": "04f416bab4b5b2e4765de9d6cd980941a6a5690b2ff9e2b4c9ac945152e67eb1",
+          "wrapper": "Qwen",
+          "contextMs": 280,
+          "input": 1681,
+          "output": 309,
+          "promptTokens": 1681,
+          "firstTextMs": 51501,
+          "stop": "eogToken",
+          "inferenceMs": 82467,
+          "inferenceCpuMs": 162175,
+          "runtime": {
+            "usedInputTokens": 1680,
+            "usedOutputTokens": 309
+          },
+          "responseTokens": 308,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected (, found \"to\"."
+            ],
+            "ms": {
+              "total": 4
+            },
+            "source": {
+              "bytes": 608,
+              "sha256": "9ff69fcb522d86c15a0f58ef3da403995e3897fa7a4144ab44c121712fc15559"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected (, found \"to\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 9,
+                "column": 13,
+                "length": 2
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": "(",
+                "actual": "to"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 843988,
+            "checkMs": 503,
+            "nodeCpuMs": 531
+          },
+          "elapsedMs": 152474
+        }
+      ]
+    },
+    {
+      "task": "buoy",
+      "mode": "plan",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.555556],\n      \"at\": [-0.5, -0.5, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.333333],\n      \"at\": [-0.5, 0, 0],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"sphere\",\n      \"size\": [0.2],\n      \"at\": [-0.5, 0.5, 0],\n      \"color\": \"#d84336\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [-0.5, 0.5, -0.5],\n      \"color\": \"#f7e7bc\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 1445,
+          "input": 487,
+          "output": 264,
+          "promptTokens": 487,
+          "firstTextMs": 13939,
+          "stop": "eogToken",
+          "inferenceMs": 34017,
+          "inferenceCpuMs": 65615,
+          "runtime": {
+            "usedInputTokens": 486,
+            "usedOutputTokens": 264
+          },
+          "responseTokens": 263,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "parts[1].id must be unique."
+            ],
+            "ms": {
+              "total": 1
+            },
+            "failure": {
+              "stage": "source",
+              "message": "parts[1].id must be unique.",
+              "code": "RG446",
+              "context": {
+                "kind": "model-plan",
+                "parameter": "parts[1].id"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 871656,
+            "checkMs": 437,
+            "nodeCpuMs": 491
+          },
+          "elapsedMs": 35926
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.555556],\n      \"at\": [-0.5, -0.5, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"product1\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.333333],\n      \"at\": [-0.5, 0, 0],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"product2\",\n      \"shape\": \"sphere\",\n      \"size\": [0.2],\n      \"at\": [-0.5, 0.5, 0],\n      \"color\": \"#d84336\"\n    },\n    {\n      \"id\": \"product3\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [-0.5, 0.5, -0.5],\n      \"color\": \"#f7e7bc\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "9991f883950ea6548b03c01210497d8ca8e763dbe257e4fe870d24d70c0ccb4e",
+          "wrapper": "Qwen",
+          "contextMs": 248,
+          "input": 807,
+          "output": 267,
+          "promptTokens": 807,
+          "firstTextMs": 22141,
+          "stop": "eogToken",
+          "inferenceMs": 45426,
+          "inferenceCpuMs": 88731,
+          "runtime": {
+            "usedInputTokens": 806,
+            "usedOutputTokens": 267
+          },
+          "responseTokens": 266,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "The bottom cylinder must be wider than the upper one."
+            ],
+            "ms": {
+              "compile": 10,
+              "geometry": 31,
+              "scene": 57,
+              "toScene": 134,
+              "toSceneWithStartup": 672,
+              "preview": 1741,
+              "total": 1875
+            },
+            "source": {
+              "bytes": 1316,
+              "sha256": "252bc746b45a7ea6b8025c87f5ff3cb538c40be95b1cf71c25768b3c658db24b"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -2,
+                  1
+                ],
+                [
+                  -0.7777780000000001,
+                  0.75
+                ],
+                [
+                  -1.5,
+                  1.5
+                ]
+              ],
+              "triangles": 732,
+              "parts": [
+                {
+                  "shape": "cylinder",
+                  "color": "#138a88",
+                  "at": [
+                    -0.5,
+                    -0.5,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    0.555556,
+                    3
+                  ]
+                },
+                {
+                  "shape": "cylinder",
+                  "color": "#f7e7bc",
+                  "at": [
+                    -0.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    0.333333,
+                    3
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#d84336",
+                  "at": [
+                    -0.5,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.4,
+                    0.4,
+                    0.4
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f7e7bc",
+                  "at": [
+                    -0.5,
+                    0.5,
+                    -0.5
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.203642,
+                  0.288396,
+                  0.644293,
+                  0.8322
+                ],
+                "coverage": 0.177547,
+                "flags": [],
+                "sha256": "1f41f340995bc55886dfedb78ecaefa4b2a7dc7ea061f7ce8e208d78f41af52f"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.261598,
+                  0.312461,
+                  0.738402,
+                  0.9
+                ],
+                "coverage": 0.216632,
+                "flags": [],
+                "sha256": "415e17e77d0eb565720311d6fc4db01b714e2245ea55f9246384f2647574cf37"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.355707,
+                  0.312461,
+                  0.796358,
+                  0.8322
+                ],
+                "coverage": 0.177131,
+                "flags": [],
+                "sha256": "96c61253fb44e79ed05be85e0a2806a29779264062c34950b7c2584ba740fc0c"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.295203,
+                  0.288396,
+                  0.704797,
+                  0.775366
+                ],
+                "coverage": 0.154678,
+                "flags": [],
+                "sha256": "e05cf56c06d37161ea04dc669a9adc7040ce7c0168c85ae023f5add2ab29b107"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.211887,
+                  0.284949,
+                  0.644056,
+                  0.816553
+                ],
+                "coverage": 0.170894,
+                "flags": [],
+                "sha256": "45fa9e225d3f027c2d093a4a0f2523ed975119b80428682c54f0dce6fde1ece6"
+              }
+            ],
+            "maxRssKiB": 871680,
+            "checkMs": 2449,
+            "nodeCpuMs": 3646
+          },
+          "elapsedMs": 84086
+        }
+      ],
+      "firstSceneMs": 82307
+    },
+    {
+      "task": "buoy",
+      "mode": "plan",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"float\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.25],\n      \"at\": [0, -0.5, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"box\",\n      \"shape\": \"cylinder\",\n      \"size\": [0.5, 0.25],\n      \"at\": [0, -0.5, 0.5],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"float\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.25],\n      \"at\": [0, -0.5, 1],\n      \"color\": \"#d84336\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 794,
+          "input": 487,
+          "output": 194,
+          "promptTokens": 487,
+          "firstTextMs": 14649,
+          "stop": "eogToken",
+          "inferenceMs": 30427,
+          "inferenceCpuMs": 59031,
+          "runtime": {
+            "usedInputTokens": 486,
+            "usedOutputTokens": 194
+          },
+          "responseTokens": 193,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "parts[2].id must be unique."
+            ],
+            "ms": {
+              "total": 1
+            },
+            "failure": {
+              "stage": "source",
+              "message": "parts[2].id must be unique.",
+              "code": "RG446",
+              "context": {
+                "kind": "model-plan",
+                "parameter": "parts[2].id"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 881192,
+            "checkMs": 406,
+            "nodeCpuMs": 450
+          },
+          "elapsedMs": 31652
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"float1\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.25],\n      \"at\": [0, -0.5, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"box1\",\n      \"shape\": \"cylinder\",\n      \"size\": [0.5, 0.25],\n      \"at\": [0, -0.5, 0.5],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"float2\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.25],\n      \"at\": [0, -0.5, 1],\n      \"color\": \"#d84336\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "41e79e2ed8c6c495738c8f26da3894367281ad5beac952889abeefe8c226f669",
+          "wrapper": "Qwen",
+          "contextMs": 272,
+          "input": 737,
+          "output": 197,
+          "promptTokens": 737,
+          "firstTextMs": 21339,
+          "stop": "eogToken",
+          "inferenceMs": 38677,
+          "inferenceCpuMs": 75403,
+          "runtime": {
+            "usedInputTokens": 736,
+            "usedOutputTokens": 197
+          },
+          "responseTokens": 196,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 0.25 m must be in [1,2] m.",
+              "Missing distinct #d84336 sphere.",
+              "Missing distinct #f7e7bc box."
+            ],
+            "ms": {
+              "compile": 18,
+              "geometry": 19,
+              "scene": 30,
+              "toScene": 87,
+              "toSceneWithStartup": 536,
+              "preview": 513,
+              "total": 600
+            },
+            "source": {
+              "bytes": 1079,
+              "sha256": "43c319b89bcb1bf173ee66fdd004253136ada0f18087460a79bed77affa6587c"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.5,
+                  1.5
+                ],
+                [
+                  -0.625,
+                  -0.375
+                ],
+                [
+                  -1.5,
+                  2.5
+                ]
+              ],
+              "triangles": 288,
+              "parts": [
+                {
+                  "shape": "cylinder",
+                  "color": "#138a88",
+                  "at": [
+                    0,
+                    -0.5,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    0.25,
+                    3
+                  ]
+                },
+                {
+                  "shape": "cylinder",
+                  "color": "#f7e7bc",
+                  "at": [
+                    0,
+                    -0.5,
+                    0.5
+                  ],
+                  "size": [
+                    1,
+                    0.25,
+                    1
+                  ]
+                },
+                {
+                  "shape": "cylinder",
+                  "color": "#d84336",
+                  "at": [
+                    0,
+                    -0.5,
+                    1
+                  ],
+                  "size": [
+                    3,
+                    0.25,
+                    3
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.2289,
+                  0.406162,
+                  0.7711,
+                  0.766142
+                ],
+                "coverage": 0.160083,
+                "flags": [],
+                "sha256": "6365506870d164bfea8f79118850fc180ff3d342ed2cb145c0f296ac95fe008a"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.271532,
+                  0.406162,
+                  0.886153,
+                  0.646007
+                ],
+                "coverage": 0.130561,
+                "flags": [],
+                "sha256": "38db3d2bb148ee564d075288d8cadf1a9b7f5f963b07de97c3bdccc0f99433b5"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.271532,
+                  0.37623,
+                  0.728468,
+                  0.646007
+                ],
+                "coverage": 0.103119,
+                "flags": [],
+                "sha256": "7dfcbba7f3aa9673c6ee315482b55da540bd1bd5a2b6b010c7ed11503eb94c79"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.113847,
+                  0.406162,
+                  0.728468,
+                  0.646007
+                ],
+                "coverage": 0.130561,
+                "flags": [],
+                "sha256": "645db2730a2e872b3fd54a4ae40e8b7db02b7b868e020a0e8561caa5ee3252b1"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.182492,
+                  0.406162,
+                  0.728468,
+                  0.761136
+                ],
+                "coverage": 0.159252,
+                "flags": [],
+                "sha256": "3b4abc8bb885b9a3ec731dd4c228e3cd7f1f5756701b9824d3e25654db821840"
+              }
+            ],
+            "maxRssKiB": 881192,
+            "checkMs": 1079,
+            "nodeCpuMs": 1515
+          },
+          "elapsedMs": 71716
+        }
+      ],
+      "firstSceneMs": 71172
+    },
+    {
+      "task": "buoy",
+      "mode": "direct",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    const tealCylinder = cylinder(0.5m, 1m, 24)\n    const ivoryCylinder = cylinder(0.3m, 0.5m, 24)\n    const redSphere = sphere(0.1m, 24, 0)\n\n    const tealBox = box(0.1m, 0.1m, 0.1m).at(0.5m, 0.2m, 0.5m)\n\n    return merge([\n        tealCylinder,\n        ivoryCylinder,\n        redSphere,\n        tealBox\n    ])\n}\nasset Model to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat() ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg))\nvideo Spin { sequence [film] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 240,
+          "input": 1297,
+          "output": 229,
+          "promptTokens": 1297,
+          "firstTextMs": 39865,
+          "stop": "eogToken",
+          "inferenceMs": 59785,
+          "inferenceCpuMs": 117005,
+          "runtime": {
+            "usedInputTokens": 1296,
+            "usedOutputTokens": 229
+          },
+          "responseTokens": 228,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Unknown statement const."
+            ],
+            "ms": {
+              "total": 6
+            },
+            "source": {
+              "bytes": 563,
+              "sha256": "9b4146355e0dd7a9c1cbb8908f25c12a6c05cf1802ce47ec7f8c211ad9b72558"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Unknown statement const.",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 2,
+                "column": 5,
+                "length": 5
+              },
+              "notes": []
+            },
+            "maxRssKiB": 881192,
+            "checkMs": 572,
+            "nodeCpuMs": 619
+          },
+          "elapsedMs": 60618
+        },
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    const tealCylinder = cylinder(0.5m, 1m, 24)\n    const ivoryCylinder = cylinder(0.3m, 0.5m, 24)\n    const redSphere = sphere(0.1m, 24, 0)\n\n    const tealBox = box(0.1m, 0.1m, 0.1m).at(0.5m, 0.2m, 0.5m)\n\n    return merge([\n        tealCylinder,\n        ivoryCylinder,\n        redSphere,\n        tealBox\n    ])\n}\nasset Model to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat() ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg))\nvideo Spin { sequence [film] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "7e28fcaa12ad873b56831abe82e7504d40df00cbd2a35c57b4b160848abaf34b",
+          "wrapper": "Qwen",
+          "contextMs": 306,
+          "input": 1583,
+          "output": 229,
+          "promptTokens": 1583,
+          "firstTextMs": 49894,
+          "stop": "eogToken",
+          "inferenceMs": 70299,
+          "inferenceCpuMs": 138385,
+          "runtime": {
+            "usedInputTokens": 1582,
+            "usedOutputTokens": 229
+          },
+          "responseTokens": 228,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Unknown statement const."
+            ],
+            "ms": {
+              "total": 3
+            },
+            "source": {
+              "bytes": 563,
+              "sha256": "9b4146355e0dd7a9c1cbb8908f25c12a6c05cf1802ce47ec7f8c211ad9b72558"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Unknown statement const.",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 2,
+                "column": 5,
+                "length": 5
+              },
+              "notes": []
+            },
+            "maxRssKiB": 881252,
+            "checkMs": 573,
+            "nodeCpuMs": 630
+          },
+          "elapsedMs": 131825
+        }
+      ]
+    },
+    {
+      "task": "buoy",
+      "mode": "direct",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    return merge([\n        cylinder(1m, 2m, 24), // teal body\n        cylinder(0.8m, 0.8m, 24), // narrower ivory cylinder\n        sphere(0.3m, 24, 0), // small red sphere\n        box(0.5m, 0.5m, 0.5m).at(0.5m, 0.5m, 1m) // small ivory box\n    ])\n}\nexport ceramicHarborFloat to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [film] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 236,
+          "input": 1297,
+          "output": 233,
+          "promptTokens": 1297,
+          "firstTextMs": 38106,
+          "stop": "eogToken",
+          "inferenceMs": 60315,
+          "inferenceCpuMs": 118374,
+          "runtime": {
+            "usedInputTokens": 1296,
+            "usedOutputTokens": 233
+          },
+          "responseTokens": 232,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "ceramicHarborFloat needs a call or a typed event query here."
+            ],
+            "ms": {
+              "total": 13
+            },
+            "source": {
+              "bytes": 545,
+              "sha256": "233d0bd4cecf739c79b770c2993726e3d579f69b6e4d6c07dd7713c2bf78e37e"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "ceramicHarborFloat needs a call or a typed event query here.",
+              "code": "RG203",
+              "location": {
+                "file": "main.rg",
+                "line": 11,
+                "column": 24,
+                "length": 18
+              },
+              "notes": []
+            },
+            "maxRssKiB": 881252,
+            "checkMs": 512,
+            "nodeCpuMs": 584
+          },
+          "elapsedMs": 61098
+        },
+        {
+          "text": "```riffglass\nfn ceramicHarborFloat() -> Mesh {\n    return merge([\n        cylinder(1m, 2m, 24), // teal body\n        cylinder(0.8m, 0.8m, 24), // narrower ivory cylinder\n        sphere(0.3m, 24, 0), // small red sphere\n        box(0.5m, 0.5m, 0.5m).at(0.5m, 0.5m, 1m) // small ivory box\n    ])\n}\nexport ceramicHarborFloat to \"models/model.glb\"\n\nconst film = scene3d([ ceramicHarborFloat ], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [film] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "50324c1f0fea4878b2ca0f22722ebde7a5d36301c816a79acd7fa79a0732f23f",
+          "wrapper": "Qwen",
+          "contextMs": 337,
+          "input": 1601,
+          "output": 233,
+          "promptTokens": 1601,
+          "firstTextMs": 50540,
+          "stop": "eogToken",
+          "inferenceMs": 70481,
+          "inferenceCpuMs": 135964,
+          "runtime": {
+            "usedInputTokens": 1600,
+            "usedOutputTokens": 233
+          },
+          "responseTokens": 232,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "ceramicHarborFloat needs a call or a typed event query here."
+            ],
+            "ms": {
+              "total": 20
+            },
+            "source": {
+              "bytes": 545,
+              "sha256": "233d0bd4cecf739c79b770c2993726e3d579f69b6e4d6c07dd7713c2bf78e37e"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "ceramicHarborFloat needs a call or a typed event query here.",
+              "code": "RG203",
+              "location": {
+                "file": "main.rg",
+                "line": 11,
+                "column": 24,
+                "length": 18
+              },
+              "notes": []
+            },
+            "maxRssKiB": 882968,
+            "checkMs": 699,
+            "nodeCpuMs": 734
+          },
+          "elapsedMs": 132663
+        }
+      ]
+    },
+    {
+      "task": "buoy",
+      "mode": "plan",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.555556],\n      \"at\": [0, 0, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.1, 0.444444],\n      \"at\": [0, 0.555556, 0],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"sphere\",\n      \"size\": [0.25],\n      \"at\": [0, 0.777778, 0],\n      \"color\": \"#d84336\"\n    },\n    {\n      \"id\": \"product\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [0.25, 0.5, 0],\n      \"color\": \"#f7e7bc\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "b647b11c7ccef24b1f8275e1a3c6b43cd97760ed1b434580dda87e3df1ca6f26",
+          "wrapper": "Qwen",
+          "contextMs": 292,
+          "input": 487,
+          "output": 268,
+          "promptTokens": 487,
+          "firstTextMs": 15675,
+          "stop": "eogToken",
+          "inferenceMs": 35761,
+          "inferenceCpuMs": 70018,
+          "runtime": {
+            "usedInputTokens": 486,
+            "usedOutputTokens": 268
+          },
+          "responseTokens": 267,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "parts[1].id must be unique."
+            ],
+            "ms": {
+              "total": 1
+            },
+            "failure": {
+              "stage": "source",
+              "message": "parts[1].id must be unique.",
+              "code": "RG446",
+              "context": {
+                "kind": "model-plan",
+                "parameter": "parts[1].id"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 894368,
+            "checkMs": 407,
+            "nodeCpuMs": 451
+          },
+          "elapsedMs": 36489
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"product\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.5, 0.555556],\n      \"at\": [0, 0, 0],\n      \"color\": \"#138a88\"\n    },\n    {\n      \"id\": \"product1\",\n      \"shape\": \"cylinder\",\n      \"size\": [1.1, 0.444444],\n      \"at\": [0, 0.555556, 0],\n      \"color\": \"#f7e7bc\"\n    },\n    {\n      \"id\": \"product2\",\n      \"shape\": \"sphere\",\n      \"size\": [0.25],\n      \"at\": [0, 0.777778, 0],\n      \"color\": \"#d84336\"\n    },\n    {\n      \"id\": \"product3\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [0.25, 0.5, 0],\n      \"color\": \"#f7e7bc\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "5c870917e0e8a682f4ca2eae9ed1cb66ec0ae046b0b3aa942659de36f9af3b8b",
+          "wrapper": "Qwen",
+          "contextMs": 184,
+          "input": 811,
+          "output": 271,
+          "promptTokens": 811,
+          "firstTextMs": 22651,
+          "stop": "eogToken",
+          "inferenceMs": 43380,
+          "inferenceCpuMs": 84915,
+          "runtime": {
+            "usedInputTokens": 810,
+            "usedOutputTokens": 271
+          },
+          "responseTokens": 270,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": true,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Need at least two distinct views of the turning object."
+            ],
+            "ms": {
+              "compile": 7,
+              "geometry": 21,
+              "scene": 27,
+              "toScene": 76,
+              "toSceneWithStartup": 381,
+              "preview": 716,
+              "total": 792
+            },
+            "source": {
+              "bytes": 1314,
+              "sha256": "3cffe38c706239de80157f84667fb57f9dba1dabcaa5632682094e656d652dd9"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.5,
+                  1.5
+                ],
+                [
+                  -0.277778,
+                  1.027778
+                ],
+                [
+                  -1.5,
+                  1.5
+                ]
+              ],
+              "triangles": 732,
+              "parts": [
+                {
+                  "shape": "cylinder",
+                  "color": "#138a88",
+                  "at": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    0.555556,
+                    3
+                  ]
+                },
+                {
+                  "shape": "cylinder",
+                  "color": "#f7e7bc",
+                  "at": [
+                    0,
+                    0.555556,
+                    0
+                  ],
+                  "size": [
+                    2.2,
+                    0.444444,
+                    2.2
+                  ]
+                },
+                {
+                  "shape": "sphere",
+                  "color": "#d84336",
+                  "at": [
+                    0,
+                    0.777778,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f7e7bc",
+                  "at": [
+                    0.25,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.222162,
+                  0.291453,
+                  0.777838,
+                  0.9
+                ],
+                "coverage": 0.264449,
+                "flags": [],
+                "sha256": "b0465be54ceee15aa2079e8363e61d4f19760d0adb46b6346ee4675be56f4122"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.222162,
+                  0.291453,
+                  0.777838,
+                  0.9
+                ],
+                "coverage": 0.264449,
+                "flags": [],
+                "sha256": "b0465be54ceee15aa2079e8363e61d4f19760d0adb46b6346ee4675be56f4122"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.222162,
+                  0.291453,
+                  0.777838,
+                  0.9
+                ],
+                "coverage": 0.264449,
+                "flags": [],
+                "sha256": "b0465be54ceee15aa2079e8363e61d4f19760d0adb46b6346ee4675be56f4122"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.222162,
+                  0.291453,
+                  0.777838,
+                  0.9
+                ],
+                "coverage": 0.264449,
+                "flags": [],
+                "sha256": "b0465be54ceee15aa2079e8363e61d4f19760d0adb46b6346ee4675be56f4122"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.222162,
+                  0.291453,
+                  0.777838,
+                  0.9
+                ],
+                "coverage": 0.264449,
+                "flags": [],
+                "sha256": "b0465be54ceee15aa2079e8363e61d4f19760d0adb46b6346ee4675be56f4122"
+              }
+            ],
+            "maxRssKiB": 894512,
+            "checkMs": 1126,
+            "nodeCpuMs": 1661
+          },
+          "elapsedMs": 81203
+        }
+      ],
+      "firstSceneMs": 80458
+    },
+    {
+      "task": "stool",
+      "mode": "plan",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.2, 0.4, 0.05],\n      \"at\": [0, 0.4, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [-0.2, 0.4, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [0.2, 0.4, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 227,
+          "input": 471,
+          "output": 212,
+          "promptTokens": 471,
+          "firstTextMs": 12069,
+          "stop": "eogToken",
+          "inferenceMs": 28186,
+          "inferenceCpuMs": 54033,
+          "runtime": {
+            "usedInputTokens": 470,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 12,
+              "geometry": 11,
+              "scene": 38,
+              "toScene": 70,
+              "toSceneWithStartup": 641,
+              "preview": 557,
+              "total": 627
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "4b3679edada143dabc3a8b2cfa3091ef898afeb0b4507d56becd7d50e99f9296"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.225,
+                  0.225
+                ],
+                [
+                  0.2,
+                  0.6000000000000001
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.2,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.2,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.2,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.311668,
+                  0.213131,
+                  0.688332,
+                  0.779038
+                ],
+                "coverage": 0.149272,
+                "flags": [],
+                "sha256": "d75474a40eb6ccc087254051e75c7cc89396e8b9414ed0022290b9a631e74d2b"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.474881,
+                  0.201561,
+                  0.525119,
+                  0.899015
+                ],
+                "coverage": 0.032432,
+                "flags": [],
+                "sha256": "846fb684c8bc72ee1e81cbb24e3aca6f220050f3e9ee386e5a8deac1d0fbe081"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.311668,
+                  0.213131,
+                  0.688332,
+                  0.779038
+                ],
+                "coverage": 0.149272,
+                "flags": [],
+                "sha256": "d75474a40eb6ccc087254051e75c7cc89396e8b9414ed0022290b9a631e74d2b"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.474881,
+                  0.201561,
+                  0.525119,
+                  0.899015
+                ],
+                "coverage": 0.032432,
+                "flags": [],
+                "sha256": "846fb684c8bc72ee1e81cbb24e3aca6f220050f3e9ee386e5a8deac1d0fbe081"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.321474,
+                  0.209449,
+                  0.688762,
+                  0.809455
+                ],
+                "coverage": 0.151351,
+                "flags": [],
+                "sha256": "563018c0b9ab396884876fa3a9b974a02e03a55f691869bb622b8b1034ee7274"
+              }
+            ],
+            "maxRssKiB": 894512,
+            "checkMs": 1216,
+            "nodeCpuMs": 1357
+          },
+          "elapsedMs": 29675
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.2, 0.4, 0.05],\n      \"at\": [0, 0.4, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [-0.2, 0.4, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [0.2, 0.4, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "7ef7afcefc2e4ac4b5c37572a015442b304dc4cfad70554e9f698396c016abfa",
+          "wrapper": "Qwen",
+          "contextMs": 358,
+          "input": 712,
+          "output": 212,
+          "promptTokens": 712,
+          "firstTextMs": 25796,
+          "stop": "eogToken",
+          "inferenceMs": 44458,
+          "inferenceCpuMs": 73931,
+          "runtime": {
+            "usedInputTokens": 711,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 11,
+              "geometry": 14,
+              "scene": 25,
+              "toScene": 59,
+              "toSceneWithStartup": 523,
+              "preview": 464,
+              "total": 523
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "4b3679edada143dabc3a8b2cfa3091ef898afeb0b4507d56becd7d50e99f9296"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.225,
+                  0.225
+                ],
+                [
+                  0.2,
+                  0.6000000000000001
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.2,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.2,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.2,
+                    0.4,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.311668,
+                  0.213131,
+                  0.688332,
+                  0.779038
+                ],
+                "coverage": 0.149272,
+                "flags": [],
+                "sha256": "d75474a40eb6ccc087254051e75c7cc89396e8b9414ed0022290b9a631e74d2b"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.474881,
+                  0.201561,
+                  0.525119,
+                  0.899015
+                ],
+                "coverage": 0.032432,
+                "flags": [],
+                "sha256": "846fb684c8bc72ee1e81cbb24e3aca6f220050f3e9ee386e5a8deac1d0fbe081"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.311668,
+                  0.213131,
+                  0.688332,
+                  0.779038
+                ],
+                "coverage": 0.149272,
+                "flags": [],
+                "sha256": "d75474a40eb6ccc087254051e75c7cc89396e8b9414ed0022290b9a631e74d2b"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.474881,
+                  0.201561,
+                  0.525119,
+                  0.899015
+                ],
+                "coverage": 0.032432,
+                "flags": [],
+                "sha256": "846fb684c8bc72ee1e81cbb24e3aca6f220050f3e9ee386e5a8deac1d0fbe081"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.321474,
+                  0.209449,
+                  0.688762,
+                  0.809455
+                ],
+                "coverage": 0.151351,
+                "flags": [],
+                "sha256": "563018c0b9ab396884876fa3a9b974a02e03a55f691869bb622b8b1034ee7274"
+              }
+            ],
+            "maxRssKiB": 894688,
+            "checkMs": 1007,
+            "nodeCpuMs": 1384
+          },
+          "elapsedMs": 75527
+        }
+      ],
+      "firstSceneMs": 29100
+    },
+    {
+      "task": "stool",
+      "mode": "direct",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst workshopBench = merge([\n    honeyYellowBox(0.5m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m)\n])\nconst seat = honeyYellowBox(0.4m, 0.4m, 0.05m)\nconst supports = [\n    darkBlueBox(0.1m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m)\n]\nconst workshopBenchWithSupports = merge([\n    workshopBench,\n    supports[0],\n    supports[1]\n])\nconst workshopBenchWithSeat = merge([\n    workshopBenchWithSupports,\n    seat\n])\nconst film = scene3d([workshopBenchWithSeat], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 17,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 181,
+          "input": 1281,
+          "output": 381,
+          "promptTokens": 1281,
+          "firstTextMs": 37734,
+          "stop": "eogToken",
+          "inferenceMs": 73931,
+          "inferenceCpuMs": 144407,
+          "runtime": {
+            "usedInputTokens": 1280,
+            "usedOutputTokens": 381
+          },
+          "responseTokens": 380,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ], found \"[\"."
+            ],
+            "ms": {
+              "total": 3
+            },
+            "source": {
+              "bytes": 935,
+              "sha256": "2cb70b31ffb0984921ee1894de99fe4441ac5be824cac8641b20114f6616dea7"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ], found \"[\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 19,
+                "column": 13,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": "]",
+                "actual": "["
+              },
+              "notes": []
+            },
+            "maxRssKiB": 895276,
+            "checkMs": 483,
+            "nodeCpuMs": 513
+          },
+          "elapsedMs": 74624
+        },
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst workshopBench = merge([\n    honeyYellowBox(0.5m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m)\n])\nconst seat = honeyYellowBox(0.4m, 0.4m, 0.05m)\nconst supports = [\n    darkBlueBox(0.1m, 0.4m, 0.1m),\n    darkBlueBox(0.1m, 0.4m, 0.1m)\n]\nconst workshopBenchWithSupports = merge([\n    workshopBench,\n    supports[0],\n    supports[1]\n])\nconst workshopBenchWithSeat = merge([\n    workshopBenchWithSupports,\n    seat\n])\nconst film = scene3d([workshopBenchWithSeat], perspective(point3(0m, 0.8m, 3m), point3(0m, 0m, 0m), 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 17,
+          "promptSha256": "a2f171b95d3f148235b1bbfe5991675f7977fabd914413008d7aaf9e4bc224f9",
+          "wrapper": "Qwen",
+          "contextMs": 227,
+          "input": 1738,
+          "output": 381,
+          "promptTokens": 1738,
+          "firstTextMs": 52833,
+          "stop": "eogToken",
+          "inferenceMs": 85976,
+          "inferenceCpuMs": 169210,
+          "runtime": {
+            "usedInputTokens": 1737,
+            "usedOutputTokens": 381
+          },
+          "responseTokens": 380,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ], found \"[\"."
+            ],
+            "ms": {
+              "total": 5
+            },
+            "source": {
+              "bytes": 935,
+              "sha256": "2cb70b31ffb0984921ee1894de99fe4441ac5be824cac8641b20114f6616dea7"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ], found \"[\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 19,
+                "column": 13,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": "]",
+                "actual": "["
+              },
+              "notes": []
+            },
+            "maxRssKiB": 895276,
+            "checkMs": 391,
+            "nodeCpuMs": 435
+          },
+          "elapsedMs": 161248
+        }
+      ]
+    },
+    {
+      "task": "stool",
+      "mode": "direct",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst bench = merge([\n    honeyYellowBox(0.6m, 0.4m, 0.1m),\n    darkBlueBox(0.3m, 0.4m, 0.1m),\n    darkBlueBox(0.3m, 0.4m, 0.1m)\n])\nconst seat = honeyYellowBox(0.2m, 0.2m, 0.01m).at(0.3m, 0.2m, 0.05m)\nconst supports = [\n    darkBlueBox(0.1m, 0.4m, 0.1m).at(0.2m, 0.2m, 0.05m),\n    darkBlueBox(0.1m, 0.4m, 0.1m).at(0.4m, 0.2m, 0.05m)\n]\nconst benchWithSeat = merge([\n    bench,\n    seat\n])\nconst benchWithSupports = merge([\n    benchWithSeat,\n    supports\n])\nconst benchWithAll = merge([\n    benchWithSupports,\n    benchWithSeat\n])\nexport benchWithAll to \"models/bench.glb\"\nconst film = scene3d([benchWithAll], perspective(point3(0m, 0.8m, 3m), benchWithAll, 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 250,
+          "input": 1281,
+          "output": 441,
+          "promptTokens": 1281,
+          "firstTextMs": 36516,
+          "stop": "eogToken",
+          "inferenceMs": 76579,
+          "inferenceCpuMs": 148227,
+          "runtime": {
+            "usedInputTokens": 1280,
+            "usedOutputTokens": 441
+          },
+          "responseTokens": 440,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected Mesh, found List<Mesh>."
+            ],
+            "ms": {
+              "total": 305
+            },
+            "source": {
+              "bytes": 1037,
+              "sha256": "b5e48065606fe6637f7a4b30452685d8b16c37a4bc49bd7bbda10d3b33da22ef"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "Expected Mesh, found List<Mesh>.",
+              "code": "RG204",
+              "location": {
+                "file": "main.rg",
+                "line": 23,
+                "column": 5,
+                "length": 8
+              },
+              "context": {
+                "kind": "type",
+                "expected": "Mesh",
+                "actual": "List<Mesh>"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 895276,
+            "checkMs": 1032,
+            "nodeCpuMs": 966
+          },
+          "elapsedMs": 77893
+        },
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst bench = merge([\n    honeyYellowBox(0.6m, 0.4m, 0.1m),\n    darkBlueBox(0.3m, 0.4m, 0.1m),\n    darkBlueBox(0.3m, 0.4m, 0.1m)\n])\nconst seat = honeyYellowBox(0.2m, 0.2m, 0.01m).at(0.3m, 0.2m, 0.05m)\nconst supports = [\n    darkBlueBox(0.1m, 0.4m, 0.1m).at(0.2m, 0.2m, 0.05m),\n    darkBlueBox(0.1m, 0.4m, 0.1m).at(0.4m, 0.2m, 0.05m)\n]\nconst benchWithSeat = merge([\n    bench,\n    seat\n])\nconst benchWithSupports = merge([\n    benchWithSeat,\n    supports\n])\nconst benchWithAll = merge([\n    benchWithSupports,\n    benchWithSeat\n])\nexport benchWithAll to \"models/bench.glb\"\nconst film = scene3d([benchWithAll], perspective(point3(0m, 0.8m, 3m), benchWithAll, 32deg), \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "ebe2a3115c3b537ed46903ddf8f0b1770a93f61f0edf1894c89dd075941a2981",
+          "wrapper": "Qwen",
+          "contextMs": 326,
+          "input": 1800,
+          "output": 441,
+          "promptTokens": 1800,
+          "firstTextMs": 58451,
+          "stop": "eogToken",
+          "inferenceMs": 102432,
+          "inferenceCpuMs": 196689,
+          "runtime": {
+            "usedInputTokens": 1799,
+            "usedOutputTokens": 441
+          },
+          "responseTokens": 440,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected Mesh, found List<Mesh>."
+            ],
+            "ms": {
+              "total": 14
+            },
+            "source": {
+              "bytes": 1037,
+              "sha256": "b5e48065606fe6637f7a4b30452685d8b16c37a4bc49bd7bbda10d3b33da22ef"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "Expected Mesh, found List<Mesh>.",
+              "code": "RG204",
+              "location": {
+                "file": "main.rg",
+                "line": 23,
+                "column": 5,
+                "length": 8
+              },
+              "context": {
+                "kind": "type",
+                "expected": "Mesh",
+                "actual": "List<Mesh>"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 895276,
+            "checkMs": 494,
+            "nodeCpuMs": 540
+          },
+          "elapsedMs": 181205
+        }
+      ]
+    },
+    {
+      "task": "stool",
+      "mode": "plan",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.3, 0.3, 0.05],\n      \"at\": [0, 0.5, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.3, 0.05],\n      \"at\": [-0.1, 0.5, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.3, 0.05],\n      \"at\": [0.1, 0.5, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 207,
+          "input": 471,
+          "output": 212,
+          "promptTokens": 471,
+          "firstTextMs": 14281,
+          "stop": "eogToken",
+          "inferenceMs": 30537,
+          "inferenceCpuMs": 59360,
+          "runtime": {
+            "usedInputTokens": 470,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 0.3 m must be in [0.4,1] m.",
+              "The bench needs to be wider than tall.",
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 9,
+              "geometry": 14,
+              "scene": 24,
+              "toScene": 56,
+              "toSceneWithStartup": 467,
+              "preview": 406,
+              "total": 462
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "de4e7eaecd621d51e489c2a91bc4fc80ad0d71c4867f447761a6ea45d35e653c"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.15,
+                  0.15
+                ],
+                [
+                  0.35,
+                  0.65
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.3,
+                    0.3,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.1,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.3,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.1,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.3,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.324714,
+                  0.20177,
+                  0.675286,
+                  0.793776
+                ],
+                "coverage": 0.200416,
+                "flags": [],
+                "sha256": "d6459b5c7bc1ccc1ba5ff67ff426cf0634ba8aed2e165e2553680c587b5f43d4"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.465804,
+                  0.193009,
+                  0.534196,
+                  0.897999
+                ],
+                "coverage": 0.053222,
+                "flags": [],
+                "sha256": "7a9ddfd834490a7378d19c0effdf07c6b9bf88d489decebc06f4fef51c4bc606"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.324714,
+                  0.20177,
+                  0.675286,
+                  0.793776
+                ],
+                "coverage": 0.200416,
+                "flags": [],
+                "sha256": "d935b4b837bb38800dc50b159a9ffc8e74b18e91a141d272bccc3199eb1cfff4"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.465804,
+                  0.193009,
+                  0.534196,
+                  0.897999
+                ],
+                "coverage": 0.053222,
+                "flags": [],
+                "sha256": "7a9ddfd834490a7378d19c0effdf07c6b9bf88d489decebc06f4fef51c4bc606"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.330942,
+                  0.198864,
+                  0.674771,
+                  0.822319
+                ],
+                "coverage": 0.196258,
+                "flags": [],
+                "sha256": "b2147be278c9f1373ab48bae8c990d05457d7203ff2ffa513addaaa66b7feea8"
+              }
+            ],
+            "maxRssKiB": 895392,
+            "checkMs": 921,
+            "nodeCpuMs": 1268
+          },
+          "elapsedMs": 31692
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.3, 0.3, 0.05],\n      \"at\": [0, 0.5, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.3, 0.05],\n      \"at\": [-0.1, 0.5, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.3, 0.05],\n      \"at\": [0.1, 0.5, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "32fa13aa6a13af30a78db40a001653ea42f82382f6b344bd77651a5f45c1e7dc",
+          "wrapper": "Qwen",
+          "contextMs": 450,
+          "input": 739,
+          "output": 212,
+          "promptTokens": 739,
+          "firstTextMs": 18952,
+          "stop": "eogToken",
+          "inferenceMs": 35738,
+          "inferenceCpuMs": 70437,
+          "runtime": {
+            "usedInputTokens": 738,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 0.3 m must be in [0.4,1] m.",
+              "The bench needs to be wider than tall.",
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 10,
+              "geometry": 19,
+              "scene": 25,
+              "toScene": 65,
+              "toSceneWithStartup": 527,
+              "preview": 560,
+              "total": 624
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "de4e7eaecd621d51e489c2a91bc4fc80ad0d71c4867f447761a6ea45d35e653c"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.15,
+                  0.15
+                ],
+                [
+                  0.35,
+                  0.65
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.3,
+                    0.3,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.1,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.3,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.1,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.3,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.324714,
+                  0.20177,
+                  0.675286,
+                  0.793776
+                ],
+                "coverage": 0.200416,
+                "flags": [],
+                "sha256": "d6459b5c7bc1ccc1ba5ff67ff426cf0634ba8aed2e165e2553680c587b5f43d4"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.465804,
+                  0.193009,
+                  0.534196,
+                  0.897999
+                ],
+                "coverage": 0.053222,
+                "flags": [],
+                "sha256": "7a9ddfd834490a7378d19c0effdf07c6b9bf88d489decebc06f4fef51c4bc606"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.324714,
+                  0.20177,
+                  0.675286,
+                  0.793776
+                ],
+                "coverage": 0.200416,
+                "flags": [],
+                "sha256": "d935b4b837bb38800dc50b159a9ffc8e74b18e91a141d272bccc3199eb1cfff4"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.465804,
+                  0.193009,
+                  0.534196,
+                  0.897999
+                ],
+                "coverage": 0.053222,
+                "flags": [],
+                "sha256": "7a9ddfd834490a7378d19c0effdf07c6b9bf88d489decebc06f4fef51c4bc606"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.330942,
+                  0.198864,
+                  0.674771,
+                  0.822319
+                ],
+                "coverage": 0.196258,
+                "flags": [],
+                "sha256": "b2147be278c9f1373ab48bae8c990d05457d7203ff2ffa513addaaa66b7feea8"
+              }
+            ],
+            "maxRssKiB": 897376,
+            "checkMs": 1120,
+            "nodeCpuMs": 1545
+          },
+          "elapsedMs": 69036
+        }
+      ],
+      "firstSceneMs": 31238
+    },
+    {
+      "task": "stool",
+      "mode": "plan",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.2, 0.4, 0.05],\n      \"at\": [0, 0.2, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [-0.1, 0.2, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [0.1, 0.2, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 194,
+          "input": 471,
+          "output": 212,
+          "promptTokens": 471,
+          "firstTextMs": 13323,
+          "stop": "eogToken",
+          "inferenceMs": 28929,
+          "inferenceCpuMs": 56677,
+          "runtime": {
+            "usedInputTokens": 470,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "The bench needs to be wider than tall.",
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 9,
+              "geometry": 10,
+              "scene": 21,
+              "toScene": 48,
+              "toSceneWithStartup": 444,
+              "preview": 471,
+              "total": 519
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "61fbe6a92e785d3540ec30464959db1a501bc2ab8eed8e2f23ac933a1f8ad09e"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.125,
+                  0.125
+                ],
+                [
+                  0,
+                  0.4
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.2,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.1,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.1,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.37558,
+                  0.161434,
+                  0.62442,
+                  0.827711
+                ],
+                "coverage": 0.15842,
+                "flags": [],
+                "sha256": "4c1a4a726a00283da200fd43847df26f86a73ff2b3dcd9a4189451f1b53d2203"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.472374,
+                  0.158664,
+                  0.527626,
+                  0.898078
+                ],
+                "coverage": 0.03368,
+                "flags": [],
+                "sha256": "ebc028e27d2a41fa4743c732efc6881538bb1cf4d405c39ecfebdc98f6834437"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.37558,
+                  0.161434,
+                  0.62442,
+                  0.827711
+                ],
+                "coverage": 0.15842,
+                "flags": [],
+                "sha256": "0608afc84b2a933cd4de345a9bf0c2d5f399f0209961c5a93cedb8325c8bbd44"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.472374,
+                  0.158664,
+                  0.527626,
+                  0.898078
+                ],
+                "coverage": 0.03368,
+                "flags": [],
+                "sha256": "ebc028e27d2a41fa4743c732efc6881538bb1cf4d405c39ecfebdc98f6834437"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.377419,
+                  0.160507,
+                  0.624544,
+                  0.848446
+                ],
+                "coverage": 0.155094,
+                "flags": [],
+                "sha256": "0cc5e7697c04deff70475aef7146fcced51a51cb284ba0ec5c6dd0060e3a75c2"
+              }
+            ],
+            "maxRssKiB": 897376,
+            "checkMs": 968,
+            "nodeCpuMs": 1155
+          },
+          "elapsedMs": 30115
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"seat\",\n      \"shape\": \"box\",\n      \"size\": [0.4, 0.2, 0.05],\n      \"at\": [0, 0.2, 0],\n      \"color\": \"#e7ad37\"\n    },\n    {\n      \"id\": \"support_left\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [-0.1, 0.2, 0],\n      \"color\": \"#203d73\"\n    },\n    {\n      \"id\": \"support_right\",\n      \"shape\": \"box\",\n      \"size\": [0.05, 0.4, 0.05],\n      \"at\": [0.1, 0.2, 0],\n      \"color\": \"#203d73\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "cd9f56b739188f17afcddd194fa8869105c878367b91dfb55a092ccc4b36cf56",
+          "wrapper": "Qwen",
+          "contextMs": 158,
+          "input": 721,
+          "output": 212,
+          "promptTokens": 721,
+          "firstTextMs": 18642,
+          "stop": "eogToken",
+          "inferenceMs": 35589,
+          "inferenceCpuMs": 69862,
+          "runtime": {
+            "usedInputTokens": 720,
+            "usedOutputTokens": 212
+          },
+          "responseTokens": 211,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "The bench needs to be wider than tall.",
+              "Place both supports below the seat."
+            ],
+            "ms": {
+              "compile": 9,
+              "geometry": 30,
+              "scene": 84,
+              "toScene": 134,
+              "toSceneWithStartup": 584,
+              "preview": 931,
+              "total": 1065
+            },
+            "source": {
+              "bytes": 1122,
+              "sha256": "5d30f14918a3b3d9bad940b3cb06a1b3b639cf1f408e2f14b7343036df8242bc"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -0.2,
+                  0.2
+                ],
+                [
+                  0,
+                  0.4
+                ],
+                [
+                  -0.025,
+                  0.025
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#e7ad37",
+                  "at": [
+                    0,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.4,
+                    0.2,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    -0.1,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#203d73",
+                  "at": [
+                    0.1,
+                    0.2,
+                    0
+                  ],
+                  "size": [
+                    0.05,
+                    0.4,
+                    0.05
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.305042,
+                  0.161434,
+                  0.694958,
+                  0.827711
+                ],
+                "coverage": 0.167568,
+                "flags": [],
+                "sha256": "42f09d396900634090736896e4ec45e56de654d39962196326cead615a82188b"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.470635,
+                  0.158664,
+                  0.529365,
+                  0.898078
+                ],
+                "coverage": 0.03368,
+                "flags": [],
+                "sha256": "f903ec5fce2ef3caed499900fc71035f3e155b24875c760029ed3673ea100b57"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.305042,
+                  0.161434,
+                  0.694958,
+                  0.827711
+                ],
+                "coverage": 0.167568,
+                "flags": [],
+                "sha256": "5b5c58cdd9f54e256ad59747b591ed57d6e22d0b2de0f0afee81b8d1147a1ae4"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.470635,
+                  0.158664,
+                  0.529365,
+                  0.898078
+                ],
+                "coverage": 0.03368,
+                "flags": [],
+                "sha256": "f903ec5fce2ef3caed499900fc71035f3e155b24875c760029ed3673ea100b57"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.314848,
+                  0.160507,
+                  0.695119,
+                  0.848446
+                ],
+                "coverage": 0.164241,
+                "flags": [],
+                "sha256": "f348cbc74f6aa0acca4164e4d7874865d9b32d3454d28f96e6b1b571aab35579"
+              }
+            ],
+            "maxRssKiB": 897376,
+            "checkMs": 1528,
+            "nodeCpuMs": 2141
+          },
+          "elapsedMs": 67413
+        }
+      ],
+      "firstSceneMs": 29590
+    },
+    {
+      "task": "stool",
+      "mode": "direct",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst Bench = merge([\n    honeyYellowBox(0.5m, 0.2m, 0.1m),\n    darkBlueBox(0.4m, 0.2m, 0.1m),\n    darkBlueBox(0.4m, 0.2m, 0.1m),\n    honeyYellowBox(0.5m, 0.2m, 0.1m)\n])\nconst Seat = honeyYellowBox(0.3m, 0.1m, 0.05m)\nconst Supports = merge([\n    darkBlueBox(0.2m, 0.2m, 0.05m),\n    darkBlueBox(0.2m, 0.2m, 0.05m)\n])\nconst BenchWithSeat = merge([\n    Bench,\n    Seat\n])\nconst BenchWithSupports = merge([\n    BenchWithSeat,\n    Supports\n])\nconst Model = merge([\n    BenchWithSupports\n])\nexport Model to \"models/model.glb\"\n\nconst film = scene3d([Model], perspective(point3(0m, 0.8m, 3m), Model, 32deg))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "def4c78bdcf6f598f7d63008a59b7128e71d073b8b81a657dd60eb94b5befd2b",
+          "wrapper": "Qwen",
+          "contextMs": 374,
+          "input": 1281,
+          "output": 369,
+          "promptTokens": 1281,
+          "firstTextMs": 44610,
+          "stop": "eogToken",
+          "inferenceMs": 74656,
+          "inferenceCpuMs": 137992,
+          "runtime": {
+            "usedInputTokens": 1280,
+            "usedOutputTokens": 369
+          },
+          "responseTokens": 368,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected Node3D, found Mesh."
+            ],
+            "ms": {
+              "total": 12
+            },
+            "source": {
+              "bytes": 937,
+              "sha256": "ad105a2c2538aae546b6f52e8e4ac120e5d452b44ee6b5e0db150552ed747397"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "Expected Node3D, found Mesh.",
+              "code": "RG204",
+              "location": {
+                "file": "main.rg",
+                "line": 31,
+                "column": 23,
+                "length": 5
+              },
+              "context": {
+                "kind": "type",
+                "expected": "Node3D",
+                "actual": "Mesh"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 897376,
+            "checkMs": 390,
+            "nodeCpuMs": 430
+          },
+          "elapsedMs": 75446
+        },
+        {
+          "text": "```riffglass\nfn honeyYellowBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#e7ad37\")\n}\nfn darkBlueBox(width:Length, height:Length, depth:Length) -> Mesh {\n    return box(width, height, depth).paint(\"#203d73\")\n}\nconst Bench = merge([\n    honeyYellowBox(0.5m, 0.2m, 0.1m),\n    darkBlueBox(0.4m, 0.2m, 0.1m),\n    darkBlueBox(0.4m, 0.2m, 0.1m),\n    honeyYellowBox(0.5m, 0.2m, 0.1m)\n])\nconst Seat = honeyYellowBox(0.3m, 0.1m, 0.05m)\nconst Supports = merge([\n    darkBlueBox(0.2m, 0.2m, 0.05m),\n    darkBlueBox(0.2m, 0.2m, 0.05m)\n])\nconst BenchWithSeat = merge([\n    Bench,\n    Seat\n])\nconst BenchWithSupports = merge([\n    BenchWithSeat,\n    Supports\n])\nconst Model = merge([\n    BenchWithSupports\n])\nexport Model to \"models/model.glb\"\n\nconst film = scene3d([Model], perspective(point3(0m, 0.8m, 3m), Model, 32deg))\nvideo Spin { sequence [sceneShot(film, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "1200793929754a87d1aa0268dd68001eb3a9e5aefbf7cd105513bb0a6b5d38c5",
+          "wrapper": "Qwen",
+          "contextMs": 142,
+          "input": 1729,
+          "output": 369,
+          "promptTokens": 1729,
+          "firstTextMs": 61911,
+          "stop": "eogToken",
+          "inferenceMs": 104476,
+          "inferenceCpuMs": 179940,
+          "runtime": {
+            "usedInputTokens": 1728,
+            "usedOutputTokens": 369
+          },
+          "responseTokens": 368,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected Node3D, found Mesh."
+            ],
+            "ms": {
+              "total": 14
+            },
+            "source": {
+              "bytes": 937,
+              "sha256": "ad105a2c2538aae546b6f52e8e4ac120e5d452b44ee6b5e0db150552ed747397"
+            },
+            "failure": {
+              "stage": "compile",
+              "message": "Expected Node3D, found Mesh.",
+              "code": "RG204",
+              "location": {
+                "file": "main.rg",
+                "line": 31,
+                "column": 23,
+                "length": 5
+              },
+              "context": {
+                "kind": "type",
+                "expected": "Node3D",
+                "actual": "Mesh"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 897376,
+            "checkMs": 485,
+            "nodeCpuMs": 510
+          },
+          "elapsedMs": 180581
+        }
+      ]
+    },
+    {
+      "task": "signal",
+      "mode": "direct",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.7, 0.6)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        signboard(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Signpost = Paddle()\nexport Signpost to \"models/signpost.glb\"\n\nconst base = box(width:1.5m, height:1.5m, depth:0.5m).at(0m, 0m, 0m).paint(\"#172c4d\")\nconst post = Paddle(span:0.5m).at(0m, 0m, 0.75m).paint(\"#bccdd2\")\nconst signboard = Signboard().at(0m, 0.75m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m",
+          "seed": 17,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 286,
+          "input": 1291,
+          "output": 1200,
+          "promptTokens": 1291,
+          "firstTextMs": 39147,
+          "stop": "maxTokens",
+          "inferenceMs": 196823,
+          "inferenceCpuMs": 324162,
+          "runtime": {
+            "usedInputTokens": 1290,
+            "usedOutputTokens": 1200
+          },
+          "responseTokens": 1200,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Unexpected character \"`\"."
+            ],
+            "ms": {
+              "total": 2
+            },
+            "source": {
+              "bytes": 2536,
+              "sha256": "9546cd735f637c5fc578587561250895133754d69abed6bfbfe23650f645dee5"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Unexpected character \"`\".",
+              "code": "RG100",
+              "location": {
+                "file": "main.rg",
+                "line": 1,
+                "column": 1,
+                "length": 1
+              },
+              "notes": []
+            },
+            "maxRssKiB": 898624,
+            "checkMs": 606,
+            "nodeCpuMs": 581
+          },
+          "elapsedMs": 197753
+        },
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.7, 0.6)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        signboard(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Signpost = Paddle()\nexport Signpost to \"models/signpost.glb\"\n\nconst base = box(width:1.5m, height:1.5m, depth:0.5m).at(0m, 0m, 0m).paint(\"#172c4d\")\nconst post = Paddle(span:0.5m).at(0m, 0m, 0.75m).paint(\"#bccdd2\")\nconst signboard = Signboard().at(0m, 0.75m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m).rotate(90deg)\nconst signpost = Signpost().at(0.75m, 0m, 0m",
+          "seed": 17,
+          "promptSha256": "7d993bb2db6fc8f8e24dc4164e1d4fd1647f2c653a5a40b1a1acf9323b2a666e",
+          "wrapper": "Qwen",
+          "contextMs": 779,
+          "input": 2551,
+          "output": 1200,
+          "promptTokens": 2551,
+          "firstTextMs": 90927,
+          "stop": "maxTokens",
+          "inferenceMs": 220006,
+          "inferenceCpuMs": 416673,
+          "runtime": {
+            "usedInputTokens": 2550,
+            "usedOutputTokens": 1200
+          },
+          "responseTokens": 1200,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Unexpected character \"`\"."
+            ],
+            "ms": {
+              "total": 2
+            },
+            "source": {
+              "bytes": 2536,
+              "sha256": "9546cd735f637c5fc578587561250895133754d69abed6bfbfe23650f645dee5"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Unexpected character \"`\".",
+              "code": "RG100",
+              "location": {
+                "file": "main.rg",
+                "line": 1,
+                "column": 1,
+                "length": 1
+              },
+              "notes": []
+            },
+            "maxRssKiB": 898696,
+            "checkMs": 900,
+            "nodeCpuMs": 957
+          },
+          "elapsedMs": 419476
+        }
+      ]
+    },
+    {
+      "task": "signal",
+      "mode": "plan",
+      "seed": 17,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [1.5, 0.5, 1],\n      \"at\": [-0.5, 0, 0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 1],\n      \"at\": [0.5, 0, 0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [1, 0.5, 1],\n      \"at\": [0.5, 0.5, 0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 380,
+          "input": 481,
+          "output": 194,
+          "promptTokens": 481,
+          "firstTextMs": 12750,
+          "stop": "eogToken",
+          "inferenceMs": 26233,
+          "inferenceCpuMs": 51357,
+          "runtime": {
+            "usedInputTokens": 480,
+            "usedOutputTokens": 194
+          },
+          "responseTokens": 193,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 1 m must be in [1.5,3] m.",
+              "Stack the three centers in the requested order.",
+              "Use a tall post narrower than the base.",
+              "Make the sign wider than the post and offset to the right."
+            ],
+            "ms": {
+              "compile": 16,
+              "geometry": 22,
+              "scene": 50,
+              "toScene": 100,
+              "toSceneWithStartup": 587,
+              "preview": 1193,
+              "total": 1294
+            },
+            "source": {
+              "bytes": 1047,
+              "sha256": "ac27d3194cdd67699a442c38792a9602dca65fe3b03ada26ac56bcea01df8fe6"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.25,
+                  1
+                ],
+                [
+                  -0.25,
+                  0.75
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    -0.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    1.5,
+                    0.5,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    0.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0.5,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    1,
+                    0.5,
+                    1
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.199208,
+                  0.291107,
+                  0.746932,
+                  0.747385
+                ],
+                "coverage": 0.1842,
+                "flags": [],
+                "sha256": "ffd711f0b7bc9be96c1bc17fd3494f29791b65e4790b86704c3282b87c63a378"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.353275,
+                  0.276564,
+                  0.646725,
+                  0.878939
+                ],
+                "coverage": 0.161746,
+                "flags": [],
+                "sha256": "bac53b719d428b1aa0eb9bd2ea8a109a24f91d0906c8939315f46293411b8564"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.253068,
+                  0.291107,
+                  0.800792,
+                  0.747385
+                ],
+                "coverage": 0.1842,
+                "flags": [],
+                "sha256": "6c374f1a9574ebc69cf369a61f987d3bc758dcd73a50cac2c196139d24f1231b"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.359197,
+                  0.308839,
+                  0.640803,
+                  0.785787
+                ],
+                "coverage": 0.130561,
+                "flags": [],
+                "sha256": "f670341e0102061329420b54f13af7426012c9c081c2ee2de218575eee7a32b7"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.20262,
+                  0.291653,
+                  0.72954,
+                  0.774101
+                ],
+                "coverage": 0.174636,
+                "flags": [],
+                "sha256": "16ef07e7127ad7bba324f6edff168d7f2a103aaef3f90a3aa6001f9d10fe02c6"
+              }
+            ],
+            "maxRssKiB": 899216,
+            "checkMs": 1805,
+            "nodeCpuMs": 2583
+          },
+          "elapsedMs": 28446
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [1.5, 0.5, 1],\n      \"at\": [-0.5, 0, 0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 1],\n      \"at\": [0.5, 0, 0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [1.5, 0.5, 1],\n      \"at\": [0.5, 0.5, 0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 17,
+          "promptSha256": "d331377c1ac7dba0d3996b2b69215a490d005d8240e3c6de2b35d7c2841f662b",
+          "wrapper": "Qwen",
+          "contextMs": 271,
+          "input": 744,
+          "output": 196,
+          "promptTokens": 744,
+          "firstTextMs": 21728,
+          "stop": "eogToken",
+          "inferenceMs": 37293,
+          "inferenceCpuMs": 73047,
+          "runtime": {
+            "usedInputTokens": 743,
+            "usedOutputTokens": 196
+          },
+          "responseTokens": 195,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 1 m must be in [1.5,3] m.",
+              "Stack the three centers in the requested order.",
+              "Use a tall post narrower than the base.",
+              "Make the sign wider than the post and offset to the right."
+            ],
+            "ms": {
+              "compile": 12,
+              "geometry": 13,
+              "scene": 36,
+              "toScene": 70,
+              "toSceneWithStartup": 461,
+              "preview": 579,
+              "total": 649
+            },
+            "source": {
+              "bytes": 1049,
+              "sha256": "b7c7228b7a8d34ff843c355afde5917d1bc567cd4092e5c636399c32ea9346e7"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.25,
+                  1.25
+                ],
+                [
+                  -0.25,
+                  0.75
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    -0.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    1.5,
+                    0.5,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    0.5,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0.5,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    1.5,
+                    0.5,
+                    1
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.199208,
+                  0.291107,
+                  0.808665,
+                  0.747385
+                ],
+                "coverage": 0.207069,
+                "flags": [],
+                "sha256": "402ed6632188eec6d88391ee0caa535e69d92cdf765c6985c0ce11c5cbc889a5"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.353275,
+                  0.270231,
+                  0.646725,
+                  0.878939
+                ],
+                "coverage": 0.162578,
+                "flags": [],
+                "sha256": "909660de16e8b0a2a4fb4c2abc6d4b14bd7995288102fc9de9b023446dbc6f71"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.191335,
+                  0.291107,
+                  0.800792,
+                  0.747385
+                ],
+                "coverage": 0.207069,
+                "flags": [],
+                "sha256": "a11cd89ecf26f742c94596661e01b3eff92a687b0775d2a9124b2509f5b349cb"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.348566,
+                  0.299512,
+                  0.651434,
+                  0.785787
+                ],
+                "coverage": 0.135551,
+                "flags": [],
+                "sha256": "4b57bb9fc27b52894ca3898649fafafc81016c609751eda5a1ce549d905ba4ad"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.20262,
+                  0.289598,
+                  0.787922,
+                  0.774101
+                ],
+                "coverage": 0.198753,
+                "flags": [],
+                "sha256": "6dc66775b337424abb5aabfa40d7ce14b395ccad78adb9ec4ef503fe410d4322"
+              }
+            ],
+            "maxRssKiB": 902548,
+            "checkMs": 1064,
+            "nodeCpuMs": 1580
+          },
+          "elapsedMs": 67106
+        }
+      ],
+      "firstSceneMs": 27228
+    },
+    {
+      "task": "signal",
+      "mode": "plan",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [1.5, 0.5, 0.5],\n      \"at\": [-1.0, 0.0, 0.0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [-0.5, 0.25, 0.0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [0.0, 0.5, 0.0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 219,
+          "input": 481,
+          "output": 213,
+          "promptTokens": 481,
+          "firstTextMs": 14512,
+          "stop": "eogToken",
+          "inferenceMs": 30625,
+          "inferenceCpuMs": 57759,
+          "runtime": {
+            "usedInputTokens": 480,
+            "usedOutputTokens": 213
+          },
+          "responseTokens": 212,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 1 m must be in [1.5,3] m.",
+              "Use a tall post narrower than the base.",
+              "Make the sign wider than the post and offset to the right."
+            ],
+            "ms": {
+              "compile": 9,
+              "geometry": 21,
+              "scene": 23,
+              "toScene": 63,
+              "toSceneWithStartup": 528,
+              "preview": 423,
+              "total": 487
+            },
+            "source": {
+              "bytes": 1055,
+              "sha256": "5c76984753cd9e42ea9e6bf06c165aefeacfcdef42b4eb8b39de60a6b5f39a9e"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.75,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.75
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    -1,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    1.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    -0.5,
+                    0.25,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.164416,
+                  0.328465,
+                  0.548935,
+                  0.680776
+                ],
+                "coverage": 0.081913,
+                "flags": [],
+                "sha256": "c28d4770d3b73b6ee13554b5a67db4607b6714f5196d330ddc8631d1347f555b"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.432776,
+                  0.328465,
+                  0.567224,
+                  0.89643
+                ],
+                "coverage": 0.069439,
+                "flags": [],
+                "sha256": "4858c451d21342641e594fb476756069fc5a74aca4ef66942b2b58fa8961c97d"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.451065,
+                  0.328465,
+                  0.835584,
+                  0.680776
+                ],
+                "coverage": 0.081913,
+                "flags": [],
+                "sha256": "e9fa6ade51faed593872faf7ac3977c93e54083c0db7b7c8966caddbb46758d5"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.451065,
+                  0.328465,
+                  0.548935,
+                  0.633529
+                ],
+                "coverage": 0.02869,
+                "flags": [],
+                "sha256": "798a64c3835e1a3e7f6da73243d691a900cb53c181fc75ce0d9a721c3ae09cfb"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.190734,
+                  0.326495,
+                  0.555324,
+                  0.673311
+                ],
+                "coverage": 0.07817,
+                "flags": [],
+                "sha256": "e7e83bed2214077d848a5424f931eec9a8fe602712833e6d880f98ef0a80659d"
+              }
+            ],
+            "maxRssKiB": 904084,
+            "checkMs": 1003,
+            "nodeCpuMs": 1275
+          },
+          "elapsedMs": 31879
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [1.5, 0.5, 0.5],\n      \"at\": [-1.0, 0.0, 0.0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [-0.5, 0.25, 0.0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [0.0, 0.5, 0.0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 43,
+          "promptSha256": "85d9f741e545ef620e1972f18ad414e64f66c8f45c56323fc4266985d8f36bfb",
+          "wrapper": "Qwen",
+          "contextMs": 209,
+          "input": 754,
+          "output": 213,
+          "promptTokens": 754,
+          "firstTextMs": 19294,
+          "stop": "eogToken",
+          "inferenceMs": 35903,
+          "inferenceCpuMs": 70046,
+          "runtime": {
+            "usedInputTokens": 753,
+            "usedOutputTokens": 213
+          },
+          "responseTokens": 212,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Height 1 m must be in [1.5,3] m.",
+              "Use a tall post narrower than the base.",
+              "Make the sign wider than the post and offset to the right."
+            ],
+            "ms": {
+              "compile": 9,
+              "geometry": 14,
+              "scene": 25,
+              "toScene": 58,
+              "toSceneWithStartup": 505,
+              "preview": 413,
+              "total": 471
+            },
+            "source": {
+              "bytes": 1055,
+              "sha256": "5c76984753cd9e42ea9e6bf06c165aefeacfcdef42b4eb8b39de60a6b5f39a9e"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.75,
+                  0.25
+                ],
+                [
+                  -0.25,
+                  0.75
+                ],
+                [
+                  -0.25,
+                  0.25
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    -1,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    1.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    -0.5,
+                    0.25,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0,
+                    0.5,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.164416,
+                  0.328465,
+                  0.548935,
+                  0.680776
+                ],
+                "coverage": 0.081913,
+                "flags": [],
+                "sha256": "c28d4770d3b73b6ee13554b5a67db4607b6714f5196d330ddc8631d1347f555b"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.432776,
+                  0.328465,
+                  0.567224,
+                  0.89643
+                ],
+                "coverage": 0.069439,
+                "flags": [],
+                "sha256": "4858c451d21342641e594fb476756069fc5a74aca4ef66942b2b58fa8961c97d"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.451065,
+                  0.328465,
+                  0.835584,
+                  0.680776
+                ],
+                "coverage": 0.081913,
+                "flags": [],
+                "sha256": "e9fa6ade51faed593872faf7ac3977c93e54083c0db7b7c8966caddbb46758d5"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.451065,
+                  0.328465,
+                  0.548935,
+                  0.633529
+                ],
+                "coverage": 0.02869,
+                "flags": [],
+                "sha256": "798a64c3835e1a3e7f6da73243d691a900cb53c181fc75ce0d9a721c3ae09cfb"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.190734,
+                  0.326495,
+                  0.555324,
+                  0.673311
+                ],
+                "coverage": 0.07817,
+                "flags": [],
+                "sha256": "e7e83bed2214077d848a5424f931eec9a8fe602712833e6d880f98ef0a80659d"
+              }
+            ],
+            "maxRssKiB": 904084,
+            "checkMs": 955,
+            "nodeCpuMs": 1328
+          },
+          "elapsedMs": 68977
+        }
+      ],
+      "firstSceneMs": 31404
+    },
+    {
+      "task": "signal",
+      "mode": "direct",
+      "seed": 43,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.3, 0.28)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        signboard(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Signboard = Signboard()\nexport Signboard to \"models/signboard.glb\"\n\nconst base = box(width:1.5m, height:2m, depth:0.5m).at(0m, 0m, 0m).paint(\"#172c4d\")\nconst post = box(width:0.5m, height:0.5m, depth:1.5m).at(0m, 0m, 0m).paint(\"#bccdd2\")\nconst sign = object3d(\"sign\", Signboard, post).motion([\n    poseKey(0s, post), poseKey(3s, post, yaw = 360deg)\n], rotation = \"unwrapped\")\nconst lens = perspective(point3(0m, 0.8m, 3m), post, 32deg)\nconst studio = scene3d([sign], lens, \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(studio, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 203,
+          "input": 1291,
+          "output": 372,
+          "promptTokens": 1291,
+          "firstTextMs": 48578,
+          "stop": "eogToken",
+          "inferenceMs": 80860,
+          "inferenceCpuMs": 140913,
+          "runtime": {
+            "usedInputTokens": 1290,
+            "usedOutputTokens": 372
+          },
+          "responseTokens": 371,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ), found \":\"."
+            ],
+            "ms": {
+              "total": 4
+            },
+            "source": {
+              "bytes": 880,
+              "sha256": "a2a5b0b95032f1c9b8ed0d7ae40c9af97fef884681d7afe78d184a3a5214c9de"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ), found \":\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 13,
+                "column": 23,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": ")",
+                "actual": ":"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 904084,
+            "checkMs": 462,
+            "nodeCpuMs": 483
+          },
+          "elapsedMs": 81554
+        },
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.3, 0.28)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        signboard(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Signboard = Signboard()\nexport Signboard to \"models/signboard.glb\"\n\nconst base = box(width:1.5m, height:2m, depth:0.5m).at(0m, 0m, 0m).paint(\"#172c4d\")\nconst post = box(width:0.5m, height:0.5m, depth:1.5m).at(0m, 0m, 0m).paint(\"#bccdd2\")\nconst sign = object3d(\"sign\", Signboard, post).motion([\n    poseKey(0s, post), poseKey(3s, post, yaw = 360deg)\n], rotation = \"unwrapped\")\nconst lens = perspective(point3(0m, 0.8m, 3m), post, 32deg)\nconst studio = scene3d([sign], lens, \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(studio, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 43,
+          "promptSha256": "8f81113293dc15da9da1b362f1121120981a7e687e203d982d9fa64285204929",
+          "wrapper": "Qwen",
+          "contextMs": 205,
+          "input": 1739,
+          "output": 372,
+          "promptTokens": 1739,
+          "firstTextMs": 58198,
+          "stop": "eogToken",
+          "inferenceMs": 91105,
+          "inferenceCpuMs": 179062,
+          "runtime": {
+            "usedInputTokens": 1738,
+            "usedOutputTokens": 372
+          },
+          "responseTokens": 371,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ), found \":\"."
+            ],
+            "ms": {
+              "total": 4
+            },
+            "source": {
+              "bytes": 880,
+              "sha256": "a2a5b0b95032f1c9b8ed0d7ae40c9af97fef884681d7afe78d184a3a5214c9de"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ), found \":\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 13,
+                "column": 23,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": ")",
+                "actual": ":"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 904084,
+            "checkMs": 451,
+            "nodeCpuMs": 516
+          },
+          "elapsedMs": 173351
+        }
+      ]
+    },
+    {
+      "task": "signal",
+      "mode": "direct",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.3, 0.28)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        enamel(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Sign = Signboard()\nexport Sign to \"models/sign.glb\"\n\nconst base = box(width:Length = 1.5m, height:Length = 0.8m, depth:Length = 0.1m).paint(\"#172c4d\")\nconst post = box(width:Length = 0.8m, height:Length = 0.1m, depth:Length = 1.5m).paint(\"#bccdd2\").at(0m, 0m, 0.75m)\nconst signboard = object3d(\"signboard\", Sign, post).motion([\n    poseKey(0s, post), poseKey(3s, post, yaw = 360deg)\n], rotation = \"unwrapped\")\nconst lens = perspective(point3(0m, 0.8m, 3m), post, 32deg)\nconst studio = scene3d([signboard], lens, \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(studio, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 256,
+          "input": 1291,
+          "output": 380,
+          "promptTokens": 1291,
+          "firstTextMs": 66390,
+          "stop": "eogToken",
+          "inferenceMs": 101054,
+          "inferenceCpuMs": 152685,
+          "runtime": {
+            "usedInputTokens": 1290,
+            "usedOutputTokens": 380
+          },
+          "responseTokens": 379,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ), found \":\"."
+            ],
+            "ms": {
+              "total": 5
+            },
+            "source": {
+              "bytes": 916,
+              "sha256": "801deb186f4ecc5953b6239374fc265dff2d317d57ecc6a187ba733ca24965a0"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ), found \":\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 13,
+                "column": 23,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": ")",
+                "actual": ":"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 904084,
+            "checkMs": 482,
+            "nodeCpuMs": 525
+          },
+          "elapsedMs": 101823
+        },
+        {
+          "text": "```riffglass\nfn signboard(part: Mesh) -> Mesh {\n    return part.paint(\"#f56b31\").material(0.3, 0.28)\n}\nasset Signboard(span: Length = 1.5m) -> Mesh {\n    return merge([\n        enamel(roundedBox(span, 0.4m, 0.18m, 0.08m)),\n        sphere(0.24m).at(0.5m, 0m, 0m).paint(\"#ff9a39\")\n    ])\n}\nconst Sign = Signboard()\nexport Sign to \"models/sign.glb\"\n\nconst base = box(width:Length = 1.5m, height:Length = 0.8m, depth:Length = 0.1m).paint(\"#172c4d\")\nconst post = box(width:Length = 0.8m, height:Length = 0.1m, depth:Length = 1.5m).paint(\"#bccdd2\").at(0m, 0m, 0.75m)\nconst signboard = object3d(\"signboard\", Sign, post).motion([\n    poseKey(0s, post), poseKey(3s, post, yaw = 360deg)\n], rotation = \"unwrapped\")\nconst lens = perspective(point3(0m, 0.8m, 3m), post, 32deg)\nconst studio = scene3d([signboard], lens, \"#18162b\").lit(point3(1m, 2m, 2m))\nvideo Spin { sequence [sceneShot(studio, 3s)] }\nexport Spin to \"films/spin.mp4\" at 24fps\n```",
+          "seed": 83,
+          "promptSha256": "10bb952994c40ba5ffabd4228688b5214731662143486fef9fda5b6d42180c55",
+          "wrapper": "Qwen",
+          "contextMs": 258,
+          "input": 1747,
+          "output": 380,
+          "promptTokens": 1747,
+          "firstTextMs": 51866,
+          "stop": "eogToken",
+          "inferenceMs": 88097,
+          "inferenceCpuMs": 172628,
+          "runtime": {
+            "usedInputTokens": 1746,
+            "usedOutputTokens": 380
+          },
+          "responseTokens": 379,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": false,
+            "evaluated": false,
+            "asset": false,
+            "motion": false,
+            "passed": false,
+            "errors": [
+              "Expected ), found \":\"."
+            ],
+            "ms": {
+              "total": 4
+            },
+            "source": {
+              "bytes": 916,
+              "sha256": "801deb186f4ecc5953b6239374fc265dff2d317d57ecc6a187ba733ca24965a0"
+            },
+            "failure": {
+              "stage": "source",
+              "message": "Expected ), found \":\".",
+              "code": "RG101",
+              "location": {
+                "file": "main.rg",
+                "line": 13,
+                "column": 23,
+                "length": 1
+              },
+              "context": {
+                "kind": "syntax",
+                "expected": ")",
+                "actual": ":"
+              },
+              "notes": []
+            },
+            "maxRssKiB": 904084,
+            "checkMs": 458,
+            "nodeCpuMs": 489
+          },
+          "elapsedMs": 190670
+        }
+      ]
+    },
+    {
+      "task": "signal",
+      "mode": "plan",
+      "seed": 83,
+      "attempts": [
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [3, 1, 1],\n      \"at\": [0, 0, 0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [1, 0.5, 0.5],\n      \"at\": [0, 0.75, 0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [1, 1, 0.5],\n      \"at\": [0.5, 0.75, 0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "f996442a4085ab85722f4972fd935d961ab2f1a9d8d6b0e3c9eff1fcaf0a5466",
+          "wrapper": "Qwen",
+          "contextMs": 271,
+          "input": 481,
+          "output": 190,
+          "promptTokens": 481,
+          "firstTextMs": 13361,
+          "stop": "eogToken",
+          "inferenceMs": 27324,
+          "inferenceCpuMs": 53733,
+          "runtime": {
+            "usedInputTokens": 480,
+            "usedOutputTokens": 190
+          },
+          "responseTokens": 189,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Stack the three centers in the requested order.",
+              "Use a tall post narrower than the base.",
+              "Make the sign wider than the post and offset to the right."
+            ],
+            "ms": {
+              "compile": 8,
+              "geometry": 31,
+              "scene": 26,
+              "toScene": 75,
+              "toSceneWithStartup": 431,
+              "preview": 450,
+              "total": 525
+            },
+            "source": {
+              "bytes": 1042,
+              "sha256": "7273cd34d98ea3b994f61db164cfc7904abb9408d697c482f42cbe80bade7432"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.5,
+                  1.5
+                ],
+                [
+                  -0.5,
+                  1.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    0,
+                    0.75,
+                    0
+                  ],
+                  "size": [
+                    1,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0.5,
+                    0.75,
+                    0
+                  ],
+                  "size": [
+                    1,
+                    1,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.255348,
+                  0.259831,
+                  0.744652,
+                  0.769011
+                ],
+                "coverage": 0.187942,
+                "flags": [],
+                "sha256": "f5bc2b6c7db724582bdaab86ea08b58bf17d7d368f702dd3734421aaadec8bf1"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.402608,
+                  0.246764,
+                  0.597392,
+                  0.888335
+                ],
+                "coverage": 0.103119,
+                "flags": [],
+                "sha256": "fe8d392725f7f1f6c20dd4f990e8ed2a4171b305c65defe53fd735be216200c3"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.255348,
+                  0.259831,
+                  0.744652,
+                  0.769011
+                ],
+                "coverage": 0.187942,
+                "flags": [],
+                "sha256": "6d5dc75ad9f0b45dd515ae57675fbae7cc3edec2c7101a468b823af07d1f6b24"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.402608,
+                  0.264858,
+                  0.597392,
+                  0.888335
+                ],
+                "coverage": 0.10104,
+                "flags": [],
+                "sha256": "cd425aeb8fb3ef00e24af91f0a2f2a252b20b7812249d95894ea4606b482db24"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.258497,
+                  0.259996,
+                  0.734717,
+                  0.808653
+                ],
+                "coverage": 0.190852,
+                "flags": [],
+                "sha256": "9c9c6d1b4e379440b4f0b277bc400b0b16871612af5a14dc7a78304b1922fe4e"
+              }
+            ],
+            "maxRssKiB": 904084,
+            "checkMs": 895,
+            "nodeCpuMs": 1281
+          },
+          "elapsedMs": 28514
+        },
+        {
+          "text": "{\n  \"parts\": [\n    {\n      \"id\": \"base\",\n      \"shape\": \"box\",\n      \"size\": [3, 1, 1],\n      \"at\": [0, 0, 0],\n      \"color\": \"#172c4d\"\n    },\n    {\n      \"id\": \"post\",\n      \"shape\": \"box\",\n      \"size\": [0.5, 0.5, 0.5],\n      \"at\": [0, 0.75, 0],\n      \"color\": \"#bccdd2\"\n    },\n    {\n      \"id\": \"signboard\",\n      \"shape\": \"box\",\n      \"size\": [1, 1, 0.5],\n      \"at\": [0.5, 0.75, 0],\n      \"color\": \"#f56b31\"\n    }\n  ]\n}",
+          "seed": 83,
+          "promptSha256": "603d5b0ed37859ce856ae3bb39be702adc60723a813d309de1926da5518890a9",
+          "wrapper": "Qwen",
+          "contextMs": 210,
+          "input": 724,
+          "output": 192,
+          "promptTokens": 724,
+          "firstTextMs": 22033,
+          "stop": "eogToken",
+          "inferenceMs": 37923,
+          "inferenceCpuMs": 74036,
+          "runtime": {
+            "usedInputTokens": 723,
+            "usedOutputTokens": 192
+          },
+          "responseTokens": 191,
+          "maxRssKiB": 2373624,
+          "check": {
+            "compiled": true,
+            "evaluated": true,
+            "asset": false,
+            "motion": true,
+            "passed": false,
+            "errors": [
+              "Stack the three centers in the requested order.",
+              "Use a tall post narrower than the base."
+            ],
+            "ms": {
+              "compile": 20,
+              "geometry": 26,
+              "scene": 23,
+              "toScene": 79,
+              "toSceneWithStartup": 554,
+              "preview": 603,
+              "total": 682
+            },
+            "source": {
+              "bytes": 1044,
+              "sha256": "1c9f83a87ce4977b6e528cdac84bb48393ffbe1143e483544b89cd242d3b8f11"
+            },
+            "geometry": {
+              "bounds": [
+                [
+                  -1.5,
+                  1.5
+                ],
+                [
+                  -0.5,
+                  1.25
+                ],
+                [
+                  -0.5,
+                  0.5
+                ]
+              ],
+              "triangles": 36,
+              "parts": [
+                {
+                  "shape": "box",
+                  "color": "#172c4d",
+                  "at": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "size": [
+                    3,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#bccdd2",
+                  "at": [
+                    0,
+                    0.75,
+                    0
+                  ],
+                  "size": [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                },
+                {
+                  "shape": "box",
+                  "color": "#f56b31",
+                  "at": [
+                    0.5,
+                    0.75,
+                    0
+                  ],
+                  "size": [
+                    1,
+                    1,
+                    0.5
+                  ]
+                }
+              ]
+            },
+            "samples": [
+              {
+                "frame": 0,
+                "yaw": 0,
+                "expected": 0,
+                "rect": [
+                  0.255348,
+                  0.259831,
+                  0.744652,
+                  0.769011
+                ],
+                "coverage": 0.182952,
+                "flags": [],
+                "sha256": "c259aeb8fbc1ff8d064111ff4d6b32be0b8588f3e1cf4357433b54360a71dbfa"
+              },
+              {
+                "frame": 12,
+                "yaw": 90,
+                "expected": 90,
+                "rect": [
+                  0.402608,
+                  0.246764,
+                  0.597392,
+                  0.888335
+                ],
+                "coverage": 0.103119,
+                "flags": [],
+                "sha256": "4a247f35a616965b26db6cc1e87d7ae97559b852f81d6d0b3f83939d67ce873b"
+              },
+              {
+                "frame": 24,
+                "yaw": 180,
+                "expected": 180,
+                "rect": [
+                  0.255348,
+                  0.259831,
+                  0.744652,
+                  0.769011
+                ],
+                "coverage": 0.182952,
+                "flags": [],
+                "sha256": "4ec27256d9ad04d8897f8dd475f54a5bcaf66c961594ab1bfed6c5fe742a3a1a"
+              },
+              {
+                "frame": 36,
+                "yaw": 270,
+                "expected": 270,
+                "rect": [
+                  0.402608,
+                  0.264858,
+                  0.597392,
+                  0.888335
+                ],
+                "coverage": 0.10104,
+                "flags": [],
+                "sha256": "cd425aeb8fb3ef00e24af91f0a2f2a252b20b7812249d95894ea4606b482db24"
+              },
+              {
+                "frame": 46,
+                "yaw": 345,
+                "expected": 345,
+                "rect": [
+                  0.258497,
+                  0.259996,
+                  0.734717,
+                  0.808653
+                ],
+                "coverage": 0.187526,
+                "flags": [],
+                "sha256": "3c1fe398badf3da461ff63a6160ec07b93404b3880c8d008df8e0418251a1221"
+              }
+            ],
+            "maxRssKiB": 904084,
+            "checkMs": 1196,
+            "nodeCpuMs": 1640
+          },
+          "elapsedMs": 67879
+        }
+      ],
+      "firstSceneMs": 28049
+    }
+  ],
+  "humanRepairs": 0,
+  "liveVision": false,
+  "elapsedMs": 2385373,
+  "complete": true
+}

@@ -42,3 +42,52 @@ test('the scripted agent fixture reproduces its reference pictures and prop moti
     }
   }
 });
+
+test('scripted authoring savings include schema replay, every result and the final answer context', () => {
+  const load = suffix => JSON.parse(read('docs/release/agent-proof/finch' + suffix + '.json'));
+  const original = load('');
+  const [full, focused, verified] = ['-full-new', '-focused', '-verified'].map(load);
+  const pictures = report => report.stdio.calls.filter(call => call.imageSha256).map(call => call.imageSha256);
+  for (const report of [full, focused, verified]) {
+    assert.equal(report.changes, '');
+    assert.equal(report.revision, full.revision);
+    assert.deepEqual(report.source, original.source);
+    assert.deepEqual(pictures(report), pictures(original));
+    assert.equal(report.artifacts.glb.sha256, original.artifacts.glb.sha256);
+    assert.equal(report.artifacts.mp4.sha256, original.artifacts.mp4.sha256);
+    assert.equal(report.artifacts.mp4.comparison.frameDigest, original.artifacts.mp4.comparison.frameDigest);
+    const overhead = report.catalog.tools.tokens + report.catalog.instructions.tokens;
+    let history = 0, total = 0;
+    for (const call of report.stdio.calls) {
+      if (call.polling) continue;
+      total += overhead + history + call.argumentTokens;
+      history += call.argumentTokens + call.resultTokens;
+    }
+    assert.equal(total + overhead + history, report.replay.tokens);
+  }
+  assert.ok(verified.processes.some(p => p.name === 'decode-video' && p.status === 0));
+  assert.ok(verified.processes.some(p => p.name === 'decode-audio' && p.status === 0));
+  assert.ok(focused.replay.tokens < full.replay.tokens * 0.2);
+  assert.ok(verified.replay.tokens < original.replay.tokens * 0.2);
+});
+
+test('local pilot evidence accounts for every failed attempt, including repeated answers', async () => {
+  const { pilotSummary } = await import('../benchmarks/authoring/summarize.mjs');
+  const raw = JSON.parse(read('docs/release/agent-proof/pilot-1.json'));
+  const { cases, modes: { direct, plan } } = pilotSummary(raw);
+  assert.equal(cases, 18);
+  assert.equal(direct.checkerCalls + plan.checkerCalls, 36);
+  assert.equal(direct.identicalRetries, 9);
+  assert.equal(plan.identicalRetries, 3);
+  assert.equal(direct.tokens, 35604);
+  assert.equal(plan.tokens, 14997);
+  assert.equal(plan.first.evaluated, 6);
+  assert.equal(plan.last.evaluated, 9);
+  assert.equal(plan.last.motion, 8);
+  assert.equal(plan.last.asset, 1);
+  assert.equal(direct.last.passed + plan.last.passed, 0);
+  raw.cases[0].attempts.pop();
+  assert.throws(() => pilotSummary(raw));
+  raw.cases.shift();
+  assert.throws(() => pilotSummary(raw));
+});

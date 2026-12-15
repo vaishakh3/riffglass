@@ -80,6 +80,21 @@ node benchmarks/agent-session.mjs --chrome "$RIFFGLASS_CHROME" --tokens "$tools"
 
 Omit `--chrome` to skip the shader trial. Use `--keep` to inspect the generated project. Generated job IDs affect a few tokens. The baseline comparison will require identical source, target checks, film poses and output digests. Compare schemas and references separately from changes in calls or message retention.
 
+### Focused authoring replay
+
+At [0bfa610](https://github.com/vaishakh3/riffglass/tree/0bfa61091136d669329df03a97f4c151a0440eaa) the same scripted client can select [focused authoring](../../mcp.md#focused-authoring). It uses the initializer's revision, compact signatures and checks, append and scoped replacement. A color change and its decoded layout picture take one call. The original five previews still use the authored camera. All six images, the program addition, restored file size, GLB, MP4 and ordered master digest match the original. Every arm runs the external film verifier. The third adds a second verification as an MCP job and cross-checks the results.
+
+| Saved session | Tools | Calls | Tool schemas per request | Arguments | Replayed history | Total text tokens | First PNG | Color edit to PNG |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Original](finch.json) | 25 | 23 | 5,359 | 20,079 | 575,614 | 769,778 | 1.91 s | 112 ms |
+| [Full, same commit](finch-full-new.json) | 27 | 23 | 6,030 | 20,076 | 575,875 | 785,821 | 2.02 s | 111 ms |
+| [Focused](finch-focused.json) | 14 | 21 | 2,308 | 1,764 | 53,939 | 112,263 | 2.25 s | 126 ms |
+| [Focused + MCP film check](finch-verified.json) | 14 | 23 | 2,308 | 1,830 | 63,189 | 126,735 | 2.20 s | 102 ms |
+
+Reproduce the last three rows on the pinned checkout with the same command as above, then add `--authoring`, then `--authoring --verify-job`. All used the same hardware and software as the baseline, with competing renders paused. The single runs vary with CPU load. Export took longer in both focused runs. Adding tools to the default server increased its schema cost. The first session is only a historical control.
+
+This specific full-history chat simulation spends **85.7% fewer text tokens** with the new profile than with the full server at the same revision. The saving against the historical script is 85.4%. Adding the film job still saves 83.5% against that historical script. The color edit arguments fell from 4,957 to 81 tokens. Images (60,891 PNG bytes per session), any host-injected messages, and provider-side caching are outside the accounting. This measures a fixed client strategy. Live models choose their own calls, generate their own code and can fail. The 80% live-agent goal remains open.
+
 ## Compact reference
 
 At 2907306, [three representations](signatures.json) of the same 385 registered function and method signatures took 16,301 tokens as named JSON records, 9,942 as JSON tuples and 7,327 as typed signature lines. The lines retain order, types and default values. A question mark denotes an omitted host default. These counts cover the compiler tables. Generic list operations and declarations such as `control` have separate rules.
@@ -108,6 +123,21 @@ A trial gets one answer and at most one correction from diagnostics. Retain **al
 Require one centered, rotating copy of the exported mesh, ID `product`, and a fixed view. Check a full positive turn at the five sample fractions rounded down to frame indices, within 1° of the linear schedule. At each sample the complete object must clear all screen edges by 1%, cover at least 1% of the camera grid, and produce at least two distinct images across the set. Require a Khronos-validated GLB with matching dimensions and colors plus a decoded 48-frame MP4, 24 fps, 320 × 180 with exactly two seconds of master audio. For mechanical success require every check. Physical support, taste, realism, prompt nuance and whether the product makes artistic sense are separate visual review questions. Three seeds per brief give a development signal only. The `future` briefs are queued for dedicated checks and excluded from the pilot denominator.
 
 For cross-tool trials use the same numerical and visual acceptance criteria, matching standard references and equivalent helper budgets. The small-model pilot compares two Riffglass interfaces. It cannot establish a lead over another framework.
+
+### First local model results
+
+**Zero complete passes.** [Raw responses and checks](pilot-1.json) from [ea5f967](https://github.com/vaishakh3/riffglass/tree/ea5f967fb1dfcf0eb261be084fe2d04b2e0eea6e) include every retry. Run `node benchmarks/authoring/summarize.mjs docs/release/agent-proof/pilot-1.json` to validate completeness and recompute counts, failure classes, timing and tokens. [Qwen2.5-Coder-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/tree/f86cb2c1fa58255f8052cc32aeede1b7482d4361) ran with two CPU threads, with the film queue on two other cores. No generation tools, vision input, key or paid API. Each fresh answer used one inference and one isolated check. The run took 39 min 45 s including an 8.8 s model load. Cache usage and inference price were unreported.
+
+| Mode | Trials | Valid scene first / last | Geometry first / last | Motion first / last | Full first / last | Input + output | Median tokens / trial | Median wall / trial |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct source | 9 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 27,776 + 7,828 | 3,774 | 173.4 s |
+| Constrained plan | 9 | 6 / 9 | 0 / 1 | 6 / 8 | 0 / 0 | 11,066 + 3,931 | 1,616 | 69.0 s |
+
+All 18 trials needed the second call. All nine direct retries repeated the exact prior answer. Of 18 direct responses, 12 failed in tokenization or parsing and six in semantic checks. One seed hit the output cap twice. Three plan retries repeated the prior answer. Three initial plans reused a part ID and failed before generating code. Median time to the first evaluated scene among the nine plan trials was 31.2 s including any prior failed generation. The 15 generated modules with measured source size had a median of 1,122 bytes. The direct strings, all invalid, had a median size of 916 bytes. The 57.9% reduction in total model tokens between interfaces buys no complete deliverable here. The checker stopped before export on all attempts. There is no successful film timing to report.
+
+![All nine final model plans at frames 0, 12, 24, 36 and 46](pilot-1.png)
+
+Rows show the float, bench and sign in groups of three, seeds 17, 43 and 83 in each group. This is a non-blinded visual review of the rendered samples. The third float passed the coarse geometric test, but the tab sat inside the body and all five pictures looked identical. The benches have supports beside or cutting through the seat. The signs have short, wide posts. Several surfaces visibly fight for the same pixels. These failures motivated bounding-box contact, explicit overall sizing and a check for hidden pieces. Two different images alone would give false confidence.
 
 ## Checked repairs
 

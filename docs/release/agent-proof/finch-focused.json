@@ -1,0 +1,844 @@
+{
+  "schema": "riffglass.agent-session/1",
+  "date": "2026-12-15T07:53:39.026Z",
+  "revision": "0bfa61091136d669329df03a97f4c151a0440eaa",
+  "changes": "",
+  "host": {
+    "os": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "threads": 4,
+    "physicalBytes": 18882637824,
+    "concurrentLoad": "paused owned films, four CPU quota",
+    "gpuUtilization": null
+  },
+  "versions": {
+    "riffglass": "0.1.0",
+    "node": "v24.22.3",
+    "mcpClient": "2.4.0",
+    "mcpServer": "2.4.0",
+    "gltfValidator": "2.0.0-dev.3.10",
+    "playwright": "1.65.1",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "lockSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+  },
+  "settings": {
+    "authoring": true,
+    "verifyJob": false,
+    "template": "stage",
+    "asset": "Finch",
+    "target": "Eddy",
+    "width": 320,
+    "height": 180,
+    "fps": 30,
+    "frames": 60,
+    "renderer": "software",
+    "spatial": 1,
+    "temporal": 1,
+    "workers": 1,
+    "sampler": "authored",
+    "author": "script",
+    "model": null,
+    "inferenceCost": null,
+    "interventions": 0
+  },
+  "source": {
+    "appendedBytes": 1282,
+    "appendedLines": 23,
+    "sha256": "65d2418b0a385b3dd5266b17db42de0d9ea8993211210e352432b89ffac86c72",
+    "totalBytes": 11254,
+    "vertexCount": 4954
+  },
+  "stdio": {
+    "readyMs": 590.361,
+    "tools": 14,
+    "resources": 3,
+    "calls": [
+      {
+        "name": "riffglass_initialize",
+        "ms": 181.295,
+        "inputBytes": 20,
+        "textBytes": 150,
+        "resultBytes": 378,
+        "argumentTokens": 5,
+        "resultTokens": 59
+      },
+      {
+        "name": "riffglass_project",
+        "ms": 33.313,
+        "inputBytes": 2,
+        "textBytes": 638,
+        "resultBytes": 1434,
+        "argumentTokens": 1,
+        "resultTokens": 198
+      },
+      {
+        "name": "riffglass_reference",
+        "ms": 5.428,
+        "inputBytes": 2,
+        "textBytes": 2239,
+        "resultBytes": 4618,
+        "argumentTokens": 1,
+        "resultTokens": 724
+      },
+      {
+        "name": "riffglass_reference",
+        "ms": 2.73,
+        "inputBytes": 20,
+        "textBytes": 195,
+        "resultBytes": 466,
+        "argumentTokens": 7,
+        "resultTokens": 68
+      },
+      {
+        "name": "riffglass_reference",
+        "ms": 2.745,
+        "inputBytes": 19,
+        "textBytes": 166,
+        "resultBytes": 404,
+        "argumentTokens": 6,
+        "resultTokens": 60
+      },
+      {
+        "name": "riffglass_reference",
+        "ms": 4.048,
+        "inputBytes": 21,
+        "textBytes": 111,
+        "resultBytes": 294,
+        "argumentTokens": 6,
+        "resultTokens": 33
+      },
+      {
+        "name": "riffglass_patch_preview",
+        "ms": 106.543,
+        "inputBytes": 1488,
+        "textBytes": 382,
+        "resultBytes": 864,
+        "argumentTokens": 691,
+        "resultTokens": 165
+      },
+      {
+        "name": "riffglass_patch_apply",
+        "ms": 73.115,
+        "inputBytes": 1488,
+        "textBytes": 381,
+        "resultBytes": 862,
+        "argumentTokens": 691,
+        "resultTokens": 165
+      },
+      {
+        "name": "riffglass_check",
+        "ms": 46.601,
+        "inputBytes": 18,
+        "textBytes": 464,
+        "resultBytes": 1060,
+        "argumentTokens": 6,
+        "resultTokens": 172
+      },
+      {
+        "name": "riffglass_check",
+        "ms": 127.713,
+        "inputBytes": 17,
+        "textBytes": 211,
+        "resultBytes": 514,
+        "argumentTokens": 6,
+        "resultTokens": 85
+      },
+      {
+        "name": "riffglass_preview_frame",
+        "ms": 1073.019,
+        "inputBytes": 52,
+        "textBytes": 175,
+        "resultBytes": 14436,
+        "imageBytes": 10463,
+        "imageSha256": "5c73e8796d410c8c86a3e486a9e0b8c95aaedf67dac4d4234858020a0fb8bdd0",
+        "argumentTokens": 18,
+        "resultTokens": 77
+      },
+      {
+        "name": "riffglass_preview_frame",
+        "ms": 69.2,
+        "inputBytes": 53,
+        "textBytes": 178,
+        "resultBytes": 12894,
+        "imageBytes": 9302,
+        "imageSha256": "f3bdcc6dd00fc98f6d201158d3b01ea40a293b41f4206bb7df5dd9137c9601e2",
+        "argumentTokens": 18,
+        "resultTokens": 78
+      },
+      {
+        "name": "riffglass_preview_frame",
+        "ms": 80.725,
+        "inputBytes": 53,
+        "textBytes": 176,
+        "resultBytes": 14526,
+        "imageBytes": 10528,
+        "imageSha256": "b6230679e17009e7d4826d665419c37213112236df3903c38fe6ca6346464931",
+        "argumentTokens": 18,
+        "resultTokens": 69
+      },
+      {
+        "name": "riffglass_preview_frame",
+        "ms": 71.267,
+        "inputBytes": 53,
+        "textBytes": 178,
+        "resultBytes": 14282,
+        "imageBytes": 10343,
+        "imageSha256": "c59c384951b4b9e4c6e73a83a82f8cc4aa73c2e3600800e1ae79d4f384460aec",
+        "argumentTokens": 18,
+        "resultTokens": 80
+      },
+      {
+        "name": "riffglass_preview_frame",
+        "ms": 84.07,
+        "inputBytes": 53,
+        "textBytes": 180,
+        "resultBytes": 15026,
+        "imageBytes": 10899,
+        "imageSha256": "74bc96e98eca114bb8de9d520111d8a89408bce6bb03380efb76c1d769178a85",
+        "argumentTokens": 18,
+        "resultTokens": 74
+      },
+      {
+        "name": "riffglass_patch_apply",
+        "ms": 124.432,
+        "inputBytes": 201,
+        "textBytes": 550,
+        "resultBytes": 13750,
+        "imageBytes": 9356,
+        "imageSha256": "d154df715490def93b0160a9c7ce78d0bd50d5b5ddf58f541dcac5c45b47a3db",
+        "argumentTokens": 81,
+        "resultTokens": 239
+      },
+      {
+        "name": "riffglass_patch_apply",
+        "ms": 23.357,
+        "inputBytes": 175,
+        "textBytes": 246,
+        "resultBytes": 574,
+        "argumentTokens": 78,
+        "resultTokens": 111
+      },
+      {
+        "name": "riffglass_job_start",
+        "ms": 38.215,
+        "inputBytes": 47,
+        "textBytes": 132,
+        "resultBytes": 346,
+        "argumentTokens": 12,
+        "resultTokens": 50
+      },
+      {
+        "name": "riffglass_job_wait",
+        "ms": 2483.853,
+        "inputBytes": 60,
+        "textBytes": 330,
+        "resultBytes": 1094,
+        "argumentTokens": 32,
+        "resultTokens": 120
+      },
+      {
+        "name": "riffglass_job_start",
+        "ms": 32.071,
+        "inputBytes": 64,
+        "textBytes": 132,
+        "resultBytes": 346,
+        "argumentTokens": 18,
+        "resultTokens": 51
+      },
+      {
+        "name": "riffglass_job_wait",
+        "ms": 6050.851,
+        "inputBytes": 60,
+        "textBytes": 338,
+        "resultBytes": 1263,
+        "argumentTokens": 33,
+        "resultTokens": 110
+      }
+    ],
+    "validMs": 1176.162,
+    "firstPreviewMs": 2251.982,
+    "creationCalls": 15,
+    "editToDecodedMs": 125.943,
+    "buildMs": 2522.636,
+    "renderMs": 6083.006,
+    "throughArtifactsMs": 11329.931,
+    "throughVerificationMs": 12448.748
+  },
+  "artifacts": {
+    "glb": {
+      "bytes": 142044,
+      "sha256": "5f292154750746cd4945e12173f2c54da2331dfad09a6a9a6a615501014a5986",
+      "errors": 0,
+      "warnings": 0,
+      "triangles": 3304,
+      "parts": 6
+    },
+    "mp4": {
+      "frames": 60,
+      "range": [
+        0,
+        60
+      ],
+      "width": 320,
+      "height": 180,
+      "rate": "30",
+      "codec": "h264",
+      "pixelFormat": "yuv420p",
+      "color": "bt709",
+      "rangeMode": "limited",
+      "bytes": 61091,
+      "sha256": "9895d853c857269adc1f86460fabb601834741d43744dd949d9679adcea90d7d",
+      "comparison": {
+        "frameDigest": "0ffcdeeeb8003f83006c05fb945723dfc2b7856d027cf5c07ab4a69e688a49df",
+        "digestInManifest": true,
+        "meanSSIM": 0.997503,
+        "minSSIM": 0.996425,
+        "worstSSIM": 25,
+        "psnrDb": 48.171441,
+        "minPsnrDb": 46.711699,
+        "worstPSNR": 25
+      }
+    },
+    "wav": {
+      "samplesPerChannel": 96000,
+      "bytes": 384044
+    },
+    "warnings": []
+  },
+  "processes": [
+    {
+      "name": "build",
+      "cpuMs": 3477.128,
+      "processMs": 2287.7369949999998,
+      "maxRssKiB": 144348
+    },
+    {
+      "name": "ffmpeg",
+      "status": 0,
+      "elapsedMs": 352.8212029999995
+    },
+    {
+      "name": "render",
+      "cpuMs": 8452.655,
+      "processMs": 5950.018982,
+      "maxRssKiB": 260436
+    },
+    {
+      "name": "server",
+      "cpuMs": 5560.021,
+      "processMs": 12434.93901,
+      "maxRssKiB": 202464
+    }
+  ],
+  "cpu": {
+    "compile": {
+      "firstMs": 26.727,
+      "p50Ms": 5.703,
+      "p95Ms": 13.51,
+      "cpuMs": 403.131,
+      "ms": [
+        26.727,
+        12.494,
+        13.51,
+        5.947,
+        8.071,
+        11.292,
+        7.185,
+        4.068,
+        7.49,
+        6.208,
+        14.863,
+        4.409,
+        7.803,
+        5.849,
+        5.703,
+        5.854,
+        7.522,
+        3.108,
+        8.594,
+        3.714,
+        3.766,
+        3.726,
+        3.888,
+        5.021,
+        5.443,
+        3.863,
+        4.389,
+        3.609,
+        6.494,
+        3.997,
+        5.244
+      ]
+    },
+    "evaluateMesh": {
+      "firstMs": 28.299,
+      "p50Ms": 6.467,
+      "p95Ms": 13.741,
+      "cpuMs": 456.109,
+      "ms": [
+        28.299,
+        13.047,
+        8.565,
+        6.821,
+        12.189,
+        5.761,
+        7.493,
+        7.946,
+        5.849,
+        12.049,
+        13.741,
+        10.533,
+        4.604,
+        3.874,
+        6.376,
+        6.467,
+        7.55,
+        6.519,
+        6.347,
+        4.617,
+        3.58,
+        6.619,
+        5.497,
+        5.285,
+        4.971,
+        15.668,
+        5.322,
+        7.272,
+        4.089,
+        5.233,
+        10.979
+      ]
+    },
+    "meshBuffers": {
+      "firstMs": 31.928,
+      "p50Ms": 12.982,
+      "p95Ms": 22.841,
+      "cpuMs": 525.505,
+      "ms": [
+        31.928,
+        25.08,
+        19.522,
+        17.201,
+        21.527,
+        21.52,
+        22.841,
+        13.958,
+        14.067,
+        14.482,
+        15.383,
+        12.088,
+        17.662,
+        12.399,
+        14.857,
+        13.086,
+        11.38,
+        12.982,
+        12.991,
+        12.102,
+        10.843,
+        11.835,
+        11.269,
+        11.479,
+        11.416,
+        10.582,
+        12.236,
+        11.891,
+        12.287,
+        11.267,
+        15.962
+      ]
+    },
+    "evaluateVideo": {
+      "firstMs": 7.922,
+      "p50Ms": 4.428,
+      "p95Ms": 6.644,
+      "cpuMs": 197.086,
+      "ms": [
+        7.922,
+        5.294,
+        10.96,
+        6.49,
+        4.708,
+        4.323,
+        4.811,
+        4.113,
+        4.395,
+        4.926,
+        4.835,
+        5.574,
+        4.084,
+        5.787,
+        4.344,
+        4.169,
+        4.232,
+        3.979,
+        5.103,
+        3.755,
+        5.242,
+        4.088,
+        3.805,
+        3.492,
+        4.805,
+        6.05,
+        4.428,
+        3.466,
+        4.251,
+        6.644,
+        4.611
+      ]
+    },
+    "timeline": {
+      "firstMs": 1.756,
+      "p50Ms": 0.014,
+      "p95Ms": 0.137,
+      "cpuMs": 8.886,
+      "ms": [
+        1.756,
+        0.038,
+        0.02,
+        0.018,
+        0.018,
+        0.013,
+        0.433,
+        0.137,
+        0.084,
+        0.054,
+        0.069,
+        0.014,
+        0.01,
+        0.022,
+        0.007,
+        0.004,
+        0.003,
+        0.004,
+        0.004,
+        0.003,
+        0.003,
+        0.003,
+        0.003,
+        0.031,
+        0.092,
+        0.014,
+        0.007,
+        0.102,
+        0.104,
+        0.005,
+        0.003
+      ]
+    },
+    "sampleScene": {
+      "firstMs": 3.332,
+      "p50Ms": 0.019,
+      "p95Ms": 0.414,
+      "cpuMs": 12.52,
+      "ms": [
+        3.332,
+        0.508,
+        0.564,
+        0.04,
+        0.116,
+        0.048,
+        0.03,
+        0.021,
+        0.034,
+        0.075,
+        0.13,
+        0.029,
+        0.018,
+        0.024,
+        0.414,
+        0.35,
+        0.02,
+        0.015,
+        0.01,
+        0.009,
+        0.009,
+        0.009,
+        0.037,
+        0.017,
+        0.012,
+        0.019,
+        0.136,
+        0.014,
+        0.009,
+        0.013,
+        0.35,
+        0.088,
+        0.055,
+        0.019,
+        0.016,
+        0.016,
+        0.015,
+        0.017,
+        0.016,
+        0.017,
+        0.021,
+        0.015,
+        0.01,
+        0.06,
+        0.019,
+        0.018,
+        0.017,
+        0.017,
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.062,
+        0.017,
+        0.092,
+        0.06,
+        0.02,
+        0.018,
+        0.019,
+        0.017
+      ]
+    },
+    "softwarePng": {
+      "firstMs": 170.524,
+      "p50Ms": 26.608,
+      "p95Ms": 105.67,
+      "cpuMs": 2635.414,
+      "ms": [
+        170.524,
+        68.289,
+        735.803,
+        105.67,
+        65.12,
+        36.709,
+        24.382,
+        23.975,
+        22.085,
+        23.314,
+        22.496,
+        22.853,
+        22.163,
+        22.215,
+        20.878,
+        25.863,
+        24.092,
+        19.819,
+        22.074,
+        36.666,
+        29.159,
+        26.608,
+        37.528,
+        38.603,
+        37.976,
+        38.574,
+        33.28,
+        28.819,
+        29.723,
+        25.603,
+        39.04
+      ]
+    },
+    "previewDecoded": {
+      "firstMs": 87.885,
+      "p50Ms": 30.775,
+      "p95Ms": 167.271,
+      "cpuMs": 1946.265,
+      "ms": [
+        87.885,
+        38.188,
+        28.465,
+        30.445,
+        30.395,
+        30.118,
+        31.427,
+        24.052,
+        24.926,
+        24.673,
+        23.842,
+        24.195,
+        25.189,
+        21.352,
+        24.576,
+        35.474,
+        27.669,
+        33.595,
+        41.461,
+        32.505,
+        35.256,
+        45.491,
+        32.219,
+        32.272,
+        568.168,
+        167.271,
+        48.391,
+        30.775,
+        34.48,
+        31.512,
+        30.356
+      ]
+    },
+    "editToDecodedPreview": {
+      "firstMs": 73.553,
+      "p50Ms": 72.936,
+      "p95Ms": 118.813,
+      "cpuMs": 3746.015,
+      "ms": [
+        73.553,
+        73.806,
+        102.43,
+        86.317,
+        71.312,
+        70.385,
+        57.431,
+        57.281,
+        60.358,
+        81.905,
+        77.719,
+        65.226,
+        57.323,
+        71.647,
+        81.552,
+        55.458,
+        65.715,
+        67.568,
+        56.732,
+        601.644,
+        106.747,
+        101.476,
+        118.813,
+        90.972,
+        98.066,
+        95.363,
+        63.69,
+        77.501,
+        73.499,
+        72.936,
+        57.556,
+        52.787
+      ]
+    },
+    "maxRssKiB": 453448
+  },
+  "webgl": {
+    "chromium": "159.0.8154.6",
+    "args": [
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader"
+    ],
+    "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "samples": 4,
+    "compileSubmitMs": [
+      0,
+      0
+    ],
+    "compileThroughLinkStatusMs": [
+      26.5
+    ],
+    "drawAndReadMs": [
+      254.60000000149012,
+      5.299999997019768,
+      4.800000000745058,
+      5.400000002235174,
+      3.7999999970197678,
+      4.200000002980232,
+      4.599999997764826,
+      5.100000001490116,
+      4.599999997764826,
+      4.199999999254942,
+      4.100000001490116
+    ],
+    "center": [
+      80,
+      190,
+      181,
+      255
+    ],
+    "error": 0
+  },
+  "distribution": {
+    "npm": "11.19.1",
+    "packageBytes": 4584579,
+    "extractedBytes": 7559150,
+    "files": 316,
+    "modulesBytes": 2292429
+  },
+  "catalog": {
+    "tokenizer": "js-tiktoken@1.0.21/o200k_base",
+    "instructions": {
+      "bytes": 272,
+      "tokens": 56
+    },
+    "resources": {
+      "bytes": 501,
+      "tokens": 101
+    },
+    "tools": {
+      "bytes": 8773,
+      "tokens": 2308
+    },
+    "perTool": {
+      "riffglass_project": {
+        "bytes": 309,
+        "tokens": 66
+      },
+      "riffglass_reference": {
+        "bytes": 496,
+        "tokens": 128
+      },
+      "riffglass_source_read": {
+        "bytes": 634,
+        "tokens": 167
+      },
+      "riffglass_check": {
+        "bytes": 391,
+        "tokens": 98
+      },
+      "riffglass_patch_preview": {
+        "bytes": 904,
+        "tokens": 252
+      },
+      "riffglass_fixes": {
+        "bytes": 452,
+        "tokens": 108
+      },
+      "riffglass_control_preview": {
+        "bytes": 786,
+        "tokens": 215
+      },
+      "riffglass_preview_frame": {
+        "bytes": 702,
+        "tokens": 183
+      },
+      "riffglass_initialize": {
+        "bytes": 374,
+        "tokens": 86
+      },
+      "riffglass_patch_apply": {
+        "bytes": 877,
+        "tokens": 243
+      },
+      "riffglass_control_apply": {
+        "bytes": 652,
+        "tokens": 180
+      },
+      "riffglass_job_start": {
+        "bytes": 1452,
+        "tokens": 398
+      },
+      "riffglass_job_wait": {
+        "bytes": 434,
+        "tokens": 110
+      },
+      "riffglass_job_cancel": {
+        "bytes": 295,
+        "tokens": 72
+      }
+    }
+  },
+  "replay": {
+    "requests": 21,
+    "schema": 49644,
+    "history": 53939,
+    "generated": 1764,
+    "lastAnswerInput": 6916,
+    "tokens": 112263
+  }
+}
