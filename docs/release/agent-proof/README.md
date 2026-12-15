@@ -288,4 +288,6 @@ JS
 node benchmarks/authoring/study-summary.mjs --verify "$OUT-holdout/results.json"
 ```
 
+[Frozen reference results](fixed/README.md) include the source, GLB, film and 15 sampled images from the three successful development prompts. All eight unseen simple prompts failed during parsing. The two paint edits were blocked. Treat this version of the held-out prompts as regression data after the first exposure.
+
 The [summary](../../../benchmarks/authoring/study-summary.mjs) verifies the saved schedule and counters. `--verify` also compares the local manifest, journals, prompt and grammar, source, GLB and film digests. A report shared without the private run directory supports recounting, not that second check.

@@ -1,0 +1,626 @@
+{
+  "schema": "riffglass.study/1",
+  "revision": "96eb152ee1257913542ef200b6f427f44bb42815",
+  "suite": "holdout",
+  "reference": true,
+  "protocol": {
+    "id": "riffglass-fixed-inventory/1",
+    "metadata": {
+      "control": "fixed inventory",
+      "treatment": "same inventory plus suggested layout and acceptance shortcut",
+      "fallback": "proportions",
+      "edit": "single swatch",
+      "reference": "literal draft and unambiguous color changes"
+    },
+    "arms": [],
+    "functionSha256": "35d0aea10bb48385a32fe4504ef4e7ba33df0b72e0c46f7113a3a5ccc4e513af"
+  },
+  "files": {
+    "benchmarks/authoring/briefs.json": "72124b49a4c80258ffe66341fac7166ad25679cfdc781fc63d892ac86f53a6c7",
+    "benchmarks/authoring/judge.mjs": "f4b7e8346c33a157cc61af33d781fa1c8e77e5c1228db737c0b7f28233243f87",
+    "benchmarks/authoring/measure-process.mjs": "f4bd74700ef493deb00060ec17cbcc65c612345f9e00a4864901232032e2736b",
+    "benchmarks/authoring/pilot.mjs": "33f63b57f419ba6e67599fd64214b08ad3a122bf460d6f0fd29b0c41df50591e",
+    "benchmarks/authoring/run-study.mjs": "e8796e9960b5a6cfa2149dd5265dad26eb3419c1a6ac2a5bb0387156227a21cd",
+    "benchmarks/authoring/holdout/briefs.json": "120c07b9050d42313dbc9e3bc1305f943db7e772741b26692073df9be36e4b3a",
+    "benchmarks/authoring/holdout/judge.mjs": "549ffd70a679ae4fea92ecb60c31411afc66e161d418b712e12f6ea83e2d0566",
+    "benchmarks/authoring/holdout/geometry.mjs": "138ecf654ba936ab9ec629e9b5098437600c08d55d57e4ca28a0c968f94e6b6b",
+    "benchmarks/authoring/holdout/evidence.mjs": "81e4a1dd90ebbe093c110663b5ab19cab01d35f98d6e3e4b99b8f6513c3c6186",
+    "benchmarks/authoring/grounded.mjs": "f9f984aebf3eafc9edf90b9b0ed25dad7417b3556964df1f8689c723b42d8a74",
+    "benchmarks/authoring/layout.mjs": "9dcfa572afa26867393622733ac3412ad3cf1f5706ade17210eb95785cc55017",
+    "src/brief.mjs": "f1866cfa3cad586a09c5902cfab54bc13ecb8013fb9b348aae8d5df4b7cfb228",
+    "src/model-plan.mjs": "001bc92322f7f01879ad7b3de48437eccf9ac278d794f907f2b3beede65ab77e"
+  },
+  "model": null,
+  "versions": {
+    "node": "v24.22.3",
+    "riffglass": "0.1.0",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "three": "0.187.0",
+    "validator": "2.0.0-dev.3.10",
+    "lockSha256": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+  },
+  "limits": {
+    "pilot": [
+      "buoy",
+      "stool",
+      "signal"
+    ],
+    "seeds": [
+      17,
+      43,
+      83
+    ],
+    "temperature": 0.25,
+    "topK": 40,
+    "topP": 0.95,
+    "attempts": 2,
+    "inputTokensPerAttempt": 6000,
+    "outputTokensPerAttempt": 1200,
+    "context": 8192,
+    "secondsPerAttempt": 900,
+    "checkSeconds": 90,
+    "checkerHeapMiB": 512,
+    "sourceBytes": 16384,
+    "maxParts": 24,
+    "triangles": 20000,
+    "size": "320x180",
+    "shots": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      0.975
+    ]
+  },
+  "renderer": {
+    "name": "software",
+    "spatial": 1,
+    "temporal": 1,
+    "workers": 1,
+    "size": "320x180"
+  },
+  "schedule": [
+    {
+      "task": "h1a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h1b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h2a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h2b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h3a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h3b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h4a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h4b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h2e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "h3e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "x1",
+      "track": "open",
+      "mode": "reference",
+      "seed": 17
+    },
+    {
+      "task": "x2",
+      "track": "open",
+      "mode": "reference",
+      "seed": 17
+    }
+  ],
+  "humanRepairs": 0,
+  "liveVision": false,
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "availableCPUs": 1,
+    "ram": 18882637824,
+    "load": "Shared Linux CPU host. Deterministic reference on CPU4. An independent model job and film workers share a four-core quota."
+  },
+  "sessions": [
+    {
+      "started": 1797340367029,
+      "machine": {
+        "platform": "linux",
+        "release": "6.18.64",
+        "arch": "x64",
+        "cpu": "AMD EPYC 7763 64-Core Processor",
+        "availableCPUs": 1,
+        "ram": 18882637824,
+        "load": "Shared Linux CPU host. Deterministic reference on CPU4. An independent model job and film workers share a four-core quota."
+      },
+      "resume": false,
+      "elapsedMs": 23
+    }
+  ],
+  "cases": [
+    {
+      "task": "h1a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give one unambiguous count for the repeated pieces."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give one unambiguous count for the repeated pieces."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give one unambiguous count for the repeated pieces."
+            }
+          },
+          "lowerMs": 3,
+          "preflightMs": 3,
+          "elapsedMs": 3,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "e0a7ce62de84449b42dfa4c3b979fcdae4a464d023da94dd0a9011f1a2e1323f",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h1b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give one unambiguous count for the repeated pieces."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give one unambiguous count for the repeated pieces."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give one unambiguous count for the repeated pieces."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "7e88b78fbb82aef2f110f4205c7e9bf04f6f3600ff361a79c480a8229e312bad",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h2a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give one unambiguous count for the repeated pieces."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give one unambiguous count for the repeated pieces."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give one unambiguous count for the repeated pieces."
+            }
+          },
+          "lowerMs": 3,
+          "preflightMs": 3,
+          "elapsedMs": 3,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "e0a7ce62de84449b42dfa4c3b979fcdae4a464d023da94dd0a9011f1a2e1323f",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h2b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give this part an unambiguous #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give this part an unambiguous #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give this part an unambiguous #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "353c52233a672200fc84037a40e6c6a324014657e2fcc80e80782b95c7c1ddce",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h3a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give this part an unambiguous #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give this part an unambiguous #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give this part an unambiguous #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "c753056b7ef7764f15f74baa07a8dddcf0a06b0ebf7bd9e23a4161e8f8af8372",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h3b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give this part an unambiguous #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give this part an unambiguous #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give this part an unambiguous #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 1,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "353c52233a672200fc84037a40e6c6a324014657e2fcc80e80782b95c7c1ddce",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h4a",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "primary",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give this part an unambiguous #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give this part an unambiguous #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give this part an unambiguous #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "c753056b7ef7764f15f74baa07a8dddcf0a06b0ebf7bd9e23a4161e8f8af8372",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h4b",
+      "track": "simple",
+      "mode": "reference",
+      "seed": 17,
+      "variant": "alternate",
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Give one unambiguous count for the repeated pieces."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Give one unambiguous count for the repeated pieces."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Give one unambiguous count for the repeated pieces."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 0,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "7e88b78fbb82aef2f110f4205c7e9bf04f6f3600ff361a79c480a8229e312bad",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "h2e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17,
+      "parent": "h2a",
+      "attempts": [],
+      "status": "blocked",
+      "reason": "No accepted parent in this method and seed."
+    },
+    {
+      "task": "h3e",
+      "track": "revisions",
+      "mode": "reference",
+      "seed": 17,
+      "parent": "h3a",
+      "attempts": [],
+      "status": "blocked",
+      "reason": "No accepted parent in this method and seed."
+    },
+    {
+      "task": "x1",
+      "track": "open",
+      "mode": "reference",
+      "seed": 17,
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Name at least one primitive and its #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Name at least one primitive and its #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Name at least one primitive and its #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 1,
+          "elapsedMs": 1,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "56bd1789e161b5a7a411e6c47311ec6137354f50e2326e7ac6dc7abf8c92b8c1",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    {
+      "task": "x2",
+      "track": "open",
+      "mode": "reference",
+      "seed": 17,
+      "attempts": [
+        {
+          "seed": 17,
+          "calls": 0,
+          "text": "",
+          "input": 0,
+          "output": 0,
+          "stop": "reference",
+          "inferenceMs": 0,
+          "generationMs": 0,
+          "metadata": {
+            "reason": "Name at least one primitive and its #RRGGBB swatch."
+          },
+          "plan": null,
+          "check": {
+            "passed": false,
+            "errors": [
+              "Name at least one primitive and its #RRGGBB swatch."
+            ],
+            "failure": {
+              "stage": "lower",
+              "reason": "Name at least one primitive and its #RRGGBB swatch."
+            }
+          },
+          "lowerMs": 0,
+          "preflightMs": 0,
+          "elapsedMs": 0,
+          "evidence": {
+            "generation.json": "9017ab76642a885d9cc9fa43d7c8f7bb7c262398722ab0f993e90d74dfa2b589",
+            "proposal.json": "56bd1789e161b5a7a411e6c47311ec6137354f50e2326e7ac6dc7abf8c92b8c1",
+            "response.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ],
+      "status": "failed"
+    }
+  ],
+  "complete": true,
+  "elapsedMs": 23
+}
