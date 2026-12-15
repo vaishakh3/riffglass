@@ -217,6 +217,8 @@ Run `node benchmarks/authoring/repairs.mjs` for current results or pass the path
 
 ### Explaining the first error
 
+A [paired pilot with two local models](call-trials/) ran six one-line repairs with and without a compiler note. Correct repairs rose from 0 to 2 with 1.5B and from 1 to 5 with 7B. Adding the notes cost 164 input tokens per model across the six requests. Both models still put parameter types in a call. These short exercises are separate from the earlier scripts below.
+
 The [argument and scene check](../../../benchmarks/authoring/argument-guidance.mjs) replays nine first replies from the original [direct pilot](pilot-1.json). Every retry repeated the same bytes. The truncated reply still counts. We removed only complete Markdown fences. These failures were known during development.
 
 | Compiler outcome | [Before](guidance-before.json) | [After](guidance-after.json) |
