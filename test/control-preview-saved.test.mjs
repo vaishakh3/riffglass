@@ -77,6 +77,14 @@ test('one project entry matches the target, dimensions and ordered views, with a
   assert.equal(run(large).draws, 12);
 });
 
+test('two MiB of raw tiles leave no room for the saved PNG and report', t => {
+  const { run } = setup(t);
+  const views = ['front', 'quarter', 'right', 'back', 'left', 'high', 'low', 'rear'];
+  const full = { compare: true, size: '256x256', views };
+  assert.equal(run(full).draws, 16);
+  assert.equal(run(full).draws, 16);
+});
+
 test('proxy, accessor, subclass and callback options stay on the two-sheet path', t => {
   const { run } = setup(t);
   assert.equal(run().draws, 2);
