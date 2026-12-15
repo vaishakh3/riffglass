@@ -91,3 +91,21 @@ test('local pilot evidence accounts for every failed attempt, including repeated
   raw.cases.shift();
   assert.throws(() => pilotSummary(raw));
 });
+
+test('visibility audit includes all evaluated plans and distinguishes asset, motion and image evidence', () => {
+  const file = read('docs/release/agent-proof/pilot-1.json');
+  const data = JSON.parse(read('docs/release/agent-proof/pilot-1-visibility.json'));
+  assert.equal(data.input, hash(file));
+  const plans = JSON.parse(file).cases.filter(c => c.mode === 'plan');
+  assert.equal(data.rows.length, plans.flatMap(c => c.attempts).length);
+  assert.equal(data.sampled, plans.flatMap(c => c.attempts.flatMap(a => a.check.samples ?? [])).length);
+  assert.deepEqual(data.totals.plan, { final: 9, inspected: 9, parts: 29, frontMisses: 2,
+    sixViewMisses: 0, filmMisses: 1, staticImages: 1, framesFlagged: 0 });
+  const buoy = data.rows.find(r => r.final && r.task === 'buoy' && r.seed === 83);
+  assert.deepEqual(buoy.filmMisses, ['product3']);
+  assert.deepEqual([buoy.subjectPoses, buoy.cameraStates, buoy.distinctImages], [5, 1, 1]);
+  for (const [name, key] of [['float', 'modelSheet'], ['turn', 'filmSheet']]) {
+    const png = readFileSync(new URL(`../docs/release/agent-proof/pilot-1-${name}.png`, import.meta.url));
+    assert.equal(hash(png), buoy[key]);
+  }
+});

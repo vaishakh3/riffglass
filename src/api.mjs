@@ -4,6 +4,7 @@ import { framePng, graphics, meshBuffers, mixWav, png } from './artifacts.mjs';
 import { motionForGlb, stageForGlb } from './scene-glb.mjs';
 import { copyrightLine } from './credits.mjs';
 import { plateExr } from './film-plate.mjs';
+import { inspectTarget } from './inspection.mjs';
 import { framing } from './framing.mjs';
 import { frameExposure, pictureQuality, sampledFrame } from './render-quality.mjs';
 import { compile } from './compiler.mjs';
@@ -38,6 +39,7 @@ export function openProject(directory) {
     root: project.root,
     name: project.manifest.name ?? null,
     targets: () => [...project.program.exports.values()].map(({ name, type, path }) => ({ name, kind: kinds[type] ?? type, path })),
+    inspect(name, options) { return inspectTarget(project, item(name), options); },
     // The finished model of a model target, as triangles grouped by surface, in meters with +y up.
     mesh(name) {
       const target = item(name);

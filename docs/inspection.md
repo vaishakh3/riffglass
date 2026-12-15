@@ -1,0 +1,61 @@
+# Inspect a model or film
+
+Send a contact sheet and a short question to a visual reviewer. For example, ask which features of the radio establish its scale, whether the handle meets the cabinet, and what breaks the silhouette in profile. Keep the measurements alongside the PNG so a reviewer can name the view, frame and part to change.
+
+![Radio in front, three-quarter, right, back, left and high views](examples/radio-views.png)
+
+## Six angles in one call
+
+From a checkout with dependencies installed, make a new project and inspect the [radio](examples/radio.json).
+
+```sh
+node bin/riffglass.mjs init radio --template asset
+node bin/riffglass.mjs compose docs/examples/radio.json > radio/main.rg
+node bin/riffglass.mjs inspect Model --project radio --json
+node bin/riffglass.mjs inspect Film --project radio --subject product --frames 0,12,24,36,46
+```
+
+The first sheet is `radio/build/_inspection/Model.png`. Use `--out build/_inspection/review.png` to give it another name. Each label sits below the actual picture. A warm label marks a tile with flags. The radio has 9,096 triangles. The front grid found 16 of its 24 named parts. The six views found all 24, including the socket and rear vents.
+
+- Mesh defaults to 240×240 per view, with a fitted camera and studio light. Use `--views front,quarter,right,back,left,high,low,rear` for all eight. Front looks from positive Z and right from positive X. Angles are relative to the exported model.
+- `parts` lists unique named groups or generated piece numbers. `partIndices` and `unsampledParts` use zero-based indices into that order. The first 128 labels, first 64 hits per tile and first 64 misses are listed. A corresponding `Total` field indicates truncation.
+- A part can be visible on the asset and missing from every film sample. A miss can indicate a thin feature, an occluder, clipping or an enclosed solid. Zoom in or use more angles before deciding.
+
+## Find a moment
+
+Run the [Aphelion capture](examples/aphelion/README.md) first. From the same project directory, inspect all six contacts, then isolate the last shot that contains a contact.
+
+```sh
+node ../../../bin/riffglass.mjs inspect Eclipse --subject moon --event-fraction fraction --frames 66,108,150,189,225,264 --json
+node ../../../bin/riffglass.mjs inspect Eclipse --subject moon --shot eclipse --event-fraction fraction --count 4 --out build/_inspection/finish.png
+node ../../../bin/riffglass.mjs framing Eclipse --subject moon --margin 0.02 --shot eclipse
+node ../../../bin/riffglass.mjs render Eclipse --shot eclipse --preset proxy
+```
+
+![Eclipse at three ball contacts and three banks](examples/aphelion/contacts.png)
+
+The last ball contact is frame 264. The tick's end lands at 271 because of slow motion. `--event-fraction fraction` uses the event's own numeric `fraction` field in [0,1] on the same clock as `timeAt`. Supply the actual field name. A missing field or omitted option selects the tick end. Markers follow the clip's trim and speed and use the first picture at or after the event. If multiple events land on one frame the report shows the first.
+
+- Video defaults to six 256×144 tiles. Specify 2–8 via `--count` or request 1–8 distinct absolute zero-based indices in any order via `--frames`. `--shot` restricts either form to that shot. The reported range excludes its end.
+- Automatic selection starts with both ends. When space allows, it includes event, transition and animation landmarks and reserves space for visual change. Up to 16 thumbnails guide the remaining choices by mean absolute RGBA difference from the closest selection. Ties prefer the largest time gap. `reasons` lists the landmarks at each picture. `markerLimit` means a scan stopped after 4,096 entries. A sample can miss a cut, a brief flash or an entire action. Check important frames explicitly.
+- The displayed pictures match individual software `layout` previews at the tile size. The change detector alone caps directional shadow maps at 256 pixels per side and reports `probeShadowLimit` if used. Exact selections render zero probes. Layout omits lens sampling and path tracing and can substitute work lighting. Use an authored preview to judge the final materials and light.
+- Supply `--subject product` with the actual scene object ID to track pose, coverage, blockers, margin and named part sightings. `--margin 0.05` asks for a five percent inset. `cameraStates` and `subjectPoses` count sampled camera and rigid transform states rounded to six decimals. `distinctImages` counts different unlabelled RGBA pictures. None alone proves motion, timing, articulation or continuity.
+- A pinhole ray grid tests the nearest triangle as opaque, including glass. Assets use 89×89 rays. Films use 65×37 or its portrait transpose. Composite pictures include the layers, but geometry facts apply only to the base. Cards and other non-3D frames report `no-camera`. Check the [full framing report](render-quality.md#check-the-framing) and decode the [delivered film](javascript-api.md#render-and-verify-a-film) before accepting the edit.
+
+## Use with a model
+
+```js
+import { openProject } from 'riffglass';
+const project = openProject('radio');
+const { png, report } = project.inspect('Film', {
+  subject: 'product', frames: [0, 12, 24, 36, 46], size: '256x144'
+});
+```
+
+The JavaScript API returns PNG bytes in memory. For [MCP](mcp.md), send `riffglass_inspect` the same fields plus `target` and optionally the `fingerprint` from `riffglass_check`. Both server profiles return an image block and structured data. Forward the image to a vision-capable model. A text-only client can use flags and measurements, then route the PNG to a reviewer. No model service is called by Riffglass. Keep the original brief and desired changes separate from tool output.
+
+1. Compare proportions, framing, continuity and occlusion to the brief. Record the relevant frame numbers or angles.
+2. Read only the affected declaration. Try a checked control edit or patch, inspect its draft frame, then apply it with the same source revision.
+3. Repeat the same explicit views or frames on the new fingerprint. Verify that the defect is fixed and unaffected areas remain intact. Use `render --frame` or `render --shot` before the full export.
+
+Tile dimensions must be even and between 64 and 320. Sheets allow up to 400,000 triangles per sampled scene and 1,000,000 PNG bytes. MCP runs one inspection at a time per server in a cancellable worker with a 45-second timeout and a 512 MiB V8 old-generation limit. This limit does not bound all process memory. For `RG410`, try a single exact frame, fewer angles or a simpler model. For `RG426`, refresh the target fingerprint. Read-only inspection does not write to the project over MCP.

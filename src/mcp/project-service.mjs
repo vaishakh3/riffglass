@@ -14,6 +14,7 @@ import { audioRate } from '../media-format.mjs';
 import { migrateSave } from '../save-migration.mjs';
 import { applyControlPatch, controlPatch } from '../control-value.mjs';
 import { cameraCurve } from './camera.mjs';
+import { inspectTarget } from '../inspection.mjs';
 import { previewScene } from '../film-preview.mjs';
 import { fileMetadata } from '../file-metadata.mjs';
 import { estimateRender, prepareRender } from '../jobs.mjs';
@@ -426,6 +427,11 @@ export function projectService(directory) {
     } };
   }
 
+  function inspection({ target, fingerprint, ...options }) {
+    const { project, item, plan } = findTarget(target, fingerprint);
+    return inspectTarget(project, item, options, plan);
+  }
+
   function targetPicture(target, width, height) {
     return renderPicture(findTarget(target), width, height);
   }
@@ -583,7 +589,7 @@ export function projectService(directory) {
     }, bytes: picture?.bytes };
   }
 
-  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
+  return { root, describe, source, readManifest, fixes, traceGame, tracePicture, inputScripts, inspect, inspection, hierarchy, motion, camera, frame, renderEstimate, subtitles, targetPicture, waveform, audioMeter, audioPreview, edit, editControl,
     patch, readSection: args => readSection(source(args.path), args),
     previewSave(target, path) { return migrateSave(load(), target, path); },
   };

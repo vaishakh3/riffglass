@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -169,6 +170,33 @@ test('previews checked edits without writes and rejects stale or invalid replace
     }
   } finally {
     await close();
+  }
+});
+
+test('read-only MCP can return a revision-pinned multi-angle PNG with geometry measurements', async t => {
+  const directory = workspace(t, 'asset'), target = 'CreekCrossing';
+  for (const args of [[], ['--authoring']]) {
+    const { call, success, close } = await connect(modern, directory, ...args);
+    try {
+      const { fingerprint } = await success('check', { target });
+      const views = ['quarter', 'right', 'back'];
+      const request = { target, fingerprint, views, size: '144x96' };
+      const response = await call('inspect', request);
+      assert.equal(response.structuredContent.ok, true, response.content[0].text);
+      const data = response.structuredContent.data;
+      assert.equal(data.fingerprint, fingerprint);
+      assert.deepEqual(data.tiles.map(t => t.view), views);
+      assert.ok(data.triangles > 0 && data.distinctImages > 1);
+      const image = response.content.find(it => it.type === 'image');
+      assert.equal(image.mimeType, 'image/png');
+      const bytes = Buffer.from(image.data, 'base64');
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), data.sha256);
+      assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [data.width, data.height]);
+      const stale = await call('inspect', { ...request, fingerprint: '0'.repeat(64) });
+      assert.equal(stale.structuredContent.diagnostics[0].code, 'RG426');
+      assert.ok(!stale.content.some(it => it.type === 'image'));
+      assert.equal(existsSync(join(directory, 'build')), false);
+    } finally { await close(); }
   }
 });
 

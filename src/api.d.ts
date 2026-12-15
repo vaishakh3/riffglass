@@ -275,10 +275,55 @@ export interface Film {
   /** Supply finished pictures for the same resumable timeline, sound mix and MP4 delivery. */
   deliverWith(options: CustomRenderOptions): Promise<CustomDelivery>;
 }
+export type InspectionAngle = 'front' | 'quarter' | 'right' | 'back' | 'left' | 'high' | 'low' | 'rear';
+export interface InspectionOptions {
+  /** Tile dimensions WIDTHxHEIGHT. Both sides even, 64–320. */
+  size?: string;
+  /** Mesh views. Choose up to eight distinct directions. */
+  views?: readonly InspectionAngle[];
+  /** Absolute zero-based film frames. Preserves order. */
+  frames?: readonly number[];
+  /** Auto-select 2–8 tiles. Mutually exclusive with frames. */
+  count?: number;
+  shot?: string;
+  subject?: string;
+  /** Optional event field indicating contact time within the recorded tick, from 0 to 1. */
+  eventFraction?: string;
+  margin?: number;
+}
+export interface InspectionTile {
+  /** Top left of the unlabelled image within the PNG, in pixels. */
+  x: number; y: number; kind: string; flags: FramingFlag[];
+  view?: InspectionAngle; partIndices?: number[]; partIndicesTotal?: number; coverage?: number;
+  frame?: number; time?: string; shot?: string; reasons?: string[]; change?: number;
+  event?: { id: string; tick: number; fraction?: number }; composite?: boolean;
+  camera?: { mode: string; eye: Vector3; target: Vector3; size: number; roll?: number; shift?: number[] };
+  objectCount?: number; visible?: string[]; visibleTotal?: number; unsampled?: string[]; unsampledTotal?: number;
+  pose?: { position: Vector3; yaw: number; scale: number; spin?: number[] };
+  subject?: FramingSample['subject'] & { blockersTotal?: number };
+}
+export interface InspectionReport {
+  target: string; type: 'Mesh' | 'Video'; fingerprint: string; sha256: string;
+  quality: 'layout' | 'studio';
+  width: number; height: number; columns: number; tile: { width: number; height: number };
+  grid: [number, number]; tiles: InspectionTile[]; distinctImages: number; flagged: number;
+  bounds?: [number, number][]; pieces?: number; triangles?: number; parts?: string[]; partsTotal?: number;
+  unsampledParts?: number[]; unsampledPartsTotal?: number;
+  frames?: number; fps?: string; duration?: string; range?: [number, number];
+  cuts?: number; eventFrames?: number; eventFraction?: string; keyFrames?: number; probes?: number; probeShadowLimit?: number; markerLimit?: number;
+  subject?: string; margin?: number;
+  visibleKeys?: string[]; visibleKeysTotal?: number; unsampledKeys?: string[]; unsampledKeysTotal?: number;
+  /** Number of distinct base camera and rigid subject transforms across sampled tiles. */
+  cameraStates?: number; subjectPoses?: number;
+}
+export interface Inspection { png: Uint8Array; report: InspectionReport }
+
 export interface Project {
   root: string;
   name: string | null;
   targets(): Target[];
+  /** In-memory labelled contact sheet of a model or film. No file operations on output. */
+  inspect(name: string, options?: InspectionOptions): Inspection;
   mesh(name: string): Mesh;
   film(name: string): Film;
   /** A game written with a step rule (a grid or stage game). A rally game throws RG404. */

@@ -30,6 +30,7 @@ Usage: riffglass <command> [target] [options]
   trace <game>           Play an --input script and print each tick's state changes, events and step time
   migrate               Upgrade the manifest, lock and source to this toolchain; preview with --dry-run
   migrate-save <game> <path>  Preview a portable save upgrade or write a new save with --out
+  inspect <target>       Inspect mesh angles or selected video frames as one PNG with geometry checks
   framing <video>        Find camera obstructions and measure subject visibility
   render <video>         Render PNG frames, a WAV master and an MP4
   verify-film <manifest> Check the files, picture timestamps and decoded AAC of an MP4 delivery
@@ -54,23 +55,26 @@ Options:
   --json                 Print machine-readable results or diagnostics
   --dry-run              Print what migrate would change, as a diff, without writing
   --check                Check formatting, render settings, framing or credits without writes
-  --out <path>          Set a capture alias (default takes/final.take), a new .rgsave output or a doctor report
+  --out <path>           Capture alias, new .rgsave, build/_inspection/name.png or doctor report
   --ticks <number>       Limit a scripted capture
   --compact              Store a 3D game's take with shared poses and lossless asset compression
   --input <path>         Use a project-relative JSON input script for capture or trace (optional for a rally game)
   --first <number>       Set the first image number for ingest-sequence (default 0)
-  --count <number>       Set the number of images to import
+  --count <number>       Number of images to import or automatic inspection tiles (2–8)
+  --frames <indices>     Inspect these absolute film frames in order, such as 0,12,24
+  --event-fraction <key> Use this inspection event field as time within a tick, from 0 to 1
+  --views <angles>       Inspect these mesh views, such as front,quarter,right,back
   --rate <fps>           Set the exact sequence rate, such as 24 or 30000/1001
   --frame <index>        Sample one zero-based video frame
   --range <start:end>    Sample a half-open frame range as PNG; for trace, print ticks start to end, counted from 1
-  --shot <name>          Deliver one named shot as its own MP4 and WAV
+  --shot <name>          Inspect one named shot or deliver its own MP4 and WAV
   --portrait             Use the portrait preset and output suffix
   --size <WxH>           Override the even-numbered output dimensions
   --preset <name>        Select proxy, 1080p, or 4k dimensions
   --spatial <1|2>        Use a supersampling grid per axis
   --temporal <1–32>      Take multiple shutter samples per frame
   --shutter <degrees>    Set the fallback exposure angle, 1–360 (default 180 with temporal sampling)
-  --subject <id>         Check this object's silhouette in framing
+  --subject <id>         Check this object in framing or film inspection
   --margin <fraction>    Check the entire subject against the frame edges (0 to less than 0.5)
   --clearance <metres>   Flag geometry closer than this camera depth (default 0.25)
   --stride <frames>      Sample every Nth frame in framing (default 1)
@@ -139,7 +143,7 @@ try {
       'png-only': { type: 'boolean' }, renderer: { type: 'string' }, chrome: { type: 'string' },
       'audio-only': { type: 'boolean' }, stems: { type: 'boolean' }, loudness: { type: 'string' },
       profile: { type: 'string' }, runtime: { type: 'string' }, offline: { type: 'boolean' },
-      first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
+      frames: { type: 'string' }, views: { type: 'string' }, 'event-fraction': { type: 'string' }, first: { type: 'string' }, count: { type: 'string' }, rate: { type: 'string' },
       authoring: { type: 'boolean' }, 'allow-write': { type: 'boolean' }, 'allow-jobs': { type: 'boolean' }, 'allow-gpu': { type: 'boolean' },
       template: { type: 'string' }, offset: { type: 'string' }, 'dry-run': { type: 'boolean' },
       subject: { type: 'string' }, margin: { type: 'string' }, clearance: { type: 'string' }, stride: { type: 'string' },
@@ -151,7 +155,7 @@ try {
   });
   structured = values.json;
   const [command, name, path] = positionals;
-  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
+  const arity = { compose: [1, 1], reference: [0, 1], init: [0, 1], check: [0, 1], fmt: [0, 1], build: [0, 1], play: [1, 1], package: [1, 1], capture: [1, 1], replay: [2, 2], trace: [1, 1], migrate: [0, 0], 'migrate-save': [2, 2], render: [1, 1], inspect: [1, 1], framing: [1, 1], 'render-batch': [1, 1], 'verify-film': [1, 1], ingest: [1, 1], 'ingest-sequence': [1, 1], 'ingest-font': [1, 1], 'ingest-subtitles': [1, 1], 'export-subtitles': [1, 1], bundle: [0, 0], deps: [0, 0], credits: [0, 0], demo: [0, 0], mcp: [0, 0], lsp: [0, 0], studio: [0, 0], doctor: [0, 0] };
   const settings = {
     glb: values.glb, exr: values.exr, passes: values.passes, frame: values.frame, range: values.range, shot: values.shot, portrait: values.portrait, size: values.size, pngOnly: values['png-only'],
     chrome: values.chrome, audioOnly: values['audio-only'], stems: values.stems, renderer: values.renderer, preset: values.preset,
@@ -170,8 +174,8 @@ try {
     if (values.compact && command !== 'capture') throw new Diagnostic('RG000', '--compact is only available for capture.');
     for (const option of ['out', 'ticks', 'input', 'frame', 'range', 'shot', 'portrait', 'size', 'preset', 'spatial', 'temporal', 'shutter', 'glb', 'exr', 'passes', 'png-only', 'audio-only', 'stems', 'loudness', 'renderer', 'chrome']) {
       if (values[option] === undefined) continue;
-      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
-        command === 'render' || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
+      const supported = ['out', 'ticks', 'input'].includes(option) ? command === 'capture' || (['migrate-save', 'doctor', 'inspect'].includes(command) && option === 'out') || (command === 'trace' && option === 'input') :
+        command === 'render' || (command === 'inspect' && ['shot', 'size'].includes(option)) || (command === 'framing' && ['frame', 'range', 'shot', 'portrait', 'size', 'preset'].includes(option)) ||
         (command === 'trace' && option === 'range') || (command === 'render-batch' && ['renderer', 'chrome'].includes(option)) ||
         (command === 'demo' && ['size', 'png-only'].includes(option)) || ((localHost || command === 'doctor') && option === 'chrome');
       if (!supported) throw new Diagnostic('RG000', `--${option} is unavailable for ${command}.`);
@@ -187,7 +191,11 @@ try {
       throw new Diagnostic('RG000', '--port is available for studio and mcp --transport http and accepts 0–65535.');
     }
     if (command !== 'init' && values.template !== undefined) throw new Diagnostic('RG000', '--template is only available for init.');
+    if ((values.frames !== undefined || values.views !== undefined || values['event-fraction'] !== undefined) && command !== 'inspect') {
+      throw new Diagnostic('RG000', '--frames, --views and --event-fraction are only available for inspect.');
+    }
     for (const option of ['subject', 'clearance', 'stride', 'margin']) {
+      if (command === 'inspect' && ['subject', 'margin'].includes(option)) continue;
       if (command !== 'framing' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for framing.`);
     }
     if (!['fmt', 'render', 'render-batch', 'framing', 'credits'].includes(command) && values.check !== undefined) {
@@ -197,6 +205,7 @@ try {
       if (command !== 'package' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for package.`);
     }
     for (const option of ['first', 'count', 'rate']) {
+      if (command === 'inspect' && option === 'count') continue;
       if (command !== 'ingest-sequence' && values[option] !== undefined) throw new Diagnostic('RG000', `--${option} is only available for ingest-sequence.`);
     }
     if (command === 'ingest-sequence' && (!/^\d{1,5}$/.test(values.count ?? '') || !values.rate ||
@@ -411,6 +420,25 @@ try {
             ...result.stateChanges.map(({ field, before, after }) =>
               `${field}  ${JSON.stringify(before) ?? '(absent)'} → ${JSON.stringify(after) ?? '(absent)'}`),
           ].join('\n'));
+          break;
+        }
+        case 'inspect': {
+          const { inspectTarget } = await import('../src/inspection.mjs');
+          const { frames, views, count, subject, shot, size, margin } = values;
+          if (frames !== undefined && !/^\d{1,6}(,\d{1,6}){0,7}$/.test(frames)) {
+            throw new Diagnostic('RG000', 'Use --frames with 1 to 8 comma-separated frame indices.');
+          }
+          if (count !== undefined && !/^[2-8]$/.test(count)) throw new Diagnostic('RG000', 'Use --count from 2 to 8.');
+          if (margin !== undefined && !/^(?:\d+\.?\d*|\.\d+)$/.test(margin)) throw new Diagnostic('RG000', 'Use a fractional --margin.');
+          const output = values.out ?? `build/_inspection/${name}.png`;
+          if (!/^build\/_inspection\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png$/.test(output)) throw new Diagnostic('RG401', 'Choose a project-relative build/_inspection/name.png output.');
+          const opts = Object.fromEntries(Object.entries({
+            size, subject, shot, eventFraction: values['event-fraction'], frames: frames?.split(',').map(Number), views: views?.split(','),
+            count: count === undefined ? undefined : Number(count), margin: margin === undefined ? undefined : Number(margin),
+          }).filter(([, v]) => v !== undefined));
+          const { png, report: data } = inspectTarget(project, project.target(name), opts);
+          project.write(output, png);
+          report({ ...data, output }, `${output} · ${data.tiles.length} tiles · ${data.distinctImages} distinct · ${data.flagged} flagged`);
           break;
         }
         case 'framing': {

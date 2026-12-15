@@ -121,6 +121,9 @@ test('protects a loopback HTTP endpoint and serves both MCP protocol eras read-o
     assert.equal(escape.structuredContent.diagnostics[0].code, 'RG401');
     assert.deepEqual(readFileSync(input), legacySave);
     const { controls: [knob], fingerprint } = await success('check', { target: 'SignalBroadcast' });
+    const sheet = await call('inspect', { target: 'SignalBroadcast', frames: [120], size: '128x72', fingerprint });
+    assert.equal(sheet.structuredContent.data.tiles[0].frame, 120);
+    assert.equal(sheet.content[1].mimeType, 'image/png');
     const proposed = { target: 'SignalBroadcast', id: knob.id, expectedSha256: knob.sha256, value: 6.4, fingerprint };
     const preview = await call('control_preview', { ...proposed, frame: 120 });
     assert.equal(preview.structuredContent.data.patch.after, '6.4m');

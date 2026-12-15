@@ -7,6 +7,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 import { Diagnostic } from '../diagnostic.mjs';
 import { hash, version } from '../project.mjs';
+import { inspectionWorker } from './inspection-worker.mjs';
 import { projectService } from './project-service.mjs';
 import { authoringInstructions, authoringTools, briefCheck, briefControl, briefJob, briefProject } from './authoring.mjs';
 import { artifactLimit, projectJobs } from './jobs.mjs';
@@ -16,7 +17,7 @@ import { saveExtension } from '../save-migration.mjs';
 import { preflightBatch } from '../batch.mjs';
 import {
   authoringJobInput, audioMeterInput, batchInput, batchSource, controlInput, controlPreviewInput, editInput, estimateInput, jobId, jobInput, listInput, cameraInput, filmPreviewInput, patchInput, sectionInput, targetInput, targetName,
-  waveformInput,
+  inspectionInput, waveformInput,
 } from '../workspace-input.mjs';
 
 const position = z.object({ file: z.string(), line: z.number().int(), column: z.number().int(), length: z.number().int() });
@@ -71,7 +72,7 @@ function register(server, name, description, inputSchema, annotations, handler) 
 }
 
 // The reference as sections, one per heading, from the documents shipped with the toolchain.
-const referenceFiles = ['language', 'scenes', 'collision', 'formats', 'media', 'compositing', 'typography', 'subtitles', 'audio-mix', 'render-quality', 'batch', 'packages'];
+const referenceFiles = ['language', 'scenes', 'collision', 'formats', 'media', 'compositing', 'typography', 'subtitles', 'audio-mix', 'render-quality', 'inspection', 'batch', 'packages'];
 let sections;
 function referenceSections() {
   if (sections) return sections;
@@ -132,6 +133,7 @@ function lookUp(query, offset = 0, example) {
 
 export function createAgent(directory, { allowWrite = false, allowJobs = false, allowGPU = false, chrome, authoring = false } = {}) {
   const project = projectService(directory);
+  const sheets = inspectionWorker(project.root);
   const jobs = projectJobs(project.root, { chrome, allowGPU });
   const capabilities = { applySource: allowWrite, runJobs: allowJobs, webglJobs: allowGPU };
   const reference = new URL('../../docs/language.md', import.meta.url);
@@ -209,6 +211,11 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
       controlPreviewInput, readOnly, args => {
         const { details, bytes } = project.editControl(args);
         return result(controlData(details), bytes ? [{ type: 'image', mimeType: 'image/png', data: bytes.toString('base64') }] : []);
+      });
+    tool(server, 'riffglass_inspect', 'PNG contact sheet. Mesh views or video frames (auto-select by default). For video give a subject ID for poses, occlusion and margin. Tile size 64–320 even pixels.',
+      inspectionInput, readOnly, async (args, request) => {
+        const { png, report } = await sheets.inspect(args, request.signal);
+        return result(report, [{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]);
       });
     tool(server, 'riffglass_preview_frame', 'Sample a zero-based video frame as a software PNG with timings and masks. Choose layout for a pinhole view, draft for reduced sampling or authored (default).',
       filmPreviewInput, readOnly,
@@ -298,7 +305,7 @@ export function createAgent(directory, { allowWrite = false, allowJobs = false, 
     }));
     return server;
   }
-  return { factory, close: () => jobs.close() };
+  return { factory, close: () => Promise.all([jobs.close(), sheets.close()]) };
 }
 
 export function serveAgent(directory, options) {

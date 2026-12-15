@@ -47,6 +47,13 @@ export const previewInput = targetInput.extend({
   height: z.number().int().min(64).max(540).default(180),
 });
 export const filmPreviewInput = previewInput.extend({ quality, fingerprint: digest.optional() });
+export const inspectionInput = targetInput.extend({
+  size: pictureOptions.size, fingerprint: digest.optional(),
+  frames: z.array(frameIndex).min(1).max(8).optional(), count: z.number().int().min(2).max(8).optional(),
+  views: z.array(z.enum(['front', 'quarter', 'right', 'back', 'left', 'high', 'low', 'rear'])).min(1).max(8).optional(),
+  shot: z.string().min(1).max(32).optional(), subject: z.string().min(1).max(128).optional(),
+  margin: z.number().min(0).lt(0.5).optional(), eventFraction: z.string().min(1).max(64).optional(),
+});
 export const cameraInput = filmPreviewInput.pick({ target: true, frame: true, fingerprint: true }).extend({
   currentOnly: z.boolean().optional(),
 });

@@ -63,7 +63,7 @@ function extent({ axes, position, scale, mesh }, view, basis, span, aspect, marg
   return result;
 }
 
-function inspect({ view, objects }, subject, clearance, grid, width, height, rays, margin) {
+export function inspectCamera({ view, objects }, subject, clearance, grid, width, height, rays, margin, onHit) {
   const [cols, rows] = grid;
   const flags = [];
   const model = subject === undefined ? undefined : objects.find(object => object.id === subject);
@@ -87,11 +87,13 @@ function inspect({ view, objects }, subject, clearance, grid, width, height, ray
       object = front.instance.id;
     }
     if (z < clearance) close++;
-    if (!alone) continue;
+    if (!alone && !onHit) continue;
     // A surface between the eye and the near plane threatens clearance but
     // cannot block the rendered subject. Repeat that ray with camera clipping.
     if (d < near) d = scene.cast(origin, direction, near, far, front);
     if (d >= far) continue;
+    onHit?.(front);
+    if (!alone) continue;
     if (front.instance.id === subject) {
       visible++;
       potential++;
@@ -155,7 +157,7 @@ export function framing({ details, timeline, fps, first, last, width, height }, 
     while (next < shots.length && frame >= shots[next].end) next++;
     const shot = next < shots.length && frame >= shots[next].start ? shots[next].name : undefined;
     const scene = timeline.sceneAt(core.frameTime(frame, fps));
-    const row = scene ? inspect(scene, subject, clearance, grid, width, height, rays, margin) : { flags: ['no-camera'] };
+    const row = scene ? inspectCamera(scene, subject, clearance, grid, width, height, rays, margin) : { flags: ['no-camera'] };
     samples.push({ frame, ...(shot && { shot }), ...row });
     if (row.flags.length) flagged++;
   }

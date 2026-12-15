@@ -137,7 +137,17 @@ All 18 trials needed the second call. All nine direct retries repeated the exact
 
 ![All nine final model plans at frames 0, 12, 24, 36 and 46](pilot-1.png)
 
-Rows show the float, bench and sign in groups of three, seeds 17, 43 and 83 in each group. This is a non-blinded visual review of the rendered samples. The third float passed the coarse geometric test, but the tab sat inside the body and all five pictures looked identical. The benches have supports beside or cutting through the seat. The signs have short, wide posts. Several surfaces visibly fight for the same pixels. These failures motivated bounding-box contact, explicit overall sizing and a check for hidden pieces. Two different images alone would give false confidence.
+Rows show the float, bench and sign in groups of three, seeds 17, 43 and 83 in each group. This is a non-blinded visual review of the rendered samples. The third float passed the coarse geometric test, but most of the tab sat inside the body and all five pictures looked identical. The benches have supports beside or cutting through the seat. The signs have short, wide posts. Several surfaces visibly fight for the same pixels. These failures motivated bounding-box contact, explicit overall sizing and a check for hidden pieces. Two different images alone would give false confidence.
+
+### Rechecking visibility
+
+The [inspection replay](../../../benchmarks/authoring/inspect-pilot.mjs) verified the source hashes of all 15 evaluated plans across both attempts, then extracted and re-encoded **75 film tiles**. All 75 matched the original checker PNGs byte for byte. The [measurements](pilot-1-visibility.json) cover every plan, with empty entries for unevaluated attempts. No direct response evaluated. Reproduce with `node benchmarks/authoring/inspect-pilot.mjs` or add the path to `pilot-1.json` and a new directory for the PNGs.
+
+Across the nine final plans, front rays missed two of 29 part keys and [six angles](../../inspection.md) found all 29. All five sampled film frames of float 83 missed `product3`. The front asset view reveals an ivory sliver between the cylinders. Five measured poses, one camera and one distinct film image confirm that the transform changed while the intended cue remained invisible in these samples. No framing flags fired. This is a post-hoc test of detection. The model did not see these sheets or revise against them. The original scores stand.
+
+![Float, six model angles](pilot-1-float.png)
+
+![Float, five actual film samples](pilot-1-turn.png)
 
 ## Checked repairs
 
