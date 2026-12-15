@@ -40,10 +40,11 @@ for (const scene of ['court', 'school', 'moth']) for (const api of ['gl', 'gpu']
       + ' · ' + (api === 'gpu' ? 'WebGPU' : 'WebGL2');
     const m = summaries.completeP50;
     const title = 'Check README numbers for ' + label;
+    const evidence = 'https://github.com/vaishakh3/riffglass/blob/main/docs/benchmarks/stages.md#completed-frames';
     const value = m.riffglass.toFixed(2) + ' ms';
     const emphasis = m.interval[1] < 1 ? '**' : '';
     const savings = ((1 - m.ratio) * 100).toFixed(1);
-    assert.ok(readme.includes(`| [${label}](docs/benchmarks/stages.md#completed-frames) | ${emphasis}${value}${emphasis} | ${m.three.toFixed(2)} ms | ${savings}% |`), title);
+    assert.ok(readme.includes(`| [${label}](${evidence}) | ${emphasis}${value}${emphasis} | ${m.three.toFixed(2)} ms | ${savings}% |`), title);
     function columns(row, n) {
       const pair = row.riffglass.toFixed(n) + ' / ' + row.three.toFixed(n);
       const interval = row.interval.map(x => x.toFixed(3)).join('–');
