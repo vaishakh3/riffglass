@@ -1,0 +1,385 @@
+{
+  "date": "2026-12-15T11:15:05.545Z",
+  "revisions": {
+    "before": {
+      "revision": "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21",
+      "tree": "a4d2eacc444c879525e04452329aca68c7846c8b"
+    },
+    "after": {
+      "revision": "414654733bd0833fa6fea2247d812bc87370d91a",
+      "tree": "4279b47e7fe30bd3582d23b148e9e8eb632c1ee5"
+    }
+  },
+  "initial": "const width: Length = control(0.8m, min = 0.3m, max = 1.5m, step = 0.1m)\nconst Block = box(width, 1m, 1m).paint(\"#ff8030\")\nexport Block to \"block.glb\"\n",
+  "widths": [
+    0.4,
+    1.1,
+    0.5,
+    1.2,
+    0.6,
+    1.3,
+    0.7,
+    1.4
+  ],
+  "viewport": {
+    "width": 1280,
+    "height": 760
+  },
+  "plan": [
+    [
+      "after",
+      "control"
+    ],
+    [
+      "after",
+      "source"
+    ]
+  ],
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "playwright": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--enable-unsafe-swiftshader",
+    "--use-angle=swiftshader"
+  ],
+  "runs": [
+    {
+      "name": "after",
+      "method": "control",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "first": 1025904189,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 659.8,
+          "digest": 3598403658,
+          "reads": 2,
+          "phases": {
+            "dispatchToRequest": 95.8,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 1,
+            "workerWait": 100.2,
+            "messageOverhead": 0.8,
+            "apply": 0.6,
+            "probeRead": 202.3,
+            "waitForPixel": 258.5
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 463.1,
+          "digest": 2265724238,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 92.5,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.7,
+            "workerWait": 27.3,
+            "messageOverhead": 1,
+            "apply": 0.6,
+            "probeRead": 332.2,
+            "waitForPixel": 8.1
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 506.5,
+          "digest": 805496021,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 95.6,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.4,
+            "workerPaint": 2.3,
+            "workerWait": 1.1,
+            "messageOverhead": 1.3,
+            "apply": 0.4,
+            "probeRead": 275.4,
+            "waitForPixel": 129.9
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 494.2,
+          "digest": 388465367,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 96.8,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.4,
+            "workerPaint": 0.6,
+            "workerWait": 23.3,
+            "messageOverhead": 3.7,
+            "apply": 0.4,
+            "probeRead": 336.9,
+            "waitForPixel": 31.9
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 1275.2,
+          "digest": 800665852,
+          "reads": 2,
+          "phases": {
+            "dispatchToRequest": 127,
+            "prepareAndCopy": 35.3,
+            "workerEvaluate": 22.8,
+            "workerPaint": 23.3,
+            "workerWait": 103,
+            "messageOverhead": 23.4,
+            "apply": 1.2,
+            "probeRead": 427.8,
+            "waitForPixel": 511.4
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 407.6,
+          "digest": 4193372438,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 93.4,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.7,
+            "workerWait": 0.5,
+            "messageOverhead": 1.1,
+            "apply": 1.1,
+            "probeRead": 306.2,
+            "waitForPixel": 4
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 845,
+          "digest": 1073807879,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 92,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.8,
+            "workerPaint": 0.9,
+            "workerWait": 1.1,
+            "messageOverhead": 1.4,
+            "apply": 0.6,
+            "probeRead": 714.6,
+            "waitForPixel": 33.4
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 527.8,
+          "digest": 1046248763,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 97.4,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.4,
+            "workerPaint": 0.5,
+            "workerWait": 1.4,
+            "messageOverhead": 0.7,
+            "apply": 0.4,
+            "probeRead": 366.7,
+            "waitForPixel": 60.1
+          }
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "first": 1025904189,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 461.3,
+          "digest": 3598403658,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 256.2,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.6,
+            "workerWait": 0.7,
+            "messageOverhead": 1.4,
+            "apply": 0.9,
+            "probeRead": 143.7,
+            "waitForPixel": 57.2
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 560.1,
+          "digest": 2265724238,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 256.1,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.8,
+            "workerWait": 38.6,
+            "messageOverhead": 0.6,
+            "apply": 11.8,
+            "probeRead": 76.6,
+            "waitForPixel": 175
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 586.6,
+          "digest": 805496021,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 284.9,
+            "prepareAndCopy": 0.8,
+            "workerEvaluate": 0.3,
+            "workerPaint": 0.8,
+            "workerWait": 8,
+            "messageOverhead": 7.3,
+            "apply": 1,
+            "probeRead": 84.4,
+            "waitForPixel": 199.1
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 442.2,
+          "digest": 388465367,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 251.4,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.4,
+            "workerPaint": 0.8,
+            "workerWait": 2,
+            "messageOverhead": 0.6,
+            "apply": 0.8,
+            "probeRead": 108.5,
+            "waitForPixel": 77.5
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 878.9,
+          "digest": 800665852,
+          "reads": 2,
+          "phases": {
+            "dispatchToRequest": 251.8,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.5,
+            "workerWait": 100.5,
+            "messageOverhead": 0.7,
+            "apply": 1,
+            "probeRead": 287.6,
+            "waitForPixel": 236.1
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 835.6,
+          "digest": 4193372438,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 295.6,
+            "prepareAndCopy": 29.5,
+            "workerEvaluate": 39.1,
+            "workerPaint": 8.7,
+            "workerWait": 0.8,
+            "messageOverhead": 8.7,
+            "apply": 4.1,
+            "probeRead": 155.2,
+            "waitForPixel": 293.9
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 652.2,
+          "digest": 1073807879,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 256.3,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.6,
+            "workerPaint": 0.6,
+            "workerWait": 6.7,
+            "messageOverhead": 1,
+            "apply": 1.1,
+            "probeRead": 196.2,
+            "waitForPixel": 189.6
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 1195.8,
+          "digest": 1046248763,
+          "reads": 2,
+          "phases": {
+            "dispatchToRequest": 280.6,
+            "prepareAndCopy": 0.2,
+            "workerEvaluate": 0.5,
+            "workerPaint": 0.6,
+            "workerWait": 100.3,
+            "messageOverhead": 0.8,
+            "apply": 1.2,
+            "probeRead": 520.6,
+            "waitForPixel": 291
+          }
+        }
+      ]
+    }
+  ],
+  "instrumentation": "readback",
+  "summary": [
+    {
+      "name": "after",
+      "method": "control",
+      "count": 8,
+      "minimum": 407.6,
+      "median": 517.15,
+      "maximum": 1275.2,
+      "belowOneSecond": 7,
+      "meanPhases": {
+        "dispatchToRequest": 98.81,
+        "prepareAndCopy": 4.55,
+        "workerEvaluate": 3.29,
+        "workerPaint": 3.75,
+        "workerWait": 32.24,
+        "messageOverhead": 4.18,
+        "apply": 0.66,
+        "probeRead": 370.26,
+        "waitForPixel": 129.66
+      }
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "count": 8,
+      "minimum": 442.2,
+      "median": 619.4,
+      "maximum": 1195.8,
+      "belowOneSecond": 7,
+      "meanPhases": {
+        "dispatchToRequest": 266.61,
+        "prepareAndCopy": 3.9,
+        "workerEvaluate": 5.3,
+        "workerPaint": 1.67,
+        "workerWait": 32.2,
+        "messageOverhead": 2.64,
+        "apply": 2.74,
+        "probeRead": 196.6,
+        "waitForPixel": 189.92
+      }
+    }
+  ]
+}

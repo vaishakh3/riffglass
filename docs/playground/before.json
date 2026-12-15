@@ -1,0 +1,273 @@
+{
+  "revision": "7c05c0097598e18c79ca8f4e608e78fdacc4d76b",
+  "tree": "a4d2eacc444c879525e04452329aca68c7846c8b",
+  "date": "2026-12-15T10:54:08.903Z",
+  "scene": "Turning beacon",
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--enable-unsafe-swiftshader",
+    "--use-angle=swiftshader"
+  ],
+  "playwright": "1.65.1",
+  "axe": "4.10.3",
+  "wcag": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "layouts": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 760
+      },
+      "isMobile": false,
+      "hasTouch": false,
+      "deviceScaleFactor": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "audit": {
+        "passed": 25,
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": [
+              [
+                "#source"
+              ]
+            ]
+          }
+        ]
+      },
+      "film": {
+        "target": "Turn",
+        "canvas": {
+          "x": 656,
+          "y": 200,
+          "width": 608,
+          "height": 342
+        },
+        "source": {
+          "x": 0,
+          "y": 54,
+          "width": 639,
+          "height": 613
+        },
+        "page": {
+          "width": 1280,
+          "height": 760
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "",
+        "status": "No problems. Compiled and drawn in 1387 ms.",
+        "screenshotSha256": "f2c7146107100ec3c5e778f9771764efa5c03dc177deeaf3ea3ba0e935ee2a98"
+      },
+      "mesh": {
+        "target": "Beacon",
+        "canvas": {
+          "x": 656,
+          "y": 221,
+          "width": 608,
+          "height": 342
+        },
+        "source": {
+          "x": 0,
+          "y": 54,
+          "width": 639,
+          "height": 613
+        },
+        "page": {
+          "width": 1280,
+          "height": 760
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "Drag the picture to look around the model.",
+        "status": "No problems. Compiled and drawn in 213 ms.",
+        "screenshotSha256": "a092dc90426b63891ba5befd2a7a28ff8cd6ceb2496ba6bd72d278bcf9f1154b"
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "hasTouch": true,
+      "deviceScaleFactor": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "audit": {
+        "passed": 25,
+        "violations": [],
+        "incomplete": []
+      },
+      "film": {
+        "target": "Turn",
+        "canvas": {
+          "x": 16,
+          "y": 541,
+          "width": 358,
+          "height": 201
+        },
+        "source": {
+          "x": 0,
+          "y": 177,
+          "width": 390,
+          "height": 215
+        },
+        "page": {
+          "width": 390,
+          "height": 844
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "",
+        "status": "No problems. Compiled and drawn in 191 ms.",
+        "screenshotSha256": "50db84ccf63ff691e96c8c0066cb733ce08ab52c4ab1dc30c310eef7c093a0eb"
+      },
+      "mesh": {
+        "target": "Beacon",
+        "canvas": {
+          "x": 16,
+          "y": 562,
+          "width": 358,
+          "height": 201
+        },
+        "source": {
+          "x": 0,
+          "y": 177,
+          "width": 390,
+          "height": 215
+        },
+        "page": {
+          "width": 390,
+          "height": 844
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "Drag the picture to look around the model.",
+        "status": "No problems. Compiled and drawn in 189 ms.",
+        "screenshotSha256": "ebc3f01f2b99562fbe149d77f7bd3ab94b9b40f5fab3e0ec16fc988d53a0e43a"
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "isMobile": true,
+      "hasTouch": true,
+      "deviceScaleFactor": 1,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "audit": {
+        "passed": 25,
+        "violations": [],
+        "incomplete": []
+      },
+      "film": {
+        "target": "Turn",
+        "canvas": {
+          "x": 46,
+          "y": 424,
+          "width": 228,
+          "height": 128
+        },
+        "source": {
+          "x": 0,
+          "y": 177,
+          "width": 320,
+          "height": 97
+        },
+        "page": {
+          "width": 320,
+          "height": 640
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "",
+        "status": "No problems. Compiled and drawn in 146 ms.",
+        "screenshotSha256": "9be8326f8d332fb27770299c5b450d54b3716dd80d54c5b9b64fda1d75ef8442"
+      },
+      "mesh": {
+        "target": "Beacon",
+        "canvas": {
+          "x": 16,
+          "y": 428,
+          "width": 288,
+          "height": 162
+        },
+        "source": {
+          "x": 0,
+          "y": 177,
+          "width": 320,
+          "height": 97
+        },
+        "page": {
+          "width": 320,
+          "height": 640
+        },
+        "frame": "stage",
+        "controls": [],
+        "visibleControls": 0,
+        "hasSourceDownload": false,
+        "sourceContrast": 15.03,
+        "colors": [
+          "rgb(230, 233, 239)",
+          "rgb(18, 21, 27)"
+        ],
+        "note": "Drag the picture to look around the model.",
+        "status": "No problems. Compiled and drawn in 191 ms.",
+        "screenshotSha256": "5227e14c36efa793cdf13efaac301997727750d8370884242851a12e6e23e229"
+      },
+      "errors": []
+    }
+  ]
+}

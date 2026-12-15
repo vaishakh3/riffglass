@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-15T11:11:59.621Z",
+  "revisions": {
+    "before": {
+      "revision": "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21",
+      "tree": "a4d2eacc444c879525e04452329aca68c7846c8b"
+    },
+    "after": {
+      "revision": "414654733bd0833fa6fea2247d812bc87370d91a",
+      "tree": "4279b47e7fe30bd3582d23b148e9e8eb632c1ee5"
+    }
+  },
+  "initial": "const width: Length = control(0.8m, min = 0.3m, max = 1.5m, step = 0.1m)\nconst Block = box(width, 1m, 1m).paint(\"#ff8030\")\nexport Block to \"block.glb\"\n",
+  "widths": [
+    0.4,
+    1.1,
+    0.5,
+    1.2,
+    0.6,
+    1.3,
+    0.7,
+    1.4
+  ],
+  "viewport": {
+    "width": 1280,
+    "height": 760
+  },
+  "plan": [
+    [
+      "before",
+      "source"
+    ],
+    [
+      "after",
+      "source"
+    ],
+    [
+      "after",
+      "control"
+    ],
+    [
+      "after",
+      "control"
+    ],
+    [
+      "after",
+      "source"
+    ],
+    [
+      "before",
+      "source"
+    ]
+  ],
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "playwright": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--disable-webgl",
+    "--disable-webgl2",
+    "--disable-3d-apis",
+    "--disable-gpu",
+    "--disable-software-rasterizer"
+  ],
+  "runs": [
+    {
+      "name": "before",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 564.4,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 348.3,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 498.8,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 377.1,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 375.1,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 523.9,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 508.4,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 502.4,
+          "digest": 2903756781
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 796.2,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 458.7,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 454.8,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 346.8,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 399.2,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 542,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 393.4,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 365.5,
+          "digest": 2903756781
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "control",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 372.5,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 766.4,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 132.8,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 166.2,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 210.5,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 422.8,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 277.6,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 199.1,
+          "digest": 2903756781
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "control",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 334.9,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 261.1,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 439.3,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 228.7,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 318.4,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 219.8,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 203.1,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 268.1,
+          "digest": 2903756781
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 1129.2,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 608.1,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 503.3,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 428.2,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 475.7,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 456.5,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 452.5,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 362,
+          "digest": 2903756781
+        }
+      ]
+    },
+    {
+      "name": "before",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 586,
+          "digest": 3243914033
+        },
+        {
+          "width": 1.1,
+          "ms": 365.6,
+          "digest": 4069008255
+        },
+        {
+          "width": 0.5,
+          "ms": 685.7,
+          "digest": 1052611484
+        },
+        {
+          "width": 1.2,
+          "ms": 439.6,
+          "digest": 3042525669
+        },
+        {
+          "width": 0.6,
+          "ms": 359.5,
+          "digest": 907919030
+        },
+        {
+          "width": 1.3,
+          "ms": 519.9,
+          "digest": 1409816129
+        },
+        {
+          "width": 0.7,
+          "ms": 388.5,
+          "digest": 179048205
+        },
+        {
+          "width": 1.4,
+          "ms": 354.7,
+          "digest": 2903756781
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "name": "before",
+      "method": "source",
+      "count": 16,
+      "minimum": 348.3,
+      "median": 469.2,
+      "maximum": 685.7,
+      "belowOneSecond": 16
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "count": 16,
+      "minimum": 346.8,
+      "median": 455.65,
+      "maximum": 1129.2,
+      "belowOneSecond": 15
+    },
+    {
+      "name": "after",
+      "method": "control",
+      "count": 16,
+      "minimum": 132.8,
+      "median": 264.6,
+      "maximum": 766.4,
+      "belowOneSecond": 16
+    }
+  ]
+}

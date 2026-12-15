@@ -1,0 +1,351 @@
+{
+  "date": "2026-12-15T11:14:00.322Z",
+  "revisions": {
+    "before": {
+      "revision": "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21",
+      "tree": "a4d2eacc444c879525e04452329aca68c7846c8b"
+    },
+    "after": {
+      "revision": "414654733bd0833fa6fea2247d812bc87370d91a",
+      "tree": "4279b47e7fe30bd3582d23b148e9e8eb632c1ee5"
+    }
+  },
+  "initial": "const width: Length = control(0.8m, min = 0.3m, max = 1.5m, step = 0.1m)\nconst Block = box(width, 1m, 1m).paint(\"#ff8030\")\nexport Block to \"block.glb\"\n",
+  "widths": [
+    0.4,
+    1.1,
+    0.5,
+    1.2,
+    0.6,
+    1.3,
+    0.7,
+    1.4
+  ],
+  "viewport": {
+    "width": 1280,
+    "height": 760
+  },
+  "plan": [
+    [
+      "after",
+      "control"
+    ],
+    [
+      "after",
+      "source"
+    ]
+  ],
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "playwright": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--disable-webgl",
+    "--disable-webgl2",
+    "--disable-3d-apis",
+    "--disable-gpu",
+    "--disable-software-rasterizer"
+  ],
+  "runs": [
+    {
+      "name": "after",
+      "method": "control",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 335.2,
+          "digest": 3243914033,
+          "phases": {
+            "dispatchToRequest": 93.1,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.6,
+            "workerPaint": 177.5,
+            "workerWait": 0,
+            "messageOverhead": 9.5,
+            "apply": 1.7,
+            "pixelWaitAndRead": 52.7
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 444.5,
+          "digest": 4069008255,
+          "phases": {
+            "dispatchToRequest": 103.3,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 1.3,
+            "workerPaint": 296,
+            "workerWait": 0.4,
+            "messageOverhead": 12.1,
+            "apply": 10.8,
+            "pixelWaitAndRead": 20.6
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 473.7,
+          "digest": 1052611484,
+          "phases": {
+            "dispatchToRequest": 356.2,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 1.5,
+            "workerPaint": 98.4,
+            "workerWait": 0,
+            "messageOverhead": 5,
+            "apply": 1.2,
+            "pixelWaitAndRead": 11.3
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 196.1,
+          "digest": 3042525669,
+          "phases": {
+            "dispatchToRequest": 91.8,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 60.5,
+            "workerWait": 0,
+            "messageOverhead": 28.7,
+            "apply": 1.1,
+            "pixelWaitAndRead": 13.5
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 200.6,
+          "digest": 907919030,
+          "phases": {
+            "dispatchToRequest": 94.5,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.3,
+            "workerPaint": 56.6,
+            "workerWait": 0.1,
+            "messageOverhead": 2.9,
+            "apply": 26.7,
+            "pixelWaitAndRead": 19.4
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 452.4,
+          "digest": 1409816129,
+          "phases": {
+            "dispatchToRequest": 91.5,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 1.8,
+            "workerPaint": 312.8,
+            "workerWait": 0.1,
+            "messageOverhead": 14.8,
+            "apply": 1.4,
+            "pixelWaitAndRead": 30
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 290.5,
+          "digest": 179048205,
+          "phases": {
+            "dispatchToRequest": 94.1,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 1.1,
+            "workerPaint": 165.2,
+            "workerWait": 0.1,
+            "messageOverhead": 4.1,
+            "apply": 10.6,
+            "pixelWaitAndRead": 15.2
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 235.8,
+          "digest": 2903756781,
+          "phases": {
+            "dispatchToRequest": 92.6,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 100.7,
+            "workerWait": 0.1,
+            "messageOverhead": 1.4,
+            "apply": 1.4,
+            "pixelWaitAndRead": 39.1
+          }
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 871.1,
+          "digest": 3243914033,
+          "phases": {
+            "dispatchToRequest": 266.5,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 497.6,
+            "workerWait": 0,
+            "messageOverhead": 27.3,
+            "apply": 25.6,
+            "pixelWaitAndRead": 53.6
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 829.8,
+          "digest": 4069008255,
+          "phases": {
+            "dispatchToRequest": 251.4,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 543.1,
+            "workerWait": 0,
+            "messageOverhead": 4.7,
+            "apply": 12.1,
+            "pixelWaitAndRead": 17.9
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 1477.6,
+          "digest": 1052611484,
+          "phases": {
+            "dispatchToRequest": 256.9,
+            "prepareAndCopy": 1.1,
+            "workerEvaluate": 0.7,
+            "workerPaint": 447.1,
+            "workerWait": 0.4,
+            "messageOverhead": 680.4,
+            "apply": 22.3,
+            "pixelWaitAndRead": 68.7
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 324.2,
+          "digest": 3042525669,
+          "phases": {
+            "dispatchToRequest": 252.4,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.7,
+            "workerPaint": 58,
+            "workerWait": 0.1,
+            "messageOverhead": 0.8,
+            "apply": 3.9,
+            "pixelWaitAndRead": 8.2
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 580.1,
+          "digest": 907919030,
+          "phases": {
+            "dispatchToRequest": 255,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.6,
+            "workerPaint": 198.4,
+            "workerWait": 0,
+            "messageOverhead": 5.8,
+            "apply": 14.6,
+            "pixelWaitAndRead": 105.6
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 631.6,
+          "digest": 1409816129,
+          "phases": {
+            "dispatchToRequest": 251.2,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.8,
+            "workerPaint": 339,
+            "workerWait": 0.1,
+            "messageOverhead": 0.8,
+            "apply": 8.6,
+            "pixelWaitAndRead": 31.1
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 694.4,
+          "digest": 179048205,
+          "phases": {
+            "dispatchToRequest": 251.9,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 417.2,
+            "workerWait": 0,
+            "messageOverhead": 3.9,
+            "apply": 6.7,
+            "pixelWaitAndRead": 14.2
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 785.3,
+          "digest": 2903756781,
+          "phases": {
+            "dispatchToRequest": 681.2,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 1,
+            "workerPaint": 84.6,
+            "workerWait": 0,
+            "messageOverhead": 8.4,
+            "apply": 1.1,
+            "pixelWaitAndRead": 9
+          }
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "name": "after",
+      "method": "control",
+      "count": 8,
+      "minimum": 196.1,
+      "median": 312.85,
+      "maximum": 473.7,
+      "belowOneSecond": 8,
+      "meanPhases": {
+        "dispatchToRequest": 127.14,
+        "prepareAndCopy": 0.05,
+        "workerEvaluate": 0.95,
+        "workerPaint": 158.46,
+        "workerWait": 0.1,
+        "messageOverhead": 9.81,
+        "apply": 6.86,
+        "pixelWaitAndRead": 25.22
+      }
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "count": 8,
+      "minimum": 324.2,
+      "median": 739.85,
+      "maximum": 1477.6,
+      "belowOneSecond": 7,
+      "meanPhases": {
+        "dispatchToRequest": 308.31,
+        "prepareAndCopy": 0.18,
+        "workerEvaluate": 0.66,
+        "workerPaint": 323.13,
+        "workerWait": 0.07,
+        "messageOverhead": 91.51,
+        "apply": 11.86,
+        "pixelWaitAndRead": 38.54
+      }
+    }
+  ]
+}

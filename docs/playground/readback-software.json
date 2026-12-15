@@ -1,0 +1,386 @@
+{
+  "date": "2026-12-15T11:16:00.147Z",
+  "revisions": {
+    "before": {
+      "revision": "cdf42ef628b8af87dc3c42b507f4f24ea9e66a21",
+      "tree": "a4d2eacc444c879525e04452329aca68c7846c8b"
+    },
+    "after": {
+      "revision": "414654733bd0833fa6fea2247d812bc87370d91a",
+      "tree": "4279b47e7fe30bd3582d23b148e9e8eb632c1ee5"
+    }
+  },
+  "initial": "const width: Length = control(0.8m, min = 0.3m, max = 1.5m, step = 0.1m)\nconst Block = box(width, 1m, 1m).paint(\"#ff8030\")\nexport Block to \"block.glb\"\n",
+  "widths": [
+    0.4,
+    1.1,
+    0.5,
+    1.2,
+    0.6,
+    1.3,
+    0.7,
+    1.4
+  ],
+  "viewport": {
+    "width": 1280,
+    "height": 760
+  },
+  "plan": [
+    [
+      "after",
+      "control"
+    ],
+    [
+      "after",
+      "source"
+    ]
+  ],
+  "host": {
+    "platform": "linux",
+    "release": "6.18.64",
+    "arch": "x64",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "node": "v24.22.3"
+  },
+  "playwright": "1.65.1",
+  "chromium": "159.0.8154.6",
+  "args": [
+    "--disable-background-networking",
+    "--disable-webgl",
+    "--disable-webgl2",
+    "--disable-3d-apis",
+    "--disable-gpu",
+    "--disable-software-rasterizer"
+  ],
+  "runs": [
+    {
+      "name": "after",
+      "method": "control",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 363.6,
+          "digest": 3243914033,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 92.8,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.4,
+            "workerPaint": 218.6,
+            "workerWait": 0.1,
+            "messageOverhead": 0.6,
+            "apply": 1.6,
+            "probeRead": 0.3,
+            "waitForPixel": 49.2
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 202.4,
+          "digest": 4069008255,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 91.5,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.6,
+            "workerPaint": 101.5,
+            "workerWait": 0.1,
+            "messageOverhead": 1.6,
+            "apply": 1.6,
+            "probeRead": 0.2,
+            "waitForPixel": 5.3
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 419.8,
+          "digest": 1052611484,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 91.2,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.4,
+            "workerPaint": 319.1,
+            "workerWait": 0.1,
+            "messageOverhead": 1.8,
+            "apply": 2.6,
+            "probeRead": 0.3,
+            "waitForPixel": 4.2
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 171.3,
+          "digest": 3042525669,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 91.9,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 2.5,
+            "workerPaint": 48.1,
+            "workerWait": 0,
+            "messageOverhead": 2.5,
+            "apply": 1.1,
+            "probeRead": 0.3,
+            "waitForPixel": 24.9
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 135.3,
+          "digest": 907919030,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 92.3,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 26.9,
+            "workerWait": 0.1,
+            "messageOverhead": 0.9,
+            "apply": 1.4,
+            "probeRead": 0.2,
+            "waitForPixel": 13
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 367.5,
+          "digest": 1409816129,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 92,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 2.2,
+            "workerPaint": 237.8,
+            "workerWait": 0.1,
+            "messageOverhead": 24.9,
+            "apply": 1.9,
+            "probeRead": 0.3,
+            "waitForPixel": 8.2
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 237.2,
+          "digest": 179048205,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 97.6,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.6,
+            "workerPaint": 117.5,
+            "workerWait": 0,
+            "messageOverhead": 11,
+            "apply": 1.1,
+            "probeRead": 0.2,
+            "waitForPixel": 9.2
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 198,
+          "digest": 2903756781,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 93.3,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.4,
+            "workerPaint": 84.4,
+            "workerWait": 0,
+            "messageOverhead": 3.3,
+            "apply": 8.6,
+            "probeRead": 0.4,
+            "waitForPixel": 7.6
+          }
+        }
+      ]
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "first": 696954362,
+      "samples": [
+        {
+          "width": 0.4,
+          "ms": 1171.3,
+          "digest": 3243914033,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 466.5,
+            "prepareAndCopy": 16.9,
+            "workerEvaluate": 50.2,
+            "workerPaint": 305,
+            "workerWait": 0,
+            "messageOverhead": 318.7,
+            "apply": 1.5,
+            "probeRead": 0.3,
+            "waitForPixel": 12.2
+          }
+        },
+        {
+          "width": 1.1,
+          "ms": 378.9,
+          "digest": 4069008255,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 275.6,
+            "prepareAndCopy": 0.1,
+            "workerEvaluate": 0.5,
+            "workerPaint": 83.5,
+            "workerWait": 0,
+            "messageOverhead": 10.1,
+            "apply": 1.3,
+            "probeRead": 0.2,
+            "waitForPixel": 7.6
+          }
+        },
+        {
+          "width": 0.5,
+          "ms": 344.1,
+          "digest": 1052611484,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 251.1,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.3,
+            "workerPaint": 73,
+            "workerWait": 0,
+            "messageOverhead": 6.1,
+            "apply": 1.7,
+            "probeRead": 0.3,
+            "waitForPixel": 11.6
+          }
+        },
+        {
+          "width": 1.2,
+          "ms": 362.4,
+          "digest": 3042525669,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 251.1,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 91.4,
+            "workerWait": 0.1,
+            "messageOverhead": 0.8,
+            "apply": 1.5,
+            "probeRead": 0.3,
+            "waitForPixel": 16.7
+          }
+        },
+        {
+          "width": 0.6,
+          "ms": 403.8,
+          "digest": 907919030,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 273.9,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.7,
+            "workerPaint": 55.9,
+            "workerWait": 0,
+            "messageOverhead": 5.2,
+            "apply": 44.1,
+            "probeRead": 0.4,
+            "waitForPixel": 23.6
+          }
+        },
+        {
+          "width": 1.3,
+          "ms": 1733.5,
+          "digest": 1409816129,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 253.8,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 1.5,
+            "workerPaint": 1330.9,
+            "workerWait": 0.1,
+            "messageOverhead": 28.3,
+            "apply": 13,
+            "probeRead": 1.2,
+            "waitForPixel": 104.7
+          }
+        },
+        {
+          "width": 0.7,
+          "ms": 478.5,
+          "digest": 179048205,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 251.6,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.6,
+            "workerPaint": 110.6,
+            "workerWait": 0,
+            "messageOverhead": 96.9,
+            "apply": 2.3,
+            "probeRead": 0.3,
+            "waitForPixel": 16.2
+          }
+        },
+        {
+          "width": 1.4,
+          "ms": 363.6,
+          "digest": 2903756781,
+          "reads": 1,
+          "phases": {
+            "dispatchToRequest": 263.8,
+            "prepareAndCopy": 0,
+            "workerEvaluate": 0.5,
+            "workerPaint": 65.4,
+            "workerWait": 0,
+            "messageOverhead": 5.7,
+            "apply": 1.2,
+            "probeRead": 0.3,
+            "waitForPixel": 26.7
+          }
+        }
+      ]
+    }
+  ],
+  "instrumentation": "readback",
+  "summary": [
+    {
+      "name": "after",
+      "method": "control",
+      "count": 8,
+      "minimum": 135.3,
+      "median": 219.8,
+      "maximum": 419.8,
+      "belowOneSecond": 8,
+      "meanPhases": {
+        "dispatchToRequest": 92.83,
+        "prepareAndCopy": 0.03,
+        "workerEvaluate": 0.95,
+        "workerPaint": 144.24,
+        "workerWait": 0.06,
+        "messageOverhead": 5.82,
+        "apply": 2.49,
+        "probeRead": 0.28,
+        "waitForPixel": 15.2
+      }
+    },
+    {
+      "name": "after",
+      "method": "source",
+      "count": 8,
+      "minimum": 344.1,
+      "median": 391.35,
+      "maximum": 1733.5,
+      "belowOneSecond": 6,
+      "meanPhases": {
+        "dispatchToRequest": 285.92,
+        "prepareAndCopy": 2.13,
+        "workerEvaluate": 6.85,
+        "workerPaint": 264.46,
+        "workerWait": 0.03,
+        "messageOverhead": 58.98,
+        "apply": 8.33,
+        "probeRead": 0.41,
+        "waitForPixel": 27.41
+      }
+    }
+  ]
+}

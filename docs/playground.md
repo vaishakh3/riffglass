@@ -1,29 +1,64 @@
-# Playground
+# Browser playground
 
-The playground is a web page that compiles and draws Riffglass code as you type, with nothing to install. It runs the same compiler, evaluator and renderers as the `riffglass` command, in the browser.
+Open the playground and change **Enamel** on the turning harbor lantern. Move **Lens height** to stretch the glass and rails together. The preview updates as the compiler checks the new code. Choose **Beacon · Model** under **Preview** to turn the lantern yourself, inspect the parts and download a GLB.
 
-## What it shows
+![Turning beacon source and six live settings alongside its paused lantern preview](playground/film-1280.png)
 
-- **A model** (`export Thing to "thing.glb"`): lit from a fixed sun and sky; drag the picture, or focus it and use the arrow keys, to look around.
-- **A film** (`export Film to "film.mp4" at 30fps`): play, pause and scrub its timeline. 3D scene shots are drawn with WebGL2; anything else is drawn by the software film renderer at half size.
-- **A game** (`export Play to "play.html"`): the same page `riffglass build` would package, run in a frame beside the code. Select it and play with the keys it names; editing the code starts it again. Its save slot does not outlast the page.
-- **Problems**: the first compile or evaluation error, with its code and line. Select the message to move the cursor there. The last good picture stays up.
-- **Copy link** puts the whole source, compressed, after the `#` of the address, so a link opens with the same code. Nothing is sent to a server.
+[See the phone layout](playground/film-390.png) · [Run locally](#run-locally)
 
-## What it does not do
+## Try a different idea
 
-- **Add files** (or dropping files on the code) puts up to 16 files beside the code: `.rg` files for `use "name.rg"`, PNG, JPEG or WebP images for `textureFile("name.png")`, and `.glb` models up to 4 MB for `meshFile("name.glb")`. A rigged model's animations play with `.playing(name)`; a wrong name is answered with the names the file has. A model's base-color images come with it; the browser decodes them, so a picture can differ slightly from the installed command's. An image larger than 512 pixels a side is scaled down to fit and loses any transparency. An installed project reads images through `riffglass ingest` instead, so the `textureFile` path differs there. **New file** makes an empty `.rg` file under a name you give. An added `.rg` file opens in the editor when its name is pressed, and `main.rg` brings the main code back; a mistake in an added file is reported with its name. The code and the files are kept in this browser (IndexedDB), so a reload brings them back; picking an example replaces the code and keeps the files. A copied link carries the main code and the added `.rg` files, not images or models; the button says how many were left behind. A page opened from a link shows that work and leaves the work kept in the browser alone until something is changed; from then on the linked work is what is kept.
-- **Download GLB** saves the model on screen as the GLB the installed command would write, except that its images are stored unpacked, so a textured file is larger. **Download picture** saves the film frame on screen as a PNG. It does not write MP4, takes or game packages.
-- Takes, media, fonts and subtitles report an error. Packages are not available. Images made by code (`checker`, `stripes`, `bricks`, `noise`, `relief`, `occlusion`) work without any file.
-- A game's take and replay downloads, and loading a replay, have not been tried here. Filming a take needs the installed command.
-- Text in films is not shaped, because the page does not load the typography engine.
-- It compiles and draws in a worker, so typing stays live during a heavy recipe (a large Boolean cut, a traced `occlusion`); the status reads "Working…" until it finishes. An edit made while a recipe is running stops it and starts on the new code; the last picture stays until the new one is drawn. This needs a browser with module workers and `OffscreenCanvas`.
-- It needs a browser with import maps and compression streams. Its browser test runs in Chrome, Firefox and Playwright's WebKit build on Linux, where WebKit has no WebGL2 and draws in software. Safari itself, and any phone browser, have not been tried.
+| Example | Try changing | What you can take away |
+| --- | --- | --- |
+| Turning beacon | Enamel, light, lens, rails, camera angle, duration | A lantern GLB and a still from its turntable |
+| Cut and smooth | Finish and bore radius | A bracket GLB |
+| A tree that grows itself | Leaves and branch levels | A generated tree GLB |
+| A camera that moves | Car color, field of view and camera lag | A flyby frame |
+| Images from code | Stone tint, pattern and relief | A textured rock GLB and a scene frame |
+| Night lights | Lamp color, strength and bloom | A lit scene frame |
+| A shape that moves | Tint and stretch | A frame of a moving mesh |
+| A game to play | Rover, goal and step distance | A playable preview and game source |
+| Rover Rally | Wheel radius shared by the 3D and top-down games | Two playable previews and a rover GLB |
 
-## Build and host it
+**Save source** downloads the file open in the editor. Save your changes before picking another example. Switching examples replaces `main.rg` and keeps added files.
 
-`npm run playground` writes the site to `dist/playground`: static files, with no server code. Serve that folder from any web host. Opening `index.html` straight from disk does not work, because browsers do not load modules from `file:` addresses.
+## Edit the model, film or game
 
-For a host that builds from the repository, the build command is `npm run playground` and the folder to serve is `dist/playground`. The repository holds no deployment of its own.
+- Drag a model or focus it and use the arrow keys. **Inspect parts and materials** lists the first 24 mesh parts in mesh order with their base color or texture, metallic and roughness factors, and triangle counts. The overall dimensions and counts cover the full model.
+- Play or pause a film and scrub its timeline. A reduced-motion preference starts playback paused. **Download picture** pauses and saves the current frame as a PNG. **Download GLB** saves the model. Images embedded in the GLB use uncompressed storage, which can make the file larger than a CLI build.
+- Start a game in its frame and use the keys shown there. Changes restart the game. A save slot lasts only for this page.
+- Select the line number on a control to jump to its literal. **Undo** and **Redo** cover the last 50 control edits. A slider drag counts as one edit. Changing the source directly, changing targets or adding or removing files resets this history.
+- Press Enter or leave a text or number field to apply it. Escape restores its previous value. In the source editor, Tab indents and Escape followed by Tab leaves the editor. Select an error message or press Enter on it to reach the problem. The last good picture stays visible while the source has an error. Downloading that picture or model is disabled until the source compiles again.
 
-[Browser test](../test/playground.test.mjs)
+## Add your own controls
+
+Paste this complete program into the editor.
+
+```riffglass
+const paint: String = control("#349e96", label = "Finish")
+const size: Length = control(0.5m,
+    min = 0.2m, max = 1m, step = 0.05m, label = "Radius")
+
+const Orb = sphere(size, 48).smooth().paint(paint)
+export Orb to "orb.glb"
+```
+
+The first 24 controls referenced by the selected export appear automatically. A typed `const` can hold a number, a string or a Boolean. Give numeric controls a minimum, maximum and step in matching units. Six-digit hex colors get a picker. Other strings get a text field. A caption stays editable as text if you enter a hex value. The browser uses compiler locations to replace the selected literal, including in an imported file.
+
+## Keep or share work
+
+**New file** creates another source file. Select its name or `main.rg` to switch. **Add files** or drop files on the editor to add up to 16 files.
+
+- Import `.rg` files up to 200 kB with `use "parts.rg"`.
+- Load PNG, JPEG or WebP images with `textureFile("name.png")`. The browser makes textures opaque and fits them within 512 × 512 pixels. A CLI project uses `riffglass ingest` for images.
+- Load a GLB up to 4 MB with `meshFile("name.glb")`. Use `.playing(name)` for rigged animations. Embedded images use the browser decoder, so small differences from CLI builds are possible.
+
+IndexedDB keeps the work on this browser when storage is available. **Copy link** puts all source files in the compressed URL fragment. Anyone with the link can read them. Image and model files stay local. Opening another person's link leaves your saved work alone until you edit the linked project.
+
+## Run locally
+
+Run `npm run playground` and serve `dist/playground` over HTTP. For example, use `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/playground` and open [localhost](http://127.0.0.1:8080/). The site contains static files. It needs module workers, import maps, compression streams and `OffscreenCanvas`.
+
+The browser uses the Riffglass compiler and evaluator in a worker. WebGL2 draws supported scenes at 960 × 540. Other shots and software fallback use 480 × 270, scaled up. Film text has no typography shaping. Use the CLI for MP4, production game packages, takes, media, fonts, subtitles and packages.
+
+[Browser checks](../test/playground.test.mjs) · [Control and export checks](../test/playground-controls.test.mjs) · [Measured layouts](playground/README.md)
