@@ -216,3 +216,71 @@ test('questions, explicit directions, typed corrections and quoted replacements 
   ]) assert.equal(project.proposeControl('Reel', text).status, 'declined', text);
   assert.deepEqual(saved(), initial);
 });
+
+test('a changed word order still needs a complete subject, one value and the right target', t => {
+  const text = palette
+    .replace('label = "Title"', 'label = "Front text"')
+    .replace('control(250ms,', 'control(250ms, label = "Duration",')
+    .replace('control(false, label = "High rate")', 'control(false, label = "Group badges by color")');
+  const { project, saved } = setup(t, text);
+  const initial = saved();
+  for (const [target, request, name, value] of [
+    ['Gallery', 'On second thought, could we try the Ocean shell?', 'enamel', '#15688a'],
+    ['Gallery', 'For body finish I’d like to use Peach.', 'enamel', '#fcd594'],
+    ['Gallery', 'Actually, make Peach the finish of the body, please.', 'enamel', '#fcd594'],
+    ['Gallery', 'Try changing the finish on the body to #123abc.', 'enamel', '#123abc'],
+    ['Gallery', 'Use #bb5532 for the finish on the body.', 'enamel', '#bb5532'],
+    ['Gallery', 'Paint the body in Ocean, keep the rest as is.', 'enamel', '#15688a'],
+    ['Gallery', 'Keep the same width but adjust gloss to .25.', 'gloss', 0.25],
+    ['Gallery', 'Set the width in the model to 28 cm.', 'width', 0.28],
+    ['Gallery', 'Widen the width to 280 mm.', 'width', 0.28],
+    ['Gallery', 'Set the gloss value to .44 and keep the pedestal on.', 'gloss', 0.44],
+    ['Reel', 'For the video, write “To and fro” as the front text.', 'caption', 'To and fro'],
+    ['Reel', 'Set the front text to the words “  Mon Bijou  ”.', 'caption', '  Mon Bijou  '],
+    ['Reel', 'Group the badges by color, please.', 'fast', true],
+    ['Reel', 'Turn on the option to group badges by colour.', 'fast', true],
+    ['Reel', 'Could the film run for 0.32s?', 'beat', 320],
+    ['Reel', 'Extend Reel to a duration of 0.4 seconds.', 'beat', 400],
+  ]) {
+    const proposal = project.proposeControl(target, request);
+    assert.deepEqual([proposal.status, proposal.name, proposal.value], ['proposed', name, value], request);
+  }
+  for (const [target, request] of [
+    ['Gallery', 'Use Ocean for the finish on the seat'],
+    ['Gallery', 'Make Ocean the finish and update copies to 5'],
+    ['Gallery', 'Set the gloss in the video to .6'],
+    ['Gallery', 'For gloss, can you set width to 23cm?'],
+    ['Gallery', 'Paint the body Peach and leave Empty as before'],
+    ['Gallery', 'Widen width to 20 cm'],
+    ['Gallery', 'Use Ocean for the body, preserve the same shell'],
+    ['Gallery', 'Set body to Ocean. Keep Gallery exactly as it is'],
+    ['Gallery', 'For Empty, use Ocean for the body'],
+    ['Reel', 'Extend the film to a duration of 200 ms'],
+    ['Reel', 'Extend the film to a duration of 0.4m'],
+    ['Reel', 'Change front text from “Before” to “After”'],
+    ['Reel', 'Use "NEW" for the front text, preserve the front text'],
+    ['Reel', 'Group the badges by color and extend duration to 0.4 seconds'],
+    ['Reel', 'Change the front text to the words Test A'],
+  ]) assert.equal(project.proposeControl(target, request).status, 'declined', request);
+  assert.deepEqual(saved(), initial);
+});
+
+test('dimension qualifiers and object shorthand cannot erase a property name', t => {
+  const { project, saved } = setup(t, palette
+    .replace('label = "Body finish"', 'label = "Frame color"')
+    .replace('control(0.27m,', 'control(0.27m, label = "Frame width",')
+    .replace('control(5px,', 'control(5px, label = "Heading width",'));
+  const start = saved();
+  const change = text => project.proposeControl('Gallery', text);
+  assert.equal(change('Set frame width to 24cm wide').value, 0.24);
+  assert.equal(change('Set frame width to 24cm, keep frame color unchanged').value, 0.24);
+  for (const request of [
+    'Set frame width to 24cm in height', 'Set frame width to 24cm deep',
+    'Set frame width to 24cm, keep the frame unchanged', 'Set frame width to 24cm without changing the frame',
+    'Set frame width to 24cm, actually 22cm tall', 'Set frame width from 27cm high to 24cm wide',
+    'Paint the frame Ocean', 'Make the frame width 16cm tall',
+  ]) assert.equal(change(request).status, 'declined', request);
+  assert.equal(project.proposeControl('Reel', 'Set heading width to 8px high').status, 'declined');
+  assert.equal(project.proposeControl('Reel', 'Set heading width to 8px wide').value, 8);
+  assert.deepEqual(saved(), start);
+});

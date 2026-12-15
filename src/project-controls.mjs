@@ -152,7 +152,8 @@ export function proposeControl(project, sources, target, request) {
   const controls = targetControls(project, sources, target);
   let affected;
   const decision = typeof request === 'string'
-    ? resolveDirection(controls, request, id => affected = affectedTargets(project.program, id), target, project.program.exports.keys())
+    ? resolveDirection(controls, request, id => affected = affectedTargets(project.program, id), target, project.program.exports.keys(),
+      project.program.exports.get(target).type)
     : selectControl(project, sources, target, controls, request);
   if (!decision.control) return { target, status: 'declined', ...decision };
   const { control, value } = decision;

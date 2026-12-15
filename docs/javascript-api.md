@@ -76,6 +76,10 @@ In your own projects, try `Turn shadows off`, `Set title to "Sea and Sky"` or `U
 
 The editor checks the source for `Change title from "Here" to "There"`. If the value has moved on, the proposal is declined. You can also say `Set title to "Tea". Actually, use "Coffee".` A correction can change the value of one named control. Give a separate instruction for a second control.
 
+You can put the subject first (`For the lamp enamel, try #b04820`) or lead with a named preset (`Use Ocean for the finish on the body`). These work when the project exposes those controls. Short color names require a unique object. A separate `Frame width` means you need to name `Frame color` in full. A project can expose a `Duration` control of type `Time` for requests like `Can the film run for 6s?`
+
+Put an exclusive scope first, as in `Only in CreekCrossing, set creek width to 230cm`. The same request for a shared deck finish will be declined. Use `to` before a signed absolute value. A bare `+2mm` could mean a relative movement. The parser also checks dimension words like `wide` against the named property.
+
 When two names overlap, give a complete label and separate the value with `to`. A missing value after `Change background color` can otherwise resemble selecting the `Color` preset for `Background`. Spell out each switch state, as in `keep date off and status on`. The editor declines if splitting a list at `and` could hide a control or export. Use the source ID or the exact export name to disambiguate it.
 
 You can ask to preserve a named control or a separate export, for example `Leave CanalCrossing unchanged, but set creek span to 625cm`. The editor uses declared dependencies and compares current control values. It cannot infer that an arbitrary description of a visible object refers to a particular control. A shared setting can still change several outputs. [See which directions were understood](benchmarks/authoring/directions/).

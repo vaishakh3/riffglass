@@ -6,11 +6,11 @@ import { Diagnostic } from './diagnostic.mjs';
 
 const words = text => controlKey(text).replace(/(?<=\p{L})[-‐‑](?=\p{L})/gu, ' ');
 const article = /^(?:the|my|our|this|a|an) /u;
-const increase = /^(?:raise|increase|extend|lengthen|stretch|boost|bump|push) /u;
-const decrease = /^(?:lower|decrease|shorten|reduce|cut|drop|trim|shrink) /u;
-const action = /^(?:set up|set|change|make|adjust|update|paint|repaint|colou?r|recolou?r|switch|turn|use|choose|select|move|rename|replace|give me|give|get|have|run|put|dial|tilt|write|tint|bring|pick|apply|take|try|go with|go for|let|show me|show|go to) /u;
-const connector = /^(?:(?:set to|to|as|at|is|with|of|in|for|into|using|reads?|says?|be|should|must|will|=|:|→) )?(?:be |read |say |show |use )?/u;
-const number = /^([+\-−]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-z°%]*)(?: (?:long|high|tall))?$/u;
+const increase = /^(?:raise|increase|extend|lengthen|stretch|boost|bump|push|widen|enlarge|grow) /u;
+const decrease = /^(?:lower|decrease|shorten|reduce|cut|drop|trim|shrink|narrow) /u;
+const action = /^(?:set up|set|change|make sure|make|adjust|update|paint|repaint|colou?r|recolou?r|switch over|switch|turn|use|choose|select|move|slide|shift|position|place|tweak|enter|type|display|see|print|swap|dial in|rename|replace|give me|give|get|have|run|put|dial|tilt|write|tint|bring|pick|apply|take|try changing|try setting|try|go with|go for|let|show me|show|go to) /u;
+const connector = /^(?:(?:set to|to|as|at|is|with|of|in|for|into|using|reads?|says?|shows?|displays?|be|should|must|will|=|:|→) )?(?:(?:be set to|set to|be|read|say|display|show|use) )?(?:(?:a |the )?value of )?/u;
+const number = /^([+\-−]?(?:\d+(?:\.\d+)?|\.\d+))\s*([a-z°%]*)(?: (long|high|tall|wide|deep|thick|in (?:length|height|width|depth)))?$/u;
 const units = new Map([
   ['Length', [['m', 'meter', 'meters', 'metre', 'metres'], ['cm', 'centimeter', 'centimeters', 'centimetre', 'centimetres'],
     ['mm', 'millimeter', 'millimeters', 'millimetre', 'millimetres']]],
@@ -22,7 +22,16 @@ const units = new Map([
 function numeric(control, text) {
   const match = number.exec(text);
   if (!match) return;
-  const [, raw, suffix] = match;
+  const [, raw, suffix, dimension] = match;
+  if (dimension) {
+    const noun = { long: 'length', tall: 'height', high: 'height', wide: 'width', deep: 'depth', thick: 'thickness' };
+    const axis = noun[dimension] ?? dimension.slice(3);
+    if (control.type === 'Time') {
+      if (dimension !== 'long') return;
+    } else if (!['Length', 'Pixels', 'Float'].includes(control.type) ||
+        ![control.label, control.name].some(label => label && [...namesOf(label)].some(name =>
+          name === axis || name.endsWith(' ' + axis)))) return;
+  }
   const decimal = raw.replace('−', '-');
   const value = Number(decimal);
   if (!Number.isFinite(value) || (value === 0 && /[1-9]/u.test(raw))) return;
@@ -81,13 +90,13 @@ function unpack(request) {
   const text = words(masked)
     .replace(/\bi['’]d like /gu, 'i would like ').replace(/\blet['’]s /gu, 'let us ')
     .replace(/(\p{L})['’]s (?=\p{L})/gu, '$1 ')
-    .replace(/[.?!]+$/u, '').trim().replace(/,? please$/u, '')
+    .replace(/[.?!]+$/u, '').trim().replace(/,? (?:please|thanks|thank you|this time|for me)$/u, '')
     .replace(/\s*([=:→])\s*/gu, ' $1 ').trim();
   if (/["“”‘’']/u.test(text)) return;
   return { text, quotes };
 }
 
-const lead = /^(?:(?:please|now)[, ]+)?(?:(?:could|can|would|will) (?:(?:you|we|i) )?|i (?:want|would like)(?: to)? |let us )?(?:please[, ]+)?(?:just |only )?/u;
+const lead = /^(?:(?:please|now|actually|on second thought|this time)[, ]+)?(?:(?:could|can|would|will) (?:(?:you|we|i) )?|i (?:want|would like|need|would prefer)(?: to)? |let us )?(?:please[, ]+)?(?:just |only )?/u;
 const withoutArticle = text => text.replace(article, '');
 const namesOf = (name, names = new Set()) => names.add(words(name)).add(
   words(name.replace(/([a-z\d])([A-Z])/gu, '$1 $2').replace(/([A-Z])([A-Z][a-z])/gu, '$1 $2')));
@@ -97,14 +106,18 @@ function namesFor(control) {
   for (const name of [control.name, control.label, ...(control.aliases ?? [])]) {
     if (name) namesOf(name, names);
   }
-  // Invert a complete noun phrase, retaining every word of the label.
+  // Keep the entire noun phrase. In "lamp color", "lamp" can be
+  // qualified by "color", in either order. Never just guess "color".
   for (const name of [...names]) {
     const pair = /^([\p{L} ]+) (\p{L}+)$/u.exec(name);
     if (pair && !/\b(?:and|of|by|for|in|to|on|with)\b/u.test(name)) {
-      names.add(pair[2] + ' of the ' + pair[1]);
+      for (const link of [' of the ', ' for the ', ' on the ']) names.add(pair[2] + link + pair[1]);
     }
   }
   for (const name of names) {
+    if (control.kind === 'boolean' && /^(?:show|group|display|include|animate|enable) (?!the )/u.test(name)) {
+      names.add(name.replace(' ', ' the '));
+    }
     if (/\bcolour\b/u.test(name)) names.add(name.replace(/\bcolour\b/gu, 'color'));
     else if (/\bcolor\b/u.test(name)) names.add(name.replace(/\bcolor\b/gu, 'colour'));
   }
@@ -112,13 +125,41 @@ function namesFor(control) {
   return names;
 }
 
-const preserve = /^(keep|leave|preserve|hold|keeping|leaving|preserving|without (?:changing|touching|altering|affecting|adjusting|modifying)) (.+)$/u;
-const asIs = / (?:unchanged|the same|as (?:it is|they are|is)|where (?:it is|they are)|intact|alone|untouched|fixed|as before|as they were|as it was)$/u;
+// Some requests treat the object as the color control, e.g. "paint
+// the desk" for "desk color". Never shadow an actual name or use a
+// shorthand shared by more than one object.
+function vocabulary(controls) {
+  const vocab = controls.map(control => ({ control, names: namesFor(control) }));
+  const short = new Map();
+  for (const { control, names } of vocab) {
+    if (control.format !== 'hex6' && !isHex6(control.value)) continue;
+    for (const name of names) {
+      const object = /^([\p{L} ]+) (?:colou?r|finish)$/u.exec(name)?.[1];
+      if (!object || /\b(?:and|of|by|for|in|to|on|with)\b/u.test(object)) continue;
+      short.set(object, short.has(object) && short.get(object) !== names ? null : names);
+    }
+  }
+  for (const { names } of vocab) for (const name of names) {
+    short.delete(name);
+    // "Keep the frame" may include dimensions, e.g. a separate
+    // Frame width. A color shorthand must be unique across all types.
+    for (let i = name.indexOf(' '); i !== -1; i = name.indexOf(' ', i + 1)) {
+      const prefix = name.slice(0, i);
+      if (short.has(prefix) && short.get(prefix) !== names) short.delete(prefix);
+    }
+  }
+  for (const [name, names] of short) names?.add(name);
+  return vocab;
+}
+
+const preserve = /^(keep|leave|preserve|hold|keeping|leaving|preserving|without (?:changing|touching|altering|affecting|adjusting|modifying|moving)) (.+)$/u;
+const asIs = / (?:exactly )?(?:unchanged|the same|as (?:it is|they are|is)|where (?:it is|they are)|intact|alone|untouched|fixed|as before|as they were|as it was)$/u;
 
 // Only discard a clause after validating it against the project. In
 // particular, never ignore everything after a word such as "preserve".
 function guarded(text) {
   let match = /^(.+?)[.;,] (?:but |then |and )?(.+)$/u.exec(text);
+  if (!match) match = /^(.+?) but (.+)$/u.exec(text);
   if (!match) match = /^(.+?) and (.+)$/u.exec(text);
   if (match && preserve.test(match[1])) return [match[2], preserve.exec(match[1])];
   match = /(?:[,.;] ?| )(?:and |while )?((?:keep|leave|preserve|hold|keeping|leaving|preserving|without) .+)$/u.exec(text);
@@ -128,14 +169,17 @@ function guarded(text) {
 
 function protectedEdit(guard, vocab, outputs, control, affects) {
   const [, verb, phrase] = guard;
-  const unchanged = phrase.replace(asIs, '');
+  const unchanged = phrase.replace(asIs, '').replace(/^the same /u, '');
   const explicitState = /^(?:keep|leave|hold)/u.test(verb) && unchanged === phrase;
-  const named = (entries, key) => entries.filter(({ names }) => names.has(key) || names.has(withoutArticle(key)));
+  const named = (entries, key) => {
+    const bare = withoutArticle(key);
+    return entries.filter(({ names }) => names.has(key) || names.has(bare));
+  };
   const known = key => named(vocab, key).length || named(outputs, key).length;
   // A label can itself end in an apparent modifier. Do not silently
   // protect a different setting after shortening the name.
   if (phrase !== unchanged && known(phrase)) return true;
-  if (/^(?:everything else|all else|all other (?:settings|controls)|the remaining (?:settings|controls))$/u.test(unchanged)) {
+  if (/^(?:everything else|the rest|all else|all other (?:settings|controls)|the remaining (?:settings|controls))$/u.test(unchanged)) {
     return !!known(unchanged);
   }
 
@@ -181,22 +225,44 @@ function protectedEdit(guard, vocab, outputs, control, affects) {
   return false;
 }
 
-function context(text, target) {
-  if (target) for (const name of namesOf(target)) {
-    for (const prefix of ['for ', 'in ', 'on ']) {
-      const marker = prefix + name + ', ';
-      if (text.startsWith(marker)) return text.slice(marker.length).replace(lead, '');
-    }
+// A target sets the scope of the request. Keep type-specific
+// descriptions out of the vocabulary for other kinds of projects.
+function scopes(target, type, exports, vocab) {
+  const names = target ? namesOf(target) : new Set();
+  for (const noun of { Video: ['video', 'film', 'cut', 'ad'], Game: ['game'], Mesh: ['model', 'asset'] }[type] ?? []) {
+    if (!exports.some(name => name !== target && namesOf(name).has(noun))) names.add(noun);
   }
+  // Do not turn a control name into a throwaway contextual clause.
+  for (const name of names) if (vocab.some(row => row.names.has(name))) names.delete(name);
+  return names;
+}
+
+function context(text, names) {
+  const scoped = /^(?:for|in|on) (.+?), (.+)$/u.exec(text);
+  if (scoped && names.has(withoutArticle(scoped[1]))) return scoped[2].replace(lead, '');
   return text;
 }
 
-function direction(request, target) {
+function direction(request, names) {
   const parsed = unpack(request);
   if (!parsed) return;
   const { quotes } = parsed;
-  const raw = context(parsed.text.replace(lead, ''), target);
+  const opening = parsed.text.replace(lead, '');
+  const raw = context(opening, names);
+  const exclusive = /\b(?:only|just) (?:in|for|on) /u.test(parsed.text);
+  if (exclusive && raw === opening) return;
+  // A conversational topic must not convert a signed displacement
+  // such as "for the gap, +2mm" to an absolute setting.
+  if (/\+(?=[\d.])/u.test(parsed.text.replace(/(?:^| )(?:to|=|:) \+(?=[\d.])/gu, ' '))) return;
   let [body, guard] = guarded(raw);
+  body = body.replace(lead, '');
+  // Keep a leading subject bound to its own value. "For width, change
+  // height to …" must never silently bypass the first subject.
+  const topic = /^(?:for|on|about) (.+?)(?:, | (?=i would like |i want |i need ))(.+)$/u.exec(body);
+  if (topic) {
+    const tail = topic[2].replace(lead, '').replace(/^(?:use|try|go with|pick|choose|put|write|make it|set it to|change it to) /u, '');
+    body = topic[1] + ' to ' + tail;
+  }
   let before, correction;
   const swap = /^(?:swap|replace|change) («value») (?:with|for|to) («second») (?:in|on|for|as) (.+)$/u.exec(body);
   const replace = /^(?:set|change|switch|rename|update) (.+?) from (.+?) to (.+)$/u.exec(body);
@@ -220,13 +286,13 @@ function direction(request, target) {
     }
   }
   if (/[,;!?]/u.test(body) || /\b(?:unless|except|never|then|instead|not|but|if|or)\b/u.test(body)) return;
-  return { body: body.replace(lead, ''), guard, correction, before, quotes };
+  return { body: body.replace(lead, ''), guard, correction, before, quotes, exclusive };
 }
 
 // Preserve the identity of the matched subject even if a supplied
 // literal is invalid. Retrying on a shorter subject could edit another
 // control. Value-first readings have a separate, directional grammar.
-function readings({ body }, target) {
+function readings({ body }, scopes) {
   const attempts = [];
   const put = (text, reverse, sign = 0) => {
     const rest = text.replace(/^(?:just|only) /u, '');
@@ -240,23 +306,49 @@ function readings({ body }, target) {
   const absolute = /^(?:activate|enable|show|turn on|switch on|put on|deactivate|disable|hide|turn off|switch off|shut off) (.+)$/u.exec(body);
   if (absolute) {
     const negative = /^(?:deactivate|disable|hide|turn off|switch off|shut off) /u.test(body);
-    put(absolute[1], { bool: !negative });
+    const name = absolute[1].replace(/^(?:the )?(?:option|setting) to /u, '');
+    put(name, { bool: !negative });
+    const suffix = /^(.+) (?:for|on|in) (.+)$/u.exec(name);
+    if (suffix && scopes.has(withoutArticle(suffix[2]))) put(suffix[1], { bool: !negative });
   }
-  if (target) for (const name of namesOf(target)) {
-    for (const prefix of ['see ', 'show ', 'show me ', 'render ', 'preview ']) {
-      for (const word of ['with', 'without']) {
-        const start = prefix + name + ' ' + word + ' ';
-        if (body.startsWith(start)) put(body.slice(start.length), { bool: word === 'with' });
-      }
-    }
-  }
+  if (/^(?:show|group|display|include|animate|enable) /u.test(body)) put(body, { bool: true });
+  const withSwitch = /^(?:see|show|show me|render|preview) (.+?) (with|without) (.+)$/u.exec(body);
+  if (withSwitch && scopes.has(withoutArticle(withSwitch[1]))) put(withSwitch[3], { bool: withSwitch[2] === 'with' });
+  const sign = up ? 1 : down ? -1 : 0;
   put(body);
-  if (verb) put(rest, undefined, up ? 1 : down ? -1 : 0);
-  if (!verb || /^(?:use|choose|select|go with|try|apply|pick|put|paint|repaint|give|give me|write|make|have|get) $/u.test(verb)) {
+  if (verb) put(rest, undefined, sign);
+  // A trailing context can mention the selected export. Avoid
+  // suppressing any other export or control, including a shared one.
+  const suffix = /^(.+) (?:for|on|in) (.+)$/u.exec(rest);
+  if (suffix && scopes.has(withoutArticle(suffix[2]))) put(suffix[1], undefined, sign);
+  const within = /^(.+?) (?:in|on|for) (.+?) (to|at|should|is|=|:) (.+)$/u.exec(rest);
+  if (within && scopes.has(withoutArticle(within[2]))) {
+    put(within[1] + ' ' + within[3] + ' ' + within[4], undefined, sign);
+  }
+  // "Extend the film to a running time of …" carries the sign of the
+  // original verb. The entire inner subject must still match a label.
+  const span = /^(.+?) (?:to|with) (?:an? |the )?(.+?) of (.+)$/u.exec(rest);
+  if (span && scopes.has(withoutArticle(span[1]))) put(span[2] + ' to ' + span[3], undefined, sign);
+  const run = /^(.+?) (?:run|last) (?:for )?(.+)$/u.exec(body);
+  if (run && scopes.has(withoutArticle(run[1]))) {
+    put('duration', { value: run[2], type: 'Time' });
+  }
+  if (!verb || /^(?:use|choose|select|go with|try|apply|pick|put|paint|repaint|give|give me|write|make|have|get|type|print|display|enter|show) $/u.test(verb)) {
     for (const separator of [' for ', ' on ', ' as ', ' in ', ' to ']) {
       if (separator === ' to ' && !/^(?:apply|give|give me) $/u.test(verb)) continue;
-      const cut = rest.lastIndexOf(separator);
-      if (cut > 0) put(rest.slice(cut + separator.length), { value: rest.slice(0, cut) });
+      for (const cut of new Set([rest.indexOf(separator), rest.lastIndexOf(separator)])) {
+        if (cut > 0) put(rest.slice(cut + separator.length), { value: rest.slice(0, cut) });
+      }
+    }
+    // A leading quoted string or color cannot be a free-standing
+    // control. For other values require an article or a known preset.
+    const first = /^(«value»|#[a-f0-9]{6}) (.+)$/u.exec(rest);
+    if (first) put(first[2], { value: first[1] });
+    const named = /^(.+?) the (.+)$/u.exec(rest);
+    if (named && verb) put(named[2], { value: named[1] });
+    if (/^(?:try|use|choose|select|pick|go with) $/u.test(verb)) {
+      const option = /^(?:the |an? )?(\p{L}+) (.+)$/u.exec(rest);
+      if (option) put(option[2], { preset: option[1] });
     }
   }
   return attempts;
@@ -264,6 +356,9 @@ function readings({ body }, target) {
 
 function readValue(control, text, quotes) {
   if (text === '«second»') return literals(control, '«value»', quotes[1]);
+  if (control.kind === 'string' && /^(?:the )?(?:text|words?|string|phrase) «value»$/u.test(text)) {
+    return literals(control, '«value»', quotes[0]);
+  }
   const values = literals(control, text, quotes[0]);
   // Only exact presets can take articles and nouns such as "setting".
   const option = withoutArticle(text).replace(/ (?:preset|setting|option|finish)$/u, '');
@@ -278,7 +373,7 @@ function readAfter(subject, sign, name) {
   // might also be a preset for an unrelated Background control.
   if (subject === name) return { text: '' };
   if (!subject.startsWith(name + ' ')) return;
-  const rest = subject.slice(name.length + 1);
+  const rest = subject.slice(name.length + 1).replace(/^(?:setting|option|value) (?=to |at |of |: |is )/u, '');
   if (rest.startsWith('+') || /^(?:by|from|plus|minus) /u.test(rest)) return;
   const trend = /^(up|down) to (.+)$/u.exec(rest);
   if (trend) {
@@ -292,17 +387,19 @@ function readAfter(subject, sign, name) {
 
 const same = (a, b) => a === b || (isHex6(a) && isHex6(b) && controlKey(a) === controlKey(b));
 
-export function resolveDirection(controls, request, consumers = () => [], target, exports = []) {
+export function resolveDirection(controls, request, consumers = () => [], target, exports = [], type) {
   if (typeof request !== 'string' || !request.trim() || request.length > 512) {
     throw new Diagnostic('RG429', 'Supply a single nonempty control direction of up to 512 characters.');
   }
   const candidates = new Set();
   const refuse = reason => ({ reason, candidates: [...candidates].slice(0, 8) });
-  const parsed = direction(request, target);
+  const vocab = vocabulary(controls);
+  const targets = Array.from(exports);
+  const scope = scopes(target, type, targets, vocab);
+  const parsed = direction(request, scope);
   if (!parsed) return refuse('Give one direct change, with one subject and one value.');
-  const vocab = controls.map(control => ({ control, names: namesFor(control) }));
   const { guard, correction, before, quotes } = parsed;
-  const attempts = readings(parsed, target);
+  const attempts = readings(parsed, scope);
   const matches = [];
   const subjects = new Map();
   for (const { control, names } of vocab) {
@@ -312,7 +409,9 @@ export function resolveDirection(controls, request, consumers = () => [], target
         let reading;
         if (reverse) {
           if (subject !== name) continue;
-          reading = { text: reverse.value, bool: reverse.bool };
+          if (reverse.type && reverse.type !== control.type) continue;
+          if (reverse.preset && !control.choices?.some(choice => words(choice.label) === reverse.preset)) continue;
+          reading = { text: reverse.preset ?? reverse.value, bool: reverse.bool };
         } else reading = readAfter(subject, sign, name);
         if (!reading) continue;
         // Bare value-first readings must consume the entire named subject.
@@ -352,8 +451,11 @@ export function resolveDirection(controls, request, consumers = () => [], target
   if (sign && (typeof value !== 'number' || Math.sign(value - control.value) !== sign)) {
     return refuse('That value conflicts with the requested direction.');
   }
+  if (parsed.exclusive && consumers(control.id).some(name => name !== target)) {
+    return refuse('That change would also affect another export.');
+  }
   if (guard) {
-    const outputs = Array.from(exports, name => ({ name, names: namesOf(name) }));
+    const outputs = targets.map(name => ({ name, names: namesOf(name) }));
     if (protectedEdit(guard, vocab, outputs, control, consumers(control.id))) {
       return refuse('The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.');
     }
