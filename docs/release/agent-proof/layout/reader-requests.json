@@ -1,0 +1,96 @@
+[
+  {
+    "id": "estuary",
+    "brief": "Build a tide marker with an overall height of 1.375 m. The root is a short #13565b cylinder plinth. A tall #eacb85 cylinder stem stands above the plinth. Fit a small #f4704d sphere buoy above the stem.",
+    "expected": {
+      "height": 1.375,
+      "groups": [
+        ["plinth", "cylinder", "#13565b", "short"],
+        ["stem", "cylinder", "#eacb85", "tall", "plinth", "above"],
+        ["buoy", "sphere", "#f4704d", "small", "stem", "above"]
+      ],
+      "repaint": "stem"
+    }
+  },
+  {
+    "id": "seed-counter",
+    "brief": "For a seed counter, use a broad #a04a29 box bed as the root. Mount a deep #34675e box chute above the bed. Line up four tiny #edd592 boxes (teeth) in a row along the z axis on the left face of the chute. On the right face of the chute, arrange three small #98c1a6 spheres (counters) in a row from back to front along the z axis. Overall height 0.364 m.",
+    "expected": {
+      "height": 0.364,
+      "groups": [
+        ["bed", "box", "#a04a29", "broad"],
+        ["chute", "box", "#34675e", "deep", "bed", "above"],
+        ["teeth", "box", "#edd592", "tiny", "chute", "left", 4, "z"],
+        ["counters", "sphere", "#98c1a6", "small", "chute", "right", 3, "z"]
+      ],
+      "repaint": "counters"
+    }
+  },
+  {
+    "id": "relay-bank",
+    "brief": "The relay bank has a large #283451 box housing as its root. Set 8 tiny #db9770 cylinders (terminals) in a row along the x axis above the housing. In front of the housing, fit 8 tiny #9aeac9 boxes (switches) in a row along the x axis. Behind the housing, run a row of 8 tiny #b986ca spheres (contacts) along the x axis. Overall height 0.92 m.",
+    "expected": null,
+    "reason": "The housing and three rows of eight require 25 physical pieces. The shared limit is 24 including every copy."
+  },
+  {
+    "id": "clockwork-bird",
+    "brief": "Put a narrow #8174ab box wing to the left of the body. Give the bird a short #cc545c cone crest above the body and a small #242743 sphere eye in front of the body. The root is a large #f6c77d box body. Overall height 0.88 m.",
+    "expected": {
+      "height": 0.88,
+      "groups": [
+        ["body", "box", "#f6c77d", "large"],
+        ["wing", "box", "#8174ab", "narrow", "body", "left"],
+        ["crest", "cone", "#cc545c", "short", "body", "above"],
+        ["eye", "sphere", "#242743", "small", "body", "front"]
+      ],
+      "repaint": "body"
+    }
+  },
+  {
+    "id": "call-station",
+    "brief": "On the front of the spine, put 6 small #f1d69a boxes (keys) in a vertical row along the y axis. The root is a tall #472e56 box spine. Fit a narrow #ea7759 box stop below the arm, then mount a deep #677889 box arm behind the spine. Give this call station an overall height of 0.63 m.",
+    "expected": {
+      "height": 0.63,
+      "groups": [
+        ["spine", "box", "#472e56", "tall"],
+        ["arm", "box", "#677889", "deep", "spine", "back"],
+        ["stop", "box", "#ea7759", "narrow", "arm", "below"],
+        ["keys", "box", "#f1d69a", "small", "spine", "front", 6, "y"]
+      ],
+      "repaint": "keys"
+    }
+  },
+  {
+    "id": "incense-stand",
+    "brief": "Make an incense stand with an overall height of 0.126 m. A short #b5793c torus rim rests above the plate. Use a flat #2e555f box plate as the root. A medium #749987 box foot sits below the plate, with a tiny #e7cbb0 sphere dial to the right of the foot.",
+    "expected": {
+      "height": 0.126,
+      "groups": [
+        ["plate", "box", "#2e555f", "flat"],
+        ["rim", "torus", "#b5793c", "short", "plate", "above"],
+        ["foot", "box", "#749987", "medium", "plate", "below"],
+        ["dial", "sphere", "#e7cbb0", "tiny", "foot", "right"]
+      ],
+      "repaint": "rim"
+    }
+  },
+  {
+    "id": "orchard-gate",
+    "brief": "Make an orchard gate with an overall height of 2.16 m. Its root is a wide #4a6d57 box threshold. Mount two tall #8f5949 boxes (posts) above the threshold in a row along the x axis. Place a single wide #ce965b box lintel above the posts, resting directly on both.",
+    "expected": null,
+    "reason": "The lintel must rest on both copies of the posts. The common rules require one single support for each attachment, so the repeated posts cannot support the lintel. The threshold is already fixed as the root."
+  },
+  {
+    "id": "footlights",
+    "brief": "For the footlights, fit a pair of thin #594462 cylinders (legs) below the sill in a row along the x axis. The root is a wide #a95452 box sill. Above the sill, arrange five small #ffd28b cones (flames) in a row along the x axis. Overall height 0.735 m.",
+    "expected": {
+      "height": 0.735,
+      "groups": [
+        ["sill", "box", "#a95452", "wide"],
+        ["legs", "cylinder", "#594462", "thin", "sill", "below", 2, "x"],
+        ["flames", "cone", "#ffd28b", "small", "sill", "above", 5, "x"]
+      ],
+      "repaint": "legs"
+    }
+  }
+]
