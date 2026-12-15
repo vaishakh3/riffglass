@@ -25,7 +25,7 @@ function selectEdition(files, edition) {
   files['variants.json'] = JSON.stringify(spec, null, 2) + '\n';
 }
 
-export function createCampaign(directory, edition) {
+export function createCampaign(directory, edition, { directions = false } = {}) {
   const source = { path: 'solstice.rg', text: read('../solstice.rg') };
   const shared = ['name', 'origin', 'Seal', 'Cap', 'Blossom', 'chime'];
   const recipes = ['gilt', ...shared].map(declaration => {
@@ -38,6 +38,8 @@ export function createCampaign(directory, edition) {
     'solstice.rg': '// Extracted from docs/examples/solstice.rg. Edit this copy freely.\n' + recipes.join('\n\n') + '\n',
   };
   for (const path of ['brief.rg', 'bottle.rg', 'studio.rg', 'main.rg', 'variants.json']) files[path] = read(path);
+  // Preserve the original edition files and their recorded source hashes.
+  if (directions) files['brief.rg'] = read('directions.rg');
   if (edition !== undefined) selectEdition(files, edition);
   const root = resolve(directory);
   mkdirSync(root);
@@ -46,6 +48,9 @@ export function createCampaign(directory, edition) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (![3, 4].includes(process.argv.length)) throw new Error('Pass a new project directory and optionally an edition.');
-  console.log(createCampaign(process.argv[2], process.argv[3]));
+  const args = process.argv.slice(2);
+  const directions = args.at(-1) === '--directions';
+  if (directions) args.pop();
+  if (![1, 2].includes(args.length)) throw new Error('Pass a new project directory, an optional edition and optionally --directions.');
+  console.log(createCampaign(args[0], args[1], { directions }));
 }

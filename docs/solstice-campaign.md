@@ -24,6 +24,18 @@ Open `hours/build/flacon.glb` in a glTF viewer. Each bottle has eight named part
 
 The [generator](examples/solstice-campaign/create.mjs) parses [Solstice](examples/solstice.rg) and copies seven declarations into the new project. The house name, origin, gold finish, cap, seal, blossom and chime stay editable without changing the original.
 
+## Ask for a single change
+
+Use `--directions` to give the same nine controls additional vocabulary, including named colors and silhouettes. This version loads [an annotated brief](examples/solstice-campaign/directions.rg) as `brief.rg` in the new project. The ordinary command still creates the exact source used for the measured films below.
+
+```sh
+node docs/examples/solstice-campaign/create.mjs atelier golden-hour --directions
+printf 'Set the bottle color to plum' | node bin/riffglass.mjs propose Campaign --project atelier --input -
+node bin/riffglass.mjs studio --project atelier --allow-write
+```
+
+The proposal affects **Flacon** as well as **Campaign**. In Studio, review the source diff before applying it. Try `Set silhouette to hourglass` or `Set duration to 6s`. If you change the duration, adjust the expected duration, frame count and audio samples in `variants.json` before running the batch. [Single-control directions](javascript-api.md#propose-one-control-change)
+
 ## Direct an edition
 
 ![Close-up of the seal, the midnight blue eclipse, the red hourglass and the revised plum bottle](examples/solstice-campaign/editions.jpg)

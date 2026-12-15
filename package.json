@@ -86,7 +86,7 @@
     "docs/examples/rimepost/{ropeway.rg,route.json,route.rg,village.rg,weather.rg}",
     "docs/examples/runout/{README.md,main.rg,riffglass.json,riffglass.lock.json,shutter.png,side-a.jpg}",
     "docs/examples/solstice-campaign/{bottle.rg,brief.rg,create.mjs,editions.jpg,key-art.jpg,main.rg,proof.json}",
-    "docs/examples/solstice-campaign/{studio.rg,variants.json}",
+    "docs/examples/solstice-campaign/{directions.rg,studio.rg,variants.json}",
     "docs/examples/tidelands/{README.md,animation.json,blender.json,browser.json,ferry.rg,headland.rg,inlet.rg,main.rg}",
     "docs/examples/tidelands/{opening.jpg,quay.jpg,riffglass.json,riffglass.lock.json,route.json,score.rg,signals.rg}",
     "docs/examples/tidelands/{verified.json,wharf.rg}",

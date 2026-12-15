@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import validator from 'gltf-validator';
+import { openProject } from 'riffglass';
 import { revise } from '../benchmarks/campaign.mjs';
 import { createCampaign } from '../docs/examples/solstice-campaign/create.mjs';
 import { preflightBatch } from '../src/batch.mjs';
@@ -44,6 +45,28 @@ test('Les Heures preserves the Solstice recipes and creates a formatted standalo
   const sources = new Map();
   loadProject(root, sources);
   for (const [file, source] of sources) assert.equal(format(file, source), source);
+});
+
+test('an optional vocabulary keeps both campaign exports and the existing variants intact', t => {
+  const home = fixture(t);
+  const before = loadProject(createCampaign(join(home, 'plain')));
+  const root = createCampaign(join(home, 'with-names'), undefined, { directions: true });
+  const named = loadProject(root);
+  const text = readFileSync(join(root, 'brief.rg'), 'utf8');
+  assert.equal(format('brief.rg', text), text);
+  for (const name of ['Campaign', 'Flacon']) {
+    assert.equal(named.plan(named.target(name)).fingerprint, before.plan(before.target(name)).fingerprint);
+  }
+  assert.equal(preflightBatch(root, 'variants.json').status, 'ready');
+  const film = createCampaign(join(home, 'one'), 'golden-hour', { directions: true });
+  const from = openProject(film);
+  const edit = from.proposeControl('Campaign', 'Set the bottle color to plum');
+  assert.equal(edit.name, 'enamel');
+  assert.equal(edit.value, '#52213c');
+  assert.deepEqual(edit.affectedTargets, ['Campaign', 'Flacon']);
+  assert.deepEqual(from.proposeControl('Campaign', 'Set duration to 6s').affectedTargets, ['Campaign']);
+  assert.equal(from.proposeControl('Campaign', 'Set silhouette to hourglass').value, 3);
+  assert.equal(from.proposeControl('Flacon', 'Set rim color to ice').status, 'declined');
 });
 
 async function checkBottle(project, id) {
