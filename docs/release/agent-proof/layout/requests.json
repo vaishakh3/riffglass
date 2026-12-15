@@ -1,0 +1,94 @@
+[
+  {
+    "id": "plum-study",
+    "brief": "Sculpt a still life of one plum on a gallery table, 1.12 metres high overall. The plum is a small sphere named plum in #602854. Set it directly above the flat box tabletop in #e8d8ad. The tabletop sits above the narrow box pedestal in #427068. Place pedestal above the sole root, a short box named foot in #253d3a.",
+    "expected": {
+      "height": 1.12,
+      "groups": [
+        ["foot", "box", "#253d3a", "short"],
+        ["pedestal", "box", "#427068", "narrow", "foot", "above"],
+        ["tabletop", "box", "#e8d8ad", "flat", "pedestal", "above"],
+        ["plum", "sphere", "#602854", "small", "tabletop", "above"]
+      ],
+      "repaint": "pedestal"
+    }
+  },
+  {
+    "id": "pocket-submersible",
+    "brief": "Make a toy research submersible with an overall height of 0.24 metres. Start with a deep box called hull in #f09229 as the only root. Above hull fit a narrow box called cabin in #29738d, then stand a thin box called aerial in #26384c above cabin. For a searchlight put a tiny sphere called lamp in #fff0ad on the front of hull.",
+    "expected": {
+      "height": 0.24,
+      "groups": [
+        ["hull", "box", "#f09229", "deep"],
+        ["cabin", "box", "#29738d", "narrow", "hull", "above"],
+        ["aerial", "box", "#26384c", "thin", "cabin", "above"],
+        ["lamp", "sphere", "#fff0ad", "tiny", "hull", "front"]
+      ],
+      "repaint": "lamp"
+    }
+  },
+  {
+    "id": "glaze-sample",
+    "brief": "I need a ceramic glaze sample 0.14 metres tall from bottom to top. Lay a short torus named loop in #09908b directly above a short box named tile in #f4e3ce. Use tile as the sole root.",
+    "expected": {
+      "height": 0.14,
+      "groups": [
+        ["tile", "box", "#f4e3ce", "short"],
+        ["loop", "torus", "#09908b", "short", "tile", "above"]
+      ],
+      "repaint": "loop"
+    }
+  },
+  {
+    "id": "terrace-cypresses",
+    "brief": "Line up five miniature cypresses in a terrace planter. Use a single row of 5 narrow cones named trees in #205942 above trough along the x axis. The only root is trough, a wide box in #c86446. Tuck a flat box named tray in #76352d below trough. Make the whole arrangement 0.63 metres high.",
+    "expected": {
+      "height": 0.63,
+      "groups": [
+        ["trough", "box", "#c86446", "wide"],
+        ["trees", "cone", "#205942", "narrow", "trough", "above", 5, "x"],
+        ["tray", "box", "#76352d", "flat", "trough", "below"]
+      ],
+      "repaint": "trees"
+    }
+  },
+  {
+    "id": "backstage-lights",
+    "brief": "Model a strip of dressing room lights measuring 0.84 metres high overall. Its only root is a tall box named rail in #514159. Put a tiny box named bracket in #98939c on the back of rail. On the front of rail arrange a row of 3 small spheres named bulbs in #ffdda8 along the y axis.",
+    "expected": {
+      "height": 0.84,
+      "groups": [
+        ["rail", "box", "#514159", "tall"],
+        ["bracket", "box", "#98939c", "tiny", "rail", "back"],
+        ["bulbs", "sphere", "#ffdda8", "small", "rail", "front", 3, "y"]
+      ],
+      "repaint": "bulbs"
+    }
+  },
+  {
+    "id": "finned-cooler",
+    "brief": "Build a finned cooling unit 0.18 metres high overall. Attach a tiny box named socket in #ed613c to the front of block. Above block, run a row of 6 narrow boxes named fins in #9cb8ca along the z axis. For the sole root use block, a deep box in #2e485d. A small cylinder named plug in #b97350 fits below block.",
+    "expected": {
+      "height": 0.18,
+      "groups": [
+        ["block", "box", "#2e485d", "deep"],
+        ["socket", "box", "#ed613c", "tiny", "block", "front"],
+        ["fins", "box", "#9cb8ca", "narrow", "block", "above", 6, "z"],
+        ["plug", "cylinder", "#b97350", "small", "block", "below"]
+      ],
+      "repaint": "fins"
+    }
+  },
+  {
+    "id": "paper-lantern",
+    "brief": "Make a paper lantern 0.52 metres tall overall with a short box called base in #30202d as the sole root. Place a medium box called shade in #eb9278 above rim. Fit a narrow box called hood in #942f44 above shade. Mount a flat box called rim in #dca364 above hood.",
+    "expected": null,
+    "reason": "The support chain from shade to rim to hood returns to shade. Each of the three must be above the next, and none connects to base."
+  },
+  {
+    "id": "sound-cube",
+    "brief": "Make a musical activity cube for a playroom, 0.75 metres high overall. Use a large box called case in #386581 as the single root. On the front of case, set a row of 8 tiny boxes called keys in #fad994 along the x axis. Above case put a row of 8 tiny cylinders called chimes in #bc9de1 along the z axis. Arrange a row of 8 tiny spheres called dots in #fd805d on the right of case along the y axis.",
+    "expected": null,
+    "reason": "The case and three rows of eight pieces require 25 physical pieces in total, exceeding the limit of 24."
+  }
+]

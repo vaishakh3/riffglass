@@ -34,4 +34,4 @@ cmp views.png docs/release/agent-proof/layout/views.png
 cmp views.json docs/release/agent-proof/layout/views.json
 ```
 
-Separate [model trials](../../../../benchmarks/authoring/layout-trials/PROTOCOL.md) use new inputs to test whether an author can select the right parts, proportions and support faces without the answers.
+In [32 subsequent model calls](model-trials.md) neither local profile built any of the six new assemblies with either API. All eleven attempted layouts omitted the proportion field.
