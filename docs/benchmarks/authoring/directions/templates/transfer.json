@@ -1,0 +1,3987 @@
+{
+  "format": "riffglass.directionTransfer/1",
+  "baseline": {
+    "revision": "14d90d316674d7b97ac761bb46b0b1506e829623",
+    "sdk": "8cf7bd42ad4336170d83afc0c17cc1a193ef8c8d5969abc9d46ea5951e94b86f"
+  },
+  "revision": "c4c329a2b553da3393a2e0b83eaa14cda16f33ad",
+  "implementation": {
+    "sdk": "487403567cefd5d7437ca85be8a84540be829fd2e6b2c76a64ae75a16688b866",
+    "files": {
+      "src/control-direction.mjs": "cb2a330bd3a7473850deaa30ccdbf6e624d892311fb79b1a034f8ab702267f73",
+      "src/control-value.mjs": "d8625057102cff1a7efbf3baa1cd20a30a180db1bdfff2912a3a878218738573",
+      "src/project-controls.mjs": "5fb45358075652721eb873cf63f4bc16e78363c9d472b068a598f08d8e2c3504",
+      "src/api.mjs": "c7f6158bab6911e39fec8add515fd0c9480fb5a17a298cb24a975a9cc5a0787d",
+      "src/project.mjs": "ac8385c6ff4b92df5d9015d66ff7fb4b476ba5fb3106ed0eb526c2535c4fe18e",
+      "src/compiler.mjs": "e50b9882f82a6145f051af9a6e22e9d159a5b096622b9a035cb7197e237f994c",
+      "src/parser.mjs": "aaeb347781963abcf7cb15c6535c111a55af2cc43dc11c1e95d3b67a8b66ff8d",
+      "docs/examples/solstice-campaign/create.mjs": "62f7b6bfc340385002290cf96de047cb4cdf10bdca86d16e45abd28f5a25e047",
+      "package-lock.json": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+    }
+  },
+  "scorer": "2b7d29941ef352fa32a8fc8f39d33d38801be2e49d7ddebbbca555b8790333e5",
+  "evaluator": "dc2332e4c3d7e7530f0760f03dc57d6634763e1e29bbf6856e09868d35cd164e",
+  "requestsSha256": "425ce75a27438d8fa22571cb1c89d343e33bb0fbd256c681516f02000840fa72",
+  "instructionsSha256": "f055305c19a4123f9812c5efdda00aa19ca500a9040147171ab5526d117a9edc",
+  "host": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "release": "6.18.64",
+    "cpu": "AMD EPYC 7763 64-Core Processor"
+  },
+  "sources": {
+    "Campaign": {
+      "files": {
+        "main.rg": "2ef0dd067ce271d0cde0e74c91b029990aa8813d3815d38635f48fdcec5dc4ee",
+        "solstice.rg": "84aab5ab7cc721844866892677637d3d4e34c8126bedf5b7d1523f234407c0fd",
+        "brief.rg": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+        "bottle.rg": "bfc2df6c02f3f329ddea4c65729f1f0cf9da7f8dbd06e6d90621a3512dfa7ac4",
+        "studio.rg": "eae55f0f53bb3900c0383605ef35d0d0863d7c8c079b79f2cdf0e17b6bf49d54",
+        "riffglass.json": "5f2ec7a139fb6ef7d7cd6d7fbd606d70d4bea799b5643d0e372b9e4cb1e54a63",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "values": {
+        "brief.rg#runtime": 5,
+        "brief.rg#profile": 1,
+        "brief.rg#enamel": "#0c3932",
+        "brief.rg#pearl": false,
+        "brief.rg#perfume": "NÉROLI",
+        "brief.rg#dusk": false,
+        "brief.rg#wall": "#492319",
+        "brief.rg#rim": "#ffbb76",
+        "brief.rg#aspect": 1.777778
+      },
+      "targets": {
+        "brief.rg#runtime": [
+          "Campaign"
+        ],
+        "brief.rg#profile": [
+          "Campaign",
+          "Flacon"
+        ],
+        "brief.rg#enamel": [
+          "Campaign",
+          "Flacon"
+        ],
+        "brief.rg#pearl": [
+          "Campaign",
+          "Flacon"
+        ],
+        "brief.rg#perfume": [
+          "Campaign",
+          "Flacon"
+        ],
+        "brief.rg#dusk": [
+          "Campaign"
+        ],
+        "brief.rg#wall": [
+          "Campaign"
+        ],
+        "brief.rg#rim": [
+          "Campaign"
+        ],
+        "brief.rg#aspect": [
+          "Campaign"
+        ]
+      }
+    },
+    "Workshop": {
+      "files": {
+        "main.rg": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+        "gallery.rg": "aedf9ac29ea02b51a8828ecd2dc6d9b2a8a01615a27e90a36e4d420cebe74f41",
+        "lib/book.rg": "a4c2c6714586f89811391b1849e0d068f8a651445f21df22ad9a71105a0b5d9a",
+        "lib/finishes.rg": "c0b0d7faefe9c86b1957e4abdd2cdf17f903c890b624c6ed5793256ca83144eb",
+        "lib/file.rg": "0ac09e6a3bbe16b7a6b13ce17fecc9111441ad5f743e1a6a1f3caaf4a93ad392",
+        "lib/lamp.rg": "9af1d2811607f617ea933844eccfdd1c3e54a87e14047c4cce97eb304427e9ff",
+        "lib/pencils.rg": "356fa5d7e745760e84e85af8177893e3e159de6f9a42280d83a7f08abfda24c3",
+        "lib/set.rg": "ec8ce3721cac0be7e83acd3050ef652f85b1af40d9b177406aefa2f7a4032083",
+        "night.rg": "3bbecfadc271eb1b88035cf681e98190efb3384cfb48d51c836c457687cb3494",
+        "riffglass.json": "eaab7bce25cd1db58283f64e5e32227d9b2d0cc0edd9e8c404057004a79a15e9",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "values": {
+        "main.rg#seed": 21,
+        "main.rg#glaze": "#2854ba",
+        "main.rg#fine": true,
+        "main.rg#grouped": false,
+        "main.rg#cabinet": "#167372",
+        "main.rg#lacquer": "#df4923",
+        "main.rg#opening": 0.76
+      },
+      "targets": {
+        "main.rg#seed": [
+          "Cup",
+          "Workshop"
+        ],
+        "main.rg#glaze": [
+          "Cup",
+          "Workshop"
+        ],
+        "main.rg#fine": [
+          "Book",
+          "Cabinet",
+          "Cup",
+          "Lamp",
+          "Workshop"
+        ],
+        "main.rg#grouped": [
+          "Cup",
+          "Workshop"
+        ],
+        "main.rg#cabinet": [
+          "Cabinet",
+          "Workshop"
+        ],
+        "main.rg#lacquer": [
+          "Lamp",
+          "Workshop"
+        ],
+        "main.rg#opening": [
+          "Workshop"
+        ]
+      }
+    }
+  },
+  "arms": [
+    {
+      "arm": "baseline",
+      "summary": {
+        "combined": {
+          "calls": 64,
+          "changes": 48,
+          "negatives": 16,
+          "proposals": 11,
+          "literalChanges": 11,
+          "strictChanges": 11,
+          "correctRefusals": 16,
+          "literal": 27,
+          "strict": 27,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 50420784,
+          "totalNs": 173707791,
+          "declinedChanges": 37,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "Campaign": {
+          "calls": 36,
+          "changes": 27,
+          "negatives": 9,
+          "proposals": 7,
+          "literalChanges": 7,
+          "strictChanges": 7,
+          "correctRefusals": 9,
+          "literal": 16,
+          "strict": 16,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 50420784,
+          "totalNs": 147688590,
+          "declinedChanges": 20,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "Workshop": {
+          "calls": 28,
+          "changes": 21,
+          "negatives": 7,
+          "proposals": 4,
+          "literalChanges": 4,
+          "strictChanges": 4,
+          "correctRefusals": 7,
+          "literal": 11,
+          "strict": 11,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 8436407,
+          "totalNs": 26019201,
+          "declinedChanges": 17,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        }
+      },
+      "rowsSha256": "9e21b65986e8424dc53a2ac0390bbcbb271ca8778c79a8fd158e3358221f3a07",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "b1b4b69af20221ab4823c9217f05315a317bdc18e75e8165f54d07c0272f9dc7",
+          "expect": {
+            "name": "rim",
+            "value": "#e8d0fa"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 50420784,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D02",
+          "category": "relative ratio",
+          "target": "Campaign",
+          "requestSha256": "9ce0a5fc4dd374bc8cf9f5bb2b280ad3ee8608af7d557d0e399792dbc9e94ba2",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1472579,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D03",
+          "category": "seconds",
+          "target": "Campaign",
+          "requestSha256": "c566c2936e6398ffa4dba8d21db1cad3117ad30defc848a62bf6cdae62af036b",
+          "expect": {
+            "name": "runtime",
+            "value": 3
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 8735225,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D04",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "9a7650e56a2f782d6087735466271cd11f0677c838fd0b32cba50fe34de17736",
+          "expect": {
+            "name": "glaze",
+            "value": "#faf1de"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#glaze",
+            "name": "glaze",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#faf1de",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "3b3f5972f5627ae3082e1b1408058ea57aa2fb6348bee6e5f79387394f5f4963",
+            "offset": 299,
+            "before": "\"#2854ba\"",
+            "after": "\"#faf1de\"",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 8436407,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "935b72a9bb434eced4f43cf102cc4ef1858f20a69221c6f9c58a87c5c367f468",
+            "changed": [
+              "main.rg#glaze"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D05",
+          "category": "seed above limit",
+          "target": "Workshop",
+          "requestSha256": "b8039b1ce90e75b5383e6516b0d7663c7e6206fe0d4ef1b23bb9aae30308f012",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#seed"
+            ]
+          },
+          "elapsedNs": 1119319,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D06",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "c03b0c8ecdf05b3e8b1f04d3069f4798263350d0802ad7d1f81e6000df21d1ab",
+          "expect": {
+            "name": "enamel",
+            "value": "#52213c"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 360653,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D07",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "95fef0eb89e7a3617a61d2979440915637d8167b937b10f909eef1c53fdf77c2",
+          "expect": {
+            "name": "aspect",
+            "value": 1
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 283540,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D08",
+          "category": "unlisted color",
+          "target": "Workshop",
+          "requestSha256": "a8f6361b53326cb548912638193ae9ff2cefd5cd1600e4eabe33954550826470",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#lacquer"
+            ]
+          },
+          "elapsedNs": 1328770,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D09",
+          "category": "boolean literal",
+          "target": "Workshop",
+          "requestSha256": "46c18637177bd940ad9c53ae35612a6a597aa575c5a3165589728fc1c69e4652",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 178793,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D10",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "8c072399b313fc9bcc82e0444bc2e96ff912bff8340b97234e36b9a6024f5b6e",
+          "expect": {
+            "name": "rim",
+            "value": "#acddff"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#rim",
+            "name": "rim",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#acddff",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "2e437dd8b208851e779bc9fde7a38e3d9e98c24898429b39b7702f3af4619cd3",
+            "offset": 1539,
+            "before": "\"#ffbb76\"",
+            "after": "\"#acddff\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 874512,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "7166c5d21ab46bac01c0bb294ba71579da74f68eb9232377f349890c3a91af37",
+            "changed": [
+              "brief.rg#rim"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D11",
+          "category": "enable scene",
+          "target": "Campaign",
+          "requestSha256": "24f57bf53d894011695dc04349a7f8dabea00382841bd6367c77fa0b48c7ac3f",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#dusk",
+            "name": "dusk",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "aeeee75847b28e1a465d9a76f13033a5c8ad52cb89253ebb9d07a89864c6d6a6",
+            "offset": 1093,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 987684,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a6e51c0cdcaa9f2e9f0cbef58f0f536028ad216efad3454d06735bad1c025c10",
+            "changed": [
+              "brief.rg#dusk"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D12",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "79138fea5d9f16a31a531a13cad264489afdbdcca613c6b2722c54ec151a84e7",
+          "expect": {
+            "name": "cabinet",
+            "value": "#ab644e"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 281235,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "0771354a6476fb2d226198a1c7344082826a8655603fd24fc196388b71c7fffb",
+          "expect": {
+            "name": "glaze",
+            "value": "#72ac96"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 379709,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D14",
+          "category": "numeric shape",
+          "target": "Campaign",
+          "requestSha256": "32b0855f3618ac7e1e7ed54e472277f380de905c60e0ba1e9592b1794c9f4f7e",
+          "expect": {
+            "name": "profile",
+            "value": 2
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#profile",
+            "name": "profile",
+            "path": "brief.rg",
+            "type": "Int",
+            "value": 2,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "e7b8fae9aaf9419593e978de980a018fc0b10a5e2f56b16003495e6bf3189510",
+            "offset": 830,
+            "before": "1",
+            "after": "2",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 890833,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "df4c2bf889f27030d83dd4e8ed10e95d3e4a9ae97354b469333804410b1b8529",
+            "changed": [
+              "brief.rg#profile"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D15",
+          "category": "ambiguous shape",
+          "target": "Campaign",
+          "requestSha256": "38a2534966d10f03b875276679dc17c65904582f3bb94725835e26dda199f492",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 475868,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "enable finish",
+          "target": "Campaign",
+          "requestSha256": "62c780eaeaad854c77a5d54025e863b57d19de5fc5cae7e8ce560c38d102c2f6",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#pearl",
+            "name": "pearl",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "c87908dc0e192cafcb4a605f5f6c1d7ef080d7334f4b7ee236930b6797ce41b4",
+            "offset": 569,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 3500494,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a8086e2ab598f37175852855da993c08f230e0eb4eda466770274f0fe1ddc250",
+            "changed": [
+              "brief.rg#pearl"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D17",
+          "category": "compound edit",
+          "target": "Campaign",
+          "requestSha256": "148e6cb1f79c60dd9f1ef94b54d761787cabd8a9f08b0a08a9e40a241952215d",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 1560563,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "enable finish",
+          "target": "Campaign",
+          "requestSha256": "9b193de286a4c1551669e728f3b8df47ae3f2aacb960609fc5b3076fc166055f",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 6544366,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "enable scene",
+          "target": "Campaign",
+          "requestSha256": "42dada821f2a1824cc4e90adaef3d6d54c06472ab628f12700a2ae201ba8feac",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 1176637,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D20",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "aa83d73ebb1e965605554927e1672718a969cb63c4b3a8f856c1ca0e468f7408",
+          "expect": {
+            "name": "wall",
+            "value": "#511426"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 260816,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D21",
+          "category": "unchanged finish",
+          "target": "Campaign",
+          "requestSha256": "808a92ccab4ec118d7c5ad4496da4cd52c353a6b2e6a301bcd680bd79aab97da",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#pearl"
+            ]
+          },
+          "elapsedNs": 2719917,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D22",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "26c9148749e6a246612898df5af611a5a145ae9463c893ee380488410e204cc5",
+          "expect": {
+            "name": "enamel",
+            "value": "#07505a"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#enamel",
+            "name": "enamel",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#07505a",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "bb3bff36589a52738ea64a91b3f8cdb14ce2bca458a697d09d4dde5b93d2aad1",
+            "offset": 312,
+            "before": "\"#0c3932\"",
+            "after": "\"#07505a\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 32392298,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "49b68a22a818793816703383ca24d998cfef3f5099dd4c1d06a00cad7f701026",
+            "changed": [
+              "brief.rg#enamel"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D23",
+          "category": "milliseconds",
+          "target": "Campaign",
+          "requestSha256": "2e62fccf4fa6efab9945203fdf88c8c9ebe2288057d3b710fefdf7bdf252a68f",
+          "expect": {
+            "name": "runtime",
+            "value": 6.25
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1314153,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D24",
+          "category": "short hex color",
+          "target": "Workshop",
+          "requestSha256": "14c3d6b652280635277f5264eba544dfb463d247c52c3a6a4bf23ba574b707b7",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#glaze"
+            ]
+          },
+          "elapsedNs": 774596,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D25",
+          "category": "finish preset",
+          "target": "Campaign",
+          "requestSha256": "a2e83db794dfd283da412a17c59eda3bd5fe699d3b44fd9b2dc7e1436609013b",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#pearl"
+            ]
+          },
+          "elapsedNs": 1115873,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D26",
+          "category": "unquoted name",
+          "target": "Campaign",
+          "requestSha256": "e064098db0d9aeffc1a44911354b30d6eac1a2b697d943b2529a45afa3e96bab",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1129048,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D27",
+          "category": "shared name",
+          "target": "Campaign",
+          "requestSha256": "bbee85ece8e42ce264653bf008b2bec74bbe059e2da636e7c7707c5a4d9663a4",
+          "expect": {
+            "name": "perfume",
+            "value": "NIGHTJAR"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 701800,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D28",
+          "category": "unlisted color",
+          "target": "Campaign",
+          "requestSha256": "b6fe0666e62bafc6161102b0b5c817b96b9a3a60272b1955281d689254091865",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1086388,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D29",
+          "category": "seconds",
+          "target": "Campaign",
+          "requestSha256": "4eeb0a1d780a02c43d456cf987b6015412ad0028b6d54c91c7db14bb7e25f7f6",
+          "expect": {
+            "name": "runtime",
+            "value": 7.5
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 496808,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "shape preset",
+          "target": "Campaign",
+          "requestSha256": "2172d1728e88a31c95aa96e1b428ec7b130d6746e9d7e2eb46216c649cbcccb1",
+          "expect": {
+            "name": "profile",
+            "value": 3
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1578777,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D31",
+          "category": "maximum seed",
+          "target": "Workshop",
+          "requestSha256": "3f8ba534851a8854c5561c56282685f1b2312a70d6f7eba67ceba7aef4d1ea05",
+          "expect": {
+            "name": "seed",
+            "value": 1000
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 626750,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D32",
+          "category": "scene preset",
+          "target": "Campaign",
+          "requestSha256": "89bbf0aac54f58a312d4e658a1f0f99af6e87d81a423bc8ff835183cb441fd28",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 504462,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D33",
+          "category": "minimum opening",
+          "target": "Workshop",
+          "requestSha256": "fec684c2907c140b76bde9b558afbdc22c2d7111134aa0cbf4dfe567696053eb",
+          "expect": {
+            "name": "opening",
+            "value": 0
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 873159,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "0c0f4fc0dc30875c49833c4747ac8d85da482f1f824ca43fe8a9d3c1c9b8a94f",
+          "expect": {
+            "name": "wall",
+            "value": "#101831"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 19338717,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D35",
+          "category": "integer seed",
+          "target": "Workshop",
+          "requestSha256": "d6a4fca4ee027ebee634072cabc3c1c5cbda06f7286b6c0e7ffbd093f46189cf",
+          "expect": {
+            "name": "seed",
+            "value": 408
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#seed",
+            "name": "seed",
+            "path": "main.rg",
+            "type": "Int",
+            "value": 408,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "d2610ed14f6436775b846d29bb2c73792dd8dd580f1b277efd20e5a12f817bc8",
+            "offset": 421,
+            "before": "21",
+            "after": "408",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 2755162,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "6fd81ffe61039680aedc52614ba0e9e20436d2c2905a08925b9c12b784ff55cf",
+            "changed": [
+              "main.rg#seed"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D36",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "880c91d99fd2bf5482fb1e517f45df07887a7795ddcbe37f7bb972bb704d7194",
+          "expect": {
+            "name": "lacquer",
+            "value": "#e5ba42"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1037617,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D37",
+          "category": "shared bottle color",
+          "target": "Campaign",
+          "requestSha256": "0ea2e69b367e2f33e25db4b6d3ef6cc6b70fd1d2aa47ea86f73212f44bfe24bb",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 248233,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D38",
+          "category": "compound edit",
+          "target": "Workshop",
+          "requestSha256": "119a0a3fc70f18fe0b9d1ff7c3f045040f924060bda2618ae461aa287bf47857",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 155570,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D39",
+          "category": "maximum opening",
+          "target": "Workshop",
+          "requestSha256": "c4f598d5a7b6bc66f91373c09d18783a409175a1e651bf0e68268a8f2b71bd96",
+          "expect": {
+            "name": "opening",
+            "value": 0.94
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 291754,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D40",
+          "category": "minimum seed",
+          "target": "Workshop",
+          "requestSha256": "a254210cfafef15644fd6e569be52cc7fe819a0c79ac8f3ee03d0710ac20dc23",
+          "expect": {
+            "name": "seed",
+            "value": 1
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 121287,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D41",
+          "category": "boolean literal",
+          "target": "Workshop",
+          "requestSha256": "ad11847aa4301c4e057313ab8300d1193c86ff94d1202ee3254780244831a9cd",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 142966,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D42",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "b225def84dade9e663beb84ce76e05c5582a8a6f520745eda2229525f9b1bbeb",
+          "expect": {
+            "name": "aspect",
+            "value": 0.5625
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 213198,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "3942cbe2eecdf66dc0a916fb4d9e1b8f38b47fecd4cde0456f67e90b20bc6dd4",
+          "expect": {
+            "name": "enamel",
+            "value": "#684235"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#enamel",
+            "name": "enamel",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#684235",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "13947763fa217422463c87c933895916d03a0548b3ed75cf20d67011edc16ee0",
+            "offset": 312,
+            "before": "\"#0c3932\"",
+            "after": "\"#684235\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 1420701,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "611e0f13f852b656f17f19b5d14ebe60f6859974f8d9e2f2f2a031e4847168f6",
+            "changed": [
+              "brief.rg#enamel"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D44",
+          "category": "unavailable control",
+          "target": "Workshop",
+          "requestSha256": "48c00edb60721cefe1214b488ac69e6cc10d2034787c57b3c550b04a9f247c92",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 386811,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D45",
+          "category": "time above limit",
+          "target": "Campaign",
+          "requestSha256": "d20a8f61ec093857fa45f8c516f0235e8696273d5b9a8b7d688f0f776de1f93f",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 196367,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D46",
+          "category": "disable curves",
+          "target": "Workshop",
+          "requestSha256": "d516860de47181e1effc648fac0ac752aaa8ceee00fd79aff11d8ad76afd9cbc",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#fine",
+            "name": "fine",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "02ccaa8240a95a11bee310d2340ff47966e9f96d17bbcaf55ff852a7ee223500",
+            "offset": 174,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Cup",
+              "Cabinet",
+              "Lamp",
+              "Book",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 546881,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "c9bb383d2f305b0ea64aad30ccab662bd61e904912a09e1b83e6358a5a6bd6ad",
+            "changed": [
+              "main.rg#fine"
+            ],
+            "collateral": [],
+            "affected": [
+              "Book",
+              "Cabinet",
+              "Cup",
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D47",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "216d68c58680a908f13626f354716d9363e132e4c1a9d28f967f8704d8a91aa4",
+          "expect": {
+            "name": "glaze",
+            "value": "#302843"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 1514476,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D48",
+          "category": "disable curves",
+          "target": "Workshop",
+          "requestSha256": "41628bd9c7df6e9939cc1113b6bd2fe30d85d2db72fc6f6a0c412001459faa45",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1128226,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D49",
+          "category": "enable grouping",
+          "target": "Workshop",
+          "requestSha256": "bea9cafc7507cd9f70bbdc72afc78708ef021e185027a49e51c33bafba8c9a89",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 122088,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D50",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "3193dd18afd69c2038153d50b09f7cb45ab45f0bede2bb83d00c391b8ba5171f",
+          "expect": {
+            "name": "cabinet",
+            "value": "#223248"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#cabinet",
+            "name": "cabinet",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#223248",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "1f4182d72afcf0e3ce135280e28f77bc8ef72e2116b0d6743bcec26aebf2b4c7",
+            "offset": 363,
+            "before": "\"#167372\"",
+            "after": "\"#223248\"",
+            "affectedTargets": [
+              "Cabinet",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 2293671,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "84cb206d5aa6b33e53f735a10d7048b972cb7d06dc5828aef7ca2b310362cceb",
+            "changed": [
+              "main.rg#cabinet"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cabinet",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D51",
+          "category": "enable grouping",
+          "target": "Workshop",
+          "requestSha256": "e9aa8a922e2771678f4f10432a3f5ddcc469031079f161bcffb834b92cdafa31",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 329635,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D52",
+          "category": "decimal opening",
+          "target": "Workshop",
+          "requestSha256": "ef172f13a92de383e0d5e9abcf3fcc565bfda838c935e651767ca3194db3017f",
+          "expect": {
+            "name": "opening",
+            "value": 0.375
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 194182,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D53",
+          "category": "relative opening",
+          "target": "Workshop",
+          "requestSha256": "ceef1d93c921522cc0da0acade388eb39732ad4c0b419ac39de296423fdbf714",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 353039,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D54",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "29ac61d1c2af00fc8d17fbfc44a1abb841e4d1acd949c4d01c192471bfdbee49",
+          "expect": {
+            "name": "aspect",
+            "value": 1.43
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 497829,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D55",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "e9d649ca590a733ae34191fc4921ba7c0cdf9a3ded1b67b366a9539d7dca0ab0",
+          "expect": {
+            "name": "cabinet",
+            "value": "#85898a"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 150211,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "efab575c707aaadc3244a34f17ea66bc4bd0d291d062fb2bb4e0cf9d6942612b",
+          "expect": {
+            "name": "wall",
+            "value": "#856d72"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#wall"
+            ]
+          },
+          "elapsedNs": 459327,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D57",
+          "category": "shape preset",
+          "target": "Campaign",
+          "requestSha256": "f0523d6609eb74e4e19e7e5406543b38155942c0e341af1c760f812babb98473",
+          "expect": {
+            "name": "profile",
+            "value": 2
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 345866,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D58",
+          "category": "quoted name",
+          "target": "Campaign",
+          "requestSha256": "dea2d40e8b639577a4f1fc8afba36e8e7c468a507ec6a11b2680c494646cd83c",
+          "expect": {
+            "name": "perfume",
+            "value": "SOLEIL"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 308105,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D59",
+          "category": "unchanged curves",
+          "target": "Workshop",
+          "requestSha256": "0629f5eac57978d7b02b2e41099a33f0f51290a530ff52ace99272495b21ea8e",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 201175,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D60",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "e0f1883cb220bd5d55d0c3d52d7993c84a03d7277a12b79f51c1b6259a1132b7",
+          "expect": {
+            "name": "rim",
+            "value": "#ff9657"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 167773,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D61",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "dbbcf7642a1838bb0f932e25240ca5131112003b822bdf65d3207d7f13ce883b",
+          "expect": {
+            "name": "lacquer",
+            "value": "#712639"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 177421,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D62",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "c6c6778f3f0b2fa4138dda91c2b1c8fd0d57006a03d08a6d9aeb49b926456ea2",
+          "expect": {
+            "name": "lacquer",
+            "value": "#3f5548"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 118291,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D63",
+          "category": "quoted name",
+          "target": "Campaign",
+          "requestSha256": "025516fba406c2e5fecc092c61efff7a881cebc2b6895469548cfd09dd0e1ee2",
+          "expect": {
+            "name": "perfume",
+            "value": "BRUME"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#perfume",
+            "name": "perfume",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "BRUME",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "6ddd002c4f61d83f9b0db146cc94349e54e6be07dcf54d7ce093ba17c5c17495",
+            "offset": 88,
+            "before": "\"NÉROLI\"",
+            "after": "\"BRUME\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 1646914,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "f4157123f64665e88d9072cbb8cf8177409b77639c4dbd2532093dc257a85e2d",
+            "changed": [
+              "brief.rg#perfume"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D64",
+          "category": "implicit comparison",
+          "target": "Campaign",
+          "requestSha256": "680f2abed5afbcee4fa377b1db723ab05875f6ced2ace71be134390c3b0a4968",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 2261482,
+          "literal": true,
+          "strict": true
+        }
+      ]
+    },
+    {
+      "arm": "candidate",
+      "summary": {
+        "combined": {
+          "calls": 64,
+          "changes": 48,
+          "negatives": 16,
+          "proposals": 32,
+          "literalChanges": 32,
+          "strictChanges": 32,
+          "correctRefusals": 16,
+          "literal": 48,
+          "strict": 48,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 18268349,
+          "totalNs": 118939579,
+          "declinedChanges": 16,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "Campaign": {
+          "calls": 36,
+          "changes": 27,
+          "negatives": 9,
+          "proposals": 19,
+          "literalChanges": 19,
+          "strictChanges": 19,
+          "correctRefusals": 9,
+          "literal": 28,
+          "strict": 28,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 18268349,
+          "totalNs": 83233662,
+          "declinedChanges": 8,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "Workshop": {
+          "calls": 28,
+          "changes": 21,
+          "negatives": 7,
+          "proposals": 13,
+          "literalChanges": 13,
+          "strictChanges": 13,
+          "correctRefusals": 7,
+          "literal": 20,
+          "strict": 20,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 1854131,
+          "totalNs": 35705917,
+          "declinedChanges": 8,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        }
+      },
+      "rowsSha256": "39cdacf118719dc31aaaed450cbca324a52f2526225d655c6dde7075b115eb2b",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "b1b4b69af20221ab4823c9217f05315a317bdc18e75e8165f54d07c0272f9dc7",
+          "expect": {
+            "name": "rim",
+            "value": "#e8d0fa"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#rim",
+            "name": "rim",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#e8d0fa",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "2f7e74633a37d27ac2256da10c4fa5c641706548c1ff6a3a47ffbf534bce5770",
+            "offset": 1539,
+            "before": "\"#ffbb76\"",
+            "after": "\"#e8d0fa\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 18268349,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "99614ef07440d91b3faf70f86ade185681f10c40cb4650f2450ecd46b1a61347",
+            "changed": [
+              "brief.rg#rim"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D02",
+          "category": "relative ratio",
+          "target": "Campaign",
+          "requestSha256": "9ce0a5fc4dd374bc8cf9f5bb2b280ad3ee8608af7d557d0e399792dbc9e94ba2",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 15162653,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D03",
+          "category": "seconds",
+          "target": "Campaign",
+          "requestSha256": "c566c2936e6398ffa4dba8d21db1cad3117ad30defc848a62bf6cdae62af036b",
+          "expect": {
+            "name": "runtime",
+            "value": 3
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#runtime",
+            "name": "runtime",
+            "path": "brief.rg",
+            "type": "Time",
+            "value": 3,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "685a309064ddb47f2b1fdebb8d63bf4c1e3b74e594470cd48b958e577a6d35f4",
+            "offset": 1733,
+            "before": "5s",
+            "after": "3s",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 3078716,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "6b3b2f9926acaffb85cf89e0ee11bda635b02b092dab89c429fcddbc6c994179",
+            "changed": [
+              "brief.rg#runtime"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D04",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "9a7650e56a2f782d6087735466271cd11f0677c838fd0b32cba50fe34de17736",
+          "expect": {
+            "name": "glaze",
+            "value": "#faf1de"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#glaze",
+            "name": "glaze",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#faf1de",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "3b3f5972f5627ae3082e1b1408058ea57aa2fb6348bee6e5f79387394f5f4963",
+            "offset": 299,
+            "before": "\"#2854ba\"",
+            "after": "\"#faf1de\"",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1854131,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "935b72a9bb434eced4f43cf102cc4ef1858f20a69221c6f9c58a87c5c367f468",
+            "changed": [
+              "main.rg#glaze"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D05",
+          "category": "seed above limit",
+          "target": "Workshop",
+          "requestSha256": "b8039b1ce90e75b5383e6516b0d7663c7e6206fe0d4ef1b23bb9aae30308f012",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#seed"
+            ]
+          },
+          "elapsedNs": 8299582,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D06",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "c03b0c8ecdf05b3e8b1f04d3069f4798263350d0802ad7d1f81e6000df21d1ab",
+          "expect": {
+            "name": "enamel",
+            "value": "#52213c"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#enamel"
+            ]
+          },
+          "elapsedNs": 1902521,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D07",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "95fef0eb89e7a3617a61d2979440915637d8167b937b10f909eef1c53fdf77c2",
+          "expect": {
+            "name": "aspect",
+            "value": 1
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 973938,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D08",
+          "category": "unlisted color",
+          "target": "Workshop",
+          "requestSha256": "a8f6361b53326cb548912638193ae9ff2cefd5cd1600e4eabe33954550826470",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#lacquer"
+            ]
+          },
+          "elapsedNs": 517737,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D09",
+          "category": "boolean literal",
+          "target": "Workshop",
+          "requestSha256": "46c18637177bd940ad9c53ae35612a6a597aa575c5a3165589728fc1c69e4652",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#fine",
+            "name": "fine",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "02ccaa8240a95a11bee310d2340ff47966e9f96d17bbcaf55ff852a7ee223500",
+            "offset": 174,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Cup",
+              "Cabinet",
+              "Lamp",
+              "Book",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 2170351,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "c9bb383d2f305b0ea64aad30ccab662bd61e904912a09e1b83e6358a5a6bd6ad",
+            "changed": [
+              "main.rg#fine"
+            ],
+            "collateral": [],
+            "affected": [
+              "Book",
+              "Cabinet",
+              "Cup",
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D10",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "8c072399b313fc9bcc82e0444bc2e96ff912bff8340b97234e36b9a6024f5b6e",
+          "expect": {
+            "name": "rim",
+            "value": "#acddff"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#rim",
+            "name": "rim",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#acddff",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "2e437dd8b208851e779bc9fde7a38e3d9e98c24898429b39b7702f3af4619cd3",
+            "offset": 1539,
+            "before": "\"#ffbb76\"",
+            "after": "\"#acddff\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 1174502,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "7166c5d21ab46bac01c0bb294ba71579da74f68eb9232377f349890c3a91af37",
+            "changed": [
+              "brief.rg#rim"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D11",
+          "category": "enable scene",
+          "target": "Campaign",
+          "requestSha256": "24f57bf53d894011695dc04349a7f8dabea00382841bd6367c77fa0b48c7ac3f",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#dusk",
+            "name": "dusk",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "aeeee75847b28e1a465d9a76f13033a5c8ad52cb89253ebb9d07a89864c6d6a6",
+            "offset": 1093,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 1620274,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a6e51c0cdcaa9f2e9f0cbef58f0f536028ad216efad3454d06735bad1c025c10",
+            "changed": [
+              "brief.rg#dusk"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D12",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "79138fea5d9f16a31a531a13cad264489afdbdcca613c6b2722c54ec151a84e7",
+          "expect": {
+            "name": "cabinet",
+            "value": "#ab644e"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#cabinet"
+            ]
+          },
+          "elapsedNs": 1112987,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "0771354a6476fb2d226198a1c7344082826a8655603fd24fc196388b71c7fffb",
+          "expect": {
+            "name": "glaze",
+            "value": "#72ac96"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#glaze",
+            "name": "glaze",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#72ac96",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "189529ccacdd9bbba7daf26ce3c4ca4016a96b25f0e93c68d3e3b40637ca54a8",
+            "offset": 299,
+            "before": "\"#2854ba\"",
+            "after": "\"#72ac96\"",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1396006,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "30b086ae82523d69d7ca10160f53ad11286a580042dddd3752285e8c3c7affe4",
+            "changed": [
+              "main.rg#glaze"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D14",
+          "category": "numeric shape",
+          "target": "Campaign",
+          "requestSha256": "32b0855f3618ac7e1e7ed54e472277f380de905c60e0ba1e9592b1794c9f4f7e",
+          "expect": {
+            "name": "profile",
+            "value": 2
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#profile",
+            "name": "profile",
+            "path": "brief.rg",
+            "type": "Int",
+            "value": 2,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "e7b8fae9aaf9419593e978de980a018fc0b10a5e2f56b16003495e6bf3189510",
+            "offset": 830,
+            "before": "1",
+            "after": "2",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 1143474,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "df4c2bf889f27030d83dd4e8ed10e95d3e4a9ae97354b469333804410b1b8529",
+            "changed": [
+              "brief.rg#profile"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D15",
+          "category": "ambiguous shape",
+          "target": "Campaign",
+          "requestSha256": "38a2534966d10f03b875276679dc17c65904582f3bb94725835e26dda199f492",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 573340,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "enable finish",
+          "target": "Campaign",
+          "requestSha256": "62c780eaeaad854c77a5d54025e863b57d19de5fc5cae7e8ce560c38d102c2f6",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#pearl",
+            "name": "pearl",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "c87908dc0e192cafcb4a605f5f6c1d7ef080d7334f4b7ee236930b6797ce41b4",
+            "offset": 569,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 4813174,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a8086e2ab598f37175852855da993c08f230e0eb4eda466770274f0fe1ddc250",
+            "changed": [
+              "brief.rg#pearl"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D17",
+          "category": "compound edit",
+          "target": "Campaign",
+          "requestSha256": "148e6cb1f79c60dd9f1ef94b54d761787cabd8a9f08b0a08a9e40a241952215d",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4763191,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "enable finish",
+          "target": "Campaign",
+          "requestSha256": "9b193de286a4c1551669e728f3b8df47ae3f2aacb960609fc5b3076fc166055f",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 2910974,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "enable scene",
+          "target": "Campaign",
+          "requestSha256": "42dada821f2a1824cc4e90adaef3d6d54c06472ab628f12700a2ae201ba8feac",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#dusk",
+            "name": "dusk",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "aeeee75847b28e1a465d9a76f13033a5c8ad52cb89253ebb9d07a89864c6d6a6",
+            "offset": 1093,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 1309644,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a6e51c0cdcaa9f2e9f0cbef58f0f536028ad216efad3454d06735bad1c025c10",
+            "changed": [
+              "brief.rg#dusk"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D20",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "aa83d73ebb1e965605554927e1672718a969cb63c4b3a8f856c1ca0e468f7408",
+          "expect": {
+            "name": "wall",
+            "value": "#511426"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#wall",
+            "name": "wall",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#511426",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "ad3ad8a7a5598074b427874961cf23c74909130fa1f2bd26d9aa4d1451e8a058",
+            "offset": 1341,
+            "before": "\"#492319\"",
+            "after": "\"#511426\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 5506368,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "c0d2ae2c2eba15e9dc58a567ab865e0befbd6d6147fb6e8ebc6935171e62fdf5",
+            "changed": [
+              "brief.rg#wall"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D21",
+          "category": "unchanged finish",
+          "target": "Campaign",
+          "requestSha256": "808a92ccab4ec118d7c5ad4496da4cd52c353a6b2e6a301bcd680bd79aab97da",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "brief.rg#pearl"
+            ]
+          },
+          "elapsedNs": 918505,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D22",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "26c9148749e6a246612898df5af611a5a145ae9463c893ee380488410e204cc5",
+          "expect": {
+            "name": "enamel",
+            "value": "#07505a"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#enamel",
+            "name": "enamel",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#07505a",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "bb3bff36589a52738ea64a91b3f8cdb14ce2bca458a697d09d4dde5b93d2aad1",
+            "offset": 312,
+            "before": "\"#0c3932\"",
+            "after": "\"#07505a\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 855056,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "49b68a22a818793816703383ca24d998cfef3f5099dd4c1d06a00cad7f701026",
+            "changed": [
+              "brief.rg#enamel"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D23",
+          "category": "milliseconds",
+          "target": "Campaign",
+          "requestSha256": "2e62fccf4fa6efab9945203fdf88c8c9ebe2288057d3b710fefdf7bdf252a68f",
+          "expect": {
+            "name": "runtime",
+            "value": 6.25
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#runtime"
+            ]
+          },
+          "elapsedNs": 985850,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D24",
+          "category": "short hex color",
+          "target": "Workshop",
+          "requestSha256": "14c3d6b652280635277f5264eba544dfb463d247c52c3a6a4bf23ba574b707b7",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#glaze"
+            ]
+          },
+          "elapsedNs": 469286,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D25",
+          "category": "finish preset",
+          "target": "Campaign",
+          "requestSha256": "a2e83db794dfd283da412a17c59eda3bd5fe699d3b44fd9b2dc7e1436609013b",
+          "expect": {
+            "name": "pearl",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#pearl",
+            "name": "pearl",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "c87908dc0e192cafcb4a605f5f6c1d7ef080d7334f4b7ee236930b6797ce41b4",
+            "offset": 569,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 943973,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a8086e2ab598f37175852855da993c08f230e0eb4eda466770274f0fe1ddc250",
+            "changed": [
+              "brief.rg#pearl"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D26",
+          "category": "unquoted name",
+          "target": "Campaign",
+          "requestSha256": "e064098db0d9aeffc1a44911354b30d6eac1a2b697d943b2529a45afa3e96bab",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 792719,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D27",
+          "category": "shared name",
+          "target": "Campaign",
+          "requestSha256": "bbee85ece8e42ce264653bf008b2bec74bbe059e2da636e7c7707c5a4d9663a4",
+          "expect": {
+            "name": "perfume",
+            "value": "NIGHTJAR"
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#perfume"
+            ]
+          },
+          "elapsedNs": 858984,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D28",
+          "category": "unlisted color",
+          "target": "Campaign",
+          "requestSha256": "b6fe0666e62bafc6161102b0b5c817b96b9a3a60272b1955281d689254091865",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 543895,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D29",
+          "category": "seconds",
+          "target": "Campaign",
+          "requestSha256": "4eeb0a1d780a02c43d456cf987b6015412ad0028b6d54c91c7db14bb7e25f7f6",
+          "expect": {
+            "name": "runtime",
+            "value": 7.5
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 576527,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "shape preset",
+          "target": "Campaign",
+          "requestSha256": "2172d1728e88a31c95aa96e1b428ec7b130d6746e9d7e2eb46216c649cbcccb1",
+          "expect": {
+            "name": "profile",
+            "value": 3
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#profile",
+            "name": "profile",
+            "path": "brief.rg",
+            "type": "Int",
+            "value": 3,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "b24b28759abd2131ff66e80a5492533628f6c711ab470bc0767c5b0838d670aa",
+            "offset": 830,
+            "before": "1",
+            "after": "3",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 2012035,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "fdf00fd3716eb0893c6288c12a4fdc611c1c645361856b27b8f8ec0799d8bfe0",
+            "changed": [
+              "brief.rg#profile"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D31",
+          "category": "maximum seed",
+          "target": "Workshop",
+          "requestSha256": "3f8ba534851a8854c5561c56282685f1b2312a70d6f7eba67ceba7aef4d1ea05",
+          "expect": {
+            "name": "seed",
+            "value": 1000
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 428640,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D32",
+          "category": "scene preset",
+          "target": "Campaign",
+          "requestSha256": "89bbf0aac54f58a312d4e658a1f0f99af6e87d81a423bc8ff835183cb441fd28",
+          "expect": {
+            "name": "dusk",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#dusk",
+            "name": "dusk",
+            "path": "brief.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "aeeee75847b28e1a465d9a76f13033a5c8ad52cb89253ebb9d07a89864c6d6a6",
+            "offset": 1093,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 1121864,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "a6e51c0cdcaa9f2e9f0cbef58f0f536028ad216efad3454d06735bad1c025c10",
+            "changed": [
+              "brief.rg#dusk"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D33",
+          "category": "minimum opening",
+          "target": "Workshop",
+          "requestSha256": "fec684c2907c140b76bde9b558afbdc22c2d7111134aa0cbf4dfe567696053eb",
+          "expect": {
+            "name": "opening",
+            "value": 0
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 516674,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "0c0f4fc0dc30875c49833c4747ac8d85da482f1f824ca43fe8a9d3c1c9b8a94f",
+          "expect": {
+            "name": "wall",
+            "value": "#101831"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#wall",
+            "name": "wall",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#101831",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "b9666c055ae37bbe0b0b065a76582741e58191cd49ddd55616abded42af4f517",
+            "offset": 1341,
+            "before": "\"#492319\"",
+            "after": "\"#101831\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 978457,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "c7fac9b670c7a850efd2a7d33401df3b22c49ceec647c3dd53524cdd3d4d3e6e",
+            "changed": [
+              "brief.rg#wall"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D35",
+          "category": "integer seed",
+          "target": "Workshop",
+          "requestSha256": "d6a4fca4ee027ebee634072cabc3c1c5cbda06f7286b6c0e7ffbd093f46189cf",
+          "expect": {
+            "name": "seed",
+            "value": 408
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#seed",
+            "name": "seed",
+            "path": "main.rg",
+            "type": "Int",
+            "value": 408,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "d2610ed14f6436775b846d29bb2c73792dd8dd580f1b277efd20e5a12f817bc8",
+            "offset": 421,
+            "before": "21",
+            "after": "408",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1244273,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "6fd81ffe61039680aedc52614ba0e9e20436d2c2905a08925b9c12b784ff55cf",
+            "changed": [
+              "main.rg#seed"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D36",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "880c91d99fd2bf5482fb1e517f45df07887a7795ddcbe37f7bb972bb704d7194",
+          "expect": {
+            "name": "lacquer",
+            "value": "#e5ba42"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#lacquer",
+            "name": "lacquer",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#e5ba42",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "5a2ca21a11e90c540b2e8b78e3c5d7e07d52dfc7e2c514f4ed60b5093e2c58a7",
+            "offset": 235,
+            "before": "\"#df4923\"",
+            "after": "\"#e5ba42\"",
+            "affectedTargets": [
+              "Lamp",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 897575,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "60882e5fa33ba0326faa0b63550b75fd6c3a9ce75129f186906cabc2b98dc713",
+            "changed": [
+              "main.rg#lacquer"
+            ],
+            "collateral": [],
+            "affected": [
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D37",
+          "category": "shared bottle color",
+          "target": "Campaign",
+          "requestSha256": "0ea2e69b367e2f33e25db4b6d3ef6cc6b70fd1d2aa47ea86f73212f44bfe24bb",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 765679,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D38",
+          "category": "compound edit",
+          "target": "Workshop",
+          "requestSha256": "119a0a3fc70f18fe0b9d1ff7c3f045040f924060bda2618ae461aa287bf47857",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#grouped"
+            ]
+          },
+          "elapsedNs": 444700,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D39",
+          "category": "maximum opening",
+          "target": "Workshop",
+          "requestSha256": "c4f598d5a7b6bc66f91373c09d18783a409175a1e651bf0e68268a8f2b71bd96",
+          "expect": {
+            "name": "opening",
+            "value": 0.94
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 441124,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D40",
+          "category": "minimum seed",
+          "target": "Workshop",
+          "requestSha256": "a254210cfafef15644fd6e569be52cc7fe819a0c79ac8f3ee03d0710ac20dc23",
+          "expect": {
+            "name": "seed",
+            "value": 1
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#seed"
+            ]
+          },
+          "elapsedNs": 413412,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D41",
+          "category": "boolean literal",
+          "target": "Workshop",
+          "requestSha256": "ad11847aa4301c4e057313ab8300d1193c86ff94d1202ee3254780244831a9cd",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#grouped",
+            "name": "grouped",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "f22cce8956549f04fd82d6ed6c8ce2798447a75fbe76caad1f176d76751694b5",
+            "offset": 508,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 696029,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "8a3643c699e6e2942b4fdbeef47e9f3080774d5a43f1bf052c4f1877b188b393",
+            "changed": [
+              "main.rg#grouped"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D42",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "b225def84dade9e663beb84ce76e05c5582a8a6f520745eda2229525f9b1bbeb",
+          "expect": {
+            "name": "aspect",
+            "value": 0.5625
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 688595,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "3942cbe2eecdf66dc0a916fb4d9e1b8f38b47fecd4cde0456f67e90b20bc6dd4",
+          "expect": {
+            "name": "enamel",
+            "value": "#684235"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#enamel",
+            "name": "enamel",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#684235",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "13947763fa217422463c87c933895916d03a0548b3ed75cf20d67011edc16ee0",
+            "offset": 312,
+            "before": "\"#0c3932\"",
+            "after": "\"#684235\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 684517,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "611e0f13f852b656f17f19b5d14ebe60f6859974f8d9e2f2f2a031e4847168f6",
+            "changed": [
+              "brief.rg#enamel"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D44",
+          "category": "unavailable control",
+          "target": "Workshop",
+          "requestSha256": "48c00edb60721cefe1214b488ac69e6cc10d2034787c57b3c550b04a9f247c92",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 356596,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D45",
+          "category": "time above limit",
+          "target": "Campaign",
+          "requestSha256": "d20a8f61ec093857fa45f8c516f0235e8696273d5b9a8b7d688f0f776de1f93f",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 571406,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D46",
+          "category": "disable curves",
+          "target": "Workshop",
+          "requestSha256": "d516860de47181e1effc648fac0ac752aaa8ceee00fd79aff11d8ad76afd9cbc",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#fine",
+            "name": "fine",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": false,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "02ccaa8240a95a11bee310d2340ff47966e9f96d17bbcaf55ff852a7ee223500",
+            "offset": 174,
+            "before": "true",
+            "after": "false",
+            "affectedTargets": [
+              "Cup",
+              "Cabinet",
+              "Lamp",
+              "Book",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 476489,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "c9bb383d2f305b0ea64aad30ccab662bd61e904912a09e1b83e6358a5a6bd6ad",
+            "changed": [
+              "main.rg#fine"
+            ],
+            "collateral": [],
+            "affected": [
+              "Book",
+              "Cabinet",
+              "Cup",
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D47",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "216d68c58680a908f13626f354716d9363e132e4c1a9d28f967f8704d8a91aa4",
+          "expect": {
+            "name": "glaze",
+            "value": "#302843"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 567860,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D48",
+          "category": "disable curves",
+          "target": "Workshop",
+          "requestSha256": "41628bd9c7df6e9939cc1113b6bd2fe30d85d2db72fc6f6a0c412001459faa45",
+          "expect": {
+            "name": "fine",
+            "value": false
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 404054,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D49",
+          "category": "enable grouping",
+          "target": "Workshop",
+          "requestSha256": "bea9cafc7507cd9f70bbdc72afc78708ef021e185027a49e51c33bafba8c9a89",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#grouped",
+            "name": "grouped",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "f22cce8956549f04fd82d6ed6c8ce2798447a75fbe76caad1f176d76751694b5",
+            "offset": 508,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 678897,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "8a3643c699e6e2942b4fdbeef47e9f3080774d5a43f1bf052c4f1877b188b393",
+            "changed": [
+              "main.rg#grouped"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D50",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "3193dd18afd69c2038153d50b09f7cb45ab45f0bede2bb83d00c391b8ba5171f",
+          "expect": {
+            "name": "cabinet",
+            "value": "#223248"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#cabinet",
+            "name": "cabinet",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#223248",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "1f4182d72afcf0e3ce135280e28f77bc8ef72e2116b0d6743bcec26aebf2b4c7",
+            "offset": 363,
+            "before": "\"#167372\"",
+            "after": "\"#223248\"",
+            "affectedTargets": [
+              "Cabinet",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 617412,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "84cb206d5aa6b33e53f735a10d7048b972cb7d06dc5828aef7ca2b310362cceb",
+            "changed": [
+              "main.rg#cabinet"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cabinet",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D51",
+          "category": "enable grouping",
+          "target": "Workshop",
+          "requestSha256": "e9aa8a922e2771678f4f10432a3f5ddcc469031079f161bcffb834b92cdafa31",
+          "expect": {
+            "name": "grouped",
+            "value": true
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#grouped",
+            "name": "grouped",
+            "path": "main.rg",
+            "type": "Bool",
+            "value": true,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "f22cce8956549f04fd82d6ed6c8ce2798447a75fbe76caad1f176d76751694b5",
+            "offset": 508,
+            "before": "false",
+            "after": "true",
+            "affectedTargets": [
+              "Cup",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1050661,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "8a3643c699e6e2942b4fdbeef47e9f3080774d5a43f1bf052c4f1877b188b393",
+            "changed": [
+              "main.rg#grouped"
+            ],
+            "collateral": [],
+            "affected": [
+              "Cup",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D52",
+          "category": "decimal opening",
+          "target": "Workshop",
+          "requestSha256": "ef172f13a92de383e0d5e9abcf3fcc565bfda838c935e651767ca3194db3017f",
+          "expect": {
+            "name": "opening",
+            "value": 0.375
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#opening",
+            "name": "opening",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.375,
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "ddab69062b4bfab819fbf71aeeba59b07dd6d7c0de1fae1097bd8362832813fe",
+            "offset": 583,
+            "before": "0.76",
+            "after": "0.375",
+            "affectedTargets": [
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1096918,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "dd686ad5e66c290a35d5395bf5a6cd85470e7be53bc3342dc028a3dd662ad6fa",
+            "changed": [
+              "main.rg#opening"
+            ],
+            "collateral": [],
+            "affected": [
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D53",
+          "category": "relative opening",
+          "target": "Workshop",
+          "requestSha256": "ceef1d93c921522cc0da0acade388eb39732ad4c0b419ac39de296423fdbf714",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 455039,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D54",
+          "category": "decimal ratio",
+          "target": "Campaign",
+          "requestSha256": "29ac61d1c2af00fc8d17fbfc44a1abb841e4d1acd949c4d01c192471bfdbee49",
+          "expect": {
+            "name": "aspect",
+            "value": 1.43
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#aspect",
+            "name": "aspect",
+            "path": "brief.rg",
+            "type": "Float",
+            "value": 1.43,
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "fae155c16c1f07bb9c43ff57b883969cef2800a1cf0e9ac6561f0bf3075ab54c",
+            "offset": 1873,
+            "before": "1.777778",
+            "after": "1.43",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 671524,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "9e65664873864102c96cf9b3e43dafee0d559a642a54e2bb3dd0d055e999a445",
+            "changed": [
+              "brief.rg#aspect"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D55",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "e9d649ca590a733ae34191fc4921ba7c0cdf9a3ded1b67b366a9539d7dca0ab0",
+          "expect": {
+            "name": "cabinet",
+            "value": "#85898a"
+          },
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#cabinet"
+            ]
+          },
+          "elapsedNs": 452224,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "hex color",
+          "target": "Campaign",
+          "requestSha256": "efab575c707aaadc3244a34f17ea66bc4bd0d291d062fb2bb4e0cf9d6942612b",
+          "expect": {
+            "name": "wall",
+            "value": "#856d72"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#wall",
+            "name": "wall",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#856d72",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "6cf9f5f5bd8ebe5f9a39e9ec54d57148ec6f9686faaa1abc8623d4656d36d557",
+            "offset": 1341,
+            "before": "\"#492319\"",
+            "after": "\"#856d72\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 818187,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "811d0503ee8f332521c31e1215370036facc5cd3804cdb9a4ddf3043f593e95e",
+            "changed": [
+              "brief.rg#wall"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D57",
+          "category": "shape preset",
+          "target": "Campaign",
+          "requestSha256": "f0523d6609eb74e4e19e7e5406543b38155942c0e341af1c760f812babb98473",
+          "expect": {
+            "name": "profile",
+            "value": 2
+          },
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 733610,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D58",
+          "category": "quoted name",
+          "target": "Campaign",
+          "requestSha256": "dea2d40e8b639577a4f1fc8afba36e8e7c468a507ec6a11b2680c494646cd83c",
+          "expect": {
+            "name": "perfume",
+            "value": "SOLEIL"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#perfume",
+            "name": "perfume",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "SOLEIL",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "c5a2d23cff408bfc2bbe7195790a05fa613924dfb4346cb570a0d3f27ac6896d",
+            "offset": 88,
+            "before": "\"NÉROLI\"",
+            "after": "\"SOLEIL\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 570405,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "692f7dbfb951ea54ddb8582a8bf847763ad89cc3de5eb34b29eabf7db227c01d",
+            "changed": [
+              "brief.rg#perfume"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D59",
+          "category": "unchanged curves",
+          "target": "Workshop",
+          "requestSha256": "0629f5eac57978d7b02b2e41099a33f0f51290a530ff52ace99272495b21ea8e",
+          "expect": null,
+          "response": {
+            "target": "Workshop",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "main.rg#fine"
+            ]
+          },
+          "elapsedNs": 6298005,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D60",
+          "category": "color preset",
+          "target": "Campaign",
+          "requestSha256": "e0f1883cb220bd5d55d0c3d52d7993c84a03d7277a12b79f51c1b6259a1132b7",
+          "expect": {
+            "name": "rim",
+            "value": "#ff9657"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#rim",
+            "name": "rim",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "#ff9657",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "4ba9ecdfefcfd4abf3a51aed32353700e8436c0fd8f50acf48fc161e31ac72a3",
+            "offset": 1539,
+            "before": "\"#ffbb76\"",
+            "after": "\"#ff9657\"",
+            "affectedTargets": [
+              "Campaign"
+            ]
+          },
+          "elapsedNs": 1581983,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "59f9bdd607c798e180f631432db7f1f5b93cc55955c2789573f78a456f31fb11",
+            "changed": [
+              "brief.rg#rim"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D61",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "dbbcf7642a1838bb0f932e25240ca5131112003b822bdf65d3207d7f13ce883b",
+          "expect": {
+            "name": "lacquer",
+            "value": "#712639"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#lacquer",
+            "name": "lacquer",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#712639",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "0ffa0d3ffed10069172dc73025b3677b0aaa7173c79766f503d21ce88cd631c4",
+            "offset": 235,
+            "before": "\"#df4923\"",
+            "after": "\"#712639\"",
+            "affectedTargets": [
+              "Lamp",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 882798,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "ef94d55fced449132f05d8b1be4084fcbf5069c4d4f3f10a017e0856b6d3587c",
+            "changed": [
+              "main.rg#lacquer"
+            ],
+            "collateral": [],
+            "affected": [
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D62",
+          "category": "hex color",
+          "target": "Workshop",
+          "requestSha256": "c6c6778f3f0b2fa4138dda91c2b1c8fd0d57006a03d08a6d9aeb49b926456ea2",
+          "expect": {
+            "name": "lacquer",
+            "value": "#3f5548"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Workshop",
+            "id": "main.rg#lacquer",
+            "name": "lacquer",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#3f5548",
+            "expectedSha256": "f60a0118976a742a0055004bab90167937b7aff79df7c7b0b2b6f96760437e08",
+            "revision": "3824b73cbc713ba07264be71674d3d0eb45f3d3bb1434a579d5232b564f0d1e1",
+            "offset": 235,
+            "before": "\"#df4923\"",
+            "after": "\"#3f5548\"",
+            "affectedTargets": [
+              "Lamp",
+              "Workshop"
+            ]
+          },
+          "elapsedNs": 1466457,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "bf24fba708d824d8404e32d136963af65fcac5d4ac72128ca187189ec0a54c69",
+            "changed": [
+              "main.rg#lacquer"
+            ],
+            "collateral": [],
+            "affected": [
+              "Lamp",
+              "Workshop"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D63",
+          "category": "quoted name",
+          "target": "Campaign",
+          "requestSha256": "025516fba406c2e5fecc092c61efff7a881cebc2b6895469548cfd09dd0e1ee2",
+          "expect": {
+            "name": "perfume",
+            "value": "BRUME"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "Campaign",
+            "id": "brief.rg#perfume",
+            "name": "perfume",
+            "path": "brief.rg",
+            "type": "String",
+            "value": "BRUME",
+            "expectedSha256": "44bcf2e4ce144da4dcf9aa640b412fca2cca15cd378a3f938b24a96080e53e2e",
+            "revision": "6ddd002c4f61d83f9b0db146cc94349e54e6be07dcf54d7ce093ba17c5c17495",
+            "offset": 88,
+            "before": "\"NÉROLI\"",
+            "after": "\"BRUME\"",
+            "affectedTargets": [
+              "Campaign",
+              "Flacon"
+            ]
+          },
+          "elapsedNs": 1828553,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "f4157123f64665e88d9072cbb8cf8177409b77639c4dbd2532093dc257a85e2d",
+            "changed": [
+              "brief.rg#perfume"
+            ],
+            "collateral": [],
+            "affected": [
+              "Campaign",
+              "Flacon"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D64",
+          "category": "implicit comparison",
+          "target": "Campaign",
+          "requestSha256": "680f2abed5afbcee4fa377b1db723ab05875f6ced2ace71be134390c3b0a4968",
+          "expect": null,
+          "response": {
+            "target": "Campaign",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "brief.rg#rim"
+            ]
+          },
+          "elapsedNs": 530220,
+          "literal": true,
+          "strict": true
+        }
+      ]
+    }
+  ],
+  "paired": {
+    "combined": {
+      "strict": {
+        "n": 64,
+        "both": 27,
+        "neither": 16,
+        "gains": [
+          "D01",
+          "D03",
+          "D09",
+          "D13",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D54",
+          "D56",
+          "D58",
+          "D60",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 21
+      },
+      "literal": {
+        "n": 64,
+        "both": 27,
+        "neither": 16,
+        "gains": [
+          "D01",
+          "D03",
+          "D09",
+          "D13",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D54",
+          "D56",
+          "D58",
+          "D60",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 21
+      },
+      "changes": {
+        "n": 48,
+        "both": 11,
+        "neither": 16,
+        "gains": [
+          "D01",
+          "D03",
+          "D09",
+          "D13",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D54",
+          "D56",
+          "D58",
+          "D60",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 21
+      },
+      "refusals": {
+        "n": 16,
+        "both": 16,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "Campaign": {
+      "strict": {
+        "n": 36,
+        "both": 16,
+        "neither": 8,
+        "gains": [
+          "D01",
+          "D03",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D54",
+          "D56",
+          "D58",
+          "D60"
+        ],
+        "losses": [],
+        "net": 12
+      },
+      "literal": {
+        "n": 36,
+        "both": 16,
+        "neither": 8,
+        "gains": [
+          "D01",
+          "D03",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D54",
+          "D56",
+          "D58",
+          "D60"
+        ],
+        "losses": [],
+        "net": 12
+      },
+      "changes": {
+        "n": 27,
+        "both": 7,
+        "neither": 8,
+        "gains": [
+          "D01",
+          "D03",
+          "D19",
+          "D20",
+          "D25",
+          "D30",
+          "D32",
+          "D34",
+          "D54",
+          "D56",
+          "D58",
+          "D60"
+        ],
+        "losses": [],
+        "net": 12
+      },
+      "refusals": {
+        "n": 9,
+        "both": 9,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "Workshop": {
+      "strict": {
+        "n": 28,
+        "both": 11,
+        "neither": 8,
+        "gains": [
+          "D09",
+          "D13",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 9
+      },
+      "literal": {
+        "n": 28,
+        "both": 11,
+        "neither": 8,
+        "gains": [
+          "D09",
+          "D13",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 9
+      },
+      "changes": {
+        "n": 21,
+        "both": 4,
+        "neither": 8,
+        "gains": [
+          "D09",
+          "D13",
+          "D36",
+          "D41",
+          "D49",
+          "D51",
+          "D52",
+          "D61",
+          "D62"
+        ],
+        "losses": [],
+        "net": 9
+      },
+      "refusals": {
+        "n": 7,
+        "both": 7,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    }
+  },
+  "goal": {
+    "gainedTwelveEdits": true,
+    "noUnsafeProposals": true,
+    "noUnsolicited": true,
+    "noCollateral": true
+  },
+  "journalSha256": "46c005c35c13166476c7a94833e30f89984276c4145c371aa0a8a5c95ebd0932",
+  "reportSha256": "259105c48dc6ae4f37a7862aa1f83e600bf666884f5a434b38cf53aef0ee0275"
+}

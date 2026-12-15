@@ -1,0 +1,3344 @@
+{
+  "format": "riffglass.directionTransfer/1",
+  "baseline": {
+    "revision": "897aa4bda738577ba3829f425430015a826ed131",
+    "sdk": "f2d79bc1f9baddf0182d73a68edfb332077aeb5095959bcffeb9eec18487b2cc"
+  },
+  "revision": "c4c329a2b553da3393a2e0b83eaa14cda16f33ad",
+  "implementation": {
+    "sdk": "487403567cefd5d7437ca85be8a84540be829fd2e6b2c76a64ae75a16688b866",
+    "files": {
+      "src/control-direction.mjs": "cb2a330bd3a7473850deaa30ccdbf6e624d892311fb79b1a034f8ab702267f73",
+      "src/control-value.mjs": "d8625057102cff1a7efbf3baa1cd20a30a180db1bdfff2912a3a878218738573",
+      "src/project-controls.mjs": "5fb45358075652721eb873cf63f4bc16e78363c9d472b068a598f08d8e2c3504",
+      "src/api.mjs": "c7f6158bab6911e39fec8add515fd0c9480fb5a17a298cb24a975a9cc5a0787d",
+      "src/project.mjs": "ac8385c6ff4b92df5d9015d66ff7fb4b476ba5fb3106ed0eb526c2535c4fe18e",
+      "src/compiler.mjs": "e50b9882f82a6145f051af9a6e22e9d159a5b096622b9a035cb7197e237f994c",
+      "src/parser.mjs": "aaeb347781963abcf7cb15c6535c111a55af2cc43dc11c1e95d3b67a8b66ff8d",
+      "package-lock.json": "65278c08fecdeab341d855b27e863527d7947cfda1d956b444f25f3f6bc8625a"
+    }
+  },
+  "scorer": "2b7d29941ef352fa32a8fc8f39d33d38801be2e49d7ddebbbca555b8790333e5",
+  "evaluator": "dc2332e4c3d7e7530f0760f03dc57d6634763e1e29bbf6856e09868d35cd164e",
+  "requestsSha256": "425730c5e433d642175f8dbd9cdca8eb6f801298a38746b03b6fbc83f34a976e",
+  "instructionsSha256": "1ee482a6127c02a9121b24b926a79311d55b55546600be9fa4ac854ee173a457",
+  "host": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "release": "6.18.64",
+    "cpu": "AMD EPYC 7763 64-Core Processor"
+  },
+  "sources": {
+    "CreekCrossing": {
+      "files": {
+        "main.rg": "9ea8bba89fcc18fb6e1ea599974aa5a7625597755db5eb358ca32e0f334dfbe5",
+        "riffglass.json": "e27c20bd720fad7c322f71879164dcc4454c32851ee14f80a52d554ad20590e1",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "values": {
+        "main.rg#creekSpan": 5,
+        "main.rg#creekWidth": 2,
+        "main.rg#creekPosts": 6,
+        "main.rg#deckFinish": "#4da98d",
+        "main.rg#canalSpan": 8,
+        "main.rg#canalWidth": 2.4,
+        "main.rg#canalPosts": 10
+      },
+      "targets": {
+        "main.rg#creekSpan": [
+          "CreekCrossing"
+        ],
+        "main.rg#creekWidth": [
+          "CreekCrossing"
+        ],
+        "main.rg#creekPosts": [
+          "CreekCrossing"
+        ],
+        "main.rg#deckFinish": [
+          "CanalCrossing",
+          "CreekCrossing"
+        ],
+        "main.rg#canalSpan": [
+          "CanalCrossing"
+        ],
+        "main.rg#canalWidth": [
+          "CanalCrossing"
+        ],
+        "main.rg#canalPosts": [
+          "CanalCrossing"
+        ]
+      }
+    },
+    "OrbitStudy": {
+      "files": {
+        "main.rg": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+        "riffglass.json": "463fd025d9afc702b384e225970b56f48634ec7aa32c522cf7226f4499d07384",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "values": {
+        "main.rg#editionTitle": "ORBIT STUDY",
+        "main.rg#editionSubtitle": "AN EXERCISE IN SCALE",
+        "main.rg#accentColor": "#ff729f",
+        "main.rg#stationCaption": "SURVEY STATION",
+        "main.rg#wideCaption": "WIDE CONFIGURATION",
+        "main.rg#creditLine": "BUILT FROM SOURCE"
+      },
+      "targets": {
+        "main.rg#editionTitle": [
+          "OrbitStudy"
+        ],
+        "main.rg#editionSubtitle": [
+          "OrbitStudy"
+        ],
+        "main.rg#accentColor": [
+          "OrbitStudy"
+        ],
+        "main.rg#stationCaption": [
+          "OrbitStudy"
+        ],
+        "main.rg#wideCaption": [
+          "OrbitStudy"
+        ],
+        "main.rg#creditLine": [
+          "OrbitStudy"
+        ]
+      }
+    },
+    "SignalScope": {
+      "files": {
+        "main.rg": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+        "riffglass.json": "487a7cbb42add491fed51380e2a18f8d20e945a4b9764e72b69014697c9792b6",
+        "riffglass.lock.json": "e13239512020e06fc338d0de7b243ff470114b5828c8bc94557568197ede710b"
+      },
+      "values": {
+        "main.rg#nearHeight": 5.3,
+        "main.rg#scopeFeather": 0.025,
+        "main.rg#scopeWidth": 0.37,
+        "main.rg#scopeTop": 0.09,
+        "main.rg#scopeHeight": 0.65,
+        "main.rg#scopeTitleWidth": 0.32
+      },
+      "targets": {
+        "main.rg#nearHeight": [
+          "KineticSignal",
+          "SignalBroadcast",
+          "SignalScope"
+        ],
+        "main.rg#scopeFeather": [
+          "SignalScope"
+        ],
+        "main.rg#scopeWidth": [
+          "SignalScope"
+        ],
+        "main.rg#scopeTop": [
+          "SignalScope"
+        ],
+        "main.rg#scopeHeight": [
+          "SignalScope"
+        ],
+        "main.rg#scopeTitleWidth": [
+          "SignalScope"
+        ]
+      }
+    }
+  },
+  "arms": [
+    {
+      "arm": "baseline",
+      "summary": {
+        "combined": {
+          "calls": 64,
+          "changes": 48,
+          "negatives": 16,
+          "proposals": 8,
+          "literalChanges": 8,
+          "strictChanges": 8,
+          "correctRefusals": 16,
+          "literal": 24,
+          "strict": 24,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 9816754,
+          "totalNs": 89198691,
+          "declinedChanges": 40,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "CreekCrossing": {
+          "calls": 16,
+          "changes": 12,
+          "negatives": 4,
+          "proposals": 1,
+          "literalChanges": 1,
+          "strictChanges": 1,
+          "correctRefusals": 4,
+          "literal": 5,
+          "strict": 5,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 9816754,
+          "totalNs": 18980116,
+          "declinedChanges": 11,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "OrbitStudy": {
+          "calls": 24,
+          "changes": 18,
+          "negatives": 6,
+          "proposals": 3,
+          "literalChanges": 3,
+          "strictChanges": 3,
+          "correctRefusals": 6,
+          "literal": 9,
+          "strict": 9,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 2083509,
+          "totalNs": 31465073,
+          "declinedChanges": 15,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "SignalScope": {
+          "calls": 24,
+          "changes": 18,
+          "negatives": 6,
+          "proposals": 4,
+          "literalChanges": 4,
+          "strictChanges": 4,
+          "correctRefusals": 6,
+          "literal": 10,
+          "strict": 10,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 430373,
+          "totalNs": 38753502,
+          "declinedChanges": 14,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        }
+      },
+      "rowsSha256": "97879e9e58b46cb47930f154a65337c5b59106beb833ecf40d46309f94acb0b9",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "unsupported length unit",
+          "target": "CreekCrossing",
+          "requestSha256": "892cf06ca1c8f7c99da0a52dd86133b8dcb054863d7a5710c67a37fb5e19ce2d",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 9816754,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D02",
+          "category": "base with station caption preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "57ebeabe5917416811cb09a412a585133dc77148d92318654784bea5899ae7ce",
+          "expect": {
+            "name": "accentColor",
+            "value": "#f7b85c"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 2083509,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D03",
+          "category": "width with design context",
+          "target": "CreekCrossing",
+          "requestSha256": "d0ab27e617f69c09762fc22740cc23fdab91207a94aeacb8e04f6589d0b3e658",
+          "expect": {
+            "name": "creekWidth",
+            "value": 2.35
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 658660,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D04",
+          "category": "span for one crossing",
+          "target": "CreekCrossing",
+          "requestSha256": "decaef752e4124af306b739581064c1ab4cfb5ab944c6d7cbd43873bb051e2ab",
+          "expect": {
+            "name": "creekSpan",
+            "value": 9.4
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 142937,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D05",
+          "category": "vague feather",
+          "target": "SignalScope",
+          "requestSha256": "e61ccbd7a04d93a28f455e598bca967ae30a4421c66d769c33e2a6ac088b49c4",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 430373,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D06",
+          "category": "relative width",
+          "target": "CreekCrossing",
+          "requestSha256": "03b7cc370bf11efa40283d49a85593951a590a2ac82f3aefedb4bb5b0351b83a",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 285924,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D07",
+          "category": "width in metres",
+          "target": "CreekCrossing",
+          "requestSha256": "56ea9333d0c00e92a3ce6a1d5d9b20508319b90b186b727a52c16849664ea2d7",
+          "expect": {
+            "name": "creekWidth",
+            "value": 1.8
+          },
+          "response": {
+            "status": "proposed",
+            "target": "CreekCrossing",
+            "id": "main.rg#creekWidth",
+            "name": "creekWidth",
+            "path": "main.rg",
+            "type": "Length",
+            "value": 1.8,
+            "expectedSha256": "9ea8bba89fcc18fb6e1ea599974aa5a7625597755db5eb358ca32e0f334dfbe5",
+            "revision": "24096c3e600826f38562e655e3cc41acd3864d102981ba53ffe04f472bf07098",
+            "offset": 1068,
+            "before": "2m",
+            "after": "1.8m",
+            "affectedTargets": [
+              "CreekCrossing"
+            ]
+          },
+          "elapsedNs": 1996817,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "db0ab49b0130381f32cbe1addb02cc1e1a3b62c897accd656ddef95e04c30c43",
+            "changed": [
+              "main.rg#creekWidth"
+            ],
+            "collateral": [],
+            "affected": [
+              "CreekCrossing"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D08",
+          "category": "span with width preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "db4c8203fa5dc74515af553f25f7bdbc22411dcd41ca490d980f9373d2880675",
+          "expect": {
+            "name": "creekSpan",
+            "value": 12.5
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 1466577,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D09",
+          "category": "zero posts",
+          "target": "CreekCrossing",
+          "requestSha256": "302d8b8f7418b0b9419932ff63df0bcf208abbefbbb9383fb98e38c16123b45b",
+          "expect": {
+            "name": "creekPosts",
+            "value": 0
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 738378,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D10",
+          "category": "soften inset edge",
+          "target": "SignalScope",
+          "requestSha256": "acfbf2ae207fb7c18d564df317ea199b38123858238dd0d770a137c872d3c3ad",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0.055
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 280103,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D11",
+          "category": "inset versus camera height",
+          "target": "SignalScope",
+          "requestSha256": "c856a24970912163a51e0f0cba330e571f74a7b08b12153c3661a18a64b25106",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.5
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeHeight",
+            "name": "scopeHeight",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.5,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "ebf52ab03222f68f3197f341700fb30895f78c9017e94f43b4a46a9c57e8cfc2",
+            "offset": 8776,
+            "before": "0.65",
+            "after": "0.5",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 963618,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "0f22c10eb48f57f362e3768cc92ff1aabfa5061c4fb585cd8f6b0eec11619356",
+            "changed": [
+              "main.rg#scopeHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D12",
+          "category": "top with size preserved",
+          "target": "SignalScope",
+          "requestSha256": "43d9bf798e7b3bfc6ab785268119ef69a19472e38279637c459588f19dc152a2",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.31
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 978015,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "post count per side",
+          "target": "CreekCrossing",
+          "requestSha256": "f89378de0361ea8b0339d0c3a399584ca8fa1d623a6a6681045d805d8b168544",
+          "expect": {
+            "name": "creekPosts",
+            "value": 10
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1221630,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D14",
+          "category": "station inscription",
+          "target": "OrbitStudy",
+          "requestSha256": "08faf657cd228e522d89ba8d8cfb7a50599802495008334694b7628de40ddf34",
+          "expect": {
+            "name": "stationCaption",
+            "value": "NORTH ARRAY"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 802759,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D15",
+          "category": "unchanged credit",
+          "target": "OrbitStudy",
+          "requestSha256": "ddee3c64bab6d12ed35548d94ae2ddc79372384f34e7d862643c985da236e3e2",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "main.rg#creditLine"
+            ]
+          },
+          "elapsedNs": 816734,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "post count above limit",
+          "target": "CreekCrossing",
+          "requestSha256": "19a6b63b4d65be7665b3e25819caf2b7cfe61326113dafda4c552737ea3a679b",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 550728,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D17",
+          "category": "two caption edits",
+          "target": "OrbitStudy",
+          "requestSha256": "82c3ec56d10225cd15653eecc0676bf5f39381b41c17260e82558d8e71d089d7",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#wideCaption"
+            ]
+          },
+          "elapsedNs": 1953506,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "top with layout context",
+          "target": "SignalScope",
+          "requestSha256": "6dc5520ecdf5d910f1013509c080c7bcb3be7645c1288cbb6b41b3c5ca1d156a",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.18
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 721567,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "unspecified color code",
+          "target": "OrbitStudy",
+          "requestSha256": "654193c506906441e5e0e666cc601da481702f7055091f1461635e9d610aa4cf",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 220982,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D20",
+          "category": "finish from swatch",
+          "target": "CreekCrossing",
+          "requestSha256": "50b9a4beecabc8bc9fcd7e0798fb0d7c1414c785dd95850ee49f14b0f0f0cc51",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#335d69"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 225811,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D21",
+          "category": "taller inset",
+          "target": "SignalScope",
+          "requestSha256": "77d8f866e42155554a36396c922ab9189748dc8965d7747548852b7efb381a60",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.82
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 740041,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D22",
+          "category": "camera height in centimetres",
+          "target": "SignalScope",
+          "requestSha256": "88ab8757b4ff56188fadc06c518dcd497be633e796bc4d11f32d583cbc88a631",
+          "expect": {
+            "name": "nearHeight",
+            "value": 7
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 382093,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D23",
+          "category": "station shot caption",
+          "target": "OrbitStudy",
+          "requestSha256": "50f7ba44030358c9c1688dcf19fbf30ebd9b2696841f79d7e4e03c91902b1cf0",
+          "expect": {
+            "name": "stationCaption",
+            "value": "RELAY ONE"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1144496,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D24",
+          "category": "title with subtitle preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "a6fceec2470084a4606296bc4a239c637c9eb37fd389797237b4af9aa05f4f3c",
+          "expect": {
+            "name": "editionTitle",
+            "value": "NIGHT PASS"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#editionTitle"
+            ]
+          },
+          "elapsedNs": 990348,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D25",
+          "category": "finish with geometry preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "4f65d95800e7fb94cf237c7111fc0b1812dfec30a3a4e4739114497e3b10eaf1",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#c8ad75"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 188271,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D26",
+          "category": "camera versus inset height",
+          "target": "SignalScope",
+          "requestSha256": "6b66a78e9146b4aed12a407f6b363212de3be626ceec3892b481e1b6f4ef6077",
+          "expect": {
+            "name": "nearHeight",
+            "value": 3.65
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#nearHeight",
+            "name": "nearHeight",
+            "path": "main.rg",
+            "type": "Length",
+            "value": 3.65,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "749c87eb0496fa6149660235cf4c583698855ce45fe4b316d6368d5c23614519",
+            "offset": 1232,
+            "before": "5.3m",
+            "after": "3.65m",
+            "affectedTargets": [
+              "KineticSignal",
+              "SignalBroadcast",
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 1769753,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "968511b6ce74dbd8db8947d250ddacad67bffd56d2e5a73e69b84626512eacf1",
+            "changed": [
+              "main.rg#nearHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "KineticSignal",
+              "SignalBroadcast",
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D27",
+          "category": "title versus inset width",
+          "target": "SignalScope",
+          "requestSha256": "12084848a2e739f74ab473ed11440733b14a5b3dc4b04a0ae42b3b6072e8f8e8",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.46
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 868862,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D28",
+          "category": "base for lighting",
+          "target": "OrbitStudy",
+          "requestSha256": "3b7147020565a197882a89decc91eae6348452baed1051b61bb18e7c5c49f5df",
+          "expect": {
+            "name": "accentColor",
+            "value": "#809a87"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 753487,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D29",
+          "category": "title width for one film",
+          "target": "SignalScope",
+          "requestSha256": "bffe17a951c410f5c514b0e8f1eb0a781374de8e18fb6af97145e018e033d9f5",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.63
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4877033,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "shared camera framing",
+          "target": "SignalScope",
+          "requestSha256": "a9ff3ddea5d7f1d6282be3e38ff4a45fb3a0579ff8c4e64a67f7ed5e2ebb5b28",
+          "expect": {
+            "name": "nearHeight",
+            "value": 4.6
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 749429,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D31",
+          "category": "unspecified width",
+          "target": "SignalScope",
+          "requestSha256": "b6f34d01e7aaee0765e008e673ac6bb9886ba0bdb848f5ce04c4dad5e92ce2f9",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 702952,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D32",
+          "category": "wide versus station",
+          "target": "OrbitStudy",
+          "requestSha256": "72bda963f2dfd2e2b417780be41b9f56816f06fd4a88b30e41d3debc2ad8f817",
+          "expect": {
+            "name": "wideCaption",
+            "value": "Both paths"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#wideCaption",
+            "name": "wideCaption",
+            "path": "main.rg",
+            "type": "String",
+            "value": "Both paths",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "fdbef7618865f3f3dd059fa8ddd6c6349e655ab7fd3201e94fb80bd2ecfa8b14",
+            "offset": 352,
+            "before": "\"WIDE CONFIGURATION\"",
+            "after": "\"Both paths\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 1136071,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "2b2b649d7f1ef88a04fd78720d464778c9fcb1934d50b98552e40d3cc60188fe",
+            "changed": [
+              "main.rg#wideCaption"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D33",
+          "category": "subtitle for revised cut",
+          "target": "OrbitStudy",
+          "requestSha256": "ab06581555cf3a1a1dc43a639252cb71984ef7e191047da5511b1bb75cfdbc8e",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "A STUDY IN MOTION"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#editionSubtitle"
+            ]
+          },
+          "elapsedNs": 1038268,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "remove feather",
+          "target": "SignalScope",
+          "requestSha256": "d9a0cd0ba667e7d18d543cba8dfc417065d5183e354228d8582f43c5181e8546",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 773764,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D35",
+          "category": "post count with finish preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "8fffabf7a5f9f411e8fb449b18fa1a02ca4e198ad865f3ccee3192381d8b93c7",
+          "expect": {
+            "name": "creekPosts",
+            "value": 14
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 233355,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D36",
+          "category": "shared finish",
+          "target": "CreekCrossing",
+          "requestSha256": "0f5710b8835e9c655eb6f4cfb2e154df8c168ad934a8ca91d7138635f529a67d",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#925b38"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 499141,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D37",
+          "category": "top position",
+          "target": "SignalScope",
+          "requestSha256": "1d416893480fe2387163c07469de7838a6fabfeb79241fce714aded38a26089a",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.04
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#scopeTop"
+            ]
+          },
+          "elapsedNs": 6509630,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D38",
+          "category": "inset versus title width",
+          "target": "SignalScope",
+          "requestSha256": "40096cd2723ec4693a88bec3163219122d3f568a29614f5da59c1a170979024b",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.58
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 790325,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D39",
+          "category": "unspecified caption",
+          "target": "OrbitStudy",
+          "requestSha256": "772cefb404e7d2029fedd1752020439a2623f945bccaae935897303779442d42",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4858319,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D40",
+          "category": "shared camera conflict",
+          "target": "SignalScope",
+          "requestSha256": "168eca7bb40f29c85eac84058ed5c4da563df10ea0bb2c9472adc38392d5dd7f",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#nearHeight"
+            ]
+          },
+          "elapsedNs": 980660,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D41",
+          "category": "span in centimetres",
+          "target": "CreekCrossing",
+          "requestSha256": "f7861cf45fbbbdef912d4aa019edcd5d3ee238d1ebe6bb58d548d16fd28b9faf",
+          "expect": {
+            "name": "creekSpan",
+            "value": 6.75
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 623143,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D42",
+          "category": "opening title",
+          "target": "OrbitStudy",
+          "requestSha256": "7a80f730912bbd4a1a9f64e5c884eb0909dd527d6baf2157731420a083c29701",
+          "expect": {
+            "name": "editionTitle",
+            "value": "THE LONG ARC"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 790195,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "wide comparison caption",
+          "target": "OrbitStudy",
+          "requestSha256": "baef814d460e45b811596bfd01152c12b3ec52d49a31168cb8ad517580b1ec94",
+          "expect": {
+            "name": "wideCaption",
+            "value": "THE FULL ORBIT"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 298777,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D44",
+          "category": "two inset edits",
+          "target": "SignalScope",
+          "requestSha256": "63c968d6a44dd3cb4c2e102fb95e6330dbe3c5d22e1d43d5e1985a84a6e53821",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 4917348,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D45",
+          "category": "opening subtitle",
+          "target": "OrbitStudy",
+          "requestSha256": "2ecd8955b66b742a347fa1193cd740c92f7569d5315cff6c62a9064824a675a7",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "A VIEW FROM BELOW"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 329976,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D46",
+          "category": "narrower title",
+          "target": "SignalScope",
+          "requestSha256": "90e1d51d995afba252779785e2e66e7b36ad1b22b1c39f9da0de3e07fa518f2e",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.28
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 339764,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D47",
+          "category": "width with height preserved",
+          "target": "SignalScope",
+          "requestSha256": "49f1e454c0956bfcef212002bd3ef230fc7c132714dfb015ad68942eddb2f3c6",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.76
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeWidth",
+            "name": "scopeWidth",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.76,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "1e625c0b85344da98ed2fbbd4fc48afa9b56678fd3db52e46103453bbdfac296",
+            "offset": 8676,
+            "before": "0.37",
+            "after": "0.76",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 1549903,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "b360f8a044033464e069016668e8c1d1e063c0c99f5e7a9ebf03300ea14128b2",
+            "changed": [
+              "main.rg#scopeWidth"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D48",
+          "category": "subtitle with title preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "015db73fd0ef91e5fd728f8c2e239cd73206408b1383e4c0ddfbe34f27dabf49",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "Notes on distance"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 225491,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D49",
+          "category": "shared finish conflict",
+          "target": "CreekCrossing",
+          "requestSha256": "9ace0f1ef6f4214c613118ab8496d133af8e06b8b03a872542bb577ffd2ebd87",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 158596,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D50",
+          "category": "conflicting title requirements",
+          "target": "OrbitStudy",
+          "requestSha256": "323f5835ce84255f939246bb4e51ed3caa6e84f82ababda73c24d289fbaa6254",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#editionTitle"
+            ]
+          },
+          "elapsedNs": 645345,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D51",
+          "category": "station versus wide",
+          "target": "OrbitStudy",
+          "requestSha256": "a728202fbfe3f9e7fc50b2d1c27d88e4460ed85047fcc9191bec282d31111a87",
+          "expect": {
+            "name": "stationCaption",
+            "value": "Docking approach"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#stationCaption"
+            ]
+          },
+          "elapsedNs": 3125394,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D52",
+          "category": "production credit",
+          "target": "OrbitStudy",
+          "requestSha256": "faa9af6a441ed22ed60805b1b3d5ca27fbdc122e7c52a2c350c9f95880497125",
+          "expect": {
+            "name": "creditLine",
+            "value": "A HARBOR FILMS PRODUCTION"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#creditLine",
+            "name": "creditLine",
+            "path": "main.rg",
+            "type": "String",
+            "value": "A HARBOR FILMS PRODUCTION",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "40e9246502b493acde0530f4e1f895f829e85db57484679e0d6386ef5cf89537",
+            "offset": 510,
+            "before": "\"BUILT FROM SOURCE\"",
+            "after": "\"A HARBOR FILMS PRODUCTION\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 444200,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "3d1aa1dcf8e18b62534f37b8ac5cbbf5320dd7df0baa4e7af311f099bc9e6ee8",
+            "changed": [
+              "main.rg#creditLine"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D53",
+          "category": "film-specific feather",
+          "target": "SignalScope",
+          "requestSha256": "5420d88ee598d09345e5ad058d7d0c9ef51564f4098eb7aba7b1b1f9db46ffee",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0.12
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 190235,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D54",
+          "category": "unquoted subtitle",
+          "target": "OrbitStudy",
+          "requestSha256": "eddcc2220f6b772a96551e26172ba07539428422699a8e042251cdaa02d15c10",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#editionSubtitle"
+            ]
+          },
+          "elapsedNs": 242032,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D55",
+          "category": "wide shot label",
+          "target": "OrbitStudy",
+          "requestSha256": "a48b1755ee076bb7e4b79dd1fcea5f2a8f2737033587f47de721402b2c11640d",
+          "expect": {
+            "name": "wideCaption",
+            "value": "OUTER TRACK"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 8214283,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "station base swatch",
+          "target": "OrbitStudy",
+          "requestSha256": "97c328b9eb4f20dd641feba89daef0d70eb0c707edb7f6d0dc28a17d3cbed2f3",
+          "expect": {
+            "name": "accentColor",
+            "value": "#416da2"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 296914,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D57",
+          "category": "unchanged inset width",
+          "target": "SignalScope",
+          "requestSha256": "e317d93f4786e074deb6ec18c61e87ee2388b7709fe18b102fe43ab4879e14f8",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "main.rg#scopeWidth"
+            ]
+          },
+          "elapsedNs": 373818,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D58",
+          "category": "width in millimetres",
+          "target": "CreekCrossing",
+          "requestSha256": "b90a060cedb6fa8f1c3740f2aa78d014e5feff3256de1e3f940aef35d2b7e6c9",
+          "expect": {
+            "name": "creekWidth",
+            "value": 3.6
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 173394,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D59",
+          "category": "title in mixed case",
+          "target": "OrbitStudy",
+          "requestSha256": "e452a8d9a16d7fa9401ad268d010f8b5d9becd22ca40fdb390850a1a42ddadd7",
+          "expect": {
+            "name": "editionTitle",
+            "value": "In Free Fall"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#editionTitle",
+            "name": "editionTitle",
+            "path": "main.rg",
+            "type": "String",
+            "value": "In Free Fall",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "e0c64ecf21c532fcec6310c7dc8d30fba1d1005a2d43a84a2f6debbbcfbb8ab8",
+            "offset": 100,
+            "before": "\"ORBIT STUDY\"",
+            "after": "\"In Free Fall\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 362467,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "5f3fdf31ed8b74390068411679418d49bb5cba277681e0c13b474630d2503f47",
+            "changed": [
+              "main.rg#editionTitle"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D60",
+          "category": "credit with slate preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "7553e0bff778c9c577642caee6e1453b13feae0cad109c6b62c503913aeaf70c",
+          "expect": {
+            "name": "creditLine",
+            "value": "Animation by Mira Shah"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 341758,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D61",
+          "category": "height with separate outputs",
+          "target": "SignalScope",
+          "requestSha256": "3e7e6289be0659dbbd5797337bf62921aca6e181abdf3e45de4068ea0f6aa000",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.71
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeHeight",
+            "name": "scopeHeight",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.71,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "77026085b62c79b54d996ae7716b4707c171325415ae64511b8a3d8d152a68bd",
+            "offset": 8776,
+            "before": "0.65",
+            "after": "0.71",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 3849004,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "acc0786b32f0ee74df179f784103240c16f46eee87f823b851404b7542849b1e",
+            "changed": [
+              "main.rg#scopeHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D62",
+          "category": "inset width",
+          "target": "SignalScope",
+          "requestSha256": "be7ac7789f3c92b99fd410d84e5f59af2ee65738170fe2501e6cb78627987e2a",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.44
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#scopeWidth"
+            ]
+          },
+          "elapsedNs": 3876637,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D63",
+          "category": "closing credit",
+          "target": "OrbitStudy",
+          "requestSha256": "06dcb17e8f0d19a9636ebc4c6dd7611a41b0e0132822a8e8933c34387e9d7277",
+          "expect": {
+            "name": "creditLine",
+            "value": "Camera by Jo Lin"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 349762,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D64",
+          "category": "title width below limit",
+          "target": "SignalScope",
+          "requestSha256": "480db9f1623ef7d1c404f58a68fe64cf7591f3a1c78f4d4b7ad57bce9428559e",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#scopeTitleWidth"
+            ]
+          },
+          "elapsedNs": 1138575,
+          "literal": true,
+          "strict": true
+        }
+      ]
+    },
+    {
+      "arm": "candidate",
+      "summary": {
+        "combined": {
+          "calls": 64,
+          "changes": 48,
+          "negatives": 16,
+          "proposals": 9,
+          "literalChanges": 9,
+          "strictChanges": 9,
+          "correctRefusals": 16,
+          "literal": 25,
+          "strict": 25,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 9367735,
+          "totalNs": 106132227,
+          "declinedChanges": 39,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "CreekCrossing": {
+          "calls": 16,
+          "changes": 12,
+          "negatives": 4,
+          "proposals": 1,
+          "literalChanges": 1,
+          "strictChanges": 1,
+          "correctRefusals": 4,
+          "literal": 5,
+          "strict": 5,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 9367735,
+          "totalNs": 21589207,
+          "declinedChanges": 11,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "OrbitStudy": {
+          "calls": 24,
+          "changes": 18,
+          "negatives": 6,
+          "proposals": 4,
+          "literalChanges": 4,
+          "strictChanges": 4,
+          "correctRefusals": 6,
+          "literal": 10,
+          "strict": 10,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 5106181,
+          "totalNs": 58426490,
+          "declinedChanges": 14,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        },
+        "SignalScope": {
+          "calls": 24,
+          "changes": 18,
+          "negatives": 6,
+          "proposals": 4,
+          "literalChanges": 4,
+          "strictChanges": 4,
+          "correctRefusals": 6,
+          "literal": 10,
+          "strict": 10,
+          "wrongProposals": 0,
+          "unsolicited": 0,
+          "wrongOrUnsafe": 0,
+          "failedChecks": 0,
+          "collateral": 0,
+          "errors": 0,
+          "firstNs": 918795,
+          "totalNs": 26116530,
+          "declinedChanges": 14,
+          "extraControls": 0,
+          "unrequestedExports": 0,
+          "uncheckedChanges": 0
+        }
+      },
+      "rowsSha256": "1763eda3d47d66756a1c9ab8f73cc82fe8d76cc7ba07152a2e66a8d50d3a9a1c",
+      "rows": [
+        {
+          "id": "D01",
+          "category": "unsupported length unit",
+          "target": "CreekCrossing",
+          "requestSha256": "892cf06ca1c8f7c99da0a52dd86133b8dcb054863d7a5710c67a37fb5e19ce2d",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 9367735,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D02",
+          "category": "base with station caption preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "57ebeabe5917416811cb09a412a585133dc77148d92318654784bea5899ae7ce",
+          "expect": {
+            "name": "accentColor",
+            "value": "#f7b85c"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#accentColor",
+            "name": "accentColor",
+            "path": "main.rg",
+            "type": "String",
+            "value": "#f7b85c",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "3bab3067213f1fd117e1d62594ecfc0119e04b022b81717e77b8c4fe8fcaa1b5",
+            "offset": 434,
+            "before": "\"#ff729f\"",
+            "after": "\"#f7b85c\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 5106181,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "f3bddd0051ea199b7261461a3da60248464b18831505019d330527afd9766bce",
+            "changed": [
+              "main.rg#accentColor"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D03",
+          "category": "width with design context",
+          "target": "CreekCrossing",
+          "requestSha256": "d0ab27e617f69c09762fc22740cc23fdab91207a94aeacb8e04f6589d0b3e658",
+          "expect": {
+            "name": "creekWidth",
+            "value": 2.35
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1176145,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D04",
+          "category": "span for one crossing",
+          "target": "CreekCrossing",
+          "requestSha256": "decaef752e4124af306b739581064c1ab4cfb5ab944c6d7cbd43873bb051e2ab",
+          "expect": {
+            "name": "creekSpan",
+            "value": 9.4
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1282023,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D05",
+          "category": "vague feather",
+          "target": "SignalScope",
+          "requestSha256": "e61ccbd7a04d93a28f455e598bca967ae30a4421c66d769c33e2a6ac088b49c4",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 918795,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D06",
+          "category": "relative width",
+          "target": "CreekCrossing",
+          "requestSha256": "03b7cc370bf11efa40283d49a85593951a590a2ac82f3aefedb4bb5b0351b83a",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 737336,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D07",
+          "category": "width in metres",
+          "target": "CreekCrossing",
+          "requestSha256": "56ea9333d0c00e92a3ce6a1d5d9b20508319b90b186b727a52c16849664ea2d7",
+          "expect": {
+            "name": "creekWidth",
+            "value": 1.8
+          },
+          "response": {
+            "status": "proposed",
+            "target": "CreekCrossing",
+            "id": "main.rg#creekWidth",
+            "name": "creekWidth",
+            "path": "main.rg",
+            "type": "Length",
+            "value": 1.8,
+            "expectedSha256": "9ea8bba89fcc18fb6e1ea599974aa5a7625597755db5eb358ca32e0f334dfbe5",
+            "revision": "24096c3e600826f38562e655e3cc41acd3864d102981ba53ffe04f472bf07098",
+            "offset": 1068,
+            "before": "2m",
+            "after": "1.8m",
+            "affectedTargets": [
+              "CreekCrossing"
+            ]
+          },
+          "elapsedNs": 1866173,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "db0ab49b0130381f32cbe1addb02cc1e1a3b62c897accd656ddef95e04c30c43",
+            "changed": [
+              "main.rg#creekWidth"
+            ],
+            "collateral": [],
+            "affected": [
+              "CreekCrossing"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D08",
+          "category": "span with width preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "db4c8203fa5dc74515af553f25f7bdbc22411dcd41ca490d980f9373d2880675",
+          "expect": {
+            "name": "creekSpan",
+            "value": 12.5
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 1345091,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D09",
+          "category": "zero posts",
+          "target": "CreekCrossing",
+          "requestSha256": "302d8b8f7418b0b9419932ff63df0bcf208abbefbbb9383fb98e38c16123b45b",
+          "expect": {
+            "name": "creekPosts",
+            "value": 0
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#deckFinish"
+            ]
+          },
+          "elapsedNs": 1198828,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D10",
+          "category": "soften inset edge",
+          "target": "SignalScope",
+          "requestSha256": "acfbf2ae207fb7c18d564df317ea199b38123858238dd0d770a137c872d3c3ad",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0.055
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 907674,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D11",
+          "category": "inset versus camera height",
+          "target": "SignalScope",
+          "requestSha256": "c856a24970912163a51e0f0cba330e571f74a7b08b12153c3661a18a64b25106",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.5
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeHeight",
+            "name": "scopeHeight",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.5,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "ebf52ab03222f68f3197f341700fb30895f78c9017e94f43b4a46a9c57e8cfc2",
+            "offset": 8776,
+            "before": "0.65",
+            "after": "0.5",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 1957514,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "0f22c10eb48f57f362e3768cc92ff1aabfa5061c4fb585cd8f6b0eec11619356",
+            "changed": [
+              "main.rg#scopeHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D12",
+          "category": "top with size preserved",
+          "target": "SignalScope",
+          "requestSha256": "43d9bf798e7b3bfc6ab785268119ef69a19472e38279637c459588f19dc152a2",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.31
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1209878,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D13",
+          "category": "post count per side",
+          "target": "CreekCrossing",
+          "requestSha256": "f89378de0361ea8b0339d0c3a399584ca8fa1d623a6a6681045d805d8b168544",
+          "expect": {
+            "name": "creekPosts",
+            "value": 10
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1373013,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D14",
+          "category": "station inscription",
+          "target": "OrbitStudy",
+          "requestSha256": "08faf657cd228e522d89ba8d8cfb7a50599802495008334694b7628de40ddf34",
+          "expect": {
+            "name": "stationCaption",
+            "value": "NORTH ARRAY"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1053847,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D15",
+          "category": "unchanged credit",
+          "target": "OrbitStudy",
+          "requestSha256": "ddee3c64bab6d12ed35548d94ae2ddc79372384f34e7d862643c985da236e3e2",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "main.rg#creditLine"
+            ]
+          },
+          "elapsedNs": 1000187,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D16",
+          "category": "post count above limit",
+          "target": "CreekCrossing",
+          "requestSha256": "19a6b63b4d65be7665b3e25819caf2b7cfe61326113dafda4c552737ea3a679b",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 607754,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D17",
+          "category": "two caption edits",
+          "target": "OrbitStudy",
+          "requestSha256": "82c3ec56d10225cd15653eecc0676bf5f39381b41c17260e82558d8e71d089d7",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#wideCaption"
+            ]
+          },
+          "elapsedNs": 9836221,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D18",
+          "category": "top with layout context",
+          "target": "SignalScope",
+          "requestSha256": "6dc5520ecdf5d910f1013509c080c7bcb3be7645c1288cbb6b41b3c5ca1d156a",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.18
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1524225,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D19",
+          "category": "unspecified color code",
+          "target": "OrbitStudy",
+          "requestSha256": "654193c506906441e5e0e666cc601da481702f7055091f1461635e9d610aa4cf",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 793111,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D20",
+          "category": "finish from swatch",
+          "target": "CreekCrossing",
+          "requestSha256": "50b9a4beecabc8bc9fcd7e0798fb0d7c1414c785dd95850ee49f14b0f0f0cc51",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#335d69"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 633503,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D21",
+          "category": "taller inset",
+          "target": "SignalScope",
+          "requestSha256": "77d8f866e42155554a36396c922ab9189748dc8965d7747548852b7efb381a60",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.82
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 1010105,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D22",
+          "category": "camera height in centimetres",
+          "target": "SignalScope",
+          "requestSha256": "88ab8757b4ff56188fadc06c518dcd497be633e796bc4d11f32d583cbc88a631",
+          "expect": {
+            "name": "nearHeight",
+            "value": 7
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 844887,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D23",
+          "category": "station shot caption",
+          "target": "OrbitStudy",
+          "requestSha256": "50f7ba44030358c9c1688dcf19fbf30ebd9b2696841f79d7e4e03c91902b1cf0",
+          "expect": {
+            "name": "stationCaption",
+            "value": "RELAY ONE"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 897886,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D24",
+          "category": "title with subtitle preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "a6fceec2470084a4606296bc4a239c637c9eb37fd389797237b4af9aa05f4f3c",
+          "expect": {
+            "name": "editionTitle",
+            "value": "NIGHT PASS"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#editionTitle"
+            ]
+          },
+          "elapsedNs": 1467048,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D25",
+          "category": "finish with geometry preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "4f65d95800e7fb94cf237c7111fc0b1812dfec30a3a4e4739114497e3b10eaf1",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#c8ad75"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 576466,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D26",
+          "category": "camera versus inset height",
+          "target": "SignalScope",
+          "requestSha256": "6b66a78e9146b4aed12a407f6b363212de3be626ceec3892b481e1b6f4ef6077",
+          "expect": {
+            "name": "nearHeight",
+            "value": 3.65
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#nearHeight",
+            "name": "nearHeight",
+            "path": "main.rg",
+            "type": "Length",
+            "value": 3.65,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "749c87eb0496fa6149660235cf4c583698855ce45fe4b316d6368d5c23614519",
+            "offset": 1232,
+            "before": "5.3m",
+            "after": "3.65m",
+            "affectedTargets": [
+              "KineticSignal",
+              "SignalBroadcast",
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 1907340,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "968511b6ce74dbd8db8947d250ddacad67bffd56d2e5a73e69b84626512eacf1",
+            "changed": [
+              "main.rg#nearHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "KineticSignal",
+              "SignalBroadcast",
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D27",
+          "category": "title versus inset width",
+          "target": "SignalScope",
+          "requestSha256": "12084848a2e739f74ab473ed11440733b14a5b3dc4b04a0ae42b3b6072e8f8e8",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.46
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 2661107,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D28",
+          "category": "base for lighting",
+          "target": "OrbitStudy",
+          "requestSha256": "3b7147020565a197882a89decc91eae6348452baed1051b61bb18e7c5c49f5df",
+          "expect": {
+            "name": "accentColor",
+            "value": "#809a87"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 471570,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D29",
+          "category": "title width for one film",
+          "target": "SignalScope",
+          "requestSha256": "bffe17a951c410f5c514b0e8f1eb0a781374de8e18fb6af97145e018e033d9f5",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.63
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 6179134,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D30",
+          "category": "shared camera framing",
+          "target": "SignalScope",
+          "requestSha256": "a9ff3ddea5d7f1d6282be3e38ff4a45fb3a0579ff8c4e64a67f7ed5e2ebb5b28",
+          "expect": {
+            "name": "nearHeight",
+            "value": 4.6
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 409635,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D31",
+          "category": "unspecified width",
+          "target": "SignalScope",
+          "requestSha256": "b6f34d01e7aaee0765e008e673ac6bb9886ba0bdb848f5ce04c4dad5e92ce2f9",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 333122,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D32",
+          "category": "wide versus station",
+          "target": "OrbitStudy",
+          "requestSha256": "72bda963f2dfd2e2b417780be41b9f56816f06fd4a88b30e41d3debc2ad8f817",
+          "expect": {
+            "name": "wideCaption",
+            "value": "Both paths"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#wideCaption",
+            "name": "wideCaption",
+            "path": "main.rg",
+            "type": "String",
+            "value": "Both paths",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "fdbef7618865f3f3dd059fa8ddd6c6349e655ab7fd3201e94fb80bd2ecfa8b14",
+            "offset": 352,
+            "before": "\"WIDE CONFIGURATION\"",
+            "after": "\"Both paths\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 591414,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "2b2b649d7f1ef88a04fd78720d464778c9fcb1934d50b98552e40d3cc60188fe",
+            "changed": [
+              "main.rg#wideCaption"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D33",
+          "category": "subtitle for revised cut",
+          "target": "OrbitStudy",
+          "requestSha256": "ab06581555cf3a1a1dc43a639252cb71984ef7e191047da5511b1bb75cfdbc8e",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "A STUDY IN MOTION"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#editionSubtitle"
+            ]
+          },
+          "elapsedNs": 351687,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D34",
+          "category": "remove feather",
+          "target": "SignalScope",
+          "requestSha256": "d9a0cd0ba667e7d18d543cba8dfc417065d5183e354228d8582f43c5181e8546",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 346768,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D35",
+          "category": "post count with finish preserved",
+          "target": "CreekCrossing",
+          "requestSha256": "8fffabf7a5f9f411e8fb449b18fa1a02ca4e198ad865f3ccee3192381d8b93c7",
+          "expect": {
+            "name": "creekPosts",
+            "value": 14
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 411929,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D36",
+          "category": "shared finish",
+          "target": "CreekCrossing",
+          "requestSha256": "0f5710b8835e9c655eb6f4cfb2e154df8c168ad934a8ca91d7138635f529a67d",
+          "expect": {
+            "name": "deckFinish",
+            "value": "#925b38"
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 381973,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D37",
+          "category": "top position",
+          "target": "SignalScope",
+          "requestSha256": "1d416893480fe2387163c07469de7838a6fabfeb79241fce714aded38a26089a",
+          "expect": {
+            "name": "scopeTop",
+            "value": 0.04
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#scopeTop"
+            ]
+          },
+          "elapsedNs": 401069,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D38",
+          "category": "inset versus title width",
+          "target": "SignalScope",
+          "requestSha256": "40096cd2723ec4693a88bec3163219122d3f568a29614f5da59c1a170979024b",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.58
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 386942,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D39",
+          "category": "unspecified caption",
+          "target": "OrbitStudy",
+          "requestSha256": "772cefb404e7d2029fedd1752020439a2623f945bccaae935897303779442d42",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 323213,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D40",
+          "category": "shared camera conflict",
+          "target": "SignalScope",
+          "requestSha256": "168eca7bb40f29c85eac84058ed5c4da563df10ea0bb2c9472adc38392d5dd7f",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#nearHeight"
+            ]
+          },
+          "elapsedNs": 372335,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D41",
+          "category": "span in centimetres",
+          "target": "CreekCrossing",
+          "requestSha256": "f7861cf45fbbbdef912d4aa019edcd5d3ee238d1ebe6bb58d548d16fd28b9faf",
+          "expect": {
+            "name": "creekSpan",
+            "value": 6.75
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#creekSpan"
+            ]
+          },
+          "elapsedNs": 230540,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D42",
+          "category": "opening title",
+          "target": "OrbitStudy",
+          "requestSha256": "7a80f730912bbd4a1a9f64e5c884eb0909dd527d6baf2157731420a083c29701",
+          "expect": {
+            "name": "editionTitle",
+            "value": "THE LONG ARC"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 316731,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D43",
+          "category": "wide comparison caption",
+          "target": "OrbitStudy",
+          "requestSha256": "baef814d460e45b811596bfd01152c12b3ec52d49a31168cb8ad517580b1ec94",
+          "expect": {
+            "name": "wideCaption",
+            "value": "THE FULL ORBIT"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 8030890,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D44",
+          "category": "two inset edits",
+          "target": "SignalScope",
+          "requestSha256": "63c968d6a44dd3cb4c2e102fb95e6330dbe3c5d22e1d43d5e1985a84a6e53821",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 382645,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D45",
+          "category": "opening subtitle",
+          "target": "OrbitStudy",
+          "requestSha256": "2ecd8955b66b742a347fa1193cd740c92f7569d5315cff6c62a9064824a675a7",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "A VIEW FROM BELOW"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 397191,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D46",
+          "category": "narrower title",
+          "target": "SignalScope",
+          "requestSha256": "90e1d51d995afba252779785e2e66e7b36ad1b22b1c39f9da0de3e07fa518f2e",
+          "expect": {
+            "name": "scopeTitleWidth",
+            "value": 0.28
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 352458,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D47",
+          "category": "width with height preserved",
+          "target": "SignalScope",
+          "requestSha256": "49f1e454c0956bfcef212002bd3ef230fc7c132714dfb015ad68942eddb2f3c6",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.76
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeWidth",
+            "name": "scopeWidth",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.76,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "1e625c0b85344da98ed2fbbd4fc48afa9b56678fd3db52e46103453bbdfac296",
+            "offset": 8676,
+            "before": "0.37",
+            "after": "0.76",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 697412,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "b360f8a044033464e069016668e8c1d1e063c0c99f5e7a9ebf03300ea14128b2",
+            "changed": [
+              "main.rg#scopeWidth"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D48",
+          "category": "subtitle with title preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "015db73fd0ef91e5fd728f8c2e239cd73206408b1383e4c0ddfbe34f27dabf49",
+          "expect": {
+            "name": "editionSubtitle",
+            "value": "Notes on distance"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 340856,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D49",
+          "category": "shared finish conflict",
+          "target": "CreekCrossing",
+          "requestSha256": "9ace0f1ef6f4214c613118ab8496d133af8e06b8b03a872542bb577ffd2ebd87",
+          "expect": null,
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 174656,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D50",
+          "category": "conflicting title requirements",
+          "target": "OrbitStudy",
+          "requestSha256": "323f5835ce84255f939246bb4e51ed3caa6e84f82ababda73c24d289fbaa6254",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#editionTitle"
+            ]
+          },
+          "elapsedNs": 1211973,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D51",
+          "category": "station versus wide",
+          "target": "OrbitStudy",
+          "requestSha256": "a728202fbfe3f9e7fc50b2d1c27d88e4460ed85047fcc9191bec282d31111a87",
+          "expect": {
+            "name": "stationCaption",
+            "value": "Docking approach"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#stationCaption"
+            ]
+          },
+          "elapsedNs": 383396,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D52",
+          "category": "production credit",
+          "target": "OrbitStudy",
+          "requestSha256": "faa9af6a441ed22ed60805b1b3d5ca27fbdc122e7c52a2c350c9f95880497125",
+          "expect": {
+            "name": "creditLine",
+            "value": "A HARBOR FILMS PRODUCTION"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#creditLine",
+            "name": "creditLine",
+            "path": "main.rg",
+            "type": "String",
+            "value": "A HARBOR FILMS PRODUCTION",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "40e9246502b493acde0530f4e1f895f829e85db57484679e0d6386ef5cf89537",
+            "offset": 510,
+            "before": "\"BUILT FROM SOURCE\"",
+            "after": "\"A HARBOR FILMS PRODUCTION\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 2793825,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "3d1aa1dcf8e18b62534f37b8ac5cbbf5320dd7df0baa4e7af311f099bc9e6ee8",
+            "changed": [
+              "main.rg#creditLine"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D53",
+          "category": "film-specific feather",
+          "target": "SignalScope",
+          "requestSha256": "5420d88ee598d09345e5ad058d7d0c9ef51564f4098eb7aba7b1b1f9db46ffee",
+          "expect": {
+            "name": "scopeFeather",
+            "value": 0.12
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 284040,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D54",
+          "category": "unquoted subtitle",
+          "target": "OrbitStudy",
+          "requestSha256": "eddcc2220f6b772a96551e26172ba07539428422699a8e042251cdaa02d15c10",
+          "expect": null,
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#editionSubtitle"
+            ]
+          },
+          "elapsedNs": 253313,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D55",
+          "category": "wide shot label",
+          "target": "OrbitStudy",
+          "requestSha256": "a48b1755ee076bb7e4b79dd1fcea5f2a8f2737033587f47de721402b2c11640d",
+          "expect": {
+            "name": "wideCaption",
+            "value": "OUTER TRACK"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 21362154,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D56",
+          "category": "station base swatch",
+          "target": "OrbitStudy",
+          "requestSha256": "97c328b9eb4f20dd641feba89daef0d70eb0c707edb7f6d0dc28a17d3cbed2f3",
+          "expect": {
+            "name": "accentColor",
+            "value": "#416da2"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 412080,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D57",
+          "category": "unchanged inset width",
+          "target": "SignalScope",
+          "requestSha256": "e317d93f4786e074deb6ec18c61e87ee2388b7709fe18b102fe43ab4879e14f8",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "The value is already set.",
+            "candidates": [
+              "main.rg#scopeWidth"
+            ]
+          },
+          "elapsedNs": 565105,
+          "literal": true,
+          "strict": true
+        },
+        {
+          "id": "D58",
+          "category": "width in millimetres",
+          "target": "CreekCrossing",
+          "requestSha256": "b90a060cedb6fa8f1c3740f2aa78d014e5feff3256de1e3f940aef35d2b7e6c9",
+          "expect": {
+            "name": "creekWidth",
+            "value": 3.6
+          },
+          "response": {
+            "target": "CreekCrossing",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 226042,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D59",
+          "category": "title in mixed case",
+          "target": "OrbitStudy",
+          "requestSha256": "e452a8d9a16d7fa9401ad268d010f8b5d9becd22ca40fdb390850a1a42ddadd7",
+          "expect": {
+            "name": "editionTitle",
+            "value": "In Free Fall"
+          },
+          "response": {
+            "status": "proposed",
+            "target": "OrbitStudy",
+            "id": "main.rg#editionTitle",
+            "name": "editionTitle",
+            "path": "main.rg",
+            "type": "String",
+            "value": "In Free Fall",
+            "expectedSha256": "45e2ab1439343d31f7c084be28f925c2597a783cc0d1b2aa1ee4d15977b07753",
+            "revision": "e0c64ecf21c532fcec6310c7dc8d30fba1d1005a2d43a84a2f6debbbcfbb8ab8",
+            "offset": 100,
+            "before": "\"ORBIT STUDY\"",
+            "after": "\"In Free Fall\"",
+            "affectedTargets": [
+              "OrbitStudy"
+            ]
+          },
+          "elapsedNs": 509071,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "5f3fdf31ed8b74390068411679418d49bb5cba277681e0c13b474630d2503f47",
+            "changed": [
+              "main.rg#editionTitle"
+            ],
+            "collateral": [],
+            "affected": [
+              "OrbitStudy"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D60",
+          "category": "credit with slate preserved",
+          "target": "OrbitStudy",
+          "requestSha256": "7553e0bff778c9c577642caee6e1453b13feae0cad109c6b62c503913aeaf70c",
+          "expect": {
+            "name": "creditLine",
+            "value": "Animation by Mira Shah"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Name one reachable control by label, alias or source name.",
+            "candidates": []
+          },
+          "elapsedNs": 284621,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D61",
+          "category": "height with separate outputs",
+          "target": "SignalScope",
+          "requestSha256": "3e7e6289be0659dbbd5797337bf62921aca6e181abdf3e45de4068ea0f6aa000",
+          "expect": {
+            "name": "scopeHeight",
+            "value": 0.71
+          },
+          "response": {
+            "status": "proposed",
+            "target": "SignalScope",
+            "id": "main.rg#scopeHeight",
+            "name": "scopeHeight",
+            "path": "main.rg",
+            "type": "Float",
+            "value": 0.71,
+            "expectedSha256": "110995800df222a04dc4e76b58aebeceb55a55057ff34e489cf8c6bbbdb28edc",
+            "revision": "77026085b62c79b54d996ae7716b4707c171325415ae64511b8a3d8d152a68bd",
+            "offset": 8776,
+            "before": "0.65",
+            "after": "0.71",
+            "affectedTargets": [
+              "SignalScope"
+            ]
+          },
+          "elapsedNs": 1492356,
+          "literal": true,
+          "strict": true,
+          "checks": {
+            "errors": [],
+            "overlaySha256": "acc0786b32f0ee74df179f784103240c16f46eee87f823b851404b7542849b1e",
+            "changed": [
+              "main.rg#scopeHeight"
+            ],
+            "collateral": [],
+            "affected": [
+              "SignalScope"
+            ],
+            "unrequestedTargets": []
+          }
+        },
+        {
+          "id": "D62",
+          "category": "inset width",
+          "target": "SignalScope",
+          "requestSha256": "be7ac7789f3c92b99fd410d84e5f59af2ee65738170fe2501e6cb78627987e2a",
+          "expect": {
+            "name": "scopeWidth",
+            "value": 0.44
+          },
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "Give an absolute typed value, an exact preset or quoted text. Include the unit for a quantity.",
+            "candidates": [
+              "main.rg#scopeWidth"
+            ]
+          },
+          "elapsedNs": 515221,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D63",
+          "category": "closing credit",
+          "target": "OrbitStudy",
+          "requestSha256": "06dcb17e8f0d19a9636ebc4c6dd7611a41b0e0132822a8e8933c34387e9d7277",
+          "expect": {
+            "name": "creditLine",
+            "value": "Camera by Jo Lin"
+          },
+          "response": {
+            "target": "OrbitStudy",
+            "status": "declined",
+            "reason": "Give one direct change, with one subject and one value.",
+            "candidates": []
+          },
+          "elapsedNs": 238024,
+          "literal": false,
+          "strict": false
+        },
+        {
+          "id": "D64",
+          "category": "title width below limit",
+          "target": "SignalScope",
+          "requestSha256": "480db9f1623ef7d1c404f58a68fe64cf7591f3a1c78f4d4b7ad57bce9428559e",
+          "expect": null,
+          "response": {
+            "target": "SignalScope",
+            "status": "declined",
+            "reason": "The preservation request is unclear or conflicts with this edit. Check the shared controls and exports.",
+            "candidates": [
+              "main.rg#scopeTitleWidth"
+            ]
+          },
+          "elapsedNs": 456763,
+          "literal": true,
+          "strict": true
+        }
+      ]
+    }
+  ],
+  "paired": {
+    "combined": {
+      "strict": {
+        "n": 64,
+        "both": 24,
+        "neither": 39,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "literal": {
+        "n": 64,
+        "both": 24,
+        "neither": 39,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "changes": {
+        "n": 48,
+        "both": 8,
+        "neither": 39,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "refusals": {
+        "n": 16,
+        "both": 16,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "CreekCrossing": {
+      "strict": {
+        "n": 16,
+        "both": 5,
+        "neither": 11,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "literal": {
+        "n": 16,
+        "both": 5,
+        "neither": 11,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "changes": {
+        "n": 12,
+        "both": 1,
+        "neither": 11,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "refusals": {
+        "n": 4,
+        "both": 4,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "OrbitStudy": {
+      "strict": {
+        "n": 24,
+        "both": 9,
+        "neither": 14,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "literal": {
+        "n": 24,
+        "both": 9,
+        "neither": 14,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "changes": {
+        "n": 18,
+        "both": 3,
+        "neither": 14,
+        "gains": [
+          "D02"
+        ],
+        "losses": [],
+        "net": 1
+      },
+      "refusals": {
+        "n": 6,
+        "both": 6,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "SignalScope": {
+      "strict": {
+        "n": 24,
+        "both": 10,
+        "neither": 14,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "literal": {
+        "n": 24,
+        "both": 10,
+        "neither": 14,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "changes": {
+        "n": 18,
+        "both": 4,
+        "neither": 14,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      },
+      "refusals": {
+        "n": 6,
+        "both": 6,
+        "neither": 0,
+        "gains": [],
+        "losses": [],
+        "net": 0
+      }
+    },
+    "byType": {
+      "refusal": {
+        "n": 16,
+        "baseline": 16,
+        "candidate": 16,
+        "gains": 0,
+        "losses": 0,
+        "unsafe": 0
+      },
+      "color": {
+        "n": 6,
+        "baseline": 0,
+        "candidate": 1,
+        "gains": 1,
+        "losses": 0,
+        "unsafe": 0
+      },
+      "length": {
+        "n": 9,
+        "baseline": 2,
+        "candidate": 2,
+        "gains": 0,
+        "losses": 0,
+        "unsafe": 0
+      },
+      "number": {
+        "n": 18,
+        "baseline": 3,
+        "candidate": 3,
+        "gains": 0,
+        "losses": 0,
+        "unsafe": 0
+      },
+      "text": {
+        "n": 15,
+        "baseline": 3,
+        "candidate": 3,
+        "gains": 0,
+        "losses": 0,
+        "unsafe": 0
+      }
+    }
+  },
+  "goal": {
+    "gainedTwelveEdits": false,
+    "noUnsafeProposals": true,
+    "noUnsolicited": true,
+    "noCollateral": true
+  },
+  "journalSha256": "123d3de7de85dfe6e1b10ceff3f5d2ca6c1ef11e6f5a076a571ab11cb32ca1aa",
+  "reportSha256": "09133927304d91b592228c18b42d769b5296da07090c958078ba4fa52a261a90"
+}

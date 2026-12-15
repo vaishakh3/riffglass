@@ -57,3 +57,44 @@ test('a separate development replay retains the original Breeze decisions', () =
   assert.deepEqual(arms.map(({ summary: s }) => [s.strictChanges, s.correctRefusals, s.wrongOrUnsafe, s.errors]),
     [[32, 20, 0, 0], [9, 20, 0, 0]]);
 });
+
+const starterRevision = 'c4c329a2b553da3393a2e0b83eaa14cda16f33ad';
+
+test('the first 128 starter decisions match the sealed requests, journals and source edits', () => {
+  const options = { starters: true };
+  const cases = readTransfer(read('templates/requests.json'), options);
+  const report = read('templates/results.json');
+  assert.equal(hash(report), '874ec555d5d9b8de2b943915428c0bb3ab4a30b68116c83445d0e5090337f7e5');
+  const saved = JSON.parse(report);
+  assert.equal(saved.revision, starterRevision);
+  assert.equal(saved.baseline.revision, '897aa4bda738577ba3829f425430015a826ed131');
+  assert.equal(hash(read('templates/results.json.attempts.jsonl')), saved.journalSha256);
+  const { arms, paired, goal } = verifyTransfer(cases, saved, undefined, options);
+  assert.deepEqual(arms.map(({ summary }) => {
+    const s = summary.combined;
+    return [summary.CreekCrossing.strictChanges, summary.OrbitStudy.strictChanges,
+      summary.SignalScope.strictChanges, s.correctRefusals, s.errors, s.wrongOrUnsafe, s.collateral];
+  }), [[1, 3, 4, 16, 0, 0, 0], [1, 4, 4, 16, 0, 0, 0]]);
+  assert.deepEqual(paired.combined.changes.gains, ['D02']);
+  assert.deepEqual(paired.combined.changes.losses, []);
+  assert.equal(paired.byType.color.gains, 1);
+  assert.deepEqual(goal, { gainedTwelveEdits: false, noUnsafeProposals: true, noUnsolicited: true, noCollateral: true });
+});
+
+test('the starter candidate retains separate development results for the two earlier studies', () => {
+  const breeze = read('templates/breeze.json'), campaign = read('templates/transfer.json');
+  assert.equal(hash(breeze), '547fc75839e2f6c1f154a6d77f3249163a7ae8828c241bb3111e9bb93fcd1b15');
+  assert.equal(hash(campaign), 'a21cfc2046bf7a267dcf771602838267a71f944a590c7fffd56bac2d145bc4d6');
+  const first = JSON.parse(breeze), second = JSON.parse(campaign);
+  assert.equal(first.revision, starterRevision);
+  assert.equal(second.revision, starterRevision);
+  const { files, entry } = fixtureFiles();
+  const replayed = compareArms(readDirections(read('requests.json')), files, entry, null, first.arms);
+  assert.deepEqual(replayed, first.arms);
+  assert.deepEqual(replayed.map(({ summary: s }) => [s.strictChanges, s.correctRefusals, s.wrongOrUnsafe, s.errors]),
+    [[36, 20, 0, 0], [10, 20, 0, 0]]);
+  assert.equal(hash(read('templates/transfer.json.attempts.jsonl')), second.journalSha256);
+  const { arms } = verifyTransfer(readTransfer(read('transfer/requests.json')), second);
+  const { Campaign: a, Workshop: b, combined: all } = arms[1].summary;
+  assert.deepEqual([a.strictChanges, b.strictChanges, all.correctRefusals, all.wrongOrUnsafe, all.errors], [19, 13, 16, 0, 0]);
+});

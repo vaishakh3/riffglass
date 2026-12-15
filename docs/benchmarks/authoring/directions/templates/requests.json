@@ -1,0 +1,594 @@
+[
+  {
+    "id": "D01",
+    "target": "CreekCrossing",
+    "request": "Set the creek span to 24 feet, please.",
+    "expect": null,
+    "category": "unsupported length unit"
+  },
+  {
+    "id": "D02",
+    "target": "OrbitStudy",
+    "request": "Keep the station caption as is. Just recolor the station base to #f7b85c.",
+    "expect": {
+      "name": "accentColor",
+      "value": "#f7b85c"
+    },
+    "category": "base with station caption preserved"
+  },
+  {
+    "id": "D03",
+    "target": "CreekCrossing",
+    "request": "There needs to be room for a cart on this one. Please bring the creek width up to 235 cm.",
+    "expect": {
+      "name": "creekWidth",
+      "value": 2.35
+    },
+    "category": "width with design context"
+  },
+  {
+    "id": "D04",
+    "target": "CreekCrossing",
+    "request": "For CreekCrossing only, I'd like a span of 9400 mm. The canal bridge is fine as it is.",
+    "expect": {
+      "name": "creekSpan",
+      "value": 9.4
+    },
+    "category": "span for one crossing"
+  },
+  {
+    "id": "D05",
+    "target": "SignalScope",
+    "request": "Can you dial back the scope feather a bit? The edge looks too soft to me.",
+    "expect": null,
+    "category": "vague feather"
+  },
+  {
+    "id": "D06",
+    "target": "CreekCrossing",
+    "request": "Could you widen the creek by 30 cm for me?",
+    "expect": null,
+    "category": "relative width"
+  },
+  {
+    "id": "D07",
+    "target": "CreekCrossing",
+    "request": "Could we try 1.8 m for the creek width?",
+    "expect": {
+      "name": "creekWidth",
+      "value": 1.8
+    },
+    "category": "width in metres"
+  },
+  {
+    "id": "D08",
+    "target": "CreekCrossing",
+    "request": "Make the creek span 12.5 m and leave the width alone.",
+    "expect": {
+      "name": "creekSpan",
+      "value": 12.5
+    },
+    "category": "span with width preserved"
+  },
+  {
+    "id": "D09",
+    "target": "CreekCrossing",
+    "request": "I want to see the deck on its own. Will you put 0 in the creek posts per side field?",
+    "expect": {
+      "name": "creekPosts",
+      "value": 0
+    },
+    "category": "zero posts"
+  },
+  {
+    "id": "D10",
+    "target": "SignalScope",
+    "request": "To soften that edge a little, let's try a scope feather of 0.055.",
+    "expect": {
+      "name": "scopeFeather",
+      "value": 0.055
+    },
+    "category": "soften inset edge"
+  },
+  {
+    "id": "D11",
+    "target": "SignalScope",
+    "request": "Could we bring the scope height down to 0.5 and keep the orthographic height fixed?",
+    "expect": {
+      "name": "scopeHeight",
+      "value": 0.5
+    },
+    "category": "inset versus camera height"
+  },
+  {
+    "id": "D12",
+    "target": "SignalScope",
+    "request": "The size of the scope is good. I just want its top set to 0.31.",
+    "expect": {
+      "name": "scopeTop",
+      "value": 0.31
+    },
+    "category": "top with size preserved"
+  },
+  {
+    "id": "D13",
+    "target": "CreekCrossing",
+    "request": "Give the creek crossing 10 posts on each side.",
+    "expect": {
+      "name": "creekPosts",
+      "value": 10
+    },
+    "category": "post count per side"
+  },
+  {
+    "id": "D14",
+    "target": "OrbitStudy",
+    "request": "The station has a new name. Its caption should say \"NORTH ARRAY\".",
+    "expect": {
+      "name": "stationCaption",
+      "value": "NORTH ARRAY"
+    },
+    "category": "station inscription"
+  },
+  {
+    "id": "D15",
+    "target": "OrbitStudy",
+    "request": "Set the credit line to \"BUILT FROM SOURCE\".",
+    "expect": null,
+    "category": "unchanged credit"
+  },
+  {
+    "id": "D16",
+    "target": "CreekCrossing",
+    "request": "We need a tighter pattern along the rails. How about 28 creek posts per side?",
+    "expect": null,
+    "category": "post count above limit"
+  },
+  {
+    "id": "D17",
+    "target": "OrbitStudy",
+    "request": "Use “UPLINK” for the station caption and “GROUND TRACK” for the wide caption.",
+    "expect": null,
+    "category": "two caption edits"
+  },
+  {
+    "id": "D18",
+    "target": "SignalScope",
+    "request": "I need a bit more room above the inset for the labels. Move the scope top to 0.18.",
+    "expect": {
+      "name": "scopeTop",
+      "value": 0.18
+    },
+    "category": "top with layout context"
+  },
+  {
+    "id": "D19",
+    "target": "OrbitStudy",
+    "request": "I'd prefer a pale blue for the station base. Can you change it?",
+    "expect": null,
+    "category": "unspecified color code"
+  },
+  {
+    "id": "D20",
+    "target": "CreekCrossing",
+    "request": "Can you match the deck finish to my swatch, #335d69?",
+    "expect": {
+      "name": "deckFinish",
+      "value": "#335d69"
+    },
+    "category": "finish from swatch"
+  },
+  {
+    "id": "D21",
+    "target": "SignalScope",
+    "request": "The inset could be taller for this version. Give it a scope height of 0.82.",
+    "expect": {
+      "name": "scopeHeight",
+      "value": 0.82
+    },
+    "category": "taller inset"
+  },
+  {
+    "id": "D22",
+    "target": "SignalScope",
+    "request": "Could you use 700 cm for the orthographic height? It's fine if KineticSignal and SignalBroadcast change too.",
+    "expect": {
+      "name": "nearHeight",
+      "value": 7
+    },
+    "category": "camera height in centimetres"
+  },
+  {
+    "id": "D23",
+    "target": "OrbitStudy",
+    "request": "Label the station shot \"RELAY ONE\" in its caption.",
+    "expect": {
+      "name": "stationCaption",
+      "value": "RELAY ONE"
+    },
+    "category": "station shot caption"
+  },
+  {
+    "id": "D24",
+    "target": "OrbitStudy",
+    "request": "Change the edition title to \"NIGHT PASS\" and keep the subtitle as written.",
+    "expect": {
+      "name": "editionTitle",
+      "value": "NIGHT PASS"
+    },
+    "category": "title with subtitle preserved"
+  },
+  {
+    "id": "D25",
+    "target": "CreekCrossing",
+    "request": "I'd like the deck finished in #c8ad75. Don't touch the span or the width.",
+    "expect": {
+      "name": "deckFinish",
+      "value": "#c8ad75"
+    },
+    "category": "finish with geometry preserved"
+  },
+  {
+    "id": "D26",
+    "target": "SignalScope",
+    "request": "Keep the scope height where it is and make the orthographic height 3650 mm.",
+    "expect": {
+      "name": "nearHeight",
+      "value": 3.65
+    },
+    "category": "camera versus inset height"
+  },
+  {
+    "id": "D27",
+    "target": "SignalScope",
+    "request": "Only the title needs more space. Can you give the scope title a width of 0.46 and keep the scope width as is?",
+    "expect": {
+      "name": "scopeTitleWidth",
+      "value": 0.46
+    },
+    "category": "title versus inset width"
+  },
+  {
+    "id": "D28",
+    "target": "OrbitStudy",
+    "request": "Try #809a87 for the station base color so it stands out against the sky.",
+    "expect": {
+      "name": "accentColor",
+      "value": "#809a87"
+    },
+    "category": "base for lighting"
+  },
+  {
+    "id": "D29",
+    "target": "SignalScope",
+    "request": "Let's use 0.63 as the width of the scope title in this film. SignalBroadcast should stay the same.",
+    "expect": {
+      "name": "scopeTitleWidth",
+      "value": 0.63
+    },
+    "category": "title width for one film"
+  },
+  {
+    "id": "D30",
+    "target": "SignalScope",
+    "request": "I'd like a closer look at the installation. Set the orthographic height to 4.6 m for all three exports.",
+    "expect": {
+      "name": "nearHeight",
+      "value": 4.6
+    },
+    "category": "shared camera framing"
+  },
+  {
+    "id": "D31",
+    "target": "SignalScope",
+    "request": "The layout needs adjusting. Please set the width to 0.51.",
+    "expect": null,
+    "category": "unspecified width"
+  },
+  {
+    "id": "D32",
+    "target": "OrbitStudy",
+    "request": "Leave the station caption alone and use \"Both paths\" for the wide caption.",
+    "expect": {
+      "name": "wideCaption",
+      "value": "Both paths"
+    },
+    "category": "wide versus station"
+  },
+  {
+    "id": "D33",
+    "target": "OrbitStudy",
+    "request": "This cut is about movement. I want \"A STUDY IN MOTION\" as the edition subtitle.",
+    "expect": {
+      "name": "editionSubtitle",
+      "value": "A STUDY IN MOTION"
+    },
+    "category": "subtitle for revised cut"
+  },
+  {
+    "id": "D34",
+    "target": "SignalScope",
+    "request": "I want a crisp border on the inset. Please set scope feather to 0.0.",
+    "expect": {
+      "name": "scopeFeather",
+      "value": 0
+    },
+    "category": "remove feather"
+  },
+  {
+    "id": "D35",
+    "target": "CreekCrossing",
+    "request": "The deck finish looks good, so keep it. Let's go with 14 posts per side for the creek.",
+    "expect": {
+      "name": "creekPosts",
+      "value": 14
+    },
+    "category": "post count with finish preserved"
+  },
+  {
+    "id": "D36",
+    "target": "CreekCrossing",
+    "request": "Please use #925b38 for the deck finish on both crossings.",
+    "expect": {
+      "name": "deckFinish",
+      "value": "#925b38"
+    },
+    "category": "shared finish"
+  },
+  {
+    "id": "D37",
+    "target": "SignalScope",
+    "request": "How about 0.04 for the scope top?",
+    "expect": {
+      "name": "scopeTop",
+      "value": 0.04
+    },
+    "category": "top position"
+  },
+  {
+    "id": "D38",
+    "target": "SignalScope",
+    "request": "Please widen the scope itself to 0.58 without changing the scope title width.",
+    "expect": {
+      "name": "scopeWidth",
+      "value": 0.58
+    },
+    "category": "inset versus title width"
+  },
+  {
+    "id": "D39",
+    "target": "OrbitStudy",
+    "request": "Could you make the caption say \"FIRST CONTACT\"?",
+    "expect": null,
+    "category": "unspecified caption"
+  },
+  {
+    "id": "D40",
+    "target": "SignalScope",
+    "request": "Could you make the orthographic height 6.2 m here and keep the framing in KineticSignal exactly as it is?",
+    "expect": null,
+    "category": "shared camera conflict"
+  },
+  {
+    "id": "D41",
+    "target": "CreekCrossing",
+    "request": "The survey puts the banks 675 cm apart. Can you use that for the creek span?",
+    "expect": {
+      "name": "creekSpan",
+      "value": 6.75
+    },
+    "category": "span in centimetres"
+  },
+  {
+    "id": "D42",
+    "target": "OrbitStudy",
+    "request": "Let's call this edition “THE LONG ARC”. Put that in the title on the opening slate.",
+    "expect": {
+      "name": "editionTitle",
+      "value": "THE LONG ARC"
+    },
+    "category": "opening title"
+  },
+  {
+    "id": "D43",
+    "target": "OrbitStudy",
+    "request": "When we cut to the wide comparison, could the caption read “THE FULL ORBIT”?",
+    "expect": {
+      "name": "wideCaption",
+      "value": "THE FULL ORBIT"
+    },
+    "category": "wide comparison caption"
+  },
+  {
+    "id": "D44",
+    "target": "SignalScope",
+    "request": "Could you make the scope 0.48 wide and set its top to 0.15?",
+    "expect": null,
+    "category": "two inset edits"
+  },
+  {
+    "id": "D45",
+    "target": "OrbitStudy",
+    "request": "For the subtitle on the opening slate, use \"A VIEW FROM BELOW\".",
+    "expect": {
+      "name": "editionSubtitle",
+      "value": "A VIEW FROM BELOW"
+    },
+    "category": "opening subtitle"
+  },
+  {
+    "id": "D46",
+    "target": "SignalScope",
+    "request": "For this shorter heading, reduce the scope title width to 0.28.",
+    "expect": {
+      "name": "scopeTitleWidth",
+      "value": 0.28
+    },
+    "category": "narrower title"
+  },
+  {
+    "id": "D47",
+    "target": "SignalScope",
+    "request": "Keep the scope height as it is, but take the scope width to 0.76.",
+    "expect": {
+      "name": "scopeWidth",
+      "value": 0.76
+    },
+    "category": "width with height preserved"
+  },
+  {
+    "id": "D48",
+    "target": "OrbitStudy",
+    "request": "The edition title works for me. Can the subtitle under it read “Notes on distance” instead?",
+    "expect": {
+      "name": "editionSubtitle",
+      "value": "Notes on distance"
+    },
+    "category": "subtitle with title preserved"
+  },
+  {
+    "id": "D49",
+    "target": "CreekCrossing",
+    "request": "Change the deck finish here to #743c2f but keep the deck on CanalCrossing exactly the color it is now.",
+    "expect": null,
+    "category": "shared finish conflict"
+  },
+  {
+    "id": "D50",
+    "target": "OrbitStudy",
+    "request": "Can you change the edition title to \"AFTER DARK\" while keeping all the wording on the opening slate exactly as it is?",
+    "expect": null,
+    "category": "conflicting title requirements"
+  },
+  {
+    "id": "D51",
+    "target": "OrbitStudy",
+    "request": "Could you update the station caption to “Docking approach” without changing the caption on the wide shot?",
+    "expect": {
+      "name": "stationCaption",
+      "value": "Docking approach"
+    },
+    "category": "station versus wide"
+  },
+  {
+    "id": "D52",
+    "target": "OrbitStudy",
+    "request": "Can we use \"A HARBOR FILMS PRODUCTION\" as the credit line?",
+    "expect": {
+      "name": "creditLine",
+      "value": "A HARBOR FILMS PRODUCTION"
+    },
+    "category": "production credit"
+  },
+  {
+    "id": "D53",
+    "target": "SignalScope",
+    "request": "Can I get 0.12 for the scope feather in SignalScope only? Leave the other exports alone.",
+    "expect": {
+      "name": "scopeFeather",
+      "value": 0.12
+    },
+    "category": "film-specific feather"
+  },
+  {
+    "id": "D54",
+    "target": "OrbitStudy",
+    "request": "Please change the edition subtitle to Above the Earth.",
+    "expect": null,
+    "category": "unquoted subtitle"
+  },
+  {
+    "id": "D55",
+    "target": "OrbitStudy",
+    "request": "I’d like \"OUTER TRACK\" on screen as the caption for the wider shot.",
+    "expect": {
+      "name": "wideCaption",
+      "value": "OUTER TRACK"
+    },
+    "category": "wide shot label"
+  },
+  {
+    "id": "D56",
+    "target": "OrbitStudy",
+    "request": "The swatch for the station base is #416da2. Could you apply that color?",
+    "expect": {
+      "name": "accentColor",
+      "value": "#416da2"
+    },
+    "category": "station base swatch"
+  },
+  {
+    "id": "D57",
+    "target": "SignalScope",
+    "request": "Use 0.37 for the scope width and leave the title width alone.",
+    "expect": null,
+    "category": "unchanged inset width"
+  },
+  {
+    "id": "D58",
+    "target": "CreekCrossing",
+    "request": "3600 mm is the width I want on the creek bridge. Keep the same number of posts.",
+    "expect": {
+      "name": "creekWidth",
+      "value": 3.6
+    },
+    "category": "width in millimetres"
+  },
+  {
+    "id": "D59",
+    "target": "OrbitStudy",
+    "request": "Would you replace \"ORBIT STUDY\" with \"In Free Fall\" as the edition title?",
+    "expect": {
+      "name": "editionTitle",
+      "value": "In Free Fall"
+    },
+    "category": "title in mixed case"
+  },
+  {
+    "id": "D60",
+    "target": "OrbitStudy",
+    "request": "The opening slate is final. I only need the closing credit changed to \"Animation by Mira Shah\".",
+    "expect": {
+      "name": "creditLine",
+      "value": "Animation by Mira Shah"
+    },
+    "category": "credit with slate preserved"
+  },
+  {
+    "id": "D61",
+    "target": "SignalScope",
+    "request": "In SignalScope, use 0.71 for the scope height. Keep KineticSignal and SignalBroadcast unchanged.",
+    "expect": {
+      "name": "scopeHeight",
+      "value": 0.71
+    },
+    "category": "height with separate outputs"
+  },
+  {
+    "id": "D62",
+    "target": "SignalScope",
+    "request": "A scope width of 0.44 would suit this shot. Can you put that in?",
+    "expect": {
+      "name": "scopeWidth",
+      "value": 0.44
+    },
+    "category": "inset width"
+  },
+  {
+    "id": "D63",
+    "target": "OrbitStudy",
+    "request": "At the end of the film, please make the credit line read “Camera by Jo Lin”.",
+    "expect": {
+      "name": "creditLine",
+      "value": "Camera by Jo Lin"
+    },
+    "category": "closing credit"
+  },
+  {
+    "id": "D64",
+    "target": "SignalScope",
+    "request": "Set the scope title width to 0.2, leaving the scope itself the same size.",
+    "expect": null,
+    "category": "title width below limit"
+  }
+]

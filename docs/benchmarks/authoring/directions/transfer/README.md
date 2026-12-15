@@ -2,6 +2,8 @@
 
 After [Breeze](../), the editor needs to understand more ways to ask for the same adjustment. The release bar is to improve the number of usable revisions without increasing the number of wrong edits. A refusal is always safer than an incorrect proposal.
 
+[What happened on three new projects](../templates/) · [Later replay on these requests](../templates/transfer.json)
+
 ## First transfer
 
 **The revised editor made 16 of 48 requested edits, up from 11.** The gain of five missed the target of twelve. Both versions correctly declined all 16 negative cases. Neither proposed a wrong value or changed the wrong control. Always refusing would score 16/64.
