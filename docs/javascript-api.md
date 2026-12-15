@@ -133,6 +133,8 @@ if (draft.status === 'proposed' && draft.comparison) {
 
 `compare: true` adds the saved sheet at the same angles or absolute frame numbers. For automatic selection the draft picks the frames. If the saved timeline or named shot does not include a requested frame, RG405 asks for a valid range. Choose explicit frames in both cuts or preview the draft alone. Changing the frame rate can put the same frame number at a different time.
 
+When comparing several edits to a mesh, keep the same open project, tile size and view order. The SDK can [reuse the saved sheet](benchmarks/preview-control/#keeping-one-saved-sheet) while still checking the inputs and drawing the new draft. It keeps one eligible sheet per project, with a 2 MiB limit on stored pixels, PNG, report and key together. Requesting part contacts, comparing films or passing custom array methods bypasses reuse. Reopen the project after a save.
+
 `changedPixels` counts each picture pixel whose RGBA differs, once per pixel. Labels, warnings and unused tiles are excluded. Check the reports too. A fitted view can hide a change of scale, a rear detail can be invisible from the front, and two different programs can render the same images. An affected export needs its own review.
 
 The SDK reuses the checked program for the saved sheet and evaluates its assets afresh. Both programs must fit 512 modules and 4 MiB of source when comparing. Preview checks the loaded modules, manifest, lock and loaded package archives against the project you opened. It also checks the assets read for either sheet before returning. Reopen and repeat after RG411. The SDK does no saving and takes no write lock. For a checked write, use the [MCP edit workflow](mcp.md#local-source-edits).

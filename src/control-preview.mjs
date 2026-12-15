@@ -1,5 +1,7 @@
 // Preview a single checked literal against the project the caller opened.
 // Keep writes outside the SDK. A preview is evidence about this revision.
+import { types } from 'node:util';
+import { deserialize, serialize } from 'node:v8';
 import { Diagnostic } from './diagnostic.mjs';
 import { applyControlPatch } from './control-value.mjs';
 import { inspectTarget } from './inspection.mjs';
@@ -23,6 +25,32 @@ function differences(a, b) {
   return count;
 }
 
+// An array subclass, getter or custom map can change the saved views
+// between sheets. Only share ordinary data with the same ordered views.
+function reusable(options) {
+  if (types.isProxy(options) || Object.getPrototypeOf(options) !== Object.prototype) return false;
+  for (const field of Reflect.ownKeys(options)) {
+    if (!['compare', 'size', 'views'].includes(field)) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(options, field);
+    if (!Object.hasOwn(descriptor, 'value')) return false;
+    const list = descriptor.value;
+    if (field !== 'views' || list === undefined) continue;
+    if (types.isProxy(list) || !Array.isArray(list) || Object.getPrototypeOf(list) !== Array.prototype ||
+        list.length > 8 || Reflect.ownKeys(list).length !== list.length + 1) return false;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof Object.getOwnPropertyDescriptor(list, i)?.value !== 'string') return false;
+    }
+  }
+  return true;
+}
+
+// The key uses validated layout data, never serialization of caller options.
+function sheetKey({ target, tile, tiles }, fingerprint) {
+  return JSON.stringify([target, fingerprint, tile.width, tile.height, ...tiles.map(t => t.view)]);
+}
+
+const sheetLimit = 2 * 1024 * 1024;
+
 export function openForPreview(directory, sources) {
   const initial = new Map();
   let opening = true;
@@ -30,11 +58,13 @@ export function openForPreview(directory, sources) {
     observeRead(path, bytes) { if (opening) track(initial, path, bytes); },
   });
   opening = false;
+  let last;
 
   function previewControl(name, request, options = {}) {
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
       throw new Diagnostic('RG405', 'Give control preview options as an object.');
     }
+    const plain = reusable(options);
     const { compare = false, ...inspectionOptions } = options;
     if (typeof compare !== 'boolean') throw new Diagnostic('RG405', 'Set compare to true or false.');
     const proposal = proposeControl(project, sources, name, request);
@@ -54,6 +84,7 @@ export function openForPreview(directory, sources) {
     const inspection = inspectTarget(draft, draft.target(name), inspectionOptions, undefined,
       compare ? pixels => tiles.push(pixels) : undefined);
     const result = { ...proposal, inspection };
+    let next;
     if (compare) {
       // Match the new cut in its actual order. An out-of-range frame on
       // the saved timeline must fail, even when selection was automatic.
@@ -61,7 +92,7 @@ export function openForPreview(directory, sources) {
         delete inspectionOptions.count;
         inspectionOptions.frames = inspection.report.tiles.map(tile => tile.frame);
       }
-      // Reuse only the checked program. A fresh plan evaluates the saved
+      // A fresh plan always checks the asset budgets and reads the saved
       // assets, even if the draft hid them. An edit can shorten an over-limit
       // module, so retain the loader's original budget diagnostics in that case.
       if (!inputsMatch(root, initial)) throw stale();
@@ -69,12 +100,33 @@ export function openForPreview(directory, sources) {
       const original = withinBudget ? project : loadProject(root, new Map(), settings);
       const target = original.target(name);
       const plan = original.plan(target, withinBudget ? settings.observeRead : undefined);
-      const changedPixels = [];
-      const saved = inspectTarget(original, target, inspectionOptions, plan,
-        (pixels, i) => changedPixels.push(differences(tiles[i], pixels)));
-      result.comparison = { saved, changedPixels };
+      const eligible = plain && withinBudget && target.type === 'Mesh' &&
+        tiles.length * tiles[0].byteLength <= sheetLimit;
+      const key = eligible && sheetKey(inspection.report, plan.fingerprint);
+      if (eligible && last?.key === key) {
+        const saved = { png: Buffer.from(last.png), report: deserialize(last.report) };
+        const changedPixels = tiles.map((pixels, i) => differences(pixels, last.pixels[i]));
+        result.comparison = { saved, changedPixels };
+      } else {
+        const changedPixels = [], pixels = [];
+        const saved = inspectTarget(original, target, inspectionOptions, plan, (tile, i) => {
+          changedPixels.push(differences(tiles[i], tile));
+          if (eligible) pixels.push(tile);
+        });
+        result.comparison = { saved, changedPixels };
+        if (eligible) {
+          // Unlabelled tiles never escape. Keep separate copies of the
+          // public PNG and report, including undefined fields and signed zero.
+          const report = serialize(saved.report);
+          const size = 2 * key.length + report.byteLength + saved.png.byteLength + pixels.length * pixels[0].byteLength;
+          if (size <= sheetLimit) {
+            next = { key, report, png: new Uint8Array(saved.png), pixels };
+          }
+        }
+      }
     }
     if (!inputsMatch(root, files)) throw stale();
+    if (next) last = next;
     return result;
   }
 
