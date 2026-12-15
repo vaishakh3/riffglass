@@ -521,6 +521,15 @@ export interface ModelDraft {
 }
 /** Suggest an editable plan for a short English list of colored primitives. No network or model. */
 export declare function draftModel(brief: string): ModelDraft;
+/** Complete updated plan with the edited part ID and its previous and new #RRGGBB swatches. */
+export interface ModelRepaint {
+  plan: ModelPlan;
+  id: string;
+  before: string;
+  after: string;
+}
+/** Return a plan with one requested color change. Leaves the original plan untouched. */
+export declare function repaintModel(plan: ModelPlan, request: string): ModelRepaint;
 /** Generate a self-contained model and turntable clip. Recipes read bundled modules. No project writes. */
 export declare function composeModel(plan: ModelPlan): string;
 /** Archive the exact UTF-8 bytes of a Riffglass stage capture (/1, /2 or /3) as RGTA/1. */

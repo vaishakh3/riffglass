@@ -20,9 +20,28 @@ function project(t) {
 }
 
 test('the package exports only its supported interface', () => {
-  assert.deepEqual(Object.keys(api).sort(), ['Diagnostic', 'checkSource', 'composeModel', 'draftModel', 'formatSource', 'language', 'openProject', 'packTakeStorage', 'unpackTakeStorage', 'verifyFilm', 'version']);
+  assert.deepEqual(Object.keys(api).sort(), ['Diagnostic', 'checkSource', 'composeModel', 'draftModel', 'formatSource', 'language', 'openProject', 'packTakeStorage', 'repaintModel', 'unpackTakeStorage', 'verifyFilm', 'version']);
   assert.equal(api.version, JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version);
   assert.throws(() => import.meta.resolve('riffglass/src/core.mjs'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+});
+
+test('repaint a drafted model by face, retaining mesh geometry and all other finishes', t => {
+  const root = project(t);
+  const { plan } = api.draftModel('A box #88cee5. A sphere #e5a924 on the front of the box. A sphere #e5a924 on the back of the box.');
+  const mesh = data => {
+    writeFileSync(join(root, 'main.rg'), api.composeModel(data));
+    return api.openProject(root).mesh('Model');
+  };
+  const before = mesh(plan);
+  const edit = api.repaintModel(plan, 'Repaint the front sphere #ffee00.');
+  assert.equal(edit.id, plan.parts.find(p => p.place?.side === 'front').id);
+  assert.equal(edit.before, '#e5a924');
+  assert.equal(edit.after, '#ffee00');
+  assert.equal(before.groups.find(g => g.part === edit.id).color, edit.before);
+  const after = mesh(edit.plan);
+  assert.deepEqual(after.positions, before.positions);
+  assert.deepEqual(after.normals, before.normals);
+  assert.deepEqual(after.groups, before.groups.map(g => g.part === edit.id ? { ...g, color: edit.after } : g));
 });
 
 test('opens a project, lists its targets, and hands over a model as triangles grouped by surface', t => {

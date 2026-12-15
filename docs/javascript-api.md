@@ -75,6 +75,30 @@ This yields five pieces, three color controls, a model and a two-second turntabl
 - Use size hints such as `small`, `wide`, `flat` or `tall`. `above`, `below`, `left`, `right`, `in front of` and `behind` can refer to parts by name. For example `A #e15555 sphere bead above a #997744 box tray` places the tray first. The plan and inventory follow dependency order, so use the stored offsets to highlight the text. The first support starts at the origin. Unspecified placement usually stacks above the preceding group and sets `defaultSide`. After a split pair it stacks on their support. Write `on the tray, shifted left` to bias placement along X. The shift is 30% of the added part’s width. The optional `height` range is in metres. The plan fits to its midpoint, or 1 m when absent. Write `overall height 75 cm` or `height between 1 and 2 m`. Use m, cm or mm from 1 mm to 100 m.
 - This is a bounded draft of a parts list. Use `the tray` or `the blue box` for references, and name the support if there is more than one possible match. Unknown anchors and circular dependencies can stop the draft. A later mention like `both cylinders` does not declare a new group. It can miss modifiers, material instructions and references. Repeated groups can overlap other geometry. Inspect the plan, [check the surfaces](part-contacts.md) and view the turntable before saving. Use an explicit plan for exact dimensions or other layouts. Ambiguity, unsupported forms and input over 8192 UTF-8 bytes or 1024 lexical tokens can raise `RG448`. When available, `context.start` and `context.end` give offsets as decimal strings.
 
+## Repaint one group
+
+`repaintModel(plan, request)` selects one primitive in a valid model plan. It returns a new plan plus the group ID and both swatches. The original plan stays unchanged. A plan is required because the editor uses group IDs and attachments to identify the control.
+
+```js
+import { composeModel, draftModel, repaintModel } from 'riffglass';
+
+const { plan } = draftModel('A #314562 box panel. Two #ff9836 spheres lamps on the front and back of the panel.');
+const change = repaintModel(plan, 'Repaint the front lamp (+Z) #55bbff. Keep the rear lamp #ff9836.');
+console.log(change.id, change.before, change.after);
+console.log(composeModel(change.plan));
+```
+
+```sh
+printf '%s\n' 'A #314562 box panel. Two #ff9836 spheres lamps on the front and back of the panel.' | riffglass draft - > panel.json
+printf '%s\n' 'Repaint id lamps_front #55bbff.' | riffglass repaint panel.json --input - | riffglass compose -
+```
+
+Use `--json` on `repaint` to see the diff and plan. Either input can use stdin. For files use project-relative `.json` (32 KiB) and `.txt` (8 KiB). The command only prints its result.
+
+- Use `id lamps_front` or `named "lamps_front"` for an exact ID. A unique name, primitive, attachment face or old swatch also works. For example, `Change #314562 to #223050.` requires exactly one matching group. A direction identifies the group's `place.side` in the plan, before any camera movement. `front` points along +Z.
+- A row or radial pattern shares one control. Write `Paint all three cylinders #1144cc.` or supply the exact ID. To edit just one, first make it a separate part. Recipe parameters and backdrop changes use ordinary plan edits.
+- Always include the new `#RRGGBB`. Words like `sky blue` can describe the swatch. Check the ID and literal value before saving. A keep clause can assert another group's current swatch or preserve geometry and other settings. Specify one change at a time. A missing, ambiguous, unsupported or contradictory request can raise `RG448`. Invalid plans use `RG446`.
+
 ## Start from a model plan
 
 A client can describe a prop as JSON, then use `composeModel(plan)` or `riffglass compose` to get a single editable module. [Try a pocket radio](examples/radio.json) from the repository root in a new directory.
