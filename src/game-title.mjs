@@ -191,8 +191,16 @@ export function mountGameTitle({ get, game, version, input, ui, say, audio, tap,
     finish, show,
     readout(words) {
       if (!readout) return;
-      const next = words.join('  ·  ');
-      if (readout.textContent !== next) readout.textContent = next;
+      if (readout.textContent === words.join('  ·  ')) return;
+      // Keep each short HUD item (e.g. “491 pts”) together on a phone.
+      const parts = [];
+      for (const word of words) {
+        if (parts.length) parts.push('  ·  ');
+        const item = document.createElement('span');
+        item.textContent = word;
+        parts.push(item);
+      }
+      readout.replaceChildren(...parts);
     },
     size: cover => cover ? Math.max(1280, size) : size,
     play() { view.dataset.mode = 'playing'; },

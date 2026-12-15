@@ -180,6 +180,7 @@ main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
     height:calc(var(--target) * 1.7); color:var(--ink); background:var(--accent); border-radius:50%; font-size:14px; overflow-wrap:anywhere }
   #view[data-mode=playing] .controls { grid-template-columns:repeat(3,var(--target)) 1fr auto }
   #view[data-action-only][data-mode=playing] .controls { display:flex; justify-content:flex-end }
+  #view[data-action-only] .controls [data-input=action] { -webkit-tap-highlight-color:transparent }
   #view[data-action-only] .controls [data-input=action]:hover { background:var(--accent) }
   #view .controls button:active { background:#ffffffe6; color:#0a1622 }
 }
@@ -250,6 +251,7 @@ main>header, main>h1, .panel>.toolbar, .panel>p, #menu-title { display:none }
     bottom:calc(var(--tray) + var(--safe) + 2dvh); color:#fff7de; text-align:center; text-wrap:balance;
     font-size:clamp(16px,4.5vw,22px); font-weight:700; line-height:1.65; overflow:auto; align-content:safe center
   }
+  #game-readout span { display:inline-block; max-width:100%; overflow-wrap:anywhere }
   #view #game-taps button { border-radius:12px; border-top-width:5px; font-size:clamp(13px,3.9vw,17px) }
 }
 @media (max-width:520px) {
