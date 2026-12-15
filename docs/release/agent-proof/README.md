@@ -129,6 +129,22 @@ Both versions also matched named cut times and the full stereo WAV. The expressi
 
 Run [the comparison](../../../benchmarks/authoring/move-view.mjs) with `node benchmarks/authoring/move-view.mjs --tokens DIR` and `js-tiktoken@1.0.21` in DIR for o200k_base. Omit the token flag to check source bytes and output hashes with the normal package dependencies. See [the measured hashes](move-view.json).
 
+### Circle the camera
+
+A one-metre cube stays still for a one-second [orbit](../../scenes.md#orbit-a-stationary-model). The goal is 12% clear space at every edge of a square frame. The camera runs once around the cube at 24 fps. All three paths start at the fitted radius. The two explicit paths have five equally timed keys at the cardinal directions, including the final return. They intentionally test sparse paths.
+
+| Path | Source bytes, including both exports | Frames missing the inset | Smallest edge margin |
+| --- | ---: | ---: | ---: |
+| Straight segments | 739 | 20/24 | −3.1263% |
+| Curved segments | 737 | 14/24 | 0.6491% |
+| `orbit` | 184 | 0/24 | 12.0448% |
+
+A negative margin means the view clipped a corner. The radius was calculated separately and inserted as decimal coordinates in the five explicit keys. Shorter parametric expressions and denser paths are possible.
+
+**Check between the keys when exporting.** In Three.js r187 we sampled each GLB interval eight times and projected the loaded vertices through the animated camera. The tightest margins with 1, 2 and 8 samples per displayed frame were 11.7651%, 11.9215% and 11.9947%. With 13% native padding the three measurements were 12.7621%, 12.9204% and 12.9951%. An 11 mm box translated several kilometres from the origin dropped to 10.2929% even with 13% padding and two samples per frame. Returning it to the origin gave 12.9964%. The worst camera position error at those keys fell from 0.608 mm to under 0.00001 mm.
+
+All ten looped GLBs passed Khronos validation without warnings and contained just two camera tracks. This check covers projection and camera motion in one viewer. Other assets, interpolation rules or projection sizes need their own tests. Run [the benchmark](../../../benchmarks/authoring/orbit.mjs) with `node benchmarks/authoring/orbit.mjs`. [Per-file results](orbit.json) include GLB hashes, metres of error and margins as fractions.
+
 ### Repeated parts
 
 Eight tabs in a line or a ring. Each definition includes the name `Model` and every part carries a distinct stable key. [Three versions of each](../../../benchmarks/authoring/repetition.mjs) produce deeply equal meshes including the winding, coordinates, paint and part order. The common tab and export are excluded.

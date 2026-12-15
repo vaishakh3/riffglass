@@ -43,6 +43,22 @@ Optional named arguments are `yaw = 360deg` (negative turns reverse, zero stands
 
 Use ordinary clip methods for lights, shadows, sound, camera overrides or retiming. Use `scene3d` for multiple actors and custom motion. Existing `showcase` clips keep their original presentation.
 
+## Orbit a stationary model
+
+`mesh.orbit(duration)` moves the camera around the center of the model’s bounds. The mesh stays in its exported coordinates and the studio lights stay fixed in the world. For a three-second arc from the left through the front to the right, try this shot.
+
+```riffglass
+const Case = roundedBox(0.3m, 0.18m, 0.07m, 0.025m).paint("#176879").material(0.42, 0.26)
+video Reveal { sequence [Case.orbit(3s, yaw = 110deg, start = -55deg).shot("arc")] }
+export Reveal to "reveal.mp4" at 24fps
+```
+
+The defaults match `turntable`, with an extra `start = 0deg` for the initial camera angle. Zero places the eye on the +Z side. A positive `yaw` moves it toward +X at constant angular speed. Use a negative angle to reverse, `720deg` for two laps or `0deg` for a still. Trimming keeps the original camera phase. `withView`, `moveView` and `withViews` replace the orbit.
+
+The fit covers the full circle, including for short arcs. Keep that circle within the scene’s ±10,000 m limits. Match `aspect` to the render and check `riffglass framing Reveal --subject product --margin 0.1`. The fit uses the undeformed mesh and pinhole view. Very small models can use orthographic projection to clear the near plane.
+
+A native shot follows the circle at every shutter sample. [Animated GLB](formats.md#repeating-a-3d-shot) stores sampled camera positions. Players interpolate along chords between them, which can reduce the inset. Leave extra padding and increase subdivisions for faster turns. Keep small models near the origin to limit float32 rounding in GLB. See [the measured margins](release/agent-proof/README.md#circle-the-camera).
+
 ## Repeated scenery
 
 [Saffron Court](examples/court.rg) reuses six meshes in 233 placements. A moving camera passes lanterns, tiled paths and stone arches. The film and the two exported GLBs share their source geometry.

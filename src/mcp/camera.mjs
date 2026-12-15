@@ -58,7 +58,8 @@ export function cameraCurve({ item, plan }, index, currentOnly) {
   return { ...result, samples, keys,
     ...(clip.rail && { rail: rail(clip.rail) }),
     ...(clip.aimRail && { aimRail: rail(clip.aimRail) }),
-    path: clip.rail ? 'rail' : clip.viewKeys ? (clip.viewCurved ? 'curved' : 'straight') : clip.kind === 'take' && !clip.view ? 'recorded' : 'fixed',
+    path: clip.rail ? 'rail' : clip.viewKeys ? (clip.viewCurved ? 'curved' : 'straight') : clip.view ? 'fixed'
+      : clip.orbit?.yaw ? 'orbit' : clip.kind === 'take' ? 'recorded' : 'fixed',
     ...(clip.travel && { travel: clip.travel }),
     ...(clip.aim && { aim: { object: clip.aim.object, lift: clip.aim.lift, lag: core.show(clip.aim.lag) } }),
     ...(clip.lens?.subject && { focus: clip.lens.subject }),

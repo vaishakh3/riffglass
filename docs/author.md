@@ -25,7 +25,7 @@ video Spin { sequence [sceneShot(studio, 3s)] }
 export Spin to "films/spin.mp4" at 24fps
 ```
 
-- Shortcut for one lit model with a fitted camera and a full yaw turn around Y. Replace everything from `const hub` through the `video` line with `video Spin { sequence [Rotor.turntable(3s)] }`. Default object ID is `"product"`, frame is 16:9.
+- For a fitted, lit spin around Y, replace everything from `const hub` through the `video` line with `video Spin { sequence [Rotor.turntable(3s)] }`. Use `Rotor.orbit(3s)` for a moving camera and fixed model. Both default to ID `"product"` and 16:9.
 - Use `use "parts.rg"` to bring in `pub` declarations. Use `input` for imported media. Give every object a unique ID. `object3d` and `poseKey` require a Point3 position. The default shortest turn from 0° to 360° stands still. Use `rotation = "unwrapped"` for full turns.
 - A video sequences Clips. Append more `sceneShot` calls for cuts. Export the name, without parentheses. `riffglass check Spin` evaluates the target. `riffglass build Rotor` and `riffglass render Spin --size 320x180` write under `build/`.
 - Ask `riffglass reference geometry`, `arguments` (declarations and calls), `video` (a complete scene and cut), `arrays`, `placement` (feet and opposite faces), `materials`, `motion`, `camera`, `lights`, `film`, `audio`, `games`, `brief` (English parts list), `plan` (JSON to source), `recipes` (editable props) or an exact name such as `Mesh.paint`. MCP accepts `riffglass_reference` with `compact: true` and optional `query`. See [language](language.md) and [scenes](scenes.md) for detail.

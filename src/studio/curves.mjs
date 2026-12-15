@@ -97,7 +97,7 @@ export function cameraPanel({ read, jump, state, frame }) {
   function install(info) {
     curve = info;
     const labels = [info.rail ? 'Eye rail ' + info.rail.distance + ' m · ' + info.rail.easing : info.path === 'recorded' ? 'Recorded view' : info.path === 'fixed' ? 'Fixed view' :
-      info.path === 'curved' ? 'Curved path' : 'Straight path'];
+      info.path === 'orbit' ? 'Camera orbit' : info.path === 'curved' ? 'Curved path' : 'Straight path'];
     if (info.aimRail) labels.push('Aim rail ' + info.aimRail.distance + ' m · ' + info.aimRail.easing);
     if (info.travel) labels.push('Travels with ' + info.travel);
     if (info.aim) labels.push('Aims at ' + info.aim.object);

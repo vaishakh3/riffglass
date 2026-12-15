@@ -2729,20 +2729,26 @@ export function createCore(collisionFactory = createCollision3d, tools = { ...fi
       // A mesh operation is paid for by the faces it works on, so a short program cannot build without end.
       if (Array.isArray(target)) meshCharge(target, node.loc);
       switch (node.name) {
+        case 'orbit':
         case 'turntable': {
-          const loc = node.loc;
-          if (compare(a, zero) <= 0) fault('RG308', 'A turntable needs a positive duration.', loc);
-          const { mode, eye, target: aim, size } = tools.turntableView(target, c, d, e,
-            message => fault('RG308', message, loc));
+          const loc = node.loc, orbit = node.name === 'orbit';
+          if (compare(a, zero) <= 0) fault('RG308', orbit ? 'An orbit needs a positive duration.' : 'A turntable needs a positive duration.', loc);
+          if (orbit && !(Number.isFinite(b) && Number.isFinite(h))) fault('RG308', 'Use finite orbit angles.', loc);
+          const { mode, eye, target: aim, size, radius } = tools.turntableView(target, c, d, e,
+            message => fault('RG308', message, loc), orbit);
           const origin = { x: 0, y: 0, z: 0 };
           const actor = transformNode(f, target, origin, '', 0, 1, 0, 0, loc);
-          actor.keys = [builtin('poseKey', [zero, origin, 0, 1, 0, 0], loc), builtin('poseKey', [a, origin, b, 1, 0, 0], loc)];
-          actor.easing = 'linear';
-          actor.rotation = 'unwrapped';
+          if (!orbit) {
+            actor.keys = [builtin('poseKey', [zero, origin, 0, 1, 0, 0], loc), builtin('poseKey', [a, origin, b, 1, 0, 0], loc)];
+            actor.easing = 'linear';
+            actor.rotation = 'unwrapped';
+          }
           const scene = sceneGraph([actor], view3d(mode, eye, aim, size, loc), g, loc);
           const studio = lighting({ name: 'lit', loc }, scene,
             [{ x: -2, y: 3, z: 3 }, '#fff1db', 1.15, '#d4e6ff', 0.54]);
-          return builtin('sceneShot', [studio, a], loc);
+          const shot = builtin('sceneShot', [studio, a], loc);
+          if (orbit) shot.orbit = { duration: a, radius, start: normalizedYaw(h), yaw: b };
+          return shot;
         }
         case 'loopClip':
           return loopClip(target, a, b, node.loc);
@@ -4270,12 +4276,24 @@ function createTimeline({
       return clip.kind === 'scene3d' || clip.kind === 'take' && clip.take.format === 'riffglass.stage-take/1';
     }
 
+    function sceneView(clip, time) {
+      if (clip.viewKeys) return sampleViews(clip.viewKeys, time, clip.viewCurved);
+      if (clip.view) return clip.view;
+      const { view } = clip.scene;
+      if (!clip.orbit) return view;
+      // Sample an exact circle on the source clock. Chords between view
+      // keys would pull the eye inside the fitted radius and crop corners.
+      const { duration, radius, start, yaw } = clip.orbit;
+      const angle = normalizedYaw(start + yaw * asNumber(div(time, duration))) * Math.PI / 180;
+      const [x, , z] = view.target;
+      return { ...view, eye: [x + radius * Math.sin(angle), view.eye[1], z + radius * Math.cos(angle)] };
+    }
+
     function sampleLeaf({ clip, start }, time, cameraOnly = false, animated = false, emitter) {
       const local = sub(time, start);
       if (clip.kind === 'scene3d') {
         const sceneTime = add(clip.start, mul(local, clip.speed));
-        const base = clip.viewKeys ? sampleViews(clip.viewKeys, sceneTime, clip.viewCurved) : clip.view ?? clip.scene.view;
-        const view = onRails(base, clip, sceneTime);
+        const view = onRails(sceneView(clip, sceneTime), clip, sceneTime);
         const tracked = emitter || clip.aim || clip.travel || clip.lens?.subject;
         const world = tracked ? new Map() : undefined;
         // A travelling camera uses an eye offset. Resolve the world-space

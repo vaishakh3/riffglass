@@ -1,0 +1,209 @@
+{
+  "node": "v24.22.3",
+  "three": "187",
+  "controls": {
+    "radius": 3.3208581120455145,
+    "paths": [
+      {
+        "path": "straight",
+        "sourceBytes": 739,
+        "missedInset": 20,
+        "minInset": -0.03126300000000004
+      },
+      {
+        "path": "curved",
+        "sourceBytes": 737,
+        "missedInset": 14,
+        "minInset": 0.006491
+      },
+      {
+        "path": "orbit",
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.120448
+      }
+    ]
+  },
+  "exports": [
+    {
+      "name": "cube",
+      "padding": 0.12,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.120448
+      },
+      "subdivisions": 1,
+      "bytes": 4040,
+      "sha256": "ac354311aa46283df9383b59db1ff830d2016f26753fc10c4a0fee75c078a124",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 4.3949393223265305e-7,
+      "worstAtMidpoint": 0.028410447383158826,
+      "forwardError": 1.8324717051106192e-7,
+      "minInset": 0.11765073312306557
+    },
+    {
+      "name": "cube",
+      "padding": 0.12,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.120448
+      },
+      "subdivisions": 2,
+      "bytes": 4824,
+      "sha256": "33f5bec087158391a151d725540367d03cecd2eeb60f20db054f09c51c4f4fef",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 5.391810562915516e-7,
+      "worstAtMidpoint": 0.0071102394756087355,
+      "forwardError": 1.832469250116568e-7,
+      "minInset": 0.11921522883723823
+    },
+    {
+      "name": "cube",
+      "padding": 0.12,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.120448
+      },
+      "subdivisions": 8,
+      "bytes": 9440,
+      "sha256": "aa2a417cec1894271354909f5526cfb15e3b24f827abcb2486fde64ce2211a8c",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 5.414789063615608e-7,
+      "worstAtMidpoint": 0.00044465516071002885,
+      "forwardError": 1.6648287300947752e-7,
+      "minInset": 0.11994740022621742
+    },
+    {
+      "name": "small",
+      "padding": 0.12,
+      "native": {
+        "sourceBytes": 196,
+        "missedInset": 0,
+        "minInset": 0.12
+      },
+      "subdivisions": 2,
+      "bytes": 4944,
+      "sha256": "fac8b7c89067c5ffce3633395e95526d5350cdfc8364f3362b6a9a723e98d7b2",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 7.983444182304844e-9,
+      "worstAtMidpoint": 0.00012584969681071482,
+      "forwardError": 1.832469250116568e-7,
+      "minInset": 0.11996275414813523
+    },
+    {
+      "name": "translated",
+      "padding": 0.12,
+      "native": {
+        "sourceBytes": 221,
+        "missedInset": 0,
+        "minInset": 0.12
+      },
+      "subdivisions": 2,
+      "bytes": 4908,
+      "sha256": "141f695d9ec8f01e965dced12adb4a0f4e06d6492de4b1770cc156790b1a7384",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 0.0006077464837475515,
+      "worstAtMidpoint": 0.0003910835803528621,
+      "forwardError": 1.8324920361599656e-7,
+      "minInset": 0.09219772471699128
+    },
+    {
+      "name": "cube",
+      "padding": 0.13,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.13054299999999996
+      },
+      "subdivisions": 1,
+      "bytes": 4040,
+      "sha256": "d57635a3ac0bbed5932c0d43824d37e735cd638cd2380761bf65b808ed81e14a",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 4.0502890661879004e-7,
+      "worstAtMidpoint": 0.02914390892205331,
+      "forwardError": 1.8324717051106192e-7,
+      "minInset": 0.12762102116919544
+    },
+    {
+      "name": "cube",
+      "padding": 0.13,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.13054299999999996
+      },
+      "subdivisions": 2,
+      "bytes": 4824,
+      "sha256": "b975c65fb56dc0d167b0afa64d2e3da6c9bca9c5b6c24fb6abf98afd34f8193a",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 4.321168732126011e-7,
+      "worstAtMidpoint": 0.007293825255323677,
+      "forwardError": 1.832469250116568e-7,
+      "minInset": 0.1292038826087778
+    },
+    {
+      "name": "cube",
+      "padding": 0.13,
+      "native": {
+        "sourceBytes": 184,
+        "missedInset": 0,
+        "minInset": 0.13054299999999996
+      },
+      "subdivisions": 8,
+      "bytes": 9436,
+      "sha256": "91c8339a548db6cc2ab75f78d95a0363d421376235fd386077aad77217504892",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 5.343682362656647e-7,
+      "worstAtMidpoint": 0.00045607925513052795,
+      "forwardError": 1.6648287300947752e-7,
+      "minInset": 0.12995071051842233
+    },
+    {
+      "name": "small",
+      "padding": 0.13,
+      "native": {
+        "sourceBytes": 196,
+        "missedInset": 0,
+        "minInset": 0.13
+      },
+      "subdivisions": 2,
+      "bytes": 4944,
+      "sha256": "2ee66829f85fee0c8931e739d21dfe0b6e9d0b851743459647b111acfe24bb06",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 7.983444182304844e-9,
+      "worstAtMidpoint": 0.00012584969681071482,
+      "forwardError": 1.832469250116568e-7,
+      "minInset": 0.1299637343021317
+    },
+    {
+      "name": "translated",
+      "padding": 0.13,
+      "native": {
+        "sourceBytes": 221,
+        "missedInset": 0,
+        "minInset": 0.13
+      },
+      "subdivisions": 2,
+      "bytes": 4908,
+      "sha256": "f8e444aae37cd973395629c27259565f3470e9575f64b8088daee3989043ec1e",
+      "errors": 0,
+      "warnings": 0,
+      "worstAtSamples": 0.0006077464837475515,
+      "worstAtMidpoint": 0.0003910835803528621,
+      "forwardError": 1.8324920361599656e-7,
+      "minInset": 0.1029293635402283
+    }
+  ]
+}

@@ -11,9 +11,9 @@ const topics = {
   geometry: 'box roundedBox sphere cylinder cone torus wheel merge Mesh.at Mesh.place Mesh.fitSize Mesh.rotate Mesh.scale Mesh.namedPart revolve extrude loft',
   materials: 'Mesh.paint Mesh.material Mesh.brushed Mesh.clearcoat Mesh.glass Mesh.iridescence Mesh.withTexture Mesh.paintPart Mesh.withSurface Mesh.smooth',
   motion: 'point3 object3d group3d poseKey Node3D.motion Node3D.playing Node3D.shaping Clip.moveView viewKey Clip.withViews',
-  camera: 'perspective orthographic viewKey Clip.withView Clip.moveView Clip.withViews Clip.onRail Clip.travelingWith Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',
+  camera: 'perspective orthographic Mesh.orbit viewKey Clip.withView Clip.moveView Clip.withViews Clip.onRail Clip.travelingWith Clip.aimedAt Clip.focusedOn Clip.withLens focusKey Clip.withFocus',
   lights: 'scene3d Scene3D.lit Scene3D.withShadows Scene3D.withGround Scene3D.withLamp Scene3D.withPanel Scene3D.withSpot Scene3D.graded',
-  film: 'sceneShot Mesh.turntable showcase card compose dissolve Clip.trim Clip.fitDuration Clip.moveView Clip.shot Clip.retime Clip.withCaption Clip.withShutter Clip.overlay',
+  film: 'sceneShot Mesh.turntable Mesh.orbit showcase card compose dissolve Clip.trim Clip.fitDuration Clip.moveView Clip.shot Clip.retime Clip.withCaption Clip.withShutter Clip.overlay',
   audio: 'tone note rest tune musicLayer soundFile audioBus audioKey Clip.score Clip.scoreAt Clip.audioGain Clip.withAudioBus',
   games: 'cell tile tilemap entities collisionWorld boxCollider sphereBody walker hudText hudBar takeFile Take.window Clip.interpolated',
 };

@@ -282,6 +282,12 @@ export const soundStatements = {
   ] },
 };
 
+const fittedShot = [
+  parameter('duration', 'Time'), parameter('yaw', 'Angle', 360), parameter('elevation', 'Angle', 12),
+  parameter('aspect', 'Float', 16 / 9), parameter('padding', 'Float', 0.1), parameter('id', 'String', 'product'),
+  parameter('background', 'String', '#182339'),
+];
+
 export const meshMethods = {
   row: { params: [parameter('count', 'Int'), parameter('gap', 'Length', 0), parameter('axis', 'String', 'x')], result: 'Mesh' },
   radial: { params: [parameter('count', 'Int'), parameter('radius', 'Length'), parameter('axis', 'String', 'y')], result: 'Mesh' },
@@ -290,11 +296,8 @@ export const meshMethods = {
     parameter('anchor', 'Mesh'), parameter('side', 'String', 'above'), parameter('gap', 'Length', 0),
     parameter('alignX', 'Float', 0), parameter('alignY', 'Float', 0), parameter('alignZ', 'Float', 0),
   ], result: 'Mesh' },
-  turntable: { params: [
-    parameter('duration', 'Time'), parameter('yaw', 'Angle', 360), parameter('elevation', 'Angle', 12),
-    parameter('aspect', 'Float', 16 / 9), parameter('padding', 'Float', 0.1), parameter('id', 'String', 'product'),
-    parameter('background', 'String', '#182339'),
-  ], result: 'Clip' },
+  turntable: { params: fittedShot, result: 'Clip' },
+  orbit: { params: [...fittedShot, parameter('start', 'Angle', 0)], result: 'Clip' },
   at: { params: [parameter('x', 'Length'), parameter('y', 'Length'), parameter('z', 'Length')], result: 'Mesh' },
   rotate: { params: [parameter('x', 'Angle'), parameter('y', 'Angle'), parameter('z', 'Angle')], result: 'Mesh' },
   scale: { params: [parameter('x', 'Float'), parameter('y', 'Float'), parameter('z', 'Float')], result: 'Mesh' },
